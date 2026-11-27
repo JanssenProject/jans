@@ -11,7 +11,7 @@ use std::time::Duration;
 use bytes::Bytes;
 use chrono::{DateTime, Utc};
 use reqwest::StatusCode;
-use reqwest::header::{CONTENT_TYPE, HeaderMap, RETRY_AFTER};
+use reqwest::header::{AUTHORIZATION, CONTENT_TYPE, HeaderMap, RETRY_AFTER};
 use serde::Deserialize;
 
 use super::{
@@ -20,6 +20,7 @@ use super::{
 use crate::common::retry::MAX_EXPONENTIAL_DELAY;
 use crate::http::AttemptFailure;
 use crate::http::HttpClient;
+use crate::lock::LockAccessToken;
 
 /// Lock's TRACE bulk endpoint and the client that posts to it.
 pub(in crate::lock) struct RestTraceClient {
@@ -35,16 +36,20 @@ impl RestTraceClient {
 
     /// The bulk request carrying `body`. `Bytes` clones share the buffer, so a
     /// retry or a resend after `401` does not copy the batch.
-    fn bulk_request(&self, token: &str, body: &Bytes) -> reqwest::RequestBuilder {
+    fn bulk_request(&self, token: &LockAccessToken, body: &Bytes) -> reqwest::RequestBuilder {
         self.http
             .raw_client
             .post(self.endpoint.clone())
-            .bearer_auth(token)
+            .header(AUTHORIZATION, token.bearer())
             .header(CONTENT_TYPE, "application/json")
             .body(body.clone())
     }
 
-    pub(super) async fn submit(&self, token: &str, body: &Bytes) -> Result<Attempt, PostBulkError> {
+    pub(super) async fn submit(
+        &self,
+        token: &LockAccessToken,
+        body: &Bytes,
+    ) -> Result<Attempt, PostBulkError> {
         let response = self.bulk_request(token, body).send().await.map_err(|err| {
             match AttemptFailure::from_send_error(err) {
                 AttemptFailure::Retryable(failure) => retryable(failure.to_string()),
@@ -213,7 +218,7 @@ mod tests {
 
         for attempt in ["first", "repeated"] {
             let request = client
-                .bulk_request("token", &body)
+                .bulk_request(&test_support::token("token"), &body)
                 .build()
                 .expect("the bulk request builds");
             let sent = request

@@ -108,7 +108,8 @@
 //! - **`InitHttpClient`**: Failed to initialize HTTP client
 //! - **`TransportError`**: The gRPC transport could not be built
 //! - **`MissingGrpcEndpoint`**: gRPC endpoint not configured when using gRPC transport
-//! - **`InvalidAccessToken`**: Failed to parse access token
+//! - **`InvalidAccessToken`**: The access token cannot be sent as a header, and log,
+//!   telemetry or health is on
 //!
 //! ## Integration with IDP
 //!
@@ -127,6 +128,7 @@
 //! - Issue access tokens for Lock Server communication
 //! - Provide JWKS endpoint for key validation
 
+mod access_token;
 #[cfg(feature = "grpc")]
 mod grpc_failure;
 pub(crate) mod health_registry;
@@ -169,12 +171,13 @@ use crate::lock::lock_config::GetLockConfigError;
 use crate::lock::telemetry_ticker::TelemetryTicker;
 use crate::log::{LogWriter, LoggerWeak};
 use crate::{HttpClientConfig, LockServiceConfig, LockTransport, TraceEndpoint};
+use access_token::{InvalidAccessToken, LockAccessToken};
 use lock_config::{AuditEndpoints, LockConfig};
 use log_entry::LockLogEntry;
 use log_worker::AuditWorker;
 use register_client::{ClientRegistrationError, TokenSource, access_token_scope, register_client};
 use reqwest::Client;
-use reqwest::header::{HeaderMap, HeaderValue};
+use reqwest::header::{AUTHORIZATION, HeaderMap, HeaderValue};
 use ssa_validation::validate_ssa_jwt;
 use std::sync::Arc;
 use std::time::Duration;
@@ -216,19 +219,14 @@ struct WorkerSenderAndHandle {
     handle: crate::rt::JoinHandle<()>,
 }
 
-#[derive(Clone)]
-pub(crate) struct LockAccessToken(String);
-
-impl std::fmt::Debug for LockAccessToken {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.write_str("LockAccessToken([REDACTED])")
-    }
-}
-
-fn bearer_for_origin(origin: &url::Origin, token: &LockAccessToken, uri: &str) -> Option<String> {
+fn bearer_for_origin(
+    origin: &url::Origin,
+    token: &LockAccessToken,
+    uri: &str,
+) -> Option<HeaderValue> {
     let url = url::Url::parse(uri).ok()?;
     (is_secure_transport(&url) && origin.is_tuple() && url.origin() == *origin)
-        .then(|| token.0.clone())
+        .then(|| token.bearer())
 }
 
 /// Drops discovered audit endpoints the Lock access token must not be sent to.
@@ -281,7 +279,8 @@ pub(crate) struct LockService {
     logger: Option<LoggerWeak>,
     cancel_tkn: CancellationToken,
     lock_origin: url::Origin,
-    access_token: LockAccessToken,
+    /// `None` when the token cannot be sent and nothing but the policy store needs it.
+    access_token: Option<LockAccessToken>,
     /// Where TRACE records go; `None` when TRACE is off or Lock publishes no endpoint.
     #[cfg(not(target_arch = "wasm32"))]
     trace_sink: Option<Arc<TraceSink>>,
@@ -293,8 +292,8 @@ impl LockService {
         self.health_registry.as_ref()
     }
 
-    pub(crate) fn policy_store_bearer_for(&self, uri: &str) -> Option<String> {
-        bearer_for_origin(&self.lock_origin, &self.access_token, uri)
+    pub(crate) fn policy_store_bearer_for(&self, uri: &str) -> Option<HeaderValue> {
+        bearer_for_origin(&self.lock_origin, self.access_token.as_ref()?, uri)
     }
 
     #[cfg(not(target_arch = "wasm32"))]
@@ -356,12 +355,14 @@ impl LockService {
             access_token_scope(trace.is_some()),
         )
         .await?;
+        // Checked once: log, telemetry and health fail startup on it, TRACE warns.
+        let access_token = LockAccessToken::new(&token.access_token);
 
         #[cfg(not(target_arch = "wasm32"))]
         let trace_sink = create_trace_sink(
             trace,
             &lock_config,
-            &token.access_token,
+            access_token.as_ref().map_err(|&err| err),
             token.source,
             bootstrap_conf.accept_invalid_certs,
             http_conf,
@@ -373,18 +374,15 @@ impl LockService {
 
         let cancel_tkn = CancellationToken::new();
         let log_worker = match (bootstrap_conf.log_interval, lock_config.audit_endpoints.log) {
-            (Some(log_interval), Some(log_endpoint)) => {
-                let worker = create_worker(
-                    bootstrap_conf,
-                    AuditKind::Log(log_endpoint.0),
-                    &token.access_token,
-                    log_interval,
-                    logger.clone(),
-                    cancel_tkn.clone(),
-                    http_conf,
-                )?;
-                Some(worker)
-            },
+            (Some(log_interval), Some(log_endpoint)) => Some(create_worker(
+                bootstrap_conf,
+                AuditKind::Log(log_endpoint.0),
+                access_token.as_ref().map_err(|&err| err)?,
+                log_interval,
+                logger.clone(),
+                cancel_tkn.clone(),
+                http_conf,
+            )?),
             _ => None,
         };
 
@@ -392,19 +390,15 @@ impl LockService {
             bootstrap_conf.telemetry_interval,
             lock_config.audit_endpoints.telemetry,
         ) {
-            (Some(telemetry_interval), Some(telemetry_endpoint)) => {
-                let worker = create_worker(
-                    bootstrap_conf,
-                    AuditKind::Telemetry(telemetry_endpoint.0),
-                    &token.access_token,
-                    telemetry_interval,
-                    logger.clone(),
-                    cancel_tkn.clone(),
-                    http_conf,
-                )?;
-
-                Some(worker)
-            },
+            (Some(telemetry_interval), Some(telemetry_endpoint)) => Some(create_worker(
+                bootstrap_conf,
+                AuditKind::Telemetry(telemetry_endpoint.0),
+                access_token.as_ref().map_err(|&err| err)?,
+                telemetry_interval,
+                logger.clone(),
+                cancel_tkn.clone(),
+                http_conf,
+            )?),
             _ => None,
         };
 
@@ -429,7 +423,7 @@ impl LockService {
                         registry: registry.clone(),
                     },
                     bootstrap_conf,
-                    &token.access_token,
+                    access_token.as_ref().map_err(|&err| err)?,
                     http_conf,
                 )?;
 
@@ -447,7 +441,7 @@ impl LockService {
             logger,
             cancel_tkn,
             lock_origin: bootstrap_conf.config_uri.origin(),
-            access_token: LockAccessToken(token.access_token),
+            access_token: access_token.ok(),
             #[cfg(not(target_arch = "wasm32"))]
             trace_sink,
         })
@@ -590,7 +584,7 @@ impl LockService {
 fn create_worker(
     bootstrap_conf: &LockServiceConfig,
     audit_kind: AuditKind,
-    access_token: &str,
+    access_token: &LockAccessToken,
     audit_interval: Duration,
     logger: Option<LoggerWeak>,
     cancel_tkn: CancellationToken,
@@ -602,10 +596,7 @@ fn create_worker(
         LockTransport::Rest => {
             // Build a default http client that already has the access_token in the headers
             let mut headers = HeaderMap::new();
-            let mut auth_header = HeaderValue::from_str(&format!("Bearer {access_token}"))
-                .map_err(|e| InitLockServiceError::InvalidAccessToken(e.to_string()))?;
-            auth_header.set_sensitive(true);
-            headers.insert("Authorization", auth_header);
+            headers.insert(AUTHORIZATION, access_token.bearer());
 
             let http_client = init_http_client(
                 Some(headers),
@@ -656,16 +647,13 @@ fn create_worker(
 fn create_health_ticker(
     params: HealthTickerParams,
     bootstrap_conf: &LockServiceConfig,
-    access_token: &str,
+    access_token: &LockAccessToken,
     http_conf: HttpClientConfig,
 ) -> Result<(CancellationToken, crate::rt::JoinHandle<()>), InitLockServiceError> {
     match bootstrap_conf.transport {
         LockTransport::Rest => {
             let mut headers = HeaderMap::new();
-            let mut auth_header = HeaderValue::from_str(&format!("Bearer {access_token}"))
-                .map_err(|e| InitLockServiceError::InvalidAccessToken(e.to_string()))?;
-            auth_header.set_sensitive(true);
-            headers.insert("Authorization", auth_header);
+            headers.insert(AUTHORIZATION, access_token.bearer());
 
             let http_client = init_http_client(
                 Some(headers),
@@ -706,8 +694,8 @@ pub enum InitLockServiceError {
     ClientRegistration(#[from] ClientRegistrationError),
     #[error("transport error: {0}")]
     TransportError(#[from] transport::TransportError),
-    #[error("failed to parse access token: {0}")]
-    InvalidAccessToken(String),
+    #[error(transparent)]
+    InvalidAccessToken(#[from] InvalidAccessToken),
     #[error("the Lock config URI on '{0}' must use https, or http only to a loopback host")]
     InsecureConfigUri(String),
 }
@@ -719,7 +707,7 @@ pub enum InitLockServiceError {
 fn create_trace_sink(
     trace: Option<TraceRoute<'_>>,
     lock_config: &LockConfig,
-    access_token: &str,
+    access_token: Result<&LockAccessToken, InvalidAccessToken>,
     source: Option<TokenSource>,
     accept_invalid_certs: bool,
     http_conf: HttpClientConfig,
@@ -731,6 +719,15 @@ fn create_trace_sink(
     }) = trace
     else {
         return Ok(None);
+    };
+    let token = match access_token {
+        Ok(token) => token.clone(),
+        Err(err) => {
+            logger.cloned().log_any(LockLogEntry::warn(format!(
+                "{err}: TRACE records will not be sent"
+            )));
+            return Ok(None);
+        },
     };
     let discovered = lock_config
         .audit_endpoints
@@ -776,7 +773,7 @@ fn create_trace_sink(
     Ok(Some(Arc::new(TraceSink {
         channel,
         http,
-        token: tokio::sync::RwLock::new(LockAccessToken(access_token.to_string())),
+        token: tokio::sync::RwLock::new(token),
         source,
     })))
 }
@@ -941,7 +938,7 @@ mod test {
             url::Url::parse("https://lock.example.org/.well-known/lock-server-configuration")
                 .expect("valid url")
                 .origin();
-        let token = LockAccessToken("lock.access.token".to_string());
+        let token = LockAccessToken::new("lock.access.token").expect("valid header value");
 
         assert_eq!(
             bearer_for_origin(
@@ -949,7 +946,7 @@ mod test {
                 &token,
                 "https://lock.example.org/jans-lock/api/v1/policy/abc"
             ),
-            Some("lock.access.token".to_string()),
+            Some(token.bearer()),
             "same https origin should receive the token"
         );
         assert_eq!(
@@ -1057,7 +1054,7 @@ mod test {
 
     #[test]
     fn test_policy_store_bearer_requires_https_except_loopback() {
-        let token = LockAccessToken("lock.access.token".to_string());
+        let token = LockAccessToken::new("lock.access.token").expect("valid header value");
         let plain_origin =
             url::Url::parse("http://lock.example.org/.well-known/lock-server-configuration")
                 .expect("valid url")
@@ -1082,17 +1079,8 @@ mod test {
                 &token,
                 "http://127.0.0.1:8080/jans-lock/api/v1/policy/abc"
             ),
-            Some("lock.access.token".to_string()),
+            Some(token.bearer()),
             "plaintext HTTP to a loopback Lock Server is allowed for local development"
-        );
-    }
-
-    #[test]
-    fn test_lock_access_token_debug_is_redacted() {
-        let token = LockAccessToken("lock.access.token".to_string());
-        assert!(
-            !format!("{token:?}").contains("lock.access.token"),
-            "Debug output must not expose the access token"
         );
     }
 
@@ -1469,19 +1457,12 @@ mod test {
         let _ = service;
     }
 
+    /// A logger keeping its entries, so a test can read the warnings.
     #[cfg(not(target_arch = "wasm32"))]
-    #[tokio::test]
-    async fn insecure_trace_endpoint_warns_and_starts_without_sink() {
-        use crate::log::LogStrategy;
-        use crate::{LogConfig, LogStorage, LogTypeConfig, MemoryLogConfig};
+    fn memory_log() -> Arc<crate::log::LogStrategy> {
+        use crate::{LogConfig, LogTypeConfig, MemoryLogConfig};
 
-        let mock_idp_server = Server::new_async().await;
-        let mut mock_lock_server = Server::new_async().await;
-        let MockedLockConfig {
-            uri: config_uri,
-            mock: _config_endpoint,
-        } = mock_lock_config_endpoint_with(&mut mock_lock_server, &mock_idp_server, true);
-        let log = Arc::new(LogStrategy::new(
+        Arc::new(crate::log::LogStrategy::new(
             &LogConfig {
                 log_type: LogTypeConfig::Memory(MemoryLogConfig {
                     log_ttl: 60,
@@ -1492,7 +1473,21 @@ mod test {
             },
             PdpID::new(),
             None,
-        ));
+        ))
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    #[tokio::test]
+    async fn insecure_trace_endpoint_warns_and_starts_without_sink() {
+        use crate::LogStorage;
+
+        let mock_idp_server = Server::new_async().await;
+        let mut mock_lock_server = Server::new_async().await;
+        let MockedLockConfig {
+            uri: config_uri,
+            mock: _config_endpoint,
+        } = mock_lock_config_endpoint_with(&mut mock_lock_server, &mock_idp_server, true);
+        let log = memory_log();
         let endpoint = TraceEndpoint::Url(
             "http://lock.example.com/audit/trace/bulk"
                 .parse()
@@ -1564,8 +1559,7 @@ mod test {
     #[cfg(not(target_arch = "wasm32"))]
     #[tokio::test]
     async fn discovered_without_trace_bulk_endpoint_has_no_sink() {
-        use crate::log::LogStrategy;
-        use crate::{LogConfig, LogStorage, LogTypeConfig, MemoryLogConfig};
+        use crate::LogStorage;
 
         let mock_idp_server = Server::new_async().await;
         let mut mock_lock_server = Server::new_async().await;
@@ -1573,18 +1567,7 @@ mod test {
             uri: config_uri,
             mock: _config_endpoint,
         } = mock_lock_config_endpoint_with(&mut mock_lock_server, &mock_idp_server, false);
-        let log = Arc::new(LogStrategy::new(
-            &LogConfig {
-                log_type: LogTypeConfig::Memory(MemoryLogConfig {
-                    log_ttl: 60,
-                    max_item_size: None,
-                    max_items: None,
-                }),
-                log_level: LogLevel::DEBUG,
-            },
-            PdpID::new(),
-            None,
-        ));
+        let log = memory_log();
 
         let service = LockService::new(
             PdpID::new(),
@@ -1642,6 +1625,142 @@ mod test {
             sink.source.is_none(),
             "a pre-issued token cannot be reissued, so there is no token source"
         );
+    }
+
+    /// A line break, which neither a header nor gRPC metadata can carry.
+    #[cfg(not(target_arch = "wasm32"))]
+    const UNSENDABLE_TOKEN: &str = "some.pre.issued\naccess.token";
+
+    /// The Lock transports this build has.
+    #[cfg(not(target_arch = "wasm32"))]
+    const TRANSPORTS: &[LockTransport] = &[
+        LockTransport::Rest,
+        #[cfg(feature = "grpc")]
+        LockTransport::Grpc,
+    ];
+
+    /// A Lock audit stream that sends the token from startup.
+    #[cfg(not(target_arch = "wasm32"))]
+    #[derive(Debug, Clone, Copy)]
+    enum AuditStream {
+        Log,
+        Telemetry,
+        Health,
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    impl AuditStream {
+        fn enable(self, config: &mut LockServiceConfig) {
+            let every = Some(Duration::from_secs(60));
+            match self {
+                Self::Log => config.log_interval = every,
+                Self::Telemetry => config.telemetry_interval = every,
+                Self::Health => config.health_interval = every,
+            }
+        }
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    #[tokio::test]
+    async fn unsendable_token_fails_startup_when_audit_is_on() {
+        for &transport in TRANSPORTS {
+            for stream in [
+                AuditStream::Log,
+                AuditStream::Telemetry,
+                AuditStream::Health,
+            ] {
+                let mock_idp_server = Server::new_async().await;
+                let mut mock_lock_server = Server::new_async().await;
+                let MockedLockConfig {
+                    uri: config_uri,
+                    mock: _config_endpoint,
+                } = mock_lock_config_endpoint_with(&mut mock_lock_server, &mock_idp_server, false);
+                let mut config = LockServiceConfig {
+                    access_token_jwt: Some(UNSENDABLE_TOKEN.to_string()),
+                    transport,
+                    ..direct_token_config(config_uri)
+                };
+                stream.enable(&mut config);
+
+                let err = LockService::new(
+                    PdpID::new(),
+                    &config,
+                    None,
+                    Arc::new(MetricsCollector::new(MetricsMode::Local)),
+                    None,
+                    HttpClientConfig::default(),
+                    None,
+                )
+                .await
+                .expect_err("audit cannot send a token that is not a valid header value");
+                assert!(
+                    matches!(
+                        err,
+                        InitLockServiceError::InvalidAccessToken(InvalidAccessToken::Header)
+                    ),
+                    "{stream:?} over {transport:?}: expected InvalidAccessToken(Header), got {err:?}"
+                );
+            }
+        }
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    #[tokio::test]
+    async fn unsendable_token_without_audit_warns_and_starts_without_trace() {
+        use crate::LogStorage;
+
+        for &transport in TRANSPORTS {
+            let mock_idp_server = Server::new_async().await;
+            let mut mock_lock_server = Server::new_async().await;
+            let MockedLockConfig {
+                uri: config_uri,
+                mock: _config_endpoint,
+            } = mock_lock_config_endpoint_with(&mut mock_lock_server, &mock_idp_server, true);
+            let lock_url = mock_lock_server.url();
+            let config = LockServiceConfig {
+                access_token_jwt: Some(UNSENDABLE_TOKEN.to_string()),
+                ..direct_token_config(config_uri)
+            };
+            let log = memory_log();
+
+            let service = LockService::new(
+                PdpID::new(),
+                &config,
+                Some(Arc::downgrade(&log)),
+                Arc::new(MetricsCollector::new(MetricsMode::Local)),
+                None,
+                HttpClientConfig::default(),
+                Some(TraceRoute {
+                    endpoint: &TraceEndpoint::Discovered,
+                    transport,
+                }),
+            )
+            .await
+            .expect("TRACE is not needed to decide, so Cedarling should start");
+
+            assert!(
+                service.trace_sink().is_none(),
+                "TRACE over {transport:?} cannot send the token, so there should be no sink"
+            );
+            assert!(
+                service
+                    .policy_store_bearer_for(&format!("{lock_url}/jans-auth/v1/config/policy"))
+                    .is_none(),
+                "the policy store should get no bearer it cannot send"
+            );
+            let warned = log.pop_logs().iter().any(|entry| {
+                entry["level"] == "WARN"
+                    && entry["message"].as_str()
+                        == Some(
+                            "the Lock access token cannot be sent as an HTTP Bearer header: \
+                             TRACE records will not be sent",
+                        )
+            });
+            assert!(
+                warned,
+                "startup should warn that TRACE over {transport:?} is off"
+            );
+        }
     }
 
     #[cfg(all(feature = "grpc", not(target_arch = "wasm32")))]
@@ -1720,8 +1839,7 @@ mod test {
     #[cfg(all(feature = "grpc", not(target_arch = "wasm32")))]
     #[tokio::test]
     async fn grpc_trace_warns_that_invalid_certificates_are_not_accepted() {
-        use crate::log::LogStrategy;
-        use crate::{LogConfig, LogStorage, LogTypeConfig, MemoryLogConfig};
+        use crate::LogStorage;
 
         let mock_idp_server = Server::new_async().await;
         let mut mock_lock_server = Server::new_async().await;
@@ -1729,18 +1847,7 @@ mod test {
             uri: config_uri,
             mock: _config_endpoint,
         } = mock_lock_config_endpoint_with(&mut mock_lock_server, &mock_idp_server, true);
-        let log = Arc::new(LogStrategy::new(
-            &LogConfig {
-                log_type: LogTypeConfig::Memory(MemoryLogConfig {
-                    log_ttl: 60,
-                    max_item_size: None,
-                    max_items: None,
-                }),
-                log_level: LogLevel::DEBUG,
-            },
-            PdpID::new(),
-            None,
-        ));
+        let log = memory_log();
         let config = LockServiceConfig {
             accept_invalid_certs: true,
             ..direct_token_config(config_uri)

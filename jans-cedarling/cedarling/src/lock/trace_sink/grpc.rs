@@ -9,12 +9,12 @@
 
 use bytes::Bytes;
 use tonic::codegen::http::uri::InvalidUri;
-use tonic::metadata::MetadataValue;
 use tonic::transport::{Channel, ClientTlsConfig};
 use tonic::{Code, Request};
 
 use super::{Attempt, BulkItemResult, ErrorBody, PostBulkError, ProblemFlag, RejectedStatus};
 use crate::HttpClientConfig;
+use crate::lock::LockAccessToken;
 use crate::lock::grpc_failure::{GrpcFailure, GrpcRefusal};
 use crate::lock::trace_proto::trace_service_client::TraceServiceClient;
 use crate::lock::trace_proto::{
@@ -73,8 +73,12 @@ impl GrpcTraceClient {
         })
     }
 
-    pub(super) async fn submit(&self, token: &str, body: &Bytes) -> Result<Attempt, PostBulkError> {
-        let request = bulk_request(token, body)?;
+    pub(super) async fn submit(
+        &self,
+        token: &LockAccessToken,
+        body: &Bytes,
+    ) -> Result<Attempt, PostBulkError> {
+        let request = bulk_request(token, body);
         match self.client.clone().submit_bulk_records(request).await {
             Ok(response) => results(response.into_inner()).map(Attempt::Results),
             Err(status) if status.code() == Code::Unauthenticated => Ok(Attempt::Unauthorized),
@@ -85,21 +89,14 @@ impl GrpcTraceClient {
 
 /// `records` shares the batch's buffer, so a retry or a resend after
 /// `UNAUTHENTICATED` neither copies nor re-encodes the bytes Lock verifies.
-fn bulk_request(
-    token: &str,
-    body: &Bytes,
-) -> Result<Request<SubmitBulkRecordsRequest>, PostBulkError> {
-    let mut bearer = MetadataValue::try_from(format!("Bearer {token}")).map_err(|err| {
-        super::retryable(format!(
-            "the Lock access token is not a valid gRPC metadata value: {err}"
-        ))
-    })?;
-    bearer.set_sensitive(true);
+fn bulk_request(token: &LockAccessToken, body: &Bytes) -> Request<SubmitBulkRecordsRequest> {
     let mut request = Request::new(SubmitBulkRecordsRequest {
         records: body.clone(),
     });
-    request.metadata_mut().insert("authorization", bearer);
-    Ok(request)
+    request
+        .metadata_mut()
+        .insert("authorization", token.grpc_metadata());
+    request
 }
 
 /// TRACE's outcome for a sorted failure.
@@ -458,7 +455,7 @@ mod tests {
     fn every_attempt_sends_the_body_without_copying_it() {
         let body = bulk_body();
         for attempt in ["first", "repeated"] {
-            let request = bulk_request("token", &body).expect("the bulk request builds");
+            let request = bulk_request(&test_support::token("token"), &body);
             assert_eq!(
                 request.get_ref().records.as_ptr(),
                 body.as_ptr(),

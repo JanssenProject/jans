@@ -294,7 +294,11 @@ impl BulkSink for TraceSink {
                 reason: format!("reissuing the Lock Server token failed: {err}"),
                 retry_after: None,
             })?;
-        *self.token.write().await = LockAccessToken(token);
+        let token = LockAccessToken::new(&token).map_err(|err| PostBulkError::Retryable {
+            reason: format!("reissuing the Lock Server token failed: {err}"),
+            retry_after: None,
+        })?;
+        *self.token.write().await = token;
         match self.post_once(body).await? {
             Attempt::Results(results) => Ok(results),
             Attempt::Unauthorized => Err(self.channel.unauthorized()),
@@ -304,7 +308,7 @@ impl BulkSink for TraceSink {
 
 impl TraceSink {
     async fn post_once(&self, body: &Bytes) -> Result<Attempt, PostBulkError> {
-        let token = self.token.read().await.0.clone();
+        let token = self.token.read().await.clone();
         match &self.channel {
             TraceChannel::Rest(client) => client.submit(&token, body).await,
             #[cfg(feature = "grpc")]
@@ -402,12 +406,16 @@ mod test_support {
         HttpClient::new(HttpClientConfig::default()).expect("HTTP client")
     }
 
+    pub(super) fn token(raw: &str) -> LockAccessToken {
+        LockAccessToken::new(raw).expect("a plain token is a valid header value")
+    }
+
     /// A sink holding `old-token`, which a test's Lock may refuse.
     pub(super) fn sink(channel: TraceChannel, source: Option<TokenSource>) -> TraceSink {
         TraceSink {
             channel,
             http: http(),
-            token: RwLock::new(LockAccessToken("old-token".to_string())),
+            token: RwLock::new(token("old-token")),
             source,
         }
     }
