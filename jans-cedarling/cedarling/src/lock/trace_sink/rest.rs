@@ -178,8 +178,11 @@ mod tests {
     use std::sync::atomic::{AtomicUsize, Ordering};
 
     use super::*;
+    use crate::lock::InvalidAccessToken;
     use crate::lock::register_client::TokenSource;
-    use crate::lock::trace_sink::test_support::{self, source, token_endpoint};
+    use crate::lock::trace_sink::test_support::{
+        self, source, token_endpoint, token_endpoint_issuing,
+    };
     use crate::lock::trace_sink::{BulkSink, TraceChannel, TraceSink};
 
     const BODY: &str = r#"[{"producer":"cedarling-fleet-1"},{"producer":"cedarling-fleet-1"}]"#;
@@ -658,6 +661,35 @@ mod tests {
         old.assert_async().await;
         new.assert_async().await;
         token.assert_async().await;
+    }
+
+    #[tokio::test]
+    async fn unsendable_reissued_token_is_final_and_not_stored() {
+        let mut server = Server::new_async().await;
+        let old = bulk(&mut server, "old-token", 401, "").expect(1);
+        let token = token_endpoint_issuing(&mut server, "new\ntoken", 1);
+        let source = source(&server);
+        let sink = sink(&server, Some(source));
+
+        let err = sink
+            .post_bulk(&bulk_body())
+            .await
+            .expect_err("a reissued token that cannot be sent should end the call");
+
+        assert!(
+            matches!(
+                err,
+                PostBulkError::UnusableToken(InvalidAccessToken::Header)
+            ),
+            "expected UnusableToken(Header), got {err:?}"
+        );
+        old.assert_async().await;
+        token.assert_async().await;
+        assert_eq!(
+            sink.token.read().await.bearer(),
+            "Bearer old-token",
+            "the unusable token is not stored, so the next 401 reissues again"
+        );
     }
 
     #[tokio::test]

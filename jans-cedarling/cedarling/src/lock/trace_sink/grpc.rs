@@ -179,13 +179,16 @@ mod tests {
     use tonic::{Response, Status};
 
     use super::*;
+    use crate::lock::InvalidAccessToken;
     use crate::lock::register_client::TokenSource;
     use crate::lock::trace_proto::trace_service_server::{TraceService, TraceServiceServer};
     use crate::lock::trace_proto::{
         ExecutionResult, GetExecutionRequest, GetRecordRequest, RecordAcceptance, RecordEnvelope,
         RecordSearchResult, SearchRecordsRequest, SubmitRecordRequest,
     };
-    use crate::lock::trace_sink::test_support::{self, source, token_endpoint};
+    use crate::lock::trace_sink::test_support::{
+        self, source, token_endpoint, token_endpoint_issuing,
+    };
     use crate::lock::trace_sink::{BulkSink, RequestRefusal, TraceChannel, TraceSink};
 
     /// Member order, spacing, escapes and non-ASCII text Lock signs over as sent.
@@ -874,6 +877,38 @@ mod tests {
             tokens_seen(&mut lock).len(),
             2,
             "one attempt per token, no loop"
+        );
+    }
+
+    #[tokio::test]
+    async fn unsendable_reissued_token_is_final_and_not_stored() {
+        let mut lock = mock_lock(only_token("never")).await;
+        let mut idp = HttpServer::new_async().await;
+        let token = token_endpoint_issuing(&mut idp, "new\ntoken", 1);
+        let sink = sink(&lock.endpoint, Some(source(&idp)));
+
+        let err = sink
+            .post_bulk(&bulk_body())
+            .await
+            .expect_err("a reissued token that cannot be sent should end the call");
+
+        assert!(
+            matches!(
+                err,
+                PostBulkError::UnusableToken(InvalidAccessToken::Header)
+            ),
+            "expected UnusableToken(Header), got {err:?}"
+        );
+        token.assert_async().await;
+        assert_eq!(
+            tokens_seen(&mut lock),
+            vec!["Bearer old-token"],
+            "only the old token reaches Lock"
+        );
+        assert_eq!(
+            sink.token.read().await.bearer(),
+            "Bearer old-token",
+            "the unusable token is not stored, so the next UNAUTHENTICATED reissues again"
         );
     }
 

@@ -171,7 +171,9 @@ use crate::lock::lock_config::GetLockConfigError;
 use crate::lock::telemetry_ticker::TelemetryTicker;
 use crate::log::{LogWriter, LoggerWeak};
 use crate::{HttpClientConfig, LockServiceConfig, LockTransport, TraceEndpoint};
-use access_token::{InvalidAccessToken, LockAccessToken};
+#[cfg(all(test, not(target_arch = "wasm32")))]
+pub(crate) use access_token::InvalidAccessToken;
+use access_token::LockAccessToken;
 use lock_config::{AuditEndpoints, LockConfig};
 use log_entry::LockLogEntry;
 use log_worker::AuditWorker;
@@ -695,7 +697,7 @@ pub enum InitLockServiceError {
     #[error("transport error: {0}")]
     TransportError(#[from] transport::TransportError),
     #[error(transparent)]
-    InvalidAccessToken(#[from] InvalidAccessToken),
+    InvalidAccessToken(#[from] access_token::InvalidAccessToken),
     #[error("the Lock config URI on '{0}' must use https, or http only to a loopback host")]
     InsecureConfigUri(String),
 }
@@ -707,7 +709,7 @@ pub enum InitLockServiceError {
 fn create_trace_sink(
     trace: Option<TraceRoute<'_>>,
     lock_config: &LockConfig,
-    access_token: Result<&LockAccessToken, InvalidAccessToken>,
+    access_token: Result<&LockAccessToken, access_token::InvalidAccessToken>,
     source: Option<TokenSource>,
     accept_invalid_certs: bool,
     http_conf: HttpClientConfig,

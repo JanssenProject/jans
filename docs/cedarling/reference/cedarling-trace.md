@@ -61,6 +61,7 @@ To see why Lock Server refused a record, set `errorReasonEnabled: true` in Lock 
 | HTTP `403` `client_not_bound` | no evidence domain for the Cedarling client | `defaultEvidenceDomainId` |
 | HTTP `403` "Invalid token or insufficient scopes" | the token has no `trace.write` scope | add the scope, see [Auth Server and Lock Server setup](#auth-server-and-lock-server-setup) |
 | HTTP `401` after one renewal, or at once with `CEDARLING_LOCK_ACCESS_TOKEN_JWT` | the token is invalid or expired; a token set by hand cannot be renewed | check the token or use DCR |
+| `ERROR` "could not be sent with the reissued Lock Server token", counted in `trace.dropped` | the renewed token has a character no header can carry; the batch is not retried, and the next `401` renews again | check the tokens the Auth Server issues to the Cedarling client |
 | records refused with `chain_not_registered` | Lock Server does not register chains from their first record | `chainRegistrationMode: FIRST_OBSERVED` |
 | records refused with `producer_not_allowed` | the producer id is not allowed | add `CEDARLING_TRACE_PRODUCER_ID` to `defaultAllowedProducerIds` |
 | records refused with `unknown_producer_key` | the key is not registered in Lock Server | register the key Cedarling logged at startup |
