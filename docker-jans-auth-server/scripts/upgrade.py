@@ -81,6 +81,20 @@ def _transform_lock_dynamic_config(conf, manager):
             "maxBulkRecords": 100,
             "maxBulkRequestBytes": 4194304,
         }),
+        ("metricAggregationConfiguration", {
+            "enabled": True,
+            "runIntervalSeconds": 300,
+            "maxBucketsPerRun": 48,
+            "recomputeHourly": 2,
+            "recomputeDaily": 1,
+            "recomputeWeekly": 1,
+            "recomputeMonthly": 1,
+            "keepHourlyDays": 90,
+            "keepDailyDays": 730,
+            "keepWeeklyDays": 1825,
+            "keepMonthlyDays": 3650,
+            "leaseSeconds": 600
+        }),
     ]:
         if missing_key not in conf:
             conf[missing_key] = value
