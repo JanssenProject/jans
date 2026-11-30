@@ -459,7 +459,7 @@ fn spawn_jwks_refresh(loader: &TrustedIssuerLoader, iss: IssClaim, jwks_uri: url
         }
     }
 
-    spawn_task(keep_jwks_updated(JwksRefreshParams {
+    let refresh = keep_jwks_updated(JwksRefreshParams {
         key_service: loader.key_service.clone(),
         iss,
         jwks_uri,
@@ -468,9 +468,14 @@ fn spawn_jwks_refresh(loader: &TrustedIssuerLoader, iss: IssClaim, jwks_uri: url
         config_override,
         notify,
         logger: loader.logger.clone(),
-        cancel_tkn: loader.jwks_cancel_token.clone(),
         http_client: loader.http_client.clone(),
-    }));
+    });
+    let cancel_tkn = loader.jwks_cancel_token.clone();
+    // Stops the task at whichever await it is on, a key fetch included: the keys
+    // are only stored once a fetch has completed.
+    spawn_task(async move {
+        cancel_tkn.run_until_cancelled(refresh).await;
+    });
 }
 
 /// Fetches the `OpenID` configuration of a discovery issuer and checks that it
@@ -524,7 +529,6 @@ struct JwksRefreshParams {
     config_override: Option<u64>,
     notify: Arc<Notify>,
     logger: Option<Logger>,
-    cancel_tkn: CancellationToken,
     http_client: HttpClient,
 }
 
@@ -539,7 +543,6 @@ async fn keep_jwks_updated(params: JwksRefreshParams) {
         config_override,
         notify,
         logger,
-        cancel_tkn,
         http_client,
     } = params;
 
@@ -555,7 +558,6 @@ async fn keep_jwks_updated(params: JwksRefreshParams) {
                     sleep(Duration::from_secs(min_interval.as_secs() - elapsed)).await;
                 }
             },
-            () = cancel_tkn.cancelled() => { break; },
         }
 
         logger.log_any(JwtLogEntry::new(
@@ -599,10 +601,7 @@ async fn keep_jwks_updated(params: JwksRefreshParams) {
                     Some(LogLevel::ERROR),
                 ));
 
-                tokio::select! {
-                    () = sleep(REFRESH_RETRY_DELAY) => {},
-                    () = cancel_tkn.cancelled() => { break; },
-                }
+                sleep(REFRESH_RETRY_DELAY).await;
             },
         }
     }
@@ -1342,6 +1341,67 @@ mod test {
         assert!(
             Arc::ptr_eq(&first, &notifier()),
             "a second issuer for the iss should reuse the running refresh"
+        );
+    }
+
+    /// Cancelling stops the JWKS refresh task even while a key fetch hangs, so a
+    /// dropped `JwtService` leaves no task behind.
+    #[tokio::test]
+    async fn cancelled_jwks_refresh_stops_during_a_fetch() {
+        // Accepts connections but never answers, so a fetch hangs.
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
+            .await
+            .expect("a local port is free");
+        let jwks = Url::parse(&format!(
+            "http://{}/keys",
+            listener.local_addr().expect("the listener has an address")
+        ))
+        .expect("valid url");
+        let mut loader = create_loader(
+            JwtConfig {
+                jwks_refresh_min_interval: 0,
+                ..sig_validation_config()
+            },
+            1,
+        );
+        loader.http_client = HttpClient::new(HttpClientConfig {
+            max_retries: 0,
+            retry_delay: Duration::from_millis(3),
+            request_timeout: Duration::from_secs(60),
+            max_response_size_bytes: None,
+        })
+        .expect("http client should be constructed");
+        let iss = IssClaim::new("https://idp.example");
+
+        spawn_jwks_refresh(&loader, iss.clone(), jwks);
+        let notify = loader
+            .jwks_refresh_notifiers
+            .lock()
+            .expect("acquire jwks_refresh_notifiers lock")
+            .get(&iss)
+            .cloned()
+            .expect("a refresh should be registered for the iss");
+        notify.notify_one();
+        let (_fetch, _) = listener
+            .accept()
+            .await
+            .expect("the refresh task fetches the JWKS");
+        loader.jwks_cancel_token.cancel();
+
+        // The registry, this test and the task hold the notifier; the task lets go
+        // of it when it ends.
+        let task_ended = async {
+            while Arc::strong_count(&notify) > 2 {
+                sleep(Duration::from_millis(10)).await;
+            }
+        };
+        let stopped = tokio::select! {
+            () = task_ended => true,
+            () = sleep(Duration::from_secs(2)) => false,
+        };
+        assert!(
+            stopped,
+            "a cancelled task must stop without waiting for its fetch to time out"
         );
     }
 
