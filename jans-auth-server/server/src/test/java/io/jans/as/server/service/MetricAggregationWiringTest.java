@@ -38,7 +38,7 @@ public class MetricAggregationWiringTest {
         assertEquals(120, manager.getMetricReporterIntervalSeconds());
         assertEquals(9, manager.getMetricReporterKeepDataDays());
         assertSame(aggregationConfiguration, manager.getAggregationConfiguration());
-        assertSame(lockService, manager.getClock());
+        assertSame(lockService.getClock(), manager.getClock());
         assertTrue(manager.isEnabled());
     }
 
