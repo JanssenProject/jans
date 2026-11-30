@@ -810,8 +810,9 @@ mod test {
             .generate_token_with_hs256sig(&mut claims, Some(0))
             .unwrap();
 
+        let list_uri = server.status_list_endpoint().unwrap().to_string();
         let status_lists = Some(Arc::new(IssuerStatusList::for_test(
-            server.status_list_endpoint().unwrap().as_str(),
+            &list_uri,
             StatusList {
                 bit_size,
                 list: status_list.to_vec(),
@@ -834,13 +835,14 @@ mod test {
 
         assert!(
             matches!(
-                err,
+                &err,
                 ValidateJwtError::Status(StatusCheckError::Rejected {
+                    uri,
+                    idx: 0,
                     status: JwtStatus::Invalid,
-                    ..
-                })
+                }) if *uri == list_uri
             ),
-            "GOT {err:?}: {err}"
+            "the token must be rejected as invalid at index 0 of its list, got: {err:?}"
         );
     }
 
@@ -1143,8 +1145,9 @@ mod test {
             .generate_token_with_hs256sig(&mut claims, Some(0))
             .unwrap();
 
+        let list_uri = server.status_list_endpoint().unwrap().to_string();
         let status_lists = Some(Arc::new(IssuerStatusList::for_test(
-            server.status_list_endpoint().unwrap().as_str(),
+            &list_uri,
             StatusList {
                 bit_size: 2u8.try_into().unwrap(),
                 list: vec![0b1010_1010],
@@ -1167,13 +1170,14 @@ mod test {
 
         assert!(
             matches!(
-                err,
+                &err,
                 ValidateJwtError::Status(StatusCheckError::Rejected {
+                    uri,
+                    idx: 0,
                     status: JwtStatus::Suspended,
-                    ..
-                })
+                }) if *uri == list_uri
             ),
-            "GOT {err:?}: {err}"
+            "the token must be rejected as suspended at index 0 of its list, got: {err:?}"
         );
     }
 }

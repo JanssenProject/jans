@@ -615,6 +615,7 @@ mod test {
     use crate::http::HttpClientConfig;
     use crate::jwt::StatusCheckError;
     use crate::jwt::key_service::DecodingKeyInfo;
+    use crate::jwt::status_list::JwtStatus;
     use crate::jwt::test_utils::{
         MockServer, MockStatusList, create_failing_trusted_issuer,
         create_unreachable_trusted_issuer, generate_jwks, generate_keypair_hs256,
@@ -1461,14 +1462,27 @@ mod test {
             "trusted issuer should be inserted into issuer index"
         );
 
-        // Verify the issuer's status list is registered
-        let status_list_uri = server.status_list_endpoint().unwrap();
+        // Verify the issuer's status list is registered and loaded: the mock serves
+        // `VALID` at index 0 and `INVALID` at index 1.
+        let endpoint = server.status_list_endpoint().unwrap();
+        let status_list_uri = endpoint.to_string();
+        let list = loader
+            .status_lists
+            .list_for(&issuer_claim, &endpoint)
+            .expect("the issuer's status list should be registered");
+        let now = jsonwebtoken::get_current_timestamp();
+        list.check_status(&status_list_uri, 0, now)
+            .expect("the loaded list holds VALID at index 0");
+        let err = list
+            .check_status(&status_list_uri, 1, now)
+            .expect_err("the loaded list holds INVALID at index 1");
         assert!(
-            loader
-                .status_lists
-                .list_for(&issuer_claim, &status_list_uri)
-                .is_some(),
-            "the issuer's status list should be registered"
+            matches!(
+                &err,
+                StatusCheckError::Rejected { uri, idx: 1, status: JwtStatus::Invalid }
+                    if *uri == status_list_uri
+            ),
+            "the list must be the one the issuer serves, got: {err:?}"
         );
     }
 

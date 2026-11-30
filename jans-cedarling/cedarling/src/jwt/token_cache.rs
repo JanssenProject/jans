@@ -390,6 +390,40 @@ mod tests {
         )]))
     }
 
+    /// A trusted issuer whose `iss` the loader derives from its configuration
+    /// endpoint, as for a real issuer.
+    fn trusted_issuer(host: &str) -> Arc<TrustedIssuer> {
+        let configuration =
+            url::Url::parse(&format!("https://{host}/.well-known/openid-configuration"))
+                .expect("valid configuration url");
+        Arc::new(
+            TrustedIssuer::from_configuration(host.replace('.', "_"), configuration)
+                .expect("the configuration endpoint derives an iss"),
+        )
+    }
+
+    /// A JWT of `issuer`, so it is indexed under that issuer's `iss`.
+    fn token_of(issuer: &Arc<TrustedIssuer>, now: DateTime<Utc>) -> Arc<Token> {
+        Arc::new(Token::new(
+            TokenClaims::from(HashMap::from([(
+                "exp".to_string(),
+                json!(now.timestamp() + 3600),
+            )])),
+            TokenIssuer::Jwt(issuer.clone()),
+        ))
+    }
+
+    /// How many entries the cache holds, retired or not.
+    fn cached_entries(cache: &TokenCache) -> usize {
+        cache
+            .cache
+            .as_ref()
+            .expect("the token cache is enabled")
+            .read()
+            .expect("token cache lock shouldn't be poisoned")
+            .len()
+    }
+
     fn access_token_kind() -> TokenKind<'static> {
         TokenKind::AuthorizeMultiIssuer("Acme::Access_Token".into())
     }
@@ -454,29 +488,68 @@ mod tests {
         let now = Utc::now();
         let cache = token_cache(600);
         let kind = access_token_kind();
-        let acme = iss("https://acme.example.com");
-        let other = iss("https://other.example.com");
+        let acme = trusted_issuer("acme.example.com");
+        let other = trusted_issuer("other.example.com");
 
         cache
-            .lookup_jwt(&kind, "cached", &acme)
+            .lookup_jwt(&kind, "cached", acme.iss_claim())
             .miss()
             .expect("nothing is cached yet")
-            .save(token_with_exp(now, 3600), now);
+            .save(token_of(&acme, now), now);
         let in_flight = cache
-            .lookup_jwt(&kind, "in-flight", &acme)
+            .lookup_jwt(&kind, "in-flight", acme.iss_claim())
             .miss()
             .expect("nothing is cached yet");
 
-        cache.invalidate_issuer(&other);
-        in_flight.save(token_with_exp(now, 3600), now);
+        cache.invalidate_issuer(other.iss_claim());
+        in_flight.save(token_of(&acme, now), now);
 
         assert!(
-            cache.lookup_jwt(&kind, "cached", &acme).hit().is_some(),
+            cache
+                .lookup_jwt(&kind, "cached", acme.iss_claim())
+                .hit()
+                .is_some(),
             "a token of another issuer stays cached"
         );
         assert!(
-            cache.lookup_jwt(&kind, "in-flight", &acme).hit().is_some(),
+            cache
+                .lookup_jwt(&kind, "in-flight", acme.iss_claim())
+                .hit()
+                .is_some(),
             "a token of another issuer validated meanwhile is cached"
+        );
+    }
+
+    /// A retired key is never looked up again, so invalidating an issuer must
+    /// also free its entries rather than leave them until they expire.
+    #[test]
+    fn invalidating_an_issuer_frees_only_its_entries() {
+        let now = Utc::now();
+        let cache = token_cache(600);
+        let kind = access_token_kind();
+        let acme = trusted_issuer("acme.example.com");
+        let other = trusted_issuer("other.example.com");
+        for (issuer, jwt) in [(&acme, "acme-jwt"), (&other, "other-jwt")] {
+            cache
+                .lookup_jwt(&kind, jwt, issuer.iss_claim())
+                .miss()
+                .expect("nothing is cached yet")
+                .save(token_of(issuer, now), now);
+        }
+
+        cache.invalidate_issuer(acme.iss_claim());
+
+        assert_eq!(
+            cached_entries(&cache),
+            1,
+            "only the entry of the invalidated issuer is freed"
+        );
+        assert!(
+            cache
+                .lookup_jwt(&kind, "other-jwt", other.iss_claim())
+                .hit()
+                .is_some(),
+            "the token of the other issuer stays cached"
         );
     }
 
