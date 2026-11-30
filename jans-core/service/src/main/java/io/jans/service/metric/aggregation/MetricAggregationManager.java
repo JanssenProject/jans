@@ -151,6 +151,12 @@ public abstract class MetricAggregationManager {
     @Inject
     private Event<TimerEvent> timerEvent;
 
+    @Inject
+    private MetricService metricService;
+
+    @Inject
+    private ClusterLockService clusterLockService;
+
     private final AtomicBoolean isActive = new AtomicBoolean(false);
     private final AtomicLong lastScheduledSlot = new AtomicLong(Long.MIN_VALUE);
     private final ConcurrentMap<String, Instant> lastWarnings = new ConcurrentHashMap<>();
@@ -388,12 +394,16 @@ public abstract class MetricAggregationManager {
      * @return the metric service of the application: application type, metric base DN, entry manager of
      *         the metric rows, node identifier and the reporter switch
      */
-    protected abstract MetricService getMetricService();
+    protected MetricService getMetricService() {
+        return metricService;
+    }
 
     /**
      * @return the cluster lock service of the application, which holds the claims and the task state row
      */
-    protected abstract ClusterLockService getClusterLockService();
+    protected ClusterLockService getClusterLockService() {
+        return clusterLockService;
+    }
 
     /**
      * @return the aggregation configuration of the application; {@code null} means all defaults

@@ -34,6 +34,7 @@ import io.jans.orm.exception.EntryPersistenceException;
 import io.jans.orm.exception.operation.DuplicateEntryException;
 import io.jans.orm.exception.operation.MissingEntrySearchException;
 import io.jans.orm.search.filter.Filter;
+import io.jans.service.metric.inject.ReportMetric;
 import jakarta.inject.Inject;
 
 /**
@@ -88,7 +89,9 @@ public abstract class ClusterLockService {
     static final String WARNING_PERSIST_FAILURE = "persist-failure:";
     static final String WARNING_UNSUPPORTED_BACKEND = "unsupported-backend:";
 
+    // Claim and aggregate writes must use the same SQL transaction manager.
     @Inject
+    @ReportMetric
     private PersistenceEntryManager entryManager;
 
     private volatile Clock clock = Clock.systemUTC();

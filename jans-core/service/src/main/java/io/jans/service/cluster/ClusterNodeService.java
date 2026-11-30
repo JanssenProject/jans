@@ -161,7 +161,7 @@ public abstract class ClusterNodeService {
     }
 
     protected void persist(ClusterNode clusterNode) {
-        entryManager.persistNew(clusterNode);
+        entryManager.persist(clusterNode);
     }
 
     public void update(ClusterNode clusterNode) {
@@ -171,6 +171,13 @@ public abstract class ClusterNodeService {
     // all logs must be INFO here, because allocate method is called during initialization before
     // LoggerService set loggingLevel from config.
     public ClusterNode allocate() {
+        String persistenceType = entryManager.getPersistenceType(getBaseClusterNodeDn());
+        if (!PersistenceEntryManager.PERSITENCE_TYPES.sql.name().equals(persistenceType)
+                && !PersistenceEntryManager.PERSITENCE_TYPES.ldap.name().equals(persistenceType)) {
+            log.warn("Cluster node allocation requires insert-only persistence, unavailable for {}", persistenceType);
+            return null;
+        }
+
         log.info("Allocating node, getLockKey() {}... ", getLockKey());
 
         // Try to use existing expired entry (node is expired if not used for 3 minutes)

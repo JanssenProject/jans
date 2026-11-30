@@ -15,6 +15,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import java.lang.reflect.Field;
+import java.time.Clock;
 
 import org.junit.jupiter.api.Test;
 
@@ -26,12 +27,18 @@ import io.jans.fido2.service.cluster.Fido2ClusterNodeService;
 import io.jans.fido2.service.shared.MetricService;
 import io.jans.model.ApplicationType;
 import io.jans.model.metric.aggregation.MetricAggregationConfiguration;
+import io.jans.service.cluster.ClusterLockService;
 import io.jans.service.metric.aggregation.MetricAggregationManager;
+import io.jans.service.metric.inject.ReportMetric;
+import jakarta.inject.Inject;
 
 class Fido2MetricAggregationWiringTest {
 
 	private static void set(Object target, String name, Object value) throws Exception {
-		Field field = target.getClass().getDeclaredField(name);
+		Class<?> declaringClass = target instanceof MetricAggregationManager
+				&& ("metricService".equals(name) || "clusterLockService".equals(name))
+				? MetricAggregationManager.class : target.getClass();
+		Field field = declaringClass.getDeclaredField(name);
 		field.setAccessible(true);
 		field.set(target, value);
 	}
@@ -99,15 +106,10 @@ class Fido2MetricAggregationWiringTest {
 	}
 
 	@Test
-	void claimsUseTheMetricEntryManager() throws Exception {
-		MetricService metrics = mock(MetricService.class);
-		io.jans.orm.PersistenceEntryManager persistence = mock(io.jans.orm.PersistenceEntryManager.class);
-		when(metrics.getEntryManager()).thenReturn(persistence);
-		Fido2ClusterLockService service = new Fido2ClusterLockService();
-		set(service, "metricService", metrics);
-		java.lang.reflect.Method getter = service.getClass().getDeclaredMethod("getEntryManager");
-		getter.setAccessible(true);
-		assertSame(persistence, getter.invoke(service));
+	void claimsInjectTheMetricEntryManagerInTheBaseService() throws Exception {
+		Field manager = ClusterLockService.class.getDeclaredField("entryManager");
+		assertTrue(manager.isAnnotationPresent(Inject.class));
+		assertTrue(manager.isAnnotationPresent(ReportMetric.class));
 	}
 
 	@Test
@@ -119,14 +121,14 @@ class Fido2MetricAggregationWiringTest {
 		MetricService metricService = mock(MetricService.class);
 		when(metricService.isMetricReporterEnabled()).thenReturn(true);
 		Fido2ClusterLockService lockService = mock(Fido2ClusterLockService.class);
+		when(lockService.getClock()).thenReturn(Clock.systemUTC());
 
 		Fido2MetricAggregationManager manager = new Fido2MetricAggregationManager();
 		set(manager, "metricService", metricService);
 		set(manager, "clusterLockService", lockService);
 		set(manager, "appConfiguration", appConfiguration);
 
-		assertSame(metricService, manager.getMetricService());
-		assertSame(lockService, manager.getClusterLockService());
+		assertSame(lockService.getClock(), manager.getClock());
 		assertEquals(120, manager.getMetricReporterIntervalSeconds());
 		assertEquals(7, manager.getMetricReporterKeepDataDays());
 		assertNull(manager.getAggregationConfiguration());

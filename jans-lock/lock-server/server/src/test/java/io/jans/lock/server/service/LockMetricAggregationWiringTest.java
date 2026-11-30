@@ -32,12 +32,16 @@ import io.jans.lock.model.config.AppConfiguration;
 import io.jans.lock.model.config.BaseDnConfiguration;
 import io.jans.lock.model.config.StaticConfiguration;
 import io.jans.model.metric.aggregation.MetricAggregationConfiguration;
+import io.jans.service.metric.aggregation.MetricAggregationManager;
 import io.jans.service.metric.aggregation.MetricAggregationRunResult;
 
 class LockMetricAggregationWiringTest {
 
 	private static void set(Object target, String name, Object value) throws Exception {
-		Field field = target.getClass().getDeclaredField(name);
+		Class<?> declaringClass = target instanceof MetricAggregationManager
+				&& ("metricService".equals(name) || "clusterLockService".equals(name))
+				? MetricAggregationManager.class : target.getClass();
+		Field field = declaringClass.getDeclaredField(name);
 		field.setAccessible(true);
 		field.set(target, value);
 	}

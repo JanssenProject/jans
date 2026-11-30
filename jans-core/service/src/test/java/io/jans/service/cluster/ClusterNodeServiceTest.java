@@ -9,8 +9,6 @@ package io.jans.service.cluster;
 import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertNotNull;
 import static org.testng.Assert.assertNull;
-import static org.testng.Assert.assertTrue;
-import static org.testng.Assert.expectThrows;
 
 import java.util.Arrays;
 import java.util.Collections;
@@ -23,7 +21,6 @@ import org.testng.annotations.Test;
 
 import io.jans.model.cluster.ClusterNode;
 import io.jans.orm.PersistenceEntryManager;
-import io.jans.orm.exception.EntryPersistenceException;
 import io.jans.service.test.cluster.FixedClusterNodeService;
 import io.jans.service.test.orm.InMemoryEntryManager;
 
@@ -42,21 +39,16 @@ public class ClusterNodeServiceTest {
     private static final long EXPIRED_MILLIS = ClusterNodeService.DELAY_AFTER_EXPIRATION + 60_000L;
 
     @Test
-    public void createOnlyInsertDoesNotUseFakeUpsertSemantics() {
+    public void allocationRefusesUpsertBackends() {
         for (PersistenceEntryManager.PERSITENCE_TYPES type : Arrays.asList(
                 PersistenceEntryManager.PERSITENCE_TYPES.spanner, PersistenceEntryManager.PERSITENCE_TYPES.couchbase)) {
             InMemoryEntryManager fake = new InMemoryEntryManager(type.name());
-            PersistenceEntryManager manager = fake.getEntryManager();
-            ClusterNode first = node(0, TYPE_A, "key-a", new Date());
-            ClusterNode replacement = node(0, TYPE_B, "key-b", new Date());
-            manager.persistNew(first);
-            first.setLockKey("mutated");
-            EntryPersistenceException failure = expectThrows(EntryPersistenceException.class, () -> manager.persistNew(replacement));
-            assertTrue(ClusterLockService.isDuplicate(failure));
-            assertNode(fake.get(dn(0), ClusterNode.class), 0, TYPE_A, "key-a");
+            fake.put(node(0, TYPE_A, "key-a", new Date()));
+            FixedClusterNodeService service = new FixedClusterNodeService(fake.getEntryManager(), BASE_DN, TYPE_B, "key-b");
 
-            manager.persist(replacement);
-            assertNode(fake.get(dn(0), ClusterNode.class), 0, TYPE_B, "key-b");
+            assertNull(service.allocate());
+            assertEquals(fake.getCallCount("persist"), 0);
+            assertNode(fake.get(dn(0), ClusterNode.class), 0, TYPE_A, "key-a");
         }
     }
 
@@ -125,7 +117,7 @@ public class ClusterNodeServiceTest {
         fake.put(node(0, TYPE_A, "key-a0", new Date(now)));
         AtomicBoolean raced = new AtomicBoolean();
         fake.setFailureInjector((method, args) -> {
-            if ("persistNew".equals(method) && raced.compareAndSet(false, true)) {
+            if ("persist".equals(method) && raced.compareAndSet(false, true)) {
                 fake.put(node(1, TYPE_A, "key-a1", new Date(now)));
             }
             return null;

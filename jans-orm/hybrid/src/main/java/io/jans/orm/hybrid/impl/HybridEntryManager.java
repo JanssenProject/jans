@@ -414,11 +414,6 @@ public class HybridEntryManager extends BaseEntryManager<HybridPersistenceOperat
     	return persistenceEntryManager.updateWithVersion(entry);
     }
 
-	@Override
-    public void persistNew(Object entry) {
-        getEntryManagerForDn(getDNValue(entry, entry.getClass())).persistNew(entry);
-    }
-
     @Override
     public void persist(Object entry) {
         Class<?> entryClass = entry.getClass();

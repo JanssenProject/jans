@@ -7,10 +7,7 @@
 package io.jans.fido2.service.metric;
 
 import io.jans.fido2.model.conf.AppConfiguration;
-import io.jans.fido2.service.cluster.Fido2ClusterLockService;
-import io.jans.fido2.service.shared.MetricService;
 import io.jans.model.metric.aggregation.MetricAggregationConfiguration;
-import io.jans.service.cluster.ClusterLockService;
 import io.jans.service.metric.aggregation.MetricAggregationManager;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
@@ -24,23 +21,7 @@ import jakarta.inject.Inject;
 public class Fido2MetricAggregationManager extends MetricAggregationManager {
 
     @Inject
-    private MetricService metricService;
-
-    @Inject
-    private Fido2ClusterLockService clusterLockService;
-
-    @Inject
     private AppConfiguration appConfiguration;
-
-    @Override
-    protected MetricService getMetricService() {
-        return metricService;
-    }
-
-    @Override
-    protected ClusterLockService getClusterLockService() {
-        return clusterLockService;
-    }
 
     @Override
     protected MetricAggregationConfiguration getAggregationConfiguration() {
