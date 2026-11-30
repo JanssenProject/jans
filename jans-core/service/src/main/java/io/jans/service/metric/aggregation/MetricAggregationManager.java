@@ -21,6 +21,7 @@ import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.TreeSet;
@@ -30,6 +31,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Function;
 import java.util.function.Consumer;
+import java.util.stream.Collectors;
 
 import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
@@ -38,6 +40,7 @@ import org.slf4j.LoggerFactory;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 
 import io.jans.model.cluster.ClusterLock;
 import io.jans.model.metric.MetricAggregationType;
@@ -100,6 +103,8 @@ import jakarta.inject.Inject;
  * {@link #initTimer()} after the metric service timer has started.</p>
  */
 public abstract class MetricAggregationManager {
+
+    private static final String PENDING_RECOMPUTES = "pendingRecomputes";
 
     private static final Logger LOG = LoggerFactory.getLogger(MetricAggregationManager.class);
 
@@ -271,6 +276,7 @@ public abstract class MetricAggregationManager {
             }
 
             RunContext context = new RunContext(metricService, lockService, configuration, claim, task, applicationType, now);
+            context.pendingRecomputes = parsePendingRecomputes(readObject(storedJson));
             context.coverageStarts.putAll(parseCoverageStarts(storedJson));
             context.savedCoverageStarts.putAll(context.coverageStarts);
             initWatermarks(context, stored);
@@ -504,7 +510,8 @@ public abstract class MetricAggregationManager {
 
         Instant limit = level == MetricAggregationType.HOURLY ? null : context.watermarks.get(MetricAggregator.sourceLevel(level));
         List<PeriodBucket> plan = plan(level, watermark, context.now, context.grace, getRecompute(level, configuration),
-                configuration.getMaxBucketsPerRun(), limit, retentionFloor);
+                configuration.getMaxBucketsPerRun(), limit, retentionFloor,
+                context.pendingRecomputes.getOrDefault(level, Collections.emptySet()));
         LOG.debug("Metric aggregation for '{}': {} plan {} (watermark {})", context.applicationType, level, plan, watermark);
 
         // Buckets that end at or before the watermark were written by an earlier run
@@ -554,7 +561,8 @@ public abstract class MetricAggregationManager {
      * Lists the buckets to process at one level, oldest first: the last {@code recompute} closed
      * buckets, plus the closed buckets from the watermark forward, at most {@code maxBuckets} in total.
      * A bucket is closed when {@code now >= end + grace}; when {@code limit} is given, a bucket must also
-     * end at or before it. With a cap of one, a ready forward bucket takes precedence over recomputation.
+     * end at or before it. Pending corrections take priority, then a ready forward bucket takes
+     * precedence over routine recomputation when the cap is one.
      */
     static List<PeriodBucket> plan(MetricAggregationType level, Instant watermark, Instant now, Duration grace, int recompute,
             int maxBuckets, Instant limit) {
@@ -563,6 +571,11 @@ public abstract class MetricAggregationManager {
 
     static List<PeriodBucket> plan(MetricAggregationType level, Instant watermark, Instant now, Duration grace, int recompute,
             int maxBuckets, Instant limit, Instant retentionFloor) {
+        return plan(level, watermark, now, grace, recompute, maxBuckets, limit, retentionFloor, Collections.emptySet());
+    }
+
+    private static List<PeriodBucket> plan(MetricAggregationType level, Instant watermark, Instant now, Duration grace, int recompute,
+            int maxBuckets, Instant limit, Instant retentionFloor, Set<Instant> pending) {
         Instant upper = now.minus(grace);
         if ((limit != null) && limit.isBefore(upper)) {
             upper = limit;
@@ -595,16 +608,34 @@ public abstract class MetricAggregationManager {
             bucket = PeriodMath.next(bucket);
         }
 
-        if (maxBuckets == 1 && !bucketForForward(level, watermark, retentionFloor).getEnd().isAfter(upper)) {
+        TreeSet<PeriodBucket> readyCorrections = new TreeSet<>();
+        for (Instant start : pending) {
+            if (!start.isBefore(watermark) || (retentionFloor != null && start.isBefore(retentionFloor))) {
+                continue;
+            }
+            PeriodBucket correction = PeriodMath.bucketContaining(level, start);
+            if (!correction.getEnd().isAfter(upper)) {
+                readyCorrections.add(correction);
+            }
+        }
+
+        if (maxBuckets == 1 && readyCorrections.isEmpty()
+                && !bucketForForward(level, watermark, retentionFloor).getEnd().isAfter(upper)) {
             return new ArrayList<>(Collections.singletonList(bucketForForward(level, watermark, retentionFloor)));
         }
 
-        List<PeriodBucket> result = new ArrayList<>(Math.min(buckets.size(), maxBuckets));
+        List<PeriodBucket> result = new ArrayList<>(Math.min(buckets.size() + readyCorrections.size(), maxBuckets));
+        Iterator<PeriodBucket> corrections = readyCorrections.iterator();
+        while (corrections.hasNext() && result.size() < maxBuckets) {
+            result.add(corrections.next());
+        }
+        buckets.removeAll(readyCorrections);
         Iterator<PeriodBucket> iterator = buckets.iterator();
         while (iterator.hasNext() && (result.size() < maxBuckets)) {
             result.add(iterator.next());
         }
 
+        Collections.sort(result);
         return result;
     }
 
@@ -775,38 +806,71 @@ public abstract class MetricAggregationManager {
      * insert, and with it a database server error log line, for every recomputed row.
      */
     private int write(RunContext context, PeriodBucket bucket, List<MetricAggregationEntry> entries, boolean findFirst) {
-        Consumer<Runnable> transaction = work -> context.lockService.withActiveClaim(context.claim, context.entryManager,
-                context.aggregator.getAggregationBaseDn(), () -> {
-                    ClusterLock writer = context.entryManager.findForUpdate(ClusterLock.class,
-                            context.lockService.buildStateDn(context.task));
-                    if (writer == null || !context.claim.getLockKey().equals(writer.getLockKey())) {
-                        throw new IllegalStateException("Task writer changed before aggregate commit");
-                    }
-                    checkRetention(context, bucket);
-                    work.run();
-                    checkRetention(context, bucket);
-                    return null;
-                });
+        Map<MetricAggregationType, Set<Instant>> pending;
         try {
-            transaction.accept(() -> {
-                for (MetricAggregationEntry entry : entries) {
-                    upsertInTransaction(context.entryManager, entry, findFirst);
-                }
-            });
+            pending = writeBucket(context, bucket, entries, findFirst);
         } catch (RuntimeException ex) {
             if (!ClusterLockService.isDuplicate(ex)) {
                 throw ex;
             }
-            // PostgreSQL aborts a transaction on a duplicate. Retry the entire bucket only after
-            // rollback, in a fresh fenced transaction which reads existing rows before inserting.
-            transaction.accept(() -> {
-                for (MetricAggregationEntry entry : entries) {
-                    upsertInTransaction(context.entryManager, entry, true);
-                }
-            });
+            // Retry in a fresh fenced transaction after PostgreSQL rolls back the duplicate insert.
+            pending = writeBucket(context, bucket, entries, true);
         }
+        context.pendingRecomputes = pending;
         context.rowsWritten += entries.size();
         return entries.size();
+    }
+
+    private Map<MetricAggregationType, Set<Instant>> writeBucket(RunContext context, PeriodBucket bucket,
+            List<MetricAggregationEntry> entries, boolean findFirst) {
+        return context.lockService.withActiveClaim(context.claim, context.entryManager, context.aggregator.getAggregationBaseDn(), () -> {
+            ClusterLock writer = context.entryManager.findForUpdate(ClusterLock.class, context.lockService.buildStateDn(context.task));
+            if (writer == null || !context.claim.getLockKey().equals(writer.getLockKey())) {
+                throw new IllegalStateException("Task writer changed before aggregate commit");
+            }
+            checkRetention(context, bucket);
+            boolean corrected = false;
+            for (MetricAggregationEntry entry : entries) {
+                if (findFirst) {
+                    MetricAggregationEntry existing = findExisting(context.entryManager, entry.getDn());
+                    if (existing != null) {
+                        corrected |= !Objects.equals(existing.getData(), entry.getData());
+                        mergeInto(context.entryManager, existing, entry);
+                        continue;
+                    }
+                    corrected = true;
+                }
+                context.entryManager.persist(entry);
+            }
+
+            ObjectNode state = (ObjectNode) readObject(writer.getData());
+            Map<MetricAggregationType, Set<Instant>> pending = parsePendingRecomputes(state);
+            Set<Instant> corrections = pending.get(bucket.getType());
+            boolean updated = corrections != null && corrections.remove(bucket.getStart());
+            if (corrected || updated) {
+                for (MetricAggregationType parent : LEVELS) {
+                    if (parent != MetricAggregationType.HOURLY && MetricAggregator.sourceLevel(parent) == bucket.getType()) {
+                        updated |= pending.computeIfAbsent(parent, key -> new TreeSet<>())
+                                .add(PeriodMath.bucketStart(parent, bucket.getStart()));
+                    }
+                }
+            }
+            if (updated) {
+                if (state == null) {
+                    state = JSON_MAPPER.createObjectNode();
+                }
+                Map<String, List<String>> serialized = pendingState(pending);
+                if (serialized.isEmpty()) {
+                    state.remove(PENDING_RECOMPUTES);
+                } else {
+                    state.set(PENDING_RECOMPUTES, JSON_MAPPER.valueToTree(serialized));
+                }
+                writer.setData(state.toString());
+                context.entryManager.merge(writer);
+            }
+            checkRetention(context, bucket);
+            return pending;
+        });
     }
 
     private void checkRetention(RunContext context, PeriodBucket bucket) {
@@ -814,17 +878,6 @@ public abstract class MetricAggregationManager {
                 getSourceKeepDays(bucket.getType(), context.configuration))))) {
             throw new IllegalStateException("Retention no longer covers the complete bucket");
         }
-    }
-
-    private static void upsertInTransaction(PersistenceEntryManager manager, MetricAggregationEntry entry, boolean findFirst) {
-        if (findFirst) {
-            MetricAggregationEntry existing = findExisting(manager, entry.getDn());
-            if (existing != null) {
-                mergeInto(manager, existing, entry);
-                return;
-            }
-        }
-        manager.persist(entry);
     }
 
     static void upsert(PersistenceEntryManager entryManager, MetricAggregationEntry entry, boolean findFirst,
@@ -925,6 +978,10 @@ public abstract class MetricAggregationManager {
                 }
             }
             state.put("coverageStarts", readObject(toStateJson(starts)));
+            Map<String, List<String>> pending = pendingState(parsePendingRecomputes(readObject(json)));
+            if (!pending.isEmpty()) {
+                state.put(PENDING_RECOMPUTES, pending);
+            }
             return toJson(state);
         }, true)) {
             context.watermarks.putAll(merged);
@@ -1086,6 +1143,36 @@ public abstract class MetricAggregationManager {
         return parseState(starts == null ? null : starts.toString());
     }
 
+    private static Map<MetricAggregationType, Set<Instant>> parsePendingRecomputes(JsonNode state) {
+        Map<MetricAggregationType, Set<Instant>> pending = new EnumMap<>(MetricAggregationType.class);
+        if (state != null) {
+            JsonNode corrections = state.path(PENDING_RECOMPUTES);
+            for (MetricAggregationType level : LEVELS) {
+                for (JsonNode value : corrections.path(level.getValue())) {
+                    try {
+                        Instant start = Instant.parse(value.asText());
+                        if (start.equals(PeriodMath.bucketStart(level, start))) {
+                            pending.computeIfAbsent(level, key -> new TreeSet<>()).add(start);
+                        }
+                    } catch (DateTimeParseException ex) {
+                        LOG.debug("Ignoring unreadable {} pending recompute", level);
+                    }
+                }
+            }
+        }
+        return pending;
+    }
+
+    private static Map<String, List<String>> pendingState(Map<MetricAggregationType, Set<Instant>> pending) {
+        Map<String, List<String>> state = new LinkedHashMap<>();
+        pending.forEach((level, starts) -> {
+            if (!starts.isEmpty()) {
+                state.put(level.getValue(), starts.stream().map(Instant::toString).collect(Collectors.toList()));
+            }
+        });
+        return state;
+    }
+
     static String toStateJson(Map<MetricAggregationType, Instant> watermarks) {
         Map<String, Object> state = new LinkedHashMap<>();
         for (MetricAggregationType level : LEVELS) {
@@ -1173,6 +1260,8 @@ public abstract class MetricAggregationManager {
         private final Map<MetricAggregationType, Integer> buckets = new EnumMap<>(MetricAggregationType.class);
         private final Map<MetricAggregationType, Integer> failedBuckets = new EnumMap<>(MetricAggregationType.class);
         private final Map<String, MetricDataEntry> carry = new HashMap<>();
+
+        private Map<MetricAggregationType, Set<Instant>> pendingRecomputes;
 
         private int rowsWritten;
         private boolean carryValid;

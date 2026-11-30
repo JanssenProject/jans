@@ -769,6 +769,50 @@ public class MetricAggregationManagerTest {
     }
 
     @Test
+    public void hourlyCorrectionRetriesDailyOutsideItsWindowAndQueuesBothParents() {
+        String day = "2026-11-23T00:00:00Z";
+        Instant hour = at("2026-11-23T23:00:00Z");
+        Instant end = hour.plus(Duration.ofHours(1));
+        clock.setInstant(end.plus(Duration.ofMinutes(15)));
+        assertTrue(saveSeedState(lockService("seed"), current ->
+                "{\"HOURLY\":\"2026-11-23T23:00:00Z\",\"DAILY\":\"" + day + "\","
+                + "\"coverageStarts\":{\"HOURLY\":\"2026-11-01T00:00:00Z\",\"DAILY\":\"2026-11-01T00:00:00Z\"}}"));
+        seedCounter("h1", COUNTER, null, hour, end, 1);
+        assertEquals(manager("first", 30).runOnce().getStatus(), Status.DONE);
+        assertEquals(dailyCount(day), 12);
+
+        clock.advance(Duration.ofMinutes(5));
+        seedCounter("h2", COUNTER, null, hour, end, 1);
+        extraFailure = (name, args) -> "merge".equals(name) && args[0] instanceof MetricAggregationEntry
+                && ((MetricAggregationEntry) args[0]).getAggregationType() == MetricAggregationType.DAILY
+                ? new EntryPersistenceException("Daily write failed") : null;
+        assertEquals(manager("correct", 30).runOnce().getFailedBuckets(MetricAggregationType.DAILY), 1);
+        assertEquals(dailyCount(day), 12);
+        assertTrue(taskStateJson().contains("\"pendingRecomputes\":{\"DAILY\":[\"" + day + "\"]"));
+
+        extraFailure = null;
+        clock.advance(Duration.ofDays(2));
+        assertEquals(manager("retry", 30).runOnce().getStatus(), Status.DONE);
+        assertEquals(dailyCount(day), 24);
+        String pending = taskStateJson().split("\"pendingRecomputes\":", 2)[1];
+        assertFalse(pending.contains("\"DAILY\""));
+        assertTrue(pending.contains("\"WEEKLY\":[\"" + day + "\"]"));
+        assertTrue(pending.contains("\"MONTHLY\":[\"2026-11-01T00:00:00Z\"]"));
+
+        clock.setInstant(at("2026-12-02T12:15:00Z"));
+        MetricAggregationConfiguration configuration = config();
+        configuration.setMaxBucketsPerRun(256);
+        assertEquals(manager("finish", 30, configuration).runOnce().getStatus(), Status.DONE);
+        assertEquals(data(MetricAggregationType.WEEKLY, COUNTER, null, day).getCount(), 24);
+        assertEquals(data(MetricAggregationType.MONTHLY, COUNTER, null, "2026-11-01T00:00:00Z").getCount(), 24);
+        assertFalse(taskStateJson().contains("\"pendingRecomputes\""));
+    }
+
+    private String taskStateJson() {
+        return lockService("reader").loadState(TASK).get();
+    }
+
+    @Test
     public void laterRawPageFailureLeavesBucketUnwrittenAndRetryable() {
         Instant from = at("2026-11-24T10:00:00Z");
         for (String host : Arrays.asList("h1", "h2", "h3")) {
