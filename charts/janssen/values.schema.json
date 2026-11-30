@@ -472,6 +472,18 @@
                                     "description": "Enable Lock Trace Admin gRPC endpoint /io.jans.lock.trace.TraceAdminService",
                                     "type": "boolean"
                                 },
+                                "lockGovopsConfigEnabled": {
+                                    "description": "Enable endpoint /.well-known/govops-trace-configuration",
+                                    "type": "boolean"
+                                },
+                                "lockGovopsConfigLabels": {
+                                    "description": "Lock govops config ingress resource labels. key app is taken",
+                                    "type": "object"
+                                },
+                                "lockGovopsConfigAdditionalAnnotations": {
+                                    "description": "Lock govops config ingress resource additional annotations.",
+                                    "type": "object"
+                                },
                                 "authzenConfigEnabled": {
                                     "description": "Enable endpoint /.well-known/authzen-configuration",
                                     "type": "boolean"
