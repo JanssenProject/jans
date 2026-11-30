@@ -42,21 +42,18 @@ public abstract class ClusterNodeService {
     private PersistenceEntryManager entryManager;
 
     /**
-     * returns ClusterNode by Dn
-     *
-     * @return ClusterNode
+     * @return the node at the given DN if it belongs to this application type, or null for another type
      */
     public ClusterNode getClusterNodeByDn(String dn) {
-        return entryManager.find(ClusterNode.class, dn);
+        ClusterNode node = entryManager.find(ClusterNode.class, dn);
+        return node != null && StringUtils.equals(getClusterNodeType(), node.getType()) ? node : null;
     }
 
     /**
-     * returns ClusterNode by Id
-     *
-     * @return ClusterNode
+     * @return the node with the given ID if it belongs to this application type, or null for another type
      */
     public ClusterNode getClusterNodeById(Integer id) {
-        return entryManager.find(ClusterNode.class, getDnForClusterNode(id));
+        return getClusterNodeByDn(getDnForClusterNode(id));
     }
 
     /**
@@ -195,12 +192,12 @@ public abstract class ClusterNodeService {
                 ClusterNode lockedNode = getClusterNodeByDn(expiredNode.getDn());
 
                 // If lock is ours reset entry and return it
-                if (getLockKey().equals(lockedNode.getLockKey())) {
+                if (lockedNode != null && getLockKey().equals(lockedNode.getLockKey())) {
                     log.info("Re-using existing node {}, getLockKey() {}", lockedNode.getId(), getLockKey());
                     return lockedNode;
                 }
 
-                log.info("Failed to lock node {}, getLockKey() {}", lockedNode.getId(), getLockKey());
+                log.info("Failed to lock node {}, getLockKey() {}", expiredNode.getId(), getLockKey());
             } catch (EntryPersistenceException ex) {
                 log.debug("Unexpected error happened during entry lock", ex);
             }
@@ -235,12 +232,11 @@ public abstract class ClusterNodeService {
                 ClusterNode lockedNode = getClusterNodeByDn(node.getDn());
 
                 // if lock is ours return it
-                if (getLockKey().equals(lockedNode.getLockKey())) {
+                if (lockedNode != null && getLockKey().equals(lockedNode.getLockKey())) {
                     log.info("Successfully created new cluster node {}", node);
                     return lockedNode;
-                } else {
-                    log.info("Locked key does not match. nodeLockKey {} of node {}", lockedNode.getLockKey(), lockedNode.getId());
                 }
+                log.info("Failed to confirm ownership of node {}, getLockKey() {}", node.getId(), getLockKey());
             } catch (EntryPersistenceException ex) {
                 log.debug("Unexpected error happened during entry lock, getLockKey() " + getLockKey(), ex);
             }

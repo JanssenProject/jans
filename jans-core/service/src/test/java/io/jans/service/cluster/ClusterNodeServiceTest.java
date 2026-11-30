@@ -8,6 +8,7 @@ package io.jans.service.cluster;
 
 import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertNotNull;
+import static org.testng.Assert.assertNull;
 import static org.testng.Assert.assertTrue;
 import static org.testng.Assert.expectThrows;
 
@@ -137,6 +138,19 @@ public class ClusterNodeServiceTest {
         assertEquals(serviceB.getPersistedDns(), Arrays.asList(dn(1), dn(2)));
         assertNode(fake.get(dn(1), ClusterNode.class), 1, TYPE_A, "key-a1");
         assertEquals(fake.size(), 3);
+    }
+
+    @Test
+    public void lookupByIdOrDnOnlyReturnsNodesOfTheCallingApplication() {
+        InMemoryEntryManager fake = new InMemoryEntryManager();
+        fake.put(node(0, TYPE_A, "key-a", new Date()));
+        fake.put(node(1, TYPE_B, "key-b", new Date()));
+        FixedClusterNodeService service = new FixedClusterNodeService(fake.getEntryManager(), BASE_DN, TYPE_A, "key-a");
+
+        assertNode(service.getClusterNodeById(0), 0, TYPE_A, "key-a");
+        assertNull(service.getClusterNodeById(1));
+        assertNull(service.getClusterNodeByDn(dn(1)));
+        assertEquals(service.getClusterNodesDns(Arrays.asList(0, 1)), Collections.singletonList(dn(0)));
     }
 
     @Test
