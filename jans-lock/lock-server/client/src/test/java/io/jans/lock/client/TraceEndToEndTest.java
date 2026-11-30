@@ -374,12 +374,19 @@ class TraceEndToEndTest extends BaseLockClientTest {
 			HttpResponse<String> response = client.send(request, HttpResponse.BodyHandlers.ofString());
 			if (response.statusCode() == 200) {
 				wellKnownAudit = readTree(response).path("audit");
-				HttpRequest traceRequest = HttpRequest.newBuilder(
-						URI.create(baseUrl() + "/.well-known/govops-trace-configuration")).GET().build();
-				HttpResponse<String> traceResponse = client.send(traceRequest, HttpResponse.BodyHandlers.ofString());
-				if (traceResponse.statusCode() == 200) {
-					wellKnownTrace = readTree(traceResponse).path("audit");
+				try {
+					HttpRequest traceRequest = HttpRequest
+							.newBuilder(URI.create(baseUrl() + "/.well-known/govops-trace-configuration")).GET()
+							.build();
+					HttpResponse<String> traceResponse = client.send(traceRequest,
+							HttpResponse.BodyHandlers.ofString());
+					if (traceResponse.statusCode() == 200) {
+						wellKnownTrace = readTree(traceResponse).path("audit");
+					}
+				} catch (Exception ex) {
+					// TRACE discovery is optional for resolving the Lock API base path.
 				}
+
 				String healthEndpoint = wellKnownAudit.path("health_endpoint").asText("");
 				String path = healthEndpoint.isEmpty() ? "" : URI.create(healthEndpoint).getPath();
 				if (path != null && path.endsWith(HEALTH_ENDPOINT_SUFFIX)) {
