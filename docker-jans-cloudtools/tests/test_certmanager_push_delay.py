@@ -994,6 +994,18 @@ def test_invalid_retry_option_is_ignored_without_push_delay(handler, monkeypatch
     assert other_handler.backend.revisions == [11]  # no delay: one bump, keys pushed before it
 
 
+@pytest.mark.parametrize("value", ["abc", "", "1.5", None])
+def test_to_non_negative_int_returns_zero_for_a_value_that_is_not_an_integer(value):
+    """A retry option that is not an integer is stored as 0; patch() rejects the raw value separately."""
+    assert certmanager.to_non_negative_int(value) == 0
+
+
+@pytest.mark.parametrize("value, expected", [("3", True), ("-1", True), ("three", False), ("", False), (None, False)])
+def test_is_integer_tells_whether_int_accepts_the_value(value, expected):
+    """is_integer is True only for a value that int() accepts, including a negative number; None is not an integer."""
+    assert certmanager.is_integer(value) is expected
+
+
 # each retry option with its upper bound
 BOUNDED_RETRY_OPTIONS = [
     pytest.param("privkey-push-retries", 5, id="retries"),

@@ -52,12 +52,21 @@ MAX_PRIVKEY_PUSH_RETRY_INTERVAL = 60
 SHA256_HEX_LENGTH = 64
 
 
-def to_non_negative_int(value: object) -> int | None:
-    """Return ``value`` as an integer, a negative one as 0; return None if it is not an integer."""
+def to_non_negative_int(value: object) -> int:
+    """Return ``value`` as an integer; a negative value, or one that is not an integer, counts as 0."""
     try:
         return max(int(value), 0)
     except (TypeError, ValueError):
-        return None
+        return 0
+
+
+def is_integer(value: object) -> bool:
+    """Return True if ``int(value)`` accepts ``value``, for example ``"3"`` or ``"-1"``, but not ``"three"``."""
+    try:
+        int(value)
+    except (TypeError, ValueError):
+        return False
+    return True
 
 
 # TODO: replace with jans.pycloudlib.utils.exec_cmd once the image ships a jans-pycloudlib that has the env parameter
@@ -270,7 +279,8 @@ class AuthHandler:
         self.key_strategy = opts.get("key-strategy", "NEWER")
         self.privkey_push_delay = int(opts.get("privkey-push-delay", 0))
         # how many extra rounds are made for containers whose JKS push failed, and the wait between rounds (seconds);
-        # None if the value is not an integer, which patch() reports only when privkey-push-delay is used
+        # a value that is not an integer is stored as 0; when privkey-push-delay is used, patch() rejects it by
+        # checking the raw option values in _retry_options_are_valid()
         self.privkey_push_retries = to_non_negative_int(opts.get("privkey-push-retries", DEFAULT_PRIVKEY_PUSH_RETRIES))
         self.privkey_push_retry_interval = to_non_negative_int(
             opts.get("privkey-push-retry-interval", DEFAULT_PRIVKEY_PUSH_RETRY_INTERVAL),
@@ -474,11 +484,12 @@ class AuthHandler:
 
     def _retry_options_are_valid(self) -> bool:
         """Log every error and return False when a retry option is not an integer or is above its upper bound."""
-        if None in (self.privkey_push_retries, self.privkey_push_retry_interval):
+        raw_retries = self.opts.get("privkey-push-retries", DEFAULT_PRIVKEY_PUSH_RETRIES)
+        raw_retry_interval = self.opts.get("privkey-push-retry-interval", DEFAULT_PRIVKEY_PUSH_RETRY_INTERVAL)
+        if not (is_integer(raw_retries) and is_integer(raw_retry_interval)):
             logger.error(
                 "privkey-push-retries and privkey-push-retry-interval must be integers; got %r and %r",
-                self.opts.get("privkey-push-retries", DEFAULT_PRIVKEY_PUSH_RETRIES),
-                self.opts.get("privkey-push-retry-interval", DEFAULT_PRIVKEY_PUSH_RETRY_INTERVAL),
+                raw_retries, raw_retry_interval,
             )
             return False
         is_valid = True

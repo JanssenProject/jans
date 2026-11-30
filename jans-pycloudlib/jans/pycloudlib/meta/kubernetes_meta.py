@@ -89,11 +89,10 @@ class KubernetesMeta(BaseMeta):
         """
         field_selector = "status.phase=Running"
         namespace = os.environ.get("CN_CONTAINER_METADATA_NAMESPACE", "default")
-        client = self.client
-        if client is None:
+        if self.client is None:
             # client is not set due to missing k8s config
             return []
-        pods: list[V1Pod] = client.list_namespaced_pod(
+        pods: list[V1Pod] = self.client.list_namespaced_pod(
             namespace, label_selector=label, field_selector=field_selector
         ).items
         # A Running pod can still be not Ready (starting, failing readiness probes
