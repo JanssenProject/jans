@@ -80,15 +80,15 @@ fn effective_refresh_interval(jwt_ttl_secs: Option<u64>, max: Duration) -> Durat
 /// Per the status list spec, `sub` is the status list's own URI; `iss`, when
 /// present, must be the issuer whose endpoint served it.
 ///
-/// `sub` must equal the URI exactly, as the spec requires: parsing already
-/// ignores host case and a default port, and a trailing slash or a query names
-/// another URI.
+/// `sub` must equal the URI exactly, as the spec requires, so it is compared as a
+/// string with the URI Cedarling fetched. Parsing `sub` would also accept other
+/// spellings, such as a default port, dot segments or surrounding spaces.
 fn check_bound_to(
     jwt: &StatusListJwt,
     iss: &IssClaim,
     status_list_url: &Url,
 ) -> Result<(), UnboundReason> {
-    if !Url::parse(&jwt.sub).is_ok_and(|sub| sub == *status_list_url) {
+    if jwt.sub != status_list_url.as_str() {
         return Err(UnboundReason::Sub {
             found: jwt.sub.clone(),
         });
@@ -748,6 +748,106 @@ mod test {
         assert!(
             matches!(reason, UnboundReason::Sub { .. }),
             "the mismatch must be reported on sub, got: {reason:?}"
+        );
+    }
+
+    #[test]
+    fn sub_spelled_differently_is_not_bound() {
+        for sub in [
+            "HTTPS://IDP.EXAMPLE.COM/statuslist/1",
+            "https://idp.example.com:443/statuslist/1",
+            "https://idp.example.com/statuslist/./1",
+            "https://idp.example.com/statuslist/x/../1",
+            "https://idp.example.com\\statuslist\\1",
+            " https://idp.example.com/statuslist/1",
+        ] {
+            let reason = check_bound_to(
+                &status_list_jwt(sub, None),
+                &IssClaim::new("https://idp.example.com"),
+                &bound_url(),
+            )
+            .expect_err("the spec requires sub to equal the list URI, not to parse to it");
+            assert!(
+                matches!(&reason, UnboundReason::Sub { found } if found == sub),
+                "`{sub}` must be refused on sub, got: {reason:?}"
+            );
+        }
+    }
+
+    /// The status list validator does not check `sub`, so the parser is what refuses
+    /// a list the issuer signed for another of its URIs.
+    #[test]
+    fn signed_status_list_is_parsed_only_for_its_own_uri() {
+        let policy = TrustedIssuer::from_configuration(
+            "idp",
+            Url::parse("https://idp.example.com/.well-known/openid-configuration")
+                .expect("valid configuration url"),
+        )
+        .expect("the configuration endpoint derives an iss");
+        let iss = policy.iss_claim().clone();
+        let validators = JwtValidatorCache::default();
+        validators.init_status_list_validators(
+            &IssuerConfig {
+                policy: Arc::new(policy),
+                tokens: HashMap::new(),
+                openid_config: None,
+            },
+            &JwtConfig {
+                jwt_sig_validation: true,
+                signature_algorithms_supported: HashSet::from([Algorithm::HS256]),
+                ..Default::default()
+            },
+        );
+        let validator = validators
+            .get(&ValidatorInfo {
+                iss: Some(&iss),
+                token_kind: TokenKind::StatusList,
+                algorithm: Algorithm::HS256,
+            })
+            .expect("a status list validator is stored for the issuer");
+        let secret = b"status list signing secret";
+        let encoding_key =
+            jsonwebtoken::EncodingKey::from_secret(secret).expect("build the encoding key");
+        let decoding_key =
+            Arc::new(DecodingKey::from_secret(secret).expect("build the decoding key"));
+        let parse = |sub: &str| {
+            let jwt = jsonwebtoken::encode(
+                &jsonwebtoken::Header {
+                    typ: Some("statuslist+jwt".into()),
+                    ..jsonwebtoken::Header::new(Algorithm::HS256)
+                },
+                &serde_json::json!({
+                    "sub": sub,
+                    "iss": iss.as_str(),
+                    "iat": jsonwebtoken::get_current_timestamp(),
+                    "status_list": { "bits": 1, "lst": "eNrbuRgAAhcBXQ" },
+                }),
+                &encoding_key,
+            )
+            .expect("encode the status list JWT");
+            let fetched = FetchedStatusListJwt::decode(StatusListJwtStr::new(jwt))
+                .expect("the status list JWT header decodes");
+            parse_status_list_jwt(
+                &fetched,
+                &validator,
+                Some(decoding_key.clone()),
+                &iss,
+                &bound_url(),
+                jsonwebtoken::get_current_timestamp(),
+            )
+            .map(drop)
+        };
+
+        parse(BOUND_LIST_URL).expect("a signed list whose sub is the fetched URI is used");
+        let err = parse("https://idp.example.com/statuslist/2")
+            .expect_err("a signed list whose sub names another URI must not be used");
+        assert!(
+            matches!(
+                &err,
+                ParseStatusListJwtError::Unbound(UnboundReason::Sub { found })
+                    if found == "https://idp.example.com/statuslist/2"
+            ),
+            "the list must be refused for its sub, got: {err:?}"
         );
     }
 
