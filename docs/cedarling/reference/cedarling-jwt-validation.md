@@ -212,9 +212,11 @@ A revoked token is therefore never accepted based on an expired list, at the cos
 Cedarling uses a Status List JWT only if it meets the [Status List Token](https://www.ietf.org/archive/id/draft-ietf-oauth-status-list-21.html#section-5.1) rules. Otherwise it refuses the list and rejects the tokens that reference it. The issuer must serve:
 
 - the JOSE header `typ: statuslist+jwt`;
-- a `sub` claim equal to the status list URL, and an `iat` claim;
+- a `sub` claim equal to the `status_list_endpoint` URL, character for character, and an `iat` claim;
 - an `iss` claim, when present, equal to the trusted issuer;
 - optionally, but recommended, `exp` and `ttl` claims: they set how long Cedarling uses the list (see above).
+
+The `uri` in a token's `status` claim must be that same URL, character for character. Otherwise Cedarling rejects the token and logs both URLs.
 
 ## JWT Validation Flow Diagram
 

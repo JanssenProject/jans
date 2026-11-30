@@ -222,7 +222,9 @@ impl IssuerStatusList {
     /// ([draft-ietf-oauth-status-list-21 §8.3]).
     ///
     /// The token must reference this list: Cedarling does not check a token
-    /// against another party's list.
+    /// against another party's list. The spec requires the list's `sub` to equal
+    /// the token's `uri`, and `sub` equals this list's URI as a string (see
+    /// [`check_bound_to`]), so `uri` is compared as a string too.
     ///
     /// [draft-ietf-oauth-status-list-21 §8.3]: https://www.ietf.org/archive/id/draft-ietf-oauth-status-list-21.html#section-8.3
     pub(crate) fn check_status(
@@ -231,7 +233,7 @@ impl IssuerStatusList {
         idx: usize,
         now: u64,
     ) -> Result<(), StatusCheckError> {
-        if !Url::parse(uri).is_ok_and(|found| found == self.uri) {
+        if uri != self.uri.as_str() {
             return Err(StatusCheckError::ForeignStatusList {
                 expected: self.uri.to_string(),
                 found: uri.to_string(),
@@ -1266,6 +1268,28 @@ mod test {
             ),
             "the rejection must name the issuer's list and the one the token named, got: {err:?}"
         );
+    }
+
+    #[test]
+    fn token_referencing_its_list_spelled_differently_is_rejected() {
+        for uri in [
+            "HTTPS://IDP.EXAMPLE.COM/statuslist/1",
+            "https://idp.example.com:443/statuslist/1",
+            "https://idp.example.com/statuslist/./1",
+            " https://idp.example.com/statuslist/1",
+        ] {
+            let err = usable_issuer_list()
+                .check_status(uri, 0, 1_000)
+                .expect_err("the spec requires the list's sub to equal the token's uri");
+            assert!(
+                matches!(
+                    &err,
+                    StatusCheckError::ForeignStatusList { expected, found }
+                        if expected == BOUND_LIST_URL && found == uri
+                ),
+                "`{uri}` must be refused as another list, got: {err:?}"
+            );
+        }
     }
 
     #[test]
