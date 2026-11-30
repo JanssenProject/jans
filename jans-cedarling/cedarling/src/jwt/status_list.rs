@@ -27,7 +27,7 @@ use crate::common::issuer_utils::IssClaim;
 use base64::prelude::{BASE64_URL_SAFE_NO_PAD, Engine};
 use chrono::{DateTime, SecondsFormat, Utc};
 use flate2::read::ZlibDecoder;
-use serde::Deserialize;
+use serde::{Deserialize, Deserializer};
 use std::fmt::Display;
 use std::io::Read;
 use std::sync::Arc;
@@ -102,12 +102,23 @@ pub(super) struct StatusListJwt {
     #[serde(default)]
     iss: Option<IssClaim>,
     iat: u32,
-    #[serde(default)]
+    /// Optional, but `null` is not a `NumericDate`: it is refused rather than read
+    /// as a list that never expires.
+    #[serde(default, deserialize_with = "deserialize_present")]
     exp: Option<u64>,
     #[serde(default)]
     ttl: Option<u64>,
     status_list: StatusListClaim,
     aggregation_uri: Option<String>,
+}
+
+/// Reads an optional claim that, when present, must hold a value of its type.
+fn deserialize_present<'de, D, T>(deserializer: D) -> Result<Option<T>, D::Error>
+where
+    D: Deserializer<'de>,
+    T: Deserialize<'de>,
+{
+    T::deserialize(deserializer).map(Some)
 }
 
 impl TryFrom<ValidatedJwt> for StatusListJwt {
@@ -637,6 +648,46 @@ mod test {
             }
         );
     }
+
+    /// `exp` is optional, but a present one must be a `NumericDate`
+    /// ([RFC 7519 §4.1.4]).
+    ///
+    /// [RFC 7519 §4.1.4]: https://datatracker.ietf.org/doc/html/rfc7519#section-4.1.4
+    #[test]
+    fn status_list_exp_must_be_a_number_when_present() {
+        let parse = |exp: Option<serde_json::Value>| {
+            let mut claims = serde_json::json!({
+                "sub": "https://idp.example.com/statuslist/1",
+                "iat": 1,
+                "status_list": { "bits": 1, "lst": "eNrbuRgAAhcBXQ" },
+            });
+            if let Some(exp) = exp {
+                claims["exp"] = exp;
+            }
+            serde_json::from_value::<StatusListJwt>(claims)
+        };
+
+        let jwt = parse(None).expect("a status list without exp is valid");
+        assert_eq!(
+            jwt.exp, None,
+            "an absent exp leaves the list without expiry"
+        );
+        let jwt = parse(Some(serde_json::json!(1_000))).expect("a numeric exp is valid");
+        assert_eq!(jwt.exp, Some(1_000), "a numeric exp is kept");
+
+        for (exp, found) in [
+            (serde_json::json!(null), "null"),
+            (serde_json::json!("1000"), "string"),
+        ] {
+            let err = parse(Some(exp))
+                .expect_err("a present exp that is not a NumericDate must be refused");
+            assert!(
+                err.is_data() && err.to_string().contains(&format!("invalid type: {found}")),
+                "exp must be refused for its type, got: {err}"
+            );
+        }
+    }
+
     #[test]
     fn prevent_zip_bomb() {
         let size = 10 * 1024 * 1024 + 1; // 10 MB + 1 byte
