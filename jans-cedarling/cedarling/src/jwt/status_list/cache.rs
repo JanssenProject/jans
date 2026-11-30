@@ -45,7 +45,6 @@ struct StatusListUpdateCtx {
     /// `ttl`, this value is used directly.
     refresh_interval_max: Duration,
     logger: Option<Logger>,
-    cancel_tkn: CancellationToken,
 }
 
 pub(crate) struct InitForIssArgs {
@@ -392,9 +391,10 @@ impl StatusListRegistry {
             refresh_interval,
             refresh_interval_max,
             logger,
-            cancel_tkn,
         };
-        crate::rt::spawn_task(keep_status_list_updated(writer, ctx));
+        crate::rt::spawn_task(keep_status_list_updated_until_cancelled(
+            writer, ctx, cancel_tkn,
+        ));
         Some(list)
     }
 }
@@ -612,6 +612,19 @@ impl StatusListSource {
     }
 }
 
+/// Runs [`keep_status_list_updated`] until `cancel_tkn` is cancelled, which stops
+/// it at whichever await it is on, a fetch included: the list is only written
+/// between awaits, so none is left half written.
+async fn keep_status_list_updated_until_cancelled<F: Fn()>(
+    writer: StatusListWriter<F>,
+    ctx: StatusListUpdateCtx,
+    cancel_tkn: CancellationToken,
+) {
+    cancel_tkn
+        .run_until_cancelled(keep_status_list_updated(writer, ctx))
+        .await;
+}
+
 /// Keeps the status list updated, refreshing it every `refresh_interval` and no
 /// later than its expiry.
 async fn keep_status_list_updated<F: Fn()>(
@@ -623,7 +636,6 @@ async fn keep_status_list_updated<F: Fn()>(
         mut refresh_interval,
         refresh_interval_max,
         logger,
-        cancel_tkn,
     } = ctx;
 
     loop {
@@ -632,17 +644,7 @@ async fn keep_status_list_updated<F: Fn()>(
             writer.list.expiry(),
             jsonwebtoken::get_current_timestamp(),
         );
-        let cancelled = writer
-            .expire_during(async {
-                tokio::select! {
-                    () = sleep(wait) => false,
-                    () = cancel_tkn.cancelled() => true,
-                }
-            })
-            .await;
-        if cancelled {
-            break;
-        }
+        writer.expire_during(sleep(wait)).await;
 
         let parsed = match writer.expire_during(source.fetch()).await {
             Ok(parsed) => parsed,
@@ -1091,6 +1093,63 @@ mod test {
             cleared.get(),
             2,
             "no token with a `status` claim passed while the list was unavailable"
+        );
+    }
+
+    /// Cancelling the refresh task stops it even while a fetch hangs, so a dropped
+    /// `JwtService` leaves no task behind.
+    #[tokio::test]
+    async fn cancelled_refresh_task_stops_during_a_fetch() {
+        // Accepts connections but never answers, so a fetch hangs.
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
+            .await
+            .expect("a local port is free");
+        let url = Url::parse(&format!(
+            "http://{}/statuslist",
+            listener.local_addr().expect("the listener has an address")
+        ))
+        .expect("valid status list url");
+        let http_client = HttpClient::new(HttpClientConfig {
+            max_retries: 0,
+            retry_delay: Duration::from_millis(3),
+            request_timeout: Duration::from_secs(60),
+            max_response_size_bytes: None,
+        })
+        .expect("http client should be constructed");
+        let ctx = StatusListUpdateCtx {
+            source: StatusListSource {
+                url,
+                iss: IssClaim::new("https://idp.example.com"),
+                validators: Arc::new(JwtValidatorCache::default()),
+                key_service: Arc::new(KeyService::default()),
+                http_client,
+            },
+            refresh_interval: Duration::from_millis(10),
+            refresh_interval_max: Duration::from_millis(10),
+            logger: None,
+        };
+        let cancel_tkn = CancellationToken::new();
+        let task = crate::rt::spawn_task(keep_status_list_updated_until_cancelled(
+            StatusListWriter::new(usable_issuer_list(), || {}),
+            ctx,
+            cancel_tkn.clone(),
+        ));
+
+        let (_fetch, _) = listener
+            .accept()
+            .await
+            .expect("the refresh task starts a fetch");
+        cancel_tkn.cancel();
+        let stopped = tokio::select! {
+            ended = task.try_await_result() => {
+                ended.expect("the task ends without panicking");
+                true
+            },
+            () = sleep(Duration::from_secs(2)) => false,
+        };
+        assert!(
+            stopped,
+            "a cancelled task must stop without waiting for its fetch to time out"
         );
     }
 
