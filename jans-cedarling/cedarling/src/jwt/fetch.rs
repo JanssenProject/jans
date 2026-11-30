@@ -228,9 +228,9 @@ mod tests {
 
     #[test]
     fn invalid_status_list_endpoint_is_refused() {
-        let Err(err) = discovery("not a url") else {
-            panic!("the endpoint is not a URL");
-        };
+        let err = discovery("not a url")
+            .err()
+            .expect("the endpoint is not a URL");
         assert!(
             err.to_string().starts_with("invalid url 'not a url':"),
             "the error names the invalid endpoint, got: {err}"
