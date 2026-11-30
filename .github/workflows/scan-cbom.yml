@@ -149,6 +149,26 @@ jobs:
         if [[ "${TAG_SHA}" == "${HEAD_SHA}" ]]; then echo "current=true" >> "$GITHUB_OUTPUT"
         else echo "::notice::${RELEASE_TAG} moved to ${TAG_SHA} during build; dropping scan of ${HEAD_SHA}"; fi
 
+    # cbomkit aborts on the first Python file it cannot parse. Jython custom
+    # scripts (e.g. `import io.jans.as...`, `as` is a keyword) and Python 2
+    # files are not CPython code, so drop them from the scan workspace.
+    - name: Drop non-Python 3 sources
+      if: steps.after.outputs.current == 'true'
+      shell: python3 -I {0}
+      run: |
+        import ast, os, subprocess, warnings
+        warnings.simplefilter("ignore")
+        out = subprocess.run(["git", "ls-files", "-z", "*.py"], capture_output=True, check=True).stdout
+        dropped = 0
+        for p in filter(None, out.decode().split("\0")):
+            try:
+                with open(p, "rb") as f:
+                    ast.parse(f.read(), p)
+            except (SyntaxError, ValueError):
+                os.remove(p)
+                dropped += 1
+        print(f"Dropped {dropped} non-Python 3 files from the scan")
+
     - name: Generate source CBOM
       if: steps.after.outputs.current == 'true'
       uses: docker://ghcr.io/cbomkit/cbomkit-action@sha256:47c2505267dc5f055152616ffa0d0076b7d0824fe9e0de670b572d1ebad2fc4b # v2.3.0
