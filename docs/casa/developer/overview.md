@@ -62,7 +62,7 @@ In addition to the above, the API also provides endpoints to query the number/ty
 
 ## Customizing the authentication flow
 
-The authentication experience the user faces when trying to access Casa is implemented in an [Agama](../../agama/introduction.md) project which is attached to the authentication server when Casa is installed.  As with all authentication flows in Janssen, they belong to (run in the context of) the `jans-auth` application. This distinction is important because `jans-auth` and `casa` are separate Java webapps executed on different Jetty instances.
+The authentication experience the user faces when trying to access Casa is implemented in an [Agama](../../agama/introduction.md) project which is attached to the authentication server when Casa is installed.  As with all authentication flows in Janssen Server, they belong to (run in the context of) the `jans-auth` application. This distinction is important because `jans-auth` and `casa` are separate Java webapps executed on different Jetty instances.
 
 In Casa flow, the user is requested to enter the username and password combination, then depending on how the application is configured, personal user settings, and access policies defined, a second factor may be requested.
 

@@ -26,7 +26,7 @@ The Casa client certificate authentication plugin offers:
 
 ### Configuration steps
 
-The below are the steps required to setup client certificate authentication with Casa in Jans:
+The below are the steps required to setup client certificate authentication with Casa in Janssen Server:
 
 - Generate client certificates and an associated certificate chain for testing. This may be skipped if you already own certificates
 - Import client certificates in the user's browser
@@ -66,7 +66,7 @@ The steps given are supposed to be executed in a developer or administrative mac
     - InvalidEESignatureTest3EE.p12
     - ValidGeneralizedTimenotAfterDateTest8EE.p12
 
-    There are many end-entity certificates and they map to the tests described in the PDF file downloaded earlier. These three were just picked to exemplify configuration and testing of client certificate authentication in Jans.
+    There are many end-entity certificates and they map to the tests described in the PDF file downloaded earlier. These three were just picked to exemplify configuration and testing of client certificate authentication in Janssen Server.
 
     `crt` files are in DER (binary) format and they constitute the so called "certificate chain" or "certificate path". Here is how to generate the chain in PEM format:
 
@@ -224,7 +224,7 @@ Note these instructions apply for VM-based installations. On containers-based en
 
 ### Enrollment
 
-Use one or more testing users in Jans. Assign (enroll) testing certificates as desired. Here's how to do it for a single account:
+Use one or more testing users in Janssen Server. Assign (enroll) testing certificates as desired. Here's how to do it for a single account:
 
 1. Ensure you have [imported](#import-client-certificates) the user certificates in `p12` format into the certificate manager of the given browser
 
@@ -294,7 +294,7 @@ It's not implemented but we may add CRL functionality on request. OCSP is anothe
 
 Another practice to consider for your PKI is using passive revocation and short-lived certificates. Here, a certificate that has been revoked can no longer be renewed at the CA. It will still be valid for the remainder of its validity period, but cannot be prolonged.
 
-### Can the plugin be used on older versions of Jans?
+### Can the plugin be used on older versions of Janssen Server?
 
 The plugin can be run in versions 1.1.5 to 1.15.0 with a subtle update in the application descriptor. Run the following in your VM-based installation:
 

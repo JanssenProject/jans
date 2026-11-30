@@ -96,7 +96,7 @@ The Jans setup logs are available under `/opt/jans/jans-setup/logs/`. There are 
 1. setup_error.log
 
 ## Core Logs
-The available logs for Jans server are listed below:
+The available logs for Janssen Server are listed below:
 
 ### Config API logs
 `/opt/jans/jetty/jans-config-api/logs/`

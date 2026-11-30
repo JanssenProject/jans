@@ -22,7 +22,7 @@ The Janssen Server implements the [Agama framework](../../../agama/introduction.
 The rest of this document describes implementation-specific details of the engine bundled with the Jans Server. These details give shape to the requirements abstractly defined for an Agama-compliant [engine](../../../agama/execution-rules.md).
 
 !!! Note
-    Ensure both the Agama engine and the bridge are [enabled](./engine-bridge-config.md#availability) in the Janssen server to effectively use engine's features
+    Ensure both the Agama engine and the bridge are [enabled](./engine-bridge-config.md#availability) in the Janssen Server to effectively use engine's features
 
 ## Launching flows
 

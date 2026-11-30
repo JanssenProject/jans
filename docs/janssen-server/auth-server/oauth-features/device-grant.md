@@ -86,7 +86,7 @@ This first step, device sends an HTTP POST request to Jans authorization server,
 | Parameter | Description                                                                                                                                                                                                |
 |-----------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | client_id | **Required** The client ID for your application.                                                                                                                                                           |
-| scope     | **Required** A space separated list of scopes that identify the resources that the device could access on the user's behalf. These values inform the consent screen that Jans server displays to the user. |
+| scope     | **Required** A space separated list of scopes that identify the resources that the device could access on the user's behalf. These values inform the consent screen that Janssen Server displays to the user. |
 
 #### Example
 
@@ -132,7 +132,7 @@ Server: Jetty(9.4.19.v20190610)
 
 ## Device Display
 
-Common flow, the device should display `verification_url` and `user_code` received from Jans server. The content that the device displays to the user should instruct the user to navigate to the `verification_url` on a separate device and enter the `user_code`.
+Common flow, the device should display `verification_url` and `user_code` received from Janssen Server. The content that the device displays to the user should instruct the user to navigate to the `verification_url` on a separate device and enter the `user_code`.
 
 Design device interface following these rules:
 
@@ -140,13 +140,13 @@ Design device interface following these rules:
 
 2. `verification_url` should be displayed also in a way that the user can read it easily. The normal length should be around 40 characters, however it could depends also on the domain used for the server. Remember that the user will need to write the whole URL manually in the web browser, therefore it's recommended to use a short URL.
 
-3. `verification_url_complete` will be used for those cases where device can show QR (Quick Response) codes or NFC (Near Field Communication) to save the user from typing the whole URI. Interaction between device and Jans server will be the same, however user can process the authorization faster. For example:
+3. `verification_url_complete` will be used for those cases where device can show QR (Quick Response) codes or NFC (Near Field Communication) to save the user from typing the whole URI. Interaction between device and Janssen Server will be the same, however user can process the authorization faster. For example:
 
 
 
 ## User Login & Authorization
 
-The user will need to put `user_code` value in the browser and after that, he will be redirected to the common authorization flow, it requires login whether there is no session between the user-agent and the Jans server and grant the permissions based on the device request.
+The user will need to put `user_code` value in the browser and after that, he will be redirected to the common authorization flow, it requires login whether there is no session between the user-agent and the Janssen Server and grant the permissions based on the device request.
 
 ## Poll Token
 
@@ -162,7 +162,7 @@ The URL of the endpoint to poll is `/jans-auth/restv1/token`. The polling reques
 |-------------|---------------------------------------------------------------------------------------|
 | client_id   | **Required** The client ID for your application.                                      |
 | grant_type  | **Required** Must be `urn:ietf:params:oauth:grant-type:device_code`.                  |
-| device_code | **Required** The device verification code which is returned by Jans server in Step 2. |
+| device_code | **Required** The device verification code which is returned by Janssen Server in Step 2. |
 
 Authentication can be done using any of those authentication methods for this token endpoint.
 

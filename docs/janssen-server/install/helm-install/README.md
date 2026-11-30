@@ -7,7 +7,7 @@ tags:
 
 # Helm Deployments
 
-Deploy Janssen on Kubernetes using Helm charts. This guide walks you through the installation process step by step.
+Deploy Janssen Server on Kubernetes using Helm charts. This guide walks you through the installation process step by step.
 
 ## Installation Flow
 
@@ -44,7 +44,7 @@ Select your Kubernetes platform to get started:
 
 ## Step 2: Configure Ingress
 
-After your cluster is ready, configure how traffic reaches Janssen:
+After your cluster is ready, configure how traffic reaches Janssen Server:
 
 [Ingress Setup Guide](ingress-setup.md) - Gateway API or Nginx Ingress
 
@@ -54,7 +54,7 @@ Configure persistence storage:
 
 [Database Setup Guide](database-setup.md) - PostgreSQL or MySQL
 
-## Step 4: Install Janssen
+## Step 4: Install Janssen Server
 
 Deploy the Helm chart:
 

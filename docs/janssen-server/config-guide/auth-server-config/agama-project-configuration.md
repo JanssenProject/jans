@@ -217,7 +217,7 @@ jans cli --operation-id get-agama-prj-by-name --url-suffix="testAuth"
 }
 ```
 
-### Post Agama Project in Janssen
+### Post Agama Project in Janssen Server
 
 You can deploy the Agama project in the Janssen Server through the command line
 using the `post-agama-prj` operation. Here the `agama-project-file` is an
@@ -343,7 +343,7 @@ jans cli --operation-id agama-syntax-check --url-suffix qname:"imShakil.co.test"
 
 ##  Using Text-based UI
 
-In Janssen, You can deploy and customize an Agama project using
+In Janssen Server, You can deploy and customize an Agama project using
 the [Text-Based UI](../config-tools/jans-tui/README.md) also.
 
 You can start TUI using the command below:

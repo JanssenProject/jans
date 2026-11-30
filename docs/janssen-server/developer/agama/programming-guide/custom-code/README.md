@@ -2,7 +2,7 @@
 
 A project that bundles foreign code will be studied here. This project requires basic knowledge of the Java language and potentially a Janssen Server installation (for testing purposes). Recall Agama engines may support different languages and differ in how to incorporate such foreign code or their associated binaries.    
 
-In the particular case of Janssen, the engine makes use of a [Groovy scripting environment](https://groovy-lang.org/integrating.html#_groovyscriptengine) allowing usage of Java or Groovy source code which is executed at runtime, avoiding the need of supplying any intermediate or compiled code, like byte-code, in an Agama project.
+In the particular case of Janssen Server, the engine makes use of a [Groovy scripting environment](https://groovy-lang.org/integrating.html#_groovyscriptengine) allowing usage of Java or Groovy source code which is executed at runtime, avoiding the need of supplying any intermediate or compiled code, like byte-code, in an Agama project.
 
 The root of the (Java) package hierarchy is located in the `lib` folder of a project; `lib` is part of the [gama format](../../../../../agama/gama-format.md). For the current example, it is the directory located [here](https://github.com/JanssenProject/jans/blob/main/docs/janssen-server/developer/agama/programming-guide/custom-code/project/lib) and includes a couple of Java classes belonging to package `com.acme.agama.survey`.
 

@@ -15,9 +15,9 @@ specific claims to ID token or Access token etc.
 Scripts can easily be upgraded and doesn't require forking the Jans Server code
 or re-building it.
 
-## Types of Interception scripts in Jans server
+## Types of Interception scripts in Janssen Server
 Listed below, are custom scripts classified into various types, each of which
-represents a feature of the Jans server that can be extended as per the business
+represents a feature of the Janssen Server that can be extended as per the business
 need. Each script type is described by a java interface whose methods should be
 overridden to implement your business case.
 
@@ -193,7 +193,7 @@ class UpdateToken(UpdateTokenType):
 
 1. You can only use libraries (packages and modules) that are written in
    **Pure Python**. Importing a Python class which is a wrapper around a library
-   written in C is not supported by the Jans server. As an example, the psycopg2
+   written in C is not supported by the Janssen Server. As an example, the psycopg2
    library used to connect to PostgreSQL from Python. Since it is a C wrapper
    around libpq, it won't work with Jython.
 
