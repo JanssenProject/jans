@@ -119,10 +119,11 @@ impl JwtValidator {
         (validator, key)
     }
 
-    /// Creates a new validator for status list tokens
+    /// Creates a new validator for status list tokens. It does not check `sub`:
+    /// one validator serves every status list endpoint of an issuer, and the
+    /// status list parser binds `sub` to the URL it fetched.
     pub(super) fn new_status_list_tkn_validator(
         iss: Option<&'_ IssClaim>,
-        status_list_uri: Option<String>,
         algorithm: Algorithm,
         validate_signature: bool,
     ) -> (Self, ValidatorInfo<'_>) {
@@ -139,7 +140,6 @@ impl JwtValidator {
         // ... but this defaults to true so we need to set it to false.
         validation.required_spec_claims.clear();
         validation.validate_aud = false;
-        validation.sub = status_list_uri;
 
         let required_claims = ["sub", "iat", "status_list"]
             .into_iter()

@@ -54,14 +54,8 @@ impl JwtValidatorCache {
         // The loader rejects a discovery document whose `issuer` differs from this.
         let iss = iss_config.policy.iss_claim();
         for algorithm in jwt_config.signature_algorithms_supported.iter().copied() {
-            let status_list_uri = iss_config
-                .openid_config
-                .as_ref()
-                .and_then(|conf| conf.status_list_endpoint.as_ref())
-                .map(std::string::ToString::to_string);
             let (validator, key) = JwtValidator::new_status_list_tkn_validator(
                 Some(iss),
-                status_list_uri,
                 algorithm,
                 jwt_config.jwt_sig_validation,
             );
@@ -310,9 +304,13 @@ impl OwnedValidatorInfo {
 #[cfg(test)]
 mod test {
     use super::*;
-    use crate::common::policy_store::TokenEntityMetadata;
+    use crate::common::policy_store::{TokenEntityMetadata, TrustedIssuer};
+    use crate::jwt::fetch::OpenIdConfig;
+    use crate::jwt::test_utils::{generate_keypair_hs256, generate_token_using_claims};
     use crate::jwt::validation::JwtValidator;
+    use serde_json::json;
     use std::collections::HashSet;
+    use url::Url;
 
     #[test]
     fn test_insert_and_retrieve() {
@@ -334,5 +332,66 @@ mod test {
         store.insert(&info, validator.clone());
 
         assert!(store.get(&info).is_some());
+    }
+
+    /// Two trusted issuers may share an `iss` and publish different status lists.
+    /// Both lists are checked by the one validator stored for that `iss`.
+    #[test]
+    fn status_list_validator_accepts_each_endpoint_of_an_issuer() {
+        let endpoints = [
+            "https://idp.example/status/a",
+            "https://idp.example/status/b",
+        ];
+        let jwt_config = JwtConfig {
+            jwt_sig_validation: true,
+            signature_algorithms_supported: HashSet::from([Algorithm::HS256]),
+            ..Default::default()
+        };
+        let store = JwtValidatorCache::default();
+        let iss_configs = endpoints.map(|endpoint| {
+            let configuration = Url::parse("https://idp.example/.well-known/openid-configuration")
+                .expect("valid configuration url");
+            let policy = TrustedIssuer::from_configuration("idp", configuration)
+                .expect("the configuration endpoint derives an iss");
+            IssuerConfig {
+                openid_config: Some(OpenIdConfig {
+                    issuer: policy.iss_claim().clone(),
+                    jwks_uri: Url::parse("https://idp.example/jwks").expect("valid jwks url"),
+                    status_list_endpoint: Some(Url::parse(endpoint).expect("valid endpoint")),
+                }),
+                policy: Arc::new(policy),
+                tokens: HashMap::new(),
+            }
+        });
+        for iss_config in &iss_configs {
+            store.init_status_list_validators(iss_config, &jwt_config);
+        }
+
+        let iss = iss_configs[0].policy.iss_claim();
+        let validator = store
+            .get(&ValidatorInfo {
+                iss: Some(iss),
+                token_kind: TokenKind::StatusList,
+                algorithm: Algorithm::HS256,
+            })
+            .expect("a status list validator is stored for the issuer");
+        let keys = generate_keypair_hs256(Some("kid")).expect("generate a HS256 key");
+        let decoding_key = keys.decoding_key().expect("build the decoding key");
+        for endpoint in endpoints {
+            let jwt = generate_token_using_claims(
+                &json!({
+                    "sub": endpoint,
+                    "iss": iss.as_str(),
+                    "iat": jsonwebtoken::get_current_timestamp(),
+                    "status_list": {"bits": 1, "lst": "eNrbuRgAAhcBXQ"},
+                }),
+                &keys,
+            )
+            .expect("encode the status list JWT");
+
+            validator
+                .validate_jwt(&jwt, Some(decoding_key.clone()))
+                .expect("the status list of each endpoint should pass the validator");
+        }
     }
 }
