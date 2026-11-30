@@ -137,7 +137,7 @@ the form of authentication specified in this field.
 If a default ACR is not specified, Janssen will determine it based on enabled
 scripts and the internal user/password ACR. This internal ACR,
 `simple_password_auth`, is set to level -1. This means that it has lower
-priority than any scripts, so Janssen server will use it only if no other
+priority than any scripts, so Janssen Server will use it only if no other
 authentication method is set.
 
 Use the jans-cli to [update / look-up the default authentication method](https://github.com/JanssenProject/jans-cli/edit/main/docs/cli/cli-default-authentication-method.md).
@@ -175,7 +175,7 @@ web and mobile clients can request any enabled authentication mechanism**.
 Each authentication mechanism (script) has a "Level" assigned to it which
 describes how secure and reliable it is. **The higher the "Level", higher is
 the reliability represented by the script.** Though several mechanisms can be
-enabled at the same Janssen server instance at the same time, for any specific
+enabled at the same Janssen Server instance at the same time, for any specific
 user's session only one of them can be set as the current one (and will be
 returned as `acr` claim of id_token for them). If after initial session is
 created a new authorization request from a RP comes in specifying another

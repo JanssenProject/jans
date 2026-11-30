@@ -212,7 +212,7 @@ A token that fails any check is dropped. Cedarling logs the failure when the con
 
 ## Local JWKS
 
-A local JWKS can be used by setting the `CEDARLING_LOCAL_JWKS` bootstrap property to a path to a local JSON file. When providing a local Json Web Key Store (JWKS), the file must follow the following schema:
+A local JWKS can be used by setting the `CEDARLING_LOCAL_JWKS` bootstrap property to a path to a local JSON file. When providing a local JSON Web Key Store (JWKS), the file must follow the following schema:
 
 ```json
 {

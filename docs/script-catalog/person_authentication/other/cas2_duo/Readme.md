@@ -1,6 +1,6 @@
 # Description
 
-This script uses CAS2 and DUO scripts. Hence both script properties should be added.
+This script uses CAS2 and Duo scripts. Hence both script properties should be added.
 
 Before deploying it user should do:
 1. Put Cas2ExternalAuthenticator.py and DuoExternalAuthenticator.py into `/opt/gluu/python/libs`.
@@ -13,7 +13,7 @@ Before deploying it user should do:
 
 ## Joining flows
 
-This diagram illustrates how script join CAS2 and DUO scripts internally. Result authentication flow can be 2 or 3 steps.
+This diagram illustrates how script join CAS2 and Duo scripts internally. Result authentication flow can be 2 or 3 steps.
 
 ![Flows](./docs/joinded_flows.jpg)
 
@@ -23,7 +23,7 @@ This diagram illustrates how script join CAS2 and DUO scripts internally. Result
  - Name: CAS2DuoExternalAuthenticator
  - Description: First AuthN with CAS server; 2FA with Gluu Server's Duo
  - Programming Lanauge: Python / Level: 100
- - Location Type: Ldap / Usage type: Web
+ - Location Type: LDAP / Usage type: Web
  - Custom property ( key/value ): 
    - `cas_map_user`: false
    - `cas_review_opt`: true

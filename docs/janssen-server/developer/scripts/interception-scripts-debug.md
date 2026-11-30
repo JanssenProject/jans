@@ -398,7 +398,7 @@ For Jython scripts, we need additional steps to enable breakpoints.
 
 1. Make sure to have an LDAP browser available. We recommend [Apache Directory Studio](https://directory.apache.org/studio/).
 
-1. Port forward the opendj pod. 
+1. Port forward the OpenDJ pod. 
 
     ```bash
     kubectl port-forward jans-opendj-0 -n <jans-namespace> 1636:1636 --address 0.0.0.0
