@@ -32,6 +32,45 @@ use std::fmt::Display;
 use std::io::Read;
 use std::sync::Arc;
 use std::time::Duration;
+use url::Url;
+
+/// A status list URI as the issuer's discovery document writes it, with the URL
+/// Cedarling fetches it from.
+///
+/// The spec requires a status list's `sub` to equal the `uri` of the tokens that
+/// reference it ([draft-ietf-oauth-status-list-21 §8.3]), and Cedarling binds both
+/// to this URI, so they are compared with the written form. The parsed URL may
+/// spell it differently: it lowercases the scheme and host, drops a default port
+/// and resolves dot segments.
+///
+/// [draft-ietf-oauth-status-list-21 §8.3]: https://www.ietf.org/archive/id/draft-ietf-oauth-status-list-21.html#section-8.3
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub(super) struct StatusListUri {
+    written: String,
+    url: Url,
+}
+
+impl StatusListUri {
+    pub(super) fn parse(written: String) -> Result<Self, url::ParseError> {
+        let url = Url::parse(&written)?;
+        Ok(Self { written, url })
+    }
+
+    /// The URI as the discovery document writes it.
+    pub(super) fn as_str(&self) -> &str {
+        &self.written
+    }
+
+    pub(super) fn url(&self) -> &Url {
+        &self.url
+    }
+}
+
+impl Display for StatusListUri {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.written)
+    }
+}
 
 #[derive(Debug, PartialEq, Clone)]
 pub(super) struct StatusList {

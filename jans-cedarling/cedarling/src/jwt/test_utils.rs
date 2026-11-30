@@ -8,7 +8,7 @@
 use std::sync::{Arc, LazyLock};
 
 use super::fetch::OpenIdConfig;
-use super::status_list::{self, StatusBitSize};
+use super::status_list::{self, StatusBitSize, StatusListUri};
 use super::validation::RefJwtStatusList;
 use crate::common::issuer_utils::IssClaim;
 use crate::common::policy_store::TrustedIssuer;
@@ -507,11 +507,11 @@ impl MockServer {
             .await
     }
 
-    pub(crate) fn status_list_endpoint(&self) -> Option<Url> {
+    pub(super) fn status_list_endpoint(&self) -> Option<StatusListUri> {
         self.endpoints.status_list.as_ref()?;
 
         Some(
-            Url::parse(&(self.server.url() + MOCK_STATUS_LIST_ENDPOINT))
+            StatusListUri::parse(self.server.url() + MOCK_STATUS_LIST_ENDPOINT)
                 .expect("invalid status list url"),
         )
     }

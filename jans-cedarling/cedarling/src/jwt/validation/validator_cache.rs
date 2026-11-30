@@ -306,6 +306,7 @@ mod test {
     use super::*;
     use crate::common::policy_store::{TokenEntityMetadata, TrustedIssuer};
     use crate::jwt::fetch::OpenIdConfig;
+    use crate::jwt::status_list::StatusListUri;
     use crate::jwt::test_utils::{generate_keypair_hs256, generate_token_using_claims};
     use crate::jwt::validation::JwtValidator;
     use serde_json::json;
@@ -357,7 +358,9 @@ mod test {
                 openid_config: Some(OpenIdConfig {
                     issuer: policy.iss_claim().clone(),
                     jwks_uri: Url::parse("https://idp.example/jwks").expect("valid jwks url"),
-                    status_list_endpoint: Some(Url::parse(endpoint).expect("valid endpoint")),
+                    status_list_endpoint: Some(
+                        StatusListUri::parse(endpoint.to_owned()).expect("valid endpoint"),
+                    ),
                 }),
                 policy: Arc::new(policy),
                 tokens: HashMap::new(),

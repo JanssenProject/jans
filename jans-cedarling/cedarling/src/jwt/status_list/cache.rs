@@ -12,7 +12,6 @@ use std::{
 use arc_swap::ArcSwap;
 use jsonwebtoken::DecodingKey;
 use tokio_util::sync::CancellationToken;
-use url::Url;
 
 use crate::{
     LogLevel, LogWriter,
@@ -31,8 +30,8 @@ use crate::{
 
 use super::{
     CachedStatusList, IdxOutOfBounds, ParseStatusListJwtError, StatusAtError, StatusCheckError,
-    StatusListExpiry, StatusListJwt, StatusListJwtStr, StatusListState, UnavailableStatusList,
-    UnboundReason, UnixTime, UpdateStatusListError,
+    StatusListExpiry, StatusListJwt, StatusListJwtStr, StatusListState, StatusListUri,
+    UnavailableStatusList, UnboundReason, UnixTime, UpdateStatusListError,
 };
 
 struct StatusListUpdateCtx {
@@ -80,14 +79,15 @@ fn effective_refresh_interval(jwt_ttl_secs: Option<u64>, max: Duration) -> Durat
 /// present, must be the issuer whose endpoint served it.
 ///
 /// `sub` must equal the URI exactly, as the spec requires, so it is compared as a
-/// string with the URI Cedarling fetched. Parsing `sub` would also accept other
-/// spellings, such as a default port, dot segments or surrounding spaces.
+/// string with the URI as the discovery document writes it. Parsing `sub` would
+/// also accept other spellings, such as a default port, dot segments or
+/// surrounding spaces.
 fn check_bound_to(
     jwt: &StatusListJwt,
     iss: &IssClaim,
-    status_list_url: &Url,
+    status_list_uri: &StatusListUri,
 ) -> Result<(), UnboundReason> {
-    if jwt.sub != status_list_url.as_str() {
+    if jwt.sub != status_list_uri.as_str() {
         return Err(UnboundReason::Sub {
             found: jwt.sub.clone(),
         });
@@ -150,7 +150,7 @@ fn parse_status_list_jwt(
     validator: &JwtValidator,
     decoding_key: Option<Arc<DecodingKey>>,
     iss: &IssClaim,
-    status_list_url: &Url,
+    status_list_uri: &StatusListUri,
     now: u64,
 ) -> Result<ParsedStatusList, ParseStatusListJwtError> {
     let validated_jwt = validator.validate_jwt(&fetched.jwt.0, decoding_key)?;
@@ -163,7 +163,7 @@ fn parse_status_list_jwt(
     let status_list_jwt: StatusListJwt = validated_jwt
         .try_into()
         .map_err(ParseStatusListJwtError::DeserializeClaims)?;
-    check_bound_to(&status_list_jwt, iss, status_list_url)
+    check_bound_to(&status_list_jwt, iss, status_list_uri)
         .map_err(ParseStatusListJwtError::Unbound)?;
     let ttl_secs = status_list_jwt.ttl;
     let list = status_list_jwt.into_cached(validator.leeway_secs())?;
@@ -196,12 +196,12 @@ fn next_refresh_in(
 /// its own issuer.
 #[derive(Debug)]
 pub(crate) struct IssuerStatusList {
-    uri: Url,
+    uri: StatusListUri,
     state: ArcSwap<StatusListState>,
 }
 
 impl IssuerStatusList {
-    fn new(uri: Url, state: StatusListState) -> Self {
+    fn new(uri: StatusListUri, state: StatusListState) -> Self {
         Self {
             uri,
             state: ArcSwap::from_pointee(state),
@@ -235,7 +235,7 @@ impl IssuerStatusList {
     ) -> Result<(), StatusCheckError> {
         if uri != self.uri.as_str() {
             return Err(StatusCheckError::ForeignStatusList {
-                expected: self.uri.to_string(),
+                expected: self.uri.as_str().to_owned(),
                 found: uri.to_string(),
             });
         }
@@ -276,7 +276,7 @@ impl IssuerStatusList {
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 struct StatusListKey {
     iss: IssClaim,
-    uri: Url,
+    uri: StatusListUri,
 }
 
 /// The status lists of all trusted issuers, one per issuer and URI. Trusted
@@ -310,7 +310,7 @@ impl StatusListRegistry {
             refresh_interval_max,
             cancel_tkn,
         } = args;
-        let Some(status_list_url) = iss_config
+        let Some(status_list_uri) = iss_config
             .openid_config
             .as_ref()
             .and_then(|openid_config| openid_config.status_list_endpoint.as_ref())
@@ -335,7 +335,7 @@ impl StatusListRegistry {
         let iss = iss_config.policy.iss_claim().clone();
         let key = StatusListKey {
             iss: iss.clone(),
-            uri: status_list_url.clone(),
+            uri: status_list_uri.clone(),
         };
         if let Some(list) = self
             .lists
@@ -347,7 +347,7 @@ impl StatusListRegistry {
         }
 
         let source = StatusListSource {
-            url: status_list_url.clone(),
+            uri: status_list_uri.clone(),
             iss: iss.clone(),
             validators,
             key_service,
@@ -364,7 +364,7 @@ impl StatusListRegistry {
                      tokens that carry a `status` claim are rejected until the list loads; \
                      next attempt in {} s",
                     iss_config.policy.name,
-                    source.url,
+                    source.uri,
                     unavailable.cause(),
                     refresh_interval.as_secs(),
                 ),
@@ -379,7 +379,7 @@ impl StatusListRegistry {
                 Entry::Occupied(registered) => return Some(registered.get().clone()),
                 Entry::Vacant(slot) => slot
                     .insert(Arc::new(IssuerStatusList::new(
-                        status_list_url.clone(),
+                        status_list_uri.clone(),
                         state,
                     )))
                     .clone(),
@@ -558,9 +558,9 @@ impl<F: Fn()> StatusListWriter<F> {
 
 /// Where one issuer's status list comes from, and what checks it.
 #[derive(derive_more::Display)]
-#[display("the status list '{url}' of the trusted issuer '{iss}'")]
+#[display("the status list '{uri}' of the trusted issuer '{iss}'")]
 struct StatusListSource {
-    url: Url,
+    uri: StatusListUri,
     iss: IssClaim,
     validators: Arc<JwtValidatorCache>,
     key_service: Arc<KeyService>,
@@ -577,7 +577,7 @@ impl StatusListSource {
     ///
     /// [draft-ietf-oauth-status-list-21 §5.1]: https://www.ietf.org/archive/id/draft-ietf-oauth-status-list-21.html#section-5.1
     async fn fetch(&self) -> Result<ParsedStatusList, UpdateStatusListError> {
-        let jwt = StatusListJwtStr::get_from_url(&self.url, &self.http_client)
+        let jwt = StatusListJwtStr::get_from_url(self.uri.url(), &self.http_client)
             .await
             .map_err(UpdateStatusListError::GetStatusListJwt)?;
         let fetched = FetchedStatusListJwt::decode(jwt)?;
@@ -595,7 +595,7 @@ impl StatusListSource {
                 algorithm: header.alg,
             })
             .ok_or_else(|| UpdateStatusListError::UnsupportedAlgorithm {
-                url: self.url.to_string(),
+                url: self.uri.to_string(),
                 alg: header.alg,
             })?;
 
@@ -604,11 +604,11 @@ impl StatusListSource {
             &validator,
             decoding_key,
             &self.iss,
-            &self.url,
+            &self.uri,
             jsonwebtoken::get_current_timestamp(),
         )
         .map_err(|reason| UpdateStatusListError::Refused {
-            url: self.url.to_string(),
+            url: self.uri.to_string(),
             reason,
         })
     }
@@ -680,7 +680,7 @@ impl IssuerStatusList {
     /// A list that never expires, for tests that check statuses only.
     pub(crate) fn for_test(uri: &str, list: super::StatusList) -> Self {
         Self::new(
-            Url::parse(uri).expect("test status list URI"),
+            StatusListUri::parse(uri.to_owned()).expect("test status list URI"),
             StatusListState::Usable(list.into()),
         )
     }
@@ -689,7 +689,11 @@ impl IssuerStatusList {
 #[cfg(test)]
 impl StatusListRegistry {
     /// The list registered for `iss` at `uri`.
-    pub(crate) fn list_for(&self, iss: &IssClaim, uri: &Url) -> Option<Arc<IssuerStatusList>> {
+    pub(crate) fn list_for(
+        &self,
+        iss: &IssClaim,
+        uri: &StatusListUri,
+    ) -> Option<Arc<IssuerStatusList>> {
         self.lists
             .lock()
             .expect("status list registry lock")
@@ -715,8 +719,22 @@ mod test {
     use crate::jwt::{Token, TokenClaims, TokenIssuer};
     use std::collections::HashSet;
     use std::time::Duration;
+    use url::Url;
 
     const BOUND_LIST_URL: &str = "https://idp.example.com/statuslist/1";
+    /// [`BOUND_LIST_URL`] as a discovery document may write it.
+    const NON_CANONICAL_LIST_URI: &str = "HTTPS://IDP.EXAMPLE.COM:443/statuslist/./1";
+
+    fn non_canonical_uri() -> StatusListUri {
+        let uri =
+            StatusListUri::parse(NON_CANONICAL_LIST_URI.to_owned()).expect("valid status list URI");
+        assert_eq!(
+            uri.url().as_str(),
+            BOUND_LIST_URL,
+            "the written URI parses to the canonical one"
+        );
+        uri
+    }
 
     fn status_list_jwt(sub: &str, iss: Option<&str>) -> StatusListJwt {
         serde_json::from_value(serde_json::json!({
@@ -739,8 +757,8 @@ mod test {
             .clone()
     }
 
-    fn bound_url() -> Url {
-        Url::parse(BOUND_LIST_URL).expect("valid status list URL")
+    fn bound_uri() -> StatusListUri {
+        StatusListUri::parse(BOUND_LIST_URL.to_owned()).expect("valid status list URI")
     }
 
     #[test]
@@ -753,7 +771,7 @@ mod test {
         let reason = check_bound_to(
             &jwt,
             &IssClaim::new("https://idp.example.com"),
-            &bound_url(),
+            &bound_uri(),
         )
         .expect_err("a status list whose sub names another list must not be used for this URI");
         assert!(
@@ -772,7 +790,7 @@ mod test {
         let reason = check_bound_to(
             &jwt,
             &IssClaim::new("https://idp.example.com"),
-            &bound_url(),
+            &bound_uri(),
         )
         .expect_err(
             "the spec requires sub to equal the list URI, so a trailing slash is another URI",
@@ -796,7 +814,7 @@ mod test {
             let reason = check_bound_to(
                 &status_list_jwt(sub, None),
                 &IssClaim::new("https://idp.example.com"),
-                &bound_url(),
+                &bound_uri(),
             )
             .expect_err("the spec requires sub to equal the list URI, not to parse to it");
             assert!(
@@ -804,6 +822,31 @@ mod test {
                 "`{sub}` must be refused on sub, got: {reason:?}"
             );
         }
+    }
+
+    /// An issuer that writes its status list URI the same non-canonical way in its
+    /// discovery document and in `sub` is bound: `sub` is compared with the URI as
+    /// written, not with its parsed form.
+    #[test]
+    fn sub_is_bound_to_the_uri_as_discovery_writes_it() {
+        let iss = IssClaim::new("https://idp.example.com");
+        check_bound_to(
+            &status_list_jwt(NON_CANONICAL_LIST_URI, None),
+            &iss,
+            &non_canonical_uri(),
+        )
+        .expect("sub equals the URI as the discovery document writes it");
+
+        let reason = check_bound_to(
+            &status_list_jwt(BOUND_LIST_URL, None),
+            &iss,
+            &non_canonical_uri(),
+        )
+        .expect_err("the parsed form is another spelling of the URI the discovery writes");
+        assert!(
+            matches!(&reason, UnboundReason::Sub { found } if found == BOUND_LIST_URL),
+            "the mismatch must be reported on sub, got: {reason:?}"
+        );
     }
 
     /// The status list validator does not check `sub`, so the parser is what refuses
@@ -864,7 +907,7 @@ mod test {
                 &validator,
                 Some(decoding_key.clone()),
                 &iss,
-                &bound_url(),
+                &bound_uri(),
                 jsonwebtoken::get_current_timestamp(),
             )
             .map(drop)
@@ -890,7 +933,7 @@ mod test {
         let reason = check_bound_to(
             &jwt,
             &IssClaim::new("https://idp.example.com"),
-            &bound_url(),
+            &bound_uri(),
         )
         .expect_err("a status list issued by another issuer must not be used for this issuer");
         assert!(
@@ -906,7 +949,7 @@ mod test {
         check_bound_to(
             &jwt,
             &IssClaim::new("https://idp.example.com"),
-            &bound_url(),
+            &bound_uri(),
         )
         .expect("iss is optional in a status list JWT, so a matching sub alone must bind it");
     }
@@ -1108,7 +1151,7 @@ mod test {
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
             .await
             .expect("a local port is free");
-        let url = Url::parse(&format!(
+        let uri = StatusListUri::parse(format!(
             "http://{}/statuslist",
             listener.local_addr().expect("the listener has an address")
         ))
@@ -1122,7 +1165,7 @@ mod test {
         .expect("http client should be constructed");
         let ctx = StatusListUpdateCtx {
             source: StatusListSource {
-                url,
+                uri,
                 iss: IssClaim::new("https://idp.example.com"),
                 validators: Arc::new(JwtValidatorCache::default()),
                 key_service: Arc::new(KeyService::default()),
@@ -1292,6 +1335,39 @@ mod test {
                 "`{uri}` must be refused as another list, got: {err:?}"
             );
         }
+    }
+
+    /// A token references its list by the URI the list's `sub` holds, which is the
+    /// URI as the discovery document writes it, so that is what the token's `uri`
+    /// is compared with.
+    #[test]
+    fn token_referencing_its_list_as_discovery_writes_it_is_checked() {
+        let list = IssuerStatusList::for_test(
+            NON_CANONICAL_LIST_URI,
+            StatusList {
+                bit_size: 1u8.try_into().expect("valid bit size"),
+                list: vec![0],
+            },
+        );
+        assert_eq!(
+            list.uri,
+            non_canonical_uri(),
+            "the list keeps the URI as written"
+        );
+        list.check_status(NON_CANONICAL_LIST_URI, 0, 1_000)
+            .expect("the token names its list as the discovery document writes it");
+
+        let err = list
+            .check_status(BOUND_LIST_URL, 0, 1_000)
+            .expect_err("the parsed form is another spelling of the list's URI");
+        assert!(
+            matches!(
+                &err,
+                StatusCheckError::ForeignStatusList { expected, found }
+                    if expected == NON_CANONICAL_LIST_URI && found == BOUND_LIST_URL
+            ),
+            "the rejection must name the URI as written and the one the token named, got: {err:?}"
+        );
     }
 
     #[test]
