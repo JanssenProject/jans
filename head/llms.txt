@@ -89,6 +89,7 @@ Janssen Project is a Linux Foundation-hosted platform for building identity and 
 - [Subject Identifiers](https://docs.jans.io/head/janssen-server/auth-server/openid-features/subject-identifiers/index.md)
 - [User Claims](https://docs.jans.io/head/janssen-server/auth-server/openid-features/user-claims/index.md)
 - [Monitoring](https://docs.jans.io/head/janssen-server/auth-server/reporting-metrics/index.md)
+- [Metric Aggregation](https://docs.jans.io/head/janssen-server/auth-server/reporting-metrics/metric-aggregation/index.md)
 - [Scopes & Claims](https://docs.jans.io/head/janssen-server/auth-server/scopes/index.md)
 - [Sessions](https://docs.jans.io/head/janssen-server/auth-server/session-management/index.md)
 - [IDP vs RP Sessions](https://docs.jans.io/head/janssen-server/auth-server/session-management/idp-v-rp/index.md)
