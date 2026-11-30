@@ -107,9 +107,9 @@
 //! - **`ClientRegistration`**: Failed to register client with IDP
 //! - **`InitHttpClient`**: Failed to initialize HTTP client
 //! - **`TransportError`**: The gRPC transport could not be built
-//! - **`MissingGrpcEndpoint`**: gRPC endpoint not configured when using gRPC transport
 //! - **`InvalidAccessToken`**: The access token cannot be sent as a header, and log,
 //!   telemetry or health is on
+//! - **`InsecureConfigUri`**: The Lock config URI uses neither https nor http to a loopback host
 //!
 //! ## Integration with IDP
 //!
