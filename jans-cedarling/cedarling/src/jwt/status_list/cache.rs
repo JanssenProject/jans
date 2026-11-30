@@ -384,11 +384,9 @@ impl StatusListRegistry {
                     .clone(),
             }
         };
-        let writer = StatusListWriter {
-            list: list.clone(),
-            // tokens of this `iss` are the only ones checked against this list
-            on_change: move || token_cache.invalidate_issuer(&iss),
-        };
+        // tokens of this `iss` are the only ones checked against this list
+        let writer =
+            StatusListWriter::new(list.clone(), move || token_cache.invalidate_issuer(&iss));
         let ctx = StatusListUpdateCtx {
             source,
             refresh_interval,
@@ -485,18 +483,31 @@ fn after_failed_refresh(state: &StatusListState, now: u64) -> AfterFailedRefresh
 struct StatusListWriter<F: Fn()> {
     list: Arc<IssuerStatusList>,
     on_change: F,
+    /// The expiry of the list in use, until the tokens validated against it are
+    /// cleared for it.
+    pending_expiry: Option<StatusListExpiry>,
 }
 
 impl<F: Fn()> StatusListWriter<F> {
+    fn new(list: Arc<IssuerStatusList>, on_change: F) -> Self {
+        let pending_expiry = list.expiry();
+        Self {
+            list,
+            on_change,
+            pending_expiry,
+        }
+    }
+
     /// Puts a refreshed list in use. Cached tokens are cleared only when it
     /// changes a status: one with the same statuses passes every token the
     /// previous list passed, and while no list was usable no token with a
     /// `status` claim passed at all.
-    fn replace(&self, list: CachedStatusList) {
+    fn replace(&mut self, list: CachedStatusList) {
         let changes_statuses = match &**self.list.state.load() {
             StatusListState::Usable(previous) => !previous.has_same_statuses(&list),
             StatusListState::Unavailable(_) => false,
         };
+        self.pending_expiry = list.expiry();
         self.list
             .state
             .store(Arc::new(StatusListState::Usable(list)));
@@ -507,7 +518,8 @@ impl<F: Fn()> StatusListWriter<F> {
 
     /// Records that the list could not be refreshed, keeping the time it first
     /// became unavailable and the latest cause.
-    fn mark_unavailable(&self, now: u64, cause: Arc<UpdateStatusListError>) {
+    fn mark_unavailable(&mut self, now: u64, cause: Arc<UpdateStatusListError>) {
+        self.pending_expiry = None;
         let (unavailable, was_usable) = match &**self.list.state.load() {
             StatusListState::Unavailable(unavailable) => (unavailable.with_cause(cause), false),
             StatusListState::Usable(_) => (UnavailableStatusList::new(now, cause), true),
@@ -520,10 +532,25 @@ impl<F: Fn()> StatusListWriter<F> {
         }
     }
 
-    /// The list in use has expired: tokens validated against it must be checked
-    /// again.
-    fn expired(&self) {
-        (self.on_change)();
+    /// Runs `work`, a wait or a fetch of the refresh task, and clears the tokens
+    /// validated against the list in use as soon as the list expires, so none of
+    /// them is served from the token cache while `work` is still running.
+    async fn expire_during<T>(&mut self, work: impl Future<Output = T>) -> T {
+        let mut work = std::pin::pin!(work);
+        while let Some(expiry) = self.pending_expiry {
+            match expiry.until_passed(jsonwebtoken::get_current_timestamp()) {
+                None => {
+                    self.pending_expiry = None;
+                    (self.on_change)();
+                },
+                Some(wait) => tokio::select! {
+                    out = &mut work => return out,
+                    // `sleep` may end early on WASM; the loop checks the time again.
+                    () = sleep(wait) => {},
+                },
+            }
+        }
+        work.await
     }
 }
 
@@ -587,7 +614,10 @@ impl StatusListSource {
 
 /// Keeps the status list updated, refreshing it every `refresh_interval` and no
 /// later than its expiry.
-async fn keep_status_list_updated<F: Fn()>(writer: StatusListWriter<F>, ctx: StatusListUpdateCtx) {
+async fn keep_status_list_updated<F: Fn()>(
+    mut writer: StatusListWriter<F>,
+    ctx: StatusListUpdateCtx,
+) {
     let StatusListUpdateCtx {
         source,
         mut refresh_interval,
@@ -602,23 +632,19 @@ async fn keep_status_list_updated<F: Fn()>(writer: StatusListWriter<F>, ctx: Sta
             writer.list.expiry(),
             jsonwebtoken::get_current_timestamp(),
         );
-        tokio::select! {
-            () = sleep(wait) => {},
-            () = cancel_tkn.cancelled() => break,
+        let cancelled = writer
+            .expire_during(async {
+                tokio::select! {
+                    () = sleep(wait) => false,
+                    () = cancel_tkn.cancelled() => true,
+                }
+            })
+            .await;
+        if cancelled {
+            break;
         }
 
-        // The validator already rejects tokens against the expired list; clearing
-        // the token cache stops tokens validated before it expired from being
-        // served while the refresh below runs. A failed refresh logs the expiry.
-        if writer
-            .list
-            .expiry()
-            .is_some_and(|expiry| expiry.has_passed(jsonwebtoken::get_current_timestamp()))
-        {
-            writer.expired();
-        }
-
-        let parsed = match source.fetch().await {
+        let parsed = match writer.expire_during(source.fetch()).await {
             Ok(parsed) => parsed,
             Err(err) => {
                 let err = Arc::new(err);
@@ -1036,10 +1062,8 @@ mod test {
     #[test]
     fn writer_clears_cached_tokens_when_checks_go_stale() {
         let cleared = std::cell::Cell::new(0);
-        let writer = StatusListWriter {
-            list: usable_issuer_list(),
-            on_change: || cleared.set(cleared.get() + 1),
-        };
+        let mut writer =
+            StatusListWriter::new(usable_issuer_list(), || cleared.set(cleared.get() + 1));
         let cause = || Arc::new(unsupported_algorithm(Algorithm::HS256));
 
         writer.replace(list_of(vec![0]));
@@ -1068,11 +1092,65 @@ mod test {
             2,
             "no token with a `status` claim passed while the list was unavailable"
         );
-        writer.expired();
+    }
+
+    /// A list expiring at `exp` with no leeway, so it has passed one second later.
+    fn list_expiring_at(exp: u64) -> CachedStatusList {
+        CachedStatusList {
+            expiry: Some(StatusListExpiry {
+                exp,
+                leeway_secs: 0,
+            }),
+            ..list_of(vec![0])
+        }
+    }
+
+    /// Tokens validated against a list are cleared once it expires, even while the
+    /// refresh task is still fetching its successor, so the token cache does not
+    /// serve them unchecked ([draft-ietf-oauth-status-list-21 §13.7]).
+    ///
+    /// [draft-ietf-oauth-status-list-21 §13.7]: https://www.ietf.org/archive/id/draft-ietf-oauth-status-list-21.html#section-13.7
+    #[tokio::test]
+    async fn writer_clears_cached_tokens_when_list_expires_during_a_fetch() {
+        let cleared = std::cell::Cell::new(0);
+        let mut writer =
+            StatusListWriter::new(usable_issuer_list(), || cleared.set(cleared.get() + 1));
+        let hanging_fetch = || std::future::pending::<()>();
+        let run_for = Duration::from_millis(1_500);
+
+        assert_eq!(
+            writer.expire_during(async { 7 }).await,
+            7,
+            "the work's result is returned"
+        );
+        assert_eq!(cleared.get(), 0, "a list without `exp` never expires");
+
+        for expected in [1, 2] {
+            writer.replace(list_expiring_at(jsonwebtoken::get_current_timestamp()));
+            let finished = tokio::select! {
+                () = writer.expire_during(hanging_fetch()) => true,
+                () = sleep(run_for) => false,
+            };
+            assert!(!finished, "the fetch never finishes");
+            assert_eq!(
+                cleared.get(),
+                expected,
+                "the list expired during the fetch, so its tokens are cleared once"
+            );
+        }
+
+        writer.replace(list_expiring_at(
+            jsonwebtoken::get_current_timestamp() + 3_600,
+        ));
+        let finished = tokio::select! {
+            () = writer.expire_during(hanging_fetch()) => true,
+            () = sleep(run_for) => false,
+        };
+        assert!(!finished, "the fetch never finishes");
         assert_eq!(
             cleared.get(),
-            3,
-            "an expired list no longer vouches for cached tokens"
+            2,
+            "a list that has not expired keeps the tokens validated against it"
         );
     }
 
@@ -1080,10 +1158,7 @@ mod test {
     /// failure, with the latest cause, so the admin sees since when and why.
     #[test]
     fn unavailable_list_keeps_first_failure_time_and_latest_cause() {
-        let writer = StatusListWriter {
-            list: usable_issuer_list(),
-            on_change: || {},
-        };
+        let mut writer = StatusListWriter::new(usable_issuer_list(), || {});
         writer.mark_unavailable(
             1_767_225_600,
             Arc::new(unsupported_algorithm(Algorithm::ES256)),

@@ -183,6 +183,12 @@ impl StatusListExpiry {
         now > self.usable_until()
     }
 
+    /// Time from `now` until [`Self::has_passed`] turns true; `None` once it has.
+    pub(super) fn until_passed(self, now: u64) -> Option<Duration> {
+        let usable_until = self.usable_until();
+        (now <= usable_until).then(|| Duration::from_secs((usable_until - now).saturating_add(1)))
+    }
+
     /// Time from `now` until `exp`, when the issuer expects a newer list to be
     /// fetched; zero once it has passed.
     pub(super) fn until_exp(self, now: u64) -> Duration {
@@ -498,6 +504,34 @@ mod test {
                 "status value {value:#04x} must reject the token"
             );
         }
+    }
+
+    /// The refresh task waits exactly until the list has passed its expiry.
+    #[test]
+    fn until_passed_ends_when_expiry_has_passed() {
+        let expiry = StatusListExpiry {
+            exp: 1_000,
+            leeway_secs: 60,
+        };
+        for now in [0, 1_000, 1_059, 1_060] {
+            let wait = expiry
+                .until_passed(now)
+                .expect("the list is usable through `exp` plus leeway")
+                .as_secs();
+            assert!(
+                !expiry.has_passed(now + wait - 1) && expiry.has_passed(now + wait),
+                "at {now} the wait of {wait} s must end at the first second the list has passed"
+            );
+        }
+        assert_eq!(expiry.until_passed(1_061), None, "the list has passed");
+        let far = StatusListExpiry {
+            exp: u64::MAX,
+            leeway_secs: 60,
+        };
+        assert!(
+            far.until_passed(0).is_some(),
+            "an `exp` at the end of time does not overflow"
+        );
     }
 
     /// A cached list "MUST NOT be relied upon any longer" once its `exp` passes
