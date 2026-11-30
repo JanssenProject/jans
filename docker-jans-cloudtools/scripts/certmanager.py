@@ -52,7 +52,7 @@ MAX_PRIVKEY_PUSH_RETRY_INTERVAL = 60
 SHA256_HEX_LENGTH = 64
 
 
-def to_non_negative_int(value: object) -> int:
+def to_non_negative_int(value: int) -> int:
     """Return ``value`` as an integer; a negative value, or one that is not an integer, counts as 0."""
     try:
         return max(int(value), 0)
