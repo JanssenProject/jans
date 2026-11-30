@@ -711,6 +711,8 @@ mod test {
     use crate::http::HttpClientConfig;
     use crate::jwt::status_list::StatusList;
     use crate::jwt::test_utils::MockServer;
+    use crate::jwt::token_cache::Lookup;
+    use crate::jwt::{Token, TokenClaims, TokenIssuer};
     use std::collections::HashSet;
     use std::time::Duration;
 
@@ -1314,6 +1316,40 @@ mod test {
         );
     }
 
+    fn access_token_kind() -> TokenKind<'static> {
+        TokenKind::AuthorizeMultiIssuer("Acme::Access_Token".into())
+    }
+
+    /// Caches `jwt` as a validated access token of `issuer`.
+    fn cache_token_of(cache: &TokenCache, issuer: &Arc<TrustedIssuer>, jwt: &str) {
+        let now = chrono::Utc::now();
+        let Lookup::Miss(miss) = cache.lookup_jwt(&access_token_kind(), jwt, issuer.iss_claim())
+        else {
+            panic!("`{jwt}` is not cached yet");
+        };
+        let claims = HashMap::from([(
+            "exp".to_string(),
+            serde_json::json!(now.timestamp() + 3_600),
+        )]);
+        miss.save(
+            Arc::new(Token::new(
+                TokenClaims::from(claims),
+                TokenIssuer::Jwt(issuer.clone()),
+            )),
+            now,
+        );
+    }
+
+    fn is_cached(cache: &TokenCache, issuer: &Arc<TrustedIssuer>, jwt: &str) -> bool {
+        matches!(
+            cache.lookup_jwt(&access_token_kind(), jwt, issuer.iss_claim()),
+            Lookup::Hit(_)
+        )
+    }
+
+    /// A refreshed list replaces the one in use and retires the tokens of its
+    /// issuer cached against the old one, so a token revoked by the refresh is
+    /// not served from the token cache.
     #[tokio::test]
     async fn keep_status_list_updated() {
         let http_client = HttpClient::new(HttpClientConfig {
@@ -1347,8 +1383,21 @@ mod test {
         )
         .expect("test configuration endpoint should derive an iss");
 
+        let issuer = Arc::new(ti);
+        let other_issuer = Arc::new(
+            TrustedIssuer::from_configuration(
+                "other_iss",
+                Url::parse("https://other.example.com/.well-known/openid-configuration")
+                    .expect("valid configuration url"),
+            )
+            .expect("the configuration endpoint derives an iss"),
+        );
+        let token_cache = TokenCache::default();
+        cache_token_of(&token_cache, &issuer, "revoked-by-refresh");
+        cache_token_of(&token_cache, &other_issuer, "of-another-issuer");
+
         let iss_config = IssuerConfig {
-            policy: Arc::new(ti),
+            policy: issuer.clone(),
             tokens: HashMap::new(),
             openid_config: Some(mock_server.openid_config()),
         };
@@ -1368,7 +1417,7 @@ mod test {
                 InitForIssArgs {
                     validators: Arc::new(validators),
                     key_service: Arc::new(key_service),
-                    token_cache: TokenCache::default(),
+                    token_cache: token_cache.clone(),
                     logger: None,
                     http_client,
                     // Small cap so the JWT ttl (1s) is capped to a sub-second
@@ -1389,6 +1438,10 @@ mod test {
             },
             "the status list is wrong",
         );
+        assert!(
+            is_cached(&token_cache, &issuer, "revoked-by-refresh"),
+            "loading the first list keeps the issuer's cached tokens"
+        );
 
         // Update the status in the server
         mock_server.generate_status_list_endpoint(1u8.try_into().unwrap(), &[0b0000_0001], None);
@@ -1404,6 +1457,14 @@ mod test {
                 list: vec![0b0000_0001],
             },
             "the status list was not updated",
+        );
+        assert!(
+            !is_cached(&token_cache, &issuer, "revoked-by-refresh"),
+            "a token validated against the replaced list must not be served from the cache"
+        );
+        assert!(
+            is_cached(&token_cache, &other_issuer, "of-another-issuer"),
+            "the refresh of one issuer's list keeps the cached tokens of another issuer"
         );
     }
 
