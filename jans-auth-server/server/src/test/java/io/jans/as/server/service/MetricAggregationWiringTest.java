@@ -38,7 +38,7 @@ public class MetricAggregationWiringTest {
         assertEquals(120, manager.getMetricReporterIntervalSeconds());
         assertEquals(9, manager.getMetricReporterKeepDataDays());
         assertSame(aggregationConfiguration, manager.getAggregationConfiguration());
-        assertSame(lockService, manager.getClusterLockService());
+        assertSame(lockService, manager.getClock());
         assertTrue(manager.isEnabled());
     }
 
@@ -68,7 +68,11 @@ public class MetricAggregationWiringTest {
     }
 
     private static void set(Object target, String name, Object value) throws Exception {
-        Field field = target.getClass().getDeclaredField(name);
+       Class<?> declaringClass = target instanceof io.jans.service.metric.aggregation.MetricAggregationManager
+                && ("metricService".equals(name) || "clusterLockService".equals(name))
+                ? io.jans.service.metric.aggregation.MetricAggregationManager.class : target.getClass();
+        Field field = declaringClass.getDeclaredField(name);
+
         field.setAccessible(true);
         field.set(target, value);
     }

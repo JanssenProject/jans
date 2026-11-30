@@ -22,22 +22,6 @@ public class MetricAggregationManager extends io.jans.service.metric.aggregation
     @Inject
     private AppConfiguration appConfiguration;
 
-    @Inject
-    private MetricService metricService;
-
-    @Inject
-    private ClusterLockService clusterLockService;
-
-    @Override
-    protected io.jans.service.metric.MetricService getMetricService() {
-        return metricService;
-    }
-
-    @Override
-    protected io.jans.service.cluster.ClusterLockService getClusterLockService() {
-        return clusterLockService;
-    }
-
     @Override
     protected MetricAggregationConfiguration getAggregationConfiguration() {
         return appConfiguration.getMetricAggregationConfiguration();
