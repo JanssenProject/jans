@@ -31,7 +31,7 @@
 {{- $authzenConfigEnabled := $routes.authzenConfigEnabled -}}
 {{- $oauthServerConfigEnabled := $routes.oauthServerConfigEnabled -}}
 {{- $lockConfigEnabled := or $routes.lockConfigEnabled (index .Values "auth-server" "ingress" "lockConfigEnabled") -}}
-{{- $lockGovopsConfigEnabled := or $routes.lockGovopsConfigEnabled (index .Values "auth-server" "ingress" "lockGovopsConfigEnabled") -}}
+{{- $govopsTraceConfigEnabled := or $routes.govopsTraceConfigEnabled (index .Values "auth-server" "ingress" "govopsTraceConfigEnabled") -}}
 {{- $lockAuditEnabled := $routes.lockAuditEnabled -}}
 {{- $lockTraceEnabled := $routes.lockTraceEnabled -}}
 {{- $lockTraceAdminEnabled := $routes.lockTraceAdminEnabled -}}
@@ -190,7 +190,7 @@ spec:
       port: {{ $svcPort }}
   {{- end }}
 
-  {{- if and (index .Values "auth-server" "lockEnabled") ($lockGovopsConfigEnabled) }}
+  {{- if and (index .Values "auth-server" "lockEnabled") ($govopsTraceConfigEnabled) }}
   - matches:
     - path:
         type: Exact

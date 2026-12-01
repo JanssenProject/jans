@@ -28,7 +28,7 @@
 {{- $authzenConfigEnabled := or .Values.routes.authzenConfigEnabled (index .Values.global "auth-server" "ingress" "authzenConfigEnabled") -}}
 {{- $oauthServerConfigEnabled := .Values.routes.oauthServerConfigEnabled -}}
 {{- $lockConfigEnabled := or .Values.routes.lockConfigEnabled (index .Values.global "auth-server" "ingress" "lockConfigEnabled") -}}
-{{- $lockGovopsConfigEnabled := or .Values.routes.lockGovopsConfigEnabled (index .Values.global "auth-server" "ingress" "lockGovopsConfigEnabled") -}}
+{{- $govopsTraceConfigEnabled := or .Values.routes.govopsTraceConfigEnabled (index .Values.global "auth-server" "ingress" "govopsTraceConfigEnabled") -}}
 {{- $lockAuditEnabled := .Values.routes.lockAuditEnabled -}}
 {{- $lockTraceEnabled := .Values.routes.lockTraceEnabled -}}
 {{- $lockTraceAdminEnabled := .Values.routes.lockTraceAdminEnabled -}}
@@ -157,7 +157,7 @@ spec:
     - name: {{ $authSvc }}
       port: 8080
   {{- end }}
-  {{- if and (index .Values.global "auth-server" "lockEnabled") ($lockGovopsConfigEnabled) }}
+  {{- if and (index .Values.global "auth-server" "lockEnabled") ($govopsTraceConfigEnabled) }}
   - matches:
     - path:
         type: Exact

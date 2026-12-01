@@ -791,7 +791,7 @@ global:
       # -- Enable endpoint /.well-known/lock-server-configuration (if enabled, global.auth-server.lockEnabled must be enabled)
       lockConfigEnabled: false
       # -- Enable endpoint /.well-known/govops-trace-configuration (if enabled, global.auth-server.lockEnabled must be enabled)
-      lockGovopsConfigEnabled: false
+      govopsTraceConfigEnabled: false
       # -- Enable endpoint /.well-known/authzen-configuration
       authzenConfigEnabled: true
       # -- Enable endpoint /.well-known/oauth-authorization-server
@@ -801,9 +801,9 @@ global:
       # -- Lock config ingress resource additional annotations.
       lockConfigAdditionalAnnotations: { }
       # -- Lock govops config ingress resource labels. key app is taken
-      lockGovopsConfigLabels: { }
+      govopsTraceConfigLabels: { }
       # -- Lock govops config ingress resource additional annotations.
-      lockGovopsConfigAdditionalAnnotations: { }
+      govopsTraceConfigAdditionalAnnotations: { }
       # -- Lock ingress resource labels. key app is taken
       lockLabels: { }
       # -- Lock ingress resource additional annotations.
@@ -1282,7 +1282,7 @@ gateway-api:
     # -- Enable Lock Trace Admin gRPC endpoint /io.jans.lock.trace.TraceAdminService (Gateway API only; if enabled, global.auth-server.lockEnabled must be enabled)
     lockTraceAdminEnabled: false
     # -- Enable endpoint /.well-known/govops-trace-configuration (if enabled, global.auth-server.lockEnabled must be enabled)
-    lockGovopsConfigEnabled: false
+    govopsTraceConfigEnabled: false
     # -- Enable Casa endpoints /jans-casa
     casaEnabled: false
     # -- Enable Config API endpoints /jans-config-api

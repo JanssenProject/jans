@@ -661,7 +661,7 @@ spec:
 
 ---
 
-{{ if and (index .Values "auth-server" "lockEnabled") (index .Values "auth-server" "ingress" "lockGovopsConfigEnabled") -}}
+{{ if and (index .Values "auth-server" "lockEnabled") (index .Values "auth-server" "ingress" "govopsTraceConfigEnabled") -}}
 {{ $fullName := include "janssen-all-in-one.fullname" . -}}
 {{- $ingressPath := index .Values "nginx-ingress" "ingress" "path" -}}
 apiVersion: networking.k8s.io/v1
@@ -673,8 +673,8 @@ metadata:
 {{- if index .Values "nginx-ingress" "ingress" "additionalLabels" }}
 {{ toYaml (index .Values "nginx-ingress" "ingress" "additionalLabels") | indent 4 }}
 {{- end }}
-{{- if index .Values "auth-server" "ingress" "lockGovopsConfigLabels" }}
-{{ toYaml (index .Values "auth-server" "ingress" "lockGovopsConfigLabels") | indent 4 }}
+{{- if index .Values "auth-server" "ingress" "govopsTraceConfigLabels" }}
+{{ toYaml (index .Values "auth-server" "ingress" "govopsTraceConfigLabels") | indent 4 }}
 {{- end }}
   annotations:
     nginx.ingress.kubernetes.io/ssl-redirect: "false"
@@ -683,8 +683,8 @@ metadata:
 {{- if index .Values "nginx-ingress" "ingress" "additionalAnnotations" }}
 {{ toYaml (index .Values "nginx-ingress" "ingress" "additionalAnnotations") | indent 4 }}
 {{- end }}
-{{- if index .Values "auth-server" "ingress" "lockGovopsConfigAdditionalAnnotations" }}
-{{ toYaml (index .Values "auth-server" "ingress" "lockGovopsConfigAdditionalAnnotations") | indent 4 }}
+{{- if index .Values "auth-server" "ingress" "govopsTraceConfigAdditionalAnnotations" }}
+{{ toYaml (index .Values "auth-server" "ingress" "govopsTraceConfigAdditionalAnnotations") | indent 4 }}
 {{- end }}
 spec:
   ingressClassName: {{ index .Values "nginx-ingress" "ingress" "ingressClassName" }}

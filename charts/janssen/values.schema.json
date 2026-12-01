@@ -460,18 +460,6 @@
                                     "description": "Enable endpoint /.well-known/lock-server-configuration",
                                     "type": "boolean"
                                 },
-                                "lockGovopsConfigEnabled": {
-                                    "description": "Enable endpoint /.well-known/govops-trace-configuration",
-                                    "type": "boolean"
-                                },
-                                "lockGovopsConfigLabels": {
-                                    "description": "Lock govops config ingress resource labels. key app is taken",
-                                    "type": "object"
-                                },
-                                "lockGovopsConfigAdditionalAnnotations": {
-                                    "description": "Lock govops config ingress resource additional annotations.",
-                                    "type": "object"
-                                },
                                 "authzenConfigEnabled": {
                                     "description": "Enable endpoint /.well-known/authzen-configuration",
                                     "type": "boolean"
@@ -479,6 +467,18 @@
                                 "oauthServerConfigEnabled": {
                                     "description": "Enable endpoint /.well-known/oauth-authorization-server",
                                     "type": "boolean"
+                                },
+                                "govopsTraceConfigEnabled": {
+                                    "description": "Enable endpoint /.well-known/govops-trace-configuration",
+                                    "type": "boolean"
+                                },
+                                "govopsTraceConfigLabels": {
+                                    "description": "Lock govops config ingress resource labels. key app is taken",
+                                    "type": "object"
+                                },
+                                "govopsTraceConfigAdditionalAnnotations": {
+                                    "description": "Lock govops config ingress resource additional annotations.",
+                                    "type": "object"
                                 }
                             }
                         },

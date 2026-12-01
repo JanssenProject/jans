@@ -125,7 +125,7 @@ spec:
           number: 8080
       weight: 100
   {{- end }}
-  {{ if and (index .Values "global" "auth-server" "lockEnabled") (index .Values "global" "auth-server" "ingress" "lockGovopsConfigEnabled") -}}
+  {{ if and (index .Values "global" "auth-server" "lockEnabled") (index .Values "global" "auth-server" "ingress" "govopsTraceConfigEnabled") -}}
   - name: "{{ .Release.Name }}-istio-lock-govops-config"
     match:
     - uri:

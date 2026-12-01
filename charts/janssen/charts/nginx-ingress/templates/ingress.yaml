@@ -784,7 +784,7 @@ spec:
 
 ---
 
-{{ if and (index .Values "global" "auth-server" "lockEnabled") (index .Values "global" "auth-server" "ingress" "lockGovopsConfigEnabled") -}}
+{{ if and (index .Values "global" "auth-server" "lockEnabled") (index .Values "global" "auth-server" "ingress" "govopsTraceConfigEnabled") -}}
 {{ $fullName := include "nginx-ingress.fullname" . -}}
 {{- $ingressPath := .Values.ingress.path -}}
 apiVersion: networking.k8s.io/v1
@@ -796,15 +796,15 @@ metadata:
 {{- if .Values.ingress.additionalLabels }}
 {{ toYaml .Values.ingress.additionalLabels | indent 4 }}
 {{- end }}
-{{- if index .Values.global "auth-server" "ingress" "lockGovopsConfigLabels" }}
-{{ toYaml (index .Values.global "auth-server" "ingress" "lockGovopsConfigLabels") | indent 4 }}
+{{- if index .Values.global "auth-server" "ingress" "govopsTraceConfigLabels" }}
+{{ toYaml (index .Values.global "auth-server" "ingress" "govopsTraceConfigLabels") | indent 4 }}
 {{- end }}
   annotations:
     nginx.ingress.kubernetes.io/ssl-redirect: "false"
     nginx.ingress.kubernetes.io/proxy-read-timeout: "300"
     nginx.ingress.kubernetes.io/rewrite-target: /jans-auth/api/v1/govops-trace-configuration
-{{- if index .Values.global "auth-server" "ingress" "lockGovopsConfigAdditionalAnnotations" }}
-{{ toYaml (index .Values.global "auth-server" "ingress" "lockGovopsConfigAdditionalAnnotations") | indent 4 }}
+{{- if index .Values.global "auth-server" "ingress" "govopsTraceConfigAdditionalAnnotations" }}
+{{ toYaml (index .Values.global "auth-server" "ingress" "govopsTraceConfigAdditionalAnnotations") | indent 4 }}
 {{- end }}
 {{- if .Values.ingress.additionalAnnotations }}
 {{ toYaml .Values.ingress.additionalAnnotations | indent 4 }}
