@@ -466,11 +466,7 @@ GET /.well-known/lock-server-configuration
     "log_endpoint": "https://lock-server.example.com/jans-lock/api/v1/audit/log",
     "log_bulk_endpoint": "https://lock-server.example.com/jans-lock/api/v1/audit/log/bulk",
     "telemetry_endpoint": "https://lock-server.example.com/jans-lock/api/v1/audit/telemetry",
-    "telemetry_bulk_endpoint": "https://lock-server.example.com/jans-lock/api/v1/audit/telemetry/bulk",
-    "trace_endpoint": "https://lock-server.example.com/jans-lock/api/v1/audit/trace",
-    "trace_bulk_endpoint": "https://lock-server.example.com/jans-lock/api/v1/audit/trace/bulk",
-    "trace_record_endpoint": "https://lock-server.example.com/jans-lock/api/v1/audit/trace/records",
-    "trace_execution_endpoint": "https://lock-server.example.com/jans-lock/api/v1/audit/trace/executions"
+    "telemetry_bulk_endpoint": "https://lock-server.example.com/jans-lock/api/v1/audit/telemetry/bulk"
   },
   "config": {
     "policy_endpoint": "https://lock-server.example.com/jans-lock/api/v1/policy"
@@ -478,7 +474,31 @@ GET /.well-known/lock-server-configuration
 }
 ```
 
-The `trace_*` members appear only when TRACE is enabled.
+#### GovOps TRACE Configuration
+
+```http
+GET /.well-known/govops-trace-configuration
+```
+
+This public document publishes only GovOps TRACE collector and query endpoints.
+Lock-specific audit and policy endpoints remain in `lock-server-configuration`.
+Existing TRACE clients must use this new discovery URL; the TRACE API paths are unchanged.
+
+```json
+{
+  "version": "1.0",
+  "issuer": "lock-server.example.com",
+  "audit": {
+    "trace_endpoint": "https://lock-server.example.com/jans-lock/api/v1/audit/trace",
+    "trace_bulk_endpoint": "https://lock-server.example.com/jans-lock/api/v1/audit/trace/bulk",
+    "trace_record_endpoint": "https://lock-server.example.com/jans-lock/api/v1/audit/trace/records",
+    "trace_execution_endpoint": "https://lock-server.example.com/jans-lock/api/v1/audit/trace/executions"
+  }
+}
+```
+
+The `trace_*` members appear only when TRACE is enabled; otherwise `audit` is empty.
+The deployment's existing Lock discovery routing flag exposes both discovery URLs.
 
 ## OAuth Security
 
