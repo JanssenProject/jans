@@ -140,7 +140,7 @@ Apache2 logs are as follows:
 
 1. `access_log`: This log contains information about requests coming into the Jans Server, success status or requests, execution time for any request etc.     
 
-1. `error_log`: This log shows error messages if the web server encounter any issue while processing incoming requests.    
+1. `error_log`: This log shows error messages if the web server encounters any issue while processing incoming requests.    
 
 1. `other_vhosts_access.log`: This log is specific to the Jans Server setup and those links which are being requested by a user from a web browser.
 

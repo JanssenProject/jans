@@ -46,7 +46,7 @@ The initialization or `init` interface is how you will initialize Cedarling. Ini
 
 **Bootstrap Configuration**
 
-- A set of properties that will tells how Cedarling behaves within your application.
+- A set of properties that will tell how Cedarling behaves within your application.
 - Learn more in the [bootstrap properties guide](../reference/cedarling-properties.md).
 
 **Policy Store**

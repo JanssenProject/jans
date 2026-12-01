@@ -17,7 +17,7 @@ to re-authenticate the person. SSO ensues.
 For example, let's say a person uses a browser to navigate to the website of
 Relying Party (RP1), which redirects to Jans Auth Server for authentication.
 Once the person is authenticated, the OP creates a `session_id` cookie, sets the
-state to `authenticated`, and places it in the cache. If the person mavigates
+state to `authenticated`, and places it in the cache. If the person navigates
 their browser to the website of RP2, it redirects to the OP for authentication; since the `session_id` detected via the cookie is already authenticated, the OP
 authenticates the person automatically for RP2 (without an authentication
 prompt).

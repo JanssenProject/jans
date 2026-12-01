@@ -11,7 +11,7 @@ tags:
 
 The Janssen Server implements the [Agama framework](../../../agama/introduction.md) through several components bundled in its authentication server (AS):
 
-- The engine: the piece of software that actually runs the flows and interacts with the user's browser - sort of a small web application. As expected, these flows are mainly targetted at user authentication
+- The engine: the piece of software that actually runs the flows and interacts with the user's browser - sort of a small web application. As expected, these flows are mainly targeted at user authentication
 
 - A transpiler: code written in Agama language is transpiled to an intermediate representation which can then be interpreted at runtime by the engine
 
@@ -353,7 +353,7 @@ Note Java sources are actually interpreted as Groovy code. 99% of times this is 
 We consider the following to be remarkable:
 
 - Array literals in shorthand syntax not allowed, e.g. `int[] array = {1, 2, 3}`. Use `int[] array = new int[] {1, 2, 3}` instead
-- String interpolation: `"hello $mark"` evaluates the value of variable `mark` and prepends `hello ` to it!. To avoid this use a backslash, like in `"hello \$mark"`. Learn more about interpolation [here](http://groovy-lang.org/syntax.html#_string_interpolation). In general, prepend ocurrences of `$` in your string literals with a `\`
+- String interpolation: `"hello $mark"` evaluates the value of variable `mark` and prepends `hello ` to it!. To avoid this use a backslash, like in `"hello \$mark"`. Learn more about interpolation [here](http://groovy-lang.org/syntax.html#_string_interpolation). In general, prepend occurrences of `$` in your string literals with a `\`
 - Usage of `==` operator actually calls the `equals` method. Most of times this is fine but can be a problem when you are overriding `equals` in your class and make use of `==`. This will introduce a recursive call in your implementation and may degenerate in a stack overflow. If possible, use the `===` operator or the `is` method in these cases
 
 ### OOP prose warning

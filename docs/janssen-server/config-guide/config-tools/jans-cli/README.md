@@ -348,7 +348,7 @@ for example:
 ```
 
 In this command line:
-- `patch-config-cache` is a operation-id from *Cache Configurations* task.
+- `patch-config-cache` is an operation-id from *Cache Configurations* task.
 - `patch-replace` type of operation; used to replace values in
 - `memcachedConfiguration/bufferSize:32788` is a `key:value` pair
 

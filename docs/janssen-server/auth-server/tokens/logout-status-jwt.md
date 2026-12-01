@@ -87,7 +87,7 @@ Accept: application/statuslist+json
 **lst** contains encoded status list. Status list has encoded statuses based on [Token Status List spec](https://www.ietf.org/archive/id/draft-ietf-oauth-status-list-02.html).
 
 **Important**
-Logout Status JWT specifies `exp` which means that token must be considered expired when this time is reached independently from Token Status List response.
+Logout Status JWT specifies `exp` which means that token must be considered expired when this time is reached independently of Token Status List response.
 If Token Status List has `INVALID` (`1` - at `idx` index for 2 bits) then RP must consider Logout Status JWT as invalid.
 
 ## Status List Index Reuse

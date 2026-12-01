@@ -74,7 +74,7 @@ python3 /opt/jans/jans-cli/config-cli-tui.py --noGorn
 
 Follow the instructions: open a browser with the requested URL and provide user credentials, that is, `admin` and the associated password. 
 
-Navigate to the "Scripts" screen (keyboard shorcut should be Alt+r). Search "agama" and highlight the row corresponding to "Agama script". Press Enter and tab successively until "Enabled" is selected, then press enter or space so the field value is marked with an asterisk. 
+Navigate to the "Scripts" screen (keyboard shortcut should be Alt+r). Search "agama" and highlight the row corresponding to "Agama script". Press Enter and tab successively until "Enabled" is selected, then press enter or space so the field value is marked with an asterisk. 
 
 ![agama script enabled](./images/agama_script.png)
 
@@ -124,7 +124,7 @@ The [Agama engine doc page](../jans-agama-engine.md#launching-flows) of Janssen 
 
 The output of `Log` statements in flows can be found in the authentication server (AS) scripting log, which is found at `/opt/jans/jetty/jans-auth/logs/jans-auth_script.log`.
 
-In the main AS log (`/opt/jans/jetty/jans-auth/logs/jans-auth.log`) other details can be found such as runtime errors, source code compilation errors, freemarker issues, etc. Normally, when these kind of flow "crashes" occur, relevant errors messages are displayed in-browser.
+In the main AS log (`/opt/jans/jetty/jans-auth/logs/jans-auth.log`) other details can be found such as runtime errors, source code compilation errors, freemarker issues, etc. Normally, when this kind of flow "crashes" occur, relevant errors messages are displayed in-browser.
 
 Visit the [Logging Overview](../../../auth-server/logging/) for more information on Jans logging.
 
@@ -156,4 +156,4 @@ Yes. In general any Relying Party (RP) app can be used. This demands some knowle
 
 ### Updates in Java code seem not to take effect, what to do?
 
-This issue sometimes occur (Java code stalled/not refreshed). Remove your project, [restart](../../../vm-ops/jans-command.md#restart) the authentication server (`jans-auth-server`), and attempt to deploy again.
+This issue sometimes occurs (Java code stalled/not refreshed). Remove your project, [restart](../../../vm-ops/jans-command.md#restart) the authentication server (`jans-auth-server`), and attempt to deploy again.
