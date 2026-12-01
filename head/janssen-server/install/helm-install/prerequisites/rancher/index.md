@@ -65,7 +65,7 @@ Use this option if you are running a single-node Docker test environment or lack
 
 ### 2. Configure Ingress and Traffic Management
 
-Follow this [guide](../ingress-setup.md) to choose between the modern Gateway API (recommended) or the legacy Kubernetes Ingress.
+Follow this [guide](../external-access.md) to choose between the modern Gateway API (recommended) or the legacy Kubernetes Ingress.
 
 
 ### 3. Install Janssen
