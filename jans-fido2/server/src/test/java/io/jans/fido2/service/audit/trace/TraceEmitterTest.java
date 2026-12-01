@@ -229,7 +229,7 @@ class TraceEmitterTest {
 			assertEquals(1, emitter.droppedRecords());
 		} finally {
 			release.countDown();
-			emitter.shutdown();
+			emitter.stopAndDiscardForTest();
 		}
 	}
 }

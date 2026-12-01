@@ -170,4 +170,13 @@ public class TraceEmitter {
 	void shutdown() {
 		executor.shutdown();
 	}
+
+	/**
+	 * Stops the worker, discards records still waiting, and waits a bounded time for the running delivery.
+	 * Used by tests so that no delivery writes to a temporary directory after the test has finished.
+	 */
+	void stopAndDiscardForTest() throws InterruptedException {
+		executor.shutdownNow();
+		executor.awaitTermination(10, TimeUnit.SECONDS);
+	}
 }

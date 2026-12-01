@@ -53,4 +53,4 @@ If you prefer manual setup:
    kubectl create namespace jans
    ```
 
-For next step in manual setup, proceed to [Ingress Setup](../ingress-setup.md) to configure traffic routing.
+For next step in manual setup, proceed to [External Access](../external-access.md) to configure traffic routing.

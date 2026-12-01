@@ -88,6 +88,12 @@ def _transform_api_dynamic_config(conf, seeded_dir_mappings=None):
             "logLevel": "INFO",
             "externalPolicyStoreUri": ""
         }),
+        # match setup template; absent keys otherwise fall back to Java defaults
+        ("userRolePermissionValidationEnabled", False),
+        ("validateUserInumInIntrospectionFlag", True),
+        ("fetchUserRoleInIntrospectionFlag", True),
+        ("userRolePermissionExcludedClients", []),
+        ("jwtIntrospectionEnabled", True),
     ]:
         if missing_key not in conf:
             conf[missing_key] = value
@@ -362,7 +368,13 @@ class Upgrade:
 
         # all potential new scopes for client
         scope_mapping = get_config_api_scope_mapping()
-        new_client_scopes = [f"inum={inum},ou=scopes,o=jans" for inum in scope_mapping.keys()]
+
+        # only add superScopes level
+        new_client_scopes = [
+            f"inum={inum},ou=scopes,o=jans"
+            for inum, scope in scope_mapping.items()
+            if scope["level"] == "superScopes"
+        ]
 
         # find missing scopes from the client
         if diff := list(set(new_client_scopes).difference(client_scopes)):
