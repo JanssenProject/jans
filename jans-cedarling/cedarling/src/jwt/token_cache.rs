@@ -3,6 +3,7 @@
 //
 // Copyright (c) 2024, Gluu, Inc.
 
+use std::borrow::Cow;
 use std::collections::HashMap;
 use std::hash::Hash;
 use std::sync::{Arc, RwLock};
@@ -13,7 +14,6 @@ use crate::LogLevel;
 use crate::authz::metrics::MetricsCollector;
 use crate::common::issuer_utils::IssClaim;
 use crate::jwt::token::Token;
-use crate::jwt::validation::TokenKind;
 use crate::log::{BaseLogEntry, LogEntry, LogWriter, Logger};
 use crate::sparkv::{Config, HashMapSparKV};
 
@@ -263,6 +263,25 @@ impl TokenCache {
             .expect("token cache mutex shouldn't be poisoned")
             .remove_by_index(&IndexKey::Iss(iss.clone()).index_value());
     }
+}
+
+/// What a cached token was checked as; part of its cache key.
+#[derive(Hash, Clone, PartialEq)]
+pub(crate) enum TokenKind<'a> {
+    /// A token that's provided by the user through the [`authorize_multi_issuer`] function.
+    ///
+    /// [`authorize_multi_issuer`]: crate::Cedarling::authorize_multi_issuer
+    AuthorizeMultiIssuer(Cow<'a, str>),
+    /// A custom (non-JWT) token processed by a [`CustomTokenProcessor`](crate::CustomTokenProcessor),
+    /// under the [`TokenTypes::generation`](crate::common::policy_store::TokenTypes::generation)
+    /// it was checked against.
+    AuthorizeCustom {
+        mapping: Cow<'a, str>,
+        generation: u64,
+        /// Identity of the processor that produced the result, so a request still
+        /// running on a replaced processor cannot feed the new one's cache entries.
+        processor: usize,
+    },
 }
 
 /// What [`TokenCache::lookup_jwt`] or [`TokenCache::lookup_custom`] found.

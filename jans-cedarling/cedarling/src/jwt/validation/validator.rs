@@ -3,16 +3,11 @@
 //
 // Copyright (c) 2024, Gluu, Inc.
 
-use std::borrow::Cow;
 use std::collections::HashSet;
 
 use crate::common::issuer_utils::IssClaim;
-use crate::common::policy_store::TokenEntityMetadata;
 use crate::jwt::decode::{DecodeJwtError, DecodedJwt};
-use crate::jwt::key_service::DecodingKeyInfo;
-use crate::jwt::{
-    Arc, IssuerStatusList, OwnedValidatorInfo, StatusCheckError, TokenKind, ValidatorInfo,
-};
+use crate::jwt::{Arc, IssuerStatusList, StatusCheckError};
 use jsonwebtoken::errors::{ErrorKind, new_error};
 use jsonwebtoken::{self as jwt, Algorithm, DecodingKey, Validation};
 use serde::{Deserialize, Serialize};
@@ -72,7 +67,6 @@ pub(crate) struct JwtValidator {
     /// by trailing slash, case, default port, etc. We bypass it and run a
     /// URL-aware check via [`IssClaim`] instead.
     expected_iss: Option<IssClaim>,
-    required_claims: HashSet<String>,
     validate_signature: bool,
     validate_status_list: bool,
     /// The status list of the token's issuer; `None` when it publishes none.
@@ -80,47 +74,39 @@ pub(crate) struct JwtValidator {
 }
 
 impl JwtValidator {
-    /// Creates a new validator for multi-issuer tokens passed through [`crate::Cedarling::authorize_multi_issuer`]
-    pub(super) fn new_multi_issuer_tkn_validator<'a>(
-        iss: Option<&'a IssClaim>,
-        tkn_name: &'a str,
-        token_metadata: &TokenEntityMetadata,
-        algorithm: Algorithm,
+    /// Creates the validator for the tokens of the trusted issuer `iss`, accepting
+    /// any of `algorithms`. With `validate_status_list`, a token's `status` is
+    /// checked against `status_list`, the issuer's own list.
+    pub(crate) fn for_tokens(
+        iss: IssClaim,
+        algorithms: &HashSet<Algorithm>,
         status_list: Option<Arc<IssuerStatusList>>,
         validate_signature: bool,
         validate_status_list: bool,
-    ) -> (Self, ValidatorInfo<'a>) {
-        let token_kind = TokenKind::AuthorizeMultiIssuer(Cow::Borrowed(tkn_name));
-
-        let mut validation = Validation::new(algorithm);
-        validation.validate_exp = true;
-        validation.validate_nbf = true;
-
-        validation.required_spec_claims.clear();
-        validation.validate_aud = false;
-
-        let required_claims = token_metadata.required_claims.iter().cloned().collect();
-
-        let key = ValidatorInfo {
-            iss,
-            token_kind,
-            algorithm,
+    ) -> Self {
+        let validation = Validation {
+            algorithms: algorithms.iter().copied().collect(),
+            validate_exp: true,
+            validate_nbf: true,
+            // A token type's required claims are checked after decoding;
+            // `jsonwebtoken`'s own default to `exp`.
+            required_spec_claims: HashSet::new(),
+            validate_aud: false,
+            ..Validation::default()
         };
 
-        let validator = JwtValidator {
+        JwtValidator {
             validation,
-            expected_iss: iss.cloned(),
-            required_claims,
+            expected_iss: Some(iss),
             validate_signature,
             validate_status_list,
             status_list,
-        };
-
-        (validator, key)
+        }
     }
 
     /// Creates the validator for an issuer's status list JWT, accepting any of
-    /// `algorithms`. It does not check `sub` or `iss`: the status list parser
+    /// `algorithms`. Its caller names the required claims. It does not check
+    /// `sub` or `iss`: the status list parser
     /// binds `sub` to the URL it fetched, and `iss` is optional in a status list
     /// JWT ([draft-ietf-oauth-status-list-21 §5.1]), so the caller refuses one
     /// that names another issuer.
@@ -143,15 +129,9 @@ impl JwtValidator {
             ..Validation::default()
         };
 
-        let required_claims = ["sub", "iat", "status_list"]
-            .into_iter()
-            .map(std::convert::Into::into)
-            .collect();
-
         JwtValidator {
             validation,
             expected_iss: None,
-            required_claims,
             validate_signature,
             validate_status_list: false,
             status_list: None,
@@ -161,6 +141,17 @@ impl JwtValidator {
     /// Whether a JWT signed with `alg` may pass this validator.
     pub(crate) fn supports(&self, alg: Algorithm) -> bool {
         self.validation.algorithms.contains(&alg)
+    }
+
+    /// Refuses a token this validator cannot accept, from its unverified header
+    /// and claims: one signed with an algorithm it does not support, or naming
+    /// another issuer. Runs before any key is looked up, so a token sent under
+    /// the wrong mapping never reaches the keys or a JWKS refresh.
+    pub(crate) fn check_unverified(&self, decoded: &DecodedJwt) -> Result<(), ValidateJwtError> {
+        if !self.supports(decoded.header.alg) {
+            return Err(ValidateJwtError::UnsupportedAlgorithm(decoded.header.alg));
+        }
+        self.validate_iss(&decoded.claims.inner)
     }
 
     /// The clock-skew leeway, in seconds, this validator allows on `exp` and `nbf`.
@@ -174,10 +165,11 @@ impl JwtValidator {
     /// - If the status of the JWT, when it has one, is [`valid`].
     ///
     /// [`valid`]: crate::jwt::status_list::JwtStatus::Valid
-    pub(crate) fn validate_jwt(
+    pub(crate) fn validate_jwt<'c>(
         &self,
         jwt: &str,
         decoding_key: Option<Arc<DecodingKey>>,
+        required_claims: impl IntoIterator<Item = &'c str>,
     ) -> Result<ValidatedJwt, ValidateJwtError> {
         // TODO: Simplify this branching and decode/validation flow.
         // Tracking issue: https://github.com/JanssenProject/jans/issues/13287
@@ -199,14 +191,14 @@ impl JwtValidator {
         self.validate_iss(&validated_jwt.claims)?;
 
         // Custom implementation of requiring custom claims
-        let mut missing_claims = self
-            .required_claims
-            .iter()
+        let mut missing_claims = required_claims
+            .into_iter()
             .filter(|claim| validated_jwt.claims.get(claim).is_none())
-            .cloned()
+            .map(ToString::to_string)
             .collect::<Vec<String>>();
         if !missing_claims.is_empty() {
-            // `required_claims` is a set; sorting keeps the error the same for the same token.
+            // `required_claims` may come from a set; sorting keeps the error the same for
+            // the same token.
             missing_claims.sort_unstable();
             Err(ValidateJwtError::MissingClaims(missing_claims))?;
         }
@@ -319,21 +311,11 @@ impl JwtValidator {
     }
 }
 
-impl DecodedJwt {
-    pub(crate) fn iss(&self) -> Option<IssClaim> {
-        self.claims
-            .inner
-            .get("iss")
-            .and_then(|x| x.as_str())
-            .map(IssClaim::new)
-    }
-
-    pub(crate) fn decoding_key_info(&self) -> DecodingKeyInfo {
-        DecodingKeyInfo {
-            issuer: self.iss(),
-            kid: self.header.kid.clone(),
-            algorithm: self.header.alg,
-        }
+#[cfg(test)]
+impl JwtValidator {
+    /// The status list this validator checks tokens against.
+    pub(crate) fn status_list(&self) -> Option<&Arc<IssuerStatusList>> {
+        self.status_list.as_ref()
     }
 }
 
@@ -353,10 +335,10 @@ pub enum ValidateJwtError {
     DecodeJwt(#[from] DecodeJwtError),
     #[error("failed to validate the JWT since no key was available")]
     MissingValidationKey,
-    #[error(
-        "failed to validate JWT {0:?}: no validator was initialized. this may be due to an untrusted issuer or an unsupported algorithm"
-    )]
-    MissingValidator(OwnedValidatorInfo),
+    #[error("the JWT is signed with {0:?}, which is not in signature_algorithms_supported")]
+    UnsupportedAlgorithm(Algorithm),
+    #[error("trusted issuer '{0}' is not loaded, so its tokens cannot be validated yet")]
+    IssuerNotLoaded(String),
     #[error("failed to validate the JWT: {0}")]
     ValidateJwt(#[from] jwt::errors::Error),
     #[error(
@@ -383,9 +365,49 @@ mod test {
     use crate::jwt::status_list::{JwtStatus, StatusBitSize, StatusCheckError, StatusList};
     use crate::jwt::validation::{JwtValidator, ValidateJwtError, ValidatedJwt};
     use crate::jwt::{IssuerStatusList, test_utils::*};
-    use jsonwebtoken::Algorithm;
+    use jsonwebtoken::{Algorithm, DecodingKey};
     use serde_json::json;
     use test_utils::assert_eq;
+
+    /// A token validator paired with the required claims of one token type, the
+    /// way token validation pairs an issuer's validator with a mapping.
+    struct TokenValidator {
+        validator: JwtValidator,
+        required_claims: HashSet<String>,
+    }
+
+    impl TokenValidator {
+        fn validate_jwt(
+            &self,
+            jwt: &str,
+            decoding_key: Option<Arc<DecodingKey>>,
+        ) -> Result<ValidatedJwt, ValidateJwtError> {
+            self.validator.validate_jwt(
+                jwt,
+                decoding_key,
+                self.required_claims.iter().map(String::as_str),
+            )
+        }
+    }
+
+    fn token_validator(
+        iss: &IssClaim,
+        token_metadata: &TokenEntityMetadata,
+        status_list: Option<Arc<IssuerStatusList>>,
+        validate_signature: bool,
+        validate_status_list: bool,
+    ) -> TokenValidator {
+        TokenValidator {
+            validator: JwtValidator::for_tokens(
+                iss.clone(),
+                &HashSet::from([Algorithm::HS256]),
+                status_list,
+                validate_signature,
+                validate_status_list,
+            ),
+            required_claims: token_metadata.required_claims.clone(),
+        }
+    }
 
     #[track_caller]
     fn generate_keys() -> KeyPair {
@@ -416,11 +438,9 @@ mod test {
             generate_token_using_claims(&claims, &keys).expect("Should generate token using keys");
         let decoding_key = keys.decoding_key().unwrap();
 
-        let (validator, _) = JwtValidator::new_multi_issuer_tkn_validator(
-            Some(&IssClaim::new(iss)),
-            "access_token",
+        let validator = token_validator(
+            &IssClaim::new(iss),
             &TEST_TKN_ENTITY_METADATA,
-            Algorithm::HS256,
             None,
             false,
             false,
@@ -454,11 +474,9 @@ mod test {
 
         let mut tkn_entity_metadata = TEST_TKN_ENTITY_METADATA.clone();
         tkn_entity_metadata.required_claims = HashSet::from(["exp".into()]);
-        let (validator, _) = JwtValidator::new_multi_issuer_tkn_validator(
-            Some(&IssClaim::new(iss)),
-            "access_token",
+        let validator = token_validator(
+            &IssClaim::new(iss),
             &TEST_TKN_ENTITY_METADATA,
-            Algorithm::HS256,
             None,
             false,
             false,
@@ -490,11 +508,9 @@ mod test {
             generate_token_using_claims(&claims, &keys).expect("Should generate token using keys");
         let decoding_key = keys.decoding_key().unwrap();
 
-        let (validator, _) = JwtValidator::new_multi_issuer_tkn_validator(
-            Some(&IssClaim::new(iss)),
-            "access_token",
+        let validator = token_validator(
+            &IssClaim::new(iss),
             &TEST_TKN_ENTITY_METADATA,
-            Algorithm::HS256,
             None,
             true,
             false,
@@ -530,11 +546,9 @@ mod test {
             generate_token_using_claims(&claims, &keys).expect("Should generate token using keys");
         let decoding_key = keys.decoding_key().unwrap();
 
-        let (validator, _) = JwtValidator::new_multi_issuer_tkn_validator(
-            Some(&IssClaim::new(expected_iss)),
-            "access_token",
+        let validator = token_validator(
+            &IssClaim::new(expected_iss),
             &TEST_TKN_ENTITY_METADATA,
-            Algorithm::HS256,
             None,
             true,
             false,
@@ -580,11 +594,9 @@ mod test {
             .expect("Should generate token using keys");
 
         let decoding_key = keys.decoding_key().unwrap();
-        let (validator, _) = JwtValidator::new_multi_issuer_tkn_validator(
-            Some(&IssClaim::new(expected_iss)),
-            "access_token",
+        let validator = token_validator(
+            &IssClaim::new(expected_iss),
             &TEST_TKN_ENTITY_METADATA,
-            Algorithm::HS256,
             None,
             true,
             false,
@@ -624,11 +636,9 @@ mod test {
 
         let mut tkn_entity_metadata = TEST_TKN_ENTITY_METADATA.clone();
         tkn_entity_metadata.required_claims = HashSet::from(["exp".into(), "nbf".into()]);
-        let (validator, _) = JwtValidator::new_multi_issuer_tkn_validator(
-            Some(&IssClaim::new(iss)),
-            "access_token",
+        let validator = token_validator(
+            &IssClaim::new(iss),
             &TEST_TKN_ENTITY_METADATA,
-            Algorithm::HS256,
             None,
             true,
             false,
@@ -665,11 +675,9 @@ mod test {
             generate_token_using_claims(&claims, &keys).expect("Should generate token using keys");
         let decoding_key = keys.decoding_key().unwrap();
 
-        let (validator, _) = JwtValidator::new_multi_issuer_tkn_validator(
-            Some(&IssClaim::new(iss)),
-            "access_token",
+        let validator = token_validator(
+            &IssClaim::new(iss),
             &TEST_TKN_ENTITY_METADATA,
-            Algorithm::HS256,
             None,
             true,
             false,
@@ -709,15 +717,8 @@ mod test {
         let mut tkn_entity_metadata = TEST_TKN_ENTITY_METADATA.clone();
         tkn_entity_metadata.required_claims =
             HashSet::from(["sub", "name", "iat"].map(std::convert::Into::into));
-        let (validator, _) = JwtValidator::new_multi_issuer_tkn_validator(
-            Some(&IssClaim::new(iss)),
-            "access_token",
-            &tkn_entity_metadata,
-            Algorithm::HS256,
-            None,
-            true,
-            false,
-        );
+        let validator =
+            token_validator(&IssClaim::new(iss), &tkn_entity_metadata, None, true, false);
 
         let result = validator
             .validate_jwt(&token, Some(decoding_key.clone()))
@@ -731,15 +732,8 @@ mod test {
         let mut tkn_entity_metadata = TEST_TKN_ENTITY_METADATA.clone();
         tkn_entity_metadata.required_claims =
             HashSet::from(["sub", "name", "iat", "nbf"].map(std::convert::Into::into));
-        let (validator, _) = JwtValidator::new_multi_issuer_tkn_validator(
-            Some(&IssClaim::new(iss)),
-            "access_token",
-            &tkn_entity_metadata,
-            Algorithm::HS256,
-            None,
-            true,
-            false,
-        );
+        let validator =
+            token_validator(&IssClaim::new(iss), &tkn_entity_metadata, None, true, false);
 
         let err = validator
             .validate_jwt(&token, Some(decoding_key))
@@ -766,15 +760,8 @@ mod test {
         let mut tkn_entity_metadata = TEST_TKN_ENTITY_METADATA.clone();
         tkn_entity_metadata.required_claims =
             HashSet::from(["sub", "nbf", "iat"].map(std::convert::Into::into));
-        let (validator, _) = JwtValidator::new_multi_issuer_tkn_validator(
-            Some(&IssClaim::new(iss)),
-            "access_token",
-            &tkn_entity_metadata,
-            Algorithm::HS256,
-            None,
-            true,
-            false,
-        );
+        let validator =
+            token_validator(&IssClaim::new(iss), &tkn_entity_metadata, None, true, false);
 
         let err = validator
             .validate_jwt(&token, Some(keys.decoding_key().unwrap()))
@@ -816,15 +803,7 @@ mod test {
             },
         )));
 
-        let (validator, _) = JwtValidator::new_multi_issuer_tkn_validator(
-            Some(&iss),
-            "access_token",
-            &TEST_TKN_ENTITY_METADATA,
-            Algorithm::HS256,
-            status_lists,
-            true,
-            true,
-        );
+        let validator = token_validator(&iss, &TEST_TKN_ENTITY_METADATA, status_lists, true, true);
 
         let err = validator
             .validate_jwt(&token, Some(decoding_key))
@@ -868,11 +847,9 @@ mod test {
         let token =
             generate_token_using_claims(&claims, &keys).expect("Should generate token using keys");
 
-        let (validator, _) = JwtValidator::new_multi_issuer_tkn_validator(
-            Some(&IssClaim::new(iss)),
-            "access_token",
+        let validator = token_validator(
+            &IssClaim::new(iss),
             &tkn_meta_no_required_claims(),
-            Algorithm::HS256,
             None,
             true,
             true,
@@ -907,11 +884,9 @@ mod test {
             generate_token_using_claims(&claims, &keys).expect("Should generate token using keys");
         let decoding_key = keys.decoding_key().unwrap();
 
-        let (validator, _) = JwtValidator::new_multi_issuer_tkn_validator(
-            Some(&IssClaim::new(iss)),
-            "access_token",
+        let validator = token_validator(
+            &IssClaim::new(iss),
             &tkn_meta_no_required_claims(),
-            Algorithm::HS256,
             None,
             false,
             false,
@@ -946,11 +921,9 @@ mod test {
             generate_token_using_claims(&claims, &keys).expect("Should generate token using keys");
         let decoding_key = keys.decoding_key().unwrap();
 
-        let (validator, _) = JwtValidator::new_multi_issuer_tkn_validator(
-            Some(&IssClaim::new(iss)),
-            "access_token",
+        let validator = token_validator(
+            &IssClaim::new(iss),
             &tkn_meta_no_required_claims(),
-            Algorithm::HS256,
             None,
             true,
             false,
@@ -985,11 +958,9 @@ mod test {
             generate_token_using_claims(&claims, &keys).expect("Should generate token using keys");
         let decoding_key = keys.decoding_key().unwrap();
 
-        let (validator, _) = JwtValidator::new_multi_issuer_tkn_validator(
-            Some(&IssClaim::new(iss)),
-            "access_token",
+        let validator = token_validator(
+            &IssClaim::new(iss),
             &tkn_meta_no_required_claims(),
-            Algorithm::HS256,
             None,
             false,
             false,
@@ -1024,11 +995,9 @@ mod test {
             generate_token_using_claims(&claims, &keys).expect("Should generate token using keys");
         let decoding_key = keys.decoding_key().unwrap();
 
-        let (validator, _) = JwtValidator::new_multi_issuer_tkn_validator(
-            Some(&IssClaim::new(iss)),
-            "access_token",
+        let validator = token_validator(
+            &IssClaim::new(iss),
             &tkn_meta_no_required_claims(),
-            Algorithm::HS256,
             None,
             true,
             false,
@@ -1063,11 +1032,9 @@ mod test {
             generate_token_using_claims(&claims, &keys).expect("Should generate token using keys");
         let decoding_key = keys.decoding_key().unwrap();
 
-        let (validator, _) = JwtValidator::new_multi_issuer_tkn_validator(
-            Some(&IssClaim::new(iss)),
-            "access_token",
+        let validator = token_validator(
+            &IssClaim::new(iss),
             &tkn_meta_no_required_claims(),
-            Algorithm::HS256,
             None,
             true,
             false,
@@ -1100,11 +1067,9 @@ mod test {
             generate_token_using_claims(&claims, &keys).expect("Should generate token using keys");
         let decoding_key = keys.decoding_key().unwrap();
 
-        let (validator, _) = JwtValidator::new_multi_issuer_tkn_validator(
-            Some(&IssClaim::new(iss)),
-            "access_token",
+        let validator = token_validator(
+            &IssClaim::new(iss),
             &tkn_meta_no_required_claims(),
-            Algorithm::HS256,
             None,
             true,
             false,
@@ -1151,15 +1116,7 @@ mod test {
             },
         )));
 
-        let (validator, _) = JwtValidator::new_multi_issuer_tkn_validator(
-            Some(&iss),
-            "access_token",
-            &TEST_TKN_ENTITY_METADATA,
-            Algorithm::HS256,
-            status_lists,
-            true,
-            true,
-        );
+        let validator = token_validator(&iss, &TEST_TKN_ENTITY_METADATA, status_lists, true, true);
 
         let err = validator
             .validate_jwt(&token, Some(decoding_key))

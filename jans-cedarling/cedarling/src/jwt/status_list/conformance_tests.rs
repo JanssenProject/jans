@@ -12,8 +12,7 @@
 //!
 //! [draft-ietf-oauth-status-list-21]: https://www.ietf.org/archive/id/draft-ietf-oauth-status-list-21.html
 
-use std::borrow::Cow;
-use std::collections::{HashMap, HashSet};
+use std::collections::HashSet;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -26,16 +25,13 @@ use super::{
     UnboundReason, UpdateStatusListError, start_status_list,
 };
 use crate::JwtConfig;
-use crate::common::policy_store::token_types::EntityTypeName;
-use crate::common::policy_store::{TokenEntityMetadata, TrustedIssuer};
+use crate::common::policy_store::TrustedIssuer;
 use crate::http::{HttpClient, HttpClientConfig};
 use crate::jwt::IssuerConfig;
 use crate::jwt::TokenCache;
 use crate::jwt::key_service::KeyService;
 use crate::jwt::test_utils::{MockServer, MockStatusList, MockStatusListIss, TokenTypeHeader};
-use crate::jwt::validation::{
-    JwtValidator, JwtValidatorCache, TokenKind, ValidateJwtError, ValidatedJwt, ValidatorInfo,
-};
+use crate::jwt::validation::{JwtValidator, ValidateJwtError, ValidatedJwt};
 
 /// Far enough that no scheduled refresh runs while a test is checking the first list.
 const NO_REFRESH: Duration = Duration::from_secs(60);
@@ -55,9 +51,6 @@ fn exp_offset_expiring_soon() -> i64 {
 fn bits(value: u8) -> StatusBitSize {
     StatusBitSize::try_from(value).expect("test uses a valid status bit size")
 }
-
-/// The entity type the mock issuer's Referenced Tokens are mapped to.
-const REFERENCED_TOKEN_TYPE: &str = "Jans::Access_Token";
 
 /// Refresh interval for tests that need the refresh task to run within seconds;
 /// below the 5 s floor, which applies to an issuer's `ttl` but not to the max.
@@ -100,11 +93,12 @@ fn refusal_reason<'a>(err: &'a ValidateJwtError, uri: &str) -> Option<&'a ParseS
     }
 }
 
-/// A mock issuer whose status list Cedarling has loaded, with the validators it
-/// built for the issuer. Dropping it stops the background refresh task.
+/// A mock issuer whose status list Cedarling has loaded, with the token
+/// validator it built for the issuer. Dropping it stops the background refresh
+/// task.
 struct Case {
     mock: MockServer,
-    validators: Arc<JwtValidatorCache>,
+    validator: JwtValidator,
     _stop_refresh: DropGuard,
 }
 
@@ -144,13 +138,6 @@ impl Case {
         .expect("mock configuration endpoint should derive an iss");
         let iss_config = IssuerConfig {
             policy: Arc::new(trusted_issuer),
-            tokens: HashMap::from([(
-                EntityTypeName::for_test(REFERENCED_TOKEN_TYPE),
-                TokenEntityMetadata {
-                    token_id: "jti".into(),
-                    required_claims: HashSet::new(),
-                },
-            )]),
             openid_config: Some(mock.openid_config()),
         };
 
@@ -161,8 +148,6 @@ impl Case {
             signature_algorithms_supported: HashSet::from([Algorithm::HS256]),
             ..Default::default()
         };
-        let validators = Arc::new(JwtValidatorCache::default());
-
         let cancel_tkn = CancellationToken::new();
         let status_list = start_status_list(
             &iss_config,
@@ -180,11 +165,17 @@ impl Case {
             },
         )
         .await;
-        validators.init_token_validators(&iss_config, &jwt_config, status_list.as_ref(), None);
+        let validator = JwtValidator::for_tokens(
+            iss_config.policy.iss_claim().clone(),
+            &jwt_config.signature_algorithms_supported,
+            status_list,
+            jwt_config.jwt_sig_validation,
+            jwt_config.jwt_status_validation,
+        );
 
         Self {
             mock,
-            validators,
+            validator,
             _stop_refresh: cancel_tkn.drop_guard(),
         }
     }
@@ -213,18 +204,11 @@ impl Case {
 
     /// Validates `token` with the validator Cedarling built for the mock issuer.
     fn validate_token(&self, token: &str) -> Result<ValidatedJwt, ValidateJwtError> {
-        let iss = self.mock.issuer();
-        let validator = self
-            .validators
-            .get(&ValidatorInfo {
-                iss: Some(&iss),
-                token_kind: TokenKind::AuthorizeMultiIssuer(Cow::Borrowed(REFERENCED_TOKEN_TYPE)),
-                algorithm: Algorithm::HS256,
-            })
-            .expect("a validator is built for the issuer's Referenced Tokens");
-        validator.validate_jwt(
+        // the Referenced Token type requires no claims
+        self.validator.validate_jwt(
             token,
             Some(self.mock.jwt_decoding_key().expect("mock decoding key")),
+            [],
         )
     }
 

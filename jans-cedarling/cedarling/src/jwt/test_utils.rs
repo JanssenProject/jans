@@ -69,8 +69,18 @@ pub(crate) fn generate_token_using_claims(
     claims: &impl Serialize,
     keypair: &KeyPair,
 ) -> Result<String, TokenGenerationError> {
+    generate_token_with_alg(claims, keypair, keypair.alg)
+}
+
+/// Signs `claims` with `keypair` under `alg`, which may differ from the key's
+/// own algorithm as long as both are of the same family.
+pub(crate) fn generate_token_with_alg(
+    claims: &impl Serialize,
+    keypair: &KeyPair,
+    alg: jwt::Algorithm,
+) -> Result<String, TokenGenerationError> {
     let header = jwt::Header {
-        alg: keypair.alg,
+        alg,
         kid: keypair.kid.clone(),
         ..Default::default()
     };

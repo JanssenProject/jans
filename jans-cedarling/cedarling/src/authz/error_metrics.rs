@@ -102,7 +102,8 @@ impl ErrorMetricKey for ValidateJwtError {
         match self {
             Self::DecodeJwt(_) => "jwt.decode_failed",
             Self::MissingValidationKey => "jwt.missing_key",
-            Self::MissingValidator(_) => "jwt.missing_validator",
+            Self::UnsupportedAlgorithm(_) => "jwt.unsupported_algorithm",
+            Self::IssuerNotLoaded(_) => "jwt.issuer_not_loaded",
             Self::ValidateJwt(_) => "jwt.validation_failed",
             Self::MissingClaims(_) => "jwt.missing_claims",
             Self::DeserializeStatusClaim(_) => "jwt.status_list_check_failed",

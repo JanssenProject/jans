@@ -135,6 +135,11 @@ impl FetchedStatusListJwt {
     }
 }
 
+/// The claims every status list JWT carries ([draft-ietf-oauth-status-list-21 §5.1]).
+///
+/// [draft-ietf-oauth-status-list-21 §5.1]: https://www.ietf.org/archive/id/draft-ietf-oauth-status-list-21.html#section-5.1
+const STATUS_LIST_JWT_REQUIRED_CLAIMS: [&str; 3] = ["sub", "iat", "status_list"];
+
 /// Validates a fetched status list JWT and parses its list: signature and
 /// registered claims first, then `typ`, the binding to its URI and issuer, and
 /// `exp` against `now`, in the order of [draft-ietf-oauth-status-list-21 §8.3]
@@ -150,7 +155,11 @@ fn parse_status_list_jwt(
     status_list_uri: &StatusListUri,
     now: u64,
 ) -> Result<ParsedStatusList, ParseStatusListJwtError> {
-    let validated_jwt = validator.validate_jwt(&fetched.jwt.0, decoding_key)?;
+    let validated_jwt = validator.validate_jwt(
+        &fetched.jwt.0,
+        decoding_key,
+        STATUS_LIST_JWT_REQUIRED_CLAIMS,
+    )?;
 
     let typ = &fetched.header.typ;
     if !typ.as_deref().is_some_and(is_status_list_typ) {
@@ -663,7 +672,7 @@ mod test {
     use crate::http::HttpClientConfig;
     use crate::jwt::status_list::StatusList;
     use crate::jwt::test_utils::{MockServer, MockStatusList};
-    use crate::jwt::validation::TokenKind;
+    use crate::jwt::token_cache::TokenKind;
     use crate::jwt::{Token, TokenClaims, TokenIssuer};
     use std::collections::HashSet;
     use std::time::Duration;
@@ -1401,7 +1410,6 @@ mod test {
 
         let iss_config = IssuerConfig {
             policy: issuer.clone(),
-            tokens: HashMap::new(),
             openid_config: Some(mock_server.openid_config()),
         };
         let status_list = start_status_list(
@@ -1499,7 +1507,6 @@ mod test {
 
         let iss_config = IssuerConfig {
             policy: Arc::new(ti),
-            tokens: HashMap::new(),
             openid_config: Some(mock_server.openid_config()),
         };
         // 1-second max so the test runs fast
@@ -1576,7 +1583,6 @@ mod test {
 
         let iss_config = IssuerConfig {
             policy: Arc::new(ti),
-            tokens: HashMap::new(),
             openid_config: Some(mock_server.openid_config()),
         };
         let status_list = start_status_list(

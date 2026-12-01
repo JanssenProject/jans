@@ -25,7 +25,7 @@ use crate::{
         LoadedIssuer, OpenIdConfig, TokenCache,
         loading_state::TrustedIssuerLoadingState,
         status_list::{InitForIssArgs, start_status_list},
-        validation::{JwtValidator, JwtValidatorCache},
+        validation::JwtValidator,
     },
     jwt_config::{DEFAULT_JWKS_REFRESH_INTERVAL_SECS, TrustedIssuerLoaderConfig},
     log::{BaseLogEntry, LogEntry, LogWriter, Logger},
@@ -69,7 +69,6 @@ pub(crate) enum TrustedIssuerLoaderError {
 pub(super) struct TrustedIssuerLoader {
     pub(super) jwt_config: JwtConfig,
     pub(super) issuer_configs: Arc<IssuerIndex>,
-    pub(super) validators: Arc<JwtValidatorCache>,
     pub(super) key_service: Arc<KeyService>,
     pub(super) token_cache: TokenCache,
     pub(super) logger: Option<Logger>,
@@ -121,17 +120,13 @@ impl TrustedIssuerLoader {
     }
 }
 
-/// Every JWT issuer of `token_types` with its token types, not yet resolved.
+/// Every JWT issuer of `token_types`, not yet resolved.
 fn unresolved_issuers(token_types: &TokenTypes) -> Vec<IssuerConfig> {
     token_types
         .jwt_issuers()
-        .iter()
-        .map(|(name, issuer)| IssuerConfig {
+        .values()
+        .map(|issuer| IssuerConfig {
             policy: issuer.clone(),
-            tokens: token_types
-                .jwt_tokens_of(name)
-                .map(|token| (token.entity_type.clone(), token.metadata.clone()))
-                .collect(),
             openid_config: None,
         })
         .collect()
@@ -385,7 +380,7 @@ async fn install_trusted_issuer(
             .await?;
     }
 
-    // The token validators check tokens against the list loaded here.
+    // The token validator checks tokens against the list loaded here.
     let status_list = if loader.jwt_config.jwt_status_validation {
         start_status_list(
             &iss_config,
@@ -410,11 +405,13 @@ async fn install_trusted_issuer(
     } else {
         None
     };
-    loader.validators.init_token_validators(
-        &iss_config,
-        &loader.jwt_config,
-        status_list.as_ref(),
-        loader.logger.as_ref(),
+    // The loader rejects a discovery document whose `issuer` differs from this.
+    let validator = JwtValidator::for_tokens(
+        iss_config.policy.iss_claim().clone(),
+        &loader.jwt_config.signature_algorithms_supported,
+        status_list,
+        loader.jwt_config.jwt_sig_validation,
+        loader.jwt_config.jwt_status_validation,
     );
 
     if loader.jwt_config.jwt_sig_validation
@@ -427,7 +424,7 @@ async fn install_trusted_issuer(
         iss_claim,
         LoadedIssuer {
             config: iss_config,
-            status_list,
+            validator,
         },
     );
 
@@ -689,7 +686,6 @@ mod test {
         TrustedIssuerLoader {
             jwt_config,
             issuer_configs: Arc::new(IssuerIndex::new()),
-            validators: Arc::new(JwtValidatorCache::default()),
             key_service: Arc::new(KeyService::new()),
             token_cache: TokenCache::default(),
             logger: None,
@@ -906,7 +902,6 @@ mod test {
                 ..Default::default()
             },
             issuer_configs: Arc::new(IssuerIndex::new()),
-            validators: Arc::new(JwtValidatorCache::default()),
             key_service: Arc::new(key_service_with_keys),
             token_cache: TokenCache::default(),
             logger: None,
@@ -1529,7 +1524,7 @@ mod test {
         let list = loader
             .issuer_configs
             .get("test_issuer")
-            .and_then(|issuer| issuer.status_list.clone())
+            .and_then(|issuer| issuer.validator.status_list().cloned())
             .expect("the loaded issuer should own its status list");
         let now = jsonwebtoken::get_current_timestamp();
         list.check_status(&status_list_uri, 0, now)
@@ -1635,7 +1630,7 @@ mod test {
         let err = loader
             .issuer_configs
             .get("test_issuer")
-            .and_then(|issuer| issuer.status_list.clone())
+            .and_then(|issuer| issuer.validator.status_list().cloned())
             .expect("the issuer still owns its list while it is unavailable")
             .check_status(&status_list_uri, 0, jsonwebtoken::get_current_timestamp())
             .expect_err("the list could not be loaded, so tokens that reference it are rejected");
