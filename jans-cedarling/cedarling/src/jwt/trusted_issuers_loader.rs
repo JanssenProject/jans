@@ -1585,6 +1585,24 @@ mod test {
             .expect("issuers sharing an iss and its endpoints should both load");
 
         server.assert_status_list_endpoint();
+        let status_list_of = |name: &str| {
+            loader
+                .issuer_configs
+                .get(name)
+                .and_then(|issuer| issuer.validator.status_list().cloned())
+        };
+        let acme = status_list_of("Acme").expect("Acme must load with its status list");
+        let beta = status_list_of("Beta").expect("Beta must load with its status list");
+        assert!(
+            !Arc::ptr_eq(&acme, &beta),
+            "each issuer must own its status list, not share one"
+        );
+        let uri = server.status_list_endpoint().unwrap().to_string();
+        let now = jsonwebtoken::get_current_timestamp();
+        acme.check_status(&uri, 0, now)
+            .expect("Acme's list must be loaded");
+        beta.check_status(&uri, 0, now)
+            .expect("Beta's list must be loaded");
     }
 
     /// A status list that cannot be fetched at startup only affects the tokens
