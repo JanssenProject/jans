@@ -59,7 +59,11 @@ pub(crate) struct RefJwtStatusList {
 /// additional check for requiring custom JWT claims.
 #[derive(Debug, Clone)]
 pub(crate) struct JwtValidator {
-    pub(crate) validation: Validation,
+    /// The checks shared by every algorithm; `algorithms` is empty, since a
+    /// token is decoded with only the algorithm it names (see [`Self::decode`]).
+    validation: Validation,
+    /// The algorithms a JWT may be signed with: `signature_algorithms_supported`.
+    algorithms: HashSet<Algorithm>,
     /// Expected issuer in canonical form.
     ///
     /// `jsonwebtoken::Validation::set_issuer` does byte-level equality against
@@ -85,11 +89,11 @@ impl JwtValidator {
         validate_status_list: bool,
     ) -> Self {
         let validation = Validation {
-            algorithms: algorithms.iter().copied().collect(),
+            algorithms: Vec::new(),
             validate_exp: true,
             validate_nbf: true,
-            // A token type's required claims are checked after decoding;
-            // `jsonwebtoken`'s own default to `exp`.
+            // A token type's required claims are checked after decoding, so
+            // `jsonwebtoken`'s default of requiring `exp` is cleared.
             required_spec_claims: HashSet::new(),
             validate_aud: false,
             ..Validation::default()
@@ -97,6 +101,7 @@ impl JwtValidator {
 
         JwtValidator {
             validation,
+            algorithms: algorithms.clone(),
             expected_iss: Some(iss),
             validate_signature,
             validate_status_list,
@@ -117,13 +122,14 @@ impl JwtValidator {
         validate_signature: bool,
     ) -> Self {
         let validation = Validation {
-            algorithms: algorithms.iter().copied().collect(),
+            algorithms: Vec::new(),
             // The status list parser checks `exp` with this validator's leeway, so
             // its error names the date the list expired.
             validate_exp: false,
             validate_nbf: true,
-            // `jsonwebtoken` cannot require custom claims, so they are checked
-            // after decoding; its own required claims default to `exp`.
+            // The caller's required claims are checked after decoding, and `exp`
+            // is optional in a status list, so `jsonwebtoken`'s default of
+            // requiring `exp` is cleared.
             required_spec_claims: HashSet::new(),
             validate_aud: false,
             ..Validation::default()
@@ -131,6 +137,7 @@ impl JwtValidator {
 
         JwtValidator {
             validation,
+            algorithms: algorithms.clone(),
             expected_iss: None,
             validate_signature,
             validate_status_list: false,
@@ -140,7 +147,7 @@ impl JwtValidator {
 
     /// Whether a JWT signed with `alg` may pass this validator.
     pub(crate) fn supports(&self, alg: Algorithm) -> bool {
-        self.validation.algorithms.contains(&alg)
+        self.algorithms.contains(&alg)
     }
 
     /// Refuses a token this validator cannot accept, from its unverified header
@@ -177,7 +184,7 @@ impl JwtValidator {
             let Some(decoding_key) = decoding_key else {
                 return Err(ValidateJwtError::MissingValidationKey);
             };
-            jwt::decode::<ValidatedJwt>(jwt, decoding_key.as_ref(), &self.validation)?.claims
+            self.decode(jwt, &decoding_key)?
         } else {
             let validated_jwt = jwt::dangerous::insecure_decode::<ValidatedJwt>(jwt)?.claims;
             self.validate_claims_without_signature(&validated_jwt)?;
@@ -225,6 +232,23 @@ impl JwtValidator {
         }
 
         Ok(validated_jwt)
+    }
+
+    /// Verifies the signature and the standard claims of `jwt`.
+    ///
+    /// `jsonwebtoken` refuses a decode that allows any algorithm of another
+    /// family than the key, so the token is decoded allowing only the algorithm
+    /// it names, once that one is known to be supported.
+    fn decode(&self, jwt: &str, key: &DecodingKey) -> Result<ValidatedJwt, ValidateJwtError> {
+        let alg = jwt::decode_header(jwt)?.alg;
+        if !self.supports(alg) {
+            return Err(ValidateJwtError::UnsupportedAlgorithm(alg));
+        }
+        let validation = Validation {
+            algorithms: vec![alg],
+            ..self.validation.clone()
+        };
+        Ok(jwt::decode::<ValidatedJwt>(jwt, key, &validation)?.claims)
     }
 
     fn validate_claims_without_signature(
@@ -360,6 +384,7 @@ mod test {
     use std::collections::HashSet;
     use std::sync::{Arc, LazyLock};
 
+    use crate::JwtConfig;
     use crate::common::issuer_utils::IssClaim;
     use crate::common::policy_store::TokenEntityMetadata;
     use crate::jwt::status_list::{JwtStatus, StatusBitSize, StatusCheckError, StatusList};
@@ -453,6 +478,27 @@ mod test {
         let expected = ValidatedJwt { claims };
 
         assert_eq!(result, expected);
+    }
+
+    /// The default `signature_algorithms_supported` mixes algorithm families; a
+    /// token or status list signed with one of them must still pass, since
+    /// `jsonwebtoken` refuses a decode that allows an algorithm of another family
+    /// than the key.
+    #[test]
+    fn signed_jwt_passes_with_algorithms_of_several_families_supported() {
+        let iss = "https://idp.example.com";
+        let keys = generate_keys();
+        let token = generate_token_using_claims(&json!({ "iss": iss, "exp": u64::MAX }), &keys)
+            .expect("should sign the token");
+        let key = keys.decoding_key().expect("should build the decoding key");
+        let algorithms = JwtConfig::supported_algorithms();
+
+        JwtValidator::for_tokens(IssClaim::new(iss), &algorithms, None, true, false)
+            .validate_jwt(&token, Some(key.clone()), [])
+            .expect("an HS256 token must pass with every algorithm supported");
+        JwtValidator::for_status_list(&algorithms, true)
+            .validate_jwt(&token, Some(key), [])
+            .expect("an HS256 status list must pass with every algorithm supported");
     }
 
     #[test]
