@@ -265,7 +265,7 @@ jans cli --operation-id get-agama-prj-configs \
 ### Update Agama Project
 
 Let's update the configuration for project that we uploaded in
-[the section above](#post-agama-project-in-janssen):
+[the section above](#post-agama-project-in-janssen-server):
 
 Take the
 [sample project configuration](../../../assets/agama/journey-configs.json) and

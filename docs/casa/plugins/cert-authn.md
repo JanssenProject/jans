@@ -21,7 +21,7 @@ The Casa client certificate authentication plugin offers:
 ### Requisites
 
 - A Janssen Server with Apache or nginx HTTP front
-- Jans Casa 1.16.0 or higher. Need it in an [older](#can-the-plugin-be-used-on-older-versions-of-jans) version?
+- Jans Casa 1.16.0 or higher. Need it in an [older](#can-the-plugin-be-used-on-older-versions-of-janssen-server) version?
 - It is assumed your organization already has an established mechanism of certificate issuance and deployment. For the purpose of testing, this documentation provides manual steps for issuing certificates
 
 ### Configuration steps
