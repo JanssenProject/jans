@@ -32,9 +32,9 @@
 {{- $oauthServerConfigEnabled := $routes.oauthServerConfigEnabled -}}
 {{- $lockConfigEnabled := or $routes.lockConfigEnabled (index .Values "auth-server" "ingress" "lockConfigEnabled") -}}
 {{- $lockGovopsConfigEnabled := or $routes.lockGovopsConfigEnabled (index .Values "auth-server" "ingress" "lockGovopsConfigEnabled") -}}
-{{- $lockAuditEnabled := or $routes.lockAuditEnabled (index .Values "auth-server" "ingress" "lockAuditEnabled") -}}
-{{- $lockTraceEnabled := or $routes.lockTraceEnabled (index .Values "auth-server" "ingress" "lockTraceEnabled") -}}
-{{- $lockTraceAdminEnabled := or $routes.lockTraceAdminEnabled (index .Values "auth-server" "ingress" "lockTraceAdminEnabled") -}}
+{{- $lockAuditEnabled := $routes.lockAuditEnabled -}}
+{{- $lockTraceEnabled := $routes.lockTraceEnabled -}}
+{{- $lockTraceAdminEnabled := $routes.lockTraceAdminEnabled -}}
 {{- $casaEnabled := or $routes.casaEnabled .Values.casa.ingress.casaEnabled -}}
 {{- $configApiEnabled := $routes.configApiEnabled -}}
 {{- $fido2Enabled := or $routes.fido2Enabled .Values.fido2.ingress.fido2Enabled -}}
