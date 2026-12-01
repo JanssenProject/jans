@@ -548,10 +548,11 @@ class AuthHandler:
         """Push the new JKS to the auth-server containers after the delay; return how many verified it.
 
         Round 1 pushes to every container listed now, then once to each of ``known_containers`` (the list taken
-        before the delay) that is not listed now. After a round in which a push or the listing failed, up to
-        ``privkey_push_retries`` more rounds follow, each ``privkey_push_retry_interval`` seconds after the previous
-        one. A round lists again and pushes to every listed container that has not verified the new JKS yet,
-        including ones listed for the first time; a round whose listing fails pushes to no listed container.
+        before the delay) that is not listed now; a failure of that one push does not start another round. After a round
+        in which a push to a listed container or the listing failed, up to ``privkey_push_retries`` more rounds follow,
+        each ``privkey_push_retry_interval`` seconds after the previous one. A round lists again and pushes to every
+        listed container that has not verified the new JKS yet, including ones listed for the first time; a round
+        whose listing fails pushes to no listed container.
 
         Returns the number of containers that verified the new JKS, listed or not: a container that is gone needs
         no reload, and one that kept its previous JKS keeps signing with the previous keys. Never raises because of
