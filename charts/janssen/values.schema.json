@@ -460,18 +460,6 @@
                                     "description": "Enable endpoint /.well-known/lock-server-configuration",
                                     "type": "boolean"
                                 },
-                                "lockAuditEnabled": {
-                                    "description": "Enable Lock Audit gRPC endpoint /io.jans.lock.audit.AuditService",
-                                    "type": "boolean"
-                                },
-                                "lockTraceEnabled": {
-                                    "description": "Enable Lock Trace gRPC endpoint /io.jans.lock.trace.TraceService",
-                                    "type": "boolean"
-                                },
-                                "lockTraceAdminEnabled": {
-                                    "description": "Enable Lock Trace Admin gRPC endpoint /io.jans.lock.trace.TraceAdminService",
-                                    "type": "boolean"
-                                },
                                 "authzenConfigEnabled": {
                                     "description": "Enable endpoint /.well-known/authzen-configuration",
                                     "type": "boolean"
