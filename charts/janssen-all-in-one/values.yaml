@@ -216,10 +216,16 @@ auth-server:
     webfingerEnabled: true
     # -- Enable endpoint /.well-known/lock-server-configuration
     lockConfigEnabled: false
+    # -- Enable endpoint /.well-known/govops-trace-configuration
+    govopsTraceConfigEnabled: false
     # -- Lock config ingress resource labels. key app is taken
     lockConfigLabels: {}
     # -- Lock config ingress resource additional annotations.
     lockConfigAdditionalAnnotations: {}
+    # -- GovOps TRACE config ingress resource labels. key app is taken
+    govopsTraceConfigLabels: {}
+    # -- GovOps TRACE config ingress resource additional annotations.
+    govopsTraceConfigAdditionalAnnotations: {}
     # -- Lock ingress resource labels. key app is taken
     lockLabels: { }
     # -- Lock ingress resource additional annotations.
@@ -683,6 +689,8 @@ gateway-api:
     oauthServerConfigEnabled: true
     # -- Enable endpoint /.well-known/lock-server-configuration (if enabled, auth-server.lockEnabled must be enabled)
     lockConfigEnabled: false
+    # -- Enable endpoint /.well-known/govops-trace-configuration (if enabled, auth-server.lockEnabled must be enabled)
+    govopsTraceConfigEnabled: false
     # -- Enable Lock Audit gRPC endpoint /io.jans.lock.audit.AuditService (Gateway API only; if enabled, auth-server.lockEnabled must be enabled)
     lockAuditEnabled: false
     # -- Enable Lock Trace gRPC endpoint /io.jans.lock.trace.TraceService (Gateway API only; if enabled, auth-server.lockEnabled must be enabled)
