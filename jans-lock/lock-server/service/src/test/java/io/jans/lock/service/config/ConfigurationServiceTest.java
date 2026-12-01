@@ -72,10 +72,10 @@ class ConfigurationServiceTest {
 	}
 
 	@Test
-	void getLockConfiguration_traceEnabled_publishesTraceEndpoints() {
+	void getGovOpsTraceConfiguration_traceEnabled_publishesTraceEndpoints() {
 		traceConfiguration.setEnabled(true);
 
-		JsonNode audit = configurationService.getLockConfiguration().path("audit");
+		JsonNode audit = configurationService.getGovOpsTraceConfiguration().path("audit");
 
 		assertEquals(BASE + "/audit/trace", audit.path("trace_endpoint").asText());
 		assertEquals(BASE + "/audit/trace/bulk", audit.path("trace_bulk_endpoint").asText());
@@ -84,16 +84,28 @@ class ConfigurationServiceTest {
 	}
 
 	@Test
-	void getLockConfiguration_traceDisabled_omitsTraceEndpoints() {
+	void getGovOpsTraceConfiguration_traceDisabled_omitsTraceEndpoints() {
 		traceConfiguration.setEnabled(false);
 
-		JsonNode audit = configurationService.getLockConfiguration().path("audit");
+		JsonNode audit = configurationService.getGovOpsTraceConfiguration().path("audit");
 
 		assertFalse(audit.has("trace_endpoint"));
 		assertFalse(audit.has("trace_bulk_endpoint"));
 		assertFalse(audit.has("trace_record_endpoint"));
 		assertFalse(audit.has("trace_execution_endpoint"));
-		assertTrue(audit.has("health_endpoint"));
+		assertFalse(audit.has("health_endpoint"));
+	}
+
+	@Test
+	void lockAndGovOpsDocumentsKeepTheirEndpointsSeparate() {
+		traceConfiguration.setEnabled(true);
+		JsonNode lock = configurationService.getLockConfiguration();
+		JsonNode trace = configurationService.getGovOpsTraceConfiguration();
+		assertFalse(lock.path("audit").has("trace_endpoint"));
+		assertFalse(trace.path("audit").has("health_endpoint"));
+		assertFalse(trace.has("config"));
+		assertEquals("1.0", trace.path("version").asText());
+		assertEquals("lock.example.org", trace.path("issuer").asText());
 	}
 
 }
