@@ -97,6 +97,10 @@ public class TraceEmitter {
 			log.debug("TRACE record skipped: the ceremony has no session");
 			return;
 		}
+		if (StringHelper.isEmpty(configuration.getFido2TraceProducerId())) {
+			log.error("TRACE record not sent: fido2TraceProducerId is required when fido2TraceEnabled is true");
+			return;
+		}
 		Runnable task = () -> deliver(configuration, type, outcome, sessionId);
 		try {
 			if (delivery != null) {

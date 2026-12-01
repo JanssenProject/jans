@@ -232,4 +232,13 @@ class TraceEmitterTest {
 			emitter.stopAndDiscardForTest();
 		}
 	}
+
+	@Test
+	void emit_ifProducerIdMissing_sendsNothingAndDoesNotDerivePlaceholder() {
+		configuration.setFido2TraceProducerId(null);
+
+		emitter.emit(TraceRecordBuilder.CeremonyType.REGISTRATION, TraceRecordBuilder.Outcome.SUCCESS, "sess-9");
+
+		verifyNoInteractions(transport);
+	}
 }
