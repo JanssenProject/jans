@@ -8,13 +8,23 @@ package io.jans.fido2.service.audit.trace;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import java.nio.file.Path;
+import java.security.KeyPair;
 import java.security.KeyPairGenerator;
+import java.security.PublicKey;
+import java.security.Signature;
+import java.util.Base64;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import java.security.PrivateKey;
 import java.util.ArrayList;
 import java.util.List;
@@ -23,6 +33,7 @@ import java.util.concurrent.RejectedExecutionException;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
 import org.mockito.ArgumentCaptor;
@@ -32,6 +43,9 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
 import org.slf4j.Logger;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 
 import io.jans.fido2.model.conf.AppConfiguration;
 import io.jans.fido2.model.conf.Fido2Configuration;
@@ -56,6 +70,7 @@ class TraceEmitterTest {
 
 	private Fido2Configuration configuration;
 	private PrivateKey key;
+	private KeyPair keyPair;
 
 	@BeforeAll
 	static void installProvider() {
@@ -64,7 +79,8 @@ class TraceEmitterTest {
 
 	@BeforeEach
 	void setUp() throws Exception {
-		key = KeyPairGenerator.getInstance("Ed25519", SecurityProviderUtility.getBCProvider()).generateKeyPair().getPrivate();
+		keyPair = KeyPairGenerator.getInstance("Ed25519", SecurityProviderUtility.getBCProvider()).generateKeyPair();
+		key = keyPair.getPrivate();
 		configuration = new Fido2Configuration();
 		configuration.setFido2TraceEnabled(true);
 		configuration.setFido2TraceProducerId("fido-node-1");
@@ -137,5 +153,83 @@ class TraceEmitterTest {
 		queued.forEach(Runnable::run);
 
 		verifyNoInteractions(transport);
+	}
+
+	private static final ObjectMapper MAPPER = new ObjectMapper();
+
+	private static ObjectNode parse(String json) throws Exception {
+		return (ObjectNode) MAPPER.readTree(json);
+	}
+
+	private static boolean signatureValid(ObjectNode record, PublicKey publicKey) throws Exception {
+		ObjectNode unsigned = record.deepCopy();
+		String signature = unsigned.remove("signature").asText();
+		Signature verifier = Signature.getInstance("Ed25519", SecurityProviderUtility.getBCProvider());
+		verifier.initVerify(publicKey);
+		verifier.update(TraceCanonicalizer.canonicalBytes(unsigned));
+		return verifier.verify(Base64.getUrlDecoder().decode(signature));
+	}
+
+	@Test
+	void emit_ifConfigurationChangedBeforeSigning_leavesNoGapInTheChain() throws Exception {
+		emitter.delivery = Runnable::run;
+		emitter.emit(TraceRecordBuilder.CeremonyType.REGISTRATION, TraceRecordBuilder.Outcome.SUCCESS, "sess-A");
+		ArgumentCaptor<String> sent = ArgumentCaptor.forClass(String.class);
+		verify(transport).deliver(sent.capture());
+		ObjectNode recordA = parse(sent.getValue());
+
+		List<Runnable> queued = new ArrayList<>();
+		emitter.delivery = queued::add;
+		emitter.emit(TraceRecordBuilder.CeremonyType.ASSERTION, TraceRecordBuilder.Outcome.SUCCESS, "sess-B");
+		Fido2Configuration replacement = new Fido2Configuration();
+		replacement.setFido2TraceEnabled(true);
+		replacement.setFido2TraceProducerId(configuration.getFido2TraceProducerId());
+		replacement.setFido2TraceKeyStorePath(configuration.getFido2TraceKeyStorePath());
+		when(appConfiguration.getFido2Configuration()).thenReturn(replacement);
+		queued.forEach(Runnable::run);
+
+		emitter.delivery = Runnable::run;
+		emitter.emit(TraceRecordBuilder.CeremonyType.REGISTRATION, TraceRecordBuilder.Outcome.SUCCESS, "sess-C");
+		verify(transport, times(2)).deliver(sent.capture());
+		ObjectNode recordC = parse(sent.getAllValues().get(sent.getAllValues().size() - 1));
+
+		long sequenceA = recordA.path("producer_chain").path("sequence_number").asLong();
+		assertEquals(sequenceA + 1, recordC.path("producer_chain").path("sequence_number").asLong(),
+				"the dropped record must not consume a sequence number");
+		String expectedPrev = TraceHashes.sha256Prefixed(TraceCanonicalizer.canonicalBytes(recordA));
+		assertEquals(expectedPrev, recordC.path("producer_chain").path("prev_record_hash").asText());
+		assertTrue(signatureValid(recordC, keyPair.getPublic()));
+
+		ObjectNode tampered = recordC.deepCopy();
+		((ObjectNode) tampered.path("trace").path("event")).put("ceremony_outcome", "FAILURE");
+		assertFalse(signatureValid(tampered, keyPair.getPublic()));
+	}
+
+	@Test
+	@Timeout(value = 60, unit = TimeUnit.SECONDS)
+	void emit_ifDeliveryQueueIsFull_dropsTheRecordWithoutRunningDeliveryOnTheCallingThread() throws Exception {
+		emitter.delivery = null;
+		CountDownLatch release = new CountDownLatch(1);
+		CountDownLatch started = new CountDownLatch(1);
+		doAnswer(invocation -> {
+			started.countDown();
+			release.await(30, TimeUnit.SECONDS);
+			return TraceLockTransport.Outcome.ACCEPTED;
+		}).when(transport).deliver(anyString());
+		try {
+			emitter.emit(TraceRecordBuilder.CeremonyType.REGISTRATION, TraceRecordBuilder.Outcome.SUCCESS, "sess-0");
+			assertTrue(started.await(10, TimeUnit.SECONDS));
+			for (int i = 0; i < TraceEmitter.QUEUE_CAPACITY; i++) {
+				emitter.emit(TraceRecordBuilder.CeremonyType.REGISTRATION, TraceRecordBuilder.Outcome.SUCCESS, "sess-q" + i);
+			}
+			assertEquals(0, emitter.droppedRecords());
+
+			emitter.emit(TraceRecordBuilder.CeremonyType.REGISTRATION, TraceRecordBuilder.Outcome.SUCCESS, "sess-overflow");
+
+			assertEquals(1, emitter.droppedRecords());
+		} finally {
+			release.countDown();
+			emitter.shutdown();
+		}
 	}
 }

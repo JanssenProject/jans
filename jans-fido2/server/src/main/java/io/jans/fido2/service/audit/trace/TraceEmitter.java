@@ -119,17 +119,17 @@ public class TraceEmitter {
 	void deliver(Fido2Configuration configuration, TraceRecordBuilder.CeremonyType type,
 			TraceRecordBuilder.Outcome outcome, String sessionId) {
 		try {
+			// The transport reads the endpoint and credentials from the current configuration. A record queued
+			// under an older configuration would be posted to the new one, so it is dropped before it is signed.
+			// Signing first would consume a sequence number and leave a gap in the producer chain.
+			if (appConfiguration.getFido2Configuration() != configuration) {
+				log.error("TRACE record not sent: the configuration changed before it was signed");
+				return;
+			}
 			Pipeline current = pipeline(configuration);
 			ObjectNode unsigned = current.builder.build(new TraceRecordBuilder.Ceremony(type, outcome, sessionId,
 					appConfiguration.getIssuer()));
 			ObjectNode signed = current.chainState.signAndAdvance(unsigned);
-			// The transport reads the endpoint and credentials from the current configuration. A record queued
-			// under an older configuration would be posted to the new one, so it is dropped instead.
-			if (appConfiguration.getFido2Configuration() != configuration) {
-				log.error("TRACE record {} not sent: the configuration changed after it was signed",
-						signed.path("record_id").asText());
-				return;
-			}
 			TraceLockTransport.Outcome result = transport.deliver(signed.toString());
 			if (result != TraceLockTransport.Outcome.ACCEPTED) {
 				log.error("TRACE record {} not delivered to Lock, outcome {}; later records will show a coverage gap",
