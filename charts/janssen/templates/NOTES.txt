@@ -99,8 +99,8 @@ corresponding flags under `gateway-api.routes`, and make sure
 `global.gateway-api.enabled` and `global.auth-server.lockEnabled` are true:
 
   gateway-api:
-    routes:
-      {{ first $removedGrpcSet }}: true
+    routes:{{ range $removedGrpcSet }}
+      {{ . }}: true{{ end }}
 
 *********************************************************************************
 {{- end }}

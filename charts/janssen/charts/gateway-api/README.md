@@ -66,10 +66,10 @@ Kubernetes: `>=v1.23.0-0`
 | routes.fido2WebauthnEnabled | bool | `false` | Enable endpoint /.well-known/webauthn |
 | routes.firebaseMessagingEnabled | bool | `true` | Enable endpoint /firebase-messaging-sw.js |
 | routes.labels | object | `{}` | Specific labels for the HTTPRoute resource |
-| routes.lockAuditEnabled | bool | `false` | Enable Lock Audit gRPC endpoint /io.jans.lock.audit.AuditService (if enabled, global.auth-server.lockEnabled must be enabled) |
+| routes.lockAuditEnabled | bool | `false` | Enable Lock Audit gRPC endpoint /io.jans.lock.audit.AuditService (Gateway API only; if enabled, global.auth-server.lockEnabled must be enabled) |
 | routes.lockConfigEnabled | bool | `false` | Enable endpoint /.well-known/lock-server-configuration (if enabled, global.auth-server.lockEnabled must be enabled) |
-| routes.lockTraceAdminEnabled | bool | `false` | Enable Lock Trace Admin gRPC endpoint /io.jans.lock.trace.TraceAdminService (if enabled, global.auth-server.lockEnabled must be enabled) |
-| routes.lockTraceEnabled | bool | `false` | Enable Lock Trace gRPC endpoint /io.jans.lock.trace.TraceService (if enabled, global.auth-server.lockEnabled must be enabled) |
+| routes.lockTraceAdminEnabled | bool | `false` | Enable Lock Trace Admin gRPC endpoint /io.jans.lock.trace.TraceAdminService (Gateway API only; if enabled, global.auth-server.lockEnabled must be enabled) |
+| routes.lockTraceEnabled | bool | `false` | Enable Lock Trace gRPC endpoint /io.jans.lock.trace.TraceService (Gateway API only; if enabled, global.auth-server.lockEnabled must be enabled) |
 | routes.oauthServerConfigEnabled | bool | `true` | Enable endpoint /.well-known/oauth-authorization-server |
 | routes.openidConfigEnabled | bool | `true` | Enable endpoint /.well-known/openid-configuration |
 | routes.scimConfigEnabled | bool | `false` | Enable endpoint /.well-known/scim-configuration |
