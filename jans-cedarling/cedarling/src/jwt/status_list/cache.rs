@@ -4,18 +4,19 @@
 // Copyright (c) 2024, Gluu, Inc.
 
 use std::{
-    collections::{HashMap, hash_map::Entry},
+    collections::HashMap,
     sync::{Arc, Mutex},
     time::Duration,
 };
 
 use arc_swap::ArcSwap;
 use jsonwebtoken::DecodingKey;
+use tokio::sync::OnceCell;
 use tokio_util::sync::CancellationToken;
 
 use crate::{
     LogLevel, LogWriter,
-    common::issuer_utils::IssClaim,
+    common::{issuer_utils::IssClaim, policy_store::IssuerName},
     http::HttpClient,
     jwt::{
         IssuerConfig, TokenCache,
@@ -281,11 +282,16 @@ struct StatusListKey {
 
 /// The status lists of all trusted issuers, one per issuer and URI. Trusted
 /// issuers that share an `iss` and a `status_list_endpoint` share one list and
-/// one refresh task.
+/// one refresh task, even when they are loaded in parallel: the first one loads
+/// the list and the others wait for it.
 #[derive(Debug, Default, Clone)]
 pub(crate) struct StatusListRegistry {
-    lists: Arc<Mutex<HashMap<StatusListKey, Arc<IssuerStatusList>>>>,
+    lists: Arc<Mutex<HashMap<StatusListKey, StatusListSlot>>>,
 }
+
+/// One registered status list, set by the registration that loads it; other
+/// registrations of the same list wait for it meanwhile.
+type StatusListSlot = Arc<OnceCell<Arc<IssuerStatusList>>>;
 
 impl StatusListRegistry {
     /// Returns the status list of the given issuer; the first time, loads it and
@@ -301,21 +307,12 @@ impl StatusListRegistry {
         iss_config: &IssuerConfig,
         args: InitForIssArgs,
     ) -> Option<Arc<IssuerStatusList>> {
-        let InitForIssArgs {
-            validators,
-            key_service,
-            token_cache,
-            logger,
-            http_client,
-            refresh_interval_max,
-            cancel_tkn,
-        } = args;
         let Some(status_list_uri) = iss_config
             .openid_config
             .as_ref()
             .and_then(|openid_config| openid_config.status_list_endpoint.as_ref())
         else {
-            if let Some(logger) = &logger {
+            if let Some(logger) = &args.logger {
                 let source = if iss_config.openid_config.is_some() {
                     "its discovery document has no status_list_endpoint"
                 } else {
@@ -337,68 +334,79 @@ impl StatusListRegistry {
             iss: iss.clone(),
             uri: status_list_uri.clone(),
         };
-        if let Some(list) = self
+        // the lock is released before the list is loaded, so loading one list
+        // never holds up the others
+        let slot = self
             .lists
             .lock()
             .expect("status list registry lock")
-            .get(&key)
-        {
-            return Some(list.clone());
-        }
-
-        let source = StatusListSource {
-            uri: status_list_uri.clone(),
-            iss: iss.clone(),
-            validators,
-            key_service,
-            http_client,
-        };
-        let FirstLoad {
-            state,
-            refresh_interval,
-        } = first_load(&source, refresh_interval_max).await;
-        if let StatusListState::Unavailable(unavailable) = &state {
-            logger.log_any(JwtLogEntry::new(
-                format!(
-                    "trusted issuer '{}': failed to load its status list from '{}': {}; its \
-                     tokens that carry a `status` claim are rejected until the list loads; \
-                     next attempt in {} s",
-                    iss_config.policy.name,
-                    source.uri,
-                    unavailable.cause(),
-                    refresh_interval.as_secs(),
-                ),
-                Some(LogLevel::ERROR),
-            ));
-        }
-
-        let list = {
-            let mut lists = self.lists.lock().expect("status list registry lock");
-            match lists.entry(key) {
-                // another trusted issuer with the same `iss` loaded it meanwhile
-                Entry::Occupied(registered) => return Some(registered.get().clone()),
-                Entry::Vacant(slot) => slot
-                    .insert(Arc::new(IssuerStatusList::new(
-                        status_list_uri.clone(),
-                        state,
-                    )))
-                    .clone(),
-            }
-        };
-        // tokens of this `iss` are the only ones checked against this list
-        let writer =
-            StatusListWriter::new(list.clone(), move || token_cache.invalidate_issuer(&iss));
-        let ctx = StatusListUpdateCtx {
-            source,
-            refresh_interval,
-            refresh_interval_max,
-            logger,
-        };
-        crate::rt::spawn_task(keep_status_list_updated_until_cancelled(
-            writer, ctx, cancel_tkn,
-        ));
-        Some(list)
+            .entry(key)
+            .or_default()
+            .clone();
+        let list = slot
+            .get_or_init(|| {
+                start_status_list(&iss_config.policy.name, iss, status_list_uri.clone(), args)
+            })
+            .await;
+        Some(list.clone())
     }
+}
+
+/// Loads the status list `iss` publishes at `uri` and starts the task that keeps
+/// it fresh. `issuer_name` only names the trusted issuer in logs.
+async fn start_status_list(
+    issuer_name: &IssuerName,
+    iss: IssClaim,
+    uri: StatusListUri,
+    args: InitForIssArgs,
+) -> Arc<IssuerStatusList> {
+    let InitForIssArgs {
+        validators,
+        key_service,
+        token_cache,
+        logger,
+        http_client,
+        refresh_interval_max,
+        cancel_tkn,
+    } = args;
+    let source = StatusListSource {
+        uri: uri.clone(),
+        iss: iss.clone(),
+        validators,
+        key_service,
+        http_client,
+    };
+    let FirstLoad {
+        state,
+        refresh_interval,
+    } = first_load(&source, refresh_interval_max).await;
+    if let StatusListState::Unavailable(unavailable) = &state {
+        logger.log_any(JwtLogEntry::new(
+            format!(
+                "trusted issuer '{issuer_name}': failed to load its status list from '{}': {}; \
+                 its tokens that carry a `status` claim are rejected until the list loads; next \
+                 attempt in {} s",
+                source.uri,
+                unavailable.cause(),
+                refresh_interval.as_secs(),
+            ),
+            Some(LogLevel::ERROR),
+        ));
+    }
+
+    let list = Arc::new(IssuerStatusList::new(uri, state));
+    // tokens of this `iss` are the only ones checked against this list
+    let writer = StatusListWriter::new(list.clone(), move || token_cache.invalidate_issuer(&iss));
+    let ctx = StatusListUpdateCtx {
+        source,
+        refresh_interval,
+        refresh_interval_max,
+        logger,
+    };
+    crate::rt::spawn_task(keep_status_list_updated_until_cancelled(
+        writer, ctx, cancel_tkn,
+    ));
+    list
 }
 
 /// The state of a status list after its first fetch, and when to refresh it.
@@ -701,7 +709,7 @@ impl StatusListRegistry {
                 iss: iss.clone(),
                 uri: uri.clone(),
             })
-            .cloned()
+            .and_then(|slot| slot.get().cloned())
     }
 }
 

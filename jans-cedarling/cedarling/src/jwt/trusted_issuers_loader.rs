@@ -1548,7 +1548,9 @@ mod test {
 
     /// Trusted issuers that share an `iss` and its `status_list_endpoint` share one
     /// status list and one refresh task, so the list is fetched once and no two
-    /// tasks overwrite each other's state.
+    /// tasks overwrite each other's state. The issuers load in parallel, as with
+    /// the default number of loader workers, so both reach the registry before
+    /// either has loaded the list.
     #[tokio::test]
     async fn issuers_sharing_iss_and_status_list_fetch_it_once() {
         let mut server = MockServer::new_with_defaults()
@@ -1570,7 +1572,9 @@ mod test {
         let jwt_config = JwtConfig {
             jwt_sig_validation: true,
             jwt_status_validation: true,
-            trusted_issuer_loader: TrustedIssuerLoaderConfig::default(),
+            trusted_issuer_loader: TrustedIssuerLoaderConfig::Sync {
+                workers: WorkersCount::DEFAULT,
+            },
             signature_algorithms_supported: HashSet::from([Algorithm::HS256]),
             ..Default::default()
         };
