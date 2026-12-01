@@ -17,6 +17,7 @@ mod conformance_tests;
 mod error;
 #[cfg(test)]
 mod ietf_test_samples;
+mod refresh_schedule;
 
 pub(super) use cache::*;
 pub(crate) use error::StatusCheckError;
