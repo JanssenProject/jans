@@ -26,31 +26,40 @@ public class MetricsUtil {
             //accumulate the flow metrics of this flow
             List<FlowMetrics> fms = new ArrayList<>();
             for (Metrics m: metrics) {
-                Optional.ofNullable(m.getData().get(hash)).ifPresent(fm -> fms.add(fm));                               
+                Optional.ofNullable(m.getData().get(hash)).ifPresent(fms::add);                               
             }
             
             int fmsLen = fms.size();
+            
             if (fmsLen == 0) continue;
             
-            FlowMetrics acc = fms.get(0);            
+            if (fmsLen == 1) {
+                gata.put(hash, fms.get(0));
+                continue;
+            }
+            
+            FlowMetrics acc = new FlowMetrics();            
             IntHMap tv = acc.getTemplateViews();
             IntHMap fce = acc.getFailedCommonErrors();
             HashMap<Integer, IntHMap> lce = acc.getLineCommonErrors();
-
-            int sar = acc.getSuccessAvgRuntime();
-            int far = acc.getFailedAvgRuntime();
             
-            for (int i = 1; i < fmsLen; i++) {
-                FlowMetrics fm = fms.get(i);
+            double sar = 0, far = 0;
+            int s, f;
+            
+            for (FlowMetrics fm: fms) {
                 sumInts(acc.getLineCounts(), fm.getLineCounts());
                 sumInts(acc.getLineErrorCounts(), fm.getLineErrorCounts());
                 
+                s = fm.getSuccessful();
+                f = fm.getFailed();
+                
                 acc.setCrashed(acc.getCrashed() + fm.getCrashed());
                 acc.setTimeout(acc.getTimeout() + fm.getTimeout());
-                acc.setSuccessful(acc.getSuccessful() + fm.getSuccessful());
-                acc.setFailed(acc.getFailed() + fm.getFailed());
-                sar += fm.getSuccessAvgRuntime();
-                far += fm.getFailedAvgRuntime();
+                acc.setSuccessful(acc.getSuccessful() + s);
+                acc.setFailed(acc.getFailed() + f);
+
+                sar += s * fm.getSuccessAvgRuntime();
+                far += f * fm.getFailedAvgRuntime();
                 
                 accumulate(tv, fm.getTemplateViews());
                 accumulate(fce, fm.getFailedCommonErrors());
@@ -67,8 +76,11 @@ public class MetricsUtil {
                     accumulate(ceDest, ce);
                 }
             }
-            acc.setSuccessAvgRuntime(sar/fmsLen);
-            acc.setFailedAvgRuntime(far/fmsLen);
+            s = acc.getSuccessful();
+            f = acc.getFailed();
+            
+            acc.setSuccessAvgRuntime(s < 1 ? 0 : Double.valueOf(sar / s).intValue());
+            acc.setFailedAvgRuntime(f < 1 ? 0 : Double.valueOf(far / f).intValue());
             
             fce = computeFrequent(fce, maxErrsTracked);
             acc.setFailedCommonErrors(fce);

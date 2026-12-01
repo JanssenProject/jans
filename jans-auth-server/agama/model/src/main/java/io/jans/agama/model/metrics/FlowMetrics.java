@@ -35,7 +35,7 @@ Actual strings (and their corresponding hashes) are found in bean Metrics.java
 @JsonIgnoreProperties(ignoreUnknown = true)
 public class FlowMetrics {
     
-    public static final int MAX_LINE_NUMBER = Byte.MAX_VALUE - Byte.MIN_VALUE;
+    public static final int MAX_LINE_NUMBER = Byte.MAX_VALUE - Byte.MIN_VALUE + 1;
 
     @JsonProperty("l")
     private int[] lineCounts = new int[MAX_LINE_NUMBER];

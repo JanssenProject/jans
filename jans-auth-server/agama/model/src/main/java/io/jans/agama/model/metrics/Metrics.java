@@ -22,16 +22,16 @@ This is how an instance of this class looks like when serialized to json:
 public class Metrics {
     
     @JsonProperty("f")
-    private ISHMap flowQnames;
+    private ISHMap flowQnames = new ISHMap();
     
     @JsonProperty("p")
-    private ISHMap paths;
+    private ISHMap paths = new ISHMap();
     
     @JsonProperty("e")
-    private ISHMap errors;
+    private ISHMap errors = new ISHMap();
     
     @JsonProperty("d")
-    private HashMap<Integer, FlowMetrics> data;
+    private HashMap<Integer, FlowMetrics> data = new HashMap<>();
     
     public ISHMap getFlowQnames() {
         return flowQnames;    
