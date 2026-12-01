@@ -271,6 +271,23 @@ pub(crate) enum Lookup<'a> {
     Miss(CacheMiss<'a>),
 }
 
+#[cfg(test)]
+impl<'a> Lookup<'a> {
+    pub(crate) fn hit(self) -> Option<Arc<Token>> {
+        match self {
+            Lookup::Hit(token) => Some(token),
+            Lookup::Miss(_) => None,
+        }
+    }
+
+    pub(crate) fn miss(self) -> Option<CacheMiss<'a>> {
+        match self {
+            Lookup::Hit(_) => None,
+            Lookup::Miss(miss) => Some(miss),
+        }
+    }
+}
+
 /// A token that was not cached. It is saved through this miss, under the key
 /// the lookup computed before the token was validated.
 pub(crate) struct CacheMiss<'a> {
@@ -430,22 +447,6 @@ mod tests {
 
     fn iss(value: &str) -> IssClaim {
         IssClaim::new(value)
-    }
-
-    impl<'a> Lookup<'a> {
-        fn hit(self) -> Option<Arc<Token>> {
-            match self {
-                Lookup::Hit(token) => Some(token),
-                Lookup::Miss(_) => None,
-            }
-        }
-
-        fn miss(self) -> Option<CacheMiss<'a>> {
-            match self {
-                Lookup::Hit(_) => None,
-                Lookup::Miss(miss) => Some(miss),
-            }
-        }
     }
 
     /// A token validated before its issuer's cached tokens were invalidated, for

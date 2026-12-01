@@ -715,7 +715,6 @@ mod test {
     use crate::http::HttpClientConfig;
     use crate::jwt::status_list::StatusList;
     use crate::jwt::test_utils::MockServer;
-    use crate::jwt::token_cache::Lookup;
     use crate::jwt::{Token, TokenClaims, TokenIssuer};
     use std::collections::HashSet;
     use std::time::Duration;
@@ -1399,10 +1398,10 @@ mod test {
     /// Caches `jwt` as a validated access token of `issuer`.
     fn cache_token_of(cache: &TokenCache, issuer: &Arc<TrustedIssuer>, jwt: &str) {
         let now = chrono::Utc::now();
-        let Lookup::Miss(miss) = cache.lookup_jwt(&access_token_kind(), jwt, issuer.iss_claim())
-        else {
-            panic!("`{jwt}` is not cached yet");
-        };
+        let miss = cache
+            .lookup_jwt(&access_token_kind(), jwt, issuer.iss_claim())
+            .miss()
+            .expect("the token is not cached yet");
         let claims = HashMap::from([(
             "exp".to_string(),
             serde_json::json!(now.timestamp() + 3_600),
@@ -1417,10 +1416,10 @@ mod test {
     }
 
     fn is_cached(cache: &TokenCache, issuer: &Arc<TrustedIssuer>, jwt: &str) -> bool {
-        matches!(
-            cache.lookup_jwt(&access_token_kind(), jwt, issuer.iss_claim()),
-            Lookup::Hit(_)
-        )
+        cache
+            .lookup_jwt(&access_token_kind(), jwt, issuer.iss_claim())
+            .hit()
+            .is_some()
     }
 
     /// A refreshed list replaces the one in use and retires the tokens of its
