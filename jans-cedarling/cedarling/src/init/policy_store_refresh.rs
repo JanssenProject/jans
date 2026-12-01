@@ -29,23 +29,22 @@ use std::time::Duration;
 
 use crate::PolicyStoreConfig;
 use crate::PolicyStoreSource;
-use crate::async_sleep::sleep;
 use crate::authz::Authz;
 use crate::authz::metrics::MetricsCollector;
 use crate::bootstrap_config::{AuthorizationConfig, JwtConfig};
 use crate::common::policy_store::PolicyStoreWithID;
-use crate::common::policy_store::archive_handler::ArchiveLimits;
 use crate::common::policy_store::formats::{FormatReport, ParsedPolicyStore, PolicyStoreWarning};
 use crate::context_data_api::DataStore;
 use crate::http::cache_headers::CacheHeadersState;
 use crate::http::{ConditionalFetch, HeadOutcome, HttpClient};
-use crate::http::{JoinHandle, spawn_task};
 use crate::log::interface::LogWriter;
 use crate::log::{BaseLogEntry, LogEntry, LogLevel, Logger};
+use crate::rt::sleep;
+use crate::rt::{JoinHandle, spawn_task};
 
 use super::authz_builder::{BuildAuthzError, build_authz};
 
-use super::policy_store::{PolicyStoreLoadError, ZIP_MAGIC, parse_cjar_bytes};
+use super::policy_store::{LoadOptions, PolicyStoreLoadError, ZIP_MAGIC, parse_cjar_bytes};
 use super::policy_store_signature::{
     ArchiveVerifier, SignatureError, VerifiedArchive, check_if_enabled,
 };
@@ -417,13 +416,12 @@ impl RefreshSource {
         bytes: Vec<u8>,
         http_client: &HttpClient,
         verifier: Option<&ArchiveVerifier>,
-        strict_schema_validation: bool,
-        limits: ArchiveLimits,
+        options: LoadOptions,
     ) -> Result<(ParsedPolicyStore, Option<VerifiedArchive>), PolicyStoreLoadError> {
         if bytes.starts_with(&ZIP_MAGIC) {
             let signed_by =
                 check_if_enabled(verifier, http_client, Some(self.url()), &bytes).await?;
-            let parsed = parse_cjar_bytes(bytes, strict_schema_validation, limits).await?;
+            let parsed = parse_cjar_bytes(bytes, options).await?;
             return Ok((parsed, signed_by));
         }
         if crate::common::policy_store::is_json_bytes(&bytes) {
@@ -490,15 +488,10 @@ pub(crate) struct WorkerContext {
     /// What the bootstrap store's format reported. Bootstrap already logged it,
     /// so it seeds the dedup set and is not repeated on the first refresh.
     pub(crate) initial_format: FormatReport,
-    /// Forwarded from `BootstrapConfig.authorization_config` so each refresh
-    /// tick enforces the same "schema must be present" invariant the
-    /// bootstrap load did. Without this, a refresh against a store that
-    /// dropped its schema could install a configuration the startup path
-    /// would have rejected.
-    pub(crate) strict_schema_validation: bool,
-    /// Forwarded from `BootstrapConfig.policy_store_config` so a refreshed
-    /// `.cjar` is held to the same size limits as the bootstrap load.
-    pub(crate) archive_limits: ArchiveLimits,
+    /// The options the bootstrap load used, so a refresh cannot install a store
+    /// that startup would have rejected: one without a required schema, over
+    /// the archive size caps or over the default entity limit.
+    pub(crate) load_options: LoadOptions,
     /// Checks each refreshed archive's signature before it is parsed; `None` when disabled.
     pub(crate) verifier: Option<ArchiveVerifier>,
 }
@@ -725,21 +718,20 @@ async fn parse_swap_and_record(
             bytes,
             &ctx.http_client,
             ctx.verifier.as_ref(),
-            ctx.strict_schema_validation,
-            ctx.archive_limits,
+            ctx.load_options,
         )
         .await
     {
         Ok(p) => p,
         Err(e) => {
             state.consecutive_failures = state.consecutive_failures.saturating_add(1);
-            let (outcome, kind) = classify_parse_error(&e);
+            let Classified { label, outcome } = classify_parse_error(&e);
             ctx.log.log_any(
                 LogEntry::new(BaseLogEntry::new_system_opt_request_id(
                     LogLevel::ERROR,
                     None,
                 ))
-                .set_message(format!("policy store refresh: {kind} for {url}: {e}")),
+                .set_message(format!("policy store refresh: {label} for {url}: {e}")),
             );
             return outcome;
         },
@@ -818,20 +810,30 @@ fn bundle_hash_note(bundle_hash: Option<jans_trace_core::Digest>) -> String {
     bundle_hash.map_or_else(String::new, |hash| format!(", bundle_hash: {hash}"))
 }
 
+/// How a failed refresh is logged (`label`) and counted (`outcome`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct Classified {
+    label: &'static str,
+    outcome: RefreshOutcome,
+}
+
 /// A failed signature check keeps its own outcome so it is not mistaken for a broken store.
 /// A bundle that could not be fetched counts like any fetch failure; a missing one (404) does not.
-fn classify_parse_error(e: &PolicyStoreLoadError) -> (RefreshOutcome, &'static str) {
+fn classify_parse_error(e: &PolicyStoreLoadError) -> Classified {
     match e {
         PolicyStoreLoadError::Signature(SignatureError::BundleFetch { source, .. })
-            if source.status_code() != Some(reqwest::StatusCode::NOT_FOUND) =>
+            if source.kind().status_code() != Some(reqwest::StatusCode::NOT_FOUND) =>
         {
-            let (kind, outcome) = classify_fetch_error(source);
-            (outcome, kind)
+            classify_fetch_error(source.kind())
         },
-        PolicyStoreLoadError::Signature(_) => {
-            (RefreshOutcome::VerificationError, "signature check failure")
+        PolicyStoreLoadError::Signature(_) => Classified {
+            label: "signature check failure",
+            outcome: RefreshOutcome::VerificationError,
         },
-        _ => (RefreshOutcome::ParseError, "parse failure"),
+        _ => Classified {
+            label: "parse failure",
+            outcome: RefreshOutcome::ParseError,
+        },
     }
 }
 
@@ -842,39 +844,62 @@ fn fetch_error(
 ) -> RefreshOutcome {
     let url = ctx.source.url();
     state.consecutive_failures = state.consecutive_failures.saturating_add(1);
-    let (kind, outcome) = classify_fetch_error(e);
+    let Classified { label, outcome } = classify_fetch_error(e);
     ctx.log.log_any(
         LogEntry::new(BaseLogEntry::new_system_opt_request_id(
             LogLevel::WARN,
             None,
         ))
-        .set_message(format!("policy store refresh: {kind} against {url}: {e}")),
+        .set_message(format!("policy store refresh: {label} against {url}: {e}")),
     );
     outcome
 }
 
 /// Pure classifier for [`fetch_error`] — extracted so unit tests can pin the
-/// routing without constructing a full [`WorkerContext`].
-///
-/// Order matters:
-/// 1. **Body decode failure** (`DecodeResponseBytes`) — distinct bucket so
-///    truncated bodies don't conflate with status errors.
-/// 2. **HTTP status error** (`status_code.is_some()`) — covers the case the
-///    retry layer collapses 4xx/5xx exhaustion into `MaxRetriesExceeded` but
-///    still carries the response status; without this, *every* GET-path
-///    `HttpError` outcome would silently land in `NetworkError`.
-/// 3. **Transport failure** (`is_max_retries_exceeded()` with no status) —
-///    DNS / TCP / TLS; nothing arrived.
-/// 4. **Fallback** — any other variant routes to `HttpError`.
-fn classify_fetch_error(e: &crate::http::HttpClientError) -> (&'static str, RefreshOutcome) {
-    if e.is_decode_error() {
-        ("body decode error", RefreshOutcome::DecodeError)
-    } else if e.status_code().is_some() {
-        ("HTTP error", RefreshOutcome::HttpError)
-    } else if e.is_max_retries_exceeded() {
-        ("network error", RefreshOutcome::NetworkError)
-    } else {
-        ("HTTP error", RefreshOutcome::HttpError)
+/// routing without constructing a full [`WorkerContext`]. A response that arrived
+/// with a failure status is an HTTP error; only one that never arrived is a
+/// network error, and a body cut short has its own bucket.
+fn classify_fetch_error(e: &crate::http::HttpClientError) -> Classified {
+    use crate::http::HttpClientError;
+    use crate::http::{AttemptFailure, FinalFailure, ReadBodyError, RetryableFailure, SendError};
+
+    const HTTP: Classified = Classified {
+        label: "HTTP error",
+        outcome: RefreshOutcome::HttpError,
+    };
+    const NETWORK: Classified = Classified {
+        label: "network error",
+        outcome: RefreshOutcome::NetworkError,
+    };
+    const INVALID: Classified = Classified {
+        label: "invalid request",
+        outcome: RefreshOutcome::HttpError,
+    };
+
+    match e {
+        HttpClientError::Send(SendError::RetriesExhausted { last, .. })
+        | HttpClientError::Attempt(AttemptFailure::Retryable(last)) => match last {
+            RetryableFailure::Transport(_) => NETWORK,
+            RetryableFailure::Status { .. } => HTTP,
+        },
+        HttpClientError::Send(SendError::Final(FinalFailure::InvalidRequest(_)))
+        | HttpClientError::Attempt(AttemptFailure::Final(FinalFailure::InvalidRequest(_))) => {
+            INVALID
+        },
+        HttpClientError::ReadBody {
+            error: ReadBodyError::Read(_),
+            ..
+        } => Classified {
+            label: "body decode error",
+            outcome: RefreshOutcome::DecodeError,
+        },
+        HttpClientError::Send(SendError::Final(FinalFailure::Status { .. }))
+        | HttpClientError::Attempt(AttemptFailure::Final(FinalFailure::Status { .. }))
+        | HttpClientError::ReadBody {
+            error: ReadBodyError::TooLarge { .. },
+            ..
+        }
+        | HttpClientError::DeserializeJson { .. } => HTTP,
     }
 }
 
@@ -1936,54 +1961,85 @@ mod tests {
 
     // ---- classify_fetch_error: routing for HTTP / network / decode / status ----
 
+    fn store_url() -> reqwest::Url {
+        reqwest::Url::parse("https://lock.test/store").expect("a valid URL")
+    }
+
     #[test]
-    fn classify_max_retries_exceeded_without_status_routes_to_network_error() {
-        use crate::http_utils::{HttpRequestError, HttpRequestReasonError};
-        let err = HttpRequestError::new(HttpRequestReasonError::MaxRetriesExceeded, None);
-        let (kind, outcome) = classify_fetch_error(&err);
+    fn classify_failure_statuses_route_to_http_error() {
+        use crate::http::HttpClientError;
+        use crate::http::{AttemptFailure, FinalFailure, RetryableFailure, SendError};
+        use reqwest::StatusCode;
+
+        let final_status = || FinalFailure::Status {
+            status: StatusCode::NOT_FOUND,
+            url: Box::new(crate::http::RedactedUrl::new(&store_url())),
+        };
+        let retryable_status = || RetryableFailure::Status {
+            status: StatusCode::SERVICE_UNAVAILABLE,
+            url: Box::new(crate::http::RedactedUrl::new(&store_url())),
+        };
+        let cases = [
+            HttpClientError::Send(SendError::Final(final_status())),
+            HttpClientError::Send(SendError::RetriesExhausted {
+                retries: 3,
+                last: retryable_status(),
+            }),
+            HttpClientError::Attempt(AttemptFailure::Final(final_status())),
+            HttpClientError::Attempt(AttemptFailure::Retryable(retryable_status())),
+        ];
+        for err in cases {
+            assert_eq!(
+                classify_fetch_error(&err),
+                Classified {
+                    label: "HTTP error",
+                    outcome: RefreshOutcome::HttpError
+                },
+                "a response with a failure status means the upstream replied: {err:?}",
+            );
+        }
+    }
+
+    #[tokio::test]
+    async fn classify_transport_failure_routes_to_network_error() {
+        use crate::http::HttpClientError;
+        use crate::http::{RetryableFailure, SendError};
+
+        let closed = crate::http::test_support::ClosedPort::new();
+        let transport = reqwest::get(closed.url("/store"))
+            .await
+            .expect_err("the port refuses connections");
+        let err = HttpClientError::Send(SendError::RetriesExhausted {
+            retries: 3,
+            last: RetryableFailure::Transport(transport),
+        });
         assert_eq!(
-            kind, "network error",
-            "MaxRetriesExceeded with no status must classify as a transport-level network error",
-        );
-        assert_eq!(
-            outcome,
-            RefreshOutcome::NetworkError,
-            "no-status MaxRetriesExceeded must surface as NetworkError, got {outcome:?}",
+            classify_fetch_error(&err),
+            Classified {
+                label: "network error",
+                outcome: RefreshOutcome::NetworkError
+            },
+            "no response arrived, so it is a network error: {err:?}",
         );
     }
 
     #[test]
-    fn classify_max_retries_exceeded_with_status_routes_to_http_error() {
-        use crate::http_utils::{HttpRequestError, HttpRequestReasonError};
-        let err = HttpRequestError::new(
-            HttpRequestReasonError::MaxRetriesExceeded,
-            Some(reqwest::StatusCode::NOT_FOUND),
-        );
-        let (kind, outcome) = classify_fetch_error(&err);
-        assert_eq!(
-            kind, "HTTP error",
-            "MaxRetriesExceeded carrying a status code means the upstream replied — classify as HttpError",
-        );
-        assert_eq!(
-            outcome,
-            RefreshOutcome::HttpError,
-            "retry-exhausted 4xx/5xx must surface as HttpError, not NetworkError, got {outcome:?}",
-        );
-    }
+    fn classify_invalid_request_routes_to_http_error() {
+        use crate::http::HttpClientError;
+        use crate::http::{FinalFailure, SendError};
 
-    #[test]
-    fn classify_http_status_error_routes_to_http_error() {
-        use crate::http_utils::{HttpRequestError, HttpRequestReasonError};
-        let err = HttpRequestError::new(
-            HttpRequestReasonError::HttpStatusError,
-            Some(reqwest::StatusCode::INTERNAL_SERVER_ERROR),
-        );
-        let (kind, outcome) = classify_fetch_error(&err);
-        assert_eq!(kind, "HTTP error");
+        let builder = reqwest::Client::new()
+            .get("not a url")
+            .build()
+            .expect_err("a relative URL cannot be built");
+        let err = HttpClientError::Send(SendError::Final(FinalFailure::InvalidRequest(builder)));
         assert_eq!(
-            outcome,
-            RefreshOutcome::HttpError,
-            "HttpStatusError variant must surface as HttpError, got {outcome:?}",
+            classify_fetch_error(&err),
+            Classified {
+                label: "invalid request",
+                outcome: RefreshOutcome::HttpError
+            },
+            "an invalid request never reached the network: {err:?}",
         );
     }
 }
@@ -1998,6 +2054,9 @@ mod signature_tests {
 
     use super::*;
     use crate::bootstrap_config::SigstoreSigner;
+    use crate::common::default_entities_limits::DefaultEntitiesLimits;
+    use crate::common::policy_store::archive_handler::ArchiveLimits;
+    use crate::common::policy_store::formats::ReadOptions;
     use crate::common::policy_store::test_utils::fixtures;
     use crate::http::HttpClientConfig;
     use crate::init::policy_store_signature::SignatureError;
@@ -2044,8 +2103,10 @@ mod signature_tests {
                 archive,
                 &http_client(),
                 verifier,
-                false,
-                ArchiveLimits::default(),
+                LoadOptions {
+                    archive_limits: ArchiveLimits::default(),
+                    read: ReadOptions::for_test(false),
+                },
             )
             .await
     }
@@ -2096,7 +2157,7 @@ mod signature_tests {
                 "expected a signature error, got {err:?}"
             );
             assert_eq!(
-                classify_parse_error(&err).0,
+                classify_parse_error(&err).outcome,
                 RefreshOutcome::VerificationError,
                 "signature failures get their own refresh outcome"
             );
@@ -2138,12 +2199,12 @@ mod signature_tests {
             .expect_err("an unreachable bundle host must fail");
 
         assert_eq!(
-            classify_parse_error(&PolicyStoreLoadError::Signature(server_error)).0,
+            classify_parse_error(&PolicyStoreLoadError::Signature(server_error)).outcome,
             RefreshOutcome::HttpError,
             "a 5xx while fetching the bundle is an HTTP error, not a signature failure"
         );
         assert_eq!(
-            classify_parse_error(&PolicyStoreLoadError::Signature(unreachable)).0,
+            classify_parse_error(&PolicyStoreLoadError::Signature(unreachable)).outcome,
             RefreshOutcome::NetworkError,
             "a connection failure while fetching the bundle is a network error"
         );
@@ -2153,15 +2214,65 @@ mod signature_tests {
     fn other_parse_failures_stay_parse_errors() {
         let err = PolicyStoreLoadError::Archive("broken".to_string());
         assert_eq!(
-            classify_parse_error(&err).0,
+            classify_parse_error(&err).outcome,
             RefreshOutcome::ParseError,
             "a broken archive is a parse error"
         );
         let err = PolicyStoreLoadError::Signature(SignatureError::NoBundleLocation);
         assert_eq!(
-            classify_parse_error(&err).0,
+            classify_parse_error(&err).outcome,
             RefreshOutcome::VerificationError,
             "any signature error is a verification error"
         );
+    }
+
+    /// A refresh must be held to the configured default-entity limit, so it
+    /// cannot swap in a store that bootstrap would reject.
+    #[tokio::test]
+    async fn refresh_applies_configured_entity_limit() {
+        use crate::common::default_entities_limits::DefaultEntitiesLimitsError;
+        use crate::common::policy_store::manager::ConversionError;
+
+        let source = RefreshSource::CjarUrl {
+            url: "http://127.0.0.1:9/store.cjar".to_string(),
+        };
+        let archive = fixtures::with_multiple_entities(5)
+            .build_archive()
+            .expect("test archive builds");
+        let http_client = http_client();
+        let parse = |max_entities| {
+            source.parse(
+                archive.clone(),
+                &http_client,
+                None,
+                LoadOptions {
+                    archive_limits: ArchiveLimits::default(),
+                    read: ReadOptions {
+                        strict_schema_validation: false,
+                        entity_limits: DefaultEntitiesLimits::from_config(Some(max_entities)),
+                    },
+                },
+            )
+        };
+
+        let err = parse(3)
+            .await
+            .expect_err("5 entities must exceed a configured limit of 3");
+        assert!(
+            matches!(
+                err,
+                PolicyStoreLoadError::Conversion(ConversionError::DefaultEntitiesLimits(
+                    DefaultEntitiesLimitsError::CountExceeded {
+                        max_entities: 3,
+                        found: 5,
+                    }
+                ))
+            ),
+            "the refresh must reject the store with CountExceeded, got: {err:?}"
+        );
+
+        parse(10)
+            .await
+            .expect("5 entities must pass a configured limit of 10");
     }
 }

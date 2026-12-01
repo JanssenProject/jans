@@ -20,25 +20,18 @@ use super::entity_parser::EntityParser;
 use super::formats::StoreContent;
 use super::log_entry::PolicyStoreLogEntry;
 use super::policy_parser::PolicyParser;
-use super::schema_parser::ParsedSchema;
 use super::{PoliciesContainer, PolicyStore, TokenTypes};
 use crate::common::cedar_schema::CedarSchema;
-use crate::common::cedar_schema::cedar_json::CedarSchemaJson;
 use crate::common::default_entities::parse_default_entities_with_warns;
+use crate::common::default_entities_limits::{DefaultEntitiesLimits, DefaultEntitiesLimitsError};
 use crate::log::Logger;
 use crate::log::interface::LogWriter;
 use cedar_policy::PolicySet;
-use cedar_policy_core::extensions::Extensions;
-use cedar_policy_core::validator::ValidatorSchema;
 use std::collections::HashMap;
 
 /// Errors that can occur during policy store conversion.
 #[derive(Debug, thiserror::Error)]
 pub enum ConversionError {
-    /// Schema conversion failed
-    #[error("Failed to convert schema: {0}")]
-    SchemaConversion(String),
-
     /// Policy conversion failed
     #[error("Failed to convert policies: {0}")]
     PolicyConversion(String),
@@ -79,6 +72,10 @@ pub enum ConversionError {
     #[error("Failed to convert entities: {0}")]
     EntityConversion(String),
 
+    /// A default entities limit was exceeded
+    #[error(transparent)]
+    DefaultEntitiesLimits(#[from] DefaultEntitiesLimitsError),
+
     /// Policy set creation failed
     #[error("Failed to create policy set: {0}")]
     PolicySetCreation(String),
@@ -97,24 +94,25 @@ impl PolicyStoreManager {
         content: &StoreContent,
         version: String,
         token_types: TokenTypes,
+        entity_limits: DefaultEntitiesLimits,
     ) -> Result<PolicyStore, ConversionError> {
         let cedar_schema = content
             .schema
             .as_ref()
-            .map(Self::convert_parsed_schema)
-            .transpose()?;
+            .map(|parsed| CedarSchema::from(parsed.get_schema().clone()));
 
         // 2. Convert policies and templates into a single PoliciesContainer
         let policies_container =
             Self::convert_policies_and_templates(&content.policies, &content.templates)?;
 
         // 3. Convert entities
-        let raw_entities = Self::convert_entities(&content.entities, None)?;
+        let raw_entities = Self::convert_entities(&content.entities, None, entity_limits)?;
 
         // Convert raw entities to DefaultEntitiesWithWarns
-        let default_entities = parse_default_entities_with_warns(raw_entities).map_err(|e| {
-            ConversionError::EntityConversion(format!("Failed to parse default entities: {e}"))
-        })?;
+        let default_entities = parse_default_entities_with_warns(raw_entities, entity_limits)
+            .map_err(|e| {
+                ConversionError::EntityConversion(format!("Failed to parse default entities: {e}"))
+            })?;
 
         Ok(PolicyStore {
             version: Some(version),
@@ -124,46 +122,6 @@ impl PolicyStoreManager {
             token_types,
             default_entities,
         })
-    }
-
-    /// Convert a pre-parsed `ParsedSchema` to `CedarSchema`.
-    fn convert_parsed_schema(parsed: &ParsedSchema) -> Result<CedarSchema, ConversionError> {
-        let schema = parsed.get_schema().clone();
-
-        let json_string = parsed.get_fragment().to_json_string().map_err(|e| {
-            ConversionError::SchemaConversion(format!("Failed to serialize schema to JSON: {e}"))
-        })?;
-
-        let json: CedarSchemaJson = serde_json::from_str(&json_string).map_err(|e| {
-            ConversionError::SchemaConversion(format!("Failed to parse CedarSchemaJson: {e}"))
-        })?;
-
-        let validator_schema = ValidatorSchema::from_json_str(
-            &json_string,
-            Extensions::all_available(),
-        )
-        .map_err(|e| {
-            ConversionError::SchemaConversion(format!("Failed to create ValidatorSchema: {e}"))
-        })?;
-
-        Ok(CedarSchema {
-            schema,
-            json,
-            validator_schema,
-        })
-    }
-
-    /// Convert raw schema string to `CedarSchema`.
-    #[cfg(test)]
-    fn convert_schema(schema_content: &str) -> Result<CedarSchema, ConversionError> {
-        use super::schema_parser::ParsedSchema;
-
-        let parsed_schema =
-            ParsedSchema::parse(schema_content, "schema.cedarschema").map_err(|e| {
-                ConversionError::SchemaConversion(format!("Failed to parse schema: {e}"))
-            })?;
-
-        Self::convert_parsed_schema(&parsed_schema)
     }
 
     /// Convert policy and template files to `PoliciesContainer`.
@@ -228,14 +186,10 @@ impl PolicyStoreManager {
     /// 2. Detects duplicate entity UIDs (returns error if found)
     /// 3. Optionally validates entity hierarchy (parent references - logs warnings if logger provided)
     /// 4. Converts to the required `HashMap` format
-    ///
-    /// # Arguments
-    ///
-    /// * `entity_files` - The entity files to convert
-    /// * `logger` - Optional logger for hierarchy warnings
     fn convert_entities(
         entity_files: &[super::loader::StoreFile],
         logger: Option<&Logger>,
+        entity_limits: DefaultEntitiesLimits,
     ) -> Result<Option<HashMap<String, serde_json::Value>>, ConversionError> {
         if entity_files.is_empty() {
             return Ok(None);
@@ -253,6 +207,10 @@ impl PolicyStoreManager {
                 })?;
             all_parsed_entities.extend(parsed);
         }
+
+        // Cedar computes transitive ancestry while building the store, so the count limit that
+        // default entities enforce later must already hold here
+        entity_limits.validate_entities_count(all_parsed_entities.len())?;
 
         // Step 2: Detect duplicate entity UIDs (warns but doesn't fail on duplicates)
         // Note: We clone all_parsed_entities here because EntityParser::detect_duplicates
@@ -304,46 +262,10 @@ impl PolicyStoreManager {
 mod tests {
     use super::*;
     use crate::common::policy_store::loader::StoreFile;
+    use crate::common::policy_store::schema_parser::ParsedSchema;
 
     fn parse_schema(content: &str) -> ParsedSchema {
         ParsedSchema::parse(content, "schema.cedarschema").expect("test schema should parse")
-    }
-
-    #[test]
-    fn test_convert_schema_valid() {
-        let schema_content = r#"
-    namespace TestApp {
-        entity User;
-        entity Resource;
-        action "read" appliesTo {
-            principal: [User],
-            resource: [Resource]
-        };
-    }
-"#;
-
-        let result = PolicyStoreManager::convert_schema(schema_content);
-        assert!(
-            result.is_ok(),
-            "Schema conversion failed: {:?}",
-            result.err()
-        );
-
-        let cedar_schema = result.unwrap();
-        // Verify schema has expected entity types
-        let entity_types: Vec<_> = cedar_schema.schema.entity_types().collect();
-        assert_ne!(entity_types, [] as [&cedar_policy::EntityTypeName; 0]);
-    }
-
-    #[test]
-    fn test_convert_schema_invalid() {
-        let schema_content = "this is not valid cedar schema syntax {{{";
-        let result = PolicyStoreManager::convert_schema(schema_content);
-        let err = result.expect_err("Expected error for invalid Cedar schema syntax");
-        assert!(
-            matches!(err, ConversionError::SchemaConversion(_)),
-            "Expected SchemaConversion error, got: {err:?}"
-        );
     }
 
     #[test]
@@ -478,7 +400,11 @@ mod tests {
             .to_string(),
         }];
 
-        let result = PolicyStoreManager::convert_entities(&entity_files, None);
+        let result = PolicyStoreManager::convert_entities(
+            &entity_files,
+            None,
+            DefaultEntitiesLimits::default(),
+        );
         assert!(
             result.is_ok(),
             "Entity conversion failed: {:?}",
@@ -494,9 +420,45 @@ mod tests {
     #[test]
     fn test_convert_entities_empty() {
         let entity_files: Vec<StoreFile> = vec![];
-        let result = PolicyStoreManager::convert_entities(&entity_files, None);
+        let result = PolicyStoreManager::convert_entities(
+            &entity_files,
+            None,
+            DefaultEntitiesLimits::default(),
+        );
         assert!(result.is_ok());
         assert!(result.unwrap().is_none());
+    }
+
+    #[test]
+    fn test_convert_entities_reports_structured_count_exceeded() {
+        let entities: Vec<_> = (0..3)
+            .map(|i| {
+                serde_json::json!({
+                    "uid": {"type": "User", "id": format!("user{i}")},
+                    "attrs": {},
+                    "parents": []
+                })
+            })
+            .collect();
+        let entity_files = vec![StoreFile {
+            name: "users.json".to_string(),
+            content: serde_json::to_string(&entities).expect("entities should serialize"),
+        }];
+        let limits = DefaultEntitiesLimits::from_config(Some(2));
+
+        let err = PolicyStoreManager::convert_entities(&entity_files, None, limits)
+            .expect_err("3 entities must exceed the configured limit of 2");
+
+        assert!(
+            matches!(
+                err,
+                ConversionError::DefaultEntitiesLimits(DefaultEntitiesLimitsError::CountExceeded {
+                    max_entities: 2,
+                    found: 3,
+                })
+            ),
+            "the count limit must surface as a structured error, got: {err:?}"
+        );
     }
 
     #[test]
@@ -512,8 +474,12 @@ mod tests {
             entities: vec![],
         };
 
-        let result =
-            PolicyStoreManager::build(&content, "1.0.0".to_string(), TokenTypes::default());
+        let result = PolicyStoreManager::build(
+            &content,
+            "1.0.0".to_string(),
+            TokenTypes::default(),
+            DefaultEntitiesLimits::default(),
+        );
         let store =
             result.expect("a schemaless store should build; strictness is checked when reading");
         assert!(
@@ -546,8 +512,12 @@ mod tests {
             entities: vec![],
         };
 
-        let result =
-            PolicyStoreManager::build(&content, "1.0.0".to_string(), TokenTypes::default());
+        let result = PolicyStoreManager::build(
+            &content,
+            "1.0.0".to_string(),
+            TokenTypes::default(),
+            DefaultEntitiesLimits::default(),
+        );
         let store = result.expect("a store with a schema should build");
         assert!(
             store.schema.is_some(),
@@ -579,8 +549,12 @@ mod tests {
             entities: vec![],
         };
 
-        let result =
-            PolicyStoreManager::build(&content, "1.0.0".to_string(), TokenTypes::default());
+        let result = PolicyStoreManager::build(
+            &content,
+            "1.0.0".to_string(),
+            TokenTypes::default(),
+            DefaultEntitiesLimits::default(),
+        );
         assert!(result.is_ok(), "Conversion failed: {:?}", result.err());
 
         let store = result.unwrap();
@@ -625,7 +599,12 @@ mod tests {
         let token_types =
             TokenTypes::build([crate::common::policy_store::TestJwtIssuer::default()], [])
                 .expect("the default issuer should be valid");
-        let result = PolicyStoreManager::build(&content, "1.0.0".to_string(), token_types);
+        let result = PolicyStoreManager::build(
+            &content,
+            "1.0.0".to_string(),
+            token_types,
+            DefaultEntitiesLimits::default(),
+        );
         assert!(result.is_ok(), "Conversion failed: {:?}", result.err());
 
         let store = result.unwrap();

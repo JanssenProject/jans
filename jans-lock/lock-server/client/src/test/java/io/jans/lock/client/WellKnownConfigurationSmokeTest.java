@@ -7,6 +7,7 @@
 package io.jans.lock.client;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
@@ -40,7 +41,7 @@ class WellKnownConfigurationSmokeTest extends BaseLockClientTest {
 	@BeforeEach
 	void setUp() {
 		assumeTrue(hasServer(), "No real profile selected (-Dcfg=<profile>); skipping, see profiles/default/README.md");
-		client = newInsecureHttpClient();
+		client = newTestHttpClient();
 	}
 
 	@Test
@@ -54,6 +55,20 @@ class WellKnownConfigurationSmokeTest extends BaseLockClientTest {
 		JsonNode body = MAPPER.readTree(response.body());
 		assertEquals("1.0", body.get("version").asText());
 		assertTrue(body.get("issuer").asText().contains(serverName()));
+	}
+
+	@Test
+	void govOpsTraceConfiguration_returnsOnlyTraceEndpoints() throws Exception {
+		HttpRequest request = HttpRequest.newBuilder(URI.create(baseUrl() + "/.well-known/govops-trace-configuration"))
+				.timeout(Duration.ofSeconds(10)).GET().build();
+		HttpResponse<String> response = client.send(request, HttpResponse.BodyHandlers.ofString());
+		assertEquals(200, response.statusCode());
+		JsonNode body = MAPPER.readTree(response.body());
+		assertEquals("1.0", body.path("version").asText());
+		assertTrue(body.path("issuer").asText().contains(serverName()));
+		assertTrue(body.path("audit").isObject());
+		assertFalse(body.has("config"));
+		body.path("audit").fieldNames().forEachRemaining(name -> assertTrue(name.startsWith("trace_")));
 	}
 
 }

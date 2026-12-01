@@ -1,7 +1,7 @@
 # =================================
 # Main Image
 # =================================
-FROM bellsoft/liberica-openjdk-alpine:17.0.21@sha256:a16eb904aa472d560ff3fb6a77de0efc3482be938210d2caef0bd1f89c10d356
+FROM bellsoft/liberica-openjdk-alpine:17.0.21@sha256:d2a7df63eacdba722b47e628cafb3b433c4a2f7369d73db6f3925fa8b2b49d03
 
 # ===============
 # Alpine packages
@@ -106,7 +106,7 @@ RUN mkdir -p ${JETTY_BASE}/jans-auth/agama/fl \
     /app/static/rdbm \
     /app/schema
 
-ARG JANS_SOURCE_VERSION=55d68f4c54a89a8e020485c252dad3f8524f54d8
+ARG JANS_SOURCE_VERSION=f2f4f3a5a4ed5bbf737c6e6b237b1468f7e01d35
 ENV JANS_SOURCE_VERSION=${JANS_SOURCE_VERSION}
 ARG JANS_SETUP_DIR=jans-linux-setup/jans_setup
 
@@ -195,7 +195,7 @@ ENV CN_CONFIG_ADAPTER=consul \
     CN_CONFIG_CONSUL_PORT=8500 \
     CN_CONFIG_CONSUL_CONSISTENCY=stale \
     CN_CONFIG_CONSUL_SCHEME=http \
-    CN_CONFIG_CONSUL_VERIFY=false \
+    CN_CONFIG_CONSUL_VERIFY=true \
     CN_CONFIG_CONSUL_CACERT_FILE=/etc/certs/consul_ca.crt \
     CN_CONFIG_CONSUL_CERT_FILE=/etc/certs/consul_client.crt \
     CN_CONFIG_CONSUL_KEY_FILE=/etc/certs/consul_client.key \

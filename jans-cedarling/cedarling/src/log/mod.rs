@@ -53,6 +53,7 @@ mod err_log_entry;
 pub(crate) mod interface;
 
 mod log_entry;
+mod log_json;
 mod log_level;
 pub(crate) mod log_strategy;
 pub(crate) mod loggable_fn;
@@ -63,9 +64,6 @@ mod stdout_logger;
 pub use log_entry::*;
 pub use log_level::*;
 pub use stdout_logger::StdOutLoggerMode;
-
-#[cfg(test)]
-pub(crate) use nop_logger::NopLogger;
 
 #[cfg(test)]
 mod test;
@@ -83,8 +81,8 @@ use crate::authz::metrics::MetricsCollector;
 use crate::bootstrap_config::log_config::LogConfig;
 #[cfg(not(target_arch = "wasm32"))]
 use crate::lock::TraceSink;
-use crate::lock::{InitLockServiceError, LockService};
-use crate::{HttpClientConfig, LockServiceConfig, TraceEndpoint};
+use crate::lock::{InitLockServiceError, LockService, TraceRoute};
+use crate::{HttpClientConfig, LockServiceConfig};
 
 /// Type alias for logger that is used in application
 pub(crate) type Logger = Arc<LogStrategy>;
@@ -112,7 +110,7 @@ pub(crate) async fn init_logger(
     lock_config: Option<&LockServiceConfig>,
     metrics: Arc<MetricsCollector>,
     http_conf: HttpClientConfig,
-    trace: Option<&TraceEndpoint>,
+    trace: Option<TraceRoute<'_>>,
 ) -> Result<InitializedLogger, InitLockServiceError> {
     let logger = Arc::new(LogStrategy::new(config, pdp_id, app_name.clone()));
     let logger_weak = Arc::downgrade(&logger);

@@ -1,7 +1,7 @@
 # =================================
 # Main Image
 # =================================
-FROM bellsoft/liberica-openjre-alpine:17.0.21@sha256:7b0cd77df19f413034a437f081ac4c3db892e6ce3d3cde56c76d5c51cf7b071a
+FROM bellsoft/liberica-openjre-alpine:17.0.21@sha256:804f98b28c12668e57825acd09d591879a9f79b9297d67f594965467a956b191
 
 # ===============
 # Alpine packages
@@ -71,7 +71,7 @@ RUN mkdir -p /etc/jans/conf \
     /app/templates/jans-fido2 \
     /app/static/fido2
 
-ARG JANS_SOURCE_VERSION=55d68f4c54a89a8e020485c252dad3f8524f54d8
+ARG JANS_SOURCE_VERSION=beec597356bb1c5a41e6041831fd72b68c01f70d
 ENV JANS_SOURCE_VERSION=${JANS_SOURCE_VERSION}
 ARG JANS_SETUP_DIR=jans-linux-setup/jans_setup
 
@@ -160,7 +160,7 @@ ENV CN_CONFIG_ADAPTER=consul \
     CN_CONFIG_CONSUL_PORT=8500 \
     CN_CONFIG_CONSUL_CONSISTENCY=stale \
     CN_CONFIG_CONSUL_SCHEME=http \
-    CN_CONFIG_CONSUL_VERIFY=false \
+    CN_CONFIG_CONSUL_VERIFY=true \
     CN_CONFIG_CONSUL_CACERT_FILE=/etc/certs/consul_ca.crt \
     CN_CONFIG_CONSUL_CERT_FILE=/etc/certs/consul_client.crt \
     CN_CONFIG_CONSUL_KEY_FILE=/etc/certs/consul_client.key \

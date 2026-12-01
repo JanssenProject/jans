@@ -13954,7 +13954,6 @@ paths:
       security:
       - oauth2:
         - https://jans.io/oauth/jans-auth-server/session.delete
-        - revoke_session
       - oauth2:
         - https://jans.io/oauth/jans-auth-server/session.admin
       - oauth2:
@@ -13985,7 +13984,6 @@ paths:
       security:
       - oauth2:
         - https://jans.io/oauth/jans-auth-server/session.delete
-        - revoke_session
       - oauth2:
         - https://jans.io/oauth/jans-auth-server/session.admin
       - oauth2:
@@ -15705,9 +15703,9 @@ components:
           type: boolean
         adminCanEdit:
           type: boolean
-        userCanEdit:
-          type: boolean
         userCanView:
+          type: boolean
+        userCanEdit:
           type: boolean
         baseDn:
           type: string
@@ -16295,6 +16293,8 @@ components:
         metricReporterKeepDataDays:
           type: integer
           format: int32
+        metricAggregationConfiguration:
+          $ref: "#/components/schemas/MetricAggregationConfiguration"
         pairwiseIdType:
           type: string
         pairwiseCalculationKey:
@@ -16880,6 +16880,44 @@ components:
           type: boolean
         tokenMessagesChannel:
           type: string
+    MetricAggregationConfiguration:
+      type: object
+      properties:
+        enabled:
+          type: boolean
+        runIntervalSeconds:
+          type: integer
+          format: int32
+        maxBucketsPerRun:
+          type: integer
+          format: int32
+        recomputeHourly:
+          type: integer
+          format: int32
+        recomputeDaily:
+          type: integer
+          format: int32
+        recomputeWeekly:
+          type: integer
+          format: int32
+        recomputeMonthly:
+          type: integer
+          format: int32
+        keepHourlyDays:
+          type: integer
+          format: int32
+        keepDailyDays:
+          type: integer
+          format: int32
+        keepWeeklyDays:
+          type: integer
+          format: int32
+        keepMonthlyDays:
+          type: integer
+          format: int32
+        leaseSeconds:
+          type: integer
+          format: int32
     RateLimitConfig:
       type: object
       properties:
@@ -17462,6 +17500,10 @@ components:
           type: boolean
         tlsClientAuthSubjectDn:
           type: string
+        accessTokenSigningKid:
+          type: string
+        idTokenSigningKid:
+          type: string
         runIntrospectionScriptBeforeJwtCreation:
           type: boolean
         keepClientAuthorizationAfterExpiration:
@@ -17621,10 +17663,10 @@ components:
           type: array
           items:
             type: object
-        displayValue:
-          type: string
         value:
           type: object
+        displayValue:
+          type: string
     LocalizedString:
       type: object
       properties:
@@ -18747,9 +18789,9 @@ components:
           - AUTHORIZATION_CODE
           - LOGOUT_STATUS_JWT
           - TX_TOKEN
-        logoutStatusJwt:
-          type: boolean
         accessToken:
+          type: boolean
+        logoutStatusJwt:
           type: boolean
     TokenEntityPagedResult:
       type: object

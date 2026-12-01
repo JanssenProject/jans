@@ -3,6 +3,10 @@
 //
 // Copyright (c) 2024, Gluu, Inc.
 
+#![expect(
+    clippy::disallowed_methods,
+    reason = "native-only program, so the WASM-unsafe calls are fine here"
+)]
 #![allow(clippy::cast_precision_loss)]
 
 use cedarling::{
@@ -94,7 +98,6 @@ async fn initialize_cedarling() -> Result<Cedarling, Box<dyn std::error::Error>>
         .allow_all_algorithms(),
         authorization_config: AuthorizationConfig::default(),
         lock_config: None,
-        max_base64_size: None,
         max_default_entities: None,
         data_store_config: DataStoreConfig::default(),
         http_client_config: HttpClientConfig::default(),

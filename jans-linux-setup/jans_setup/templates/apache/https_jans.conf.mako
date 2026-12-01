@@ -40,6 +40,8 @@
 
     # Unset X-ClientCert to make sure that we not get certificate in request
     RequestHeader unset X-ClientCert
+    RequestHeader unset X-Forwarded-Client-Cert
+    RequestHeader unset X-Forwarded-Tls-Client-Cert
 
     # Turn off support for true Proxy behaviour as we are acting as a transparent proxy
     ProxyRequests Off
@@ -168,6 +170,7 @@
 
     % if context.get('install_jans_lock') in ('true', True):
     ProxyPass   /.well-known/lock-server-configuration http://localhost:${lock_host_port}/${lock_host_suffix}/api/v1/configuration
+    ProxyPass   /.well-known/govops-trace-configuration http://localhost:${lock_host_port}/${lock_host_suffix}/api/v1/govops-trace-configuration
     <Location /jans-lock>
         Header edit Set-Cookie ^((?!opbs|session_state).*)$ $1;HttpOnly
         ProxyPass http://localhost:${lock_host_port}/${lock_host_suffix} retry=5 connectiontimeout=60 timeout=60

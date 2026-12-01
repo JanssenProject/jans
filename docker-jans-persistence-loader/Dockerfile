@@ -1,4 +1,4 @@
-FROM bellsoft/liberica-openjre-alpine:17.0.21@sha256:7b0cd77df19f413034a437f081ac4c3db892e6ce3d3cde56c76d5c51cf7b071a
+FROM bellsoft/liberica-openjre-alpine:17.0.21@sha256:804f98b28c12668e57825acd09d591879a9f79b9297d67f594965467a956b191
 
 # ===============
 # Alpine packages
@@ -16,7 +16,7 @@ RUN apk update \
 RUN mkdir -p /app/static /app/schema /app/static/opendj /app/templates
 
 # janssenproject/jans SHA commit
-ARG JANS_SOURCE_VERSION=324c6d78038c8a4eb13e5af7480f9f01893586c7
+ARG JANS_SOURCE_VERSION=59cf1466eb4bff14ce6018a9e99847095fcd052d
 ENV JANS_SOURCE_VERSION=${JANS_SOURCE_VERSION}
 ARG JANS_SETUP_DIR=jans-linux-setup/jans_setup
 ARG JANS_SCRIPT_CATALOG_DIR=docs/script-catalog
@@ -88,7 +88,7 @@ ENV CN_CONFIG_ADAPTER=consul \
     CN_CONFIG_CONSUL_PORT=8500 \
     CN_CONFIG_CONSUL_CONSISTENCY=stale \
     CN_CONFIG_CONSUL_SCHEME=http \
-    CN_CONFIG_CONSUL_VERIFY=false \
+    CN_CONFIG_CONSUL_VERIFY=true \
     CN_CONFIG_CONSUL_CACERT_FILE=/etc/certs/consul_ca.crt \
     CN_CONFIG_CONSUL_CERT_FILE=/etc/certs/consul_client.crt \
     CN_CONFIG_CONSUL_KEY_FILE=/etc/certs/consul_client.key \

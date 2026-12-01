@@ -3,6 +3,11 @@
 //
 // Copyright (c) 2024, Gluu, Inc.
 
+#![expect(
+    clippy::disallowed_methods,
+    reason = "native-only program, so the WASM-unsafe calls are fine here"
+)]
+
 // run this example using `cargo run --example lock_integration`
 
 use cedarling::log_config::StdOutLoggerMode;
@@ -65,7 +70,6 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         },
         lock_config: Some(lock_config),
         max_default_entities: None,
-        max_base64_size: None,
         data_store_config: DataStoreConfig::default(),
         http_client_config: HttpClientConfig::default(),
         trace_config: None,

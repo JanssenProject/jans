@@ -275,7 +275,7 @@ verification. See [TRACE Evidence](./trace.md) for the feature description and A
 | `maxStringLength` | integer | `8192` | Maximum accepted JSON string length (UTF-16 units) in a TRACE assertion. |
 | `maxArrayLength` | integer | `256` | Maximum accepted JSON array length in a TRACE assertion. |
 | `maxObjectMembers` | integer | `256` | Maximum accepted JSON object member count in a TRACE assertion. |
-| `receiptAllocationRetryLimit` | integer | `8` | Maximum retries when allocating the next receipt-chain sequence number under multi-node contention. |
+| `receiptAllocationRetryLimit` | integer | `8` | Maximum attempts when claiming the next receipt-chain sequence number for one record on the one-by-one path under multi-node contention. The batch path (`batchIngestEnabled`) uses `rangeAllocationRetryLimit` instead; see [TRACE](./trace.md#batch-ingest). |
 | `correlationRetryLimit` | integer | `3` | Maximum retries when a neighbor-flag update after a record insert hits a version conflict. After the limit Lock logs a warning and gives up on that update; the request still succeeds. |
 | `receiptRepairIntervalSeconds` | integer | `300` | Interval between runs of the receipt repair timer, which settles stale `PENDING` receipts. |
 | `pendingReceiptTimeoutSeconds` | integer | `120` | Seconds a `PENDING` receipt may remain unresolved before the repair timer marks it `COMMITTED` or `VOID`. |
@@ -466,11 +466,7 @@ GET /.well-known/lock-server-configuration
     "log_endpoint": "https://lock-server.example.com/jans-lock/api/v1/audit/log",
     "log_bulk_endpoint": "https://lock-server.example.com/jans-lock/api/v1/audit/log/bulk",
     "telemetry_endpoint": "https://lock-server.example.com/jans-lock/api/v1/audit/telemetry",
-    "telemetry_bulk_endpoint": "https://lock-server.example.com/jans-lock/api/v1/audit/telemetry/bulk",
-    "trace_endpoint": "https://lock-server.example.com/jans-lock/api/v1/audit/trace",
-    "trace_bulk_endpoint": "https://lock-server.example.com/jans-lock/api/v1/audit/trace/bulk",
-    "trace_record_endpoint": "https://lock-server.example.com/jans-lock/api/v1/audit/trace/records",
-    "trace_execution_endpoint": "https://lock-server.example.com/jans-lock/api/v1/audit/trace/executions"
+    "telemetry_bulk_endpoint": "https://lock-server.example.com/jans-lock/api/v1/audit/telemetry/bulk"
   },
   "config": {
     "policy_endpoint": "https://lock-server.example.com/jans-lock/api/v1/policy"
@@ -478,7 +474,31 @@ GET /.well-known/lock-server-configuration
 }
 ```
 
-The `trace_*` members appear only when TRACE is enabled.
+#### GovOps TRACE Configuration
+
+```http
+GET /.well-known/govops-trace-configuration
+```
+
+This public document publishes only GovOps TRACE collector and query endpoints.
+Lock-specific audit and policy endpoints remain in `lock-server-configuration`.
+Existing TRACE clients must use this new discovery URL; the TRACE API paths are unchanged.
+
+```json
+{
+  "version": "1.0",
+  "issuer": "lock-server.example.com",
+  "audit": {
+    "trace_endpoint": "https://lock-server.example.com/jans-lock/api/v1/audit/trace",
+    "trace_bulk_endpoint": "https://lock-server.example.com/jans-lock/api/v1/audit/trace/bulk",
+    "trace_record_endpoint": "https://lock-server.example.com/jans-lock/api/v1/audit/trace/records",
+    "trace_execution_endpoint": "https://lock-server.example.com/jans-lock/api/v1/audit/trace/executions"
+  }
+}
+```
+
+The `trace_*` members appear only when TRACE is enabled; otherwise `audit` is empty.
+The deployment's existing Lock discovery routing flag exposes both discovery URLs.
 
 ## OAuth Security
 

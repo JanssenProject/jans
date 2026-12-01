@@ -5460,7 +5460,8 @@
         "jansStrongAuthPolicy",
         "jansUnlinkedExternalUids",
         "jansBackchannelDeviceRegistrationTkn",
-        "jansBackchannelUsrCode"
+        "jansBackchannelUsrCode",
+        "jansVersion"
       ],
       "must": [
         "objectclass"
@@ -6908,6 +6909,33 @@
       ],
       "names": [
         "jansNode"
+      ],
+      "oid": "jansObjClass",
+      "sup": [
+        "top"
+      ],
+      "x_origin": "Jans created objectclass"
+    },
+    {
+      "kind": "STRUCTURAL",
+      "may": [
+        "jansId",
+        "jansType",
+        "lockKey",
+        "jansHost",
+        "jansNum",
+        "creationDate",
+        "jansLastUpd",
+        "exp",
+        "del",
+        "jansStatus",
+        "jansData"
+      ],
+      "must": [
+        "objectclass"
+      ],
+      "names": [
+        "jansClusterLock"
       ],
       "oid": "jansObjClass",
       "sup": [

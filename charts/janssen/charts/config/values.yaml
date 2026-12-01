@@ -8,8 +8,8 @@ usrEnvs:
   # -- Add custom secret envs to the service.
   # variable1: value1
   secret: {}
-# -- Admin password to log in to the UI.
-adminPassword: Test1234#
+# -- Admin password to log in to the UI. Required: installation fails when empty (unless a custom configurator schema secret is used).
+adminPassword: ""
 # -- City. Used for certificate creation.
 city: Austin
 # -- Salt. Used for encoding/decoding sensitive data. If omitted or set to empty string, the value will be self-generated. Otherwise, a 24 alphanumeric characters are allowed as its value.
@@ -84,7 +84,7 @@ configmap:
   # -- Base URL of Vault.
   cnVaultAddr: http://localhost:8200
   # -- Verify connection to Vault.
-  cnVaultVerify: false
+  cnVaultVerify: true
   # -- Path to file contains Vault AppRole role ID.
   cnVaultRoleIdFile: /etc/certs/vault_role_id
   # -- Path to file contains Vault AppRole secret ID.
@@ -170,15 +170,6 @@ lifecycle: {}
 dnsPolicy: ""
 # -- Add custom dns config
 dnsConfig: {}
-# -- CE to CN Migration section
-migration:
- # -- Boolean flag to enable migration from CE
- enabled: false
- # -- Directory holding all migration files
- migrationDir: /ce-migration
- # -- migration data-format depending on persistence backend.
- # Supported data formats are ldif, postgresql+json, and mysql+json.
- migrationDataFormat: ldif
 
 nameOverride: ""
 fullNameOverride: ""

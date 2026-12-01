@@ -14,6 +14,8 @@ tags:
 | auditPersistenceMode | Audit persistence mode | [Details](#auditpersistencemode) |
 | baseDN | Entry Base distinguished name (DN) that identifies the starting point of a search | [Details](#basedn) |
 | baseEndpoint | Lock base endpoint URL | [Details](#baseendpoint) |
+| batchIngestEnabled | Write a bulk request, and a single submission, with one atomic database transaction when the store supports it; otherwise, or when disabled, each element is ingested one by one with about three commits per record | [Details](#batchingestenabled) |
+| batchVerifyThreads | Threads that verify the elements of one batch in parallel when batchIngestEnabled is true; 0 verifies them one after another in the request thread; clamped to 64 | [Details](#batchverifythreads) |
 | cedarlingConfiguration | Cedarling configuration | [Details](#cedarlingconfiguration) |
 | chainRegistrationMode | How producer chains come to exist: PRE_REGISTERED (admin API only) or FIRST_OBSERVED (a genesis record of an unregistered chain registers it); an unknown value is treated as PRE_REGISTERED | [Details](#chainregistrationmode) |
 | cleanServiceBatchChunkSize | Each clean up iteration fetches chunk of expired data per base dn and removes it from storage | [Details](#cleanservicebatchchunksize) |
@@ -46,6 +48,7 @@ tags:
 | maxRequestBytes | Maximum accepted TRACE request body size in bytes | [Details](#maxrequestbytes) |
 | maxStringLength | Maximum accepted JSON string length (UTF-16 units) in a TRACE assertion | [Details](#maxstringlength) |
 | messageConsumerType | PubSub consumer service | [Details](#messageconsumertype) |
+| metricAggregationConfiguration | Metric aggregation settings. Builds HOURLY, DAILY, WEEKLY and MONTHLY rows in jansMetricAggregation from raw metric rows. Runs only when the metric reporter is enabled and metricAggregationConfiguration.enabled is true (default true). When the property is missing, all defaults apply | [Details](#metricaggregationconfiguration) |
 | metricReporterEnabled | Enable metric reporter | [Details](#metricreporterenabled) |
 | metricReporterInterval | The interval for metric reporter in seconds | [Details](#metricreporterinterval) |
 | metricReporterKeepDataDays | The days to keep metric reported data | [Details](#metricreporterkeepdatadays) |
@@ -53,8 +56,12 @@ tags:
 | pendingReceiptTimeoutSeconds | Seconds a PENDING receipt may stay unresolved before the repair timer settles it | [Details](#pendingreceipttimeoutseconds) |
 | policyMismatchGraceSeconds | Seconds after the last Lock node stops serving a policy store release during which records judged under it are not flagged policy_mismatch_flag; the check uses the larger of this and latenessThresholdSeconds, plus about 130 seconds for update and cache lag | [Details](#policymismatchgraceseconds) |
 | policyReleaseRetentionDays | Days a policy store release no node serves any more is kept for the policy release check before it is deleted; never less than the check's acceptance window | [Details](#policyreleaseretentiondays) |
+| postCommitCorrelationThreads | Threads that update the derived flags of neighboring records after a batch commit when batchIngestEnabled is true, so the response normally does not wait for them, though a task runs in the request thread when the pool queue is full; 0 updates them in the request thread before the response; clamped to 64 | [Details](#postcommitcorrelationthreads) |
 | protectionMode | Protection mode for the Lock server (OAuth or Cedarling) | [Details](#protectionmode) |
-| receiptAllocationRetryLimit | Maximum retries when allocating a receipt-chain sequence number | [Details](#receiptallocationretrylimit) |
+| rangeAllocationBackoffMs | Base in milliseconds of the jittered exponential backoff before a batch retries its receipt range after losing a position race; retry k waits a random time between 0 and min(base * 2^(k-1), rangeAllocationMaxBackoffMs) with the domain lock released; 0 disables the wait; a negative value means the default | [Details](#rangeallocationbackoffms) |
+| rangeAllocationMaxBackoffMs | Cap in milliseconds of one backoff wait before a receipt range retry; 0 or less means the default | [Details](#rangeallocationmaxbackoffms) |
+| rangeAllocationRetryLimit | Maximum attempts when reserving a contiguous receipt range for a batch (batchIngestEnabled is true) before the batch falls back to per-record ingest; 0 or less means the default | [Details](#rangeallocationretrylimit) |
+| receiptAllocationRetryLimit | Maximum attempts when claiming one receipt-chain sequence number for a single record on the one-by-one path; the batch path uses rangeAllocationRetryLimit | [Details](#receiptallocationretrylimit) |
 | receiptRepairIntervalSeconds | Interval in seconds between receipt repair timer runs | [Details](#receiptrepairintervalseconds) |
 | serverMode | gRPC server mode | [Details](#servermode) |
 | statEnabled | Active stat enabled | [Details](#statenabled) |
@@ -100,6 +107,24 @@ tags:
 - Required: No
 
 - Default value: None
+
+
+## batchIngestEnabled
+
+- Description: Write a bulk request, and a single submission, with one atomic database transaction when the store supports it; otherwise, or when disabled, each element is ingested one by one with about three commits per record
+
+- Required: No
+
+- Default value: false
+
+
+## batchVerifyThreads
+
+- Description: Threads that verify the elements of one batch in parallel when batchIngestEnabled is true; 0 verifies them one after another in the request thread; clamped to 64
+
+- Required: No
+
+- Default value: 0
 
 
 ## cedarlingConfiguration
@@ -390,6 +415,15 @@ tags:
 - Default value: None
 
 
+## metricAggregationConfiguration
+
+- Description: Metric aggregation settings. Builds HOURLY, DAILY, WEEKLY and MONTHLY rows in jansMetricAggregation from raw metric rows. Runs only when the metric reporter is enabled and metricAggregationConfiguration.enabled is true (default true). When the property is missing, all defaults apply
+
+- Required: No
+
+- Default value: None
+
+
 ## metricReporterEnabled
 
 - Description: Enable metric reporter
@@ -453,6 +487,15 @@ tags:
 - Default value: 30
 
 
+## postCommitCorrelationThreads
+
+- Description: Threads that update the derived flags of neighboring records after a batch commit when batchIngestEnabled is true, so the response normally does not wait for them, though a task runs in the request thread when the pool queue is full; 0 updates them in the request thread before the response; clamped to 64
+
+- Required: No
+
+- Default value: 0
+
+
 ## protectionMode
 
 - Description: Protection mode for the Lock server (OAuth or Cedarling)
@@ -462,9 +505,36 @@ tags:
 - Default value: None
 
 
+## rangeAllocationBackoffMs
+
+- Description: Base in milliseconds of the jittered exponential backoff before a batch retries its receipt range after losing a position race; retry k waits a random time between 0 and min(base * 2^(k-1), rangeAllocationMaxBackoffMs) with the domain lock released; 0 disables the wait; a negative value means the default
+
+- Required: No
+
+- Default value: 5
+
+
+## rangeAllocationMaxBackoffMs
+
+- Description: Cap in milliseconds of one backoff wait before a receipt range retry; 0 or less means the default
+
+- Required: No
+
+- Default value: 250
+
+
+## rangeAllocationRetryLimit
+
+- Description: Maximum attempts when reserving a contiguous receipt range for a batch (batchIngestEnabled is true) before the batch falls back to per-record ingest; 0 or less means the default
+
+- Required: No
+
+- Default value: 32
+
+
 ## receiptAllocationRetryLimit
 
-- Description: Maximum retries when allocating a receipt-chain sequence number
+- Description: Maximum attempts when claiming one receipt-chain sequence number for a single record on the one-by-one path; the batch path uses rangeAllocationRetryLimit
 
 - Required: No
 

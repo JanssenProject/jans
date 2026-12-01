@@ -24,8 +24,8 @@ logger = logging.getLogger("jans-auth")
 
 Entry = namedtuple("Entry", ["id", "attrs"])
 
-# mirrors LOCK_TEST_CLIENT_ID in docker-jans-persistence-loader/scripts/test_data_setup.py
-LOCK_TEST_CLIENT_ID = "2202.A7C3-5E19"
+# mirrors LOCK_TEST_CLIENT_IDS["lock_trace_test_client_id"] in docker-jans-persistence-loader/scripts/test_data_setup.py
+LOCK_TRACE_TEST_CLIENT_ID = "2202.A7C3-5E19"
 
 
 def _transform_lock_dynamic_config(conf, manager):
@@ -81,6 +81,20 @@ def _transform_lock_dynamic_config(conf, manager):
             "maxBulkRecords": 100,
             "maxBulkRequestBytes": 4194304,
         }),
+        ("metricAggregationConfiguration", {
+            "enabled": True,
+            "runIntervalSeconds": 300,
+            "maxBucketsPerRun": 48,
+            "recomputeHourly": 2,
+            "recomputeDaily": 1,
+            "recomputeWeekly": 1,
+            "recomputeMonthly": 1,
+            "keepHourlyDays": 90,
+            "keepDailyDays": 730,
+            "keepWeeklyDays": 1825,
+            "keepMonthlyDays": 3650,
+            "leaseSeconds": 600
+        }),
     ]:
         if missing_key not in conf:
             conf[missing_key] = value
@@ -111,9 +125,9 @@ def _transform_lock_dynamic_config(conf, manager):
     # lock config is created after persistence-loader imports test data, so bind the test client here
     if as_boolean(os.environ.get("CN_PERSISTENCE_LOAD_TEST_DATA", "false")):
         bindings = conf["traceConfiguration"].setdefault("clientDomainBindings", [])
-        if not any(binding.get("clientId") == LOCK_TEST_CLIENT_ID for binding in bindings):
+        if not any(binding.get("clientId") == LOCK_TRACE_TEST_CLIENT_ID for binding in bindings):
             bindings.append({
-                "clientId": LOCK_TEST_CLIENT_ID,
+                "clientId": LOCK_TRACE_TEST_CLIENT_ID,
                 "evidenceDomainId": "default",
                 "allowedProducerIds": ["*"],
             })
@@ -184,7 +198,6 @@ class Upgrade:
 
         if as_boolean(os.environ.get("CN_LOCK_ENABLED", "false")):
             self.update_lock_dynamic_config()
-            self.update_lock_client_scopes()
             self.update_lock_error_config()
             self.update_lock_static_config()
             self.update_lock_policy_config()
@@ -216,47 +229,6 @@ class Upgrade:
             entry.attrs["jansId"]: entry.attrs.get("dn") or entry.id
             for entry in entries
         }
-
-    def update_lock_client_scopes(self):
-        kwargs = {"table_name": "jansClnt"}
-        client_id = self.manager.config.get("lock_client_id")
-        id_ = doc_id_from_dn(f"inum={client_id},ou=clients,o=jans")
-
-        entry = self.backend.get_entry(id_, **kwargs)
-
-        if not entry:
-            return
-
-        if not self.backend.client.use_simple_json:
-            client_scopes = entry.attrs["jansScope"]["v"]
-        else:
-            client_scopes = entry.attrs.get("jansScope") or []
-
-        if not isinstance(client_scopes, list):
-            client_scopes = [client_scopes]
-
-        # all scopes mapping from persistence
-        all_scopes = self.get_all_scopes()
-
-        # all potential scopes for client
-        new_client_scopes = []
-
-        # extract config_api scopes within range of jansId defined in swagger
-        swagger = parse_lock_swagger_file()
-        lock_jans_ids = list(swagger["components"]["securitySchemes"]["oauth2"]["flows"]["clientCredentials"]["scopes"].keys())
-        lock_scopes = list({
-            dn for jid, dn in all_scopes.items()
-            if jid in lock_jans_ids
-        })
-        new_client_scopes += lock_scopes
-
-        # find missing scopes from the client
-        if diff := list(set(new_client_scopes).difference(client_scopes)):
-            if not self.backend.client.use_simple_json:
-                entry.attrs["jansScope"]["v"] = client_scopes + diff
-            else:
-                entry.attrs["jansScope"] = client_scopes + diff
-            self.backend.modify_entry(entry.id, entry.attrs, **kwargs)
 
     def update_lock_error_config(self):
         kwargs = {"table_name": "jansAppConf"}

@@ -11,8 +11,19 @@ use std::ptr;
 mod c_interface;
 mod types;
 
-use c_interface::*;
-use types::*;
+use c_interface::{
+    authorize_multi_issuer, authorize_multi_issuer_batch, authorize_unsigned,
+    authorize_unsigned_batch, cleanup_runtime, context_clear, context_get, context_get_entry,
+    context_list, context_push, context_remove, context_stats, create_instance,
+    create_instance_with_env, drop_instance, failed_trusted_issuer_ids, get_log_by_id, get_log_ids,
+    get_logs_by_request_id, get_logs_by_request_id_and_tag, get_logs_by_tag, initialize_runtime,
+    is_trusted_issuer_loaded_by_iss, is_trusted_issuer_loaded_by_name, loaded_trusted_issuer_ids,
+    loaded_trusted_issuers_count, policy_store_id, pop_logs, shutdown_instance, total_issuers,
+};
+use types::{
+    CedarlingErrorCode, CedarlingInstanceResult, CedarlingResult, CedarlingStringArray,
+    c_string_to_string, clear_last_error, get_last_error, set_last_error,
+};
 
 /// Prevent Rust panics from crossing the C ABI (undefined behavior for the C caller).
 macro_rules! ffi_guard_int {
@@ -21,6 +32,55 @@ macro_rules! ffi_guard_int {
             Ok(v) => v,
             Err(_) => {
                 set_last_error("internal panic caught at FFI boundary");
+                CedarlingErrorCode::Internal as c_int
+            },
+        }
+    };
+}
+
+/// Output structure value reported when a panic is caught, so callers never inspect or free
+/// uninitialized fields.
+trait PanicResult {
+    fn panic_result() -> Self;
+}
+
+impl PanicResult for CedarlingResult {
+    fn panic_result() -> Self {
+        CedarlingResult::error(
+            CedarlingErrorCode::Internal,
+            "internal panic caught at FFI boundary",
+        )
+    }
+}
+
+impl PanicResult for CedarlingInstanceResult {
+    fn panic_result() -> Self {
+        CedarlingInstanceResult::error(
+            CedarlingErrorCode::Internal,
+            "internal panic caught at FFI boundary",
+        )
+    }
+}
+
+impl PanicResult for CedarlingStringArray {
+    fn panic_result() -> Self {
+        CedarlingStringArray {
+            items: ptr::null_mut(),
+            count: 0,
+        }
+    }
+}
+
+/// Like `ffi_guard_int`, but also fills the `$result` output on panic.
+macro_rules! ffi_guard_out {
+    ($result:ident, $body:block) => {
+        match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| -> c_int { $body })) {
+            Ok(v) => v,
+            Err(_) => {
+                set_last_error("internal panic caught at FFI boundary");
+                if !$result.is_null() {
+                    unsafe { $result.write(PanicResult::panic_result()) };
+                }
                 CedarlingErrorCode::Internal as c_int
             },
         }
@@ -80,7 +140,7 @@ pub unsafe extern "C" fn cedarling_new(
     config_json: *const c_char,
     result: *mut CedarlingInstanceResult,
 ) -> c_int {
-    ffi_guard_int!({
+    ffi_guard_out!(result, {
         clear_last_error();
         if result.is_null() {
             set_last_error("null result pointer");
@@ -121,7 +181,7 @@ pub unsafe extern "C" fn cedarling_new_with_env(
     config_json: *const c_char,
     result: *mut CedarlingInstanceResult,
 ) -> c_int {
-    ffi_guard_int!({
+    ffi_guard_out!(result, {
         clear_last_error();
         if result.is_null() {
             set_last_error("null result pointer");
@@ -165,7 +225,7 @@ pub unsafe extern "C" fn cedarling_authorize_unsigned(
     request_json: *const c_char,
     result: *mut CedarlingResult,
 ) -> c_int {
-    ffi_guard_int!({
+    ffi_guard_out!(result, {
         clear_last_error();
         if result.is_null() {
             set_last_error("null result pointer");
@@ -207,7 +267,7 @@ pub unsafe extern "C" fn cedarling_authorize_multi_issuer(
     request_json: *const c_char,
     result: *mut CedarlingResult,
 ) -> c_int {
-    ffi_guard_int!({
+    ffi_guard_out!(result, {
         clear_last_error();
         if result.is_null() {
             set_last_error("null result pointer");
@@ -241,7 +301,7 @@ pub unsafe extern "C" fn cedarling_authorize_multi_issuer(
 ///
 /// The request body is a JSON object of the shape
 /// `{ "principal": {...} | null, "items": [ { "resource": {...}, "action": "...",
-/// "context": {...} }, ... ] }`. The response body carries `batch_id` (UUIDv7
+/// "context": {...} }, ... ] }`. The response body carries `batch_id` (`UUIDv7`
 /// string) alongside `results` — one `AuthorizeResult` per input item, in
 /// input order. Batch-level failures (validation, principal parse) return an
 /// error; per-item failures are returned as `Err` (`BatchItemError`) entries
@@ -257,7 +317,7 @@ pub unsafe extern "C" fn cedarling_authorize_unsigned_batch(
     request_json: *const c_char,
     result: *mut CedarlingResult,
 ) -> c_int {
-    ffi_guard_int!({
+    ffi_guard_out!(result, {
         clear_last_error();
         if result.is_null() {
             set_last_error("null result pointer");
@@ -305,7 +365,7 @@ pub unsafe extern "C" fn cedarling_authorize_multi_issuer_batch(
     request_json: *const c_char,
     result: *mut CedarlingResult,
 ) -> c_int {
-    ffi_guard_int!({
+    ffi_guard_out!(result, {
         clear_last_error();
         if result.is_null() {
             set_last_error("null result pointer");
@@ -351,7 +411,7 @@ pub unsafe extern "C" fn cedarling_context_push(
     ttl_secs: i64,
     result: *mut CedarlingResult,
 ) -> c_int {
-    ffi_guard_int!({
+    ffi_guard_out!(result, {
         clear_last_error();
         if result.is_null() {
             set_last_error("null result pointer");
@@ -412,7 +472,7 @@ pub unsafe extern "C" fn cedarling_context_get(
     key: *const c_char,
     result: *mut CedarlingResult,
 ) -> c_int {
-    ffi_guard_int!({
+    ffi_guard_out!(result, {
         clear_last_error();
         if result.is_null() {
             set_last_error("null result pointer");
@@ -452,7 +512,7 @@ pub unsafe extern "C" fn cedarling_context_get_entry(
     key: *const c_char,
     result: *mut CedarlingResult,
 ) -> c_int {
-    ffi_guard_int!({
+    ffi_guard_out!(result, {
         clear_last_error();
         if result.is_null() {
             set_last_error("null result pointer");
@@ -492,7 +552,7 @@ pub unsafe extern "C" fn cedarling_context_remove(
     key: *const c_char,
     result: *mut CedarlingResult,
 ) -> c_int {
-    ffi_guard_int!({
+    ffi_guard_out!(result, {
         clear_last_error();
         if result.is_null() {
             set_last_error("null result pointer");
@@ -530,7 +590,7 @@ pub unsafe extern "C" fn cedarling_context_clear(
     instance_id: u64,
     result: *mut CedarlingResult,
 ) -> c_int {
-    ffi_guard_int!({
+    ffi_guard_out!(result, {
         clear_last_error();
         if result.is_null() {
             set_last_error("null result pointer");
@@ -553,7 +613,7 @@ pub unsafe extern "C" fn cedarling_context_list(
     instance_id: u64,
     result: *mut CedarlingResult,
 ) -> c_int {
-    ffi_guard_int!({
+    ffi_guard_out!(result, {
         clear_last_error();
         if result.is_null() {
             set_last_error("null result pointer");
@@ -576,7 +636,7 @@ pub unsafe extern "C" fn cedarling_context_stats(
     instance_id: u64,
     result: *mut CedarlingResult,
 ) -> c_int {
-    ffi_guard_int!({
+    ffi_guard_out!(result, {
         clear_last_error();
         if result.is_null() {
             set_last_error("null result pointer");
@@ -600,7 +660,7 @@ pub unsafe extern "C" fn cedarling_pop_logs(
     instance_id: u64,
     result: *mut CedarlingStringArray,
 ) -> c_int {
-    ffi_guard_int!({
+    ffi_guard_out!(result, {
         if result.is_null() {
             clear_last_error();
             set_last_error("null result pointer");
@@ -635,7 +695,7 @@ pub unsafe extern "C" fn cedarling_get_log_by_id(
     log_id: *const c_char,
     result: *mut CedarlingResult,
 ) -> c_int {
-    ffi_guard_int!({
+    ffi_guard_out!(result, {
         clear_last_error();
         if result.is_null() {
             set_last_error("null result pointer");
@@ -676,7 +736,7 @@ pub unsafe extern "C" fn cedarling_get_log_ids(
     instance_id: u64,
     result: *mut CedarlingStringArray,
 ) -> c_int {
-    ffi_guard_int!({
+    ffi_guard_out!(result, {
         if result.is_null() {
             clear_last_error();
             set_last_error("null result pointer");
@@ -711,7 +771,7 @@ pub unsafe extern "C" fn cedarling_get_logs_by_tag(
     tag: *const c_char,
     result: *mut CedarlingStringArray,
 ) -> c_int {
-    ffi_guard_int!({
+    ffi_guard_out!(result, {
         clear_last_error();
         if result.is_null() {
             set_last_error("null result pointer");
@@ -728,16 +788,15 @@ pub unsafe extern "C" fn cedarling_get_logs_by_tag(
             return CedarlingErrorCode::InvalidArgument as c_int;
         }
 
-        let tag_str = match c_string_to_string(tag) {
-            Ok(s) => s,
-            Err(_) => unsafe {
+        let Ok(tag_str) = c_string_to_string(tag) else {
+            unsafe {
                 set_last_error("Invalid tag string");
                 *result = CedarlingStringArray {
                     items: ptr::null_mut(),
                     count: 0,
                 };
                 return CedarlingErrorCode::InvalidArgument as c_int;
-            },
+            }
         };
 
         match get_logs_by_tag(instance_id, &tag_str) {
@@ -767,7 +826,7 @@ pub unsafe extern "C" fn cedarling_get_logs_by_request_id(
     request_id: *const c_char,
     result: *mut CedarlingStringArray,
 ) -> c_int {
-    ffi_guard_int!({
+    ffi_guard_out!(result, {
         clear_last_error();
         if result.is_null() {
             set_last_error("null result pointer");
@@ -784,16 +843,15 @@ pub unsafe extern "C" fn cedarling_get_logs_by_request_id(
             return CedarlingErrorCode::InvalidArgument as c_int;
         }
 
-        let request_id_str = match c_string_to_string(request_id) {
-            Ok(s) => s,
-            Err(_) => unsafe {
+        let Ok(request_id_str) = c_string_to_string(request_id) else {
+            unsafe {
                 set_last_error("Invalid request_id string");
                 *result = CedarlingStringArray {
                     items: ptr::null_mut(),
                     count: 0,
                 };
                 return CedarlingErrorCode::InvalidArgument as c_int;
-            },
+            }
         };
 
         match get_logs_by_request_id(instance_id, &request_id_str) {
@@ -824,7 +882,7 @@ pub unsafe extern "C" fn cedarling_get_logs_by_request_id_and_tag(
     tag: *const c_char,
     result: *mut CedarlingStringArray,
 ) -> c_int {
-    ffi_guard_int!({
+    ffi_guard_out!(result, {
         clear_last_error();
         if result.is_null() {
             set_last_error("null result pointer");
@@ -851,28 +909,26 @@ pub unsafe extern "C" fn cedarling_get_logs_by_request_id_and_tag(
             return CedarlingErrorCode::InvalidArgument as c_int;
         }
 
-        let request_id_str = match c_string_to_string(request_id) {
-            Ok(s) => s,
-            Err(_) => unsafe {
+        let Ok(request_id_str) = c_string_to_string(request_id) else {
+            unsafe {
                 set_last_error("Invalid request_id string");
                 *result = CedarlingStringArray {
                     items: ptr::null_mut(),
                     count: 0,
                 };
                 return CedarlingErrorCode::InvalidArgument as c_int;
-            },
+            }
         };
 
-        let tag_str = match c_string_to_string(tag) {
-            Ok(s) => s,
-            Err(_) => unsafe {
+        let Ok(tag_str) = c_string_to_string(tag) else {
+            unsafe {
                 set_last_error("Invalid tag string");
                 *result = CedarlingStringArray {
                     items: ptr::null_mut(),
                     count: 0,
                 };
                 return CedarlingErrorCode::InvalidArgument as c_int;
-            },
+            }
         };
 
         match get_logs_by_request_id_and_tag(instance_id, &request_id_str, &tag_str) {
@@ -914,13 +970,10 @@ pub unsafe extern "C" fn cedarling_is_trusted_issuer_loaded_by_name(
             unsafe { *out_result = false };
             return CedarlingErrorCode::InvalidArgument as c_int;
         }
-        let issuer_id_str = match c_string_to_string(issuer_id) {
-            Ok(s) => s,
-            Err(_) => {
-                set_last_error("invalid issuer_id C string");
-                unsafe { *out_result = false };
-                return CedarlingErrorCode::InvalidArgument as c_int;
-            },
+        let Ok(issuer_id_str) = c_string_to_string(issuer_id) else {
+            set_last_error("invalid issuer_id C string");
+            unsafe { *out_result = false };
+            return CedarlingErrorCode::InvalidArgument as c_int;
         };
         match is_trusted_issuer_loaded_by_name(instance_id, &issuer_id_str) {
             Ok(loaded) => unsafe {
@@ -958,13 +1011,10 @@ pub unsafe extern "C" fn cedarling_is_trusted_issuer_loaded_by_iss(
             unsafe { *out_result = false };
             return CedarlingErrorCode::InvalidArgument as c_int;
         }
-        let iss_claim_str = match c_string_to_string(iss_claim) {
-            Ok(s) => s,
-            Err(_) => {
-                set_last_error("invalid iss_claim C string");
-                unsafe { *out_result = false };
-                return CedarlingErrorCode::InvalidArgument as c_int;
-            },
+        let Ok(iss_claim_str) = c_string_to_string(iss_claim) else {
+            set_last_error("invalid iss_claim C string");
+            unsafe { *out_result = false };
+            return CedarlingErrorCode::InvalidArgument as c_int;
         };
         match is_trusted_issuer_loaded_by_iss(instance_id, &iss_claim_str) {
             Ok(loaded) => unsafe {
@@ -1029,15 +1079,16 @@ pub unsafe extern "C" fn cedarling_get_policy_store_id(
         unsafe { *out_id = ptr::null_mut() };
         match policy_store_id(instance_id) {
             Ok(None) => CedarlingErrorCode::Success as c_int,
-            Ok(Some(id)) => match std::ffi::CString::new(id) {
-                Ok(c_id) => unsafe {
-                    *out_id = c_id.into_raw();
-                    CedarlingErrorCode::Success as c_int
-                },
-                Err(_) => {
+            Ok(Some(id)) => {
+                if let Ok(c_id) = std::ffi::CString::new(id) {
+                    unsafe {
+                        *out_id = c_id.into_raw();
+                        CedarlingErrorCode::Success as c_int
+                    }
+                } else {
                     set_last_error("policy store ID contains an interior NUL byte");
                     CedarlingErrorCode::Internal as c_int
-                },
+                }
             },
             Err(code) => code as c_int,
         }
@@ -1084,7 +1135,7 @@ pub unsafe extern "C" fn cedarling_loaded_trusted_issuer_ids(
     instance_id: u64,
     result: *mut CedarlingStringArray,
 ) -> c_int {
-    ffi_guard_int!({
+    ffi_guard_out!(result, {
         if result.is_null() {
             clear_last_error();
             set_last_error("null result pointer");
@@ -1118,7 +1169,7 @@ pub unsafe extern "C" fn cedarling_failed_trusted_issuer_ids(
     instance_id: u64,
     result: *mut CedarlingStringArray,
 ) -> c_int {
-    ffi_guard_int!({
+    ffi_guard_out!(result, {
         if result.is_null() {
             clear_last_error();
             set_last_error("null result pointer");
@@ -1165,7 +1216,7 @@ pub unsafe extern "C" fn cedarling_free_string(str_ptr: *mut c_char) {
                 let _ = std::ffi::CString::from_raw(str_ptr);
             }
         }
-    })
+    });
 }
 /// Free a [`CedarlingStringArray`] produced on the success path of log or issuer-ID functions.
 ///
@@ -1197,7 +1248,7 @@ pub unsafe extern "C" fn cedarling_free_string_array(array: *mut CedarlingString
             array_ref.items = ptr::null_mut();
             array_ref.count = 0;
         }
-    })
+    });
 }
 
 /// Release `data` and `error_message` inside a [`CedarlingResult`] filled by this library.
@@ -1226,7 +1277,7 @@ pub unsafe extern "C" fn cedarling_free_result(result: *mut CedarlingResult) {
                 result_ref.error_message = ptr::null_mut();
             }
         }
-    })
+    });
 }
 
 /// Release `error_message` inside a [`CedarlingInstanceResult`] filled by this library.
@@ -1251,7 +1302,7 @@ pub unsafe extern "C" fn cedarling_free_instance_result(result: *mut CedarlingIn
             }
             result_ref.instance_id = 0;
         }
-    })
+    });
 }
 
 /// Returns a thread-local auxiliary error string for failures that are **not** already described in
@@ -1268,7 +1319,7 @@ pub extern "C" fn cedarling_get_last_error() -> *mut c_char {
 /// Clears the thread-local string read by [`cedarling_get_last_error`].
 #[unsafe(no_mangle)]
 pub extern "C" fn cedarling_clear_last_error() {
-    ffi_guard_void!({ clear_last_error() })
+    ffi_guard_void!({ clear_last_error() });
 }
 
 /// Returns the Cedarling library version as a NUL-terminated static string.
@@ -1278,7 +1329,11 @@ pub extern "C" fn cedarling_clear_last_error() {
 /// `cedarling_free_string` or any other deallocation function.
 #[unsafe(no_mangle)]
 pub extern "C" fn cedarling_version() -> *const c_char {
-    ffi_guard_ptr_const!({ concat!(env!("CARGO_PKG_VERSION"), "\0").as_ptr() as *const c_char })
+    ffi_guard_ptr_const!({
+        concat!(env!("CARGO_PKG_VERSION"), "\0")
+            .as_ptr()
+            .cast::<c_char>()
+    })
 }
 
 /// Shut down and remove **all** Cedarling instances held by the library, then clear this thread's
@@ -1295,5 +1350,80 @@ pub extern "C" fn cedarling_cleanup() {
         let _ = cleanup_runtime();
         // Keep historical behavior: reset caller-visible last error state.
         clear_last_error();
-    })
+    });
+}
+
+#[cfg(test)]
+mod tests {
+    use std::ffi::CStr;
+    use std::mem::MaybeUninit;
+
+    use super::*;
+
+    const PANIC_MESSAGE: &str = "internal panic caught at FFI boundary";
+
+    fn panicking_call(result: *mut CedarlingResult) -> c_int {
+        ffi_guard_out!(result, { panic!("injected panic") })
+    }
+
+    #[test]
+    fn panic_fills_result_output_that_caller_can_free() {
+        cedarling_clear_last_error();
+        // Zeroed rather than uninit so a guard that skips the write fails the
+        // assertions instead of reading uninitialized memory: all zeroes is a
+        // valid `CedarlingResult` (`Success`, null pointers).
+        let mut result = MaybeUninit::<CedarlingResult>::zeroed();
+
+        let code = panicking_call(result.as_mut_ptr());
+
+        assert_eq!(
+            code,
+            CedarlingErrorCode::Internal as c_int,
+            "a caught panic must be reported as an internal error"
+        );
+        // SAFETY: zeroed is a valid `CedarlingResult`, and the guard overwrites it on panic.
+        let mut result = unsafe { result.assume_init() };
+        assert_eq!(
+            result.error_code,
+            CedarlingErrorCode::Internal,
+            "the output must carry the internal error code"
+        );
+        assert!(result.data.is_null(), "the output must carry no data");
+        assert!(
+            !result.error_message.is_null(),
+            "the output must carry an error message"
+        );
+        // SAFETY: checked non-null above; the library allocated it as a C string.
+        let message = unsafe { CStr::from_ptr(result.error_message) };
+        assert_eq!(
+            message.to_str(),
+            Ok(PANIC_MESSAGE),
+            "the output must describe the caught panic"
+        );
+
+        let last_error = cedarling_get_last_error();
+        assert!(
+            !last_error.is_null(),
+            "a caught panic must set the last error"
+        );
+        // SAFETY: checked non-null above; the library allocated it as a C string.
+        let last_error_text = unsafe { CStr::from_ptr(last_error) }
+            .to_str()
+            .map(str::to_owned);
+        assert_eq!(
+            last_error_text.as_deref(),
+            Ok(PANIC_MESSAGE),
+            "the last error must describe the caught panic"
+        );
+
+        // SAFETY: both were allocated by this library and are freed once.
+        unsafe {
+            cedarling_free_string(last_error);
+            cedarling_free_result(&raw mut result);
+        }
+        assert!(
+            result.error_message.is_null(),
+            "freeing the output must release its error message"
+        );
+    }
 }

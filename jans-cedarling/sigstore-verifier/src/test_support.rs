@@ -20,9 +20,9 @@ use p256::ecdsa::{Signature, SigningKey, VerifyingKey, signature::Signer};
 use p256::pkcs8::DecodePrivateKey;
 use p384::ecdsa::SigningKey as P384SigningKey;
 use rcgen::{
-    BasicConstraints, CertificateParams, CustomExtension, DnType, ExtendedKeyUsagePurpose, IsCa,
-    Issuer, KeyPair, KeyUsagePurpose, PKCS_ECDSA_P256_SHA256, PKCS_ECDSA_P384_SHA384, SanType,
-    SerialNumber, date_time_ymd,
+    BasicConstraints, CertificateParams, CustomExtension, DnType, ExtendedKeyUsagePurpose,
+    GeneralSubtree, IsCa, Issuer, KeyPair, KeyUsagePurpose, NameConstraints,
+    PKCS_ECDSA_P256_SHA256, PKCS_ECDSA_P384_SHA384, SanType, SerialNumber, date_time_ymd,
 };
 use sha2::{Digest, Sha256};
 
@@ -149,6 +149,21 @@ pub fn make_intermediate(common_name: &str, path_len: Option<u8>, issuer: &Ca) -
         .der()
         .to_vec();
     Ca { params, key, der }
+}
+
+/// Reissue `ca` with a `NameConstraints` extension, keeping its key and subject, so
+/// certificates it signs still chain to it. `issuer` is `None` for a root.
+pub fn with_name_constraints(mut ca: Ca, issuer: Option<&Ca>) -> Ca {
+    ca.params.name_constraints = Some(NameConstraints {
+        permitted_subtrees: vec![GeneralSubtree::DnsName("example.com".to_string())],
+        excluded_subtrees: vec![],
+    });
+    let cert = match issuer {
+        Some(issuer) => ca.params.signed_by(&ca.key, &issuer.issuer()),
+        None => ca.params.self_signed(&ca.key),
+    };
+    ca.der = cert.expect("reissue name-constrained CA").der().to_vec();
+    ca
 }
 
 /// Build a self-signed P-384 root CA valid 2020-01-01 .. 2030-01-01 — matches
@@ -438,7 +453,7 @@ pub fn ec_pub_pem(vk: &VerifyingKey) -> String {
         0x30, 0x59, 0x30, 0x13, 0x06, 0x07, 0x2a, 0x86, 0x48, 0xce, 0x3d, 0x02, 0x01, 0x06, 0x08,
         0x2a, 0x86, 0x48, 0xce, 0x3d, 0x03, 0x01, 0x07, 0x03, 0x42, 0x00,
     ];
-    let point = vk.to_encoded_point(false);
+    let point = vk.to_sec1_point(false);
     let mut der = P256_SPKI_PREFIX.to_vec();
     der.extend_from_slice(point.as_bytes());
 
@@ -515,7 +530,7 @@ pub fn b64(bytes: &[u8]) -> String {
 
 /// SHA-256 key ID of a Rekor signing key's uncompressed SPKI point.
 pub fn rekor_key_id(rekor_sk: &SigningKey) -> [u8; 32] {
-    crate::crypto::p256_key_id(rekor_sk.verifying_key().to_encoded_point(false).as_bytes())
+    crate::crypto::p256_key_id(rekor_sk.verifying_key().to_sec1_point(false).as_bytes())
         .expect("P-256 uncompressed point is 65 bytes")
 }
 

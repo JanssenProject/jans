@@ -7,7 +7,7 @@ tags:
  - Cedarling
 ---
 
-# An Overview of The Cedarling
+# Cedarling
 
 The Cedarling, powered by the Rust Cedar engine, provides a fast, embeddable, and
 self-contained solution for policy-based authorization, designed for both client-side and
@@ -22,7 +22,7 @@ It's also possible to push data into the Cedarling for additional context.
 
 The Cedarling can be:
 
-* Embedded in browsers using the WASM npm package
+* Embedded in browsers with the [JavaScript (WASM) npm package](./tutorials/javascript.md)
 * Embedded in mobile apps using the iOS or Android SDKs
 * Integrated into backend services using the Java, Go, Rust, Python, or C SDKs
 * Deployed as a sidecar
@@ -34,7 +34,7 @@ In addition to being a library, the Cedarling is an embeddable Policy Decision P
 which includes an in-memory cache to enable efficient logging. It connects to a Policy
 Repository to obtain its policies. Enterprises may also want to connect the Cedarling to a
 Janssen Lock Server, the evidence collector, to centralize decision logs (records of allowed or
-denied access to a capability) and, when [TRACE](./reference/cedarling-properties.md#trace-properties)
+denied access to a capability) and, when [TRACE](./reference/cedarling-trace.md)
 is enabled, signed evidence of each decision whose request carries a TRACE context. Lock Server
 can enable enterprises to perform threat detection and stream the logs to a SIEM or ITDR.
 
@@ -113,7 +113,7 @@ The following diagram is a high-level picture of the Cedarling components:
 * **Cedar Engine** is a recent release of the Rust Cedar Engine, thanks to Amazon. It
   returns the decision and diagnostics.
 * **Observability** records decision and system logs and metrics. With
-  [TRACE](./reference/cedarling-properties.md#trace-properties) enabled, it also signs a
+  [TRACE](./reference/cedarling-trace.md) enabled, it also signs a
   record, as evidence, of each decision whose request carries a
   [TRACE context](./reference/cedarling-authz.md#authorize-options-and-trace-context). In enterprise deployments, the optional
   **Lock Server** is the evidence collector: it receives logs, telemetry, and evidence

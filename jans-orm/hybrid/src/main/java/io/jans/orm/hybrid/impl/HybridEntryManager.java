@@ -7,8 +7,11 @@
 package io.jans.orm.hybrid.impl;
 
 import java.io.Serializable;
+import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Date;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Map.Entry;
@@ -18,10 +21,13 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import io.jans.orm.PersistenceEntryManager;
+import io.jans.orm.TransactionCallback;
 import io.jans.orm.event.DeleteNotifier;
+import io.jans.orm.exception.InvalidArgumentException;
 import io.jans.orm.exception.KeyConversionException;
 import io.jans.orm.exception.MappingException;
 import io.jans.orm.exception.operation.ConfigurationException;
+import io.jans.orm.extension.PersistenceExtension;
 import io.jans.orm.impl.BaseEntryManager;
 import io.jans.orm.impl.GenericKeyConverter;
 import io.jans.orm.impl.model.ParsedKey;
@@ -83,6 +89,19 @@ public class HybridEntryManager extends BaseEntryManager<HybridPersistenceOperat
             for (String baseName : baseNames) {
             	baseNameToEntryManagerMapping.put(baseName, persistenceTypeEntry.getValue());
             }
+        }
+    }
+
+    @Override
+    public void setPersistenceExtension(PersistenceExtension persistenceExtension) {
+        super.setPersistenceExtension(persistenceExtension);
+
+        if (this.persistenceEntryManagers == null) {
+            return;
+        }
+
+        for (PersistenceEntryManager persistenceEntryManager : persistenceEntryManagers.values()) {
+            persistenceEntryManager.setPersistenceExtension(persistenceExtension);
         }
     }
 
@@ -395,13 +414,131 @@ public class HybridEntryManager extends BaseEntryManager<HybridPersistenceOperat
     	return persistenceEntryManager.updateWithVersion(entry);
     }
 
-	@Override
+    @Override
     public void persist(Object entry) {
         Class<?> entryClass = entry.getClass();
         Object dnValue = getDNValue(entry, entryClass);
 
     	PersistenceEntryManager persistenceEntryManager = getEntryManagerForDn(dnValue);
     	persistenceEntryManager.persist(entry);
+	}
+
+	/**
+	 * True only when every configured backend has an atomic batch. Use
+	 * {@link #isAtomicBatchSupported(String)} for the backend of a given DN.
+	 */
+	@Override
+	public boolean isAtomicBatchSupported() {
+		if (persistenceEntryManagers == null || persistenceEntryManagers.isEmpty()) {
+			return false;
+		}
+
+		for (PersistenceEntryManager persistenceEntryManager : persistenceEntryManagers.values()) {
+			if (!persistenceEntryManager.isAtomicBatchSupported()) {
+				return false;
+			}
+		}
+
+		return true;
+	}
+
+	@Override
+	public boolean isAtomicBatchSupported(String primaryKey) {
+		PersistenceEntryManager persistenceEntryManager = getEntryManagerForDn(primaryKey);
+		return persistenceEntryManager.isAtomicBatchSupported(primaryKey);
+	}
+
+	@Override
+	public boolean isTransactionSupported(String primaryKey) {
+		PersistenceEntryManager persistenceEntryManager = getEntryManagerForDn(primaryKey);
+		return persistenceEntryManager.isTransactionSupported(primaryKey);
+	}
+
+	@Override
+	public boolean isTransactionSupported(String primaryKey, String otherPrimaryKey) {
+		PersistenceEntryManager backend = getEntryManagerForDn(primaryKey);
+		return backend == getEntryManagerForDn(otherPrimaryKey) && backend.isTransactionSupported(primaryKey, otherPrimaryKey);
+	}
+
+	/**
+	 * Delegates the transaction to the backend of {@code primaryKey}. Only writes that map to the same
+	 * backend join it: one transaction cannot span several databases.
+	 */
+	@Override
+	public <T> T executeInTransaction(String primaryKey, TransactionCallback<T> callback) {
+		PersistenceEntryManager persistenceEntryManager = getEntryManagerForDn(primaryKey);
+		return persistenceEntryManager.executeInTransaction(primaryKey, callback);
+	}
+
+	@Override
+	public <T> T findForUpdate(Class<T> entryClass, Object primaryKey) {
+		PersistenceEntryManager persistenceEntryManager = getEntryManagerForDn(primaryKey);
+		return persistenceEntryManager.findForUpdate(entryClass, primaryKey);
+	}
+
+	/**
+	 * Delegates the batch to the backend of the entries' DNs. All entries must map to the same backend:
+	 * one transaction cannot span several databases.
+	 *
+	 * @throws InvalidArgumentException entries map to different backends; nothing is stored
+	 */
+	@Override
+	public void persistBatch(List<?> entries) {
+		if (entries == null) {
+			throw new MappingException("Entries to persist are null");
+		}
+		if (entries.isEmpty()) {
+			return;
+		}
+
+		PersistenceEntryManager batchEntryManager = null;
+		String batchDn = null;
+		for (Object entry : entries) {
+			if (entry == null) {
+				throw new MappingException("Entry to persist is null");
+			}
+
+			Object dnValue = getDNValue(entry, entry.getClass());
+			PersistenceEntryManager persistenceEntryManager = getEntryManagerForDn(dnValue);
+			if (batchEntryManager == null) {
+				batchEntryManager = persistenceEntryManager;
+				batchDn = dnValue.toString();
+			} else if (batchEntryManager != persistenceEntryManager) {
+				throw new InvalidArgumentException(String.format(
+						"Hybrid atomic batch across persistence backends is impossible: entry '%s' maps to '%s', entry '%s' maps to '%s'",
+						batchDn, batchEntryManager.getPersistenceType(), dnValue, persistenceEntryManager.getPersistenceType()));
+			}
+		}
+
+		batchEntryManager.persistBatch(entries);
+	}
+
+	@Override
+	public <T> Map<String, T> findByDns(Class<T> entryClass, Collection<String> dns) {
+		if (dns == null) {
+			throw new MappingException("DNs to find entries are null");
+		}
+
+		Map<PersistenceEntryManager, List<String>> dnsByEntryManager = new LinkedHashMap<>();
+		for (String dn : dns) {
+			PersistenceEntryManager persistenceEntryManager = getEntryManagerForDn(dn);
+			dnsByEntryManager.computeIfAbsent(persistenceEntryManager, key -> new ArrayList<>()).add(dn);
+		}
+
+		Map<String, T> found = new HashMap<>();
+		for (Entry<PersistenceEntryManager, List<String>> dnsEntry : dnsByEntryManager.entrySet()) {
+			found.putAll(dnsEntry.getKey().findByDns(entryClass, dnsEntry.getValue()));
+		}
+
+		Map<String, T> result = new LinkedHashMap<>();
+		for (String dn : dns) {
+			T entry = found.get(dn);
+			if (entry != null) {
+				result.put(dn, entry);
+			}
+		}
+
+		return result;
 	}
 
 	@Override

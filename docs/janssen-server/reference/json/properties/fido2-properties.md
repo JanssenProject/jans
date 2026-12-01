@@ -34,6 +34,15 @@ tags:
 | fido2MetricsEnabled | Boolean value specifying whether FIDO2 passkey metrics collection is enabled | [Details](#fido2metricsenabled) |
 | fido2MetricsRetentionDays | Number of days to keep FIDO2 passkey metrics data | [Details](#fido2metricsretentiondays) |
 | fido2PerformanceMetrics | Boolean value specifying whether to collect detailed performance metrics for FIDO2 operations | [Details](#fido2performancemetrics) |
+| fido2TraceChainGenesis | Chain genesis mode: pre_registered (Lock knows the genesis in advance) or first_observed | [Details](#fido2tracechaingenesis) |
+| fido2TraceEnabled | Master switch for FIDO_CEREMONY TRACE record emission to the Lock Server | [Details](#fido2traceenabled) |
+| fido2TraceEndpoint | Lock Server TRACE ingestion endpoint (/api/v1/audit/trace). May default to the discovered Lock audit endpoint | [Details](#fido2traceendpoint) |
+| fido2TraceIncludeAttestationDetail | Whether TRACE records include optional signed attestation and MDS trust detail | [Details](#fido2traceincludeattestationdetail) |
+| fido2TraceIncludeCredentialIdHash | Whether TRACE records include credential_id_hash, a hash of the WebAuthn credential ID | [Details](#fido2traceincludecredentialidhash) |
+| fido2TraceKeyAlias | Alias of the Ed25519 signing key inside fido2TraceKeyStorePath | [Details](#fido2tracekeyalias) |
+| fido2TraceKeyStorePassword | Password of fido2TraceKeyStorePath; stored as submitted, the configuration API does not encrypt it | [Details](#fido2tracekeystorepassword) |
+| fido2TraceKeyStorePath | Path to a BCFKS keystore file that holds the Ed25519 TRACE producer signing key. The key itself never appears in configuration | [Details](#fido2tracekeystorepath) |
+| fido2TraceProducerId | Stable producer ID for this FIDO Server (fleet or per-node). When empty it is derived from the server ID and version | [Details](#fido2traceproducerid) |
 | hints | Hints to the RP - security-key, client-device, hybrid | [Details](#hints) |
 | issuer | URL using the https scheme for Issuer identifier | [Details](#issuer) |
 | lockAuditClientId | OAuth2 client ID used to obtain a token (scope https://jans.io/oauth/lock/log.write) for posting Lock Server audit events | [Details](#lockauditclientid) |
@@ -284,6 +293,87 @@ tags:
 - Required: No
 
 - Default value: true
+
+
+## fido2TraceChainGenesis
+
+- Description: Chain genesis mode: pre_registered (Lock knows the genesis in advance) or first_observed
+
+- Required: No
+
+- Default value: first_observed
+
+
+## fido2TraceEnabled
+
+- Description: Master switch for FIDO_CEREMONY TRACE record emission to the Lock Server
+
+- Required: No
+
+- Default value: false
+
+
+## fido2TraceEndpoint
+
+- Description: Lock Server TRACE ingestion endpoint (/api/v1/audit/trace). May default to the discovered Lock audit endpoint
+
+- Required: No
+
+- Default value: None
+
+
+## fido2TraceIncludeAttestationDetail
+
+- Description: Whether TRACE records include optional signed attestation and MDS trust detail
+
+- Required: No
+
+- Default value: false
+
+
+## fido2TraceIncludeCredentialIdHash
+
+- Description: Whether TRACE records include credential_id_hash, a hash of the WebAuthn credential ID
+
+- Required: No
+
+- Default value: true
+
+
+## fido2TraceKeyAlias
+
+- Description: Alias of the Ed25519 signing key inside fido2TraceKeyStorePath
+
+- Required: No
+
+- Default value: None
+
+
+## fido2TraceKeyStorePassword
+
+- Description: Password of fido2TraceKeyStorePath; stored as submitted, the configuration API does not encrypt it
+
+- Required: No
+
+- Default value: None
+
+
+## fido2TraceKeyStorePath
+
+- Description: Path to a BCFKS keystore file that holds the Ed25519 TRACE producer signing key. The key itself never appears in configuration
+
+- Required: No
+
+- Default value: None
+
+
+## fido2TraceProducerId
+
+- Description: Stable producer ID for this FIDO Server (fleet or per-node). When empty it is derived from the server ID and version
+
+- Required: No
+
+- Default value: None
 
 
 ## hints
