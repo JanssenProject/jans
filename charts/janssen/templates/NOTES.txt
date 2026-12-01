@@ -39,7 +39,7 @@ ATTRIBUTE CHANGES:
 {{- $configApiIngress := index .Values.global "config-api" "ingress" }}
 {{- $fido2Ingress := .Values.global.fido2.ingress }}
 {{- $scimIngress := .Values.global.scim.ingress }}
-{{- $legacy := dict "authServerEnabled" $authIngress.authServerEnabled "openidConfigEnabled" $authIngress.openidConfigEnabled "deviceCodeEnabled" $authIngress.deviceCodeEnabled "firebaseMessagingEnabled" $authIngress.firebaseMessagingEnabled "uma2ConfigEnabled" $authIngress.uma2ConfigEnabled "webfingerEnabled" $authIngress.webfingerEnabled "authzenConfigEnabled" $authIngress.authzenConfigEnabled "lockConfigEnabled" $authIngress.lockConfigEnabled "lockAuditEnabled" $authIngress.lockAuditEnabled "lockTraceEnabled" $authIngress.lockTraceEnabled "lockTraceAdminEnabled" $authIngress.lockTraceAdminEnabled "casaEnabled" $casaIngress.casaEnabled "configApiEnabled" $configApiIngress.configApiEnabled "fido2Enabled" $fido2Ingress.fido2Enabled "fido2ConfigEnabled" $fido2Ingress.fido2ConfigEnabled "fido2WebauthnEnabled" $fido2Ingress.fido2WebauthnEnabled "scimEnabled" $scimIngress.scimEnabled "scimConfigEnabled" $scimIngress.scimConfigEnabled }}
+{{- $legacy := dict "authServerEnabled" $authIngress.authServerEnabled "openidConfigEnabled" $authIngress.openidConfigEnabled "deviceCodeEnabled" $authIngress.deviceCodeEnabled "firebaseMessagingEnabled" $authIngress.firebaseMessagingEnabled "uma2ConfigEnabled" $authIngress.uma2ConfigEnabled "webfingerEnabled" $authIngress.webfingerEnabled "authzenConfigEnabled" $authIngress.authzenConfigEnabled "lockConfigEnabled" $authIngress.lockConfigEnabled "casaEnabled" $casaIngress.casaEnabled "configApiEnabled" $configApiIngress.configApiEnabled "fido2Enabled" $fido2Ingress.fido2Enabled "fido2ConfigEnabled" $fido2Ingress.fido2ConfigEnabled "fido2WebauthnEnabled" $fido2Ingress.fido2WebauthnEnabled "scimEnabled" $scimIngress.scimEnabled "scimConfigEnabled" $scimIngress.scimConfigEnabled }}
 {{- $stale := list }}
 {{- range $flag, $legacyValue := $legacy }}
 {{- if and $legacyValue (not (index $routes $flag)) }}
@@ -73,4 +73,34 @@ deprecated.
 
 *********************************************************************************
 {{- end }}
+{{- end }}
+
+{{- $authIngressRemoved := index .Values.global "auth-server" "ingress" }}
+{{- $removedGrpcFlags := dict "lockAuditEnabled" $authIngressRemoved.lockAuditEnabled "lockTraceEnabled" $authIngressRemoved.lockTraceEnabled "lockTraceAdminEnabled" $authIngressRemoved.lockTraceAdminEnabled }}
+{{- $removedGrpcSet := list }}
+{{- range $flag, $val := $removedGrpcFlags }}
+{{- if $val }}
+{{- $removedGrpcSet = append $removedGrpcSet $flag }}
+{{- end }}
+{{- end }}
+{{- if $removedGrpcSet }}
+*********************************************************************************
+***     NOTICE: LOCK GRPC INGRESS FLAGS REMOVED / NO LONGER RENDER ROUTES     ***
+*********************************************************************************
+
+The following `global.auth-server.ingress.*` flags have been removed and no
+longer render any Ingress or Gateway API route:
+{{ range $removedGrpcSet }}
+  - {{ . }}
+{{- end }}
+
+Lock gRPC routes are supported on Gateway API only. To enable them, set the
+corresponding flags under `gateway-api.routes`, and make sure
+`global.gateway-api.enabled` and `global.auth-server.lockEnabled` are true:
+
+  gateway-api:
+    routes:{{ range $removedGrpcSet }}
+      {{ . }}: true{{ end }}
+
+*********************************************************************************
 {{- end }}
