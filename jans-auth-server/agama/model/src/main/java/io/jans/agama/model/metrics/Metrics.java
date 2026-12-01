@@ -42,7 +42,7 @@ public class Metrics {
     }
     
     public ISHMap getPaths() {
-        return flowQnames;    
+        return paths;    
     }
     
     public void setPaths(ISHMap paths) {

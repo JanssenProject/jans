@@ -22,7 +22,7 @@ This is how an instance of this class looks like when serialized to json:
   
   "fc": { "2345": 1, "6789": 1 },   <-- hashes and frequencies of error (messages) associated to failed flows, ie. `Finish false` 
   
-  "t": { "0012": 1000, "9876": 5, "1122": 1 },   <-- hashes of paths of templates views and associated frequencies
+  "tv": { "0012": 1000, "9876": 5, "1122": 1 },   <-- hashes of paths of templates views and associated frequencies
   
   "c": 10, "t": 1, "s": 999, "f": 3,    <-- see bean's fields. These are sort of self-explanatory counters
   
@@ -49,7 +49,7 @@ public class FlowMetrics {
     @JsonProperty("fc")
     private IntHMap failedCommonErrors = new IntHMap();
     
-    @JsonProperty("t")
+    @JsonProperty("tv")
     private IntHMap templateViews = new IntHMap();
     
     @JsonProperty("c")
