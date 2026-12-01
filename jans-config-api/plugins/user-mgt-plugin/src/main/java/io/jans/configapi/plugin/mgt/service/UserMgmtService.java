@@ -327,8 +327,21 @@ public class UserMgmtService {
             throw new InvalidAttributeException("Not authorized to change '" + ADMIN_UI_ROLE + "'");
         }
 
+        // persist user
         ignoreCustomObjectClassesForNonLDAP(user);
+        user = userService.updateUser(user);
+
+        // remove inactive claims
+        if (user != null) {
+            List<User> users = new ArrayList<>();
+            users.add(user);
+            users = this.verifyCustomAttributes(users);
+            user = users.get(0);
+        }
+
+        logger.info("User after patch user:{}", user);
         return user;
+
     }
 
     public Set<String> getAdminUIRoles(User user) {
