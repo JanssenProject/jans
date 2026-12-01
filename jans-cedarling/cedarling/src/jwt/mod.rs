@@ -831,11 +831,11 @@ fn warn_if_jwt_validation_disabled(jwt_config: &JwtConfig, logger: Option<&Logge
 
 #[cfg(test)]
 mod test {
-    use super::JwtService;
     use super::TrustedIssuerLoadingInfo;
     use super::test_utils::*;
     use super::{CheckedToken, TokenValidation, ValidatedToken};
     use super::{CustomTokenError, CustomTokenProcessor, ProcessedTokenClaims, Token, TokenIssuer};
+    use super::{JwtService, ValidateJwtError};
     use crate::JwtConfig;
     use crate::app_types::PdpID;
     use crate::authz::MultiIssuerValidationError;
@@ -2366,6 +2366,15 @@ mod test {
             .unwrap_or(0)
     }
 
+    /// Whether `err` is the refusal of a token's `iss`.
+    fn is_invalid_issuer(err: &ValidateJwtError) -> bool {
+        matches!(
+            err,
+            ValidateJwtError::ValidateJwt(e)
+                if *e.kind() == jsonwebtoken::errors::ErrorKind::InvalidIssuer
+        )
+    }
+
     /// A token sent under another trusted issuer's mapping is refused for its
     /// `iss` before any key is looked up, even though its own issuer signed it.
     #[test]
@@ -2384,6 +2393,14 @@ mod test {
         let svc = service_with_metrics(&token_types, true, &metrics).await;
 
         let token = beta.token(&json!({ "iss": beta.iss(), "sub": "u", "exp": u64::MAX }));
+        let err = svc
+            .validate_single_token(&IssuerName::for_test("Acme"), &HashSet::new(), &token)
+            .expect_err("a token of another issuer must be refused");
+        assert!(
+            is_invalid_issuer(&err),
+            "the token must fail its `iss` check, got {err:?}"
+        );
+
         let tokens = vec![TokenInput::new("Acme::Access_token".to_string(), token)];
         let result = validate_all(&svc, &tokens, None, &token_types, None).await;
 
@@ -2417,6 +2434,14 @@ mod test {
         let svc = service_with_metrics(&token_types, true, &metrics).await;
 
         let token = acme.token(&json!({ "sub": "u", "exp": u64::MAX }));
+        let err = svc
+            .validate_single_token(&IssuerName::for_test("Acme"), &HashSet::new(), &token)
+            .expect_err("a token without `iss` must be refused");
+        assert!(
+            is_invalid_issuer(&err),
+            "the token must fail its `iss` check, got {err:?}"
+        );
+
         let tokens = vec![TokenInput::new("Acme::Access_token".to_string(), token)];
         let result = validate_all(&svc, &tokens, None, &token_types, None).await;
 
@@ -2460,11 +2485,7 @@ mod test {
             .expect_err("an `iss` array must be refused");
 
         assert!(
-            matches!(
-                &err,
-                super::ValidateJwtError::ValidateJwt(e)
-                    if *e.kind() == jsonwebtoken::errors::ErrorKind::InvalidIssuer
-            ),
+            is_invalid_issuer(&err),
             "the token must fail its `iss` check, got {err:?}"
         );
     }
