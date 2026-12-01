@@ -3,15 +3,10 @@
 //
 // Copyright (c) 2024, Gluu, Inc.
 
-use std::{
-    collections::HashMap,
-    sync::{Arc, Mutex},
-    time::Duration,
-};
+use std::{sync::Arc, time::Duration};
 
 use arc_swap::ArcSwap;
 use jsonwebtoken::DecodingKey;
-use tokio::sync::OnceCell;
 use tokio_util::sync::CancellationToken;
 
 use crate::{
@@ -272,89 +267,56 @@ impl IssuerStatusList {
     }
 }
 
-/// Identifies one status list and its refresh task: the issuer and the URI it
-/// publishes the list at.
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
-struct StatusListKey {
-    iss: IssClaim,
-    uri: StatusListUri,
-}
-
-/// The status lists of all trusted issuers, one per issuer and URI. Trusted
-/// issuers that share an `iss` and a `status_list_endpoint` share one list and
-/// one refresh task, even when they are loaded in parallel: the first one loads
-/// the list and the others wait for it.
-#[derive(Debug, Default, Clone)]
-pub(crate) struct StatusListRegistry {
-    lists: Arc<Mutex<HashMap<StatusListKey, StatusListSlot>>>,
-}
-
-/// One registered status list, set by the registration that loads it; other
-/// registrations of the same list wait for it meanwhile.
-type StatusListSlot = Arc<OnceCell<Arc<IssuerStatusList>>>;
-
-impl StatusListRegistry {
-    /// Returns the status list of the given issuer; the first time, loads it and
-    /// starts the task that keeps it fresh.
-    ///
-    /// A list that cannot be loaded does not fail the issuer: it is recorded as
-    /// unavailable, so only the tokens that reference it are rejected, and the
-    /// task keeps retrying. An issuer with no `status_list_endpoint`, including
-    /// every static-form issuer, has no list (`None`) and is logged as a WARN; its
-    /// tokens carrying `status` are rejected.
-    pub(crate) async fn register(
-        &self,
-        iss_config: &IssuerConfig,
-        args: InitForIssArgs,
-    ) -> Option<Arc<IssuerStatusList>> {
-        let Some(status_list_uri) = iss_config
-            .openid_config
-            .as_ref()
-            .and_then(|openid_config| openid_config.status_list_endpoint.as_ref())
-        else {
-            if let Some(logger) = &args.logger {
-                let source = if iss_config.openid_config.is_some() {
-                    "its discovery document has no status_list_endpoint"
-                } else {
-                    "its static JWKS comes with no status list"
-                };
-                logger.log_any(JwtLogEntry::new(
-                    format!(
-                        "trusted issuer '{}': {source}; with status validation on, its tokens \
-                         that carry a `status` claim will be rejected",
-                        iss_config.policy.name,
-                    ),
-                    Some(LogLevel::WARN),
-                ));
-            }
-            return None;
-        };
-        let iss = iss_config.policy.iss_claim().clone();
-        let key = StatusListKey {
-            iss: iss.clone(),
-            uri: status_list_uri.clone(),
-        };
-        // the lock is released before the list is loaded, so loading one list
-        // never holds up the others
-        let slot = self
-            .lists
-            .lock()
-            .expect("status list registry lock")
-            .entry(key)
-            .or_default()
-            .clone();
-        let list = slot
-            .get_or_init(|| {
-                start_status_list(&iss_config.policy.name, iss, status_list_uri.clone(), args)
-            })
-            .await;
-        Some(list.clone())
-    }
+/// Returns the status list of the given issuer: loads it and starts the task
+/// that keeps it fresh. Each trusted issuer owns its list and task, even when
+/// another one shares its `iss` and endpoint, so no load can replace the list
+/// of another issuer.
+///
+/// A list that cannot be loaded does not fail the issuer: it is recorded as
+/// unavailable, so only the tokens that reference it are rejected, and the
+/// task keeps retrying. An issuer with no `status_list_endpoint`, including
+/// every static-form issuer, has no list (`None`) and is logged as a WARN; its
+/// tokens carrying `status` are rejected.
+pub(crate) async fn start_status_list(
+    iss_config: &IssuerConfig,
+    args: InitForIssArgs,
+) -> Option<Arc<IssuerStatusList>> {
+    let Some(status_list_uri) = iss_config
+        .openid_config
+        .as_ref()
+        .and_then(|openid_config| openid_config.status_list_endpoint.as_ref())
+    else {
+        if let Some(logger) = &args.logger {
+            let source = if iss_config.openid_config.is_some() {
+                "its discovery document has no status_list_endpoint"
+            } else {
+                "its static JWKS comes with no status list"
+            };
+            logger.log_any(JwtLogEntry::new(
+                format!(
+                    "trusted issuer '{}': {source}; with status validation on, its tokens \
+                     that carry a `status` claim will be rejected",
+                    iss_config.policy.name,
+                ),
+                Some(LogLevel::WARN),
+            ));
+        }
+        return None;
+    };
+    Some(
+        load_and_keep_updated(
+            &iss_config.policy.name,
+            iss_config.policy.iss_claim().clone(),
+            status_list_uri.clone(),
+            args,
+        )
+        .await,
+    )
 }
 
 /// Loads the status list `iss` publishes at `uri` and starts the task that keeps
 /// it fresh. `issuer_name` only names the trusted issuer in logs.
-async fn start_status_list(
+async fn load_and_keep_updated(
     issuer_name: &IssuerName,
     iss: IssClaim,
     uri: StatusListUri,
@@ -695,26 +657,9 @@ impl IssuerStatusList {
 }
 
 #[cfg(test)]
-impl StatusListRegistry {
-    /// The list registered for `iss` at `uri`.
-    pub(crate) fn list_for(
-        &self,
-        iss: &IssClaim,
-        uri: &StatusListUri,
-    ) -> Option<Arc<IssuerStatusList>> {
-        self.lists
-            .lock()
-            .expect("status list registry lock")
-            .get(&StatusListKey {
-                iss: iss.clone(),
-                uri: uri.clone(),
-            })
-            .and_then(|slot| slot.get().cloned())
-    }
-}
-
-#[cfg(test)]
 mod test {
+    use std::collections::HashMap;
+
     use jsonwebtoken::Algorithm;
 
     use super::*;
@@ -1458,7 +1403,6 @@ mod test {
             .unwrap();
         // we initialize the status list with a 1 sec ttl
         mock_server.generate_status_list_endpoint(1u8.try_into().unwrap(), &[0b1111_1110], Some(1));
-        let registry = StatusListRegistry::default();
 
         let ti = TrustedIssuer::from_configuration(
             "some_iss",
@@ -1494,23 +1438,22 @@ mod test {
                 ..Default::default()
             },
         );
-        let status_list = registry
-            .register(
-                &iss_config,
-                InitForIssArgs {
-                    validators: Arc::new(validators),
-                    key_service: Arc::new(key_service),
-                    token_cache: token_cache.clone(),
-                    logger: None,
-                    http_client,
-                    // Small cap so the JWT ttl (1s) is capped to a sub-second
-                    // value, keeping the test fast.
-                    refresh_interval_max: Duration::from_millis(200),
-                    cancel_tkn: CancellationToken::new(),
-                },
-            )
-            .await
-            .expect("the mock issuer publishes a status list");
+        let status_list = start_status_list(
+            &iss_config,
+            InitForIssArgs {
+                validators: Arc::new(validators),
+                key_service: Arc::new(key_service),
+                token_cache: token_cache.clone(),
+                logger: None,
+                http_client,
+                // Small cap so the JWT ttl (1s) is capped to a sub-second
+                // value, keeping the test fast.
+                refresh_interval_max: Duration::from_millis(200),
+                cancel_tkn: CancellationToken::new(),
+            },
+        )
+        .await
+        .expect("the mock issuer publishes a status list");
 
         // Check if the status list is the same as we first generated
         assert_eq!(
@@ -1579,7 +1522,6 @@ mod test {
         // initial JWT has no `ttl` claim - relies on the max to schedule a refresh
         mock_server
             .generate_status_list_endpoint_without_ttl(1u8.try_into().unwrap(), &[0b1111_1110]);
-        let registry = StatusListRegistry::default();
 
         let ti = TrustedIssuer::from_configuration(
             "some_iss",
@@ -1603,21 +1545,20 @@ mod test {
             },
         );
         // 1-second max so the test runs fast
-        let status_list = registry
-            .register(
-                &iss_config,
-                InitForIssArgs {
-                    validators: Arc::new(validators),
-                    key_service: Arc::new(key_service),
-                    token_cache: TokenCache::default(),
-                    logger: None,
-                    http_client,
-                    refresh_interval_max: Duration::from_millis(200),
-                    cancel_tkn: CancellationToken::new(),
-                },
-            )
-            .await
-            .expect("the mock issuer publishes a status list");
+        let status_list = start_status_list(
+            &iss_config,
+            InitForIssArgs {
+                validators: Arc::new(validators),
+                key_service: Arc::new(key_service),
+                token_cache: TokenCache::default(),
+                logger: None,
+                http_client,
+                refresh_interval_max: Duration::from_millis(200),
+                cancel_tkn: CancellationToken::new(),
+            },
+        )
+        .await
+        .expect("the mock issuer publishes a status list");
 
         // Update server-side list (still without ttl) before refresh fires
         mock_server
@@ -1666,7 +1607,6 @@ mod test {
             &[0b1111_1110],
             Some(10),
         );
-        let registry = StatusListRegistry::default();
 
         let ti = TrustedIssuer::from_configuration(
             "some_iss",
@@ -1689,21 +1629,20 @@ mod test {
                 ..Default::default()
             },
         );
-        let status_list = registry
-            .register(
-                &iss_config,
-                InitForIssArgs {
-                    validators: Arc::new(validators),
-                    key_service: Arc::new(key_service),
-                    token_cache: TokenCache::default(),
-                    logger: None,
-                    http_client,
-                    refresh_interval_max: Duration::from_millis(200),
-                    cancel_tkn: CancellationToken::new(),
-                },
-            )
-            .await
-            .expect("the mock issuer publishes a status list");
+        let status_list = start_status_list(
+            &iss_config,
+            InitForIssArgs {
+                validators: Arc::new(validators),
+                key_service: Arc::new(key_service),
+                token_cache: TokenCache::default(),
+                logger: None,
+                http_client,
+                refresh_interval_max: Duration::from_millis(200),
+                cancel_tkn: CancellationToken::new(),
+            },
+        )
+        .await
+        .expect("the mock issuer publishes a status list");
 
         // Update the server-side list before the cap-driven refresh fires.
         mock_server.generate_status_list_endpoint(

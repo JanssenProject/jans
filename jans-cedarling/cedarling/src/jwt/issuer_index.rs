@@ -6,7 +6,7 @@
 use crate::common::issuer_utils::IssClaim;
 use crate::common::policy_store::IssuerName;
 
-use super::IssuerConfig;
+use super::{IssuerConfig, IssuerStatusList};
 use ahash::{HashMap, HashMapExt};
 use std::{
     collections::HashSet,
@@ -16,12 +16,23 @@ use std::{
 const MUTEX_POISONED_ERR: &str =
     "IssuerIndex RwLock poisoned due to another thread panicking while holding the lock";
 
+/// A trusted issuer that finished loading, with the status list it owns.
+pub(super) struct LoadedIssuer {
+    pub(super) config: IssuerConfig,
+    /// `None` when status validation is off or the issuer publishes no list.
+    #[cfg_attr(
+        not(test),
+        expect(dead_code, reason = "token validation reads it from its validator")
+    )]
+    pub(super) status_list: Option<Arc<IssuerStatusList>>,
+}
+
 /// The loaded issuers, by issuer id, and the `iss` values they cover. Several
 /// issuers may share one `iss`, so it is kept as a set rather than a key.
 ///
 /// Thread-safe for concurrent reads and writes.
 pub(super) struct IssuerIndex {
-    issuer_idx: RwLock<HashMap<IssuerName, Arc<IssuerConfig>>>,
+    issuer_idx: RwLock<HashMap<IssuerName, Arc<LoadedIssuer>>>,
     iss_index: RwLock<HashSet<IssClaim>>,
 }
 
@@ -35,11 +46,11 @@ impl IssuerIndex {
     }
 
     /// Adds a loaded issuer under its id and records its `iss`.
-    pub(super) fn insert(&self, iss: IssClaim, config: IssuerConfig) {
+    pub(super) fn insert(&self, iss: IssClaim, issuer: LoadedIssuer) {
         self.issuer_idx
             .write()
             .expect(MUTEX_POISONED_ERR)
-            .insert(config.policy.name.clone(), Arc::new(config));
+            .insert(issuer.config.policy.name.clone(), Arc::new(issuer));
 
         self.iss_index
             .write()
@@ -74,5 +85,17 @@ impl IssuerIndex {
     pub(super) fn loaded_issuer_ids(&self) -> HashSet<String> {
         let index = self.issuer_idx.read().expect(MUTEX_POISONED_ERR);
         index.keys().map(ToString::to_string).collect()
+    }
+}
+
+#[cfg(test)]
+impl IssuerIndex {
+    /// The loaded issuer with the given id.
+    pub(super) fn get(&self, name: &str) -> Option<Arc<LoadedIssuer>> {
+        self.issuer_idx
+            .read()
+            .expect(MUTEX_POISONED_ERR)
+            .get(name)
+            .cloned()
     }
 }

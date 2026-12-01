@@ -104,11 +104,11 @@ use self::fetch::{GetFromUrl, OpenIdConfig};
 use crate::http::HttpClient;
 use crate::log::Logger;
 use chrono::Utc;
-use issuer_index::IssuerIndex;
+use issuer_index::{IssuerIndex, LoadedIssuer};
 use key_service::KeyService;
 use loading_state::TrustedIssuerLoadingState;
 use log_entry::JwtLogEntry;
-use status_list::{IssuerStatusList, StatusListRegistry};
+use status_list::IssuerStatusList;
 use std::borrow::Cow;
 use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex};
@@ -388,7 +388,6 @@ impl JwtService {
 
         warn_if_jwt_validation_disabled(jwt_config, logger.as_ref());
 
-        let status_lists = StatusListRegistry::default();
         let issuer_configs = Arc::new(IssuerIndex::new());
         let validators = Arc::new(JwtValidatorCache::default());
         let key_service = Arc::new(KeyService::new());
@@ -410,7 +409,6 @@ impl JwtService {
 
         let loader = TrustedIssuerLoader {
             jwt_config: jwt_config.clone(),
-            status_lists: status_lists.clone(),
             issuer_configs: issuer_configs.clone(),
             validators: validators.clone(),
             key_service: key_service.clone(),

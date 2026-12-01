@@ -22,9 +22,9 @@ use crate::{
     http::HttpClient,
     jwt::{
         GetFromUrl, IssuerConfig, IssuerIndex, JwtLogEntry, JwtServiceInitError, KeyService,
-        OpenIdConfig, TokenCache,
+        LoadedIssuer, OpenIdConfig, TokenCache,
         loading_state::TrustedIssuerLoadingState,
-        status_list::{InitForIssArgs, StatusListRegistry},
+        status_list::{InitForIssArgs, start_status_list},
         validation::JwtValidatorCache,
     },
     jwt_config::{DEFAULT_JWKS_REFRESH_INTERVAL_SECS, TrustedIssuerLoaderConfig},
@@ -68,7 +68,6 @@ pub(crate) enum TrustedIssuerLoaderError {
 #[derive(Clone)]
 pub(super) struct TrustedIssuerLoader {
     pub(super) jwt_config: JwtConfig,
-    pub(super) status_lists: StatusListRegistry,
     pub(super) issuer_configs: Arc<IssuerIndex>,
     pub(super) validators: Arc<JwtValidatorCache>,
     pub(super) key_service: Arc<KeyService>,
@@ -392,25 +391,23 @@ async fn install_trusted_issuer(
         loader
             .validators
             .init_status_list_validators(&iss_config, &loader.jwt_config);
-        loader
-            .status_lists
-            .register(
-                &iss_config,
-                InitForIssArgs {
-                    validators: loader.validators.clone(),
-                    key_service: loader.key_service.clone(),
-                    token_cache: loader.token_cache.clone(),
-                    logger: loader.logger.clone(),
-                    http_client,
-                    // `JwtConfig` has already been normalized in `JwtService::new`,
-                    // so this value is guaranteed to be in the safe range.
-                    refresh_interval_max: std::time::Duration::from_secs(
-                        loader.jwt_config.status_list_refresh_interval_max,
-                    ),
-                    cancel_tkn: loader.jwks_cancel_token.clone(),
-                },
-            )
-            .await
+        start_status_list(
+            &iss_config,
+            InitForIssArgs {
+                validators: loader.validators.clone(),
+                key_service: loader.key_service.clone(),
+                token_cache: loader.token_cache.clone(),
+                logger: loader.logger.clone(),
+                http_client,
+                // `JwtConfig` has already been normalized in `JwtService::new`,
+                // so this value is guaranteed to be in the safe range.
+                refresh_interval_max: std::time::Duration::from_secs(
+                    loader.jwt_config.status_list_refresh_interval_max,
+                ),
+                cancel_tkn: loader.jwks_cancel_token.clone(),
+            },
+        )
+        .await
     } else {
         None
     };
@@ -427,7 +424,13 @@ async fn install_trusted_issuer(
         spawn_jwks_refresh(loader, iss_claim.clone(), jwks_uri);
     }
 
-    loader.issuer_configs.insert(iss_claim, iss_config);
+    loader.issuer_configs.insert(
+        iss_claim,
+        LoadedIssuer {
+            config: iss_config,
+            status_list,
+        },
+    );
 
     Ok(())
 }
@@ -686,7 +689,6 @@ mod test {
     fn create_loader(jwt_config: JwtConfig, issuer_count: usize) -> TrustedIssuerLoader {
         TrustedIssuerLoader {
             jwt_config,
-            status_lists: StatusListRegistry::default(),
             issuer_configs: Arc::new(IssuerIndex::new()),
             validators: Arc::new(JwtValidatorCache::default()),
             key_service: Arc::new(KeyService::new()),
@@ -904,7 +906,6 @@ mod test {
                 jwt_status_validation: false,
                 ..Default::default()
             },
-            status_lists: StatusListRegistry::default(),
             issuer_configs: Arc::new(IssuerIndex::new()),
             validators: Arc::new(JwtValidatorCache::default()),
             key_service: Arc::new(key_service_with_keys),
@@ -1527,9 +1528,10 @@ mod test {
         let endpoint = server.status_list_endpoint().unwrap();
         let status_list_uri = endpoint.to_string();
         let list = loader
-            .status_lists
-            .list_for(&issuer_claim, &endpoint)
-            .expect("the issuer's status list should be registered");
+            .issuer_configs
+            .get("test_issuer")
+            .and_then(|issuer| issuer.status_list.clone())
+            .expect("the loaded issuer should own its status list");
         let now = jsonwebtoken::get_current_timestamp();
         list.check_status(&status_list_uri, 0, now)
             .expect("the loaded list holds VALID at index 0");
@@ -1546,13 +1548,13 @@ mod test {
         );
     }
 
-    /// Trusted issuers that share an `iss` and its `status_list_endpoint` share one
-    /// status list and one refresh task, so the list is fetched once and no two
-    /// tasks overwrite each other's state. The issuers load in parallel, as with
-    /// the default number of loader workers, so both reach the registry before
-    /// either has loaded the list.
+    /// Each trusted issuer owns its status list and refresh task, even when
+    /// another one shares its `iss` and `status_list_endpoint`, so the order in
+    /// which parallel loads finish cannot make one issuer's result replace
+    /// another's. The issuers load in parallel, as with the default number of
+    /// loader workers.
     #[tokio::test]
-    async fn issuers_sharing_iss_and_status_list_fetch_it_once() {
+    async fn issuers_sharing_iss_and_status_list_each_load_their_own() {
         let mut server = MockServer::new_with_defaults()
             .await
             .expect("mock server should start");
@@ -1565,7 +1567,7 @@ mod test {
                 list: &[0],
                 ..Default::default()
             },
-            1,
+            2,
         );
         server.update_openid_config_with_status_list_endpoint();
 
@@ -1632,9 +1634,10 @@ mod test {
         );
         let status_list_uri = server.status_list_endpoint().unwrap().to_string();
         let err = loader
-            .status_lists
-            .list_for(&server.issuer(), &server.status_list_endpoint().unwrap())
-            .expect("an unavailable list is still registered for its issuer")
+            .issuer_configs
+            .get("test_issuer")
+            .and_then(|issuer| issuer.status_list.clone())
+            .expect("the issuer still owns its list while it is unavailable")
             .check_status(&status_list_uri, 0, jsonwebtoken::get_current_timestamp())
             .expect_err("the list could not be loaded, so tokens that reference it are rejected");
         assert!(

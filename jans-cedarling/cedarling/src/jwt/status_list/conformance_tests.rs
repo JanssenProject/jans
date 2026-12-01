@@ -6,7 +6,7 @@
 //! Checks Cedarling against the Relying Party rules of [draft-ietf-oauth-status-list-21].
 //!
 //! Each test serves a status list JWT from a mock issuer, loads it through
-//! [`StatusListRegistry::register`] (fetch, signature and claim validation), then
+//! [`start_status_list`] (fetch, signature and claim validation), then
 //! validates a Referenced Token against it with
 //! [`JwtValidator::validate_jwt`](crate::jwt::validation::JwtValidator::validate_jwt).
 //!
@@ -23,7 +23,7 @@ use tokio_util::sync::{CancellationToken, DropGuard};
 
 use super::{
     InitForIssArgs, JwtStatus, ParseStatusListJwtError, StatusBitSize, StatusCheckError,
-    StatusListRegistry, UnboundReason, UpdateStatusListError,
+    UnboundReason, UpdateStatusListError, start_status_list,
 };
 use crate::JwtConfig;
 use crate::common::policy_store::token_types::EntityTypeName;
@@ -165,20 +165,19 @@ impl Case {
         validators.init_status_list_validators(&iss_config, &jwt_config);
 
         let cancel_tkn = CancellationToken::new();
-        let status_list = StatusListRegistry::default()
-            .register(
-                &iss_config,
-                InitForIssArgs {
-                    validators: validators.clone(),
-                    key_service: Arc::new(key_service),
-                    token_cache: TokenCache::default(),
-                    logger: None,
-                    http_client,
-                    refresh_interval_max,
-                    cancel_tkn: cancel_tkn.clone(),
-                },
-            )
-            .await;
+        let status_list = start_status_list(
+            &iss_config,
+            InitForIssArgs {
+                validators: validators.clone(),
+                key_service: Arc::new(key_service),
+                token_cache: TokenCache::default(),
+                logger: None,
+                http_client,
+                refresh_interval_max,
+                cancel_tkn: cancel_tkn.clone(),
+            },
+        )
+        .await;
         validators.init_token_validators(&iss_config, &jwt_config, status_list.as_ref(), None);
 
         Self {
