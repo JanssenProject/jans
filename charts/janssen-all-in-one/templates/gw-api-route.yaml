@@ -31,7 +31,6 @@
 {{- $authzenConfigEnabled := $routes.authzenConfigEnabled -}}
 {{- $oauthServerConfigEnabled := $routes.oauthServerConfigEnabled -}}
 {{- $lockConfigEnabled := or $routes.lockConfigEnabled (index .Values "auth-server" "ingress" "lockConfigEnabled") -}}
-{{- $govopsTraceConfigEnabled := or $routes.govopsTraceConfigEnabled (index .Values "auth-server" "ingress" "govopsTraceConfigEnabled") -}}
 {{- $lockAuditEnabled := $routes.lockAuditEnabled -}}
 {{- $lockTraceEnabled := $routes.lockTraceEnabled -}}
 {{- $lockTraceAdminEnabled := $routes.lockTraceAdminEnabled -}}
@@ -185,22 +184,6 @@ spec:
         path:
           type: ReplaceFullPath
           replaceFullPath: /jans-auth/restv1/oauth-authorization-server
-    backendRefs:
-    - name: {{ $svcName }}
-      port: {{ $svcPort }}
-  {{- end }}
-
-  {{- if and (index .Values "auth-server" "lockEnabled") ($govopsTraceConfigEnabled) }}
-  - matches:
-    - path:
-        type: Exact
-        value: /.well-known/govops-trace-configuration
-    filters:
-    - type: URLRewrite
-      urlRewrite:
-        path:
-          type: ReplaceFullPath
-          replaceFullPath: /jans-auth/api/v1/govops-trace-configuration
     backendRefs:
     - name: {{ $svcName }}
       port: {{ $svcPort }}

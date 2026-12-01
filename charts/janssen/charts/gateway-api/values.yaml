@@ -66,8 +66,6 @@ routes:
   lockTraceEnabled: false
   # -- Enable Lock Trace Admin gRPC endpoint /io.jans.lock.trace.TraceAdminService (Gateway API only; if enabled, global.auth-server.lockEnabled must be enabled)
   lockTraceAdminEnabled: false
-  # -- Enable endpoint /.well-known/govops-trace-configuration (if enabled, global.auth-server.lockEnabled must be enabled)
-  govopsTraceConfigEnabled: false
   # -- Enable Casa endpoints /jans-casa
   casaEnabled: false
   # -- Enable Config API endpoints /jans-config-api

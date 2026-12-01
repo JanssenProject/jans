@@ -126,20 +126,6 @@ spec:
           number: 8080
       weight: 100
   {{- end }}
-  {{ if and (index .Values "auth-server" "lockEnabled") (index .Values "auth-server" "ingress" "govopsTraceConfigEnabled") -}}
-  - name: "{{ .Release.Name }}-istio-lock-govops-config"
-    match:
-    - uri:
-        exact: "/.well-known/govops-trace-configuration"
-    rewrite:
-      uri: "/jans-auth/api/v1/govops-trace-configuration"
-    route:
-    - destination:
-        host: {{ .Values.service.name  }}.{{ .Release.Namespace  }}.svc.cluster.local
-        port:
-          number: 8080
-      weight: 100
-  {{- end }}
   {{ if index .Values "auth-server" "ingress" "authzenConfigEnabled" -}}
   - name: "{{ .Release.Name }}-istio-authzen-config"
     match:
