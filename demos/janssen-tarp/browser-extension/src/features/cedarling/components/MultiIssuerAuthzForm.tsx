@@ -15,6 +15,7 @@ interface CedarlingMultiIssuerAuthzProps {
 }
 
 type TokenObj = { mapping: string; payload: string };
+type DroppedTokenInfo = { index: number; mapping: string; kind: string; message: string };
 type TokenSelection = { accessToken: boolean; userInfo: boolean; idToken: boolean };
 type FormFields = {
   tokens: TokenObj[];
@@ -27,6 +28,7 @@ export default function MultiIssuerAuthzForm({ data }: CedarlingMultiIssuerAuthz
   const [logType, setLogType] = React.useState('Decision');
   const [authzResult, setAuthzResult] = React.useState('');
   const [authzLogs, setAuthzLogs] = React.useState('');
+  const [droppedTokens, setDroppedTokens] = React.useState<DroppedTokenInfo[]>([]);
   const [isSubmitting, setIsSubmitting] = React.useState(false);
   const [uiMessage, setUiMessage] = React.useState('');
   const [expanded, setExpanded] = React.useState(true);
@@ -68,6 +70,7 @@ export default function MultiIssuerAuthzForm({ data }: CedarlingMultiIssuerAuthz
     setUiMessage('');
     setAuthzResult('');
     setAuthzLogs('');
+    setDroppedTokens([]);
     setIsSubmitting(true);
     const reqObj = await createCedarlingAuthzRequestObj();
     chrome.storage.local.get(['cedarlingConfig'], async (cedarlingConfig) => {
@@ -86,6 +89,14 @@ export default function MultiIssuerAuthzForm({ data }: CedarlingMultiIssuerAuthz
           JSON.stringify(reqObj)
         );
         setAuthzResult(result.jsonString());
+        setDroppedTokens(
+          result.droppedTokens().map((t) => ({
+            index: t.index,
+            mapping: t.mapping,
+            kind: t.reason.kind,
+            message: t.reason.message,
+          }))
+        );
         try {
           const logs = await instance.getLogsByRequestIdAndTag(result.request_id, logType);
           if (logs.length !== 0) {
@@ -429,6 +440,21 @@ export default function MultiIssuerAuthzForm({ data }: CedarlingMultiIssuerAuthz
                       {JSON.parse(authzResult).decision ? 'True' : 'False'}
                     </span>
                   </div>
+                  {droppedTokens.length > 0 && (
+                    <div className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+                      <p className="font-medium mb-1">
+                        {droppedTokens.length} token(s) dropped from this decision
+                      </p>
+                      <ul className="list-disc pl-5 space-y-0.5">
+                        {droppedTokens.map((t) => (
+                          <li key={`${t.index}-${t.mapping}`}>
+                            #{t.index} <span className="font-mono">{t.mapping}</span>: {t.message}{' '}
+                            <span className="font-mono text-xs">({t.kind})</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
                   <JsonEditor
                     data={JSON.parse(authzResult)}
                     rootName="result"
@@ -443,7 +469,10 @@ export default function MultiIssuerAuthzForm({ data }: CedarlingMultiIssuerAuthz
                 />
               )}
               <button
-                onClick={() => setAuthzResult('')}
+                onClick={() => {
+                  setAuthzResult('');
+                  setDroppedTokens([]);
+                }}
                 className="text-sm text-green-600 hover:text-green-700 font-medium"
               >
                 Clear result
