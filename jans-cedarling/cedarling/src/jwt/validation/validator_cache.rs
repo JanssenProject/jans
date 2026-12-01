@@ -44,26 +44,6 @@ impl Default for JwtValidatorCache {
 }
 
 impl JwtValidatorCache {
-    /// Creates the validators for the issuer's status list JWT, which loading its
-    /// status list needs.
-    pub(crate) fn init_status_list_validators(
-        &self,
-        iss_config: &IssuerConfig,
-        jwt_config: &JwtConfig,
-    ) {
-        // The loader rejects a discovery document whose `issuer` differs from this.
-        let iss = iss_config.policy.iss_claim();
-        for algorithm in jwt_config.signature_algorithms_supported.iter().copied() {
-            let (validator, key) = JwtValidator::new_status_list_tkn_validator(
-                Some(iss),
-                algorithm,
-                jwt_config.jwt_sig_validation,
-            );
-
-            self.insert(&key, validator);
-        }
-    }
-
     /// Creates the validators for the issuer's tokens. With status validation on,
     /// they check a token's `status` against `status_list`, the issuer's own list.
     pub(crate) fn init_token_validators(
@@ -158,8 +138,6 @@ pub(crate) struct ValidatorInfo<'a> {
 
 #[derive(Hash, Clone, PartialEq)]
 pub(crate) enum TokenKind<'a> {
-    /// A statuslist JWT.
-    StatusList,
     /// A token that's provided by the user through the [`authorize_multi_issuer`] function.
     ///
     /// [`authorize_multi_issuer`]: crate::Cedarling::authorize_multi_issuer
@@ -179,7 +157,6 @@ pub(crate) enum TokenKind<'a> {
 impl Display for TokenKind<'_> {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            TokenKind::StatusList => write!(f, "statuslist+jwt"),
             TokenKind::AuthorizeMultiIssuer(tkn_name)
             | TokenKind::AuthorizeCustom {
                 mapping: tkn_name, ..
@@ -198,8 +175,6 @@ pub struct OwnedValidatorInfo {
 
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) enum OwnedTokenKind {
-    /// A statuslist JWT.
-    StatusList,
     /// A token that's provided by the user through the [`authorize_multi_issuer`] function.
     ///
     /// [`authorize_multi_issuer`]: crate::Cedarling::authorize_multi_issuer
@@ -211,7 +186,6 @@ pub(crate) enum OwnedTokenKind {
 impl From<&TokenKind<'_>> for OwnedTokenKind {
     fn from(tkn_kind: &TokenKind<'_>) -> Self {
         match tkn_kind {
-            TokenKind::StatusList => Self::StatusList,
             TokenKind::AuthorizeMultiIssuer(tkn_name) => {
                 Self::AuthorizeMultiIssuer(tkn_name.to_string())
             },
@@ -233,7 +207,6 @@ impl OwnedTokenKind {
     /// Used to resolve hash collisions in the store.
     fn is_equal_to(&self, other: &TokenKind<'_>) -> bool {
         match (self, other) {
-            (OwnedTokenKind::StatusList, TokenKind::StatusList) => true,
             (
                 OwnedTokenKind::AuthorizeMultiIssuer(tkn_name_string),
                 TokenKind::AuthorizeMultiIssuer(tkn_name_str),
@@ -304,14 +277,9 @@ impl OwnedValidatorInfo {
 #[cfg(test)]
 mod test {
     use super::*;
-    use crate::common::policy_store::{TokenEntityMetadata, TrustedIssuer};
-    use crate::jwt::fetch::OpenIdConfig;
-    use crate::jwt::status_list::StatusListUri;
-    use crate::jwt::test_utils::{generate_keypair_hs256, generate_token_using_claims};
+    use crate::common::policy_store::TokenEntityMetadata;
     use crate::jwt::validation::JwtValidator;
-    use serde_json::json;
     use std::collections::HashSet;
-    use url::Url;
 
     #[test]
     fn test_insert_and_retrieve() {
@@ -333,68 +301,5 @@ mod test {
         store.insert(&info, validator.clone());
 
         assert!(store.get(&info).is_some());
-    }
-
-    /// Two trusted issuers may share an `iss` and publish different status lists.
-    /// Both lists are checked by the one validator stored for that `iss`.
-    #[test]
-    fn status_list_validator_accepts_each_endpoint_of_an_issuer() {
-        let endpoints = [
-            "https://idp.example/status/a",
-            "https://idp.example/status/b",
-        ];
-        let jwt_config = JwtConfig {
-            jwt_sig_validation: true,
-            signature_algorithms_supported: HashSet::from([Algorithm::HS256]),
-            ..Default::default()
-        };
-        let store = JwtValidatorCache::default();
-        let iss_configs = endpoints.map(|endpoint| {
-            let configuration = Url::parse("https://idp.example/.well-known/openid-configuration")
-                .expect("valid configuration url");
-            let policy = TrustedIssuer::from_configuration("idp", configuration)
-                .expect("the configuration endpoint derives an iss");
-            IssuerConfig {
-                openid_config: Some(OpenIdConfig {
-                    issuer: policy.iss_claim().clone(),
-                    jwks_uri: Url::parse("https://idp.example/jwks").expect("valid jwks url"),
-                    status_list_endpoint: Some(
-                        StatusListUri::parse(endpoint.to_owned()).expect("valid endpoint"),
-                    ),
-                }),
-                policy: Arc::new(policy),
-                tokens: HashMap::new(),
-            }
-        });
-        for iss_config in &iss_configs {
-            store.init_status_list_validators(iss_config, &jwt_config);
-        }
-
-        let iss = iss_configs[0].policy.iss_claim();
-        let validator = store
-            .get(&ValidatorInfo {
-                iss: Some(iss),
-                token_kind: TokenKind::StatusList,
-                algorithm: Algorithm::HS256,
-            })
-            .expect("a status list validator is stored for the issuer");
-        let keys = generate_keypair_hs256(Some("kid")).expect("generate a HS256 key");
-        let decoding_key = keys.decoding_key().expect("build the decoding key");
-        for endpoint in endpoints {
-            let jwt = generate_token_using_claims(
-                &json!({
-                    "sub": endpoint,
-                    "iss": iss.as_str(),
-                    "iat": jsonwebtoken::get_current_timestamp(),
-                    "status_list": {"bits": 1, "lst": "eNrbuRgAAhcBXQ"},
-                }),
-                &keys,
-            )
-            .expect("encode the status list JWT");
-
-            validator
-                .validate_jwt(&jwt, Some(decoding_key.clone()))
-                .expect("the status list of each endpoint should pass the validator");
-        }
     }
 }

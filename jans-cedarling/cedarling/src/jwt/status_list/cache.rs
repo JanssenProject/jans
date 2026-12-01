@@ -18,7 +18,7 @@ use crate::{
         decode::{DecodeJwtError, DecodedJwtHeader, decode_jwt_header},
         key_service::{DecodingKeyInfo, KeyService},
         log_entry::JwtLogEntry,
-        validation::{JwtValidator, JwtValidatorCache, TokenKind, ValidatorInfo},
+        validation::JwtValidator,
     },
     log::Logger,
     rt::sleep,
@@ -43,7 +43,8 @@ struct StatusListUpdateCtx {
 }
 
 pub(crate) struct InitForIssArgs {
-    pub(crate) validators: Arc<JwtValidatorCache>,
+    /// Validates the issuer's status list JWT.
+    pub(crate) status_list_validator: JwtValidator,
     pub(crate) key_service: Arc<KeyService>,
     pub(crate) token_cache: TokenCache,
     pub(crate) logger: Option<Logger>,
@@ -323,7 +324,7 @@ async fn load_and_keep_updated(
     args: InitForIssArgs,
 ) -> Arc<IssuerStatusList> {
     let InitForIssArgs {
-        validators,
+        status_list_validator,
         key_service,
         token_cache,
         logger,
@@ -334,7 +335,7 @@ async fn load_and_keep_updated(
     let source = StatusListSource {
         uri: uri.clone(),
         iss: iss.clone(),
-        validators,
+        validator: status_list_validator,
         key_service,
         http_client,
     };
@@ -532,7 +533,7 @@ impl<F: Fn()> StatusListWriter<F> {
 struct StatusListSource {
     uri: StatusListUri,
     iss: IssClaim,
-    validators: Arc<JwtValidatorCache>,
+    validator: JwtValidator,
     key_service: Arc<KeyService>,
     http_client: HttpClient,
 }
@@ -557,21 +558,16 @@ impl StatusListSource {
             kid: header.kid.clone(),
             algorithm: header.alg,
         });
-        let validator = self
-            .validators
-            .get(&ValidatorInfo {
-                iss: Some(&self.iss),
-                token_kind: TokenKind::StatusList,
-                algorithm: header.alg,
-            })
-            .ok_or_else(|| UpdateStatusListError::UnsupportedAlgorithm {
+        if !self.validator.supports(header.alg) {
+            return Err(UpdateStatusListError::UnsupportedAlgorithm {
                 url: self.uri.to_string(),
                 alg: header.alg,
-            })?;
+            });
+        }
 
         parse_status_list_jwt(
             &fetched,
-            &validator,
+            &self.validator,
             decoding_key,
             &self.iss,
             &self.uri,
@@ -663,11 +659,11 @@ mod test {
     use jsonwebtoken::Algorithm;
 
     use super::*;
-    use crate::JwtConfig;
     use crate::common::policy_store::TrustedIssuer;
     use crate::http::HttpClientConfig;
     use crate::jwt::status_list::StatusList;
-    use crate::jwt::test_utils::MockServer;
+    use crate::jwt::test_utils::{MockServer, MockStatusList};
+    use crate::jwt::validation::TokenKind;
     use crate::jwt::{Token, TokenClaims, TokenIssuer};
     use std::collections::HashSet;
     use std::time::Duration;
@@ -812,26 +808,7 @@ mod test {
         )
         .expect("the configuration endpoint derives an iss");
         let iss = policy.iss_claim().clone();
-        let validators = JwtValidatorCache::default();
-        validators.init_status_list_validators(
-            &IssuerConfig {
-                policy: Arc::new(policy),
-                tokens: HashMap::new(),
-                openid_config: None,
-            },
-            &JwtConfig {
-                jwt_sig_validation: true,
-                signature_algorithms_supported: HashSet::from([Algorithm::HS256]),
-                ..Default::default()
-            },
-        );
-        let validator = validators
-            .get(&ValidatorInfo {
-                iss: Some(&iss),
-                token_kind: TokenKind::StatusList,
-                algorithm: Algorithm::HS256,
-            })
-            .expect("a status list validator is stored for the issuer");
+        let validator = JwtValidator::for_status_list(&HashSet::from([Algorithm::HS256]), true);
         let secret = b"status list signing secret";
         let encoding_key =
             jsonwebtoken::EncodingKey::from_secret(secret).expect("build the encoding key");
@@ -1119,7 +1096,7 @@ mod test {
             source: StatusListSource {
                 uri,
                 iss: IssClaim::new("https://idp.example.com"),
-                validators: Arc::new(JwtValidatorCache::default()),
+                validator: JwtValidator::for_status_list(&HashSet::new(), false),
                 key_service: Arc::new(KeyService::default()),
                 http_client,
             },
@@ -1389,7 +1366,6 @@ mod test {
         .expect("http client should be constructed");
 
         // Setup
-        let validators = JwtValidatorCache::default();
         let key_service = KeyService::default();
         let mut mock_server = MockServer::new_with_defaults().await.unwrap();
         key_service
@@ -1428,20 +1404,13 @@ mod test {
             tokens: HashMap::new(),
             openid_config: Some(mock_server.openid_config()),
         };
-        validators.init_status_list_validators(
-            &iss_config,
-            &JwtConfig {
-                jwks: None,
-                jwt_sig_validation: false,
-                jwt_status_validation: true,
-                signature_algorithms_supported: HashSet::from([Algorithm::HS256]),
-                ..Default::default()
-            },
-        );
         let status_list = start_status_list(
             &iss_config,
             InitForIssArgs {
-                validators: Arc::new(validators),
+                status_list_validator: JwtValidator::for_status_list(
+                    &HashSet::from([Algorithm::HS256]),
+                    false,
+                ),
                 key_service: Arc::new(key_service),
                 token_cache: token_cache.clone(),
                 logger: None,
@@ -1507,7 +1476,6 @@ mod test {
         })
         .expect("http client should be constructed");
 
-        let validators = JwtValidatorCache::default();
         let key_service = KeyService::default();
         let mut mock_server = MockServer::new_with_defaults().await.unwrap();
         key_service
@@ -1534,21 +1502,14 @@ mod test {
             tokens: HashMap::new(),
             openid_config: Some(mock_server.openid_config()),
         };
-        validators.init_status_list_validators(
-            &iss_config,
-            &JwtConfig {
-                jwks: None,
-                jwt_sig_validation: false,
-                jwt_status_validation: true,
-                signature_algorithms_supported: HashSet::from([Algorithm::HS256]),
-                ..Default::default()
-            },
-        );
         // 1-second max so the test runs fast
         let status_list = start_status_list(
             &iss_config,
             InitForIssArgs {
-                validators: Arc::new(validators),
+                status_list_validator: JwtValidator::for_status_list(
+                    &HashSet::from([Algorithm::HS256]),
+                    false,
+                ),
                 key_service: Arc::new(key_service),
                 token_cache: TokenCache::default(),
                 logger: None,
@@ -1589,7 +1550,6 @@ mod test {
         })
         .expect("http client should be constructed");
 
-        let validators = JwtValidatorCache::default();
         let key_service = KeyService::default();
         let mut mock_server = MockServer::new_with_defaults().await.unwrap();
         key_service
@@ -1619,20 +1579,13 @@ mod test {
             tokens: HashMap::new(),
             openid_config: Some(mock_server.openid_config()),
         };
-        validators.init_status_list_validators(
-            &iss_config,
-            &JwtConfig {
-                jwks: None,
-                jwt_sig_validation: false,
-                jwt_status_validation: true,
-                signature_algorithms_supported: HashSet::from([Algorithm::HS256]),
-                ..Default::default()
-            },
-        );
         let status_list = start_status_list(
             &iss_config,
             InitForIssArgs {
-                validators: Arc::new(validators),
+                status_list_validator: JwtValidator::for_status_list(
+                    &HashSet::from([Algorithm::HS256]),
+                    false,
+                ),
                 key_service: Arc::new(key_service),
                 token_cache: TokenCache::default(),
                 logger: None,
@@ -1662,6 +1615,49 @@ mod test {
                 list: vec![0b0000_0001],
             },
             "refresh did not respect the configured cap over the JWT ttl",
+        );
+    }
+
+    /// A list signed with an algorithm outside `signature_algorithms_supported`
+    /// is refused by name, before its signature is checked.
+    #[tokio::test]
+    async fn list_signed_with_unsupported_algorithm_is_refused() {
+        let mut mock = MockServer::new_with_defaults()
+            .await
+            .expect("mock server should start");
+        mock.serve_status_list(MockStatusList {
+            list: &[0],
+            ..Default::default()
+        });
+        let uri = mock
+            .status_list_endpoint()
+            .expect("the mock serves a status list");
+        let source = StatusListSource {
+            uri: uri.clone(),
+            iss: mock.issuer(),
+            validator: JwtValidator::for_status_list(&HashSet::from([Algorithm::RS256]), true),
+            key_service: Arc::new(KeyService::default()),
+            http_client: HttpClient::new(HttpClientConfig {
+                max_retries: 0,
+                retry_delay: Duration::from_millis(3),
+                request_timeout: Duration::from_secs(5),
+                max_response_size_bytes: None,
+            })
+            .expect("http client should be constructed"),
+        };
+
+        let err = source
+            .fetch()
+            .await
+            .err()
+            .expect("an HS256 list must be refused when only RS256 is supported");
+        assert!(
+            matches!(
+                &err,
+                UpdateStatusListError::UnsupportedAlgorithm { url, alg: Algorithm::HS256 }
+                    if *url == uri.to_string()
+            ),
+            "the refusal must name the list and its algorithm, got: {err:?}"
         );
     }
 }

@@ -25,7 +25,7 @@ use crate::{
         LoadedIssuer, OpenIdConfig, TokenCache,
         loading_state::TrustedIssuerLoadingState,
         status_list::{InitForIssArgs, start_status_list},
-        validation::JwtValidatorCache,
+        validation::{JwtValidator, JwtValidatorCache},
     },
     jwt_config::{DEFAULT_JWKS_REFRESH_INTERVAL_SECS, TrustedIssuerLoaderConfig},
     log::{BaseLogEntry, LogEntry, LogWriter, Logger},
@@ -385,16 +385,15 @@ async fn install_trusted_issuer(
             .await?;
     }
 
-    // Loading the status list needs its validators; the token validators then
-    // check tokens against that list.
+    // The token validators check tokens against the list loaded here.
     let status_list = if loader.jwt_config.jwt_status_validation {
-        loader
-            .validators
-            .init_status_list_validators(&iss_config, &loader.jwt_config);
         start_status_list(
             &iss_config,
             InitForIssArgs {
-                validators: loader.validators.clone(),
+                status_list_validator: JwtValidator::for_status_list(
+                    &loader.jwt_config.signature_algorithms_supported,
+                    loader.jwt_config.jwt_sig_validation,
+                ),
                 key_service: loader.key_service.clone(),
                 token_cache: loader.token_cache.clone(),
                 logger: loader.logger.clone(),

@@ -34,7 +34,7 @@ use crate::jwt::TokenCache;
 use crate::jwt::key_service::KeyService;
 use crate::jwt::test_utils::{MockServer, MockStatusList, MockStatusListIss, TokenTypeHeader};
 use crate::jwt::validation::{
-    JwtValidatorCache, TokenKind, ValidateJwtError, ValidatedJwt, ValidatorInfo,
+    JwtValidator, JwtValidatorCache, TokenKind, ValidateJwtError, ValidatedJwt, ValidatorInfo,
 };
 
 /// Far enough that no scheduled refresh runs while a test is checking the first list.
@@ -162,13 +162,15 @@ impl Case {
             ..Default::default()
         };
         let validators = Arc::new(JwtValidatorCache::default());
-        validators.init_status_list_validators(&iss_config, &jwt_config);
 
         let cancel_tkn = CancellationToken::new();
         let status_list = start_status_list(
             &iss_config,
             InitForIssArgs {
-                validators: validators.clone(),
+                status_list_validator: JwtValidator::for_status_list(
+                    &jwt_config.signature_algorithms_supported,
+                    jwt_config.jwt_sig_validation,
+                ),
                 key_service: Arc::new(key_service),
                 token_cache: TokenCache::default(),
                 logger: None,

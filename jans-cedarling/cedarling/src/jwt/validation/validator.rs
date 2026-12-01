@@ -119,51 +119,48 @@ impl JwtValidator {
         (validator, key)
     }
 
-    /// Creates a new validator for status list tokens. It does not check `sub`:
-    /// one validator serves every status list endpoint of an issuer, and the
-    /// status list parser binds `sub` to the URL it fetched.
-    pub(super) fn new_status_list_tkn_validator(
-        iss: Option<&'_ IssClaim>,
-        algorithm: Algorithm,
+    /// Creates the validator for an issuer's status list JWT, accepting any of
+    /// `algorithms`. It does not check `sub` or `iss`: the status list parser
+    /// binds `sub` to the URL it fetched, and `iss` is optional in a status list
+    /// JWT ([draft-ietf-oauth-status-list-21 §5.1]), so the caller refuses one
+    /// that names another issuer.
+    ///
+    /// [draft-ietf-oauth-status-list-21 §5.1]: https://www.ietf.org/archive/id/draft-ietf-oauth-status-list-21.html#section-5.1
+    pub(crate) fn for_status_list(
+        algorithms: &HashSet<Algorithm>,
         validate_signature: bool,
-    ) -> (Self, ValidatorInfo<'_>) {
-        let token_kind = TokenKind::StatusList;
-
-        let mut validation = Validation::new(algorithm);
-        // The status list parser checks `exp` with this validator's leeway, so its
-        // error names the date the list expired.
-        validation.validate_exp = false;
-        validation.validate_nbf = true;
-
-        // we will validate the missing claims in another function since the
-        // jsonwebtoken crate does not support required custom claims
-        // ... but this defaults to true so we need to set it to false.
-        validation.required_spec_claims.clear();
-        validation.validate_aud = false;
+    ) -> Self {
+        let validation = Validation {
+            algorithms: algorithms.iter().copied().collect(),
+            // The status list parser checks `exp` with this validator's leeway, so
+            // its error names the date the list expired.
+            validate_exp: false,
+            validate_nbf: true,
+            // `jsonwebtoken` cannot require custom claims, so they are checked
+            // after decoding; its own required claims default to `exp`.
+            required_spec_claims: HashSet::new(),
+            validate_aud: false,
+            ..Validation::default()
+        };
 
         let required_claims = ["sub", "iat", "status_list"]
             .into_iter()
             .map(std::convert::Into::into)
             .collect();
 
-        let key = ValidatorInfo {
-            iss,
-            token_kind,
-            algorithm,
-        };
-
-        let validator = JwtValidator {
+        JwtValidator {
             validation,
-            // `iss` is optional in a status list JWT (draft-ietf-oauth-status-list-21
-            // §5.1); the caller refuses one that names another issuer.
             expected_iss: None,
             required_claims,
             validate_signature,
             validate_status_list: false,
             status_list: None,
-        };
+        }
+    }
 
-        (validator, key)
+    /// Whether a JWT signed with `alg` may pass this validator.
+    pub(crate) fn supports(&self, alg: Algorithm) -> bool {
+        self.validation.algorithms.contains(&alg)
     }
 
     /// The clock-skew leeway, in seconds, this validator allows on `exp` and `nbf`.

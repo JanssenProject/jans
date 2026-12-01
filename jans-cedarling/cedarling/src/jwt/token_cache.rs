@@ -605,14 +605,14 @@ mod tests {
 
         let idp = iss("https://idp.example.com");
         cache
-            .lookup_jwt(&TokenKind::StatusList, "jwt", &idp)
+            .lookup_jwt(&access_token_kind(), "jwt", &idp)
             .miss()
             .expect("a disabled cache finds nothing")
             .save(token, now);
 
         assert!(
             cache
-                .lookup_jwt(&TokenKind::StatusList, "jwt", &idp)
+                .lookup_jwt(&access_token_kind(), "jwt", &idp)
                 .hit()
                 .is_none(),
             "max_ttl=0 should disable token cache even when the token has exp"
@@ -627,14 +627,14 @@ mod tests {
 
         let idp = iss("https://idp.example.com");
         cache
-            .lookup_jwt(&TokenKind::StatusList, "jwt", &idp)
+            .lookup_jwt(&access_token_kind(), "jwt", &idp)
             .miss()
             .expect("a disabled cache finds nothing")
             .save(token, now);
 
         assert!(
             cache
-                .lookup_jwt(&TokenKind::StatusList, "jwt", &idp)
+                .lookup_jwt(&access_token_kind(), "jwt", &idp)
                 .hit()
                 .is_none(),
             "max_ttl=0 should not cache tokens without exp"
