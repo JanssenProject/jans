@@ -2440,10 +2440,10 @@ mod test {
         );
     }
 
-    /// An `iss` array that contains the issuer passes, the same rule the
-    /// validator applies after the signature check.
+    /// `iss` is a single string (RFC 7519 §4.1.1), so an array is refused even
+    /// when it names the issuer and the issuer signed the token.
     #[test]
-    async fn token_with_array_iss_containing_issuer_is_accepted() {
+    async fn token_with_array_iss_is_refused_as_invalid_issuer() {
         let acme = StaticIdp::start("acme_key").await;
         let token_types = TokenTypes::build([acme.issuer("Acme", "Acme::Access_token", &[])], [])
             .expect("test token types should build");
@@ -2455,13 +2455,17 @@ mod test {
             "sub": "u",
             "exp": u64::MAX,
         }));
-        let tokens = vec![TokenInput::new("Acme::Access_token".to_string(), token)];
-        let result = validate_all(&svc, &tokens, None, &token_types, None).await;
+        let err = svc
+            .validate_single_token(&IssuerName::for_test("Acme"), &HashSet::new(), &token)
+            .expect_err("an `iss` array must be refused");
 
-        let errors = metrics.snapshot_and_reset().error_counters;
         assert!(
-            matches!(&result.as_deref(), Ok([TokenValidation::Accepted(_)])),
-            "an `iss` array naming the issuer must pass, got {result:?}, errors {errors:?}"
+            matches!(
+                &err,
+                super::ValidateJwtError::ValidateJwt(e)
+                    if *e.kind() == jsonwebtoken::errors::ErrorKind::InvalidIssuer
+            ),
+            "the token must fail its `iss` check, got {err:?}"
         );
     }
 

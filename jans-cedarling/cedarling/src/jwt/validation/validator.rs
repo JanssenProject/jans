@@ -314,24 +314,22 @@ impl JwtValidator {
     /// Validate the `iss` claim against [`Self::expected_iss`] using
     /// canonical [`IssClaim`] equality.
     ///
-    /// When an expected issuer is configured, the claim MUST be present and
-    /// MUST be a string (or array of strings) that normalizes to the
-    /// expected value. Missing / non-string `iss` is rejected — defaults to
-    /// safe rather than silently accepting tokens with no usable issuer.
+    /// When an expected issuer is configured, the claim MUST be a string that
+    /// normalizes to the expected value. A missing `iss`, or one that is not a
+    /// single string ([RFC 7519 §4.1.1]), is refused rather than read as some
+    /// issuer.
+    ///
+    /// [RFC 7519 §4.1.1]: https://www.rfc-editor.org/rfc/rfc7519#section-4.1.1
     fn validate_iss(&self, claims: &Value) -> Result<(), ValidateJwtError> {
         let Some(expected) = self.expected_iss.as_ref() else {
             return Ok(());
         };
-        let invalid = || ValidateJwtError::ValidateJwt(new_error(ErrorKind::InvalidIssuer));
-        let matched = match claims.get("iss") {
-            Some(Value::String(iss)) => IssClaim::new(iss) == *expected,
-            Some(Value::Array(iss_values)) => iss_values
-                .iter()
-                .filter_map(Value::as_str)
-                .any(|iss| IssClaim::new(iss) == *expected),
-            _ => false,
-        };
-        if matched { Ok(()) } else { Err(invalid()) }
+        match claims.get("iss").and_then(Value::as_str) {
+            Some(iss) if IssClaim::new(iss) == *expected => Ok(()),
+            _ => Err(ValidateJwtError::ValidateJwt(new_error(
+                ErrorKind::InvalidIssuer,
+            ))),
+        }
     }
 }
 
