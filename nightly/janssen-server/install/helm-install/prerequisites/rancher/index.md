@@ -47,14 +47,14 @@ Open a kubectl shell from the top right navigation menu `>_` and run:
 === "MySQL"
 
     ```bash
-    wget https://raw.githubusercontent.com/JanssenProject/jans/nightly/automation/mysql.yaml
+    wget https://raw.githubusercontent.com/JanssenProject/jans/vreplace-janssen-version/automation/mysql.yaml
     kubectl apply -f mysql.yaml # adjust values as preferred
     ```
 
 === "PostgreSQL"
 
     ```bash 
-    wget https://raw.githubusercontent.com/JanssenProject/jans/nightly/automation/pgsql.yaml
+    wget https://raw.githubusercontent.com/JanssenProject/jans/vreplace-janssen-version/automation/pgsql.yaml
     kubectl apply -f pgsql.yaml # adjust values as preferred
     ```
 
@@ -65,7 +65,7 @@ Use this option if you are running a single-node Docker test environment or lack
 
 ### 2. Configure Ingress and Traffic Management
 
-Follow this [guide](../ingress-setup.md) to choose between the modern Gateway API (recommended) or the legacy Kubernetes Ingress.
+Follow this [guide](../external-access.md) to choose between the modern Gateway API (recommended) or the legacy Kubernetes Ingress.
 
 
 ### 3. Install Janssen
