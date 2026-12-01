@@ -11,6 +11,7 @@ use tokio_util::sync::CancellationToken;
 
 use crate::{
     LogLevel, LogWriter,
+    common::retry::Backoff,
     common::{issuer_utils::IssClaim, policy_store::IssuerName},
     http::HttpClient,
     jwt::{
@@ -32,9 +33,8 @@ use super::{
 
 struct StatusListUpdateCtx {
     source: StatusListSource,
-    /// Interval until the next refresh: the JWT `ttl` capped by `refresh_interval_max`,
-    /// see [`effective_refresh_interval`].
-    refresh_interval: Duration,
+    /// When the next refresh runs.
+    schedule: RefreshSchedule,
     /// Upper bound on the refresh interval. The Status List JWT's `ttl`
     /// claim is honored when present, but capped to this value; when the JWT omits
     /// `ttl`, this value is used directly.
@@ -197,6 +197,54 @@ fn next_refresh_in(
     }
 }
 
+/// When the refresh task fetches the list next. After a failed fetch it waits
+/// less than the regular interval, backing off exponentially from
+/// [`MIN_REFRESH_INTERVAL`], so a list that could not be loaded is soon retried
+/// without the task hammering an issuer that stays down; a successful fetch
+/// restores the regular interval.
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct RefreshSchedule {
+    /// The JWT `ttl` capped by `refresh_interval_max`, see
+    /// [`effective_refresh_interval`].
+    interval: Duration,
+    /// Failed fetches since the last successful one.
+    failures: u32,
+}
+
+impl RefreshSchedule {
+    fn after_load(interval: Duration) -> Self {
+        Self {
+            interval,
+            failures: 0,
+        }
+    }
+
+    fn after_failed_load(interval: Duration) -> Self {
+        Self {
+            interval,
+            failures: 1,
+        }
+    }
+
+    fn record_success(&mut self, interval: Duration) {
+        *self = Self::after_load(interval);
+    }
+
+    fn record_failure(&mut self) {
+        self.failures = self.failures.saturating_add(1);
+    }
+
+    /// How long to wait before the next fetch: the regular wait (see
+    /// [`next_refresh_in`]), shortened by the backoff after a failure.
+    fn next_in(&self, expiry: Option<StatusListExpiry>, now: u64) -> Duration {
+        let regular = next_refresh_in(self.interval, expiry, now);
+        match self.failures.checked_sub(1) {
+            None => regular,
+            Some(retry) => regular.min(Backoff::exponential(MIN_REFRESH_INTERVAL).delay(retry)),
+        }
+    }
+}
+
 /// One issuer's status list: its refresh task writes it and the validators of
 /// the issuer's tokens read it, so a token is only checked against the list of
 /// its own issuer.
@@ -348,10 +396,7 @@ async fn load_and_keep_updated(
         key_service,
         http_client,
     };
-    let FirstLoad {
-        state,
-        refresh_interval,
-    } = first_load(&source, refresh_interval_max).await;
+    let FirstLoad { state, schedule } = first_load(&source, refresh_interval_max).await;
     if let StatusListState::Unavailable(unavailable) = &state {
         logger.log_any(JwtLogEntry::new(
             format!(
@@ -360,7 +405,9 @@ async fn load_and_keep_updated(
                  attempt in {} s",
                 source.uri,
                 unavailable.cause(),
-                refresh_interval.as_secs(),
+                schedule
+                    .next_in(None, jsonwebtoken::get_current_timestamp())
+                    .as_secs(),
             ),
             Some(LogLevel::ERROR),
         ));
@@ -371,7 +418,7 @@ async fn load_and_keep_updated(
     let writer = StatusListWriter::new(list.clone(), move || token_cache.invalidate_issuer(&iss));
     let ctx = StatusListUpdateCtx {
         source,
-        refresh_interval,
+        schedule,
         refresh_interval_max,
         logger,
     };
@@ -384,11 +431,11 @@ async fn load_and_keep_updated(
 /// The state of a status list after its first fetch, and when to refresh it.
 struct FirstLoad {
     state: StatusListState,
-    refresh_interval: Duration,
+    schedule: RefreshSchedule,
 }
 
 /// Fetches the list for the first time. A list that cannot be loaded starts as
-/// unavailable and is retried at `refresh_interval_max`.
+/// unavailable and is retried with a backoff.
 async fn first_load(source: &StatusListSource, refresh_interval_max: Duration) -> FirstLoad {
     match source.fetch().await {
         // Per the IETF `oauth-status-list` spec, the JWT's `ttl` claim drives the
@@ -399,14 +446,17 @@ async fn first_load(source: &StatusListSource, refresh_interval_max: Duration) -
         // stale forever.
         Ok(parsed) => FirstLoad {
             state: StatusListState::Usable(parsed.list),
-            refresh_interval: effective_refresh_interval(parsed.ttl_secs, refresh_interval_max),
+            schedule: RefreshSchedule::after_load(effective_refresh_interval(
+                parsed.ttl_secs,
+                refresh_interval_max,
+            )),
         },
         Err(err) => FirstLoad {
             state: StatusListState::Unavailable(UnavailableStatusList::new(
                 jsonwebtoken::get_current_timestamp(),
                 Arc::new(err),
             )),
-            refresh_interval: refresh_interval_max,
+            schedule: RefreshSchedule::after_failed_load(refresh_interval_max),
         },
     }
 }
@@ -602,25 +652,20 @@ async fn keep_status_list_updated_until_cancelled<F: Fn()>(
         .await;
 }
 
-/// Keeps the status list updated, refreshing it every `refresh_interval` and no
-/// later than its expiry.
+/// Keeps the status list updated as its [`RefreshSchedule`] says.
 async fn keep_status_list_updated<F: Fn()>(
     mut writer: StatusListWriter<F>,
     ctx: StatusListUpdateCtx,
 ) {
     let StatusListUpdateCtx {
         source,
-        mut refresh_interval,
+        mut schedule,
         refresh_interval_max,
         logger,
     } = ctx;
 
     loop {
-        let wait = next_refresh_in(
-            refresh_interval,
-            writer.list.expiry(),
-            jsonwebtoken::get_current_timestamp(),
-        );
+        let wait = schedule.next_in(writer.list.expiry(), jsonwebtoken::get_current_timestamp());
         writer.expire_during(sleep(wait)).await;
 
         let parsed = match writer.expire_during(source.fetch()).await {
@@ -632,7 +677,8 @@ async fn keep_status_list_updated<F: Fn()>(
                 if !outcome.keeps_list() {
                     writer.mark_unavailable(now, err.clone());
                 }
-                let next_attempt = next_refresh_in(refresh_interval, writer.list.expiry(), now);
+                schedule.record_failure();
+                let next_attempt = schedule.next_in(writer.list.expiry(), now);
                 logger.log_any(JwtLogEntry::new(
                     format!(
                         "failed to refresh {source}: {err}; {outcome}; next attempt in {} s",
@@ -645,7 +691,10 @@ async fn keep_status_list_updated<F: Fn()>(
         };
         // Honor the refreshed JWT's `ttl` but cap it at the configured max; if the
         // refreshed JWT no longer has `ttl`, use the max directly.
-        refresh_interval = effective_refresh_interval(parsed.ttl_secs, refresh_interval_max);
+        schedule.record_success(effective_refresh_interval(
+            parsed.ttl_secs,
+            refresh_interval_max,
+        ));
         writer.replace(parsed.list);
     }
 }
@@ -1109,7 +1158,7 @@ mod test {
                 key_service: Arc::new(KeyService::default()),
                 http_client,
             },
-            refresh_interval: Duration::from_millis(10),
+            schedule: RefreshSchedule::after_load(Duration::from_millis(10)),
             refresh_interval_max: Duration::from_millis(10),
             logger: None,
         };
@@ -1665,5 +1714,114 @@ mod test {
             ),
             "the refusal must name the list and its algorithm, got: {err:?}"
         );
+    }
+
+    /// Each failed fetch doubles the wait from `MIN_REFRESH_INTERVAL`, never past
+    /// the regular interval, and a successful fetch restores the interval.
+    #[test]
+    fn refresh_schedule_backs_off_after_failures_and_resets_on_success() {
+        let interval = Duration::from_secs(300);
+        let mut schedule = RefreshSchedule::after_failed_load(interval);
+        let waits: Vec<u64> = (0..8)
+            .map(|_| {
+                let wait = schedule.next_in(None, 0).as_secs();
+                schedule.record_failure();
+                wait
+            })
+            .collect();
+        assert_eq!(
+            waits,
+            [5, 10, 20, 40, 80, 160, 300, 300],
+            "retries back off from 5 s and are capped by the interval"
+        );
+
+        schedule.record_success(interval);
+        assert_eq!(
+            schedule.next_in(None, 0),
+            interval,
+            "a successful fetch restores the regular interval"
+        );
+        assert_eq!(
+            RefreshSchedule::after_load(Duration::from_millis(200)).next_in(None, 0),
+            Duration::from_millis(200),
+            "a list that loaded waits the regular interval, even below 5 s"
+        );
+    }
+
+    /// A list that could not be loaded is retried soon, not after the whole
+    /// refresh interval: one failed fetch, such as the issuer restarting, would
+    /// otherwise reject every token that carries `status` for that long.
+    #[tokio::test]
+    async fn unavailable_list_is_retried_before_the_refresh_interval() {
+        let http_client = HttpClient::new(HttpClientConfig {
+            max_retries: 0,
+            retry_delay: Duration::from_millis(3),
+            request_timeout: Duration::from_millis(500),
+            max_response_size_bytes: None,
+        })
+        .expect("http client should be constructed");
+        let mut mock_server = MockServer::new_with_defaults()
+            .await
+            .expect("mock server should start");
+        let key_service = KeyService::default();
+        key_service
+            .fetch_keys(
+                &mock_server.openid_config().issuer,
+                &mock_server.openid_config().jwks_uri,
+                None,
+                http_client.clone(),
+            )
+            .await
+            .expect("mock JWKS should load");
+        mock_server.fail_status_list_endpoint(1);
+        let issuer = TrustedIssuer::from_configuration(
+            "some_iss",
+            mock_server
+                .openid_config_endpoint()
+                .expect("mock serves an OpenID configuration"),
+        )
+        .expect("test configuration endpoint should derive an iss");
+        let iss_config = IssuerConfig {
+            policy: Arc::new(issuer),
+            openid_config: Some(mock_server.openid_config()),
+        };
+
+        let status_list = start_status_list(
+            &iss_config,
+            InitForIssArgs {
+                status_list_validator: JwtValidator::for_status_list(
+                    &HashSet::from([Algorithm::HS256]),
+                    true,
+                ),
+                key_service: Arc::new(key_service),
+                token_cache: TokenCache::default(),
+                logger: None,
+                http_client,
+                refresh_interval_max: Duration::from_secs(300),
+                cancel_tkn: CancellationToken::new(),
+            },
+        )
+        .await
+        .expect("the mock issuer publishes a status list");
+        assert!(
+            status_list.state.load().as_usable().is_none(),
+            "the first fetch failed, so the list starts unavailable"
+        );
+
+        // the issuer is back
+        mock_server.serve_status_list(MockStatusList {
+            list: &[0],
+            ..Default::default()
+        });
+        let deadline = tokio::time::Instant::now() + MIN_REFRESH_INTERVAL * 2;
+        while status_list.state.load().as_usable().is_none() {
+            assert!(
+                tokio::time::Instant::now() < deadline,
+                "the unavailable list must be retried within {:?}, not after the 300 s \
+                 refresh interval",
+                MIN_REFRESH_INTERVAL * 2
+            );
+            tokio::time::sleep(Duration::from_millis(100)).await;
+        }
     }
 }
