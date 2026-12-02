@@ -30,13 +30,7 @@ public class MetricsUtil {
             }
             
             int fmsLen = fms.size();
-            
             if (fmsLen == 0) continue;
-            
-            if (fmsLen == 1) {
-                gata.put(hash, fms.get(0));
-                continue;
-            }
             
             FlowMetrics acc = new FlowMetrics();            
             IntHMap tv = acc.getTemplateViews();
@@ -58,8 +52,8 @@ public class MetricsUtil {
                 acc.setSuccessful(acc.getSuccessful() + s);
                 acc.setFailed(acc.getFailed() + f);
 
-                sar += s * fm.getSuccessAvgRuntime();
-                far += f * fm.getFailedAvgRuntime();
+                sar += (double) s * fm.getSuccessAvgRuntime();
+                far += (double) f * fm.getFailedAvgRuntime();
                 
                 accumulate(tv, fm.getTemplateViews());
                 accumulate(fce, fm.getFailedCommonErrors());
@@ -79,8 +73,8 @@ public class MetricsUtil {
             s = acc.getSuccessful();
             f = acc.getFailed();
             
-            acc.setSuccessAvgRuntime(s < 1 ? 0 : Double.valueOf(sar / s).intValue());
-            acc.setFailedAvgRuntime(f < 1 ? 0 : Double.valueOf(far / f).intValue());
+            acc.setSuccessAvgRuntime(s < 1 ? 0 : (int) (sar / s));
+            acc.setFailedAvgRuntime(f < 1 ? 0 : (int) (far / f));
             
             fce = computeFrequent(fce, maxErrsTracked);
             acc.setFailedCommonErrors(fce);
@@ -99,6 +93,7 @@ public class MetricsUtil {
         summary.setFlowQnames(hqns);
         summary.setPaths(paths);
         summary.setErrors(errors);
+
         return summary;
         
     }
