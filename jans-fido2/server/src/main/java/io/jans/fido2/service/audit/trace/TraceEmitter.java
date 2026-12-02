@@ -7,6 +7,8 @@
 package io.jans.fido2.service.audit.trace;
 
 import java.nio.file.Path;
+import java.util.Arrays;
+import java.util.List;
 import java.security.PrivateKey;
 import java.time.Clock;
 import java.util.UUID;
@@ -101,7 +103,8 @@ public class TraceEmitter {
 			log.error("TRACE record not sent: fido2TraceProducerId is required when fido2TraceEnabled is true");
 			return;
 		}
-		Runnable task = () -> deliver(configuration, type, outcome, sessionId);
+		List<String> identity = deliveryIdentity(configuration, appConfiguration.getIssuer());
+		Runnable task = () -> deliver(identity, type, outcome, sessionId);
 		try {
 			if (delivery != null) {
 				delivery.execute(task);
@@ -120,14 +123,25 @@ public class TraceEmitter {
 		return droppedRecords.get();
 	}
 
-	void deliver(Fido2Configuration configuration, TraceRecordBuilder.CeremonyType type,
+	/**
+	 * The settings that decide what a record is signed with and where it is sent. A configuration save creates
+	 * a new object, so records are compared by these values rather than by object identity.
+	 */
+	static List<String> deliveryIdentity(Fido2Configuration c, String issuer) {
+		return Arrays.asList(issuer, c.getFido2TraceProducerId(), c.getFido2TraceEndpoint(),
+				c.getFido2TraceKeyStorePath(), c.getFido2TraceKeyAlias(), c.getLockAuditClientId(),
+				c.getLockAuditClientPassword());
+	}
+
+	void deliver(List<String> queuedIdentity, TraceRecordBuilder.CeremonyType type,
 			TraceRecordBuilder.Outcome outcome, String sessionId) {
 		try {
 			// The transport reads the endpoint and credentials from the current configuration. A record queued
-			// under an older configuration would be posted to the new one, so it is dropped before it is signed.
+			// under different settings would be posted to the new ones, so it is dropped before it is signed.
 			// Signing first would consume a sequence number and leave a gap in the producer chain.
-			if (appConfiguration.getFido2Configuration() != configuration) {
-				log.error("TRACE record not sent: the configuration changed before it was signed");
+			Fido2Configuration configuration = appConfiguration.getFido2Configuration();
+			if (configuration == null || !queuedIdentity.equals(deliveryIdentity(configuration, appConfiguration.getIssuer()))) {
+				log.error("TRACE record not sent: the delivery settings changed before it was signed");
 				return;
 			}
 			Pipeline current = pipeline(configuration);

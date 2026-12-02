@@ -16,6 +16,7 @@ import io.jans.fido2.model.trust.NativeFailureDiagnostic;
 import io.jans.fido2.service.ChallengeGenerator;
 import io.jans.fido2.service.audit.LockAuditEventCollector;
 import io.jans.fido2.service.audit.trace.TraceEmitter;
+import io.jans.fido2.service.persist.UserSessionIdService;
 import io.jans.fido2.service.audit.trace.TraceRecordBuilder;
 import io.jans.fido2.service.external.ExternalFido2Service;
 import io.jans.fido2.service.persist.AuthenticationPersistenceService;
@@ -57,6 +58,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
@@ -93,6 +95,9 @@ class AssertionServiceTest {
     private LockAuditEventCollector lockAuditEventCollector;
     @Mock
     private TraceEmitter traceEmitter;
+
+    @Mock
+    private UserSessionIdService userSessionIdService;
     @Mock
     private ChallengeGenerator challengeGenerator;
     @Mock
@@ -619,6 +624,43 @@ class AssertionServiceTest {
         verify(lockAuditEventCollector).collect(captor.capture());
         assertEquals("ALLOW", captor.getValue().getDecisionResult());
         assertEquals("info", captor.getValue().getSeverityLevel());
+        // Persisted, so the TRACE outcome agrees with the ALLOW audit event: SUCCESS, for the entry's session.
+        verify(traceEmitter).emit(TraceRecordBuilder.CeremonyType.ASSERTION, TraceRecordBuilder.Outcome.SUCCESS, "sess-auth");
+    }
+
+    /** A TRACE failure must never change the ceremony: the response is still returned and the audit event is still collected. */
+    @Test
+    void verify_ifTraceEmitterThrows_ceremonyResponseIsUnchanged() {        Fido2AuthenticationData authData = pendingCeremony("alice");
+        Fido2AuthenticationEntry entry = mock(Fido2AuthenticationEntry.class);
+        when(entry.getAuthenticationData()).thenReturn(authData);
+        when(entry.getRpId()).thenReturn("rp");
+        when(entry.getSessionStateId()).thenReturn("sess-auth");
+
+        stubCeremonyLookup(entry);
+        // verifyNullOrEmptyString/verifyClientJSON/getChallenge/findByChallenge come from
+        // stubCeremonyLookup above; this layers the "origin" field the plain stub lacks, needed once
+        // the ceremony proceeds past domain verification.
+        when(commonVerifiers.verifyClientJSON(any()))
+                .thenReturn(mapper.createObjectNode().put("origin", "https://rp.example.com"));
+        stubHistoryExpiration(1296000);
+
+        Fido2RegistrationData registrationData = new Fido2RegistrationData();
+        registrationData.setUsername("alice");
+        Fido2RegistrationEntry registrationEntry = mock(Fido2RegistrationEntry.class);
+        when(registrationEntry.getRegistrationData()).thenReturn(registrationData);
+        when(registrationEntry.getRegistrationStatus()).thenReturn(Fido2RegistrationStatus.registered);
+        when(registrationPersistenceService.findByPublicKeyId(any(), any())).thenReturn(Optional.of(registrationEntry));
+        doThrow(new RuntimeException("trace queue unavailable")).when(traceEmitter).emit(any(), any(), any());
+
+        try (MockedStatic<CommonUtilService> mockedStatic = mockStatic(CommonUtilService.class)) {
+            mockedStatic.when(() -> CommonUtilService.toJsonNode(any())).thenReturn(mapper.createObjectNode());
+
+            AssertionResult challengedResult = assertionResultWithChallenge();
+            assertNotNull(assertionService.verify(challengedResult));
+        }
+
+        verify(authenticationPersistenceService).update(entry);
+        verify(lockAuditEventCollector).collect(any());
         // Persisted, so the TRACE outcome agrees with the ALLOW audit event: SUCCESS, for the entry's session.
         verify(traceEmitter).emit(TraceRecordBuilder.CeremonyType.ASSERTION, TraceRecordBuilder.Outcome.SUCCESS, "sess-auth");
     }

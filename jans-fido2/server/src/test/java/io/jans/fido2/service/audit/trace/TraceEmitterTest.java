@@ -185,6 +185,7 @@ class TraceEmitterTest {
 		replacement.setFido2TraceEnabled(true);
 		replacement.setFido2TraceProducerId(configuration.getFido2TraceProducerId());
 		replacement.setFido2TraceKeyStorePath(configuration.getFido2TraceKeyStorePath());
+		replacement.setFido2TraceEndpoint("https://lock.example.com/other/audit/trace");
 		when(appConfiguration.getFido2Configuration()).thenReturn(replacement);
 		queued.forEach(Runnable::run);
 
@@ -240,5 +241,21 @@ class TraceEmitterTest {
 		emitter.emit(TraceRecordBuilder.CeremonyType.REGISTRATION, TraceRecordBuilder.Outcome.SUCCESS, "sess-9");
 
 		verifyNoInteractions(transport);
+	}
+
+	@Test
+	void deliver_ifSettingsUnchangedAfterReloadWithANewObject_stillDeliversTheQueuedRecord() {
+		List<Runnable> queued = new ArrayList<>();
+		emitter.delivery = queued::add;
+		emitter.emit(TraceRecordBuilder.CeremonyType.ASSERTION, TraceRecordBuilder.Outcome.SUCCESS, "sess-R");
+		Fido2Configuration reloaded = new Fido2Configuration();
+		reloaded.setFido2TraceEnabled(true);
+		reloaded.setFido2TraceProducerId(configuration.getFido2TraceProducerId());
+		reloaded.setFido2TraceKeyStorePath(configuration.getFido2TraceKeyStorePath());
+		when(appConfiguration.getFido2Configuration()).thenReturn(reloaded);
+
+		queued.forEach(Runnable::run);
+
+		verify(transport).deliver(anyString());
 	}
 }
