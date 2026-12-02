@@ -72491,7 +72491,7 @@ Workflows are named `<domain>-<purpose>.yml` with a matching `name:` field:
 |---|---|
 | `build-` | produce/publish artifacts (Maven, containers, packages, docs, sandbox) |
 | `test-` | acceptance/integration/unit tests |
-| `scan-` | security & quality scanning (CodeQL, Sonar, Scorecard, Dependency Review, SBOM, CBOM, pen-test) |
+| `scan-` | security & quality scanning (CodeQL, Scorecard, Dependency Review, SBOM, CBOM, pen-test) |
 | `release-` | release orchestration (bump/tag, backport, crates.io) |
 | `ci-` / `lint-` | PR gate checks and linters |
 | `ops-` | repository automation and housekeeping |
@@ -72623,7 +72623,6 @@ output, and where results land, then describes the pen-test that correlates them
 |---|---|---|---|---|
 | CodeQL | `scan-codeql.yml` | source SAST (python/js/go) | SARIF | GitHub code scanning |
 | Dependency Review | `scan-dependency.yml` | changed dependency manifests (PR) | PR annotations | inline PR only |
-| Sonar | `scan-sonar.yml` | quality + security hotspots per module | Sonar report | SonarCloud (off-platform) |
 | Scorecard | `scan-scorecard.yml` | supply-chain posture | SARIF | code scanning + artifact + OpenSSF |
 | SBOM (Parlay + sbomqs) | `scan-sbom.yml` | dependency graph + compliance | signed JSON | release assets |
 | CBOM (cbomkit) | `scan-cbom.yml` | crypto algorithms, protocols, certs, keys | signed CycloneDX 1.6 JSON | release asset `jans-cbom.json`; image CBOM workflow artifact only |
@@ -73080,7 +73079,6 @@ One row per workflow under `.github/workflows/`. See
 |---|---|---|
 | `scan-codeql.yml` | push/PR | CodeQL SAST (python/js/go). |
 | `scan-dependency.yml` | PR | dependency-review of changed manifests. |
-| `scan-sonar.yml` | push/PR, dispatch | SonarCloud quality/security scan per module. |
 | `scan-scorecard.yml` | push main, weekly | OpenSSF Scorecard. |
 | `scan-sbom.yml` | tag `v**`/`nightly` | enriched SBOM + compliance reports to release assets. |
 | `scan-cbom.yml` | after tag-push `build-publish.yml`, dispatch | signed CBOM (crypto inventory) to release assets; image CBOM on dispatch. |
