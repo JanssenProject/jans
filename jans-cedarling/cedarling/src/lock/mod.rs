@@ -285,9 +285,11 @@ pub(crate) struct LockService {
     logger: Option<LoggerWeak>,
     cancel_tkn: CancellationToken,
     lock_origin: url::Origin,
-    /// `None` when the token cannot be sent and nothing but the policy store needs it.
+    /// `None` when the token cannot be sent and no audit stream needs it; TRACE and
+    /// policy store requests then go without it.
     access_token: Option<LockAccessToken>,
-    /// Where TRACE records go; `None` when TRACE is off or Lock publishes no endpoint.
+    /// Where TRACE records go; `None` when TRACE is off, there is no endpoint the
+    /// token may go to, the gRPC client cannot be built, or the token cannot be sent.
     #[cfg(not(target_arch = "wasm32"))]
     trace_sink: Option<Arc<TraceSink>>,
 }
@@ -764,7 +766,8 @@ pub enum InitLockServiceError {
     InsecureConfigUri(String),
 }
 
-/// The TRACE sink; `None` when TRACE is off, or with a warning when there is no
+/// The TRACE sink; `None` when TRACE is off, when the token cannot be sent
+/// (`LockService::new` already warned), or with a warning when there is no
 /// endpoint the Lock token may go to: Cedarling still decides, and each decision
 /// reports that no record was sent.
 #[cfg(not(target_arch = "wasm32"))]
@@ -1775,10 +1778,32 @@ mod test {
 
     #[cfg(not(target_arch = "wasm32"))]
     #[tokio::test]
-    async fn unsendable_token_without_audit_warns_and_starts_without_trace() {
+    async fn unsendable_token_without_audit_warns_once_and_starts_without_trace() {
         use crate::LogStorage;
 
-        for &transport in TRANSPORTS {
+        /// TRACE as started, and the one `WARN` startup should log.
+        struct Case {
+            transport: Option<LockTransport>,
+            warning: String,
+        }
+
+        const WITHOUT_TOKEN: &str = "requests to Lock Server, such as for the policy store, \
+                                     go without a token";
+        let with_trace = TRANSPORTS.iter().map(|&transport| Case {
+            transport: Some(transport),
+            warning: format!(
+                "the Lock access token cannot be sent as an HTTP Bearer header: \
+                 TRACE records will not be sent, and {WITHOUT_TOKEN}"
+            ),
+        });
+        let without_trace = std::iter::once(Case {
+            transport: None,
+            warning: format!(
+                "the Lock access token cannot be sent as an HTTP Bearer header: {WITHOUT_TOKEN}"
+            ),
+        });
+
+        for Case { transport, warning } in with_trace.chain(without_trace) {
             let mock_idp_server = Server::new_async().await;
             let mut mock_lock_server = Server::new_async().await;
             let MockedLockConfig {
@@ -1799,17 +1824,17 @@ mod test {
                 Arc::new(MetricsCollector::new(MetricsMode::Local)),
                 None,
                 HttpClientConfig::default(),
-                Some(TraceRoute {
+                transport.map(|transport| TraceRoute {
                     endpoint: &TraceEndpoint::Discovered,
                     transport,
                 }),
             )
             .await
-            .expect("TRACE is not needed to decide, so Cedarling should start");
+            .expect("no audit stream needs the token, so Cedarling should start");
 
             assert!(
                 service.trace_sink().is_none(),
-                "TRACE over {transport:?} cannot send the token, so there should be no sink"
+                "TRACE {transport:?} cannot send the token, so there should be no sink"
             );
             assert!(
                 service
@@ -1817,18 +1842,16 @@ mod test {
                     .is_none(),
                 "the policy store should get no bearer it cannot send"
             );
-            let warned = log.pop_logs().iter().any(|entry| {
-                entry["level"] == "WARN"
-                    && entry["message"].as_str()
-                        == Some(
-                            "the Lock access token cannot be sent as an HTTP Bearer header: \
-                             TRACE records will not be sent, and requests to Lock Server, \
-                             such as for the policy store, go without a token",
-                        )
-            });
-            assert!(
-                warned,
-                "startup should warn that TRACE over {transport:?} is off"
+            let warnings: Vec<String> = log
+                .pop_logs()
+                .iter()
+                .filter(|entry| entry["level"] == "WARN")
+                .filter_map(|entry| entry["message"].as_str().map(str::to_string))
+                .collect();
+            assert_eq!(
+                warnings,
+                vec![warning],
+                "TRACE {transport:?}: startup should warn once, naming only what is off"
             );
         }
     }
