@@ -723,14 +723,9 @@ fn policy_store_http_client(
     else {
         return Ok(None);
     };
-    let Some(token) = log.policy_store_bearer_for(source.url()) else {
+    let Some(auth_header) = log.policy_store_bearer_for(source.url()) else {
         return Ok(None);
     };
-    let Ok(mut auth_header) = reqwest::header::HeaderValue::from_str(&format!("Bearer {token}"))
-    else {
-        return Ok(None);
-    };
-    auth_header.set_sensitive(true);
     let mut headers = reqwest::header::HeaderMap::new();
     headers.insert(reqwest::header::AUTHORIZATION, auth_header);
     let client = http::HttpClient::new_with_builder(
