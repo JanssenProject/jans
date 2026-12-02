@@ -42,7 +42,7 @@ From command-line interface, use CURL to access this endpoint. For example:
 curl https://janssen-host-name/jans-auth/.well-known/openid-configuration
 ```
 
-This should return JSON response from Janssen Server as per OpenId
+This should return JSON response from Janssen Server as per OpenID
 specification. Sample below:
 
 ```text
@@ -147,7 +147,7 @@ Individual modules of the Janssen Server will continue to write their operationa
 
 -----------------------------
 
-## How do I check the version of Janssen server?
+## How do I check the version of Janssen Server?
 
 ```commandline
 /opt/jans/bin/show_version.py
@@ -178,7 +178,7 @@ configure the Janssen Server.
 ## Does the Janssen Server uninstall process remove the data store as well?
 
 No. For all persistence options, the
-Janssen server uninstall steps ([this](./vm-install/suse.md#uninstall)
+Janssen Server uninstall steps ([this](./vm-install/suse.md#uninstall)
 for instance) will only remove the Janssen Server
 software and it'll keep the data store untouched. Removing the data store is at
 the discretion of the

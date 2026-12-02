@@ -40,7 +40,7 @@ Click [here](./2fa-basics.md) to learn more about 2FA in Casa.
 
 ## Finish configuration
 
-Once you are done with testing, you may use casa as the default authentication method of
+Once you are done with testing, you may use Casa as the default authentication method of
 Janssen Server using [TUI](../../janssen-server/config-guide/config-tools/jans-tui/README.md)
  to log in users via Casa for all applications the server protects.
 

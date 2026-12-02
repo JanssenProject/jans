@@ -145,7 +145,7 @@ Using `create-group` operation, we can create groups into Janssen Server. As we 
 jans cli -scim --schema GroupResource
 ```
 
-The Janssen server also provides sample schema. To get the sample schema of `GroupResource`:
+The Janssen Server also provides sample schema. To get the sample schema of `GroupResource`:
 
 ```bash title="Command"
 jans cli -scim --schema-sample GroupResource
