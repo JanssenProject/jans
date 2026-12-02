@@ -44,7 +44,6 @@ One row per workflow under `.github/workflows/`. See
 |---|---|---|
 | `scan-codeql.yml` | push/PR | CodeQL SAST (python/js/go). |
 | `scan-dependency.yml` | PR | dependency-review of changed manifests. |
-| `scan-sonar.yml` | push/PR, dispatch | SonarCloud quality/security scan per module. |
 | `scan-scorecard.yml` | push main, weekly | OpenSSF Scorecard. |
 | `scan-sbom.yml` | tag `v**`/`nightly` | enriched SBOM + compliance reports to release assets. |
 | `scan-cbom.yml` | after tag-push `build-publish.yml`, dispatch | signed CBOM (crypto inventory) to release assets; image CBOM on dispatch. |
