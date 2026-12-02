@@ -258,4 +258,20 @@ class TraceEmitterTest {
 
 		verify(transport).deliver(anyString());
 	}
+
+	@Test
+	void deliver_ifTracingDisabledAfterQueueing_neitherSignsNorSends() {
+		List<Runnable> queued = new ArrayList<>();
+		emitter.delivery = queued::add;
+		emitter.emit(TraceRecordBuilder.CeremonyType.REGISTRATION, TraceRecordBuilder.Outcome.SUCCESS, "sess-D");
+		Fido2Configuration disabled = new Fido2Configuration();
+		disabled.setFido2TraceEnabled(false);
+		disabled.setFido2TraceProducerId(configuration.getFido2TraceProducerId());
+		disabled.setFido2TraceKeyStorePath(configuration.getFido2TraceKeyStorePath());
+		when(appConfiguration.getFido2Configuration()).thenReturn(disabled);
+
+		queued.forEach(Runnable::run);
+
+		verifyNoInteractions(transport);
+	}
 }

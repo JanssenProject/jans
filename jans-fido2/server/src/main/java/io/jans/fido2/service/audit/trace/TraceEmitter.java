@@ -140,7 +140,11 @@ public class TraceEmitter {
 			// under different settings would be posted to the new ones, so it is dropped before it is signed.
 			// Signing first would consume a sequence number and leave a gap in the producer chain.
 			Fido2Configuration configuration = appConfiguration.getFido2Configuration();
-			if (configuration == null || !queuedIdentity.equals(deliveryIdentity(configuration, appConfiguration.getIssuer()))) {
+			if (configuration == null || !configuration.isFido2TraceEnabled()) {
+				log.debug("TRACE record not sent: tracing was disabled before it was signed");
+				return;
+			}
+			if (!queuedIdentity.equals(deliveryIdentity(configuration, appConfiguration.getIssuer()))) {
 				log.error("TRACE record not sent: the delivery settings changed before it was signed");
 				return;
 			}
