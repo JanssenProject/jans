@@ -14,7 +14,7 @@ use crate::common::issuer_utils::IssClaim;
 use crate::jwt::token::Token;
 use crate::jwt::validation::TokenKind;
 use crate::log::{BaseLogEntry, LogEntry, LogWriter, Logger};
-use crate::sparkv::{Config, HashMapSparKV};
+use crate::sparkv::{Config, ExpiresAt, HashMapSparKV};
 
 /// A dedicated cache for storing validated JWT tokens.
 ///
@@ -166,10 +166,17 @@ impl TokenCache {
             index_keys.push(IndexKey::Custom.index_value());
         }
 
+        let expired_at = match ExpiresAt::after(Utc::now(), Duration::seconds(duration)) {
+            Ok(expired_at) => expired_at,
+            Err(err) => {
+                self.log_warn(format!("could not set token to token cache: {err}"));
+                return;
+            },
+        };
         let result = cache
             .write()
             .expect("token cache mutex shouldn't be poisoned")
-            .set_with_ttl(&key, token, Duration::seconds(duration), &index_keys);
+            .set(&key, token, expired_at, &index_keys);
         if let Err(err) = result {
             self.log_warn(format!("could not set token to token cache: {err}"));
         }
@@ -194,7 +201,7 @@ impl TokenCache {
             return max_ttl;
         };
         // Anchor the remaining lifetime to insert time (`Utc::now()`), not the
-        // request-start `now`: sparkv stamps the entry from insert, so using the
+        // request-start `now`: the entry's expiry is stamped at insert, so using the
         // older `now` would over-extend the TTL and let the cache serve a token the
         // fresh path already rejects as expired. An elapsed `exp` is never cached.
         let duration = exp - Utc::now().timestamp();

@@ -3,10 +3,11 @@
 //
 // Copyright (c) 2024, Gluu, Inc.
 
-use chrono::Duration;
-use std::sync::Mutex;
+use chrono::{Duration, Utc};
+use std::fmt::Debug;
+use std::sync::{Mutex, MutexGuard};
 
-use crate::sparkv::{BTreeSparKV, Config as ConfigSparKV};
+use crate::sparkv::{BTreeSparKV, Config as ConfigSparKV, ExpiresAt, InvalidTtl};
 
 use super::LogLevel;
 use super::err_log_entry::ErrorLogEntry;
@@ -22,6 +23,7 @@ const STORAGE_MUTEX_EXPECT_MESSAGE: &str = "MemoryLogger storage mutex should un
 /// A logger that store logs in-memory.
 pub(crate) struct MemoryLogger {
     storage: Mutex<BTreeSparKV<LogJson>>,
+    log_ttl: Duration,
     log_level: LogLevel,
     pdp_id: PdpID,
     app_name: Option<ApplicationName>,
@@ -36,12 +38,13 @@ impl MemoryLogger {
     ) -> Self {
         let default_config: ConfigSparKV = ConfigSparKV::default();
 
+        let log_ttl = Duration::new(
+            config.log_ttl.try_into().expect("u64 that fits in a i64"),
+            0,
+        )
+        .expect("a valid duration");
+
         let sparkv_config = ConfigSparKV {
-            default_ttl: Duration::new(
-                config.log_ttl.try_into().expect("u64 that fits in a i64"),
-                0,
-            )
-            .expect("a valid duration"),
             max_items: config.max_items.unwrap_or(default_config.max_items),
             max_item_size: config.max_item_size.unwrap_or(default_config.max_item_size),
             // Let SparKV evict the earliest-expiring entry on capacity overflow.
@@ -57,6 +60,7 @@ impl MemoryLogger {
                 sparkv_config,
                 Some(|json: &LogJson| json.as_str().len()),
             )),
+            log_ttl,
             log_level,
             pdp_id,
             app_name,
@@ -64,26 +68,38 @@ impl MemoryLogger {
     }
 
     fn log_entry<T: Loggable>(&self, entry: &T) {
+        let expired_at = match ExpiresAt::after(Utc::now(), self.log_ttl) {
+            Ok(expired_at) => expired_at,
+            // A zero `log_ttl` expires a log at once, so there is nothing to store.
+            Err(InvalidTtl::NotPositive) => return,
+            Err(err @ InvalidTtl::Overflow) => return self.log_not_stored(entry, err),
+        };
         let entry_id = entry.get_id().to_string();
         let index_keys = entry.get_index_keys();
         let json = LogJson::from_loggable(entry);
 
         let err = {
-            let mut storage = self.storage.lock().expect(STORAGE_MUTEX_EXPECT_MESSAGE);
-            match storage.set(&entry_id, json, index_keys.as_slice()) {
+            let mut storage = self.storage();
+            match storage.set(&entry_id, json, expired_at, index_keys.as_slice()) {
                 Ok(()) => return,
                 Err(err) => err,
             }
         };
+        self.log_not_stored(entry, err);
+    }
 
-        // Storage failed even though SparKV is configured to evict on capacity.
-        // Surface the original entry's id/request_id via ErrorLogEntry so a
-        // dropped entry stays correlatable in fallback output.
+    /// Surfaces the original entry's id and request id via `ErrorLogEntry`, so a
+    /// dropped entry stays correlatable in fallback output.
+    fn log_not_stored<T: Loggable>(&self, entry: &T, err: impl Debug) {
         let err_entry = ErrorLogEntry::from_loggable(
             entry,
             format!("could not store LogEntry to memory: {err:?}"),
         );
         fallback::log(err_entry, &self.pdp_id, self.app_name.as_ref());
+    }
+
+    fn storage(&self) -> MutexGuard<'_, BTreeSparKV<LogJson>> {
+        self.storage.lock().expect(STORAGE_MUTEX_EXPECT_MESSAGE)
     }
 }
 
@@ -146,46 +162,32 @@ impl LogWriter for MemoryLogger {
     }
 }
 
-impl MemoryLogger {
-    /// Locks the storage with expired entries purged, so reads that bypass
-    /// sparkv's per-key expiry check (drain, keys, index lookups) honor `log_ttl`.
-    fn live_storage(&self) -> std::sync::MutexGuard<'_, BTreeSparKV<LogJson>> {
-        let mut storage = self.storage.lock().expect(STORAGE_MUTEX_EXPECT_MESSAGE);
-        storage.clear_expired();
-        storage
-    }
-}
-
 // Implementation of LogStorage
 impl LogStorage for MemoryLogger {
     fn pop_logs(&self) -> Vec<serde_json::Value> {
-        self.live_storage()
+        self.storage()
             .drain()
             .map(|(_k, json)| json.to_value())
             .collect()
     }
 
     fn get_log_by_id(&self, id: &str) -> Option<serde_json::Value> {
-        self.storage
-            .lock()
-            .expect(STORAGE_MUTEX_EXPECT_MESSAGE)
-            .get(id)
-            .map(LogJson::to_value)
+        self.storage().get(id).map(LogJson::to_value)
     }
 
     fn get_log_ids(&self) -> Vec<String> {
-        self.live_storage().get_keys()
+        self.storage().get_keys()
     }
 
     fn get_logs_by_tag(&self, tag: &str) -> Vec<serde_json::Value> {
-        self.live_storage()
+        self.storage()
             .get_by_index_key(tag)
             .map(LogJson::to_value)
             .collect()
     }
 
     fn get_logs_by_request_id(&self, request_id: &str) -> Vec<serde_json::Value> {
-        self.live_storage()
+        self.storage()
             .get_by_index_key(request_id)
             .map(LogJson::to_value)
             .collect()
@@ -198,7 +200,7 @@ impl LogStorage for MemoryLogger {
     ) -> Vec<serde_json::Value> {
         let key = composite_key(request_id, tag);
 
-        self.live_storage()
+        self.storage()
             .get_by_index_key(&key)
             .map(LogJson::to_value)
             .collect()
@@ -564,5 +566,89 @@ mod tests {
                 "expected most-recent entry {id} to be retained after overflow"
             );
         }
+    }
+
+    /// Stores `entry` as `log_entry` does, but expiring after `ttl`: `log_ttl` is in
+    /// whole seconds, too long for a test to wait.
+    fn store_expiring(logger: &MemoryLogger, entry: &LogEntry, ttl: Duration) {
+        let expired_at = ExpiresAt::after(Utc::now(), ttl).expect("a positive TTL");
+        logger
+            .storage()
+            .set(
+                &entry.get_id().to_string(),
+                LogJson::from_loggable(entry),
+                expired_at,
+                &entry.get_index_keys(),
+            )
+            .expect("the log should be stored");
+    }
+
+    #[test]
+    fn expired_logs_are_not_read_and_reads_do_not_purge() {
+        let request_id = gen_uuid7();
+        let logger = create_memory_logger(PdpID::new(), None);
+        let entry = LogEntry::new(BaseLogEntry::new_system_opt_request_id(
+            LogLevel::INFO,
+            Some(request_id),
+        ));
+        store_expiring(&logger, &entry, Duration::milliseconds(10));
+        std::thread::sleep(std::time::Duration::from_millis(20));
+
+        let request_id = request_id.to_string();
+        let tag = LogType::System.to_string();
+        assert!(
+            logger.get_log_ids().is_empty(),
+            "get_log_ids should skip an expired log"
+        );
+        assert!(
+            logger.get_log_by_id(&entry.get_id().to_string()).is_none(),
+            "get_log_by_id should skip an expired log"
+        );
+        assert!(
+            logger.get_logs_by_tag(&tag).is_empty(),
+            "get_logs_by_tag should skip an expired log"
+        );
+        assert!(
+            logger.get_logs_by_request_id(&request_id).is_empty(),
+            "get_logs_by_request_id should skip an expired log"
+        );
+        assert!(
+            logger
+                .get_logs_by_request_id_and_tag(&request_id, &tag)
+                .is_empty(),
+            "get_logs_by_request_id_and_tag should skip an expired log"
+        );
+        assert_eq!(
+            logger.storage().len(),
+            1,
+            "reads should not purge the expired log"
+        );
+        assert!(
+            logger.pop_logs().is_empty(),
+            "pop_logs should skip an expired log"
+        );
+    }
+
+    #[test]
+    fn zero_log_ttl_stores_nothing() {
+        let logger = MemoryLogger::new(
+            MemoryLogConfig {
+                log_ttl: 0,
+                max_items: None,
+                max_item_size: None,
+            },
+            LogLevel::TRACE,
+            PdpID::new(),
+            None,
+        );
+        logger.log_any(LogEntry::new(BaseLogEntry::new_system_opt_request_id(
+            LogLevel::INFO,
+            None,
+        )));
+        assert_eq!(
+            logger.storage().len(),
+            0,
+            "a log that expires at once should not take capacity"
+        );
     }
 }

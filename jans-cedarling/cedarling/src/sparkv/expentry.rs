@@ -5,36 +5,21 @@
  * Copyright (c) 2024 U-Zyn Chua
  */
 
-use chrono::Duration;
-use chrono::prelude::*;
-
+use super::expires_at::ExpiresAt;
 use super::kventry::KvEntry;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ExpEntry {
     pub key: String,
-    pub expired_at: DateTime<Utc>,
+    pub expired_at: ExpiresAt,
 }
 
 impl ExpEntry {
-    pub fn new<S: AsRef<str>>(key: S, expiration: Duration) -> Self {
-        let expired_at: DateTime<Utc> = Utc::now() + expiration;
-        Self {
-            key: key.as_ref().into(),
-            expired_at,
-        }
-    }
-
     pub fn from_kv_entry<T>(kv_entry: &KvEntry<T>) -> Self {
         Self {
             key: kv_entry.key.clone(),
             expired_at: kv_entry.expired_at,
         }
-    }
-
-    #[must_use]
-    pub fn is_expired(&self) -> bool {
-        self.expired_at < Utc::now()
     }
 }
 
@@ -57,30 +42,21 @@ impl PartialOrd for ExpEntry {
 
 #[cfg(test)]
 mod tests {
+    use chrono::{Duration, Utc};
+
     use super::*;
 
-    #[test]
-    fn test_new() {
-        let before = Utc::now();
-        let item = ExpEntry::new("key", Duration::seconds(10));
-        let after = Utc::now();
-        assert_eq!(
-            item.key, "key",
-            "ExpEntry key should match the provided key"
-        );
-        assert!(
-            item.expired_at >= before + Duration::seconds(10),
-            "expired_at should be at least before + 10s"
-        );
-        assert!(
-            item.expired_at <= after + Duration::seconds(10),
-            "expired_at should be at most after + 10s"
-        );
+    fn expiring_in(key: &str, ttl: Duration) -> ExpEntry {
+        ExpEntry {
+            key: key.into(),
+            expired_at: ExpiresAt::after(Utc::now(), ttl).expect("a positive TTL"),
+        }
     }
 
     #[test]
     fn test_from_kventry() {
-        let kv_entry = KvEntry::new("keyFromKV", "value from KV", Duration::seconds(10));
+        let expired_at = ExpiresAt::after(Utc::now(), Duration::seconds(10)).expect("positive");
+        let kv_entry = KvEntry::new("keyFromKV", "value from KV", expired_at);
         let exp_item = ExpEntry::from_kv_entry(&kv_entry);
         assert_eq!(
             exp_item.key, "keyFromKV",
@@ -94,8 +70,8 @@ mod tests {
 
     #[test]
     fn test_cmp() {
-        let item_small = ExpEntry::new("k1", Duration::seconds(10));
-        let item_big = ExpEntry::new("k2", Duration::seconds(8000));
+        let item_small = expiring_in("k1", Duration::seconds(10));
+        let item_big = expiring_in("k2", Duration::seconds(8000));
         assert!(
             item_small > item_big,
             "min-heap: smaller TTL should be greater in ordering"
@@ -103,16 +79,6 @@ mod tests {
         assert!(
             item_big < item_small,
             "min-heap: larger TTL should be smaller in ordering"
-        );
-    }
-
-    #[test]
-    fn test_is_expired() {
-        let item = ExpEntry::new("k1", Duration::seconds(0));
-        std::thread::sleep(std::time::Duration::from_nanos(200));
-        assert!(
-            item.is_expired(),
-            "entry with 0s TTL should be expired after a short sleep"
         );
     }
 }

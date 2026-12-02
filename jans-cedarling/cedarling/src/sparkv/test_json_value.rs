@@ -3,8 +3,13 @@
 //
 // Copyright (c) 2024, Gluu, Inc.
 
-use super::BTreeSparKV;
-use super::Config;
+use chrono::{Duration, Utc};
+
+use super::{BTreeSparKV, Config, ExpiresAt};
+
+fn later() -> ExpiresAt {
+    ExpiresAt::after(Utc::now(), Duration::minutes(5)).expect("a positive TTL")
+}
 
 #[cfg(test)]
 fn json_value_size(value: &serde_json::Value) -> usize {
@@ -92,7 +97,7 @@ fn simple_serde_json() {
     let mut sparkv =
         BTreeSparKV::<serde_json::Value>::with_config_and_sizer(config, Some(json_value_size));
     let json = first_json();
-    sparkv.set("first", json.clone(), &[]).unwrap();
+    sparkv.set("first", json.clone(), later(), &[]).unwrap();
     let stored_first = sparkv.get("first").unwrap();
     assert_eq!(
         &json, stored_first,
@@ -108,7 +113,7 @@ fn type_serde_json() {
     let mut sparkv =
         BTreeSparKV::<serde_json::Value>::with_config_and_sizer(config, Some(json_value_size));
     let json = first_json();
-    sparkv.set("first", json.clone(), &[]).unwrap();
+    sparkv.set("first", json.clone(), later(), &[]).unwrap();
 
     // now make sure it's actually stored as the value, not as a String
     let kv = sparkv.get_item("first").unwrap();
@@ -131,7 +136,7 @@ fn fails_size_calculator() {
         BTreeSparKV::<serde_json::Value>::with_config_and_sizer(config, Some(json_value_size));
 
     let error = sparkv
-        .set("first", json.clone(), &[])
+        .set("first", json.clone(), later(), &[])
         .expect_err("setting a value larger than max_item_size should return ItemSizeExceeded");
     assert!(
         matches!(error, super::Error::ItemSizeExceeded),
@@ -142,8 +147,8 @@ fn fails_size_calculator() {
 #[test]
 fn two_json_items() {
     let mut sparkv = BTreeSparKV::<serde_json::Value>::new();
-    sparkv.set("first", first_json(), &[]).unwrap();
-    sparkv.set("second", second_json(), &[]).unwrap();
+    sparkv.set("first", first_json(), later(), &[]).unwrap();
+    sparkv.set("second", second_json(), later(), &[]).unwrap();
 
     let fj = sparkv.get("first").unwrap();
     assert_eq!(
@@ -163,8 +168,8 @@ fn two_json_items() {
 #[test]
 fn drain_all_json_items() {
     let mut sparkv = BTreeSparKV::<serde_json::Value>::new();
-    sparkv.set("first", first_json(), &[]).unwrap();
-    sparkv.set("second", second_json(), &[]).unwrap();
+    sparkv.set("first", first_json(), later(), &[]).unwrap();
+    sparkv.set("second", second_json(), later(), &[]).unwrap();
 
     let all_items = sparkv.drain();
     let all_values = all_items.map(|(_, v)| v).collect::<Vec<_>>();
@@ -181,8 +186,12 @@ fn drain_all_json_items() {
 fn rc_json_items() {
     use std::rc::Rc;
     let mut sparkv = BTreeSparKV::<Rc<serde_json::Value>>::new();
-    sparkv.set("first", Rc::new(first_json()), &[]).unwrap();
-    sparkv.set("second", Rc::new(second_json()), &[]).unwrap();
+    sparkv
+        .set("first", Rc::new(first_json()), later(), &[])
+        .unwrap();
+    sparkv
+        .set("second", Rc::new(second_json()), later(), &[])
+        .unwrap();
 
     let all_items = sparkv.drain();
     let all_values = all_items.map(|(_, v)| v).collect::<Vec<_>>();

@@ -9,6 +9,7 @@ use std::collections::{BTreeMap, BinaryHeap, HashMap};
 mod config;
 mod error;
 mod expentry;
+mod expires_at;
 mod index;
 mod kventry;
 mod map;
@@ -16,12 +17,12 @@ mod map;
 pub use config::Config;
 pub use error::Error;
 pub use expentry::ExpEntry;
+pub use expires_at::{ExpiresAt, InvalidTtl};
 use index::HashMapIndex;
 pub use kventry::KvEntry;
 pub use map::Map;
 
-use chrono::Duration;
-use chrono::prelude::*;
+use chrono::{DateTime, Utc};
 
 /// BTreeMap-backed `SparKV`. Provides sorted iteration for consumers like `MemoryLogger`.
 pub type BTreeSparKV<T> = SparKV<BTreeMap<String, KvEntry<T>>, T>;
@@ -52,7 +53,8 @@ pub struct Iter<'a, T, M>
 where
     M: Map<T> + 'a,
 {
-    value_iter: M::Iter<'a>,
+    entries: M::Iter<'a>,
+    now: DateTime<Utc>,
     // Required for the compiler to prove T: 'a on this struct.
     // The GAT bound `where T: 'a` on Map::Iter<'a> constrains the
     // associated type but does not propagate to Iter's own well-formedness.
@@ -66,13 +68,14 @@ where
     type Item = (&'a String, &'a T);
 
     fn next(&mut self) -> Option<Self::Item> {
-        self.value_iter
-            .next()
+        let now = self.now;
+        self.entries
+            .find(|kventry| kventry.expired_at.is_live(now))
             .map(|kventry| (&kventry.key, &kventry.value))
     }
 
     fn size_hint(&self) -> (usize, Option<usize>) {
-        self.value_iter.size_hint()
+        (0, self.entries.size_hint().1)
     }
 }
 
@@ -81,7 +84,8 @@ pub struct DrainIter<T, M>
 where
     M: Map<T>,
 {
-    value_iter: M::IntoIter,
+    entries: M::IntoIter,
+    now: DateTime<Utc>,
 }
 
 impl<T, M> Iterator for DrainIter<T, M>
@@ -91,13 +95,14 @@ where
     type Item = (String, T);
 
     fn next(&mut self) -> Option<Self::Item> {
-        self.value_iter
-            .next()
+        let now = self.now;
+        self.entries
+            .find(|kventry| kventry.expired_at.is_live(now))
             .map(|kventry| (kventry.key, kventry.value))
     }
 
     fn size_hint(&self) -> (usize, Option<usize>) {
-        self.value_iter.size_hint()
+        (0, self.entries.size_hint().1)
     }
 }
 
@@ -135,20 +140,18 @@ where
         }
     }
 
-    pub fn set(&mut self, key: &str, value: T, index_keys: &[String]) -> Result<(), Error> {
-        self.set_with_ttl(key, value, self.config.default_ttl, index_keys)
-    }
-
-    pub fn set_with_ttl(
+    /// Stores `value` until `expired_at`, which the caller builds so it owns the TTL
+    /// and can store the same instant next to the value.
+    pub fn set(
         &mut self,
         key: &str,
         value: T,
-        ttl: Duration,
+        expired_at: ExpiresAt,
         index_keys: &[String],
     ) -> Result<(), Error> {
         self.clear_expired_if_auto();
         self.ensure_item_size(&value)?;
-        self.ensure_max_ttl(ttl)?;
+        self.ensure_max_ttl(expired_at, Utc::now())?;
 
         if let Err(err) = self.ensure_capacity_ignore_key(key) {
             // check if we have no capacity and config parameter is active
@@ -162,7 +165,7 @@ where
             }
         }
 
-        let item: KvEntry<T> = KvEntry::new(key, value, ttl);
+        let item: KvEntry<T> = KvEntry::new(key, value, expired_at);
         let exp_item: ExpEntry = ExpEntry::from_kv_entry(&item);
 
         self.expiries.push(exp_item);
@@ -176,16 +179,17 @@ where
         Ok(())
     }
 
+    /// The value, if the entry has not expired.
     #[must_use]
     pub fn get(&self, key: &str) -> Option<&T> {
         Some(&self.get_item(key)?.value)
     }
 
-    // Only returns if it is not yet expired
+    /// The entry, if it has not expired.
     #[must_use]
     pub fn get_item(&self, key: &str) -> Option<&KvEntry<T>> {
         let item = self.data.get(key)?;
-        (item.expired_at > Utc::now()).then_some(item)
+        item.expired_at.is_live(Utc::now()).then_some(item)
     }
 
     #[must_use]
@@ -193,30 +197,31 @@ where
         self.expiries.peek()
     }
 
+    /// The keys of entries that have not expired.
     #[must_use]
     pub fn get_keys(&self) -> Vec<String> {
-        self.data.keys().cloned().collect()
+        self.iter().map(|(key, _)| key.clone()).collect()
     }
 
-    /// Return an iterator of (key,value) : (&String,&T).
+    /// The (key, value) pairs of entries that have not expired.
     #[must_use]
     pub fn iter(&self) -> Iter<'_, T, M> {
         Iter {
-            value_iter: self.data.values(),
+            entries: self.data.values(),
+            now: Utc::now(),
             _phantom: std::marker::PhantomData,
         }
     }
 
-    /// Return an iterator of (key,value) : (String,T) which empties the container.
-    /// All entries will be owned by the iterator, and yielded entries will not be checked against expiry.
-    /// All entries and expiries will be cleared.
+    /// Empties the container and yields the (key, value) pairs of entries that had
+    /// not expired; expired entries are dropped with the rest.
     pub fn drain(&mut self) -> DrainIter<T, M> {
-        // assume that slightly-expired entries should be returned.
         self.expiries.clear();
         self.index.clear();
         let data_only = std::mem::replace(&mut self.data, M::new());
         DrainIter {
-            value_iter: data_only.into_values(),
+            entries: data_only.into_values(),
+            now: Utc::now(),
         }
     }
 
@@ -228,19 +233,23 @@ where
         Some(item.value)
     }
 
+    /// Entries stored, including expired ones not yet purged: counting only live
+    /// entries would scan the whole map.
     #[must_use]
     pub fn len(&self) -> usize {
         self.data.len()
     }
 
+    /// Whether nothing is stored, including expired entries not yet purged.
     #[must_use]
     pub fn is_empty(&self) -> bool {
         self.data.is_empty()
     }
 
+    /// Whether the key holds an entry that has not expired.
     #[must_use]
     pub fn contains_key(&self, key: &str) -> bool {
-        self.data.contains_key(key)
+        self.get_item(key).is_some()
     }
 
     /// Removes only last element from expires `BinaryHeap`, even if value is not expired.
@@ -258,25 +267,25 @@ where
     }
 
     pub fn clear_expired(&mut self) -> usize {
+        let now = Utc::now();
         let mut cleared_count: usize = 0;
         while let Some(exp_item) = self.expiries.peek().cloned() {
-            if exp_item.is_expired() {
-                let should_pop = match self.data.get(&exp_item.key) {
-                    Some(kv_entry) => {
-                        kv_entry.key == exp_item.key && kv_entry.expired_at == exp_item.expired_at
-                    },
-                    None => false,
-                };
-
-                if should_pop {
-                    cleared_count += 1;
-                    self.pop(&exp_item.key);
-                }
-                // remove current item from expiries
-                self.expiries.pop();
-            } else {
+            if exp_item.expired_at.is_live(now) {
                 break;
             }
+            let should_pop = match self.data.get(&exp_item.key) {
+                Some(kv_entry) => {
+                    kv_entry.key == exp_item.key && kv_entry.expired_at == exp_item.expired_at
+                },
+                None => false,
+            };
+
+            if should_pop {
+                cleared_count += 1;
+                self.pop(&exp_item.key);
+            }
+            // remove current item from expiries
+            self.expiries.pop();
         }
         cleared_count
     }
@@ -292,8 +301,7 @@ where
             .add_key_value(index::IndexKey(index_key.into()), value_key);
     }
 
-    /// Get values by index key.
-    /// Iterator is sorted by value keys.
+    /// Values of entries under `index_key` that have not expired, sorted by key.
     pub fn get_by_index_key<'a>(&'a self, index_key: &'a str) -> impl Iterator<Item = &'a T> {
         let mut keys = self
             .index
@@ -301,8 +309,11 @@ where
             .collect::<Vec<_>>();
         keys.sort();
 
-        keys.into_iter()
-            .filter_map(move |value_key| self.data.get(&value_key.0).map(|entry| &entry.value))
+        let now = Utc::now();
+        keys.into_iter().filter_map(move |value_key| {
+            let entry = self.data.get(&value_key.0)?;
+            entry.expired_at.is_live(now).then_some(&entry.value)
+        })
     }
 
     /// Remove all values in database by index key
@@ -343,7 +354,8 @@ where
     }
 
     fn ensure_capacity_ignore_key(&self, key: &str) -> Result<(), Error> {
-        if self.contains_key(key) {
+        // An overwrite does not grow the map, even when the old entry has expired.
+        if self.data.contains_key(key) {
             return Ok(());
         }
         self.ensure_capacity()
@@ -363,8 +375,8 @@ where
         Ok(())
     }
 
-    fn ensure_max_ttl(&self, ttl: Duration) -> Result<(), Error> {
-        if ttl > self.config.max_ttl {
+    fn ensure_max_ttl(&self, expired_at: ExpiresAt, now: DateTime<Utc>) -> Result<(), Error> {
+        if expired_at.instant() - now > self.config.max_ttl {
             return Err(Error::TTLTooLong);
         }
         Ok(())
