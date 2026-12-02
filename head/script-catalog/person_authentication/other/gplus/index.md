@@ -33,7 +33,7 @@ Also it's mandatory to enable Google+ API:
    The count of attributes in this property should be equal to count attributes in gplus_local_attributes_list property.
    Example: email, email, name, family_name, given_name, locale
 
-4) gplus_local_attributes_list - Comma separated list of attribute names. Specify list of local attributes mapped from Google+ userInfo OpenId response.
+4) gplus_local_attributes_list - Comma separated list of attribute names. Specify list of local attributes mapped from Google+ userInfo OpenID response.
     It's optional property. It's mandatory only if gplus_deployment_type has value 'enroll'.
     The count of attributes in this property should be equal to count attributes in gplus_remote_attributes_list property.
     Local attributes list should contains next mandatory attributes: uid, mail, givenName, sn, cn.

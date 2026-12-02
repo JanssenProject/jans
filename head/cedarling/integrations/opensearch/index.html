@@ -1248,7 +1248,7 @@
   <a href="#create-and-test-a-cedar-policy" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Create and test a cedar policy
+        Create and test a Cedar policy
       </span>
     </span>
   </a>
@@ -1545,7 +1545,7 @@
   <a href="#create-and-test-a-cedar-policy" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Create and test a cedar policy
+        Create and test a Cedar policy
       </span>
     </span>
   </a>
@@ -1759,7 +1759,7 @@
 <h3 id="run-the-health-check">Run the health check<a class="headerlink" href="#run-the-health-check" title="Permanent link">#</a></h3>
 <p>With <code>curl</code>, issue a request to the cluster health <a href="https://docs.opensearch.org/docs/latest/api-reference/cluster-api/cluster-health/">endpoint</a> to check status. By default all API requests are served through port <code>9200</code>, e.g. <code>https://localhost:9200</code>. It may take some administrative work to properly issue requests from the development machine, however sending <code>curl</code> requests directly from the server where OpenSearch resides is OK for testing purposes.</p>
 <p>In this document, occurrences of <code>https://oshost</code> will refer to the root URL where OpenSearch HTTP API can be reached.</p>
-<h2 id="create-and-test-a-cedar-policy">Create and test a cedar policy<a class="headerlink" href="#create-and-test-a-cedar-policy" title="Permanent link">#</a></h2>
+<h2 id="create-and-test-a-cedar-policy">Create and test a Cedar policy<a class="headerlink" href="#create-and-test-a-cedar-policy" title="Permanent link">#</a></h2>
 <p>Here, the intention is to create a policy that looks like:</p>
 <div class="highlight"><pre><span></span><code>@id(&quot;alumni_restricted_access&quot;)
 permit(
@@ -1791,12 +1791,12 @@ when {
     }
 }
 </code></pre></div>
-<p>For this, follow the steps found <a href="https://docs.jans.io/vreplace-janssen-version/cedarling/quick-start/cedarling-quick-start/#implement-rbac-using-signed-tokens-tbac">here</a> as a guide. Note it is highly recommended to use Agama lab's policy designer in this case as well as Tarp for quickly testing the policy. </p>
+<p>For this, follow the steps found <a href="https://docs.jans.io/vreplace-janssen-version/cedarling/quick-start/cedarling-quick-start/#implement-rbac-using-signed-tokens-tbac">here</a> as a guide. Note it is highly recommended to use Agama Lab's policy designer in this case as well as Tarp for quickly testing the policy. </p>
 <p>For the short of time, there is a readily available policy store <a href="https://github.com/jgomer2001/CedarlingQuickstart/releases/download/v0.0.2/tarpDemo.cjar">here</a>.</p>
 <p><strong>Notes</strong>:</p>
 <ul>
 <li>Ensure <code>student</code> is associated to the <code>Search</code> action</li>
-<li>In Tarp, verify the issued UserInfo tokens have the <code>role</code> claim. One way to do so is adding the <code>role</code> database attribute to the <code>profile</code> OpenId scope in the server settings. In this case the registered client should have such scope associated as well as authentication requests</li>
+<li>In Tarp, verify the issued UserInfo tokens have the <code>role</code> claim. One way to do so is adding the <code>role</code> database attribute to the <code>profile</code> OpenID scope in the server settings. In this case the registered client should have such scope associated as well as authentication requests</li>
 </ul>
 <h2 id="plugin-deployment">Plugin deployment<a class="headerlink" href="#plugin-deployment" title="Permanent link">#</a></h2>
 <p>In the development machine, clone this repository (a shallow clone is recommended). <code>cd</code> to the <code>demos/opensearch-cedarling</code> and run <code>./gradlew assemble -Dopensearch.version=3.6.0</code>. Ensure <code>JAVA_HOME</code> environment points to a Java 21 installation, e.g. <code>export JAVA_HOME=/path/to/corretto-21</code>.</p>
@@ -1814,7 +1814,7 @@ when {
 </ul>
 <p>Verify the plugin was effectively deployed by running <code>curl -n https://oshost/_cat/plugins</code>. There should be an entry for <code>cedarling</code> in the table.</p>
 <h2 id="plugin-configuration">Plugin configuration<a class="headerlink" href="#plugin-configuration" title="Permanent link">#</a></h2>
-<p>OpenSearch provides endpoints for handling configuration settings of plugins as well as Java classes for reading those. However when it comes to large, complex, and nested JSON hierarchies, like the settings this plugin may require, OpenSearch facilities are not convenient. For this purpose, an additional endpoint was implemented in order to retrieve and supply configuration settings. This allows to pass complex JSON objects without hassle. Under the hood everything is converted into a big string and stored as a single setting in Opensearch.</p>
+<p>OpenSearch provides endpoints for handling configuration settings of plugins as well as Java classes for reading those. However when it comes to large, complex, and nested JSON hierarchies, like the settings this plugin may require, OpenSearch facilities are not convenient. For this purpose, an additional endpoint was implemented in order to retrieve and supply configuration settings. This allows to pass complex JSON objects without hassle. Under the hood everything is converted into a big string and stored as a single setting in OpenSearch.</p>
 <p>Check the file <a href="https://github.com/JanssenProject/jans/raw/refs/heads/main/demos/opensearch-cedarling/settings.json">settings.json</a> and fill the value corresponding to the policy store URI.</p>
 <p>With a complete settings file, transfer it to the server and call the endpoint <code>/_plugins/cedarling/settings</code>:</p>
 <div class="highlight"><pre><span></span><code>curl -n -H &#39;Content-Type: application/json&#39; -d @settings.json -X PUT https://oshost/_plugins/cedarling/settings
@@ -1827,7 +1827,7 @@ when {
 <p>In the example policy, the <code>student</code> entity type is part of the schema. It is expected all resources referenced by policies exist as OpenSearch indices in equivalence. For this, some "students" should be added:</p>
 <div class="highlight"><pre><span></span><code>curl -n -H &#39;Content-Type: application/json&#39; --data-binary @records.txt https://oshost/student/_bulk
 </code></pre></div>
-<p><a href="https://github.com/JanssenProject/jans/raw/refs/heads/main/demos/opensearch-cedarling/records.txt">Here</a> is a sample <code>records.txt</code> file. Insert more similar documents varying the <code>grad_year</code>. Learn more about Opensearch bulk requests <a href="https://docs.opensearch.org/latest/api-reference/document-apis/bulk/">here</a>.</p>
+<p><a href="https://github.com/JanssenProject/jans/raw/refs/heads/main/demos/opensearch-cedarling/records.txt">Here</a> is a sample <code>records.txt</code> file. Insert more similar documents varying the <code>grad_year</code>. Learn more about OpenSearch bulk requests <a href="https://docs.opensearch.org/latest/api-reference/document-apis/bulk/">here</a>.</p>
 <p>Issue a request to retrieve the documents added so far:</p>
 <div class="highlight"><pre><span></span><code>curl -n -H &#39;Content-Type: application/json&#39; -d @query.json https://oshost/student/_search?pretty
 </code></pre></div>
@@ -1907,7 +1907,7 @@ rm -rf ~/.gradle/daemon/*
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    April 29, 2026
+    December 02, 2026
   </span>
 
     

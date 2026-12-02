@@ -2669,7 +2669,7 @@
 <h2 id="api-protection">API Protection<a class="headerlink" href="#api-protection" title="Permanent link">#</a></h2>
 <p>Clearly, this API must not be anonymously accessed. However, the basic SCIM standard does not define a specific mechanism to prevent unauthorized requests to endpoints. There are just a few guidelines in section 2 of <a href="https://datatracker.ietf.org/doc/html/rfc7644">RFC 7644</a> concerned with authentication and authorization.</p>
 <ul>
-<li>OAUTH, This is the default and recommended mechanism</li>
+<li>OAuth, This is the default and recommended mechanism</li>
 <li>BYPASS</li>
 </ul>
 <p>Depending on the scopes associated to a token, you will be granted (or denied) access to perform certain operations. The following lists the available scopes:</p>
@@ -2731,7 +2731,7 @@
 <li>If you use SCIM custom script aslo see <code>/opt/jans/jetty/jans-scim/logs/scim_script.log</code></li>
 </ul>
 <h2 id="api-documentation-at-a-glance">API documentation at a glance<a class="headerlink" href="#api-documentation-at-a-glance" title="Permanent link">#</a></h2>
-<p><a href="https://docs.jans.io/stable/janssen-server/reference/openapi/">SCIM API</a> doc page describes about our implementation of SCIM. The API has also been documented using OpenAPI (swagger) specification for the interested. Find yaml files <a href="https://github.com/JanssenProject/jans/blob/main/jans-scim/server/src/main/resources/jans-scim-openapi.yaml">here</a>.</p>
+<p><a href="https://docs.jans.io/stable/janssen-server/reference/openapi/">SCIM API</a> doc page describes about our implementation of SCIM. The API has also been documented using OpenAPI (Swagger) specification for the interested. Find yaml files <a href="https://github.com/JanssenProject/jans/blob/main/jans-scim/server/src/main/resources/jans-scim-openapi.yaml">here</a>.</p>
 <h2 id="working-in-oauth-mode">Working in OAuth mode<a class="headerlink" href="#working-in-oauth-mode" title="Permanent link">#</a></h2>
 <p>To know more about OAuth protection mode please visit <a href="https://docs.jans.io/v1.0.14/admin/scim/oauth-protection/">here</a>.
 The SCIM API endpoints are by default protected by (Bearer) OAuth 2.0 tokens. Depending on the operation, these tokens must have certain scopes for the operations to be authorized. We need a client to get Bearer token.</p>
@@ -2789,7 +2789,7 @@ The SCIM API endpoints are by default protected by (Bearer) OAuth 2.0 tokens. De
 </ul>
 </li>
 <li>
-<p>If not supported natively, choose a library to facilitate JSON content manipulation. As you have already noticed we have been dealing with JSON for requests as well as for responses. Experience shows that being able to map from objects (or data structures) of your language to Json and vice-versa helps save hours of coding.</p>
+<p>If not supported natively, choose a library to facilitate JSON content manipulation. As you have already noticed we have been dealing with JSON for requests as well as for responses. Experience shows that being able to map from objects (or data structures) of your language to JSON and vice-versa helps save hours of coding.</p>
 </li>
 <li>
 <p>Shape your data model early. List the attributes your application will operate upon and correlate with those found in the SCIM user schema. You can learn about the schema in <a href="https://datatracker.ietf.org/doc/html/rfc7644">RFC 7644</a>. At least, take a look at the JSON-formatted schema that your Jans Server shows: visit <code>https://&lt;host-name&gt;/jans-scim/restv1/v2/Schemas/urn:ietf:params:scim:schemas:core:2.0:User</code></p>
@@ -2853,7 +2853,7 @@ The SCIM API endpoints are by default protected by (Bearer) OAuth 2.0 tokens. De
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    September 10, 2026
+    December 02, 2026
   </span>
 
     

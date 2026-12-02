@@ -98,7 +98,7 @@ This topic is covered [here](./advanced-usages.md#localization-and-international
 
 Agama features some error pages out-of-the-box. They can be customized by editing the corresponding files referenced in the [configuration](./engine-bridge-config.md#engine-configuration) doc page.
 
-### Is Javascript supported?
+### Is JavaScript supported?
 
 Yes, the template engine is not concerned about the kind of contents linked in markup. It does not even care if your markup makes any sense. For FreeMarker, templates just produce a textual output.
 

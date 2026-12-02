@@ -624,7 +624,7 @@ This means the `fido2_form` was not submitted via the Conditional UI path. Check
 
 ### High Fallback Rate in Metrics
 
-If the Fido2 metrics service reports a high fallback rate, investigate:
+If the FIDO2 metrics service reports a high fallback rate, investigate:
 1. Browser compatibility — are users on unsupported browsers?
 2. Cookie persistence — are cookies being blocked or cleared?
 3. Registration success rate — are enrollments completing successfully?

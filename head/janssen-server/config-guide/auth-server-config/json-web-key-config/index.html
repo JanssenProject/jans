@@ -1615,7 +1615,7 @@
   <a href="#get-configurations-list-of-jwks" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Get Configurations list of JWKs
+        Get Configurations list of JWKS
       </span>
     </span>
   </a>
@@ -1687,7 +1687,7 @@
   <a href="#delete-json-web-key-using-kid" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Delete Json Web Key using kid
+        Delete JSON Web Key using kid
       </span>
     </span>
   </a>
@@ -2364,7 +2364,7 @@
   <a href="#get-configurations-list-of-jwks" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Get Configurations list of JWKs
+        Get Configurations list of JWKS
       </span>
     </span>
   </a>
@@ -2436,7 +2436,7 @@
   <a href="#delete-json-web-key-using-kid" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Delete Json Web Key using kid
+        Delete JSON Web Key using kid
       </span>
     </span>
   </a>
@@ -2734,7 +2734,7 @@ Operation ID: post-config-jwks-key
 
 To get sample schema type jans cli --schema &lt;schema&gt;, for example jans cli --schema JSONWebKey
 </code></pre></div>
-<h3 id="get-configurations-list-of-jwks">Get Configurations list of JWKs<a class="headerlink" href="#get-configurations-list-of-jwks" title="Permanent link">#</a></h3>
+<h3 id="get-configurations-list-of-jwks">Get Configurations list of JWKS<a class="headerlink" href="#get-configurations-list-of-jwks" title="Permanent link">#</a></h3>
 <p>We can get list of all configurations of the jwk configuration using a command like this:</p>
 <p><div class="highlight"><span class="filename">Command</span><pre><span></span><code>jans<span class="w"> </span>cli<span class="w"> </span>--operation-id<span class="w"> </span>get-config-jwks
 </code></pre></div>
@@ -2918,12 +2918,12 @@ and for algorithm-specific properties, in <a href="https://datatracker.ietf.org/
 <span class="w">   </span><span class="p">]</span>
 <span class="p">}</span>
 </code></pre></div>
-<p>Now let's put the new keys into the Janssen server.</p>
+<p>Now let's put the new keys into the Janssen Server.</p>
 <div class="highlight"><span class="filename">Command</span><pre><span></span><code><span class="w"> </span>jans<span class="w"> </span>cli<span class="w"> </span>--operation-id<span class="w"> </span>put-config-jwks<span class="w"> </span>--data<span class="w"> </span>/tmp/path-jwk.json
 </code></pre></div>
-<p>Please remember that this operation replaces all JWKs in
-the Janssen server with new ones. So, in this case,
-if you want to keep old JWKs, you have to put them as well in the input file.</p>
+<p>Please remember that this operation replaces all JWKS in
+the Janssen Server with new ones. So, in this case,
+if you want to keep old JWKS, you have to put them as well in the input file.</p>
 <p><div class="highlight"><span class="filename">Output Sample</span><pre><span></span><code><span class="p">{</span>
 <span class="w">  </span><span class="nt">&quot;keys&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[</span>
 <span class="w">    </span><span class="p">{</span>
@@ -2959,7 +2959,7 @@ if you want to keep old JWKs, you have to put them as well in the input file.</p
 <span class="w">  </span><span class="p">]</span>
 <span class="p">}</span>
 </code></pre></div>
-Now use the <a href="#get-configurations-list-of-jwks">Get Configurations list of JWKs</a> to confirm the replacement.</p>
+Now use the <a href="#get-configurations-list-of-jwks">Get Configurations list of JWKS</a> to confirm the replacement.</p>
 <h3 id="get-a-json-web-key-based-on-kid">Get a JSON Web Key Based on kid<a class="headerlink" href="#get-a-json-web-key-based-on-kid" title="Permanent link">#</a></h3>
 <p>With <code>get-jwk-by-kid</code> operation-id, we can get any specific jwk matched with <code>kid</code>.
 If we know the <code>kid</code>, we can simply use the below command:</p>
@@ -3002,7 +3002,7 @@ Refer <a href="https://docs.jans.io/vreplace-janssen-version/admin/config-guide/
 <div class="highlight"><span class="filename">Command</span><pre><span></span><code>jans<span class="w"> </span>cli<span class="w"> </span>--operation-id<span class="w"> </span>patch-config-jwk-kid<span class="w"> </span><span class="se">\</span>
 --url-suffix<span class="w"> </span>kid:dd550214-7969-41b9-b919-2a0cfa36047b_enc_rsa1_5<span class="w"> </span>--data<span class="w"> </span>/tmp/schema.json
 </code></pre></div>
-<p>Updated Json Web Key:</p>
+<p>Updated JSON Web Key:</p>
 <div class="highlight"><span class="filename">Key</span><pre><span></span><code><span class="p">{</span>
 <span class="w">  </span><span class="nt">&quot;kid&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;dd550214-7969-41b9-b919-2a0cfa36047b_enc_rsa1_5&quot;</span><span class="p">,</span>
 <span class="w">  </span><span class="nt">&quot;kty&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;RSA&quot;</span><span class="p">,</span>
@@ -3019,7 +3019,7 @@ Refer <a href="https://docs.jans.io/vreplace-janssen-version/admin/config-guide/
 <p>We see it has replaced the value of the <code>use</code> property from <code>enc</code> to <code>sig</code>.</p>
 <p>Please read about <a href="../../config-tools/jans-cli/#quick-patch-operations">patch method</a>,
 You can get some idea of how this patch method works to modify particular properties of any task.</p>
-<h3 id="delete-json-web-key-using-kid">Delete Json Web Key using kid<a class="headerlink" href="#delete-json-web-key-using-kid" title="Permanent link">#</a></h3>
+<h3 id="delete-json-web-key-using-kid">Delete JSON Web Key using kid<a class="headerlink" href="#delete-json-web-key-using-kid" title="Permanent link">#</a></h3>
 <p>It's pretty simple to delete json web key using its <code>kid</code>. The command line is:</p>
 <div class="highlight"><span class="filename">Command</span><pre><span></span><code>jans<span class="w"> </span>cli<span class="w"> </span>--operation-id<span class="w"> </span>delete-config-jwk-kid<span class="w"> </span><span class="se">\</span>
 --url-suffix<span class="w"> </span>kid:dd550214-7969-41b9-b919-2a0cfa36047b_enc_rsa1_5
@@ -3046,7 +3046,7 @@ You can view Key's list on this page. You cannot perform any operations in text-
 <p><img alt="image" src="../../../../assets/tui-json-web-key.png" /></p>
 <h2 id="using-configuration-rest-api">Using Configuration REST API<a class="headerlink" href="#using-configuration-rest-api" title="Permanent link">#</a></h2>
 <p>Janssen Server Configuration REST API exposes relevant endpoints for managing
-and configuring the Json Web key. Endpoint details are published in the
+and configuring the JSON Web key. Endpoint details are published in the
 <a href=".././../../reference/openapi/">Swagger document</a>.</p>
 
 
@@ -3111,7 +3111,7 @@ and configuring the Json Web key. Endpoint details are published in the
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    December 15, 2025
+    December 02, 2026
   </span>
 
     

@@ -206,7 +206,7 @@ setting this field to `true`.
 
 ### CURL commands to configure Jans-auth server
 
-Jans-auth server is configured using [Jans Config Api](https://github.com/JanssenProject/jans/tree/main/jans-config-api) :
+Jans-auth server is configured using [Jans Config API](https://github.com/JanssenProject/jans/tree/main/jans-config-api) :
 
 #### Obtain the access token
 

@@ -2760,7 +2760,7 @@ secret is used as the key. This method is more secure than the <code>client_secr
 <li>JWT can have expiration time, beyond which the same JWT can not be used. This reduces the time window for replay of 
 the same token in case it is compromised.</li>
 </ul>
-<p>This method is further described in OpenId Connect specification, <a href="https://openid.net/specs/openid-connect-core-1_0.html#ClientAuthentication">section 9</a>.</p>
+<p>This method is further described in OpenID Connect specification, <a href="https://openid.net/specs/openid-connect-core-1_0.html#ClientAuthentication">section 9</a>.</p>
 <h3 id="client-configuration-for-using-client_secret_jwt">Client Configuration For Using client_secret_jwt<a class="headerlink" href="#client-configuration-for-using-client_secret_jwt" title="Permanent link">#</a></h3>
 <p>Janssen Server clients should specify the preferred algorithm for use with this method during client configuration.</p>
 <p>Algorithms supported by Janssen Server are listed in the response of Janssen Server's well-known
@@ -2777,10 +2777,10 @@ registration.</p>
 provide a URI where the client publishes its JWKS. Providing JWKS URI is preferred method as it enable easy key rotations
 without client having to update JWKS manually. Check <code>jwks</code> and <code>jwks_uri</code> elements in <a href="https://openid.net/specs/openid-connect-registration-1_0.html#ClientMetadata">OIDC client metadata section</a>
 for more details.</p>
-<p>This authentication method is further described in OpenId Connect specification,
+<p>This authentication method is further described in OpenID Connect specification,
 <a href="https://openid.net/specs/openid-connect-core-1_0.html#ClientAuthentication">section 9</a>.</p>
-<p>Janssen server implements signing and encryption mechanism following the guidelines in <a href="https://openid.net/specs/openid-connect-core-1_0.html#SigEnc">section 10</a>
-of OpenId Connect specification. Clients should choose the algorithm to sign and encrypt JWT as per their security
+<p>Janssen Server implements signing and encryption mechanism following the guidelines in <a href="https://openid.net/specs/openid-connect-core-1_0.html#SigEnc">section 10</a>
+of OpenID Connect specification. Clients should choose the algorithm to sign and encrypt JWT as per their security
 requirements.</p>
 <h3 id="security-features-of-private-key-authentication">Security Features Of Private Key Authentication<a class="headerlink" href="#security-features-of-private-key-authentication" title="Permanent link">#</a></h3>
 <p>This method of authentication is more secure than the methods relying on shared key due to following features.</p>
@@ -2875,7 +2875,7 @@ mechanism.</p>
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    December 04, 2025
+    December 02, 2026
   </span>
 
     

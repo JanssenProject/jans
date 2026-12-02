@@ -236,6 +236,6 @@ is allowed through. You can confirm the hook ran by tailing the FIDO2 server log
 
 ## Related documentation
 
-- [Fido2 Extension — script catalog reference](../../script-catalog/fido2_extension/fido2-extension.md) — full interface, objects, and Java sample
+- [FIDO2 Extension — script catalog reference](../../script-catalog/fido2_extension/fido2-extension.md) — full interface, objects, and Java sample
 - [Passkeys Implementation Guide](passkey-impl-guide.md) — the end-to-end passkey deployment
 - [Custom Scripts overview](../developer/scripts/README.md) — how Jans custom scripts work

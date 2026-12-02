@@ -28,12 +28,12 @@ sudo SUSEConnect -p PackageHub/15.5/x86_64
 wget https://github.com/JanssenProject/jans/releases/download/vreplace-janssen-version/jans-replace-janssen-version-stable.suse16.x86_64.rpm -P ~/
 ```
 
-- Verify the cryptographic signature using cosign (primary verification):
+- Verify the cryptographic signature using Cosign (primary verification):
 
     !!! Note
         Install the [cosign CLI](https://docs.sigstore.dev/cosign/system_config/installation/) if not already installed.
 
-    - Download the cosign bundle from the [Releases](https://github.com/JanssenProject/jans/releases/latest) page:
+    - Download the Cosign bundle from the [Releases](https://github.com/JanssenProject/jans/releases/latest) page:
 
         ```bash title="Command"
         wget https://github.com/JanssenProject/jans/releases/download/vreplace-janssen-version/jans-suse16-replace-janssen-version-stable.bundle
@@ -115,7 +115,7 @@ jans tui
 
 Full TUI documentation can be found [here](../../config-guide/config-tools/jans-tui/README.md)
 
-If you have selected casa during installation you can access casa using url ```https://<host>/jans-casa```
+If you have selected Casa during installation you can access Casa using url ```https://<host>/jans-casa```
 
 ## Enabling HTTPS
 
@@ -155,7 +155,7 @@ Uninstall process involves two steps and removes all the Janssen Server componen
 If you have not run the Jans setup script, you can skip step 1 and just remove
 the package.
 
-First, run command below to uninstall the Janssen server
+First, run command below to uninstall the Janssen Server
 
 ```
 sudo python3 /opt/jans/jans-setup/install.py -uninstall

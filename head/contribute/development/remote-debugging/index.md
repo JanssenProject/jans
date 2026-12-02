@@ -39,7 +39,7 @@ debugger can be attached. The steps below will show how to configure
    firewalls are configured accordingly
 
 5. Connect to the remote port on the Janssen Server host from the developer 
-   workstation. Use any IDE (Intellij, Eclipse,
+   workstation. Use any IDE (IntelliJ, Eclipse,
    etc.) to create and run a remote debugging profile. Provide IP and debug 
    port of the Janssen Server host.
 

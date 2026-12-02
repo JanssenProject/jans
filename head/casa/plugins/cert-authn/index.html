@@ -3307,7 +3307,7 @@
 </ul>
 <h3 id="requisites">Requisites<a class="headerlink" href="#requisites" title="Permanent link">#</a></h3>
 <ul>
-<li>A Janssen server with Apache or nginx HTTP front</li>
+<li>A Janssen Server with Apache or nginx HTTP front</li>
 <li>Jans Casa 1.16.0 or higher. Need it in an <a href="#can-the-plugin-be-used-on-older-versions-of-jans">older</a> version?</li>
 <li>It is assumed your organization already has an established mechanism of certificate issuance and deployment. For the purpose of testing, this documentation provides manual steps for issuing certificates</li>
 </ul>
@@ -3339,7 +3339,7 @@
 <p>Creating a tiny CA through free, open-source tools provided by <a href="https://smallstep.com/">Smallstep Labs</a>. This approach is easy too - just need to run a few commands</p>
 </li>
 </ul>
-<p>The steps given are supposed to be executed in a developer or administrative machine, not your Janssen server.</p>
+<p>The steps given are supposed to be executed in a developer or administrative machine, not your Janssen Server.</p>
 <div class="tabbed-set tabbed-alternate" data-tabs="1:2"><input checked="checked" id="__tabbed_1_1" name="__tabbed_1" type="radio" /><input id="__tabbed_1_2" name="__tabbed_1" type="radio" /><div class="tabbed-labels"><label for="__tabbed_1_1">NIST PKI test certs</label><label for="__tabbed_1_2">Generating certs with Smallstep</label></div>
 <div class="tabbed-content">
 <div class="tabbed-block">
@@ -3612,7 +3612,7 @@ base64<span class="w"> </span>GoodCACert.crt<span class="w"> </span>&gt;&gt;<spa
 <h3 id="is-the-plugin-compatible-with-smart-cards">Is the plugin compatible with smart cards?<a class="headerlink" href="#is-the-plugin-compatible-with-smart-cards" title="Permanent link">#</a></h3>
 <p>Yes. There is a simple demonstrative <a href=".././cert-authn-tutorial/">tutorial</a> available.</p>
 <h3 id="how-to-customize-the-browser-dialog-for-not-remembering-the-user-choice">How to customize the browser dialog for not remembering the user choice?<a class="headerlink" href="#how-to-customize-the-browser-dialog-for-not-remembering-the-user-choice" title="Permanent link">#</a></h3>
-<p>This is not possible - at least from Janssen server.</p>
+<p>This is not possible - at least from Janssen Server.</p>
 <h3 id="does-the-plugin-support-revocation">Does the plugin support revocation?<a class="headerlink" href="#does-the-plugin-support-revocation" title="Permanent link">#</a></h3>
 <p>It's not implemented but we may add CRL functionality on request. OCSP is another option but it seems to be a <a href="https://www.feistyduck.com/newsletter/issue_121_the_slow_death_of_ocsp">discouraged</a> practice these days.</p>
 <p>Another practice to consider for your PKI is using passive revocation and short-lived certificates. Here, a certificate that has been revoked can no longer be renewed at the CA. It will still be valid for the remainder of its validity period, but cannot be prolonged.</p>
@@ -3735,7 +3735,7 @@ Config property <code>mappingClassField</code> of flow <code>io.jans.casa.cert.s
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    June 15, 2026
+    December 02, 2026
   </span>
 
     

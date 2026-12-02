@@ -17,11 +17,11 @@ In this document we will cover managing people in the Jans Server's LDAP Directo
 
 ## Manage Data in RDBMS
 
-During the Janssen server installation, you can choose any of the supported RDBMS from the list; like mysql, or postgreSQL. In this article, We will connect postgreSQL database locally to explore `jansDB`. Let's see how we can connect PostgreSQL DB from jans server to your local PC.
+During the Janssen Server installation, you can choose any of the supported RDBMS from the list; like MySQL, or PostgreSQL. In this article, We will connect PostgreSQL database locally to explore `jansDB`. Let's see how we can connect PostgreSQL DB from jans server to your local PC.
 
 ### Get PostgreSQL DB Information
 
-Let's get the postgreSQL databse information from the Janssen server properties which is located in `/opt/jans/jans-setup/setup.properties.last`. Run the following command:
+Let's get the PostgreSQL databse information from the Janssen Server properties which is located in `/opt/jans/jans-setup/setup.properties.last`. Run the following command:
 
 ```bash title="Command"
 cat /opt/jans/jans-setup/setup.properties.last | grep 'rdbm_'

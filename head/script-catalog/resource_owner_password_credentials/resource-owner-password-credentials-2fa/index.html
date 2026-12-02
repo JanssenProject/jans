@@ -768,12 +768,12 @@
 
 <h1 id="2fa-resource-owner-password-script-using-twilio">2FA Resource Owner Password Script Using Twilio<a class="headerlink" href="#2fa-resource-owner-password-script-using-twilio" title="Permanent link">#</a></h1>
 <p>This resource owner password script implements two factor
-authentication using twilio. This could easily be adjusted
-for other 2FA use cases (e.g. using a Yubikey or a magic link).</p>
+authentication using Twilio. This could easily be adjusted
+for other 2FA use cases (e.g. using a YubiKey or a magic link).</p>
 <h2 id="requirements">Requirements<a class="headerlink" href="#requirements" title="Permanent link">#</a></h2>
 <p>The script is written for jans , meaning it will only work on a Janssen
-or a Gluu Flex installation. An additional requirement is a twilio account
-with twilio API credentials.</p>
+or a Gluu Flex installation. An additional requirement is a Twilio account
+with Twilio API credentials.</p>
 <h2 id="application-flow-and-sequence-diagram">Application Flow and Sequence Diagram<a class="headerlink" href="#application-flow-and-sequence-diagram" title="Permanent link">#</a></h2>
 <p>The application flow is described below, alongside a
 <a href="./sequence%20diagram.txt">sequence diagram</a>
@@ -791,9 +791,9 @@ Only then is the access token issued and authentication succeed.
 <li>Make sure the script type is <code>RESOURCE_OWNER_PASSWORD_CREDENTIALS</code>. </li>
 <li>The script contents should be  <a href="https://github.com/JanssenProject/jans/blob/main/docs/script-catalog/resource_owner_password_credentials/resource-owner-password-credentials-2fa/resource-owner-password-credentials-2fa.py">this script</a>.</li>
 <li>Add the following custom properties to the new script</li>
-<li><code>twilio_account_sid</code> containing your twilio SID </li>
-<li><code>twilio_auth_token</code> containing your twilio authentication token</li>
-<li><code>twilio_from_number</code> containing the "from" twilio number</li>
+<li><code>twilio_account_sid</code> containing your Twilio SID </li>
+<li><code>twilio_auth_token</code> containing your Twilio authentication token</li>
+<li><code>twilio_from_number</code> containing the "from" Twilio number</li>
 <li>Save your changes.</li>
 <li>Go to <code>Auth Server</code> &gt; <code>Clients</code> and add a new client (click 
    on the + sign in the top left)</li>
@@ -826,7 +826,7 @@ Only then is the access token issued and authentication succeed.
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    December 29, 2025
+    December 02, 2026
   </span>
 
     

@@ -10,7 +10,7 @@ help us keep it updated by raising a PR for adding more links.
 The Janssen team usually publishes content in the following locations:
 
 * [YouTube Channel](https://www.youtube.com/@JanssenProject)
-* [Linkedin Page](https://www.linkedin.com/company/janssen-project)
+* [LinkedIn Page](https://www.linkedin.com/company/janssen-project)
 * [Medium Article](https://medium.com/janssen-project-feed)
 
 ## Additional Content

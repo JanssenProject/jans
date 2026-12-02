@@ -2694,7 +2694,7 @@
 
 
 <h1 id="benchmark">Benchmark<a class="headerlink" href="#benchmark" title="Permanent link">#</a></h1>
-<p>The Janssen Server has been optimized with several container strategies that allow scaling microservices and orchestrating them using Kubernetes. In this tutorial we will be running a load test from three different regions on a janssen setup on three different regions. For simplicity, we will be using <a href="https://github.com/canonical/microk8s/tree/master#quickstart">microk8s</a>. However we do recommend users to use the kubernetes cluster providers that they will be using in production. For instance, we run our loadtests across EKS, GKE, AKS and DOKS.</p>
+<p>The Janssen Server has been optimized with several container strategies that allow scaling microservices and orchestrating them using Kubernetes. In this tutorial we will be running a load test from three different regions on a Janssen setup on three different regions. For simplicity, we will be using <a href="https://github.com/canonical/microk8s/tree/master#quickstart">microk8s</a>. However we do recommend users to use the kubernetes cluster providers that they will be using in production. For instance, we run our loadtests across EKS, GKE, AKS and DOKS.</p>
 <p>With this procedure the <a href="#results">following</a> with a <code>10</code> million user database is expected:</p>
 <h4 id="results">Results<a class="headerlink" href="#results" title="Permanent link">#</a></h4>
 <div class="admonition note">
@@ -3092,7 +3092,7 @@ kubectl<span class="w"> </span>apply<span class="w"> </span>-f<span class="w"> <
 </code></pre></div>
 </li>
 <li>
-<p>The janssen setup by default installs an HPA which will automatically scale your pods if the metrics server is installed according to traffic. To load it very quickly scale the auth-server manually:
+<p>The Janssen setup by default installs an HPA which will automatically scale your pods if the metrics server is installed according to traffic. To load it very quickly scale the auth-server manually:
     <code>bash
     kubectl scale deploy janssen-auth-server -n jans --replicas=40</code></p>
 </li>
@@ -3207,7 +3207,7 @@ cat<span class="w"> </span><span class="s">&lt;&lt; EOF &gt; ropc_client.json</s
 </code></pre></div>
 </li>
 <li>
-<p>The janssen setup by default installs an HPA which will automatically scale your pods if the metrics server is installed according to traffic. To load it very quickly scale the auth-server manually:
+<p>The Janssen setup by default installs an HPA which will automatically scale your pods if the metrics server is installed according to traffic. To load it very quickly scale the auth-server manually:
     <code>bash
     kubectl scale deploy janssen-auth-server -n jans --replicas=40</code></p>
 </li>
@@ -3326,7 +3326,7 @@ cat<span class="w"> </span><span class="s">&lt;&lt; EOF &gt; dcr_client.json</sp
 </code></pre></div>
 </li>
 <li>
-<p>The janssen setup by default installs an HPA which will automatically scale your pods if the metrics server is installed according to traffic. To load it very quickly scale the auth-server manually:
+<p>The Janssen setup by default installs an HPA which will automatically scale your pods if the metrics server is installed according to traffic. To load it very quickly scale the auth-server manually:
     <code>bash
     kubectl scale deploy janssen-auth-server -n jans --replicas=40</code></p>
 </li>
@@ -3392,7 +3392,7 @@ cat<span class="w"> </span><span class="s">&lt;&lt; EOF &gt; dcr_client.json</sp
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    November 01, 2026
+    December 02, 2026
   </span>
 
     

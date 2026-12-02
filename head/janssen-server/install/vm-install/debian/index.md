@@ -19,12 +19,12 @@ Before you install, check the [VM system requirements](vm-requirements.md).
     cd /tmp
     ```
 
-- Verify the cryptographic signature using cosign (primary verification):
+- Verify the cryptographic signature using Cosign (primary verification):
 
     !!! Note
         Install the [cosign CLI](https://docs.sigstore.dev/cosign/system_config/installation/) if not already installed.
 
-    - Download the cosign bundle from the [Releases](https://github.com/JanssenProject/jans/releases/latest) page:
+    - Download the Cosign bundle from the [Releases](https://github.com/JanssenProject/jans/releases/latest) page:
 
         ```bash title="Command"
         wget https://github.com/JanssenProject/jans/releases/download/vreplace-janssen-version/jans-debian13-replace-janssen-version-stable.bundle -P /tmp
@@ -91,7 +91,7 @@ jans tui
 
 Full TUI documentation can be found [here](../../config-guide/config-tools/jans-tui/README.md)
 
-If you have selected casa during installation you can access casa using url ```https://<host>/jans-casa```
+If you have selected Casa during installation you can access Casa using url ```https://<host>/jans-casa```
 
 ## Let's Encrypt
 
@@ -109,7 +109,7 @@ Uninstall process involves two steps and removes all the Janssen Server componen
 1. Delete files installed by Janssen
 1. Remove and purge the `jans` package
 
-Use the command below to uninstall the Janssen server
+Use the command below to uninstall the Janssen Server
 
 ```shell title="Command"
 sudo python3 /opt/jans/jans-setup/install.py -uninstall

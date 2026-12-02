@@ -53,7 +53,7 @@ Listing of custom asset types that each Janssen Server module accepts:
 | /opt/jans/jetty/jans-auth/agama/ftl | *.ftl, *.ftlh
 | /opt/jans/jetty/jans-auth/agama/scripts | *.java *.groovy, *.gvy, *.gy, *.gsh
 
-### Fido2
+### FIDO2
 
 | Path | Asset Type |
 |----------------|-------------|

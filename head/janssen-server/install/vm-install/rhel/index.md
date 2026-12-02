@@ -20,12 +20,12 @@ sudo yum -y install mod_auth_openidc
 wget https://github.com/JanssenProject/jans/releases/download/vreplace-janssen-version/jans-replace-janssen-version-stable.el9.x86_64.rpm -P ~/
 ```
 
-- Verify the cryptographic signature using cosign (primary verification):
+- Verify the cryptographic signature using Cosign (primary verification):
 
     !!! Note
         Install the [cosign CLI](https://docs.sigstore.dev/cosign/system_config/installation/) if not already installed.
 
-    - Download the cosign bundle from the [Releases](https://github.com/JanssenProject/jans/releases/latest) page:
+    - Download the Cosign bundle from the [Releases](https://github.com/JanssenProject/jans/releases/latest) page:
 
         ```bash title="Command"
         wget https://github.com/JanssenProject/jans/releases/download/vreplace-janssen-version/jans-el9-replace-janssen-version-stable.bundle -P ~/
@@ -81,12 +81,12 @@ sudo yum -y install mod_auth_openidc
 wget https://github.com/JanssenProject/jans/releases/download/vreplace-janssen-version/jans-replace-janssen-version-stable.el10.x86_64.rpm -P ~/
 ```
 
-- Verify the cryptographic signature using cosign (primary verification):
+- Verify the cryptographic signature using Cosign (primary verification):
 
     !!! Note
         Install the [cosign CLI](https://docs.sigstore.dev/cosign/system_config/installation/) if not already installed.
 
-    - Download the cosign bundle from the [Releases](https://github.com/JanssenProject/jans/releases/latest) page:
+    - Download the Cosign bundle from the [Releases](https://github.com/JanssenProject/jans/releases/latest) page:
 
         ```bash title="Command"
         wget https://github.com/JanssenProject/jans/releases/download/vreplace-janssen-version/jans-el10-replace-janssen-version-stable.bundle -P ~/
@@ -158,7 +158,7 @@ jans tui
 
 Full TUI documentation can be found [here](../../config-guide/config-tools/jans-tui/README.md)
 
-If you have selected casa during installation you can access casa using url``` https://<host>/jans-casa ```
+If you have selected Casa during installation you can access Casa using url``` https://<host>/jans-casa ```
 
 ## Enabling HTTPS
 
@@ -198,7 +198,7 @@ For removal of the attached persistence store, please refer to [this note](../in
 1. Delete files installed by Janssen
 1. Remove and purge the `jans` package
 
-- Use the command below to uninstall the Janssen server
+- Use the command below to uninstall the Janssen Server
 
 ```
 sudo python3 /opt/jans/jans-setup/install.py -uninstall

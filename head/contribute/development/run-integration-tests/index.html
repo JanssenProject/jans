@@ -1410,7 +1410,7 @@
   <a href="#configuring-the-agama-module" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Configuring the agama module
+        Configuring the Agama module
       </span>
     </span>
   </a>
@@ -1967,7 +1967,7 @@
   <a href="#configuring-the-agama-module" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Configuring the agama module
+        Configuring the Agama module
       </span>
     </span>
   </a>
@@ -2194,12 +2194,12 @@ to create VM on developer workstation or use a remote cloud VM.</p>
 Example commands given in this guide are for Ubuntu Linux based workstation.</p>
 </div>
 <h2 id="install-janssen-server">Install Janssen Server<a class="headerlink" href="#install-janssen-server" title="Permanent link">#</a></h2>
-<p>Install the Janssen server using one of the methods described in the
+<p>Install the Janssen Server using one of the methods described in the
 VM installation guide. Note the points below when
 following installation instructions.</p>
 <ul>
 <li>Make a note
-  of the <code>host name</code> that you assign to the Janssen server during the 
+  of the <code>host name</code> that you assign to the Janssen Server during the 
   installation. For this guide, the Janssen hostname would be <code>janssen.op.io</code></li>
 <li>Choose to install with test data load. This can be achieved by using 
   the <code>-t</code> switch when invoking the setup script
@@ -2208,8 +2208,8 @@ following installation instructions.</p>
 <p>Use the <a href="../../../janssen-server/install/vm-install/">VM installation guide</a> for the
 complete set of instructions.</p>
 <p>Once the installation is complete, check if the <code>.well-known</code> end-points of the
-Janssen server from the browser. A successful response will ascertain that the
-The Janssen server running inside the local VM is healthy and also accessible
+Janssen Server from the browser. A successful response will ascertain that the
+Janssen Server running inside the local VM is healthy and also accessible
 from the developer's machine.</p>
 <div class="admonition note">
 <p class="admonition-title">Note</p>
@@ -2262,7 +2262,7 @@ needs to have the appropriate
 certificate installed. Update cacerts using the steps below:</p>
 <ul>
 <li>
-<p>extract certificate for Janssen server with name <code>janssen.op.io</code>
+<p>extract certificate for Janssen Server with name <code>janssen.op.io</code>
   <div class="highlight"><span class="filename">On Developer Workstation</span><pre><span></span><code>openssl<span class="w"> </span>s_client<span class="w"> </span>-connect<span class="w"> </span>test.local.jans.io:443<span class="w"> </span><span class="m">2</span>&gt;<span class="p">&amp;</span><span class="m">1</span><span class="w"> </span><span class="p">|</span>sed<span class="w"> </span>-ne<span class="w"> </span><span class="s1">&#39;/-BEGIN CERTIFICATE-/,/-END CERTIFICATE-/p&#39;</span><span class="w"> </span>&gt;<span class="w"> </span>/tmp/httpd.crt
 </code></pre></div>
   this command takes a few seconds to return.</p>
@@ -2281,7 +2281,7 @@ certificate installed. Update cacerts using the steps below:</p>
 developer workstation as well, we will
 create and configure the code base on the developer workspace to run integration
 tests.</p>
-<p>Get Janssen server code from <a href="https://github.com/JanssenProject/jans">Janssen GitHub repository</a>. Note the path to this location, we will refer to it as <code>source-base</code>.</p>
+<p>Get Janssen Server code from <a href="https://github.com/JanssenProject/jans">Janssen GitHub repository</a>. Note the path to this location, we will refer to it as <code>source-base</code>.</p>
 <p>Janssen Server is composed of multiple modules. For example <code>source-base/jans-auth-server</code>, <code>source-base/jans-link</code> etc.</p>
 <p>Each module has its own set of
 tests.
@@ -2342,32 +2342,32 @@ cp<span class="w"> </span>-f<span class="w"> </span>./server/profiles/default/cl
 <h4 id="running-the-tests">Running The Tests<a class="headerlink" href="#running-the-tests" title="Permanent link">#</a></h4>
 <p>Each module in Janssen Server has its tests that have to be executed separately.
 For example, to run integration tests for <code>jans-auth-server</code> module, run the
-following maven command at the directory level:</p>
+following Maven command at the directory level:</p>
 <div class="highlight"><pre><span></span><code>mvn -Dcfg=janssen.op.io test
 </code></pre></div>
 <h3 id="configuring-the-jans-core-module">Configuring the jans-core module<a class="headerlink" href="#configuring-the-jans-core-module" title="Permanent link">#</a></h3>
-<p>This module does not require a profile setup. It can be built with below maven
+<p>This module does not require a profile setup. It can be built with below Maven
 command.</p>
 <div class="highlight"><pre><span></span><code>mvn<span class="w"> </span>clean<span class="w"> </span>compile<span class="w"> </span>install
 </code></pre></div>
 <h3 id="configuring-the-jans-link-module">Configuring the jans-link module<a class="headerlink" href="#configuring-the-jans-link-module" title="Permanent link">#</a></h3>
 <p>This module does not require a profile setup. It can be built with the below
-maven command.</p>
+Maven command.</p>
 <div class="highlight"><pre><span></span><code>mvn<span class="w"> </span>clean<span class="w"> </span>compile<span class="w"> </span>install
 </code></pre></div>
 <h3 id="configuring-the-jans-orm-module">Configuring the jans-orm module<a class="headerlink" href="#configuring-the-jans-orm-module" title="Permanent link">#</a></h3>
 <p>This module does not require a profile setup. It can be built with the below
-maven command.</p>
+Maven command.</p>
 <div class="highlight"><pre><span></span><code>mvn<span class="w"> </span>clean<span class="w"> </span>compile<span class="w"> </span>install
 </code></pre></div>
-<h3 id="configuring-the-agama-module">Configuring the agama module<a class="headerlink" href="#configuring-the-agama-module" title="Permanent link">#</a></h3>
+<h3 id="configuring-the-agama-module">Configuring the Agama module<a class="headerlink" href="#configuring-the-agama-module" title="Permanent link">#</a></h3>
 <p>This module does not require a profile setup. It can be built with the below
-maven command.</p>
+Maven command.</p>
 <div class="highlight"><pre><span></span><code>mvn<span class="w"> </span>clean<span class="w"> </span>compile<span class="w"> </span>install
 </code></pre></div>
 <h3 id="configuring-the-scim-module">Configuring the SCIM module<a class="headerlink" href="#configuring-the-scim-module" title="Permanent link">#</a></h3>
 <p>This module does not require a profile setup. It can be built with the below
-maven command.</p>
+Maven command.</p>
 <h4 id="profile-setup-for-client-and-server-modules">Profile setup for client and server modules<a class="headerlink" href="#profile-setup-for-client-and-server-modules" title="Permanent link">#</a></h4>
 <p>Many Janssen Server modules and sub-modules use test configuration stored in a
 directory named <code>profile</code>. The profile
@@ -2455,7 +2455,7 @@ use the command below:</p>
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    June 15, 2026
+    December 02, 2026
   </span>
 
     

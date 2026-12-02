@@ -88,7 +88,7 @@ If you are running a different version of KrakenD, you can use the following ste
 
 To test the plugin, you will need:
 
-- A cedarling policy store with a policy for our gateway. To create this, please follow [these](https://github.com/JanssenProject/jans/wiki/Cedarling-Hello-World#1-author-policies) steps.
+- A Cedarling policy store with a policy for our gateway. To create this, please follow [these](https://github.com/JanssenProject/jans/wiki/Cedarling-Hello-World#1-author-policies) steps.
 - For our demo, we will use this sample policy as outlined in the instructions:
   ```
   @id("allow_one")
@@ -117,7 +117,7 @@ To test the plugin, you will need:
 
 Check the sample configuration in `krakend.json` to see an example KrakenD configuration which loads the plugin. The following table describes the plugin-specific configuration keys. These keys are mandatory and must be provided. Additional configuration is described in [KrakenD documentation](https://www.krakend.io/docs/configuration/structure/).
 
-The `namespace` field in the configuration needs to be the cedar namespace you used when creating the policy store. By default, Agama Lab sets the namespace to `Jans`. If you are following the demo, you will use the same name.
+The `namespace` field in the configuration needs to be the Cedar namespace you used when creating the policy store. By default, Agama Lab sets the namespace to `Jans`. If you are following the demo, you will use the same name.
 
 | Field     | Type   | Example    | Description                                    |
 | --------- | ------ | ---------- | ---------------------------------------------- |

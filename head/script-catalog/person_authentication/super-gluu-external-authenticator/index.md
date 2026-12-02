@@ -9,7 +9,7 @@ The fido2 server serves the registration and authentication of Super Gluu creden
 ### Prerequisites:
 
 #### A. Install the FIDO2 server:
-The Fido2 server would have been installed during the initial server setup.
+The FIDO2 server would have been installed during the initial server setup.
 
 If not installed, follow these steps to install the FIDO2 server.
 1. `setup.py` was already run during installation. Run `setup.py` once again.

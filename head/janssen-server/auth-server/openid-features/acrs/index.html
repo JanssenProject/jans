@@ -2669,7 +2669,7 @@
 
 
 <h1 id="acr">ACR<a class="headerlink" href="#acr" title="Permanent link">#</a></h1>
-<p>ACR(Authentication Context Class Reference) is defined by   <a href="https://openid.net/specs/openid-connect-core-1_0.html#Terminology">OpenId Connect Specification</a>.</p>
+<p>ACR(Authentication Context Class Reference) is defined by   <a href="https://openid.net/specs/openid-connect-core-1_0.html#Terminology">OpenID Connect Specification</a>.</p>
 <p>Using ACRs and ACR configuration, the client application can define end-user authentication experience while ensuring
 required level of security for the application.</p>
 <h2 id="supported-acrs">Supported ACRs<a class="headerlink" href="#supported-acrs" title="Permanent link">#</a></h2>
@@ -2684,7 +2684,7 @@ deployment.</p>
 <p>ACRs available in Janssen Server can be broadly put into three categories. These categories are just for ease of
 understanding.</p>
 <h3 id="1-internal-janssen-server-acr">1. Internal Janssen Server ACR<a class="headerlink" href="#1-internal-janssen-server-acr" title="Permanent link">#</a></h3>
-<p>Janssen server will use internal ACR only if no other authentication method is set or could be invoked.
+<p>Janssen Server will use internal ACR only if no other authentication method is set or could be invoked.
 This internal ACR, <code>simple_password_auth</code>, is set to level -1. This means that it has lower
 priority than any other script. This ACR is always available and enabled on any Janssen Server deployment.</p>
 <p>This ACR is a simple user-id and password-based authentication mechanism. It authenticates the end-user
@@ -2696,7 +2696,7 @@ against the backend datastore.</p>
 associated with a corresponding <a href="../../../../script-catalog/person_authentication/person-authentication/">person authentication script</a>. To use these ACRs
 in the authentication flow, the associated <a href="../../../../script-catalog/person_authentication/person-authentication/#enabling-an-authentication-mechanism">script should be enabled</a>.</p>
 <h3 id="4-agama-acrs">4. Agama ACRs<a class="headerlink" href="#4-agama-acrs" title="Permanent link">#</a></h3>
-<p>Agama acrs starts from <code>agama_</code> prefix. All of them invoke underlying agama bridge script called <code>agama</code>.
+<p>Agama acrs starts from <code>agama_</code> prefix. All of them invoke underlying Agama bridge script called <code>agama</code>.
 General pattern is <code>agama_&lt;flow name&gt;</code>.</p>
 <h2 id="configuring-acrs-in-the-jans-as">Configuring ACRs in the JANS AS:<a class="headerlink" href="#configuring-acrs-in-the-jans-as" title="Permanent link">#</a></h2>
 <p>ACRs can be configured on two levels:</p>
@@ -2718,7 +2718,7 @@ tool, navigate to <code>Auth Server</code>-&gt;<code>Authn</code>-&gt;<code>Defa
 <h2 id="acr-precedence-levels">ACR Precedence Levels<a class="headerlink" href="#acr-precedence-levels" title="Permanent link">#</a></h2>
 <p>Each authentication mechanism (script) has a "Level" assigned to it which describes how secure and reliable it is.
 <strong>The higher the "Level" represents higher reliability.</strong> Though several mechanisms(ACRs) can be
-enabled for the same Janssen server deployment at the same time, for any specific user's session only one of them can be
+enabled for the same Janssen Server deployment at the same time, for any specific user's session only one of them can be
 set as the current ACR (and will be returned as <code>acr</code> claim of id_token).</p>
 <p>After the creation of the initial session, if RP sends a new request with a different ACR, then ACR's "Level" will be compared
 to that of the method associated with the current session. If the requested method's "Level" is lower or equal to current
@@ -2749,7 +2749,7 @@ It means that custom script must be called <code>otp</code> in this case on AS s
     E --&gt; |No| F[Select &lt;br /&gt;internal ACR as&lt;br /&gt; Authentication method] --&gt; C</code></pre>
 <ul>
 <li>When authentication request is received from a client(RP), the Janssen Server looks for <code>acr_values</code> parameter in
-  the request. This parameter is defined in the OpenId Connect core specification,
+  the request. This parameter is defined in the OpenID Connect core specification,
   section <a href="https://openid.net/specs/openid-connect-core-1_0.html#AuthRequest">3.1.2.1</a>.</li>
 <li>If the <code>acr_values</code> parameter is not received with the request, then Janssen Server uses the
   value from the <code>Default ACR</code> configuration <a href="#1-client-level-acr">from the client</a></li>
@@ -2835,7 +2835,7 @@ with detail log in <code>jans-auth.log</code>.</p>
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    April 28, 2026
+    December 02, 2026
   </span>
 
     

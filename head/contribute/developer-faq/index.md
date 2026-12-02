@@ -25,7 +25,7 @@ certificates to enable HTTPS communication with Janssen Server. Refer to this
 more. We have compiled a set of commands for different OS platforms to help
 you as a quick reference to generate Let's Encrypt CA certificates.
 
-### Suse
+### SUSE
 
 ```bash
 sudo zypper -n install certbot

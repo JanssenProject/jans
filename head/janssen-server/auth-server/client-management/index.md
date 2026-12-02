@@ -4,7 +4,7 @@
 
 A "client" is a piece of software either acting autonomously or on behalf of
 a person. The OAuth framework defines the term client
-[here](https://datatracker.ietf.org/doc/html/rfc6749#section-1.1). OpenId Connect
+[here](https://datatracker.ietf.org/doc/html/rfc6749#section-1.1). OpenID Connect
 [clarifies](https://openid.net/specs/openid-connect-core-1_0.html#Introduction)
 that:
 `OAuth 2.0 Clients using OpenID Connect are also referred to as Relying Parties (RPs)`
@@ -50,7 +50,7 @@ configuration JSON response, which you can find at `.well-known/openid-configura
 in your specific deployment. Typically, it is
 `https://{hostname}/jans-auth/restv1/register`
 
-The OpenApi specification for [/registration](https://gluu.org/swagger-ui/?url=https://raw.githubusercontent.com/JanssenProject/jans/vreplace-janssen-version/jans-auth-server/docs/swagger.yaml#/Registration) documents Jans Auth Server's specific implementation,
+The OpenAPI specification for [/registration](https://gluu.org/swagger-ui/?url=https://raw.githubusercontent.com/JanssenProject/jans/vreplace-janssen-version/jans-auth-server/docs/swagger.yaml#/Registration) documents Jans Auth Server's specific implementation,
 which aligns with the requirements of OpenID Connect dynamic client
 registration. Also, check the
 [Registration Endpoint documentation](../endpoints/client-registration.md) for

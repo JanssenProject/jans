@@ -120,7 +120,7 @@ To begin using Cedarling, you need to set up a policy store. We'll use this [Aga
     - Save your changes
 
 12. Click on `Release`, choose `pre-release` and give it a version number.
-13. Navigate to the releases section of your Github repository, find your pre-release and copy the URL to the CJAR asset. 
+13. Navigate to the releases section of your GitHub repository, find your pre-release and copy the URL to the CJAR asset. 
 
 ## Deploy Cedarling Sidecar
 
@@ -280,7 +280,7 @@ curl http://127.0.0.1:5001/protected -H "Authorization: Bearer eyJraWQiOiJjb25uZ
 
 ## Check Logs
 
-The cedarling decision log will be outputted by the Docker container or directly by the API to stdout. In the case of Docker, this can be retrieved like so:
+The Cedarling decision log will be outputted by the Docker container or directly by the API to stdout. In the case of Docker, this can be retrieved like so:
 
 ```bash
 $ docker logs <container ID>

@@ -29,7 +29,7 @@
     
     
       
-        <title>Inbound OpenId-Connect Authentication - Janssen Documentation</title>
+        <title>Inbound OpenID-Connect Authentication - Janssen Documentation</title>
       
     
     
@@ -167,7 +167,7 @@
         <div class="md-header__topic" data-md-component="header-topic">
           <span class="md-ellipsis">
             
-              Inbound OpenId-Connect Authentication
+              Inbound OpenID-Connect Authentication
             
           </span>
         </div>
@@ -1308,12 +1308,12 @@
   <a href="#configure-janssen-server" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Configure Janssen server
+        Configure Janssen Server
       </span>
     </span>
   </a>
   
-    <nav class="md-nav" aria-label="Configure Janssen server">
+    <nav class="md-nav" aria-label="Configure Janssen Server">
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
@@ -2144,12 +2144,12 @@
   <a href="#configure-janssen-server" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Configure Janssen server
+        Configure Janssen Server
       </span>
     </span>
   </a>
   
-    <nav class="md-nav" aria-label="Configure Janssen server">
+    <nav class="md-nav" aria-label="Configure Janssen Server">
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
@@ -2379,11 +2379,11 @@
   
 
 
-<h1 id="inbound-openid-connect-authentication">Inbound OpenId-Connect Authentication<a class="headerlink" href="#inbound-openid-connect-authentication" title="Permanent link">#</a></h1>
-<p>In this tutorial, we will see how you can integrate any inbound external oauth2 provider authentication in the Janssen server. If you are looking for social login support then check out <a href="../../recipes/passportjs/">passport</a> module for that.</p>
+<h1 id="inbound-openid-connect-authentication">Inbound OpenID-Connect Authentication<a class="headerlink" href="#inbound-openid-connect-authentication" title="Permanent link">#</a></h1>
+<p>In this tutorial, we will see how you can integrate any inbound external oauth2 provider authentication in the Janssen Server. If you are looking for social login support then check out <a href="../../recipes/passportjs/">passport</a> module for that.</p>
 <p>We will use <a href="../../../script-catalog/person_authentication/oidc/oidc-jans-script.py">interception authentication script</a> which is a <a href="https://github.com/JanssenProject/jans/blob/main/jans-core/script/src/main/java/io/jans/model/custom/script/type/auth/PersonAuthenticationType.java">PersonAuthenticationType</a> script for whole flow. Currently, It supports <code>Authorization Code Flow</code> and <code>client_secret_post</code> token endpoint auth method.</p>
 <h2 id="authentication-flow">Authentication Flow<a class="headerlink" href="#authentication-flow" title="Permanent link">#</a></h2>
-<p>You can add any external OAuth2 server authentication option and provision authenticated users to your Janssen server A.K.A. Inbound-identity.</p>
+<p>You can add any external OAuth2 server authentication option and provision authenticated users to your Janssen Server A.K.A. Inbound-identity.</p>
 <pre class="mermaid"><code>
 sequenceDiagram
 
@@ -2420,7 +2420,7 @@ rp-&gt;&gt;browser: Page is accessed</code></pre>
 <li>External OAuth2 Provider credentials: you can choose any external OP server that follows OAuth2 standards and authentication features.  </li>
 <li>RP application: This is your application that will be used by your users and where you want to add this auth feature.</li>
 </ul>
-<h2 id="configure-janssen-server">Configure Janssen server<a class="headerlink" href="#configure-janssen-server" title="Permanent link">#</a></h2>
+<h2 id="configure-janssen-server">Configure Janssen Server<a class="headerlink" href="#configure-janssen-server" title="Permanent link">#</a></h2>
 <h3 id="1-add-custom-script">1. Add Custom Script<a class="headerlink" href="#1-add-custom-script" title="Permanent link">#</a></h3>
 <ul>
 <li>
@@ -2622,7 +2622,7 @@ rp-&gt;&gt;browser: Page is accessed</code></pre>
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    December 17, 2025
+    December 02, 2026
   </span>
 
     

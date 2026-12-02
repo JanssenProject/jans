@@ -1,6 +1,6 @@
 # Benchmark
 
-The Janssen Server has been optimized with several container strategies that allow scaling microservices and orchestrating them using Kubernetes. In this tutorial we will be running a load test from three different regions on a janssen setup on three different regions. For simplicity, we will be using [microk8s](https://github.com/canonical/microk8s/tree/master#quickstart). However we do recommend users to use the kubernetes cluster providers that they will be using in production. For instance, we run our loadtests across EKS, GKE, AKS and DOKS.
+The Janssen Server has been optimized with several container strategies that allow scaling microservices and orchestrating them using Kubernetes. In this tutorial we will be running a load test from three different regions on a Janssen setup on three different regions. For simplicity, we will be using [microk8s](https://github.com/canonical/microk8s/tree/master#quickstart). However we do recommend users to use the kubernetes cluster providers that they will be using in production. For instance, we run our loadtests across EKS, GKE, AKS and DOKS.
 
 With this procedure the [following](#results) with a `10` million user database is expected:
 
@@ -285,7 +285,7 @@ Create the client needed to run the test by executing the following. Make sure t
     kubectl apply -f soak_test_auth_code.yaml
     ```
 
-6. The janssen setup by default installs an HPA which will automatically scale your pods if the metrics server is installed according to traffic. To load it very quickly scale the auth-server manually:
+6. The Janssen setup by default installs an HPA which will automatically scale your pods if the metrics server is installed according to traffic. To load it very quickly scale the auth-server manually:
     ```bash
     kubectl scale deploy janssen-auth-server -n jans --replicas=40
    ```
@@ -383,7 +383,7 @@ Create the client needed to run the test by executing the following. Make sure t
     kubectl apply -f load_test_ropc.yaml
     ```
 
-6. The janssen setup by default installs an HPA which will automatically scale your pods if the metrics server is installed according to traffic. To load it very quickly scale the auth-server manually:
+6. The Janssen setup by default installs an HPA which will automatically scale your pods if the metrics server is installed according to traffic. To load it very quickly scale the auth-server manually:
     ```bash
     kubectl scale deploy janssen-auth-server -n jans --replicas=40
    ```
@@ -485,7 +485,7 @@ Create the client needed to run the test by executing the following. Make sure t
     kubectl apply -f load_test_dcr.yaml
     ```
 
-7. The janssen setup by default installs an HPA which will automatically scale your pods if the metrics server is installed according to traffic. To load it very quickly scale the auth-server manually:
+7. The Janssen setup by default installs an HPA which will automatically scale your pods if the metrics server is installed according to traffic. To load it very quickly scale the auth-server manually:
     ```bash
     kubectl scale deploy janssen-auth-server -n jans --replicas=40
    ```

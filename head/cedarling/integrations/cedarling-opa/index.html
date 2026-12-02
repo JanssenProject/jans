@@ -1719,7 +1719,7 @@
 <p>A policy evaluation plugin for <a href="https://www.openpolicyagent.org/">Open Policy Agent (OPA)</a> that integrates with Cedarling, allowing users to perform Cedar-based authorization in OPA workflows. In addition, the plugin provides the <a href="https://openid.net/specs/authorization-api-1_0.html#access-evaluation-api">AuthZen</a> access evaluation functionality.</p>
 <h2 id="functionality">Functionality<a class="headerlink" href="#functionality" title="Permanent link">#</a></h2>
 <ol>
-<li>The OPA binary reads rego files and a configuration file containing bootstrap properties and initializes a Cedarling instance accordingly. Then the binary starts in server mode.</li>
+<li>The OPA binary reads Rego files and a configuration file containing bootstrap properties and initializes a Cedarling instance accordingly. Then the binary starts in server mode.</li>
 <li>The user may then send queries to the OPA server over HTTP. OPA will call the Cedarling instance's authorization methods and return responses.
 <pre class="mermaid"><code>sequenceDiagram
     participant Client
@@ -1849,7 +1849,7 @@ and can be stored in a variable to perform Rego operations on.</li>
 <li><code>/access/v1/evaluation</code> - Access evaluation endpoint</li>
 <li><code>/access/v1/evaluations</code> - Multiple access evaluation endpoint</li>
 </ul>
-<p>To use these endpoints, the user needs to provide information for cedarling to build the entities, either for unsigned or multi-issuer authorization. The cedarling subject and resource needs to be supplied in JSON format via the <code>properties</code> field of the AuthZen <a href="https://openid.net/specs/authorization-api-1_0.html#name-subject">subject</a> and <a href="https://openid.net/specs/authorization-api-1_0.html#name-resource">resource</a> types respectively. The action string can be sent in the <code>name</code> field of the <a href="https://openid.net/specs/authorization-api-1_0.html#name-action">action</a> type. The context can be sent directly as-is, corresponding to the <a href="https://openid.net/specs/authorization-api-1_0.html#name-context">context</a> type.</p>
+<p>To use these endpoints, the user needs to provide information for Cedarling to build the entities, either for unsigned or multi-issuer authorization. The Cedarling subject and resource needs to be supplied in JSON format via the <code>properties</code> field of the AuthZen <a href="https://openid.net/specs/authorization-api-1_0.html#name-subject">subject</a> and <a href="https://openid.net/specs/authorization-api-1_0.html#name-resource">resource</a> types respectively. The action string can be sent in the <code>name</code> field of the <a href="https://openid.net/specs/authorization-api-1_0.html#name-action">action</a> type. The context can be sent directly as-is, corresponding to the <a href="https://openid.net/specs/authorization-api-1_0.html#name-context">context</a> type.</p>
 <p>An example of an AuthZen request for multi-issuer authorization:</p>
 <div class="highlight"><span class="filename">AuthZen evaluation payload</span><pre><span></span><code><span class="p">{</span>
 <span class="w">  </span><span class="nt">&quot;subject&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
@@ -2027,10 +2027,10 @@ go<span class="w"> </span>build<span class="w"> </span>-o<span class="w"> </span
 </ul>
 </li>
 <li>
-<p>Finally, run the binary with the plugin and provided rego examples:
+<p>Finally, run the binary with the plugin and provided Rego examples:
     <div class="highlight"><pre><span></span><code>./build/opa-cedarling<span class="w"> </span>run<span class="w"> </span>--server<span class="w"> </span>--config-file<span class="w"> </span>./demo/opa-config.json<span class="w"> </span>./demo/rego
 </code></pre></div>
-OPA will boot with the provided configuration, read the rego files, and start server mode at <code>127.0.0.1:8181</code>.</p>
+OPA will boot with the provided configuration, read the Rego files, and start server mode at <code>127.0.0.1:8181</code>.</p>
 </li>
 </ol>
 <h2 id="querying">Querying<a class="headerlink" href="#querying" title="Permanent link">#</a></h2>
@@ -2047,7 +2047,7 @@ OPA will boot with the provided configuration, read the rego files, and start se
 
 <span class="n">deny_reasons</span><span class="w"> </span><span class="o">:=</span><span class="w"> </span><span class="n">result</span><span class="p">.</span><span class="n">reasons</span>
 </code></pre></div>
-<p>alongside this cedar policy configured in a policy store:
+<p>alongside this Cedar policy configured in a policy store:
 <div class="highlight"><pre><span></span><code>@id(&quot;allow_student_read&quot;)
 permit (
   principal,
@@ -2120,10 +2120,10 @@ And we get a response:
 <li><a href=".././terraform-authz-jwt/">Terraform Authorization with GitHub Actions OIDC JWTs</a> — CI/CD-first variant using <code>authorize_multi_issuer</code>; Cedarling validates GitHub OIDC tokens and evaluates Cedar policies that check JWT claims (<code>repository</code>, <code>ref</code>, <code>environment</code>) to gate Terraform operations with no service-account secrets.</li>
 </ul>
 <h2 id="docker">Docker<a class="headerlink" href="#docker" title="Permanent link">#</a></h2>
-<p>A Dockerfile is provided to allow building a docker image embedded with the bootstrap configuration and rego files. To build and run this image:</p>
+<p>A Dockerfile is provided to allow building a docker image embedded with the bootstrap configuration and Rego files. To build and run this image:</p>
 <ul>
 <li>Edit <code>demo/opa-config.json</code> to your specification</li>
-<li>Place your rego files in <code>demo/rego</code></li>
+<li>Place your Rego files in <code>demo/rego</code></li>
 <li>Build:
 <div class="highlight"><pre><span></span><code>docker<span class="w"> </span>build<span class="w"> </span>.<span class="w"> </span>-t<span class="w"> </span>opa-cedarling:latest
 </code></pre></div></li>
@@ -2180,7 +2180,7 @@ And we get a response:
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    June 25, 2026
+    December 02, 2026
   </span>
 
     

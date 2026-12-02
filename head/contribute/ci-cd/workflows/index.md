@@ -10,7 +10,7 @@ One row per workflow under `.github/workflows/`. See
 |---|---|---|
 | `build-publish.yml` | tag `v**`/`nightly`, dispatch | build Java modules, publish to GitHub Packages Maven + release assets (SLSA-signed). Chain hub. |
 | `build-docker-images.yml` | `workflow_run` (Build: Publish), push/PR, dispatch | build & push the 14 container images to ghcr, cosign-signed. |
-| `build-packages.yml` | `workflow_run` (Build: Publish), dispatch | deb/rpm, Python wheels, cedarling wasm/python/go/uniffi packages + SLSA provenance. |
+| `build-packages.yml` | `workflow_run` (Build: Publish), dispatch | deb/rpm, Python wheels, Cedarling wasm/python/go/uniffi packages + SLSA provenance. |
 | `build-nightly.yml` | cron 23:00, dispatch | recreate the `nightly` tag/release; call `release-cedarling`. |
 | `build-sandbox.yml` | dispatch | build a branch and deploy to an ephemeral DigitalOcean VM. |
 | `build-docs.yml` | push/PR to docs, release, dispatch | Zensical build published to GitHub Pages, retiring versions past the retention window. |

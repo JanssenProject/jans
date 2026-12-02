@@ -985,11 +985,11 @@
 
 <h1 id="inbound-identity-with-agama">Inbound identity with Agama<a class="headerlink" href="#inbound-identity-with-agama" title="Permanent link">#</a></h1>
 <p>Using Agama administrators can delegate authorization to external services like social sites and enterprise access management solutions, e.g. Microsoft Entra ID, Oracle Access Management, etc. In a typical setting users are presented a login form with a "Sign in with..." button for authentication to take place at a given 3rd party in order to get access to a target application.</p>
-<p>This process is usually referred to as "inbound identity". In this document the steps required to setup inbound identity in your Janssen server are presented.</p>
+<p>This process is usually referred to as "inbound identity". In this document the steps required to setup inbound identity in your Janssen Server are presented.</p>
 <h2 id="requisites">Requisites<a class="headerlink" href="#requisites" title="Permanent link">#</a></h2>
 <ul>
-<li>A Janssen server with config-api installed</li>
-<li>Starter knowledge of <a href="https://www.ietf.org/rfc/rfc6749">OAuth2</a>/<a href="https://openid.net/developers/how-connect-works/">OpenId Connect</a> and the Java programming language</li>
+<li>A Janssen Server with config-api installed</li>
+<li>Starter knowledge of <a href="https://www.ietf.org/rfc/rfc6749">OAuth2</a>/<a href="https://openid.net/developers/how-connect-works/">OpenID Connect</a> and the Java programming language</li>
 </ul>
 <h2 id="terminology">Terminology<a class="headerlink" href="#terminology" title="Permanent link">#</a></h2>
 <ul>
@@ -1013,7 +1013,7 @@
 <p>To facilitate administrators' work, the following providers are already implemented:</p>
 <ul>
 <li>Apple</li>
-<li>Facebook, Github, Google (through the "Generic provider" flow)</li>
+<li>Facebook, GitHub, Google (through the "Generic provider" flow)</li>
 </ul>
 <h3 id="main-flow">Main flow<a class="headerlink" href="#main-flow" title="Permanent link">#</a></h3>
 <p>The actual process of inbound identity occurs here. This flow is already <a href="https://github.com/JanssenProject/jans/raw/main/docs/agama-catalog/jans/inboundID/project/code/io.jans.inbound.ExternalSiteLogin.flow">implemented</a> and ready to use. The following is a summary of the steps involved:</p>
@@ -1031,7 +1031,7 @@
 <p>If the resulting profile data lacks a value for e-mail, and the provider was configured to require it, a form is displayed where the user can enter his e-mail address</p>
 </li>
 <li>
-<p>User provisioning takes place, in other words, a local user entry is created in the Janssen server database. If an entry already exists, it is updated as long as the provider is configured to allow so</p>
+<p>User provisioning takes place, in other words, a local user entry is created in the Janssen Server database. If an entry already exists, it is updated as long as the provider is configured to allow so</p>
 </li>
 <li>
 <p>The flow finishes successfully and the user gets access to the target application</p>
@@ -1044,7 +1044,7 @@
 <h3 id="add-agama-inbound-jar">Add agama-inbound jar<a class="headerlink" href="#add-agama-inbound-jar" title="Permanent link">#</a></h3>
 <p>Let's add the required libraries to the authentication server:</p>
 <ul>
-<li>Visit <a href="https://github.com/JanssenProject/jans/releases">this</a> page, navigate to the folder matching your Janssen server version, and download the jar file</li>
+<li>Visit <a href="https://github.com/JanssenProject/jans/releases">this</a> page, navigate to the folder matching your Janssen Server version, and download the jar file</li>
 <li>SSH to the server. Transfer the file to directory <code>/opt/jans/jetty/jans-auth/custom/libs</code></li>
 <li>Restart the server, e.g. <code>systemctl restart jans-auth</code></li>
 </ul>
@@ -1059,7 +1059,7 @@ cd jans/docs/agama-catalog/jans/inboundID/project
 <p>Wait 30 seconds and press the <code>d</code> key. This will show the result of the deployment. Ensure no errors are reported.</p>
 <h2 id="configuration-handling">Configuration handling<a class="headerlink" href="#configuration-handling" title="Permanent link">#</a></h2>
 <h3 id="collect-providers-configurations">Collect providers configurations<a class="headerlink" href="#collect-providers-configurations" title="Permanent link">#</a></h3>
-<p>For every provider collect OAuth 2.0 configurations - or OpenId Connect if supported. Instructions to do this vary across different social sites. For the case of Facebook, for instance, this is approximately what needs to be done:</p>
+<p>For every provider collect OAuth 2.0 configurations - or OpenID Connect if supported. Instructions to do this vary across different social sites. For the case of Facebook, for instance, this is approximately what needs to be done:</p>
 <ul>
 <li>Login to Facebook and <a href="https://developers.facebook.com/docs/development/register">register</a> as developer</li>
 <li>Create an application with Facebook login capabilities</li>
@@ -1118,7 +1118,7 @@ cd jans/docs/agama-catalog/jans/inboundID/project
 </tr>
 <tr>
 <td><code>openIdParams</code></td>
-<td>OpenId connect configuration. See notes below</td>
+<td>OpenID connect configuration. See notes below</td>
 <td>No</td>
 </tr>
 <tr>
@@ -1215,7 +1215,7 @@ cd jans/docs/agama-catalog/jans/inboundID/project
 </tbody>
 </table>
 <p>Edit the properties you consider relevant for every provider. Generally, from the above table, the first six are the only needed.</p>
-<p>Section <code>openIdParams</code> can be used when the provider supports OpenId Connect too. This will reduce considerably the amount of properties you will need to supply in section  <code>oauthParams</code>. Here's the structure:</p>
+<p>Section <code>openIdParams</code> can be used when the provider supports OpenID Connect too. This will reduce considerably the amount of properties you will need to supply in section  <code>oauthParams</code>. Here's the structure:</p>
 <table>
 <thead>
 <tr>
@@ -1371,7 +1371,7 @@ From there onwards, you only need to re-upload the file as many times as needed.
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    June 15, 2026
+    December 02, 2026
   </span>
 
     

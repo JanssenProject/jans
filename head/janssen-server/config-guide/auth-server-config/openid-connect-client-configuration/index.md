@@ -235,7 +235,7 @@ jans cli --operation-id post-oauth-openid-client \
 --data /tmp/openid-connect.json
 ```
 
-### Update OpenId Connect client
+### Update OpenID Connect client
 
 To update the configuration follow the steps below.
 

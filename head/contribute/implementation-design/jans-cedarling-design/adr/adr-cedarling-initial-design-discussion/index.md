@@ -174,8 +174,8 @@ This ensures that all public items are documented, and the compiler will emit wa
 ## Multiple Crates
 
 - The one thing we may want to split into a different crate is the "lock" functionality.
-- A developer who is just using the cedarling for a single application may not care about Lock--which is only needed by an organization who has a few applications.
-- Perhaps this would also give the developer the option to ship a smaller cedarling binary
+- A developer who is just using the Cedarling for a single application may not care about Lock--which is only needed by an organization who has a few applications.
+- Perhaps this would also give the developer the option to ship a smaller Cedarling binary
 
 ## Use Traits for Abstraction and Extensibility
 

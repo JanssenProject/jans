@@ -13,7 +13,7 @@ A plugin is an artifact packaged in a Java ARchive (_jar_ file) that augments th
 
 - Menu items in user's menu, top-right dropdown menu, or admin's dashboard menu
 - UI pages with arbitrary content (and backend-functionality!), this also applies for the admin dashboard
-- Static files (e.g. Javascript, images, stylesheets, etc.)
+- Static files (e.g. JavaScript, images, stylesheets, etc.)
 - REST services
 - Authentication mechanisms to be supported by the application
 
@@ -26,7 +26,7 @@ In addition to the above:
 
 Acquaintance with the following technologies is recommended:
 
-- Java 11 or higher, maven
+- Java 11 or higher, Maven
 - ZK 9 framework
 - PF4J framework
 - HTML/CSS/Javascript
@@ -91,7 +91,7 @@ The UI pages of the default Casa flow resemble the design of the Casa app itself
 
 For this purpose, create a new Agama project with one flow in it. Pick one of the pages you want to change from the original project and build your own - initially keep it really simple: a dummy page is OK. From your new flow, use the `Trigger` directive to launch flow `io.jans.casa.authn.main`. Add an `Override templates` directive to your `Trigger` so the page in Casa project is superseded by the page you are creating. This is explained [here](../../janssen-server/developer/agama/advanced-usages.md#template-overrides).
 
-Pack your new project and deploy it. Wait for around 30 seconds and try to log into Casa to see the changes. Note you have to configure casa so your flow is launched, not the default one, ie. `io.jans.casa.authn.main`. This was explained [earlier](#casa-acr-update).
+Pack your new project and deploy it. Wait for around 30 seconds and try to log into Casa to see the changes. Note you have to configure Casa so your flow is launched, not the default one, ie. `io.jans.casa.authn.main`. This was explained [earlier](#casa-acr-update).
 
 Do as many changes as needed to your page. Then pick another page to alter and feed your `Override templates` accordingly. Repeat until your are done. Recall there is no need to restart `jans-auth` or `casa`.
 

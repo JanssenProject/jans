@@ -12,7 +12,7 @@ The Casa client certificate authentication plugin offers:
 
 ### Requisites
 
-- A Janssen server with Apache or nginx HTTP front
+- A Janssen Server with Apache or nginx HTTP front
 - Jans Casa 1.16.0 or higher. Need it in an [older](#can-the-plugin-be-used-on-older-versions-of-jans) version?
 - It is assumed your organization already has an established mechanism of certificate issuance and deployment. For the purpose of testing, this documentation provides manual steps for issuing certificates
 
@@ -41,7 +41,7 @@ For this task, two approaches are covered here. You can choose any or even both 
 
 - Creating a tiny CA through free, open-source tools provided by [Smallstep Labs](https://smallstep.com/). This approach is easy too - just need to run a few commands
 
-The steps given are supposed to be executed in a developer or administrative machine, not your Janssen server.
+The steps given are supposed to be executed in a developer or administrative machine, not your Janssen Server.
 
 === "NIST PKI test certs"
 
@@ -278,7 +278,7 @@ Yes. There is a simple demonstrative [tutorial](./cert-authn-tutorial.md) availa
 
 ### How to customize the browser dialog for not remembering the user choice?
 
-This is not possible - at least from Janssen server.
+This is not possible - at least from Janssen Server.
 
 ### Does the plugin support revocation?
 
