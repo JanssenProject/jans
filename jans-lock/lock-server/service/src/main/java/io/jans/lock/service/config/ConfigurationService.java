@@ -64,6 +64,21 @@ public class ConfigurationService {
         audit.put("telemetry_endpoint", baseEndpointUri + "/audit/telemetry");
         audit.put("telemetry_bulk_endpoint", baseEndpointUri + "/audit/telemetry/bulk");
 
+        ObjectNode config = objectMapper.createObjectNode();
+        response.set("config", config);
+        config.put("policy_endpoint", baseEndpointUri + "/policy");
+
+        return response;
+	}
+
+    /** Publishes only GovOps TRACE collector and query endpoints. */
+    public ObjectNode getGovOpsTraceConfiguration() {
+        final String baseEndpointUri = appConfiguration.getBaseEndpoint();
+        ObjectNode response = objectMapper.createObjectNode();
+        response.put("version", "1.0");
+        response.put("issuer", networkService.getHost(baseEndpointUri));
+        ObjectNode audit = objectMapper.createObjectNode();
+        response.set("audit", audit);
         if (appConfiguration.getTraceConfiguration().isEnabled()) {
             audit.put("trace_endpoint", baseEndpointUri + "/audit/trace");
             audit.put("trace_bulk_endpoint", baseEndpointUri + "/audit/trace/bulk");
@@ -71,11 +86,7 @@ public class ConfigurationService {
             audit.put("trace_execution_endpoint", baseEndpointUri + "/audit/trace/executions");
         }
 
-        ObjectNode config = objectMapper.createObjectNode();
-        response.set("config", config);
-        config.put("policy_endpoint", baseEndpointUri + "/policy");
-
         return response;
-	}
+    }
 
 }

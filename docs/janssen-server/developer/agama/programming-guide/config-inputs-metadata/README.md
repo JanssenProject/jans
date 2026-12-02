@@ -29,7 +29,7 @@ Flow com.acme.FoodSurvey
     Configs conf
 ```
 
-Here `conf` will contain whatever the administrator supplied as configuration parameters for this flow and it is accessible as a regular variable in the flow code. How to set configuration is an engine-dependent issue. ["Running the examples"](../running.md#project-deployment), covers how to do so in the case of Janssen server. 
+Here `conf` will contain whatever the administrator supplied as configuration parameters for this flow and it is accessible as a regular variable in the flow code. How to set configuration is an engine-dependent issue. ["Running the examples"](../running.md#project-deployment), covers how to do so in the case of Janssen Server. 
 
 As an example, assume `com.acme.FoodSurvey` at some point has to send an e-mail. For this, the outgoing mail server details need to be supplied. For instance, if they look like:
 

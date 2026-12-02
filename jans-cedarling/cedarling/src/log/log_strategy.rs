@@ -171,7 +171,10 @@ impl LogStrategy {
             .cloned()
     }
 
-    pub(crate) fn policy_store_bearer_for(&self, uri: &str) -> Option<String> {
+    pub(crate) fn policy_store_bearer_for(
+        &self,
+        uri: &str,
+    ) -> Option<reqwest::header::HeaderValue> {
         self.lock_service
             .read()
             .expect("obtain lock_service read lock")
@@ -188,6 +191,11 @@ impl LogStrategy {
 
         if let Some(mut lock_service) = lock {
             lock_service.shut_down().await;
+        }
+
+        // Last, so entries logged while the Lock service shuts down are written too.
+        if let LogStrategyLogger::StdOut(logger) = &self.logger {
+            logger.shut_down().await;
         }
     }
 }

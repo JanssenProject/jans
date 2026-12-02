@@ -12,6 +12,7 @@ import java.util.Map;
 import java.util.Objects;
 
 import com.fasterxml.jackson.annotation.JsonFormat;
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonProperty;
 
@@ -83,6 +84,20 @@ public class TelemetryEntry extends BaseEntry implements Serializable {
 	@Schema(description = "Telemetry collection interval in seconds", example = "5")
 	@AttributeName(name = "intervalSecs")
 	private Long intervalSecs;
+
+	@Override
+	@JsonIgnore
+	@Schema(hidden = true)
+	public String getBaseDn() {
+		return super.getBaseDn();
+	}
+
+	@Override
+	@JsonIgnore
+	@Schema(hidden = true)
+	public String getDn() {
+		return super.getDn();
+	}
 
 	public String getInum() {
 		return inum;

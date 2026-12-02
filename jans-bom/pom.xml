@@ -153,6 +153,21 @@
             </dependency>
             <dependency>
                 <groupId>io.jans</groupId>
+                <artifactId>jans-core-trace-crypto-api</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>io.jans</groupId>
+                <artifactId>jans-core-trace-crypto-java</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>io.jans</groupId>
+                <artifactId>jans-core-trace-crypto-testkit</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>io.jans</groupId>
                 <artifactId>jans-core-server</artifactId>
                 <version>${project.version}</version>
             </dependency>

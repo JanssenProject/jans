@@ -1,6 +1,6 @@
 # Onboarding custom code
 
-A project that bundles foreign code will be studied here. This project requires basic knowledge of the Java language and potentially a Janssen server installation (for testing purposes). Recall Agama engines may support different languages and differ in how to incorporate such foreign code or their associated binaries.    
+A project that bundles foreign code will be studied here. This project requires basic knowledge of the Java language and potentially a Janssen Server installation (for testing purposes). Recall Agama engines may support different languages and differ in how to incorporate such foreign code or their associated binaries.    
 
 In the particular case of Janssen, the engine makes use of a [Groovy scripting environment](https://groovy-lang.org/integrating.html#_groovyscriptengine) allowing usage of Java or Groovy source code which is executed at runtime, avoiding the need of supplying any intermediate or compiled code, like byte-code, in an Agama project.
 
@@ -47,7 +47,7 @@ Note these templates are made up of common markup, with the only exception of th
 
 The flow file starts with self-explanatory code that will render the page [`intro.ftlh`](https://github.com/JanssenProject/jans/blob/main/docs/janssen-server/developer/agama/programming-guide/custom-code/project/web/intro.ftlh) if necessary. 
 
-So far the UI in all of the projects has been fairly plain. This has helped to set distractions aside because real-world HTML/CSS may become dense and cryptic. Nonetheless, this project brings some CSS and Javascript to the table without adding a significant overload. Note this welcome page "links" [Bootstrap](https://getbootstrap.com/) through a CDN, and contains a heading, some text, and a submission button.
+So far the UI in all of the projects has been fairly plain. This has helped to set distractions aside because real-world HTML/CSS may become dense and cryptic. Nonetheless, this project brings some CSS and JavaScript to the table without adding a significant overload. Note this welcome page "links" [Bootstrap](https://getbootstrap.com/) through a CDN, and contains a heading, some text, and a submission button.
 
 No user feedback is grabbed from this page.
 
@@ -88,7 +88,7 @@ Inside the form, the [macro](https://freemarker.apache.org/docs/dgui_misc_userde
 
 Another important convention followed by question templates in this project is the naming of form fields. It is assumed all input fields are named `option` in the HTML markup. This suits well for a set of checkboxes or radio buttons. For free editable text, the name `text` must be used.
 
-Also, there is some Javascript code employed to fill the form controls with decisions and text that may have been previously entered. Recall the flow allows to navigate backwards and forwards so earlier selections have to be "restored". The analysis of the Javascript logic is left as an exercise to the reader.
+Also, there is some JavaScript code employed to fill the form controls with decisions and text that may have been previously entered. Recall the flow allows to navigate backwards and forwards so earlier selections have to be "restored". The analysis of the JavaScript logic is left as an exercise to the reader.
 
 Once `RRF` returns, method `storeAnswer` is called by passing both `option` and `text` values, as well as the question identifier.
 

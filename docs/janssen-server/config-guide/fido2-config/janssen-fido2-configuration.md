@@ -43,7 +43,7 @@ command below:
 jans cli --info Fido2Configuration
 ```
 
-It will show the details of the available operation-ids for Fido2.
+It will show the details of the available operation-ids for FIDO2.
 
 ```text title="Sample Output"
 Operation ID: get-properties-fido2
@@ -55,9 +55,9 @@ Operation ID: put-properties-fido2
 To get sample schema type jans cli --schema <schema>, for example jans cli --schema Fido2:AppConfiguration
 ```
 
-### Get The Current Fido2 Configuration
+### Get The Current FIDO2 Configuration
 
-To get the properties of Janssen Fido2 Configuration, run the command below:
+To get the properties of Janssen FIDO2 Configuration, run the command below:
 
 ```bash title="Command"
 jans cli --operation-id get-properties-fido2
