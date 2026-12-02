@@ -17,7 +17,7 @@ This is a guide for user authentication at any external Social Providers(Google,
 
 ## Authentication Flow
 
-After users authenticate at the external social identity provider, the control flows back to Janssen Authentication server where the user is verified and the user-id is provisioned into the Janssen server.
+After users authenticate at the external social identity provider, the control flows back to Janssen Authentication server where the user is verified and the user-id is provisioned into the Janssen Server.
 
 [Diagram source file](../../assets/sequence-source-passport-js-auth-flow.txt)
 
@@ -25,7 +25,7 @@ After users authenticate at the external social identity provider, the control f
 
 ## Role of Passport-JS project and Janssen's Authentication server
 
-1. Passport-js project encrypts and signs user data before passing it to the Janssen server.
+1. Passport-js project encrypts and signs user data before passing it to the Janssen Server.
 2. Janssen Auth server verifies the received JWT, decrypts data, add/update user into MySQL, and marks the user as authenticated. 
 Check [Script](../../script-catalog/person_authentication/passport/passport-social-jans-script.py) Code For details.
 
@@ -37,7 +37,7 @@ Check [Script](../../script-catalog/person_authentication/passport/passport-soci
 
 ### Setup Passport JS Project
 
-[Passport JS](https://www.passportjs.org/) is very good library in Node JS which helps to add many social provider authentication in project. For this Inbound Jans Flow, You have to make a Passport Node JS project which help to generates auth request for your external social providers, get the user information, and send it to the Janssen server.
+[Passport JS](https://www.passportjs.org/) is very good library in Node JS which helps to add many social provider authentication in project. For this Inbound Jans Flow, You have to make a Passport Node JS project which help to generates auth request for your external social providers, get the user information, and send it to the Janssen Server.
 
 Below things need to add in Passport JS Project to setup complete auth flow with Jans.
 
@@ -58,7 +58,7 @@ Below things need to add in Passport JS Project to setup complete auth flow with
 
    You need to use Salt File `/etc/jans/conf/salt` as a secret key. You will get this salt file after Jans intallation. Jans [interception script](../../script-catalog/person_authentication/passport/passport-social-jans-script.py) uses this same file for decryption.
 
-1. Create auth request endpoints which will be request by User on Jans auth login page. For Example: Suppose you have added google strategy in your passport project. In that case you can make a endpoint like `/google/:token`. `google` is provider id in [providers_json_file](#add-passport-social-script). `token` is the same token which we created in above step. Verify it and store its `jwt` claim in `req.session.passportRequestId` for the `request_id` claim below.
+1. Create auth request endpoints which will be request by User on Jans auth login page. For Example: Suppose you have added Google strategy in your passport project. In that case you can make a endpoint like `/google/:token`. `google` is provider id in [providers_json_file](#add-passport-social-script). `token` is the same token which we created in above step. Verify it and store its `jwt` claim in `req.session.passportRequestId` for the `request_id` claim below.
 
 1. After authentication Passport Project has to send encoded userinfo data to Jans `https://<your.jans.server.com>/jans-auth/postlogin.htm`. Below is the Node JS code sample to send POST request with data to Jans Post Login Endpoint.
 
@@ -176,7 +176,7 @@ The custom script has the following properties:
 | providers_json_file | Array of JSON Objects. Provider JSON file with social provider which you want to add for authentication. |
 | passport_fqdn | Passport FQDN e.g. `https://your-passport.com` |
 | passport_token_endpoint_path | It will use `passport_fqdn` as a prefix so just add path. e.g. `/passport/token`. Jans request this endpoint to get token for next auth request [here](../../script-catalog/person_authentication/passport/passport-social-jans-script.py). Check [Step-1](#setup-passport-js-project) in Setup Passport section to make token endpoint. |
-| passport_auth_endpoint_path | It will use `passport_fqdn` as a prefix so just add path. e.g. `/passport/auth`. Jans request this endpoint to initiate auth request [here](../../script-catalog/person_authentication/passport/passport-social-jans-script.py). Check [Step-2](#setup-passport-js-project) in Setup Passport section to make passport auth endpoint. Jans will append provider and token during auth request e.g. If you have added google provider with id `google` in `providers_json_file` then jans request will be look like `https://your-passport.com/passport/auth/google/<token>`. |
+| passport_auth_endpoint_path | It will use `passport_fqdn` as a prefix so just add path. e.g. `/passport/auth`. Jans request this endpoint to initiate auth request [here](../../script-catalog/person_authentication/passport/passport-social-jans-script.py). Check [Step-2](#setup-passport-js-project) in Setup Passport section to make passport auth endpoint. Jans will append provider and token during auth request e.g. If you have added Google provider with id `google` in `providers_json_file` then jans request will be look like `https://your-passport.com/passport/auth/google/<token>`. |
 | require_request_binding | Optional, default `false`. When `true`, reject user JWTs without a `request_id` claim. The script always rejects a `request_id` that does not match the `jwt` claim of the token issued for the current browser session. |
 
 > Note: After adding and enabling successfully, you can check your Janssen's Auth Server OpenID Connect configuration by navigating to the following URL: https://your-jans-server.com/.well-known/openid-configuration. Find `"acr_values_supported"` and you should see `passport-social`.
@@ -211,7 +211,7 @@ Below is the `providers_json_file` format:
 
 ### Generate Keystore
 
-Passport sends private key sign user data jwt to janssen server, for that we need to generate Keystore. keystore is a safe and passport-protected private key container. Use the below commands:
+Passport sends private key sign user data jwt to Janssen Server, for that we need to generate Keystore. keystore is a safe and passport-protected private key container. Use the below commands:
 
 ```
 # generate Keystore

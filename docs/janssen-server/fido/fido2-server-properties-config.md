@@ -27,6 +27,7 @@ The following properties represent the dynamic configuration for the Janssen FID
 | `metricReporterInterval` | `300` | The interval for the legacy jans-core metric reporter daemon in seconds. |
 | `metricReporterKeepDataDays` | `15` | The retention period in days for legacy metric reporter records stored in persistence. |
 | `metricReporterEnabled` | `true` | Boolean value specifying whether to enable the legacy jans-core metric reporter. |
+| `metricAggregationConfiguration` | Object | Settings of the aggregation job that summarizes raw metric rows into hourly, daily, weekly and monthly rows. All properties are optional. See [Metric aggregation](../auth-server/reporting-metrics/metric-aggregation.md). |
 | `fido2MetricsEnabled` | `true` | Master switch for passkey telemetry collection. If `false`, no metric entries are stored. See [Passkey Telemetry & Metrics](passkey-telemetry.md). |
 | `fido2MetricsAggregationEnabled` | `true` | Enables the scheduled hourly/daily/weekly/monthly aggregation jobs for passkey telemetry. The times those jobs run are fixed by cron expressions packaged with the server, not by dynamic configuration — see [Aggregation schedule](passkey-telemetry.md#aggregation-schedule). |
 | `fido2MetricsRetentionDays` | `90` | Retention period in days for passkey metric entries and aggregations before automatic cleanup. |
@@ -122,7 +123,7 @@ This nested block defines WebAuthn and FIDO2 attestation and assertion policy be
 | `lockAuditClientPassword` | String | — | OAuth2 client secret paired with `lockAuditClientId`. Encrypted at rest, same as other client secrets, and deliberately excluded from configuration logging. |
 | `lockAuditFlushInterval` | Integer | `20` | Interval in seconds between batched deliveries of buffered Lock Server audit events. Delivery is asynchronous and batched, never one HTTP call per ceremony. Read once at server startup — unlike `lockAuditEnabled`, `lockAuditEndpoint` and the credential properties, which are re-read on every flush, changing this value requires a server restart to take effect. |
 | `fido2TraceEnabled` | Boolean | `false` | Planned. Master switch for emitting signed, hash-chained `FIDO_CEREMONY` records to the Lock Server. See [TRACE producer](trace-producer.md). |
-| `fido2TraceProducerId` | String | derived | Planned. Stable producer ID for this FIDO Server, fleet or per node. When empty it is derived from the server ID and version, so it can change on upgrade. Set an explicit ID for continuity, because a changed ID may need new Lock producer authorization. |
+| `fido2TraceProducerId` | String | none | Planned. Stable producer ID for this FIDO Server, fleet or per node. Required when `fido2TraceEnabled` is `true`; records are not sent without it. A changed ID may need new Lock producer authorization. |
 | `fido2TraceChainGenesis` | String | `first_observed` | Planned. Chain genesis mode: `pre_registered` (Lock knows the genesis in advance) or `first_observed`. |
 | `fido2TraceIncludeCredentialIdHash` | Boolean | `true` | Planned. Whether records include `credential_id_hash`, a hash of the WebAuthn credential ID. |
 | `fido2TraceIncludeAttestationDetail` | Boolean | `false` | Planned. Whether records include optional signed attestation and MDS trust detail. |

@@ -35,7 +35,7 @@ With `curl`, issue a request to the cluster health [endpoint](https://docs.opens
 
 In this document, occurrences of `https://oshost` will refer to the root URL where OpenSearch HTTP API can be reached.
 
-## Create and test a cedar policy
+## Create and test a Cedar policy
 
 Here, the intention is to create a policy that looks like:
 
@@ -75,14 +75,14 @@ with the `student` entity type in the schema:
 }
 ```
 
-For this, follow the steps found [here](https://docs.jans.io/vreplace-janssen-version/cedarling/quick-start/cedarling-quick-start/#implement-rbac-using-signed-tokens-tbac) as a guide. Note it is highly recommended to use Agama lab's policy designer in this case as well as Tarp for quickly testing the policy. 
+For this, follow the steps found [here](https://docs.jans.io/vreplace-janssen-version/cedarling/quick-start/cedarling-quick-start/#implement-rbac-using-signed-tokens-tbac) as a guide. Note it is highly recommended to use Agama Lab's policy designer in this case as well as Tarp for quickly testing the policy. 
 
 For the short of time, there is a readily available policy store [here](https://github.com/jgomer2001/CedarlingQuickstart/releases/download/v0.0.2/tarpDemo.cjar).
 
 **Notes**:
 
 - Ensure `student` is associated to the `Search` action
-- In Tarp, verify the issued UserInfo tokens have the `role` claim. One way to do so is adding the `role` database attribute to the `profile` OpenId scope in the server settings. In this case the registered client should have such scope associated as well as authentication requests
+- In Tarp, verify the issued UserInfo tokens have the `role` claim. One way to do so is adding the `role` database attribute to the `profile` OpenID scope in the server settings. In this case the registered client should have such scope associated as well as authentication requests
 
 ## Plugin deployment
 
@@ -104,7 +104,7 @@ Verify the plugin was effectively deployed by running `curl -n https://oshost/_c
 
 ## Plugin configuration
 
-OpenSearch provides endpoints for handling configuration settings of plugins as well as Java classes for reading those. However when it comes to large, complex, and nested JSON hierarchies, like the settings this plugin may require, OpenSearch facilities are not convenient. For this purpose, an additional endpoint was implemented in order to retrieve and supply configuration settings. This allows to pass complex JSON objects without hassle. Under the hood everything is converted into a big string and stored as a single setting in Opensearch.
+OpenSearch provides endpoints for handling configuration settings of plugins as well as Java classes for reading those. However when it comes to large, complex, and nested JSON hierarchies, like the settings this plugin may require, OpenSearch facilities are not convenient. For this purpose, an additional endpoint was implemented in order to retrieve and supply configuration settings. This allows to pass complex JSON objects without hassle. Under the hood everything is converted into a big string and stored as a single setting in OpenSearch.
 
 Check the file [settings.json](https://github.com/JanssenProject/jans/raw/refs/heads/main/demos/opensearch-cedarling/settings.json) and fill the value corresponding to the policy store URI.
 
@@ -130,7 +130,7 @@ In the example policy, the `student` entity type is part of the schema. It is ex
 curl -n -H 'Content-Type: application/json' --data-binary @records.txt https://oshost/student/_bulk
 ```
 
-[Here](https://github.com/JanssenProject/jans/raw/refs/heads/main/demos/opensearch-cedarling/records.txt) is a sample `records.txt` file. Insert more similar documents varying the `grad_year`. Learn more about Opensearch bulk requests [here](https://docs.opensearch.org/latest/api-reference/document-apis/bulk/).
+[Here](https://github.com/JanssenProject/jans/raw/refs/heads/main/demos/opensearch-cedarling/records.txt) is a sample `records.txt` file. Insert more similar documents varying the `grad_year`. Learn more about OpenSearch bulk requests [here](https://docs.opensearch.org/latest/api-reference/document-apis/bulk/).
 
 Issue a request to retrieve the documents added so far:
 

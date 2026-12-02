@@ -2,7 +2,7 @@
 
 This page provides guidance on how to deploy and test any of the projects in this programming guide. Basic Linux and OS virtualization knowledge is desirable.
 
-## Janssen server setup
+## Janssen Server setup
 
 The first step is setting up a [Janssen Server](../../../../getting-started/index.md) instance. While there are [several ways](../../../install/#installation-overview) to do so, this guide focuses on a Virtual Machine approach. Desktop Virtualization software such as Oracle VirtualBox or VMWare Fusion/Workstation can be used, however, since there is no need for a GUI, developers may consider using more command-line oriented tools like Incus.
 
@@ -66,7 +66,7 @@ Transfer this to the VM as well. Note `"configs"` itself is not part of the file
 
 ## Project deployment
 
-The "Text User Interface" (TUI) allows server administrators perform configuration of Janssen server components. This is the tool that will be employed here for managing Agama projects. To start, execute in the server VM.:  
+The "Text User Interface" (TUI) allows server administrators perform configuration of Janssen Server components. This is the tool that will be employed here for managing Agama projects. To start, execute in the server VM.:  
 
 ```
 python3 /opt/jans/jans-cli/config-cli-tui.py --noGorn
@@ -148,7 +148,7 @@ Replacing configuration properties for a project do not require redeployment. Su
 
 TUI supports a non-interactive command-line approach for project management. Find more information [here]( ../../../config-guide/auth-server-config/agama-project-configuration.md#using-command-line).
 
-Janssen server also provides an [API](../projects-deployment.md) for these purposes. It demands quite more work as expected. Both the command-line and text-based UI make use of the API.
+Janssen Server also provides an [API](../projects-deployment.md) for these purposes. It demands quite more work as expected. Both the command-line and text-based UI make use of the API.
 
 ### Are there other tools that can be used to launch flows?
 
