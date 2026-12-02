@@ -424,8 +424,10 @@ lists (audit, TRACE and policy store endpoints):
   it to wait and retries on its own backoff
 
 The Auth Server endpoints that Cedarling uses for client registration and
-tokens send CORS headers themselves. A browser extension whose host permissions
-include Lock Server is not subject to CORS.
+tokens send CORS headers themselves. In a browser extension, CORS does not
+apply when Cedarling runs in the service worker or an extension page and the
+host permissions include Lock Server. A content script runs under the web page's
+CORS rules, so it needs the CORS headers above.
 
 ### gRPC transport
 
