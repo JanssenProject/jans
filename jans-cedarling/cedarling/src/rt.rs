@@ -23,7 +23,7 @@ pub(crate) type Sleep = gloo_timers::future::TimeoutFuture;
 ///
 /// On native targets this uses [`tokio::time::sleep`]. On WebAssembly it uses a browser
 /// timer so background work (for example status list refresh) does not require a Tokio
-/// reactor.
+/// reactor; there a wait is capped at about 24.8 days, see [`browser_timeout_millis`].
 pub(crate) fn sleep(duration: Duration) -> Sleep {
     #[cfg(not(target_family = "wasm"))]
     {
@@ -36,11 +36,17 @@ pub(crate) fn sleep(duration: Duration) -> Sleep {
 
     #[cfg(target_family = "wasm")]
     {
-        let millis = duration.as_millis().min(u128::from(u32::MAX));
-        #[allow(clippy::cast_possible_truncation)]
-        let millis: u32 = millis as u32;
-        gloo_timers::future::TimeoutFuture::new(millis)
+        gloo_timers::future::TimeoutFuture::new(browser_timeout_millis(duration))
     }
+}
+
+/// The delay of a browser timer for `duration`. `setTimeout` takes an `i32`, so a
+/// longer delay would turn negative and fire at once; it is capped instead, and a
+/// caller that needs a longer wait checks the time again when it fires.
+#[cfg(any(target_family = "wasm", test))]
+fn browser_timeout_millis(duration: Duration) -> u32 {
+    const MAX_MILLIS: u32 = i32::MAX.unsigned_abs();
+    u32::try_from(duration.as_millis()).map_or(MAX_MILLIS, |millis| millis.min(MAX_MILLIS))
 }
 
 /// Fires every `period`, starting one `period` after creation.
@@ -182,6 +188,26 @@ mod tests {
 
     fn poll_once<F: Future>(fut: Pin<&mut F>) -> Poll<F::Output> {
         fut.poll(&mut Context::from_waker(Waker::noop()))
+    }
+
+    #[test]
+    fn browser_timeout_is_capped_at_i32_max() {
+        assert_eq!(
+            browser_timeout_millis(Duration::from_millis(1_500)),
+            1_500,
+            "a short delay is kept"
+        );
+        for long in [
+            Duration::from_millis(u64::from(i32::MAX.unsigned_abs()) + 1),
+            Duration::from_secs(30 * 24 * 3600),
+            Duration::MAX,
+        ] {
+            assert_eq!(
+                browser_timeout_millis(long),
+                i32::MAX.unsigned_abs(),
+                "a delay beyond `i32::MAX` ms would make `setTimeout` fire at once: {long:?}"
+            );
+        }
     }
 
     #[tokio::test(start_paused = true)]

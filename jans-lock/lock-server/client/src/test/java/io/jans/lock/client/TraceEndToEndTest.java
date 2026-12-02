@@ -82,6 +82,7 @@ class TraceEndToEndTest extends BaseLockClientTest {
 	private HttpClient client;
 	private String apiBasePath;
 	private JsonNode wellKnownAudit = MAPPER.createObjectNode();
+	private JsonNode wellKnownTrace = MAPPER.createObjectNode();
 	private String adminToken;
 	private String writeToken;
 	private String readToken;
@@ -119,12 +120,12 @@ class TraceEndToEndTest extends BaseLockClientTest {
 	@Test
 	@Order(0)
 	void wellKnownPublishesTraceEndpoints() {
-		assertEquals(apiBasePath + "/audit/trace", pathOf(wellKnownAudit.path("trace_endpoint").asText("")));
-		assertEquals(apiBasePath + "/audit/trace/bulk", pathOf(wellKnownAudit.path("trace_bulk_endpoint").asText("")));
+		assertEquals(apiBasePath + "/audit/trace", pathOf(wellKnownTrace.path("trace_endpoint").asText("")));
+		assertEquals(apiBasePath + "/audit/trace/bulk", pathOf(wellKnownTrace.path("trace_bulk_endpoint").asText("")));
 		assertEquals(apiBasePath + "/audit/trace/records",
-				pathOf(wellKnownAudit.path("trace_record_endpoint").asText("")));
+				pathOf(wellKnownTrace.path("trace_record_endpoint").asText("")));
 		assertEquals(apiBasePath + "/audit/trace/executions",
-				pathOf(wellKnownAudit.path("trace_execution_endpoint").asText("")));
+				pathOf(wellKnownTrace.path("trace_execution_endpoint").asText("")));
 	}
 
 	/** Client obtains one token each for trace.admin, trace.write and trace.readonly; later steps reuse them. */
@@ -373,6 +374,19 @@ class TraceEndToEndTest extends BaseLockClientTest {
 			HttpResponse<String> response = client.send(request, HttpResponse.BodyHandlers.ofString());
 			if (response.statusCode() == 200) {
 				wellKnownAudit = readTree(response).path("audit");
+				try {
+					HttpRequest traceRequest = HttpRequest
+							.newBuilder(URI.create(baseUrl() + "/.well-known/govops-trace-configuration")).GET()
+							.build();
+					HttpResponse<String> traceResponse = client.send(traceRequest,
+							HttpResponse.BodyHandlers.ofString());
+					if (traceResponse.statusCode() == 200) {
+						wellKnownTrace = readTree(traceResponse).path("audit");
+					}
+				} catch (Exception ex) {
+					// TRACE discovery is optional for resolving the Lock API base path.
+				}
+
 				String healthEndpoint = wellKnownAudit.path("health_endpoint").asText("");
 				String path = healthEndpoint.isEmpty() ? "" : URI.create(healthEndpoint).getPath();
 				if (path != null && path.endsWith(HEALTH_ENDPOINT_SUFFIX)) {
@@ -432,7 +446,7 @@ class TraceEndToEndTest extends BaseLockClientTest {
 
 	/** Absolute URL advertised in the well-known document, falling back to the base path when it is not published. */
 	private String advertisedEndpoint(String key, String fallbackPath) {
-		String advertised = wellKnownAudit.path(key).asText("");
+		String advertised = (key.startsWith("trace_") ? wellKnownTrace : wellKnownAudit).path(key).asText("");
 		return advertised.isEmpty() ? baseUrl() + apiBasePath + fallbackPath : advertised;
 	}
 
