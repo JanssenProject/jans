@@ -54,7 +54,7 @@ Kubernetes: `>=v1.23.0-0`
 | gateway.name | string | `"jans-gateway"` | The name of the Gateway resource to be created |
 | gateway.tlsSecretName | string | `"tls-certificate"` | Secret containing the TLS certificate for the Gateway |
 | nameOverride | string | `""` |  |
-| routes | object | `{"annotations":{},"authServerEnabled":true,"authzenConfigEnabled":true,"casaEnabled":false,"configApiEnabled":true,"deviceCodeEnabled":true,"fido2ConfigEnabled":false,"fido2Enabled":false,"fido2WebauthnEnabled":false,"firebaseMessagingEnabled":true,"labels":{},"lockAuditEnabled":false,"lockConfigEnabled":false,"lockTraceAdminEnabled":false,"lockTraceEnabled":false,"oauthServerConfigEnabled":true,"openidConfigEnabled":true,"scimConfigEnabled":false,"scimEnabled":false,"uma2ConfigEnabled":true,"webfingerEnabled":true}` | Configuration for HTTPRoute and its related resources |
+| routes | object | `{"annotations":{},"authServerEnabled":true,"authzenConfigEnabled":true,"casaEnabled":false,"configApiEnabled":true,"deviceCodeEnabled":true,"fido2ConfigEnabled":false,"fido2Enabled":false,"fido2WebauthnEnabled":false,"firebaseMessagingEnabled":true,"govopsTraceConfigEnabled":false,"labels":{},"lockAuditEnabled":false,"lockConfigEnabled":false,"lockTraceAdminEnabled":false,"lockTraceEnabled":false,"oauthServerConfigEnabled":true,"openidConfigEnabled":true,"scimConfigEnabled":false,"scimEnabled":false,"uma2ConfigEnabled":true,"webfingerEnabled":true}` | Configuration for HTTPRoute and its related resources |
 | routes.annotations | object | `{}` | Specific annotations for the HTTPRoute resource |
 | routes.authServerEnabled | bool | `true` | Enable Auth server endpoints /jans-auth |
 | routes.authzenConfigEnabled | bool | `true` | Enable endpoint /.well-known/authzen-configuration |
@@ -65,6 +65,7 @@ Kubernetes: `>=v1.23.0-0`
 | routes.fido2Enabled | bool | `false` | Enable all fido2 endpoints /jans-fido2 |
 | routes.fido2WebauthnEnabled | bool | `false` | Enable endpoint /.well-known/webauthn |
 | routes.firebaseMessagingEnabled | bool | `true` | Enable endpoint /firebase-messaging-sw.js |
+| routes.govopsTraceConfigEnabled | bool | `false` | Enable endpoint /.well-known/govops-trace-configuration (if enabled, global.auth-server.lockEnabled must be enabled) |
 | routes.labels | object | `{}` | Specific labels for the HTTPRoute resource |
 | routes.lockAuditEnabled | bool | `false` | Enable Lock Audit gRPC endpoint /io.jans.lock.audit.AuditService (Gateway API only; if enabled, global.auth-server.lockEnabled must be enabled) |
 | routes.lockConfigEnabled | bool | `false` | Enable endpoint /.well-known/lock-server-configuration (if enabled, global.auth-server.lockEnabled must be enabled) |
