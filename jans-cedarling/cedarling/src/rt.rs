@@ -191,6 +191,20 @@ impl Yielder {
     }
 }
 
+/// Node.js keeps the process alive while a port has a message handler, so the
+/// ports close with the run, also when its future is dropped mid-run.
+#[cfg(target_family = "wasm")]
+impl Drop for Yielder {
+    fn drop(&mut self) {
+        if let Some(channel) = &self.channel {
+            let port = channel.port1();
+            port.set_onmessage(None);
+            port.close();
+            channel.port2().close();
+        }
+    }
+}
+
 /// Fires every `period`, starting one `period` after creation.
 ///
 /// Replaces `tokio::time::interval` with `MissedTickBehavior::Delay`, which needs a Tokio
