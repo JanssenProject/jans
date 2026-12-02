@@ -44,6 +44,9 @@
 	<modules>
 		<module>util</module>
 		<module>model</module>
+		<module>trace-crypto-api</module>
+		<module>trace-crypto-testkit</module>
+		<module>trace-crypto-java</module>
 		<module>metric</module>
 		<module>cache</module>
 		<module>message</module>

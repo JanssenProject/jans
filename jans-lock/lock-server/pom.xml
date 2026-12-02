@@ -16,9 +16,6 @@
 
 	<modules>
 		<module>model</module>
-		<module>trace-crypto-api</module>
-		<module>trace-crypto-testkit</module>
-		<module>trace-crypto-java</module>
 		<module>trace-crypto-native</module>
 		<module>client</module>
 		<module>service</module>
@@ -94,19 +91,19 @@
 
 			<dependency>
 				<groupId>io.jans</groupId>
-				<artifactId>jans-lock-trace-crypto-api</artifactId>
+				<artifactId>jans-core-trace-crypto-api</artifactId>
 				<version>${project.version}</version>
 			</dependency>
 
 			<dependency>
 				<groupId>io.jans</groupId>
-				<artifactId>jans-lock-trace-crypto-java</artifactId>
+				<artifactId>jans-core-trace-crypto-java</artifactId>
 				<version>${project.version}</version>
 			</dependency>
 
 			<dependency>
 				<groupId>io.jans</groupId>
-				<artifactId>jans-lock-trace-crypto-testkit</artifactId>
+				<artifactId>jans-core-trace-crypto-testkit</artifactId>
 				<version>${project.version}</version>
 				<scope>test</scope>
 			</dependency>
