@@ -16,6 +16,7 @@ import io.jans.fido2.model.trust.NativeFailureDiagnostic;
 import io.jans.fido2.service.ChallengeGenerator;
 import io.jans.fido2.service.audit.LockAuditEventCollector;
 import io.jans.fido2.service.audit.trace.TraceEmitter;
+import io.jans.fido2.service.audit.trace.TraceRecordBuilder;
 import io.jans.fido2.service.external.ExternalFido2Service;
 import io.jans.fido2.service.persist.AuthenticationPersistenceService;
 import io.jans.fido2.service.persist.RegistrationPersistenceService;
@@ -584,6 +585,7 @@ class AssertionServiceTest {
         Fido2AuthenticationEntry entry = mock(Fido2AuthenticationEntry.class);
         when(entry.getAuthenticationData()).thenReturn(authData);
         when(entry.getRpId()).thenReturn("rp");
+        when(entry.getSessionStateId()).thenReturn("sess-auth");
 
         stubCeremonyLookup(entry);
         // verifyNullOrEmptyString/verifyClientJSON/getChallenge/findByChallenge come from
@@ -617,6 +619,8 @@ class AssertionServiceTest {
         verify(lockAuditEventCollector).collect(captor.capture());
         assertEquals("ALLOW", captor.getValue().getDecisionResult());
         assertEquals("info", captor.getValue().getSeverityLevel());
+        // Persisted, so the TRACE outcome agrees with the ALLOW audit event: SUCCESS, for the entry's session.
+        verify(traceEmitter).emit(TraceRecordBuilder.CeremonyType.ASSERTION, TraceRecordBuilder.Outcome.SUCCESS, "sess-auth");
     }
 
     /**

@@ -33,6 +33,7 @@ import io.jans.fido2.model.trust.NativeFailureDiagnostic;
 import io.jans.fido2.service.ChallengeGenerator;
 import io.jans.fido2.service.audit.LockAuditEventCollector;
 import io.jans.fido2.service.audit.trace.TraceEmitter;
+import io.jans.fido2.service.audit.trace.TraceRecordBuilder;
 import io.jans.fido2.service.external.ExternalFido2Service;
 import io.jans.fido2.service.persist.RegistrationPersistenceService;
 import io.jans.fido2.service.persist.UserSessionIdService;
@@ -127,6 +128,7 @@ class AttestationServiceTest {
 		Fido2RegistrationEntry registrationEntry = mock(Fido2RegistrationEntry.class);
 		when(registrationEntry.getRegistrationData()).thenReturn(registrationData);
 		when(registrationEntry.getRegistrationStatus()).thenReturn(Fido2RegistrationStatus.pending);
+		when(registrationEntry.getSessionStateId()).thenReturn("sess-reg");
 		when(registrationPersistenceService.findByChallenge("challenge123")).thenReturn(List.of(registrationEntry));
 
 		return registrationEntry;
@@ -173,6 +175,8 @@ class AttestationServiceTest {
 		ArgumentCaptor<LockAuditEvent> captor = ArgumentCaptor.forClass(LockAuditEvent.class);
 		verify(lockAuditEventCollector).collect(captor.capture());
 		assertEquals("DENY", captor.getValue().getDecisionResult());
+		// The hook passes the session captured right after lookup; a failure after that still records FAILURE.
+		verify(traceEmitter).emit(TraceRecordBuilder.CeremonyType.REGISTRATION, TraceRecordBuilder.Outcome.FAILURE, "sess-reg");
 	}
 
 	/**
@@ -199,6 +203,8 @@ class AttestationServiceTest {
 		ArgumentCaptor<LockAuditEvent> captor = ArgumentCaptor.forClass(LockAuditEvent.class);
 		verify(lockAuditEventCollector).collect(captor.capture());
 		assertEquals("ALLOW", captor.getValue().getDecisionResult());
+		// Persisted, so the TRACE outcome agrees with the ALLOW audit event: SUCCESS.
+		verify(traceEmitter).emit(TraceRecordBuilder.CeremonyType.REGISTRATION, TraceRecordBuilder.Outcome.SUCCESS, "sess-reg");
 	}
 
 	/**
@@ -222,5 +228,6 @@ class AttestationServiceTest {
 
 		verify(metricService).recordPasskeyRegistrationFailure(eq("alice"), any(), anyLong(),
 				eq("JFS_RPID_HASH_MISMATCH"), any(), any(), any());
+		verify(traceEmitter).emit(TraceRecordBuilder.CeremonyType.REGISTRATION, TraceRecordBuilder.Outcome.FAILURE, "sess-reg");
 	}
 }
