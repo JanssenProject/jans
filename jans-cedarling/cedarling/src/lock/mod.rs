@@ -1761,9 +1761,9 @@ mod test {
                 assert!(
                     matches!(
                         err,
-                        InitLockServiceError::InvalidAccessToken(InvalidAccessToken::Header)
+                        InitLockServiceError::InvalidAccessToken(InvalidAccessToken)
                     ),
-                    "{stream:?} over {transport:?}: expected InvalidAccessToken(Header), got {err:?}"
+                    "{stream:?} over {transport:?}: expected InvalidAccessToken, got {err:?}"
                 );
                 assert!(
                     !log.pop_logs().iter().any(|entry| entry["level"] == "WARN"),

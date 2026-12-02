@@ -21,28 +21,24 @@ pub(crate) struct LockAccessToken {
     metadata: MetadataValue<Ascii>,
 }
 
-/// Why the Lock access token cannot be sent. The `http` and `tonic` errors
-/// carry no more than this, so none is kept and the error can be reported twice.
-/// `pub` because [`InitLockServiceError`](super::InitLockServiceError) holds it.
+/// The Lock access token has a character no header can carry, such as a line
+/// break. gRPC metadata follows the same rule, so one error covers both
+/// transports. `pub` because [`InitLockServiceError`](super::InitLockServiceError)
+/// holds it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
-pub enum InvalidAccessToken {
-    #[error("the Lock access token cannot be sent as an HTTP Bearer header")]
-    Header,
-    #[cfg(feature = "grpc")]
-    #[error("the Lock access token cannot be sent as gRPC metadata")]
-    Metadata,
-}
+#[error("the Lock access token cannot be sent as an HTTP Bearer header")]
+pub struct InvalidAccessToken;
 
 impl LockAccessToken {
     pub(crate) fn new(token: &str) -> Result<Self, InvalidAccessToken> {
         let value = format!("Bearer {token}");
-        let mut bearer = HeaderValue::from_str(&value).map_err(|_| InvalidAccessToken::Header)?;
+        let mut bearer = HeaderValue::from_str(&value).map_err(|_| InvalidAccessToken)?;
         bearer.set_sensitive(true);
-        // tonic applies the header rule, so this fails only if the two crates diverge.
+        // tonic parses metadata with `HeaderValue::from_str`, so this fails only
+        // where the check above already did.
         #[cfg(feature = "grpc")]
         let metadata = {
-            let mut metadata =
-                MetadataValue::try_from(value).map_err(|_| InvalidAccessToken::Metadata)?;
+            let mut metadata = MetadataValue::try_from(value).map_err(|_| InvalidAccessToken)?;
             metadata.set_sensitive(true);
             metadata
         };
@@ -102,8 +98,7 @@ mod tests {
             let err = LockAccessToken::new(raw)
                 .expect_err("a control character cannot go in a header value");
             assert_eq!(
-                err,
-                InvalidAccessToken::Header,
+                err, InvalidAccessToken,
                 "{raw:?} should be refused as a header value"
             );
         }

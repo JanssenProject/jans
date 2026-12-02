@@ -1209,9 +1209,7 @@ mod tests {
                     error: Some("access_denied".to_string()),
                     reason: None,
                 }),
-                Reply::UnusableToken => {
-                    Err(PostBulkError::UnusableToken(InvalidAccessToken::Header))
-                },
+                Reply::UnusableToken => Err(PostBulkError::UnusableToken(InvalidAccessToken)),
                 Reply::NotSent => Err(PostBulkError::NotSent(
                     crate::http::FinalFailure::InvalidRequest(
                         reqwest::Client::new()

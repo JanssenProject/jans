@@ -161,8 +161,8 @@ mod tests {
             .expect("no audit stream needs the token, so startup goes on");
 
         assert!(
-            matches!(access, LockAccess::Unsendable(InvalidAccessToken::Header)),
-            "expected Unsendable(Header), got {access:?}"
+            matches!(access, LockAccess::Unsendable(InvalidAccessToken)),
+            "expected Unsendable, got {access:?}"
         );
     }
 
@@ -188,11 +188,7 @@ mod tests {
             let err = LockAccess::new(UNSENDABLE, plan.clone())
                 .expect_err("an audit stream cannot send the token");
 
-            assert_eq!(
-                err,
-                InvalidAccessToken::Header,
-                "{plan:?} should fail on the token"
-            );
+            assert_eq!(err, InvalidAccessToken, "{plan:?} should fail on the token");
         }
     }
 }

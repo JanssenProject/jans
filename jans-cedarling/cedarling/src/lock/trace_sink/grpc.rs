@@ -893,11 +893,8 @@ mod tests {
             .expect_err("a reissued token that cannot be sent should end the call");
 
         assert!(
-            matches!(
-                err,
-                PostBulkError::UnusableToken(InvalidAccessToken::Header)
-            ),
-            "expected UnusableToken(Header), got {err:?}"
+            matches!(err, PostBulkError::UnusableToken(InvalidAccessToken)),
+            "expected UnusableToken, got {err:?}"
         );
         token.assert_async().await;
         assert_eq!(
