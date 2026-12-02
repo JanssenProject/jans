@@ -9,9 +9,10 @@ use std::time::Duration;
 use tokio_util::sync::CancellationToken;
 
 use crate::authz::metrics::MetricsCollector;
+use crate::lock::ticker_task::TickerTask;
 use crate::log::interface::LogWriter;
 use crate::log::{BaseLogEntry, LoggerWeak, MetricsLogEntry};
-use crate::rt::{JoinHandle, Ticker, spawn_task};
+use crate::rt::Ticker;
 
 pub(crate) struct TelemetryTicker {
     metrics: Arc<MetricsCollector>,
@@ -24,15 +25,13 @@ impl TelemetryTicker {
         metrics: Arc<MetricsCollector>,
         logger: Option<LoggerWeak>,
         interval: Duration,
-    ) -> (CancellationToken, JoinHandle<()>) {
-        let cancel_tkn = CancellationToken::new();
+    ) -> TickerTask {
         let ticker = Self {
             metrics,
             logger,
             interval,
         };
-        let handle = spawn_task(ticker.run(cancel_tkn.clone()));
-        (cancel_tkn, handle)
+        TickerTask::spawn(|cancel_tkn| ticker.run(cancel_tkn))
     }
 
     pub(crate) async fn run(self, cancel_tkn: CancellationToken) {

@@ -140,6 +140,7 @@ mod log_worker;
 mod register_client;
 pub(crate) mod ssa_validation;
 mod telemetry_ticker;
+mod ticker_task;
 #[cfg(not(target_arch = "wasm32"))]
 mod trace_sink;
 mod transport;
@@ -170,6 +171,7 @@ use crate::lock::health_registry::HealthRegistry;
 use crate::lock::health_ticker::{HealthTicker, HealthTickerParams};
 use crate::lock::lock_config::GetLockConfigError;
 use crate::lock::telemetry_ticker::TelemetryTicker;
+use crate::lock::ticker_task::TickerTask;
 use crate::log::{LogWriter, LoggerWeak};
 use crate::{HttpClientConfig, LockServiceConfig, LockTransport, TraceEndpoint};
 #[cfg(all(test, not(target_arch = "wasm32")))]
@@ -277,8 +279,8 @@ async fn fetch_lock_config(
 pub(crate) struct LockService {
     log_worker: Option<WorkerSenderAndHandle>,
     telemetry_worker: Option<WorkerSenderAndHandle>,
-    telemetry_ticker: Option<(CancellationToken, crate::rt::JoinHandle<()>)>,
-    health_ticker: Option<(CancellationToken, crate::rt::JoinHandle<()>)>,
+    telemetry_ticker: Option<TickerTask>,
+    health_ticker: Option<TickerTask>,
     health_registry: Option<HealthRegistry>,
     logger: Option<LoggerWeak>,
     cancel_tkn: CancellationToken,
@@ -500,13 +502,11 @@ impl LockService {
     /// before returning. [`Drop`] performs the same cancellation without the
     /// await. Call this when delivery of the tail of the log buffer matters.
     pub(crate) async fn shut_down(&mut self) {
-        if let Some((cancel_tkn, handle)) = self.telemetry_ticker.take() {
-            cancel_tkn.cancel();
-            () = handle.await_result().await;
+        if let Some(ticker) = self.telemetry_ticker.take() {
+            ticker.shut_down().await;
         }
-        if let Some((cancel_tkn, handle)) = self.health_ticker.take() {
-            cancel_tkn.cancel();
-            () = handle.await_result().await;
+        if let Some(ticker) = self.health_ticker.take() {
+            ticker.shut_down().await;
         }
 
         self.cancel_tkn.cancel();
@@ -521,11 +521,11 @@ impl LockService {
 
 impl Drop for LockService {
     fn drop(&mut self) {
-        if let Some((cancel_tkn, _)) = &self.telemetry_ticker {
-            cancel_tkn.cancel();
+        if let Some(ticker) = &self.telemetry_ticker {
+            ticker.cancel();
         }
-        if let Some((cancel_tkn, _)) = &self.health_ticker {
-            cancel_tkn.cancel();
+        if let Some(ticker) = &self.health_ticker {
+            ticker.cancel();
         }
         self.cancel_tkn.cancel();
     }
@@ -587,7 +587,7 @@ struct AuditContext<'a> {
 struct AuditTasks {
     log_worker: Option<WorkerSenderAndHandle>,
     telemetry_worker: Option<WorkerSenderAndHandle>,
-    health_ticker: Option<(CancellationToken, crate::rt::JoinHandle<()>)>,
+    health_ticker: Option<TickerTask>,
     health_registry: Option<HealthRegistry>,
 }
 
@@ -713,7 +713,7 @@ fn create_health_ticker(
     bootstrap_conf: &LockServiceConfig,
     access_token: &LockAccessToken,
     http_conf: HttpClientConfig,
-) -> Result<(CancellationToken, crate::rt::JoinHandle<()>), InitLockServiceError> {
+) -> Result<TickerTask, InitLockServiceError> {
     match bootstrap_conf.transport {
         LockTransport::Rest => {
             let mut headers = HeaderMap::new();
