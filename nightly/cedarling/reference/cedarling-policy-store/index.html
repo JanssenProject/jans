@@ -3597,7 +3597,7 @@ release drops support for the oldest version.</p>
 <span class="kd">const</span><span class="w"> </span><span class="nx">cedarling</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">await</span><span class="w"> </span><span class="nx">initFromArchiveBytes</span><span class="p">(</span><span class="nx">config</span><span class="p">,</span><span class="w"> </span><span class="nx">bytes</span><span class="p">);</span>
 </code></pre></div>
 <h2 id="verifying-policy-store-signatures">Verifying policy store signatures<a class="headerlink" href="#verifying-policy-store-signatures" title="Permanent link">#</a></h2>
-<p>Agama Lab publishes each <code>.cjar</code> with a Sigstore (cosign keyless) bundle, <code>&lt;store&gt;.cjar.sigstore.json</code>, that signs the whole archive. With <a href=".././cedarling-properties/#verifying-policy-store-signatures"><code>CEDARLING_POLICY_STORE_SIGSTORE_MODE</code></a> set to <code>enforce</code>, Cedarling loads a <code>.cjar</code> only if that bundle verifies for the configured signer:</p>
+<p>Agama Lab publishes each <code>.cjar</code> with a Sigstore (Cosign keyless) bundle, <code>&lt;store&gt;.cjar.sigstore.json</code>, that signs the whole archive. With <a href=".././cedarling-properties/#verifying-policy-store-signatures"><code>CEDARLING_POLICY_STORE_SIGSTORE_MODE</code></a> set to <code>enforce</code>, Cedarling loads a <code>.cjar</code> only if that bundle verifies for the configured signer:</p>
 <div class="highlight"><pre><span></span><code><span class="nt">&quot;CEDARLING_POLICY_STORE_SIGSTORE_MODE&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;enforce&quot;</span><span class="p">,</span>
 <span class="nt">&quot;CEDARLING_POLICY_STORE_SIGSTORE_CERT_IDENTITY&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;asset-signer@prod-gluu-cloud-platform.iam.gserviceaccount.com&quot;</span><span class="p">,</span>
 <span class="nt">&quot;CEDARLING_POLICY_STORE_SIGSTORE_CERT_OIDC_ISSUER&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;https://accounts.google.com&quot;</span>
@@ -3873,7 +3873,7 @@ validated.</p>
 </code></pre></div>
 <ul>
 <li><strong>unique_policy_id</strong>: (<em>String</em>) A unique policy ID used to for tracking and auditing purposes.</li>
-<li><strong>description</strong> : (<em>String</em>) A brief description of cedar policy</li>
+<li><strong>description</strong> : (<em>String</em>) A brief description of Cedar policy</li>
 <li><strong>policy_content</strong> : (<em>String</em> | <em>Object</em>) The Cedar Policy. See <a href="#policy_content">policy_content</a> below.</li>
 </ul>
 <h3 id="policy_content"><code>policy_content</code><a class="headerlink" href="#policy_content" title="Permanent link">#</a></h3>
@@ -3885,7 +3885,7 @@ validated.</p>
 <span class="w">    </span><span class="nt">&quot;body&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;permit(\n    principal is Jans::User,\n    action in [Jans::Action::\&quot;Update\&quot;],\n    resource is Jans::Issue\n)when{\n    principal.country == resource.country\n};&quot;</span>
 <span class="p">}</span>
 </code></pre></div>
-<p>Where <em>String</em> - The policy in cedar format, encoded as Base64. For example:</p>
+<p>Where <em>String</em> - The policy in Cedar format, encoded as Base64. For example:</p>
 <div class="highlight"><pre><span></span><code><span class="nt">&quot;policy_content&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;cGVybWl0KAogICAgc...&quot;</span>
 </code></pre></div>
 <h3 id="example-of-policies">Example of <code>policies</code><a class="headerlink" href="#example-of-policies" title="Permanent link">#</a></h3>
@@ -4343,10 +4343,10 @@ for multi-issuer authorization:</p>
 <h2 id="policy-and-schema-authoring">Policy and Schema Authoring<a class="headerlink" href="#policy-and-schema-authoring" title="Permanent link">#</a></h2>
 <p>You can manually create your Cedar policies and schema in
 <a href="https://marketplace.visualstudio.com/items?itemName=cedar-policy.vscode-cedar">Visual Studio</a>.
-Make sure you run the cedar command line tool to validate both your schema and policies.</p>
+Make sure you run the Cedar command line tool to validate both your schema and policies.</p>
 <p>The easiest way to author your policy store is to use the Policy Designer in
 <a href="https://cloud.gluu.org/agama-lab">Agama Lab</a>. This tool helps you define the policies, schema and
-trusted IDPs and to publish a policy store to a Github repository.</p>
+trusted IDPs and to publish a policy store to a GitHub repository.</p>
 <h3 id="minimum-cedar-schema">Minimum Cedar Schema<a class="headerlink" href="#minimum-cedar-schema" title="Permanent link">#</a></h3>
 <p>There are no mandatory entity types — your schema depends on which authorization interface you use:</p>
 <ul>
@@ -4384,8 +4384,8 @@ namespace MyApp {
 </code></pre></div>
 <p>For <code>authorize_multi_issuer</code>, add token entities with the required structure. See the <a href="#multi-issuer-token-entities">Multi-Issuer Token Entities</a> section for a complete example.</p>
 <h2 id="note-on-test-fixtures">Note on test fixtures<a class="headerlink" href="#note-on-test-fixtures" title="Permanent link">#</a></h2>
-<p>You will notice that test fixtures in the cedarling code base are quite often in yaml rather than in json.</p>
-<p>yaml is intended for <strong>cedarling internal use only</strong>.</p>
+<p>You will notice that test fixtures in the Cedarling code base are quite often in yaml rather than in json.</p>
+<p>yaml is intended for <strong>Cedarling internal use only</strong>.</p>
 <p>The rationale is that yaml has excellent support for embedded, indented, multiline string values. That is far easier to read than base64 encoded json strings, and is beneficial for debugging and validation that test cases are correct.</p>
 
 
@@ -4457,7 +4457,7 @@ namespace MyApp {
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    November 03, 2026
+    December 02, 2026
   </span>
 
     

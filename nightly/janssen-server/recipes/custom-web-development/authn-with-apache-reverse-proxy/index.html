@@ -762,7 +762,7 @@
   <a href="#configure-janssen-server" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Configure Janssen server
+        Configure Janssen Server
       </span>
     </span>
   </a>
@@ -859,19 +859,19 @@
 <h2 id="contents">Contents:<a class="headerlink" href="#contents" title="Permanent link">#</a></h2>
 <ul>
 <li><a href="#component-setup">Component Setup</a></li>
-<li><a href="#configure-janssen-server">Configure Janssen server</a></li>
+<li><a href="#configure-janssen-server">Configure Janssen Server</a></li>
 <li><a href="#configure-protected-resource">Configure Protected Resource</a></li>
 <li><a href="#configure-openidc-module">Configure openidc module</a></li>
 <li><a href="#test-complete-flow">Test Complete Flow</a></li>
 </ul>
-<p>This guide describes steps to enable authentication for web applications using the Janssen server which is an OpenID Connect Provider (OP).</p>
-<p>In the process of setting up a working environment, we will see how to use the command-line tool <code>jans-cli</code> to manually register an OpenID Connect client with the Janssen server. We will also see how to configure Relying Party to communicate with the Janssen server.</p>
+<p>This guide describes steps to enable authentication for web applications using the Janssen Server which is an OpenID Connect Provider (OP).</p>
+<p>In the process of setting up a working environment, we will see how to use the command-line tool <code>jans-cli</code> to manually register an OpenID Connect client with the Janssen Server. We will also see how to configure Relying Party to communicate with the Janssen Server.</p>
 <h4 id="hardware-configuration">Hardware configuration<a class="headerlink" href="#hardware-configuration" title="Permanent link">#</a></h4>
 <p>For development and POC purposes, 4GB RAM and 10 GB HDD should be available for Janssen Server. For PROD deployments, please refer <a href="https://github.com/JanssenProject/jans/wiki#janssen-installation">installation guide</a>.</p>
 <h4 id="prerequisites">Prerequisites<a class="headerlink" href="#prerequisites" title="Permanent link">#</a></h4>
 <ul>
 <li>Installed Apache reverse proxy that is SSL enabled</li>
-<li>Installed Janssen server. Refer to <a href="https://github.com/JanssenProject/jans/wiki#janssen-installation">Janssen Installation Guide</a> for instructions.</li>
+<li>Installed Janssen Server. Refer to <a href="https://github.com/JanssenProject/jans/wiki#janssen-installation">Janssen Installation Guide</a> for instructions.</li>
 </ul>
 <h2 id="component-setup">Component Setup<a class="headerlink" href="#component-setup" title="Permanent link">#</a></h2>
 <p><img alt="Component Diagram" src="../../../../assets/image-howto-mod-auth-comp-04222022.png" /></p>
@@ -880,17 +880,17 @@
 - <strong>User workstation</strong> is from where the user will use a browser(i.e user agent) to access the protected resource
 - <strong>Apache reverse proxy with mod_auth_openidc</strong> is our reverse proxy server and relying party.
   - <em>Reverse Proxy</em>: In our setup protected resources will be accessible through the proxy's FQDN <code>https://test.apache.rp.io</code>. For simplicity, we will use a CGI script as a protected resource and host it on the Apache proxy itself. In a typical production setup, protected resources are usually hosted on a separate server. 
-  - <em>Relying Party</em>: We will use Apache module <a href="https://github.com/zmartzone/mod_auth_openidc">mod_auth_openidc</a> to provide relying party(RP) functionality. RP implements authentication flows from OpenID Connect specification. For each incoming request, RP ensures that the request is authenticated. If the request is not pre-authenticated, then RP will coordinate with Janssen server to integrate authentication.
-- <strong>Janssen server</strong> is our open-id connect provider (OP). We will assume that the Janssen server is accessible at FQDN <code>https://janssen.op.io/</code></p>
-<h2 id="configure-janssen-server">Configure Janssen server<a class="headerlink" href="#configure-janssen-server" title="Permanent link">#</a></h2>
-<p>In this section, we will register a new OpenID Connect client on Janssen server. In our setup, the relying party (Apache with mod_auth-openidc) is the OIDC client. There are two ways you can register OIDC client with Janssen server.
+  - <em>Relying Party</em>: We will use Apache module <a href="https://github.com/zmartzone/mod_auth_openidc">mod_auth_openidc</a> to provide relying party(RP) functionality. RP implements authentication flows from OpenID Connect specification. For each incoming request, RP ensures that the request is authenticated. If the request is not pre-authenticated, then RP will coordinate with Janssen Server to integrate authentication.
+- <strong>Janssen Server</strong> is our open-id connect provider (OP). We will assume that the Janssen Server is accessible at FQDN <code>https://janssen.op.io/</code></p>
+<h2 id="configure-janssen-server">Configure Janssen Server<a class="headerlink" href="#configure-janssen-server" title="Permanent link">#</a></h2>
+<p>In this section, we will register a new OpenID Connect client on Janssen Server. In our setup, the relying party (Apache with mod_auth-openidc) is the OIDC client. There are two ways you can register OIDC client with Janssen Server.
 1. Manual Client Registration
 2. Dynamic Client Registration (DCR)</p>
 <p>Here we will use manual client registration.</p>
-<p>To register a new OpenID connect client on the Janssen server, we will use <code>jans-cli</code> tool provided by the Janssen server. <code>jans-cli</code> has a menu-driven interface that makes it easy to configure the Janssen server. Here we will use the menu-driven approach to register a new client. To further understand how to use menu-driven approach and get complete list of supported command-line operations, refer to <a href="../../../config-guide/config-tools/jans-cli/">jans-cli documentation</a>.</p>
+<p>To register a new OpenID connect client on the Janssen Server, we will use <code>jans-cli</code> tool provided by the Janssen Server. <code>jans-cli</code> has a menu-driven interface that makes it easy to configure the Janssen Server. Here we will use the menu-driven approach to register a new client. To further understand how to use menu-driven approach and get complete list of supported command-line operations, refer to <a href="../../../config-guide/config-tools/jans-cli/">jans-cli documentation</a>.</p>
 <ul>
 <li>
-<p>Run the command below on Janssen server to enter interactive mode. </p>
+<p>Run the command below on Janssen Server to enter interactive mode. </p>
 <blockquote>
 <p>Note: </br> <code>jans-cli</code> has to be authenticated and authorized with the respective Janssen server. If <code>jans-cli</code> is being executed for the first time or if there is no valid access token available, then running the command below will initiate device authentication and authorization flow. In that case, follow the steps for <a href="../../../config-guide/config-tools/jans-cli/#cli-authorization">jans-cli authorization</a> to continue running the command.</p>
 </blockquote>
@@ -919,9 +919,9 @@ grantTypes: authorization_code
 </code></pre></div>
 </li>
 <li>
-<p>Once values for all the above properties are provided, input <code>c</code> at the prompt to instruct <code>jans-cli</code> to create schema using inputs provided till now. At this time, <code>jans-cli</code> will show the schema(JSON) that will be used to create a new OpenID Connect client on Janssen server. Verify that schema has captured all the provided inputs correctly.</p>
+<p>Once values for all the above properties are provided, input <code>c</code> at the prompt to instruct <code>jans-cli</code> to create schema using inputs provided till now. At this time, <code>jans-cli</code> will show the schema(JSON) that will be used to create a new OpenID Connect client on Janssen Server. Verify that schema has captured all the provided inputs correctly.</p>
 </li>
-<li>Now next step is for <code>jans-cli</code> to post this JSON schema to Janssen server to actually register new client. To do this, input <code>y</code> on the prompt.</li>
+<li>Now next step is for <code>jans-cli</code> to post this JSON schema to Janssen Server to actually register new client. To do this, input <code>y</code> on the prompt.</li>
 <li>
 <p>If the client is successfully registered then we will receive JSON data back. This data describes newly registered client. Some of these values from this JSON response, like <code>inum</code> and <code>clientSecret</code>, will be required when we configure <code>mod_auth_openidc</code> as a client. So keep this reponse JSON handy. See a sample of JSON response below:</p>
 <div class="highlight"><pre><span></span><code>{
@@ -1078,8 +1078,8 @@ OIDCCryptoPassphrase &lt;crypto-passphrase-of-choice&gt;
 <ul>
 <li>Accessing <code>https://test.apache.rp.io/cgi-bin/printHeaders.py</code> should redirect to the Janssen authentication screen.</li>
 <li>Upon valid authentication, Janssen will present the user with a consent screen where the user will be able to allow user attributes that can be provided to the app</li>
-<li>If allowed, the user will be successfully taken to the <code>printHeaders.py</code> page. In the process, <code>mod_auth_openidc</code> also requests user claims (i.e attributes) from the <code>/userinfo</code> endpoint of the Janssen server. And makes these claims available as environment variables to the application.</li>
-<li><code>printHeaders.py</code> prints all the environment variables, along with user claims received from the Janssen server. The application can use this information to identify the user and also enforce access policies. Sample output below shows some of this user information and token information printed as part of environment variables:</li>
+<li>If allowed, the user will be successfully taken to the <code>printHeaders.py</code> page. In the process, <code>mod_auth_openidc</code> also requests user claims (i.e attributes) from the <code>/userinfo</code> endpoint of the Janssen Server. And makes these claims available as environment variables to the application.</li>
+<li><code>printHeaders.py</code> prints all the environment variables, along with user claims received from the Janssen Server. The application can use this information to identify the user and also enforce access policies. Sample output below shows some of this user information and token information printed as part of environment variables:</li>
 </ul>
 <div class="highlight"><pre><span></span><code>Environment Variables
 
@@ -1177,7 +1177,7 @@ SSL_TLS_SNI: test.apache.rp.io
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    December 18, 2025
+    December 02, 2026
   </span>
 
     

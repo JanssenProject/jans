@@ -1,4 +1,4 @@
-# Fido2 Extension
+# FIDO2 Extension
 
 
 FIDO2 implements attestation and assertion with next endpoints:
@@ -13,7 +13,7 @@ each one can be customized just in the moment the endpoint is called, just befor
 
 ## Interface
 
-The Fido2 extension script implements the [Fido2ExtensionType](https://github.com/JanssenProject/jans/blob/main/jans-core/script/src/main/java/io/jans/model/custom/script/type/fido2/Fido2ExtensionType.java) interface. This extends methods from the base script type in addition to adding new methods:
+The FIDO2 extension script implements the [Fido2ExtensionType](https://github.com/JanssenProject/jans/blob/main/jans-core/script/src/main/java/io/jans/model/custom/script/type/fido2/Fido2ExtensionType.java) interface. This extends methods from the base script type in addition to adding new methods:
 
 ### Inherited Methods
 
@@ -45,7 +45,7 @@ The Fido2 extension script implements the [Fido2ExtensionType](https://github.co
 |`SimpleCustomProperty`| Map of configuration properties. [Reference](https://github.com/JanssenProject/jans/blob/main/jans-core/util/src/main/java/io/jans/model/SimpleCustomProperty.java) |
 |`context`| [Reference](https://github.com/JanssenProject/jans/blob/main/jans-fido2/server/src/main/java/io/jans/fido2/service/external/context/ExternalFido2Context.java) |
 
-## Use case: Sample Fido2 Interception Form
+## Use case: Sample FIDO2 Interception Form
 
 This script has been adapted from the Jans Server [sample fido2 interception script](https://github.com/JanssenProject/jans/blob/main/docs/script-catalog/fido2_extension/Fido2ExtensionSample.py).
 

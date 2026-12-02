@@ -17,28 +17,28 @@ sudo yum -y install mod_auth_openidc
   [Releases](https://github.com/JanssenProject/jans/releases/latest)
 
 ```
-wget https://github.com/JanssenProject/jans/releases/download/nightly/jans-0.0.0-nightly.el9.x86_64.rpm -P ~/
+wget https://github.com/JanssenProject/jans/releases/download/vreplace-janssen-version/jans-replace-janssen-version-stable.el9.x86_64.rpm -P ~/
 ```
 
-- Verify the cryptographic signature using cosign (primary verification):
+- Verify the cryptographic signature using Cosign (primary verification):
 
     !!! Note
         Install the [cosign CLI](https://docs.sigstore.dev/cosign/system_config/installation/) if not already installed.
 
-    - Download the cosign bundle from the [Releases](https://github.com/JanssenProject/jans/releases/latest) page:
+    - Download the Cosign bundle from the [Releases](https://github.com/JanssenProject/jans/releases/latest) page:
 
         ```bash title="Command"
-        wget https://github.com/JanssenProject/jans/releases/download/nightly/jans-el9-0.0.0-nightly.bundle -P ~/
+        wget https://github.com/JanssenProject/jans/releases/download/vreplace-janssen-version/jans-el9-replace-janssen-version-stable.bundle -P ~/
         ```
 
     - Verify the signature:
 
         ```bash title="Command"
         cosign verify-blob \
-          --bundle ~/jans-el9-0.0.0-nightly.bundle \
+          --bundle ~/jans-el9-replace-janssen-version-stable.bundle \
           --certificate-identity-regexp "https://github.com/JanssenProject/jans" \
           --certificate-oidc-issuer https://token.actions.githubusercontent.com \
-          ~/jans-0.0.0-nightly.el9.x86_64.rpm
+          ~/jans-replace-janssen-version-stable.el9.x86_64.rpm
         ```
 
         Output similar to below confirms the package was signed by the Janssen CI pipeline:
@@ -50,19 +50,19 @@ wget https://github.com/JanssenProject/jans/releases/download/nightly/jans-0.0.0
 - Optionally, verify integrity using the published checksum file (secondary check):
 
     ```bash title="Command"
-   echo 'paste-release-sha256sum jans-0.0.0-nightly.el9.x86_64.rpm' | sed 's/^sha256://' >jans-0.0.0-nightly.el9.x86_64.rpm.sha256sum && sha256sum -c jans-0.0.0-nightly.el9.x86_64.rpm.sha256sum
+   echo 'paste-release-sha256sum jans-replace-janssen-version-stable.el9.x86_64.rpm' | sed 's/^sha256://' >jans-replace-janssen-version-stable.el9.x86_64.rpm.sha256sum && sha256sum -c jans-replace-janssen-version-stable.el9.x86_64.rpm.sha256sum
     ```
 
     Output similar to below should confirm the integrity of the downloaded package.
 
       ```text
-      jans-0.0.0-nightly.el9.x86_64.rpm: OK
+      jans-replace-janssen-version-stable.el9.x86_64.rpm: OK
       ```
 
 - Install the package
 
 ```
-sudo yum install ~/jans-0.0.0-nightly.el9.x86_64.rpm
+sudo yum install ~/jans-replace-janssen-version-stable.el9.x86_64.rpm
 ```
 
 ### RHEL 10
@@ -78,28 +78,28 @@ sudo yum -y install mod_auth_openidc
   [Releases](https://github.com/JanssenProject/jans/releases/latest)
 
 ```
-wget https://github.com/JanssenProject/jans/releases/download/nightly/jans-0.0.0-nightly.el10.x86_64.rpm -P ~/
+wget https://github.com/JanssenProject/jans/releases/download/vreplace-janssen-version/jans-replace-janssen-version-stable.el10.x86_64.rpm -P ~/
 ```
 
-- Verify the cryptographic signature using cosign (primary verification):
+- Verify the cryptographic signature using Cosign (primary verification):
 
     !!! Note
         Install the [cosign CLI](https://docs.sigstore.dev/cosign/system_config/installation/) if not already installed.
 
-    - Download the cosign bundle from the [Releases](https://github.com/JanssenProject/jans/releases/latest) page:
+    - Download the Cosign bundle from the [Releases](https://github.com/JanssenProject/jans/releases/latest) page:
 
         ```bash title="Command"
-        wget https://github.com/JanssenProject/jans/releases/download/nightly/jans-el10-0.0.0-nightly.bundle -P ~/
+        wget https://github.com/JanssenProject/jans/releases/download/vreplace-janssen-version/jans-el10-replace-janssen-version-stable.bundle -P ~/
         ```
 
     - Verify the signature:
 
         ```bash title="Command"
         cosign verify-blob \
-          --bundle ~/jans-el10-0.0.0-nightly.bundle \
+          --bundle ~/jans-el10-replace-janssen-version-stable.bundle \
           --certificate-identity-regexp "https://github.com/JanssenProject/jans" \
           --certificate-oidc-issuer https://token.actions.githubusercontent.com \
-         ~/jans-0.0.0-nightly.el10.x86_64.rpm
+         ~/jans-replace-janssen-version-stable.el10.x86_64.rpm
         ```
 
         Output similar to below confirms the package was signed by the Janssen CI pipeline:
@@ -111,19 +111,19 @@ wget https://github.com/JanssenProject/jans/releases/download/nightly/jans-0.0.0
 - Optionally, verify integrity using the published checksum file (secondary check):
 
     ```bash title="Command"
-    echo 'paste-release-sha256sum jans-0.0.0-nightly.el10.x86_64.rpm' | sed 's/^sha256://' >jans-0.0.0-nightly.el10.x86_64.rpm.sha256sum && sha256sum -c jans-0.0.0-nightly.el10.x86_64.rpm.sha256sum
+    echo 'paste-release-sha256sum jans-replace-janssen-version-stable.el10.x86_64.rpm' | sed 's/^sha256://' >jans-replace-janssen-version-stable.el10.x86_64.rpm.sha256sum && sha256sum -c jans-replace-janssen-version-stable.el10.x86_64.rpm.sha256sum
     ```
 
     Output similar to below should confirm the integrity of the downloaded package.
 
       ```text
-      jans-0.0.0-nightly.el10.x86_64.rpm: OK
+      jans-replace-janssen-version-stable.el10.x86_64.rpm: OK
       ```
 
 - Install the package
 
 ```
-sudo yum install ~/jans-0.0.0-nightly.el10.x86_64.rpm
+sudo yum install ~/jans-replace-janssen-version-stable.el10.x86_64.rpm
 ```
 
 ## Run the setup script
@@ -158,7 +158,7 @@ jans tui
 
 Full TUI documentation can be found [here](../../config-guide/config-tools/jans-tui/README.md)
 
-If you have selected casa during installation you can access casa using url``` https://<host>/jans-casa ```
+If you have selected Casa during installation you can access Casa using url``` https://<host>/jans-casa ```
 
 ## Enabling HTTPS
 
@@ -198,7 +198,7 @@ For removal of the attached persistence store, please refer to [this note](../in
 1. Delete files installed by Janssen
 1. Remove and purge the `jans` package
 
-- Use the command below to uninstall the Janssen server
+- Use the command below to uninstall the Janssen Server
 
 ```
 sudo python3 /opt/jans/jans-setup/install.py -uninstall

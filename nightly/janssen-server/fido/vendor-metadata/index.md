@@ -1,6 +1,6 @@
 # Vendor Metadata Service
 
-Janssen server supports vendor-metadata validation. Metadata about vendor authenticators can be [stored locally](#local-metadata) by the administrator or [referenced from Fido Metadata Service](#fido-mds).
+Janssen Server supports vendor-metadata validation. Metadata about vendor authenticators can be [stored locally](#local-metadata) by the administrator or [referenced from Fido Metadata Service](#fido-mds).
 
 ## Local metadata
 
@@ -203,7 +203,7 @@ Example of authenticator metadata:
 
 ## Fido MDS 
 
-Janssen server provides Metadata service for authenticators approved by [FIDO Alliance (MDS3)](https://fidoalliance.org/metadata/).
+Janssen Server provides Metadata service for authenticators approved by [FIDO Alliance (MDS3)](https://fidoalliance.org/metadata/).
 
 The metadata service is a centralized, trusted database of FIDO authenticators. It is used by the Relying Party to validate authenticators i.e. attest the genuine-ness of a device. 
 
@@ -240,7 +240,7 @@ It should look something like this:
 If you check `attStmt` and it contains `x5c`, it is a FULL attestation. FULL basically means that it is a certificate
 that is chained to the vendor. It's signed by a batch private key whose public key is in a batch certificate that is
 chained to the Apple attestation root certificate. Usually certificates have an authorityInfoAccess extension that helps
-locate the root, but Apple chose not to do that. Nevertheless, a quick google give us the needed root
+locate the root, but Apple chose not to do that. Nevertheless, a quick Google give us the needed root
 certificate https://www.apple.com/certificateauthority/Apple_WebAuthn_Root_CA.pem.
 
 This certificate is downloaded to the path `/etc/jans/conf/fido2/authenticator_cert`.

@@ -2,10 +2,10 @@
 
 
 Janssen Server's `/end_session` endpoint supports logout using
-[OpenId Connect RP-initiated Logout](https://openid.net/specs/openid-connect-rpinitiated-1_0.html) mechanism.
+[OpenID Connect RP-initiated Logout](https://openid.net/specs/openid-connect-rpinitiated-1_0.html) mechanism.
 When using OpenID Connect Logout, it is recommended to use Front-Channel Logout. In Front-Channel Logout the browser
 receives a page with a list of application logout urls within an iframe. This prompts the browser to call each
-application logout individually and the OpenID Connect end-session endpoint via Javascript.
+application logout individually and the OpenID Connect end-session endpoint via JavaScript.
 
 URL to access end session endpoint on Janssen Server is listed in the response of Janssen Server's well-known
 [configuration endpoint](./configuration.md) given below.
@@ -25,7 +25,7 @@ Refer to [this](https://gluu.org/docs/gluu-server/4.4/operation/logout/#openid-c
 Gluu Server documentation to understand how end session endpoint works in Janssen Server.
 
 More information about request and response of the end session endpoint can be found in the OpenAPI specification
-of [jans-auth-server module](https://gluu.org/swagger-ui/?url=https://raw.githubusercontent.com/JanssenProject/jans/nightly/jans-auth-server/docs/swagger.yaml).
+of [jans-auth-server module](https://gluu.org/swagger-ui/?url=https://raw.githubusercontent.com/JanssenProject/jans/vreplace-janssen-version/jans-auth-server/docs/swagger.yaml).
 
 
 ## Disabling The Endpoint Using Feature Flag

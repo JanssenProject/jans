@@ -15,7 +15,7 @@ The SMTP configuration must be previously populated in the Jans Server. For this
 
 ### Plugin
 
-1. Download the plugin [jar](https://github.com/JanssenProject/jans/releases/download/nightly/email_2fa-0.0.0-nightly-jar-with-dependencies.jar) file
+1. Download the plugin [jar](https://github.com/JanssenProject/jans/releases/download/vreplace-janssen-version/email_2fa-replace-janssen-version-jar-with-dependencies.jar) file
 
 1. Login to Casa using an administrative account
 
@@ -31,7 +31,7 @@ The SMTP configuration must be previously populated in the Jans Server. For this
 
 ### Agama project
 
-1. Download the project [archive](https://github.com/JanssenProject/jans/releases/download/nightly/email_2fa-agama-0.0.0-nightly-project.zip)
+1. Download the project [archive](https://github.com/JanssenProject/jans/releases/download/vreplace-janssen-version/email_2fa-agama-replace-janssen-version-project.zip)
 
 1. Deploy the project onto the server - you can use TUI for this task
 
@@ -57,7 +57,7 @@ The SMTP configuration must be previously populated in the Jans Server. For this
 
 1. Create one or more testing users with real e-mail addresses associated to their accounts
 
-1. Log into casa with such users and enroll some credential, like a passkey. Then turn 2fA for them.
+1. Log into Casa with such users and enroll some credential, like a passkey. Then turn 2fA for them.
 
 1. Logout and login again. A new option for receiving OTPs via e-mail will be presented
 

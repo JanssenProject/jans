@@ -24,14 +24,14 @@ Throughout this document, you will notice endpoints are prefixed with path: `/ja
 
 Clearly, this API must not be anonymously accessed. However, the basic SCIM standard does not define a specific mechanism to prevent unauthorized requests to endpoints. There are just a few guidelines in section 2 of [RFC 7644](https://datatracker.ietf.org/doc/html/rfc7644) concerned with authentication and authorization.
 
-* OAUTH, This is the default and recommended mechanism
+* OAuth, This is the default and recommended mechanism
 * BYPASS
 
 To know more about OAuth protection mode please visit [here](./oauth-protection.md). The SCIM API endpoints are by default protected by (Bearer) OAuth 2.0 tokens. Depending on the operation, these tokens must have certain scopes for the operations to be authorized. We need a client to get Bearer token.
 
 ## API documentation at a glance
 
-[SCIM API](../../janssen-server/reference/openapi.md) doc page describes about our implementation of SCIM. The API has also been documented using OpenAPI (swagger) specification for the interested.
+[SCIM API](../../janssen-server/reference/openapi.md) doc page describes about our implementation of SCIM. The API has also been documented using OpenAPI (Swagger) specification for the interested.
 
 ## Potential performance issues with Group endpoints
 
@@ -69,7 +69,7 @@ Here, you have some useful tips before you start:
 
       * You can send headers in your requests as well as reading them from the service response
 
-2. If not supported natively, choose a library to facilitate JSON content manipulation. As you have already noticed we have been dealing with JSON for requests as well as for responses. Experience shows that being able to map from objects (or data structures) of your language to Json and viceversa helps saving hours of coding.
+2. If not supported natively, choose a library to facilitate JSON content manipulation. As you have already noticed we have been dealing with JSON for requests as well as for responses. Experience shows that being able to map from objects (or data structures) of your language to JSON and viceversa helps saving hours of coding.
 
 3. Shape your data model early. List the attributes your application will operate upon and correlate with those found in the SCIM user schema. You can learn about the schema in [RFC 7644](https://datatracker.ietf.org/doc/html/rfc7644). At least, take a look at the JSON-formatted schema that your Jans Server shows: visit `https://<host-name>/jans-scim/restv1/v2/Schemas/urn:ietf:params:scim:schemas:core:2.0:User`
 

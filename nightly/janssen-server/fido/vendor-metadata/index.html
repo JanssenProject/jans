@@ -2208,7 +2208,7 @@
 
 
 <h1 id="vendor-metadata-service">Vendor Metadata Service<a class="headerlink" href="#vendor-metadata-service" title="Permanent link">#</a></h1>
-<p>Janssen server supports vendor-metadata validation. Metadata about vendor authenticators can be <a href="#local-metadata">stored locally</a> by the administrator or <a href="#fido-mds">referenced from Fido Metadata Service</a>.</p>
+<p>Janssen Server supports vendor-metadata validation. Metadata about vendor authenticators can be <a href="#local-metadata">stored locally</a> by the administrator or <a href="#fido-mds">referenced from Fido Metadata Service</a>.</p>
 <h2 id="local-metadata">Local metadata<a class="headerlink" href="#local-metadata" title="Permanent link">#</a></h2>
 <p>Janssen's FIDO server has a <a href=".././fido2-server-properties-config/#servermetadatafolder">configuration parameter</a> called <code>serverMetadataFolder</code> which by default points to a directory location <code>/etc/jans/conf/fido2/server_metadata</code> where the administrator can (obtain from a vendor and ) place authenticator metadata in json format.</p>
 <p>Example of authenticator metadata:
@@ -2404,7 +2404,7 @@
 }
 </code></pre></div></p>
 <h2 id="fido-mds">Fido MDS<a class="headerlink" href="#fido-mds" title="Permanent link">#</a></h2>
-<p>Janssen server provides Metadata service for authenticators approved by <a href="https://fidoalliance.org/metadata/">FIDO Alliance (MDS3)</a>.</p>
+<p>Janssen Server provides Metadata service for authenticators approved by <a href="https://fidoalliance.org/metadata/">FIDO Alliance (MDS3)</a>.</p>
 <p>The metadata service is a centralized, trusted database of FIDO authenticators. It is used by the Relying Party to validate authenticators i.e. attest the genuine-ness of a device. </p>
 <p>Metadata entries for trusted authenticators registered with FIDO Alliance can be found on - https://fidoalliance.org/certification/fido-certified-products/</p>
 <p><img alt="Metadata" src="../../../assets/fido2-metadata.png" /></p>
@@ -2429,7 +2429,7 @@ monitor).</p>
 <p>If you check <code>attStmt</code> and it contains <code>x5c</code>, it is a FULL attestation. FULL basically means that it is a certificate
 that is chained to the vendor. It's signed by a batch private key whose public key is in a batch certificate that is
 chained to the Apple attestation root certificate. Usually certificates have an authorityInfoAccess extension that helps
-locate the root, but Apple chose not to do that. Nevertheless, a quick google give us the needed root
+locate the root, but Apple chose not to do that. Nevertheless, a quick Google give us the needed root
 certificate https://www.apple.com/certificateauthority/Apple_WebAuthn_Root_CA.pem.</p>
 <p>This certificate is downloaded to the path <code>/etc/jans/conf/fido2/authenticator_cert</code>.</p>
 <p>Refer to <a href="https://medium.com/webauthnworks/webauthn-fido2-verifying-apple-anonymous-attestation-5eaff334c849">this link</a> for more details of the implementation.</p>
@@ -2489,7 +2489,7 @@ certificate https://www.apple.com/certificateauthority/Apple_WebAuthn_Root_CA.pe
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    July 23, 2026
+    December 02, 2026
   </span>
 
     

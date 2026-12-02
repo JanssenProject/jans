@@ -64,7 +64,7 @@ secret is used as the key. This method is more secure than the `client_secret_ba
 - JWT can have expiration time, beyond which the same JWT can not be used. This reduces the time window for replay of 
 the same token in case it is compromised.
 
-This method is further described in OpenId Connect specification, [section 9](https://openid.net/specs/openid-connect-core-1_0.html#ClientAuthentication).
+This method is further described in OpenID Connect specification, [section 9](https://openid.net/specs/openid-connect-core-1_0.html#ClientAuthentication).
 
 ### Client Configuration For Using client_secret_jwt
 
@@ -89,11 +89,11 @@ provide a URI where the client publishes its JWKS. Providing JWKS URI is preferr
 without client having to update JWKS manually. Check `jwks` and `jwks_uri` elements in [OIDC client metadata section](https://openid.net/specs/openid-connect-registration-1_0.html#ClientMetadata)
 for more details.
 
-This authentication method is further described in OpenId Connect specification,
+This authentication method is further described in OpenID Connect specification,
 [section 9](https://openid.net/specs/openid-connect-core-1_0.html#ClientAuthentication).
 
-Janssen server implements signing and encryption mechanism following the guidelines in [section 10](https://openid.net/specs/openid-connect-core-1_0.html#SigEnc)
-of OpenId Connect specification. Clients should choose the algorithm to sign and encrypt JWT as per their security
+Janssen Server implements signing and encryption mechanism following the guidelines in [section 10](https://openid.net/specs/openid-connect-core-1_0.html#SigEnc)
+of OpenID Connect specification. Clients should choose the algorithm to sign and encrypt JWT as per their security
 requirements.
 
 ### Security Features Of Private Key Authentication

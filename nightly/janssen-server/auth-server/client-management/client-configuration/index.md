@@ -7,7 +7,7 @@ for a client has an impact on aspects like client security.
 
 Redirect URI is the most basic and at times the only parameter needed for registering a client. It is defined in [OAuth
 framework](https://datatracker.ietf.org/doc/html/rfc6749#section-4.1.1) and
-[OpenId Connect specification](https://openid.net/specs/openid-connect-core-1_0.html#ClientAuthentication).
+[OpenID Connect specification](https://openid.net/specs/openid-connect-core-1_0.html#ClientAuthentication).
 
 The client can register a list of URIs as a value for redirect URI parameter. Redirect URI can be any
 [valid URI](https://www.ietf.org/rfc/rfc2396.txt).
@@ -41,7 +41,7 @@ The client can register a list of URIs as a value for redirect URI parameter. Re
 - If there are multiple registered redirect_uris, and the client is using `pairwise` subject
   identifiers, the Client MUST also register a **sector_identifier_uri**. This is required to keep the pairwise subject
   identifiers consistent across various domains under the same administrative control. Refer to [pairwise algorithm
-  section](https://openid.net/specs/openid-connect-core-1_0.html#PairwiseAlg) of OpenId Connect specification for more
+  section](https://openid.net/specs/openid-connect-core-1_0.html#PairwiseAlg) of OpenID Connect specification for more
   details.
 
 ## Cryptography

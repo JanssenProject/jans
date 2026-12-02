@@ -727,17 +727,17 @@
 <p>Script contents <a href="https://github.com/JanssenProject/jans/jans-linux-setup/static/extension/person_authentication/DuoExternalAuthenticator.py">here</a></p>
 <p>This is a person authentication script for jans-auth-server which enables <a href="https://www.duosecurity.com">Duo Authentication</a> for user authentication.</p>
 <p>The module has a few properties:</p>
-<p>1) duo_creds_file - It's mandatory property. It's path to file which contains contains ikey, skey, akey. These keys are required for DUO authentication.
+<p>1) duo_creds_file - It's mandatory property. It's path to file which contains contains ikey, skey, akey. These keys are required for Duo authentication.
 Example: <code>/etc/certs/duo_creds.json</code>
 Example content of this file:
 <code>{"ikey": "ikey_value", "skey": "skey_value", "akey": "akey_value"}</code></p>
-<p>2) duo_host - It's mandatory property. The URL of the DUO API server.
+<p>2) duo_host - It's mandatory property. The URL of the Duo API server.
    Example: <code>api-random.duosecurity.com</code></p>
-<p>3) audit_attribute - It's optional property. It allows to define an attribute which the module should check for to determine whether the user belongs to duo_group or audit_group. Person DUO authentication module uses it if there is <code>duo_group</code> or <code>audit_group</code> property.
+<p>3) audit_attribute - It's optional property. It allows to define an attribute which the module should check for to determine whether the user belongs to duo_group or audit_group. Person Duo authentication module uses it if there is <code>duo_group</code> or <code>audit_group</code> property.
    Example: <code>memberOf</code></p>
-<p>4) duo_group - It's optional property. It's an optional attribute that alows to specify if DUO should be used for specific users. i.e. use DUO only for users who have audit_attribute (<code>memberOf</code>) attribute value equal to <code>duo_group</code>. If there is none DUO will be enforced for all users. </p>
+<p>4) duo_group - It's optional property. It's an optional attribute that alows to specify if Duo should be used for specific users. i.e. use Duo only for users who have audit_attribute (<code>memberOf</code>) attribute value equal to <code>duo_group</code>. If there is none Duo will be enforced for all users. </p>
 <p>5) audit_group - It's optional property. Specify if module should send an e-mail to administrator upon login of a user who has audit_attribute <code>memberOf</code> attribute value equal to <code>audit_group</code>.</p>
-<p>6) audit_group_email - It's optional property. It's the administrator's e-mail. Person DUO authentication module uses it if there is <code>audit_group</code> property.</p>
+<p>6) audit_group_email - It's optional property. It's the administrator's e-mail. Person Duo authentication module uses it if there is <code>audit_group</code> property.</p>
 
 
 
@@ -762,7 +762,7 @@ Example content of this file:
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    July 22, 2022
+    December 02, 2026
   </span>
 
     

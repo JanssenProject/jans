@@ -1,7 +1,7 @@
-# Config Api interception Script
+# Config API interception Script
 
 ## Interface
-The Config Api Interception script implements the [ConfigApiType](https://github.com/JanssenProject/jans/blob/main/jans-core/script/src/main/java/io/jans/model/custom/script/type/configapi/ConfigApiType.java) interface. This extends methods from the base script type in addition to adding new methods:
+The Config API Interception script implements the [ConfigApiType](https://github.com/JanssenProject/jans/blob/main/jans-core/script/src/main/java/io/jans/model/custom/script/type/configapi/ConfigApiType.java) interface. This extends methods from the base script type in addition to adding new methods:
 
 ### Inherited Methods
 | Method header | Method description |

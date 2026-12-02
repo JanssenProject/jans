@@ -4236,7 +4236,7 @@ the form of authentication specified in this field.</p>
 <p>If a default ACR is not specified, Janssen will determine it based on enabled
 scripts and the internal user/password ACR. This internal ACR,
 <code>simple_password_auth</code>, is set to level -1. This means that it has lower
-priority than any scripts, so Janssen server will use it only if no other
+priority than any scripts, so Janssen Server will use it only if no other
 authentication method is set.</p>
 <p>Use the jans-cli to <a href="https://github.com/JanssenProject/jans-cli/edit/main/docs/cli/cli-default-authentication-method.md">update / look-up the default authentication method</a>.</p>
 <h4 id="authentication-method-for-a-client-rp">Authentication method for a client (RP):<a class="headerlink" href="#authentication-method-for-a-client-rp" title="Permanent link">#</a></h4>
@@ -4268,7 +4268,7 @@ web and mobile clients can request any enabled authentication mechanism</strong>
 <p>Each authentication mechanism (script) has a "Level" assigned to it which
 describes how secure and reliable it is. <strong>The higher the "Level", higher is
 the reliability represented by the script.</strong> Though several mechanisms can be
-enabled at the same Janssen server instance at the same time, for any specific
+enabled at the same Janssen Server instance at the same time, for any specific
 user's session only one of them can be set as the current one (and will be
 returned as <code>acr</code> claim of id_token for them). If after initial session is
 created a new authorization request from a RP comes in specifying another
@@ -4569,7 +4569,7 @@ The <code>&lt;f:viewAction action="#{authenticator.authenticateWithOutcome}" /&g
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    August 27, 2026
+    December 02, 2026
   </span>
 
     

@@ -162,7 +162,7 @@ jans cli --operation-id get-oauth-uma-resources \
 
 ```
 
-## Get Oauth UMA Resource by ID
+## Get OAuth UMA Resource by ID
 
 With `get-oauth-uma-resources-by-id` operation-id, we can get any specific
 uma Resource matched with `ID`. If we know the `ID`, we can simply use the below command:
@@ -213,7 +213,7 @@ Operation ID: patch-oauth-uma-resources-by-id
 
 To use this operation, specify the id of the Uma that needs to be updated using the `--url-suffix`
 and the property and the new value using the [JSON Patch ](https://jsonpatch.com/#the-patch).
-Refer [here](https://docs.jans.io/nightly/admin/config-guide/config-tools/jans-cli/#patch-request-schema) to know more about schema.
+Refer [here](https://docs.jans.io/vreplace-janssen-version/admin/config-guide/config-tools/jans-cli/#patch-request-schema) to know more about schema.
 
 In this example; We will change the value of the property `name` from `uma resource` to `UMA`.
 
@@ -313,7 +313,7 @@ jans cli --operation-id post-oauth-uma-resources --data /tmp/uma.json
 
 To update the uma resource follow the steps below.
 
-1. [Get Oauth UMA Resource by ID](#get-oauth-uma-resource-by-id) and store it into a file for editing.
+1. [Get OAuth UMA Resource by ID](#get-oauth-uma-resource-by-id) and store it into a file for editing.
    The following command will retrieve the existing Uma resource in the schema file.
   ```bash title="Sample Command"
   jans cli -no-color --operation-id get-oauth-uma-resources-by-id \
@@ -332,7 +332,7 @@ This will updated the existing uma resource matched with id.
 
 
 
-## Get Oauth UMA Resource by Client id
+## Get OAuth UMA Resource by Client id
 
 With `get-oauth-uma-resources-by-clientid` operation-id, we can get any specific
 uma Resource matched with `clientid`. If we know the `clientid`, we can simply use the below command:

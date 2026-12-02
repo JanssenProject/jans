@@ -25,7 +25,7 @@ certificates to enable HTTPS communication with Janssen Server. Refer to this
 more. We have compiled a set of commands for different OS platforms to help
 you as a quick reference to generate Let's Encrypt CA certificates.
 
-### Suse
+### SUSE
 
 ```bash
 sudo zypper -n install certbot
@@ -75,7 +75,7 @@ This installation uses Gluu Testing certificate.
 ### Download Installer
 
 ```
-wget https://raw.githubusercontent.com/JanssenProject/jans/nightly/jans-linux-setup/jans_setup/install.py -O install.py
+wget https://raw.githubusercontent.com/JanssenProject/jans/vreplace-janssen-version/jans-linux-setup/jans_setup/install.py -O install.py
 ```
 
 ### Execute Installer

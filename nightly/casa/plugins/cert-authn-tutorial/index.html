@@ -1855,7 +1855,7 @@
   <a href="#yubikey-initialization" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Yubikey initialization
+        YubiKey initialization
       </span>
     </span>
   </a>
@@ -2642,7 +2642,7 @@
   <a href="#yubikey-initialization" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Yubikey initialization
+        YubiKey initialization
       </span>
     </span>
   </a>
@@ -3031,7 +3031,7 @@
 <p><strong>Notes</strong>:
 - This document only provides steps for Microsoft Edge and Mozilla Firefox on Windows
 - It is assumed the certificates used for testing were already generated and are available as files (PEM/p12). Usage of Windows is intended only for client testing</p>
-<h2 id="yubikey-initialization">Yubikey initialization<a class="headerlink" href="#yubikey-initialization" title="Permanent link">#</a></h2>
+<h2 id="yubikey-initialization">YubiKey initialization<a class="headerlink" href="#yubikey-initialization" title="Permanent link">#</a></h2>
 <p>Before starting to use a YubiKey for smart card operations, it is recommended to change the PIN, PUK, and management key from their default values. These two pages bring useful information in this regard:</p>
 <ul>
 <li>https://developers.yubico.com/PIV/Guides/Device_setup.html</li>
@@ -3043,7 +3043,7 @@
 <h3 id="install-the-smart-card-minidriver">Install the smart card minidriver<a class="headerlink" href="#install-the-smart-card-minidriver" title="Permanent link">#</a></h3>
 <p>This is a piece of software that allows Windows (and Edge) to interface smoothly with Yubikeys as smart cards. Installers available at <a href="https://www.yubico.com/support/download/smart-card-drivers-tools/">Yubico website</a>.</p>
 <h3 id="import-a-certificate">Import a certificate<a class="headerlink" href="#import-a-certificate" title="Permanent link">#</a></h3>
-<p>When setting up the Casa plugin, admins (or users themselves) imported their certificates in the certificate manager of the web browser. Here, the certificate has to be imported into the Yubikey instead. Here's how to do so:</p>
+<p>When setting up the Casa plugin, admins (or users themselves) imported their certificates in the certificate manager of the web browser. Here, the certificate has to be imported into the YubiKey instead. Here's how to do so:</p>
 <ol>
 <li>
 <p>As administrator, run the following commands:</p>
@@ -3060,15 +3060,15 @@ reg<span class="w"> </span>add<span class="w"> </span><span class="s2">&quot;HKL
 </li>
 </ol>
 <h3 id="test">Test<a class="headerlink" href="#test" title="Permanent link">#</a></h3>
-<p>Using Microsoft Edge, follow steps similar to those when the plugin was formerly <a href=".././cert-authn/#testing">tested</a>. Here, the browser dialog for picking a cert will be shown, and then a prompt will appear for entering the Yubikey PIN.</p>
+<p>Using Microsoft Edge, follow steps similar to those when the plugin was formerly <a href=".././cert-authn/#testing">tested</a>. Here, the browser dialog for picking a cert will be shown, and then a prompt will appear for entering the YubiKey PIN.</p>
 <h2 id="smart-card-authentication-with-firefox">Smart card authentication with Firefox<a class="headerlink" href="#smart-card-authentication-with-firefox" title="Permanent link">#</a></h2>
 <h3 id="install-the-yubico-piv-tool">Install the Yubico PIV Tool<a class="headerlink" href="#install-the-yubico-piv-tool" title="Permanent link">#</a></h3>
 <p>This is a <a href="https://developers.yubico.com/yubico-piv-tool/">tool</a> that provides administrative <a href="https://developers.yubico.com/PIV/">PIV</a> capabilities for Yubikeys and also bundles a <a href="https://en.wikipedia.org/wiki/PKCS_11">PKCS#11</a> module that enables a communication bridge between the Yubikeys and other software such as Firefox. Installers for Windows are available at <a href="https://www.yubico.com/support/download/smart-card-drivers-tools/">Yubico website</a></p>
 <h3 id="import-a-certificate_1">Import a certificate<a class="headerlink" href="#import-a-certificate_1" title="Permanent link">#</a></h3>
-<p>When setting up the Casa plugin, admins (or users themselves) imported their certificates in the certificate manager of the web browser. Here, the certificate has to be imported into the Yubikey instead. Follow the steps below:</p>
+<p>When setting up the Casa plugin, admins (or users themselves) imported their certificates in the certificate manager of the web browser. Here, the certificate has to be imported into the YubiKey instead. Follow the steps below:</p>
 <ol>
 <li>
-<p>In a command line window, run <code>c:\Program Files\Yubico\Yubico PIV Tool\bin\yubico-piv-tool -s9a -KPKCS12 -aimport-key -aimport-certificate -i C:\Path\to\user.p12</code>. Enter the Yubikey PIN when prompted. This will import the end-entity certificate into slot <code>9a</code> - more about slots <a href="https://developers.yubico.com/PIV/Introduction/Certificate_slots.html">here</a></p>
+<p>In a command line window, run <code>c:\Program Files\Yubico\Yubico PIV Tool\bin\yubico-piv-tool -s9a -KPKCS12 -aimport-key -aimport-certificate -i C:\Path\to\user.p12</code>. Enter the YubiKey PIN when prompted. This will import the end-entity certificate into slot <code>9a</code> - more about slots <a href="https://developers.yubico.com/PIV/Introduction/Certificate_slots.html">here</a></p>
 </li>
 <li>
 <p>You can run <code>c:\Program Files\Yubico\Yubico PIV Tool\bin\yubico-piv-tool -astatus</code> to ensure the certificate was properly added</p>
@@ -3083,14 +3083,14 @@ reg<span class="w"> </span>add<span class="w"> </span><span class="s2">&quot;HKL
 <p>As administrator, ensure the <code>bin</code> directory of the PIV tool is added to the <code>Path</code> environment variable. This path may look like <code>c:\Program Files\Yubico\Yubico PIV Tool\bin</code></p>
 </li>
 <li>
-<p>Still in the Firefox settings, locate "Security devices" and click on "Load". Choose a name for the Yubikey PKCS#11  module and browse to the <code>bin</code> directory of the PIV tool. Finally select the file <code>libykcs11.dll</code></p>
+<p>Still in the Firefox settings, locate "Security devices" and click on "Load". Choose a name for the YubiKey PKCS#11  module and browse to the <code>bin</code> directory of the PIV tool. Finally select the file <code>libykcs11.dll</code></p>
 </li>
 <li>
 <p>Restart Firefox</p>
 </li>
 </ol>
 <h3 id="test_1">Test<a class="headerlink" href="#test_1" title="Permanent link">#</a></h3>
-<p>Using Firefox, follow steps similar to those when the plugin was formerly <a href=".././cert-authn/#testing">tested</a>. Here, the browser dialog for picking a cert will be shown, and then a prompt will appear for entering the Yubikey PIN.</p>
+<p>Using Firefox, follow steps similar to those when the plugin was formerly <a href=".././cert-authn/#testing">tested</a>. Here, the browser dialog for picking a cert will be shown, and then a prompt will appear for entering the YubiKey PIN.</p>
 <h2 id="useful-resources">Useful resources<a class="headerlink" href="#useful-resources" title="Permanent link">#</a></h2>
 <ul>
 <li>https://support.yubico.com/s/article/YubiKey-smart-card-deployment-guide</li>
@@ -3161,7 +3161,7 @@ reg<span class="w"> </span>add<span class="w"> </span><span class="s2">&quot;HKL
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    January 13, 2026
+    December 02, 2026
   </span>
 
     

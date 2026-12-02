@@ -68,7 +68,7 @@ To get sample schema type jans cli --schema <schema>, for example jans cli --sch
 ```
 
 
-### Get Configurations list of JWKs
+### Get Configurations list of JWKS
 
 We can get list of all configurations of the jwk configuration using a command like this:
 
@@ -244,15 +244,15 @@ Let's update the json file to create a new key configuration.
 }
 ```
 
-Now let's put the new keys into the Janssen server.
+Now let's put the new keys into the Janssen Server.
 
 ```bash title="Command"
  jans cli --operation-id put-config-jwks --data /tmp/path-jwk.json
 ```
 
-Please remember that this operation replaces all JWKs in
-the Janssen server with new ones. So, in this case,
-if you want to keep old JWKs, you have to put them as well in the input file.
+Please remember that this operation replaces all JWKS in
+the Janssen Server with new ones. So, in this case,
+if you want to keep old JWKS, you have to put them as well in the input file.
 
 ```json title="Output Sample"
 {
@@ -290,7 +290,7 @@ if you want to keep old JWKs, you have to put them as well in the input file.
   ]
 }
 ```
-Now use the [Get Configurations list of JWKs](#get-configurations-list-of-jwks) to confirm the replacement.
+Now use the [Get Configurations list of JWKS](#get-configurations-list-of-jwks) to confirm the replacement.
 
 ### Get a JSON Web Key Based on kid
 
@@ -333,7 +333,7 @@ Operation ID: patch-config-jwks
 
 To use this operation, specify the id of the key that needs to be updated using the `--url-suffix`
 and the property and the new value using the [JSON Patch ](https://jsonpatch.com/#the-patch).
-Refer [here](https://docs.jans.io/nightly/admin/config-guide/config-tools/jans-cli/#patch-request-schema) to know more about schema.
+Refer [here](https://docs.jans.io/vreplace-janssen-version/admin/config-guide/config-tools/jans-cli/#patch-request-schema) to know more about schema.
 
 In this example; We will change the value of the property `use` from `enc` to `sig`.
 
@@ -354,7 +354,7 @@ jans cli --operation-id patch-config-jwk-kid \
 --url-suffix kid:dd550214-7969-41b9-b919-2a0cfa36047b_enc_rsa1_5 --data /tmp/schema.json
 ```
 
-Updated Json Web Key:
+Updated JSON Web Key:
 
 ```json title="Key"
 {
@@ -377,7 +377,7 @@ We see it has replaced the value of the `use` property from `enc` to `sig`.
 Please read about [patch method](../config-tools/jans-cli/README.md#quick-patch-operations),
 You can get some idea of how this patch method works to modify particular properties of any task.
 
-### Delete Json Web Key using kid
+### Delete JSON Web Key using kid
 
 It's pretty simple to delete json web key using its `kid`. The command line is:
 
@@ -416,5 +416,5 @@ You can view Key's list on this page. You cannot perform any operations in text-
 ## Using Configuration REST API
 
 Janssen Server Configuration REST API exposes relevant endpoints for managing
-and configuring the Json Web key. Endpoint details are published in the
+and configuring the JSON Web key. Endpoint details are published in the
 [Swagger document](./../../reference/openapi.md).

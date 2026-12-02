@@ -910,7 +910,7 @@
 <ul>
 <li>The <a href="https://github.com/JanssenProject/jans/blob/main/docs/script-catalog/person_authentication/twilio-2fa/twilio2FA.py">Twilio SMS OTP script</a> (included in the default Janssen Server distribution);   </li>
 <li>A <a href="https://www.twilio.com/">Twilio account</a>.     </li>
-<li>The twilio <a href="http://search.maven.org/remotecontent?filepath=com/twilio/sdk/twilio/7.17.6/twilio-7.17.6.jar">jar library</a> added to jans-auth</li>
+<li>The Twilio <a href="http://search.maven.org/remotecontent?filepath=com/twilio/sdk/twilio/7.17.6/twilio-7.17.6.jar">jar library</a> added to jans-auth</li>
 <li>A mobile device and phone number that can receive SMS text messages</li>
 </ul>
 <h2 id="twilio-as-a-2fa-method">Twilio as a 2FA method<a class="headerlink" href="#twilio-as-a-2fa-method" title="Permanent link">#</a></h2>
@@ -967,7 +967,7 @@
 </ol>
 <p>e.g : <code>/opt/jans/jans-cli/config-cli.py --operation-id get-config-scripts-by-type --url-suffix type:PERSON_AUTHENTICATION</code> , <code>/opt/jans/jans-cli/config-cli.py --operation-id get-config-scripts-by-inum --url-suffix inum:6122281b-b55d-4dd0-8115-b098eeeee2b7</code></p>
 <ol>
-<li><a href="https://github.com/JanssenProject/jans-cli/blob/nightly/docs/cli/cli-custom-scripts.md#update-an-existing-custom-script">Update the custom script</a> and change the <code>enabled</code> attribute to <code>true</code>  </li>
+<li><a href="https://github.com/JanssenProject/jans-cli/blob/vreplace-janssen-version/docs/cli/cli-custom-scripts.md#update-an-existing-custom-script">Update the custom script</a> and change the <code>enabled</code> attribute to <code>true</code>  </li>
 </ol>
 <p>Now <code>twilio_sms</code> is an available authentication mechanism for your Janssen Server. This means that, using OpenID Connect <code>acr_values</code>, applications can now request <code>twilio_sms</code> authentication for users.</p>
 <div class="admonition note">
@@ -977,7 +977,7 @@ configuration by navigating to the following URL: <code>https://&lt;hostname&gt;
 Find <code>"acr_values_supported":</code> and you should see <code>twilio_sms</code> .</p>
 </div>
 <h2 id="enable-twilio_sms-script-as-default-authentication-script">Enable <code>twilio_sms</code> Script as default authentication script:<a class="headerlink" href="#enable-twilio_sms-script-as-default-authentication-script" title="Permanent link">#</a></h2>
-<p>Use this <a href="https://github.com/JanssenProject/jans-cli-tui/blob/nightly/docs/cli/cli-default-authentication-method.md">link</a> as a reference.
+<p>Use this <a href="https://github.com/JanssenProject/jans-cli-tui/blob/vreplace-janssen-version/docs/cli/cli-default-authentication-method.md">link</a> as a reference.
 Follow the steps below to enable <code>twilio_sms</code> authentication:
 1. Create a file say <code>twilio_sms</code> -auth-default.json<code>with the following contents
 <div class="highlight"><pre><span></span><code>{
@@ -1038,7 +1038,7 @@ Twilio SMS. Initialized successfully
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    December 29, 2025
+    December 02, 2026
   </span>
 
     

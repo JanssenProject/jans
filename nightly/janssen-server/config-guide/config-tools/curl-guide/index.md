@@ -1,5 +1,5 @@
 # Most useful configurations and operations on Jans server using CURL
-## Configuring the Janssen server
+## Configuring the Janssen Server
 
 To use CURL commands and configure Janssen's Authorization server, you need to have an access token of "Config-API" (which is an RP of Jans-auth server). Configurations to the AS can be done **only** through "The Config-API client (RP)".
 
@@ -39,7 +39,7 @@ curl https://<your.jans.server>/jans-config-api/api/v1/config/scripts/name/name_
     -H "Authorization: Bearer put_access_token_here"
 ```
 
-Examples of `name_of_the_script` ( Authentication methods that are present in the Janssen server.)
+Examples of `name_of_the_script` ( Authentication methods that are present in the Janssen Server.)
 
 | Name of the script |
 |---|
@@ -297,7 +297,7 @@ curl -k -X POST https://jans-ui.jans.io/jans-config-api/api/v1/scopes -H "Conten
 }'
 ```
 
-## Using the Janssen server
+## Using the Janssen Server
 
 ### Accessing OpenID Discovery endpoint / Well-known endpoint
 ```
@@ -348,9 +348,9 @@ Steps:
          -d "grant_type=client_credentials&grant_type=urn:ietf:params:oauth:grant-type:device_code&device_code=YOUR_DEVICE_CODE&client_id=YOUR_CLIENT_ID" 
     ```
 
-## Using Janssen Config Api
+## Using Janssen Config API
 
-[Jans Config Api](https://github.com/JanssenProject/jans/tree/main/jans-config-api) is a REST application that is developed using Weld
+[Jans Config API](https://github.com/JanssenProject/jans/tree/main/jans-config-api) is a REST application that is developed using Weld
 4.x (JSR-365) and JAX-RS. Its endpoint can be used to manage configuration
 and other properties of [Jans Auth Server](https://github.com/JanssenProject/jans/tree/main/jans-auth-server).
 
@@ -360,7 +360,7 @@ Janssen Config API endpoints are OAuth protected. It supports basic token as wel
 
 ### Invoking API using curl
 
-Janssen Config API has [REST endpoints](https://gluu.org/swagger-ui/?url=https://raw.githubusercontent.com/JanssenProject/jans/nightly/jans-config-api/docs/jans-config-api-swagger.yaml) and can be invoked using curl.
+Janssen Config API has [REST endpoints](https://gluu.org/swagger-ui/?url=https://raw.githubusercontent.com/JanssenProject/jans/vreplace-janssen-version/jans-config-api/docs/jans-config-api-swagger.yaml) and can be invoked using curl.
 
 #### Prerequisites
 
@@ -371,7 +371,7 @@ You will need:
 
 #### Steps
 
- * Refer to [API documentation](https://gluu.org/swagger-ui/?url=https://raw.githubusercontent.com/JanssenProject/jans/nightly/jans-config-api/docs/jans-config-api-swagger.yaml) to know the endpoint path and required OAuth scopes to access that 
+ * Refer to [API documentation](https://gluu.org/swagger-ui/?url=https://raw.githubusercontent.com/JanssenProject/jans/vreplace-janssen-version/jans-config-api/docs/jans-config-api-swagger.yaml) to know the endpoint path and required OAuth scopes to access that 
  endpoint. Example: Attribute Endpoint.
 
     ![image](../../../assets/jans-attribute.png)

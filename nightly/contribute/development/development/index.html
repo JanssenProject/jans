@@ -2066,13 +2066,13 @@ top-level module is a parent POM that builds its own sub-modules. Build them
 <span class="nb">cd</span><span class="w"> </span>jans
 </code></pre></div>
 <h3 id="resolving-dependencies-using-github-hosted-packages">Resolving dependencies using GitHub hosted packages<a class="headerlink" href="#resolving-dependencies-using-github-hosted-packages" title="Permanent link">#</a></h3>
-<p>Janssen server packages are built every 24 during the nightly builds. 
+<p>Janssen Server packages are built every 24 during the nightly builds. 
 These are hosted on
 <a href="https://github.com/orgs/JanssenProject/packages">GitHub Packages</a>.</p>
 <p>When building any module locally, the build process can download any 
 missing Janssen Server dependencies from GitHub packages. 
 To enable this, follow the steps below. This will to configure 
-appropriate access token in maven settings.</p>
+appropriate access token in Maven settings.</p>
 <ul>
 <li>Install <a href="https://cli.github.com/">GitHub CLI</a></li>
 <li>Sign-in to GitHub from command-line
@@ -2084,7 +2084,7 @@ appropriate access token in maven settings.</p>
 <li>Extract the token
     <div class="highlight"><pre><span></span><code>gh<span class="w"> </span>auth<span class="w"> </span>token
 </code></pre></div></li>
-<li>Add the configuration below to your maven settings file. Create the file if it does not exist.
+<li>Add the configuration below to your Maven settings file. Create the file if it does not exist.
     <div class="highlight"><pre><span></span><code><span class="nt">&lt;settings&gt;</span>
 <span class="w">  </span><span class="nt">&lt;servers&gt;</span>
 <span class="w">    </span><span class="nt">&lt;server&gt;</span>
@@ -2235,7 +2235,7 @@ before running Maven in that directory.</p>
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    July 27, 2026
+    December 02, 2026
   </span>
 
     

@@ -15,7 +15,7 @@ For development and POC purposes, 4GB RAM and 10 GB HDD should be available for 
 
 
 #### Prerequisites
-- Existing Janssen server installed
+- Existing Janssen Server installed
 
 #### Kubernetes
 

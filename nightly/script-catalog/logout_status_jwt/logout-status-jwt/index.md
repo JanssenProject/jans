@@ -1,4 +1,4 @@
-# Logout Status Jwt
+# Logout Status JWT
 
 By overriding the interface methods in [`LogoutStatusJwtType`](https://github.com/JanssenProject/jans/blob/main/jans-core/script/src/main/java/io/jans/model/custom/script/type/token/LogoutStatusJwtType.java) inside a custom script you can
 

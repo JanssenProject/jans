@@ -270,7 +270,7 @@ The ORM developed with perspective to simplify to add new DB support. New ORM im
 
 1. Put into final jar file `/META-INF/beans.xml` to allow CDI framework automatically find *DbEntryManagerFactory* from previous point.
 
-After this it's enough to put new ORM DB module into application war file or follow customization sections to add jar file to custom jetty classpath.
+After this it's enough to put new ORM DB module into application war file or follow customization sections to add jar file to custom Jetty classpath.
 
 
 ## DB Schema

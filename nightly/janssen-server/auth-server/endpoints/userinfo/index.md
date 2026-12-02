@@ -44,7 +44,7 @@ User Info response should contain: `sub`, `jti` and `client_id` claims.
 
 Since userinfo endpoint is an OAuth2-protected resource, a valid access token with appropriate scope is required to
 access the endpoint. More information about request and response of the userinfo endpoint can be found in
-the OpenAPI specification of [jans-auth-server module](https://gluu.org/swagger-ui/?url=https://raw.githubusercontent.com/JanssenProject/jans/nightly/jans-auth-server/docs/swagger.yaml#/User_Info).
+the OpenAPI specification of [jans-auth-server module](https://gluu.org/swagger-ui/?url=https://raw.githubusercontent.com/JanssenProject/jans/vreplace-janssen-version/jans-auth-server/docs/swagger.yaml#/User_Info).
 
 
 ## Disabling The Endpoint Using Feature Flag
@@ -83,7 +83,7 @@ When using [Janssen Text-based UI(TUI)](../../config-guide/config-tools/jans-tui
 
 ### Dynamic Scopes
 
-In addition to standard scopes, Janssen server allows defining custom scopes which can be associated to user-defined
+In addition to standard scopes, Janssen Server allows defining custom scopes which can be associated to user-defined
 list of claims. This allows administrators to create custom groupings of claims.
 
 When using [Janssen Text-based UI(TUI)](../../config-guide/config-tools/jans-tui/README.md), navigate via

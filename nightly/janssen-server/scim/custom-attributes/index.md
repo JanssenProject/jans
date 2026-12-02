@@ -29,7 +29,7 @@ To customize the URI associated to the extension (whose default value is `urn:ie
 ), you can use TUI:
 
 * Navigate to `SCIM` using Jans TUI `jans tui`
-* Locate the Scim properties section
+* Locate the SCIM properties section
 * Set a value in the field `User Extension Schema URI`
 * Save the changes
 

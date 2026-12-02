@@ -3307,7 +3307,7 @@
 </ul>
 <h3 id="requisites">Requisites<a class="headerlink" href="#requisites" title="Permanent link">#</a></h3>
 <ul>
-<li>A Janssen server with Apache or nginx HTTP front</li>
+<li>A Janssen Server with Apache or nginx HTTP front</li>
 <li>Jans Casa 1.16.0 or higher. Need it in an <a href="#can-the-plugin-be-used-on-older-versions-of-jans">older</a> version?</li>
 <li>It is assumed your organization already has an established mechanism of certificate issuance and deployment. For the purpose of testing, this documentation provides manual steps for issuing certificates</li>
 </ul>
@@ -3339,7 +3339,7 @@
 <p>Creating a tiny CA through free, open-source tools provided by <a href="https://smallstep.com/">Smallstep Labs</a>. This approach is easy too - just need to run a few commands</p>
 </li>
 </ul>
-<p>The steps given are supposed to be executed in a developer or administrative machine, not your Janssen server.</p>
+<p>The steps given are supposed to be executed in a developer or administrative machine, not your Janssen Server.</p>
 <div class="tabbed-set tabbed-alternate" data-tabs="1:2"><input checked="checked" id="__tabbed_1_1" name="__tabbed_1" type="radio" /><input id="__tabbed_1_2" name="__tabbed_1" type="radio" /><div class="tabbed-labels"><label for="__tabbed_1_1">NIST PKI test certs</label><label for="__tabbed_1_2">Generating certs with Smallstep</label></div>
 <div class="tabbed-content">
 <div class="tabbed-block">
@@ -3412,7 +3412,7 @@ base64<span class="w"> </span>GoodCACert.crt<span class="w"> </span>&gt;&gt;<spa
 <div class="tabbed-content">
 <div class="tabbed-block">
 <p>This configuration requires creating a subdomain or opening a new port for serving HTTPs. There will be only one URL served in this case, e.g. <code>https://acme.co:444/</code>; all other content will respond with HTTP 404 (not found). Hitting this URL will bring up the native web browser dialog for selecting a user certificate.  </p>
-<p>The easiest way to set this up is adding a <code>VirtualHost</code> directive associated to a new port, for instance 444. This <a href="https://github.com/JanssenProject/jans/raw/nightly/jans-casa/plugins/cert-authn/apache/certauthn_vhost_tls1.3.conf">snippet</a> exemplifies a safe way to do so. Note you have to edit accordingly:</p>
+<p>The easiest way to set this up is adding a <code>VirtualHost</code> directive associated to a new port, for instance 444. This <a href="https://github.com/JanssenProject/jans/raw/vreplace-janssen-version/jans-casa/plugins/cert-authn/apache/certauthn_vhost_tls1.3.conf">snippet</a> exemplifies a safe way to do so. Note you have to edit accordingly:</p>
 <ul>
 <li>The server name</li>
 <li>The paths to the SSL certificate. This is the web serving certificate and is unrelated to the certificates used for authentication</li>
@@ -3420,7 +3420,7 @@ base64<span class="w"> </span>GoodCACert.crt<span class="w"> </span>&gt;&gt;<spa
 <p>Transfer the edited file to <code>/etc/apache2/sites-enabled</code>. Note there is already a file named <code>https_jans.conf</code> with a <code>VirtualHost</code> for port 443 that you can use as a guide. Finally, add a <code>Listen 444</code> directive to file <code>/etc/apache2/ports.conf</code>.</p>
 </div>
 <div class="tabbed-block">
-<p>This is the fastest approach and involves adding a directive inside the existing <code>VirtualHost</code> for port 443 in  <code>/etc/apache2/sites-enabled/https_jans.conf</code>. Copy this <a href="https://github.com/JanssenProject/jans/raw/nightly/jans-casa/plugins/cert-authn/apache/locationmatch_tls1.2.conf">snippet</a> and paste it just after the closing of the <code>Location</code> directive associated to <code>/jans-casa</code>.</p>
+<p>This is the fastest approach and involves adding a directive inside the existing <code>VirtualHost</code> for port 443 in  <code>/etc/apache2/sites-enabled/https_jans.conf</code>. Copy this <a href="https://github.com/JanssenProject/jans/raw/vreplace-janssen-version/jans-casa/plugins/cert-authn/apache/locationmatch_tls1.2.conf">snippet</a> and paste it just after the closing of the <code>Location</code> directive associated to <code>/jans-casa</code>.</p>
 <p>In this case your cert pickup URL is <code>https://&lt;your-host-name&gt;/jans-casa/pl/cert-authn/index.zul</code>.</p>
 </div>
 </div>
@@ -3458,7 +3458,7 @@ base64<span class="w"> </span>GoodCACert.crt<span class="w"> </span>&gt;&gt;<spa
 </div>
 <ol>
 <li>
-<p>Download the certificate authentication Agama project archive: <code>https://github.com/JanssenProject/jans/releases/download/nightly/cert-authn-agama-0.0.0-nightly-project.zip</code></p>
+<p>Download the certificate authentication Agama project archive: <code>https://github.com/JanssenProject/jans/releases/download/vreplace-janssen-version/cert-authn-agama-replace-janssen-version-project.zip</code></p>
 </li>
 <li>
 <p>Transfer the zip file to a location in the server and deploy it. For example, if using TUI, go to Agama menu -&gt; "Upload project". Wait one minute</p>
@@ -3511,7 +3511,7 @@ base64<span class="w"> </span>GoodCACert.crt<span class="w"> </span>&gt;&gt;<spa
 <h2 id="install-the-cert-authn-plugin">Install the cert-authn plugin<a class="headerlink" href="#install-the-cert-authn-plugin" title="Permanent link">#</a></h2>
 <ol>
 <li>
-<p>Download the plugin jar file <code>https://github.com/JanssenProject/jans/releases/download/nightly/cert-authn-0.0.0-nightly-jar-with-dependencies.jar</code> and copy to your server's <code>/opt/jans/jetty/jans-casa/plugins</code>. Alternatively upload the file using Casa itself: go to <code>Administration console</code> &gt; <code>Casa plugins</code></p>
+<p>Download the plugin jar file <code>https://github.com/JanssenProject/jans/releases/download/vreplace-janssen-version/cert-authn-replace-janssen-version-jar-with-dependencies.jar</code> and copy to your server's <code>/opt/jans/jetty/jans-casa/plugins</code>. Alternatively upload the file using Casa itself: go to <code>Administration console</code> &gt; <code>Casa plugins</code></p>
 </li>
 <li>
 <p>Wait one minute. In the admin console, navigate to the "Authentication methods" page. A new "User certificates" widget will appear. Enable the authentication method, drag it to the location (priority) desired, and hit "Save"</p>
@@ -3525,7 +3525,7 @@ base64<span class="w"> </span>GoodCACert.crt<span class="w"> </span>&gt;&gt;<spa
 <p>Note these instructions apply for VM-based installations. On containers-based environments, please open a GitHub discussion or a support ticket.</p>
 <ol>
 <li>
-<p>Download file <code>https://github.com/JanssenProject/jans/releases/download/nightly/jans-scim-model-0.0.0-nightly.jar</code> and place it in your server under <code>/opt/jans/jetty/jans-auth/custom/libs</code></p>
+<p>Download file <code>https://github.com/JanssenProject/jans/releases/download/vreplace-janssen-version/jans-scim-model-replace-janssen-version.jar</code> and place it in your server under <code>/opt/jans/jetty/jans-auth/custom/libs</code></p>
 </li>
 <li>
 <p>Edit the file <code>/etc/default/jans-casa</code>: locate a segment that reads <code>-Dacr=</code> and assign <code>agama_io.jans.casa.cert.oneStepAuthn</code> as new value. Save the change</p>
@@ -3612,7 +3612,7 @@ base64<span class="w"> </span>GoodCACert.crt<span class="w"> </span>&gt;&gt;<spa
 <h3 id="is-the-plugin-compatible-with-smart-cards">Is the plugin compatible with smart cards?<a class="headerlink" href="#is-the-plugin-compatible-with-smart-cards" title="Permanent link">#</a></h3>
 <p>Yes. There is a simple demonstrative <a href=".././cert-authn-tutorial/">tutorial</a> available.</p>
 <h3 id="how-to-customize-the-browser-dialog-for-not-remembering-the-user-choice">How to customize the browser dialog for not remembering the user choice?<a class="headerlink" href="#how-to-customize-the-browser-dialog-for-not-remembering-the-user-choice" title="Permanent link">#</a></h3>
-<p>This is not possible - at least from Janssen server.</p>
+<p>This is not possible - at least from Janssen Server.</p>
 <h3 id="does-the-plugin-support-revocation">Does the plugin support revocation?<a class="headerlink" href="#does-the-plugin-support-revocation" title="Permanent link">#</a></h3>
 <p>It's not implemented but we may add CRL functionality on request. OCSP is another option but it seems to be a <a href="https://www.feistyduck.com/newsletter/issue_121_the_slow_death_of_ocsp">discouraged</a> practice these days.</p>
 <p>Another practice to consider for your PKI is using passive revocation and short-lived certificates. Here, a certificate that has been revoked can no longer be renewed at the CA. It will still be valid for the remainder of its validity period, but cannot be prolonged.</p>
@@ -3735,7 +3735,7 @@ Config property <code>mappingClassField</code> of flow <code>io.jans.casa.cert.s
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    June 15, 2026
+    December 02, 2026
   </span>
 
     

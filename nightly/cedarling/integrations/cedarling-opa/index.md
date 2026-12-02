@@ -3,7 +3,7 @@ A policy evaluation plugin for [Open Policy Agent (OPA)](https://www.openpolicya
 
 ## Functionality
 
-1. The OPA binary reads rego files and a configuration file containing bootstrap properties and initializes a Cedarling instance accordingly. Then the binary starts in server mode.
+1. The OPA binary reads Rego files and a configuration file containing bootstrap properties and initializes a Cedarling instance accordingly. Then the binary starts in server mode.
 1. The user may then send queries to the OPA server over HTTP. OPA will call the Cedarling instance's authorization methods and return responses.
 ```mermaid
 sequenceDiagram
@@ -145,7 +145,7 @@ The plugin provides the following endpoints:
 - `/access/v1/evaluation` - Access evaluation endpoint
 - `/access/v1/evaluations` - Multiple access evaluation endpoint
 
-To use these endpoints, the user needs to provide information for cedarling to build the entities, either for unsigned or multi-issuer authorization. The cedarling subject and resource needs to be supplied in JSON format via the `properties` field of the AuthZen [subject](https://openid.net/specs/authorization-api-1_0.html#name-subject) and [resource](https://openid.net/specs/authorization-api-1_0.html#name-resource) types respectively. The action string can be sent in the `name` field of the [action](https://openid.net/specs/authorization-api-1_0.html#name-action) type. The context can be sent directly as-is, corresponding to the [context](https://openid.net/specs/authorization-api-1_0.html#name-context) type.
+To use these endpoints, the user needs to provide information for Cedarling to build the entities, either for unsigned or multi-issuer authorization. The Cedarling subject and resource needs to be supplied in JSON format via the `properties` field of the AuthZen [subject](https://openid.net/specs/authorization-api-1_0.html#name-subject) and [resource](https://openid.net/specs/authorization-api-1_0.html#name-resource) types respectively. The action string can be sent in the `name` field of the [action](https://openid.net/specs/authorization-api-1_0.html#name-action) type. The context can be sent directly as-is, corresponding to the [context](https://openid.net/specs/authorization-api-1_0.html#name-context) type.
 
 An example of an AuthZen request for multi-issuer authorization:
 
@@ -333,11 +333,11 @@ Optional:
     - `stderr`: Whether or not the **plugin** emits errors to stdout or stderr
     - `bootstrap_config`: Bootstrap configuration dictionary for the Cedarling instance. Refer to the documentation for [bootstrap](../reference/cedarling-properties.md) and [policy store](../reference/cedarling-policy-store.md) configuration.
 
-1. Finally, run the binary with the plugin and provided rego examples:
+1. Finally, run the binary with the plugin and provided Rego examples:
     ```bash
     ./build/opa-cedarling run --server --config-file ./demo/opa-config.json ./demo/rego
     ```
-OPA will boot with the provided configuration, read the rego files, and start server mode at `127.0.0.1:8181`.
+OPA will boot with the provided configuration, read the Rego files, and start server mode at `127.0.0.1:8181`.
 
 ## Querying
 
@@ -357,7 +357,7 @@ allow if {
 deny_reasons := result.reasons
 ```
 
-alongside this cedar policy configured in a policy store:
+alongside this Cedar policy configured in a policy store:
 ```cedar
 @id("allow_student_read")
 permit (
@@ -437,10 +437,10 @@ The following examples show end-to-end uses of the Cedarling-OPA plugin with rea
 - [Terraform Authorization with GitHub Actions OIDC JWTs](./terraform-authz-jwt.md) — CI/CD-first variant using `authorize_multi_issuer`; Cedarling validates GitHub OIDC tokens and evaluates Cedar policies that check JWT claims (`repository`, `ref`, `environment`) to gate Terraform operations with no service-account secrets.
 
 ## Docker
-A Dockerfile is provided to allow building a docker image embedded with the bootstrap configuration and rego files. To build and run this image:
+A Dockerfile is provided to allow building a docker image embedded with the bootstrap configuration and Rego files. To build and run this image:
 
 - Edit `demo/opa-config.json` to your specification
-- Place your rego files in `demo/rego`
+- Place your Rego files in `demo/rego`
 - Build:
 ```bash
 docker build . -t opa-cedarling:latest

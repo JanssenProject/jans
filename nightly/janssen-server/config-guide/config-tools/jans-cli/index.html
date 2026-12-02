@@ -2557,7 +2557,7 @@ directory. Various settings for CLI tool can be found under this directory,
 for example <a href="../../../../contribute/developer-faq/#how-to-enable-debug-logs-for-jans-cli-and-tui-configuration-tools">logging levels</a>.</p>
 <p>This directory also contains SALT used by Janssen CLI tool.</p>
 <h3 id="cli-authorization">CLI Authorization<a class="headerlink" href="#cli-authorization" title="Permanent link">#</a></h3>
-<p>To run operations on Janssen Server, CLI client will need to be authenticated and authorized by the server. Since CLI has limited input capabilities, it uses <a href="https://datatracker.ietf.org/doc/html/rfc8628">Device Authorization Grant</a> flow to get required permissions in form of an access token. After successfully receiving the token, CLI can run operations on the Janssen server while the token is valid. The steps below will summarize this process.</p>
+<p>To run operations on Janssen Server, CLI client will need to be authenticated and authorized by the server. Since CLI has limited input capabilities, it uses <a href="https://datatracker.ietf.org/doc/html/rfc8628">Device Authorization Grant</a> flow to get required permissions in form of an access token. After successfully receiving the token, CLI can run operations on the Janssen Server while the token is valid. The steps below will summarize this process.</p>
 <ol>
 <li>Execution of CLI command will return the following message if a valid token is not found.
    <div class="highlight"><pre><span></span><code>Access token was not found.
@@ -2568,7 +2568,7 @@ Please press &lt;&lt;Enter&gt;&gt; when ready
 <li>User will be presented with a page where the user has to authenticate using id and password</li>
 <li>After successful user authentication, the next screen allows the user to enter the user code. Use the user code presented on command-line instruction in step 1 above.</li>
 <li>After successful code validation, the user is presented with OAuth permissions screen. This screen would list all the permissions requested by Jans CLI. The user can choose to <code>Allow</code> or <code>Not Allow</code> granting of these permissions.</li>
-<li>After allowing the grant of requested permissions, the user should come back to the command-line interface and hit &lt;<Enter>&gt; as instructed. This will enable CLI to run operations on the corresponding Janssen server.</li>
+<li>After allowing the grant of requested permissions, the user should come back to the command-line interface and hit &lt;<Enter>&gt; as instructed. This will enable CLI to run operations on the corresponding Janssen Server.</li>
 </ol>
 <h2 id="getting-help">Getting Help<a class="headerlink" href="#getting-help" title="Permanent link">#</a></h2>
 <p>CLI <code>--help</code> switch prints all options available from CLI to configure Janssen
@@ -2860,7 +2860,7 @@ detail section</a>.</p>
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    December 16, 2025
+    December 02, 2026
   </span>
 
     

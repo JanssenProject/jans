@@ -2410,7 +2410,7 @@ session events, see:</p>
 <h3 id="how-can-we-force-the-user-to-log-out-if-the-user-is-idle-on-the-rp-for-4-hours">How can we force the user to log out if the user is idle on the RP for 4 hours?<a class="headerlink" href="#how-can-we-force-the-user-to-log-out-if-the-user-is-idle-on-the-rp-for-4-hours" title="Permanent link">#</a></h3>
 <p>The OP doesn't know anything about end-user activity on the RP. Therefore, the RP has to track activity internally, and when the inactivity period is reached (in this case, 4 hours) the RP should perform front-channel logout.</p>
 <h3 id="how-can-we-force-the-user-to-log-out-if-the-browser-is-closed">How can we force the user to log out if the browser is closed?<a class="headerlink" href="#how-can-we-force-the-user-to-log-out-if-the-browser-is-closed" title="Permanent link">#</a></h3>
-<p>Setting <code>sessionIdLifetime</code> to <code>-1</code> value sets the <code>session_id</code> cookie value to <code>expires=session</code>, and sets the OP session object to not have an expiration time. Most browsers clear cookies with <code>expires=session</code> when the browser is closed, removing the session object at that time. Javascript may be necessary to override
+<p>Setting <code>sessionIdLifetime</code> to <code>-1</code> value sets the <code>session_id</code> cookie value to <code>expires=session</code>, and sets the OP session object to not have an expiration time. Most browsers clear cookies with <code>expires=session</code> when the browser is closed, removing the session object at that time. JavaScript may be necessary to override
 undesirable default browser behavior.</p>
 <h3 id="can-we-have-a-single-session-across-multiple-browsers">Can we have a single session across multiple browsers?<a class="headerlink" href="#can-we-have-a-single-session-across-multiple-browsers" title="Permanent link">#</a></h3>
 <p>Unfortunately, each browser has its own session cookies, and therefore its own sessions.</p>
@@ -2463,7 +2463,7 @@ undesirable default browser behavior.</p>
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    September 17, 2026
+    December 02, 2026
   </span>
 
     
