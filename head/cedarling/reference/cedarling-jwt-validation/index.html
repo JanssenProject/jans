@@ -1326,6 +1326,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#status-list-jwt-requirements" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Status List JWT Requirements
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -1883,6 +1894,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#status-list-jwt-requirements" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Status List JWT Requirements
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -2224,16 +2246,33 @@ namespace Acme {
 <ul>
 <li>The effective interval is <code>min(ttl, CEDARLING_JWT_STATUS_LIST_REFRESH_INTERVAL_MAX)</code>.</li>
 <li>Without a <code>ttl</code> claim, the max value is used, so the cache cannot go stale forever.</li>
+<li>If the list's <code>exp</code> comes sooner, Cedarling refreshes it at its <code>exp</code>. The list stays in use for 60 more seconds of clock-skew leeway, which covers the fetch and its retries.</li>
+<li>An issuer <code>ttl</code> below <code>5</code> seconds counts as <code>5</code> seconds.</li>
 <li><code>0</code> or an unset variable means the default, <code>300</code> seconds.</li>
 <li>Non-zero values below <code>5</code> seconds are raised to <code>5</code> seconds.</li>
 </ul>
-<p>Cedarling applies <strong>fail-closed</strong> semantics: if a background refresh fails (network error, 5xx response, or an invalid status list body) the cached status list is dropped and all tokens that reference it are rejected until the next successful refresh. This prevents a revoked token from being accepted based on stale data at the cost of temporarily denying valid tokens when the issuer's status endpoint is unreachable.</p>
+<p>If the Status List cannot be loaded at startup, the issuer still loads: Cedarling logs an error naming the issuer and the cause, rejects only the tokens that reference that list, and retries in the background the same way as after a failed refresh (below).</p>
+<p>If a background refresh fails (network error, 5xx response, or an invalid status list body), Cedarling logs an error with the time of the next attempt. After a failure, Cedarling retries sooner than the refresh interval: after 5 seconds, then doubling the wait up to the refresh interval. A successful refresh restores the regular interval. Until a refresh succeeds:</p>
+<ul>
+<li>A cached list that has not reached its <code>exp</code> plus the leeway stays in use.</li>
+<li>A cached list without <code>exp</code>, or one past its <code>exp</code> plus the leeway, is dropped, and tokens that reference it are rejected until a refresh succeeds (<strong>fail-closed</strong>).</li>
+</ul>
+<p>A revoked token is therefore never accepted based on an expired list, at the cost of temporarily denying valid tokens when the issuer's status endpoint stays unreachable after the list expires. Serving <code>exp</code> lets Cedarling ride out short outages of that endpoint.</p>
+<h3 id="status-list-jwt-requirements">Status List JWT Requirements<a class="headerlink" href="#status-list-jwt-requirements" title="Permanent link">#</a></h3>
+<p>Cedarling uses a Status List JWT only if it meets the <a href="https://www.ietf.org/archive/id/draft-ietf-oauth-status-list-21.html#section-5.1">Status List Token</a> rules. Otherwise it refuses the list and rejects the tokens that reference it. The issuer must serve:</p>
+<ul>
+<li>the JOSE header <code>typ: statuslist+jwt</code>;</li>
+<li>a <code>sub</code> claim equal to the <code>status_list_endpoint</code> URL as the discovery document writes it, character for character, and an <code>iat</code> claim;</li>
+<li>an <code>iss</code> claim, when present, equal to the trusted issuer;</li>
+<li>optionally, but recommended, <code>exp</code> and <code>ttl</code> claims: they set how long Cedarling uses the list (see above).</li>
+</ul>
+<p>The <code>uri</code> in a token's <code>status</code> claim must be that same URL, character for character. Otherwise Cedarling rejects the token and logs both URLs.</p>
 <h2 id="jwt-validation-flow-diagram">JWT Validation Flow Diagram<a class="headerlink" href="#jwt-validation-flow-diagram" title="Permanent link">#</a></h2>
 <p>JWTs (JSON Web Tokens) contain authorization information that the Cedarling uses to construct token entities in the <code>authorize_multi_issuer</code> flow. The Cedarling runs these checks on each JWT:</p>
 <ul>
 <li><strong>Claims</strong>, such as <code>exp</code>: always checked.</li>
 <li><strong>Signature</strong>: checked against the issuer's JWKS when <code>CEDARLING_JWT_SIG_VALIDATION</code> is enabled. When it is disabled, the JWT is decoded without verification.</li>
-<li><strong>Status</strong>: checked against the issuer's Status List when <code>CEDARLING_JWT_STATUS_VALIDATION</code> is enabled and the issuer publishes a <code>status_list_endpoint</code>. The <code>Invalid</code> and <code>Suspended</code> statuses fail validation.</li>
+<li><strong>Status</strong>: checked against the issuer's Status List when <code>CEDARLING_JWT_STATUS_VALIDATION</code> is enabled and the issuer publishes a <code>status_list_endpoint</code>. Only the <code>VALID</code> status (<code>0x00</code>) passes. <code>INVALID</code>, <code>SUSPENDED</code>, application-specific and reserved values fail validation.</li>
 </ul>
 <p>A token that fails any check is dropped. Cedarling logs the failure when the configured logger is enabled.</p>
 <p><img alt="Cedarling JWT validation flow diagram: signature, claims and status checks against the issuer's JWKS and Status List" src="../../../assets/cedarling/cedarling-jwt-validation.png" /></p>
@@ -2319,7 +2358,7 @@ namespace Acme {
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    November 01, 2026
+    December 02, 2026
   </span>
 
     
