@@ -360,6 +360,14 @@
                                     "description": "Lock config ingress resource additional annotations.",
                                     "type": "object"
                                 },
+                                "govopsTraceConfigLabels": {
+                                    "description": "GovOps TRACE config ingress resource labels. key app is taken",
+                                    "type": "object"
+                                },
+                                "govopsTraceConfigAdditionalAnnotations": {
+                                    "description": "GovOps TRACE config ingress resource additional annotations.",
+                                    "type": "object"
+                                },
                                 "lockLabels": {
                                     "description": "Lock ingress resource labels. key app is taken.",
                                     "type": "object"
@@ -458,6 +466,10 @@
                                 },
                                 "lockConfigEnabled": {
                                     "description": "Enable endpoint /.well-known/lock-server-configuration",
+                                    "type": "boolean"
+                                },
+                                "govopsTraceConfigEnabled": {
+                                    "description": "Enable endpoint /.well-known/govops-trace-configuration",
                                     "type": "boolean"
                                 },
                                 "authzenConfigEnabled": {

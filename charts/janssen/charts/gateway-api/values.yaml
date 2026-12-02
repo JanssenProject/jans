@@ -60,6 +60,8 @@ routes:
   oauthServerConfigEnabled: true
   # -- Enable endpoint /.well-known/lock-server-configuration (if enabled, global.auth-server.lockEnabled must be enabled)
   lockConfigEnabled: false
+  # -- Enable endpoint /.well-known/govops-trace-configuration (if enabled, global.auth-server.lockEnabled must be enabled)
+  govopsTraceConfigEnabled: false
   # -- Enable Lock Audit gRPC endpoint /io.jans.lock.audit.AuditService (Gateway API only; if enabled, global.auth-server.lockEnabled must be enabled)
   lockAuditEnabled: false
   # -- Enable Lock Trace gRPC endpoint /io.jans.lock.trace.TraceService (Gateway API only; if enabled, global.auth-server.lockEnabled must be enabled)
