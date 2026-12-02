@@ -117,12 +117,12 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 fn bootstrap_config() -> Result<BootstrapConfig, Box<dyn std::error::Error>> {
     let producer_id =
         std::env::var("TRACE_PRODUCER_ID").unwrap_or_else(|_| "cedarling-fleet-1".to_string());
-    let trace_transport = match std::env::var("TRACE_TRANSPORT").as_deref() {
-        Err(_) | Ok("rest") => LockTransport::Rest,
-        Ok("grpc") => LockTransport::Grpc,
-        Ok(other) => {
-            return Err(format!("TRACE_TRANSPORT must be rest or grpc, not {other}").into());
-        },
+    // `LockTransport::from_str` accepts `grpc` only when the `grpc` feature is on.
+    let trace_transport = match std::env::var("TRACE_TRANSPORT") {
+        Err(_) => LockTransport::Rest,
+        Ok(value) => value
+            .parse::<LockTransport>()
+            .map_err(|err| format!("TRACE_TRANSPORT={value}: {err}"))?,
     };
 
     let lock_config = LockServiceConfig {
