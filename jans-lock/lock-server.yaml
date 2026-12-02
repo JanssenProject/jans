@@ -1070,6 +1070,26 @@ paths:
       summary: Request .well-known data
       tags:
       - Lock - Server Configuration
+  /api/v1/govops-trace-configuration:
+    get:
+      description: Request GovOps TRACE configuration
+      operationId: getGovOpsTraceConfigurationRest
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: string
+          description: Ok
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LockApiError"
+          description: InternalServerError
+      summary: Request .well-known data
+      tags:
+      - Lock - Server Configuration
   /api/v1/internal/stat:
     get:
       description: Request stat data
