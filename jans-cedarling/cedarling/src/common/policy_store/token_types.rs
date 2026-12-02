@@ -351,7 +351,6 @@ impl TokenType {
 /// A JWT token type of one issuer, as [`TokenTypes::jwt_tokens_of`] lists it.
 pub(crate) struct JwtTokenType<'a> {
     pub(crate) entity_type: &'a EntityTypeName,
-    pub(crate) metadata: &'a TokenEntityMetadata,
 }
 
 /// The validated token types of a policy store, keyed by entity type.
@@ -722,13 +721,11 @@ impl TokenTypes {
         self.tokens
             .values()
             .filter_map(move |token| match &token.kind {
-                TokenTypeKind::Jwt {
-                    issuer: owner,
-                    metadata,
-                } if &owner.name == issuer => Some(JwtTokenType {
-                    entity_type: &token.entity_type,
-                    metadata,
-                }),
+                TokenTypeKind::Jwt { issuer: owner, .. } if &owner.name == issuer => {
+                    Some(JwtTokenType {
+                        entity_type: &token.entity_type,
+                    })
+                },
                 _ => None,
             })
     }
