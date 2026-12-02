@@ -129,6 +129,7 @@
 //! - Provide JWKS endpoint for key validation
 
 mod access_token;
+mod audit_plan;
 #[cfg(feature = "grpc")]
 mod grpc_failure;
 pub(crate) mod health_registry;
@@ -174,6 +175,7 @@ use crate::{HttpClientConfig, LockServiceConfig, LockTransport, TraceEndpoint};
 #[cfg(all(test, not(target_arch = "wasm32")))]
 pub(crate) use access_token::InvalidAccessToken;
 use access_token::LockAccessToken;
+use audit_plan::{AuditPlan, LockAccess};
 use lock_config::{AuditEndpoints, LockConfig};
 use log_entry::LockLogEntry;
 use log_worker::AuditWorker;
@@ -357,14 +359,24 @@ impl LockService {
             access_token_scope(trace.is_some()),
         )
         .await?;
-        // Checked once: log, telemetry and health fail startup on it, TRACE warns.
-        let access_token = LockAccessToken::new(&token.access_token);
+        let access = LockAccess::new(
+            &token.access_token,
+            AuditPlan::new(bootstrap_conf, &lock_config.audit_endpoints),
+        )?;
+        if let LockAccess::Unsendable(err) = &access {
+            logger
+                .clone()
+                .log_any(LockLogEntry::warn(unsendable_token_warning(
+                    *err,
+                    trace.is_some(),
+                )));
+        }
 
         #[cfg(not(target_arch = "wasm32"))]
         let trace_sink = create_trace_sink(
             trace,
             &lock_config,
-            access_token.as_ref().map_err(|&err| err),
+            access.token(),
             token.source,
             bootstrap_conf.accept_invalid_certs,
             http_conf,
@@ -375,75 +387,39 @@ impl LockService {
         let _ = token.source;
 
         let cancel_tkn = CancellationToken::new();
-        let log_worker = match (bootstrap_conf.log_interval, lock_config.audit_endpoints.log) {
-            (Some(log_interval), Some(log_endpoint)) => Some(create_worker(
-                bootstrap_conf,
-                AuditKind::Log(log_endpoint.0),
-                access_token.as_ref().map_err(|&err| err)?,
-                log_interval,
-                logger.clone(),
-                cancel_tkn.clone(),
-                http_conf,
-            )?),
-            _ => None,
-        };
-
-        let telemetry_worker = match (
-            bootstrap_conf.telemetry_interval,
-            lock_config.audit_endpoints.telemetry,
-        ) {
-            (Some(telemetry_interval), Some(telemetry_endpoint)) => Some(create_worker(
-                bootstrap_conf,
-                AuditKind::Telemetry(telemetry_endpoint.0),
-                access_token.as_ref().map_err(|&err| err)?,
-                telemetry_interval,
-                logger.clone(),
-                cancel_tkn.clone(),
-                http_conf,
-            )?),
-            _ => None,
+        let (access_token, audit) = match access {
+            LockAccess::Sendable { token, plan } => {
+                let audit = start_audit(
+                    plan,
+                    &token,
+                    AuditContext {
+                        pdp_id,
+                        app_name,
+                        bootstrap_conf,
+                        logger: logger.clone(),
+                        cancel_tkn: cancel_tkn.clone(),
+                        http_conf,
+                    },
+                )?;
+                (Some(token), audit)
+            },
+            LockAccess::Unsendable(_) => (None, AuditTasks::default()),
         };
 
         let telemetry_ticker = bootstrap_conf.telemetry_interval.map(|telemetry_interval| {
             TelemetryTicker::spawn(metrics, logger.clone(), telemetry_interval)
         });
 
-        let (health_ticker, health_registry) = match (
-            bootstrap_conf.health_interval,
-            lock_config.audit_endpoints.health,
-        ) {
-            (Some(health_interval), Some(health_endpoint)) => {
-                let registry = HealthRegistry::new();
-
-                let ticker = create_health_ticker(
-                    HealthTickerParams {
-                        health_url: health_endpoint.0,
-                        pdp_id,
-                        app_name,
-                        health_interval,
-                        logger: logger.clone(),
-                        registry: registry.clone(),
-                    },
-                    bootstrap_conf,
-                    access_token.as_ref().map_err(|&err| err)?,
-                    http_conf,
-                )?;
-
-                (Some(ticker), Some(registry))
-            },
-            _ => (None, None),
-        };
-
         Ok(Self {
-            log_worker,
-            telemetry_worker,
+            log_worker: audit.log_worker,
+            telemetry_worker: audit.telemetry_worker,
             telemetry_ticker,
-            health_ticker,
-            health_registry,
+            health_ticker: audit.health_ticker,
+            health_registry: audit.health_registry,
             logger,
             cancel_tkn,
             lock_origin: bootstrap_conf.config_uri.origin(),
-            access_token: access_token.ok(),
+            access_token,
             #[cfg(not(target_arch = "wasm32"))]
             trace_sink,
         })
@@ -583,6 +559,92 @@ impl LockService {
     }
 }
 
+/// What the startup `WARN` says when the token cannot be sent: what still runs
+/// without it is all an admin can act on.
+fn unsendable_token_warning(err: access_token::InvalidAccessToken, trace_on: bool) -> String {
+    let trace = if trace_on {
+        "TRACE records will not be sent, and "
+    } else {
+        ""
+    };
+    format!(
+        "{err}: {trace}requests to Lock Server, such as for the policy store, go without a token"
+    )
+}
+
+/// What the audit streams share when they start.
+struct AuditContext<'a> {
+    pdp_id: PdpID,
+    app_name: Option<ApplicationName>,
+    bootstrap_conf: &'a LockServiceConfig,
+    logger: Option<LoggerWeak>,
+    cancel_tkn: CancellationToken,
+    http_conf: HttpClientConfig,
+}
+
+/// The running audit streams; each is `None` when it is not in the plan.
+#[derive(Default)]
+struct AuditTasks {
+    log_worker: Option<WorkerSenderAndHandle>,
+    telemetry_worker: Option<WorkerSenderAndHandle>,
+    health_ticker: Option<(CancellationToken, crate::rt::JoinHandle<()>)>,
+    health_registry: Option<HealthRegistry>,
+}
+
+/// Starts the planned audit streams; `token` is checked, so only building a
+/// transport can fail.
+fn start_audit(
+    plan: AuditPlan,
+    token: &LockAccessToken,
+    ctx: AuditContext<'_>,
+) -> Result<AuditTasks, InitLockServiceError> {
+    let worker = |kind: AuditKind, interval: Duration| {
+        create_worker(
+            ctx.bootstrap_conf,
+            kind,
+            token,
+            interval,
+            ctx.logger.clone(),
+            ctx.cancel_tkn.clone(),
+            ctx.http_conf,
+        )
+    };
+    let log_worker = plan
+        .log
+        .map(|stream| worker(AuditKind::Log(stream.endpoint), stream.interval))
+        .transpose()?;
+    let telemetry_worker = plan
+        .telemetry
+        .map(|stream| worker(AuditKind::Telemetry(stream.endpoint), stream.interval))
+        .transpose()?;
+    let (health_ticker, health_registry) = match plan.health {
+        Some(stream) => {
+            let registry = HealthRegistry::new();
+            let ticker = create_health_ticker(
+                HealthTickerParams {
+                    health_url: stream.endpoint,
+                    pdp_id: ctx.pdp_id,
+                    app_name: ctx.app_name,
+                    health_interval: stream.interval,
+                    logger: ctx.logger.clone(),
+                    registry: registry.clone(),
+                },
+                ctx.bootstrap_conf,
+                token,
+                ctx.http_conf,
+            )?;
+            (Some(ticker), Some(registry))
+        },
+        None => (None, None),
+    };
+    Ok(AuditTasks {
+        log_worker,
+        telemetry_worker,
+        health_ticker,
+        health_registry,
+    })
+}
+
 fn create_worker(
     bootstrap_conf: &LockServiceConfig,
     audit_kind: AuditKind,
@@ -709,7 +771,7 @@ pub enum InitLockServiceError {
 fn create_trace_sink(
     trace: Option<TraceRoute<'_>>,
     lock_config: &LockConfig,
-    access_token: Result<&LockAccessToken, access_token::InvalidAccessToken>,
+    access_token: Option<&LockAccessToken>,
     source: Option<TokenSource>,
     accept_invalid_certs: bool,
     http_conf: HttpClientConfig,
@@ -722,14 +784,9 @@ fn create_trace_sink(
     else {
         return Ok(None);
     };
-    let token = match access_token {
-        Ok(token) => token.clone(),
-        Err(err) => {
-            logger.cloned().log_any(LockLogEntry::warn(format!(
-                "{err}: TRACE records will not be sent"
-            )));
-            return Ok(None);
-        },
+    // `LockService::new` already warned that the token cannot be sent.
+    let Some(token) = access_token.cloned() else {
+        return Ok(None);
     };
     let discovered = lock_config
         .audit_endpoints
@@ -1665,6 +1722,8 @@ mod test {
     #[cfg(not(target_arch = "wasm32"))]
     #[tokio::test]
     async fn unsendable_token_fails_startup_when_audit_is_on() {
+        use crate::LogStorage;
+
         for &transport in TRANSPORTS {
             for stream in [
                 AuditStream::Log,
@@ -1683,15 +1742,19 @@ mod test {
                     ..direct_token_config(config_uri)
                 };
                 stream.enable(&mut config);
+                let log = memory_log();
 
                 let err = LockService::new(
                     PdpID::new(),
                     &config,
-                    None,
+                    Some(Arc::downgrade(&log)),
                     Arc::new(MetricsCollector::new(MetricsMode::Local)),
                     None,
                     HttpClientConfig::default(),
-                    None,
+                    Some(TraceRoute {
+                        endpoint: &TraceEndpoint::Discovered,
+                        transport,
+                    }),
                 )
                 .await
                 .expect_err("audit cannot send a token that is not a valid header value");
@@ -1701,6 +1764,10 @@ mod test {
                         InitLockServiceError::InvalidAccessToken(InvalidAccessToken::Header)
                     ),
                     "{stream:?} over {transport:?}: expected InvalidAccessToken(Header), got {err:?}"
+                );
+                assert!(
+                    !log.pop_logs().iter().any(|entry| entry["level"] == "WARN"),
+                    "{stream:?} over {transport:?}: startup fails, so it should not warn first"
                 );
             }
         }
@@ -1755,7 +1822,8 @@ mod test {
                     && entry["message"].as_str()
                         == Some(
                             "the Lock access token cannot be sent as an HTTP Bearer header: \
-                             TRACE records will not be sent",
+                             TRACE records will not be sent, and requests to Lock Server, \
+                             such as for the policy store, go without a token",
                         )
             });
             assert!(
