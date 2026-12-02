@@ -240,22 +240,11 @@ impl ServiceFactory<'_> {
     /// Loads the TRACE signing key; `None` when TRACE is disabled. Runs at
     /// startup so a bad key stops `Cedarling::new` instead of failing every
     /// record later, and logs the `kid` and thumbprint the admin registers in Lock.
-    #[cfg_attr(
-        target_arch = "wasm32",
-        expect(
-            clippy::unused_async,
-            reason = "only reading a key file awaits, and WASM has none"
-        )
-    )]
     async fn trace_key(&self) -> Result<Option<Arc<ProducerKey>>, LoadProducerKeyError> {
         let Some(trace) = &self.bootstrap_config.trace_config else {
             return Ok(None);
         };
-        let (pem, path): (String, Option<&PathBuf>) = match &trace.signing_key {
-            #[cfg(not(target_arch = "wasm32"))]
-            TraceSigningKey::File(path) => (read_key_file(path.clone()).await?, Some(path)),
-            TraceSigningKey::Pem(pem) => (pem.clone(), None),
-        };
+        let KeyPem { pem, path } = key_pem(&trace.signing_key).await?;
         let key = ProducerKey::from_pem(&pem, trace.signing_kid.as_ref()).map_err(|source| {
             LoadProducerKeyError::InvalidKey {
                 property: trace.signing_key.property(),
@@ -287,6 +276,35 @@ pub(crate) enum StartTraceError {
     Key(#[from] LoadProducerKeyError),
     #[error(transparent)]
     Emitter(#[from] EmitterInitError),
+}
+
+/// PEM text of the TRACE signing key, with the file it was read from.
+struct KeyPem<'a> {
+    pem: String,
+    /// `None` when the PEM was set inline.
+    path: Option<&'a PathBuf>,
+}
+
+/// Gets the PEM text of the TRACE signing key, reading the key file if one is set.
+#[cfg_attr(
+    target_arch = "wasm32",
+    expect(
+        clippy::unused_async,
+        reason = "only reading a key file awaits, and WASM has none"
+    )
+)]
+async fn key_pem(key: &TraceSigningKey) -> Result<KeyPem<'_>, LoadProducerKeyError> {
+    match key {
+        #[cfg(not(target_arch = "wasm32"))]
+        TraceSigningKey::File(path) => Ok(KeyPem {
+            pem: read_key_file(path.clone()).await?,
+            path: Some(path),
+        }),
+        TraceSigningKey::Pem(pem) => Ok(KeyPem {
+            pem: pem.clone(),
+            path: None,
+        }),
+    }
 }
 
 /// Reads the key file on the blocking pool, so startup never blocks a runtime
