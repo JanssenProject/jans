@@ -115,13 +115,13 @@ public class UserResourceFilter extends BaseFilter {
 
         // Find scopes as defined in resourceInfo
         Map<ProtectionScopeType, List<String>> resourceScopesByType = authUtil.getResourceScopesByType(resourceInfo);
-        log.debug("UserResourceFilter - resourceScopesByType:{}", resourceScopesByType);
+        log.error("UserResourceFilter - resourceScopesByType:{}", resourceScopesByType);
         if (resourceScopesByType == null || resourceScopesByType.isEmpty()) {
             return;
         }
 
         List<String> resourceScopes = authUtil.getAllScopeList(resourceScopesByType);
-        log.debug("Get resourceScopesByType: {}, resourceScopes: {}", resourceScopesByType, resourceScopes);
+        log.error("Get resourceScopesByType: {}, resourceScopes: {}", resourceScopesByType, resourceScopes);
         log.error(" UserResourceFilter - resourceScopes:{}", resourceScopes);
         
         // Fetch current UserRolePermission of user
@@ -170,6 +170,7 @@ public class UserResourceFilter extends BaseFilter {
         IntrospectionResponse introspectionResponse = null;
         try {
             introspectionResponse = authUtil.getIntrospectionResponse(authorizationHeader);
+            log.error("introspectionResponse:{}", introspectionResponse);
         } catch (Exception ex) {
             log.error("Error while token Introspection", ex);
             throw new WebApplicationException("Error while token Introspection.",

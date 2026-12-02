@@ -2,6 +2,7 @@ package io.jans.configapi.plugin.mgt.rest;
 
 import com.github.fge.jsonpatch.JsonPatchException;
 import io.jans.as.common.model.common.User;
+import io.jans.as.model.common.IntrospectionResponse;
 import io.jans.configapi.core.model.ApiError;
 import io.jans.configapi.core.model.exception.ApiApplicationException;
 import io.jans.configapi.core.util.ApiErrorResponse;
@@ -29,7 +30,7 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import jakarta.ws.rs.*;
 import jakarta.ws.rs.core.Context;
-import jakarta.ws.rs.core.HttpHeaders;
+
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
 import org.slf4j.Logger;
@@ -77,7 +78,6 @@ public class UserResource extends BaseResource {
     private static final String LOGGED_IN_USER = "Logged-in user{";
     private static final StringBuilder USER_PERMISSION_ERROR_MSG = new StringBuilder("%s User")
             .append(" does not have super admin permission to fetch/modify user{%s}");
-
 
     private class UserPagedResult extends PagedResult<CustomUser> {
     };
@@ -127,7 +127,7 @@ public class UserResource extends BaseResource {
     @ProtectedApi(scopes = { ApiAccessConstants.USER_READ_ACCESS }, groupScopes = {
             ApiAccessConstants.USER_WRITE_ACCESS }, superScopes = { ApiAccessConstants.USER_ADMIN_ACCESS,
                     ApiAccessConstants.SUPER_ADMIN_READ_ACCESS })
-    public Response getUsers(
+    public Response getUsers(@Context HttpServletRequest servletRequest,
             @Parameter(description = "Search size - max size of the results to return") @DefaultValue(ApiConstants.DEFAULT_LIST_SIZE) @QueryParam(value = ApiConstants.LIMIT) int limit,
             @Parameter(description = "Search pattern") @DefaultValue("") @QueryParam(value = ApiConstants.PATTERN) String pattern,
             @Parameter(description = "The 1-based index of the first query result") @DefaultValue(ApiConstants.DEFAULT_LIST_START_INDEX) @QueryParam(value = ApiConstants.START_INDEX) int startIndex,
@@ -149,7 +149,7 @@ public class UserResource extends BaseResource {
 
         UserPagedResult result = null;
         try {
-            result = this.doSearch(searchReq, true, getSelfOnlyInum());
+            result = this.doSearch(searchReq, true, getSelfOnlyInum(ApiConstants.READ_REQUEST, servletRequest));
         } catch (IllegalAccessException | InvocationTargetException ex) {
             throw ex;
         } catch (Exception ex) {
@@ -196,7 +196,7 @@ public class UserResource extends BaseResource {
 
             User user = userMgmtSrv.getUserBasedOnInum(inum);
             checkResourceNotNull(user, USER);
-            logger.debug(USER_PLACEHOLDER, user);            
+            logger.debug(USER_PLACEHOLDER, user);
 
             // validate user role-permission
             validateUserPermission(inum, ApiConstants.READ_REQUEST, servletRequest);
@@ -208,7 +208,6 @@ public class UserResource extends BaseResource {
             // get custom user
             customUser = getCustomUser(user, true);
             logger.info("customUser:{}", customUser);
-            
         } catch (Exception ex) {
             handleException(ex, "FETCH_DATA_ERROR");
         }
@@ -245,7 +244,7 @@ public class UserResource extends BaseResource {
     @POST
     @ProtectedApi(scopes = { ApiAccessConstants.USER_WRITE_ACCESS }, groupScopes = {}, superScopes = {
             ApiAccessConstants.USER_ADMIN_ACCESS, ApiAccessConstants.SUPER_ADMIN_WRITE_ACCESS })
-    public Response createUser(@Context HttpServletRequest servletRequest,@Valid CustomUser customUser,
+    public Response createUser(@Context HttpServletRequest servletRequest, @Valid CustomUser customUser,
             @Parameter(description = "Boolean flag to indicate if attributes to be removed for non-LDAP DB. Default value is true, indicating non-LDAP attributes will be removed from request.") @DefaultValue("true") @QueryParam(value = ApiConstants.REMOVE_NON_LDAP_ATTRIBUTES) boolean removeNonLDAPAttributes)
             throws NoSuchMethodException, IllegalAccessException, InvocationTargetException {
         if (logger.isInfoEnabled()) {
@@ -257,10 +256,17 @@ public class UserResource extends BaseResource {
             // get User object
             User user = setUserAttributes(customUser);
 
-            //validate data
-            validateUserData(user, false, removeNonLDAPAttributes, null);
-            logger.info("Service call to create user:{}", user);
-            validateRoleChange(Collections.emptySet(), userMgmtSrv.getAdminUIRoles(user));
+            // parse birthdate if present
+            userMgmtSrv.parseBirthDateAttribute(user);
+            logger.debug("Create  user:{}", user);
+
+            // checking mandatory attributes
+            checkMissingAttributes(user, null);
+            ignoreCustomAttributes(user, removeNonLDAPAttributes);
+            validateUser(user, false);
+            validateAttributes(user);
+            validateRoleChange(Collections.emptySet(), userMgmtSrv.getAdminUIRoles(user), ApiConstants.WRITE_REQUEST,
+                    servletRequest);
 
             logger.info("Service call to create user:{}", user);
 
@@ -273,7 +279,6 @@ public class UserResource extends BaseResource {
             // get custom user
             customUser = getCustomUser(user, removeNonLDAPAttributes);
             logger.info("newly created customUser:{}", customUser);
-            
         } catch (Exception ex) {
             handleException(ex, "CREATE_USER_ERROR");
         }
@@ -329,20 +334,29 @@ public class UserResource extends BaseResource {
             checkResourceNotNull(user, USER);
             logger.debug(USER_PLACEHOLDER, user);
 
-            // persistence target is the stored record of the submitted inum, never a caller-supplied DN
+            // validate user role-permission
+            String candidateUserInum = user.getAttribute("inum");
+            validateUserPermission(candidateUserInum, ApiConstants.WRITE_REQUEST, servletRequest);
+
+            // persistence target is the stored record of the submitted inum, never a
+            // caller-supplied DN
             String userInum = user.getAttribute(INUM);
             User existingUser = StringUtils.isBlank(userInum) ? null : userMgmtSrv.getUserBasedOnInum(userInum);
             checkResourceNotNull(existingUser, USER);
-            user.setDn(existingUser.getDn());
-            // no status in the request keeps the stored one, so a PUT cannot lift a lock by omission
+            if (existingUser != null) {
+                user.setDn(existingUser.getDn());
+            }
+
+            // no status in the request keeps the stored one, so a PUT cannot lift a lock by
+            // omission
             boolean keepStoredStatus = customUser.getStatus() == null;
             if (keepStoredStatus) {
                 user.setStatus(existingUser.getStatus());
             }
 
-            // validate user role-permission
-            validateUserPermission(userInum, ApiConstants.WRITE_REQUEST, servletRequest);
-            validateRoleChange(userMgmtSrv.getAdminUIRoles(existingUser), userMgmtSrv.getAdminUIRoles(user));
+            // validate user role-change
+            validateRoleChange(userMgmtSrv.getAdminUIRoles(existingUser), userMgmtSrv.getAdminUIRoles(user),
+                    ApiConstants.WRITE_REQUEST, servletRequest);
 
             // parse birthdate if present
             userMgmtSrv.parseBirthDateAttribute(user);
@@ -350,11 +364,16 @@ public class UserResource extends BaseResource {
 
             // checking mandatory attributes
             List<String> excludeAttributes = List.of(USER_PWD);
-            validateUserData(user, true, removeNonLDAPAttributes, excludeAttributes);
+            checkMissingAttributes(user, excludeAttributes);
+            ignoreCustomAttributes(user, removeNonLDAPAttributes);
+            validateUser(user, true);
+            validateAttributes(user);
 
             logger.info("Call update user:{}", user);
 
-            user = userMgmtSrv.updateUser(user);
+            user = userMgmtSrv.updateUser(user, existingUser,
+                    canChangeAdminUIRole(ApiConstants.WRITE_REQUEST, servletRequest), keepStoredStatus);
+            checkResourceNotNull(user, USER);
             logger.info("Updated user:{}", user);
 
             // excludedAttributes
@@ -424,20 +443,19 @@ public class UserResource extends BaseResource {
         try {
             // check if user exists
             User existingUser = userMgmtSrv.getUserBasedOnInum(inum);
-            checkResourceNotNull(existingUser, USER);
-            logger.debug(USER_PLACEHOLDER, existingUser);           
 
             // validate user role-permission
             String candidateUserInum = existingUser.getAttribute("inum");
             validateUserPermission(candidateUserInum, ApiConstants.WRITE_REQUEST, servletRequest);
-            
+
             // parse birthdate if present
             userMgmtSrv.parseBirthDateAttribute(existingUser);
             checkResourceNotNull(existingUser, USER);
             ignoreCustomAttributes(existingUser, removeNonLDAPAttributes);
 
             // patch user
-            existingUser = userMgmtSrv.patchUser(inum, userPatchRequest, canChangeAdminUIRole());
+            existingUser = userMgmtSrv.patchUser(inum, userPatchRequest,
+                    canChangeAdminUIRole(ApiConstants.WRITE_REQUEST, servletRequest));
             checkResourceNotNull(existingUser, USER);
             logger.debug("Patched user:{}", existingUser);
 
@@ -472,19 +490,18 @@ public class UserResource extends BaseResource {
     @Path(ApiConstants.INUM_PATH)
     @ProtectedApi(scopes = { ApiAccessConstants.USER_DELETE_ACCESS }, groupScopes = {}, superScopes = {
             ApiAccessConstants.USER_ADMIN_ACCESS, ApiAccessConstants.SUPER_ADMIN_DELETE_ACCESS })
-    public Response deleteUser(
+    public Response deleteUser(@Context HttpServletRequest servletRequest,
             @Parameter(description = "User identifier") @PathParam(ApiConstants.INUM) @NotNull String inum) {
         if (logger.isInfoEnabled()) {
             logger.info("User to be deleted - inum:{} ", escapeLog(inum));
         }
         try {
+            // validate user role-permission
+            validateUserPermission(inum, ApiConstants.DELETE_REQUEST, servletRequest);
 
             User user = userMgmtSrv.getUserBasedOnInum(inum);
-            checkResourceNotNull(user, USER);
 
-            // validate user role-permission
-            validateUserPermission(inum, ApiConstants.WRITE_REQUEST, servletRequest);
-            
+            checkResourceNotNull(user, USER);
             userMgmtSrv.removeUser(user);
         } catch (Exception ex) {
             handleException(ex, "UPDATE_USER_DELETE_ERROR");
@@ -541,23 +558,6 @@ public class UserResource extends BaseResource {
 
         throw new ApiApplicationException(Response.Status.BAD_REQUEST.getStatusCode(),
                 String.format(ApiErrorResponse.MISSING_ATTRIBUTES.getDescription(), missingAttributes));
-    }
-    
-    private User validateUserData(User user, boolean isUpdate, boolean removeNonLDAPAttributes,
-            List<String> excludeAttributes)
-            throws NoSuchMethodException, IllegalAccessException, InvocationTargetException, ApiApplicationException {
-
-        // parse birthdate if present
-        userMgmtSrv.parseBirthDateAttribute(user);
-        logger.debug("Post parseBirthDateAttribute  user:{}", user);
-
-        // checking mandatory attributes
-        checkMissingAttributes(user, excludeAttributes);
-        ignoreCustomAttributes(user, removeNonLDAPAttributes);
-        validateUser(user, isUpdate);
-        validateAttributes(user);
-        logger.debug("Post validateUser  user:{}", user);
-        return user;
     }
 
     private void validateUser(User user, boolean isUpdate) throws ApiApplicationException {
@@ -756,6 +756,78 @@ public class UserResource extends BaseResource {
         return user;
     }
 
+    /**
+     * Applies the direct-read policy to listing: a non-admin logged-in user may
+     * only list their own entry.
+     *
+     * @return the logged-in user's inum when the listing must be limited to it,
+     *         otherwise {@code null}
+     */
+    private String getSelfOnlyInum(String httpRequestMethod, HttpServletRequest servletRequest)
+            throws ApiApplicationException {
+        if (!authUtil.isUserRolePermissionValidationEnabled()) {
+            return null;
+        }
+        String loggedInUserInum = this.getContextUserInum(servletRequest);
+        if (StringUtils.isBlank(loggedInUserInum)) {
+            return null;
+        }
+
+        return isAdminUser(loggedInUserInum, httpRequestMethod, servletRequest) ? null : loggedInUserInum;
+    }
+
+    private void validateSearchAttributes(SearchRequest searchReq) {
+        Set<String> restricted = new HashSet<>();
+        restricted.add(USER_PWD.toLowerCase());
+        List<String> exclusionAttributes = authUtil.getUserExclusionAttributes();
+        if (exclusionAttributes != null) {
+            exclusionAttributes.stream().filter(Objects::nonNull).map(String::toLowerCase).forEach(restricted::add);
+        }
+
+        String sortBy = searchReq.getSortBy();
+        if (StringUtils.isNotBlank(sortBy)
+                && (!SEARCH_ATTRIBUTE_PATTERN.matcher(sortBy).matches() || restricted.contains(sortBy.toLowerCase()))) {
+            throwBadRequestException("Invalid sortBy attribute.");
+        }
+
+        if (searchReq.getFieldValueMap() != null) {
+            for (String field : searchReq.getFieldValueMap().keySet()) {
+                if (field == null || !SEARCH_ATTRIBUTE_PATTERN.matcher(field).matches()
+                        || restricted.contains(field.toLowerCase())) {
+                    throwBadRequestException("Search on attribute '" + escapeLog(field) + "' is not allowed.");
+                }
+            }
+        }
+    }
+
+    private void validateRoleChange(Set<String> currentRoles, Set<String> requestedRoles, String httpRequestMethod,
+            HttpServletRequest servletRequest) throws ApiApplicationException {
+        if (currentRoles.equals(requestedRoles) || canChangeAdminUIRole(httpRequestMethod, servletRequest)) {
+            return;
+        }
+        throw new ApiApplicationException(Response.Status.BAD_REQUEST.getStatusCode(),
+                String.format(ApiErrorResponse.GENERAL_ERROR.getDescription(),
+                        "Not authorized to change '" + UserMgmtService.ADMIN_UI_ROLE + "'"));
+    }
+
+    private boolean canChangeAdminUIRole(String httpRequestMethod, HttpServletRequest servletRequest) {
+
+        if (!authUtil.isUserRolePermissionValidationEnabled()) {
+            return true;
+        }
+
+        String loggedInUserInum = this.getContextUserInum(servletRequest);
+        if (StringUtils.isBlank(loggedInUserInum)) {
+            return true;
+        }
+
+        try {
+            return isAdminUser(loggedInUserInum, httpRequestMethod, servletRequest);
+        } catch (ApiApplicationException e) {
+            return false;
+        }
+    }
+
     private void validateUserPermission(String userInum, String httpRequestMethod, HttpServletRequest servletRequest)
             throws ApiApplicationException {
         if (logger.isInfoEnabled()) {
@@ -800,27 +872,8 @@ public class UserResource extends BaseResource {
                     loggedInUserInum, escapeLog(userInum), httpRequestMethod);
         }
 
-        if (!authUtil.isUserRolePermissionValidationEnabled()) {
-            return;
-        }
-
-        if (StringUtils.isBlank(loggedInUserInum) && candidateUser == null) {
-            return;
-        }
-        // validation based on user inum
-        User loggedInUser = null;
-        if (StringUtils.isNotBlank(loggedInUserInum)) {
-            // Get User details
-            loggedInUser = authUtil.getUserByInum(loggedInUserInum);
-            if (loggedInUser == null) {
-                throw new ApiApplicationException(Response.Status.BAD_REQUEST.getStatusCode(), String.format(
-                        ApiErrorResponse.GENERAL_ERROR.getDescription(),
-                        new StringBuilder("Logged-in user{").append(loggedInUserInum).append("} details not found")));
-            }
-        }
-
         // check if user has `admin` role or permission
-        boolean isAdmin = isAdminUser(loggedInUser, httpRequestMethod, servletRequest);
+        boolean isAdmin = isAdminUser(loggedInUserInum, httpRequestMethod, servletRequest);
         logger.info("validateUserPermission - User isAdmin:{}", isAdmin);
 
         // if updating others profile and does not have role/permission
@@ -832,52 +885,23 @@ public class UserResource extends BaseResource {
             throw new ApiApplicationException(Response.Status.BAD_REQUEST.getStatusCode(),
                     String.format(ApiErrorResponse.GENERAL_ERROR.getDescription(), errMsg));
         }
-        }
-
-        boolean isAdmin = isAdminUser(loggedInUserInum, loggedInUser);
-        if (logger.isInfoEnabled()) {
-            logger.info("validateUserPermission - loggedInUserInum:{}, isAdmin:{}", escapeLog(loggedInUserInum),
-                    isAdmin);
-        }
-
-        if (StringUtils.isNotBlank(inumPathVariable) && !isAdmin) {
-            throw new ApiApplicationException(Response.Status.BAD_REQUEST.getStatusCode(),
-                    String.format(ApiErrorResponse.GENERAL_ERROR.getDescription(),
-                            new StringBuilder("User{").append(loggedInUserInum)
-                                    .append("} does not have 'admin' role to fetch/modify user{")
-                                    .append(inumPathVariable).append("}")));
-        }
-
-        if (candidateUser == null) {
-            return;
-        }
-
-        String candidateUserInum = candidateUser.getAttribute("inum");
-        if (logger.isInfoEnabled()) {
-            logger.info("validateUserPermission - loggedInUserInum:{}, isAdmin:{}, candidateUserInum:{}",
-                    escapeLog(loggedInUserInum), isAdmin, escapeLog(candidateUserInum));
-        }
-
-        // Return if logged-in user is updating own profile
-        if (StringUtils.isNotBlank(candidateUserInum) && !loggedInUserInum.equals(candidateUserInum) && !isAdmin) {
-            StringBuilder errMsg = new StringBuilder(LOGGED_IN_USER).append(loggedInUserInum)
-                    .append("} has insufficient User role-permission, to view/update details of {")
-                    .append(inumPathVariable).append("}");
-            if (logger.isInfoEnabled()) {
-                logger.error("validateUserPermission - UNAUTHORIZED-insufficient-permission - errMsg:{}",
-                        escapeLog(errMsg));
-            }
-            throw new ApiApplicationException(Response.Status.BAD_REQUEST.getStatusCode(),
-                    String.format(ApiErrorResponse.GENERAL_ERROR.getDescription(), errMsg));
-        }
     }
 
-    private boolean isAdminUser(User loggedInUser, String httpRequestMethod, HttpServletRequest servletRequest) {
-        logger.info("loggedInUser:{}, httpRequestMethod:{}", loggedInUser, httpRequestMethod);
+    private boolean isAdminUser(String loggedInUserInum, String httpRequestMethod, HttpServletRequest servletRequest)
+            throws ApiApplicationException {
+        logger.info("loggedInUserInum:{}, httpRequestMethod:{}", loggedInUserInum, httpRequestMethod);
         boolean isAdmin = false;
 
+        if (StringUtils.isNotBlank(loggedInUserInum)) {
+            return isAdmin;
+        }
+
+        // Get User details based on user inum
+        User loggedInUser = authUtil.getUserByInum(loggedInUserInum);
         if (loggedInUser == null) {
-            return false;
+            throw new ApiApplicationException(Response.Status.BAD_REQUEST.getStatusCode(), String.format(
+                    ApiErrorResponse.GENERAL_ERROR.getDescription(),
+                    new StringBuilder("Logged-in user{").append(loggedInUserInum).append("} details not found")));
         }
 
         // validation based role of user-inum header attribute
@@ -975,81 +999,6 @@ public class UserResource extends BaseResource {
         logger.debug("clientId:{}, excludedClients:{}", clientId, excludedClients);
 
         return excludedClients != null && excludedClients.contains(clientId);
-    }
-
-
-    /**
-     * Applies the direct-read policy to listing: a non-admin logged-in user may only list their own entry.
-     *
-     * @return the logged-in user's inum when the listing must be limited to it, otherwise {@code null}
-     */
-    private String getSelfOnlyInum() throws ApiApplicationException {
-        if (!authUtil.isUserRolePermissionValidationEnabled()) {
-            return null;
-        }
-        HttpHeaders httpHeaders = getHttpHeaders();
-        String loggedInUserInum = httpHeaders == null ? null : authUtil.getUserInum(httpHeaders);
-        if (StringUtils.isBlank(loggedInUserInum)) {
-            return null;
-        }
-        User loggedInUser = authUtil.getUserByInum(loggedInUserInum);
-        if (loggedInUser == null) {
-            throw new ApiApplicationException(Response.Status.BAD_REQUEST.getStatusCode(),
-                    String.format(ApiErrorResponse.GENERAL_ERROR.getDescription(),
-                            new StringBuilder(LOGGED_IN_USER).append(loggedInUserInum).append("} details missing")));
-        }
-        return isAdminUser(loggedInUserInum, loggedInUser) ? null : loggedInUserInum;
-    }
-
-    
-    private void validateSearchAttributes(SearchRequest searchReq) {
-        Set<String> restricted = new HashSet<>();
-        restricted.add(USER_PWD.toLowerCase());
-        List<String> exclusionAttributes = authUtil.getUserExclusionAttributes();
-        if (exclusionAttributes != null) {
-            exclusionAttributes.stream().filter(Objects::nonNull).map(String::toLowerCase).forEach(restricted::add);
-        }
-
-        String sortBy = searchReq.getSortBy();
-        if (StringUtils.isNotBlank(sortBy)
-                && (!SEARCH_ATTRIBUTE_PATTERN.matcher(sortBy).matches() || restricted.contains(sortBy.toLowerCase()))) {
-            throwBadRequestException("Invalid sortBy attribute.");
-        }
-
-        if (searchReq.getFieldValueMap() != null) {
-            for (String field : searchReq.getFieldValueMap().keySet()) {
-                if (field == null || !SEARCH_ATTRIBUTE_PATTERN.matcher(field).matches()
-                        || restricted.contains(field.toLowerCase())) {
-                    throwBadRequestException("Search on attribute '" + escapeLog(field) + "' is not allowed.");
-                }
-            }
-        }
-    }
-
-    private void validateRoleChange(Set<String> currentRoles, Set<String> requestedRoles)
-            throws ApiApplicationException {
-        if (currentRoles.equals(requestedRoles) || canChangeAdminUIRole()) {
-            return;
-        }
-        throw new ApiApplicationException(Response.Status.BAD_REQUEST.getStatusCode(),
-                String.format(ApiErrorResponse.GENERAL_ERROR.getDescription(),
-                        "Not authorized to change '" + UserMgmtService.ADMIN_UI_ROLE + "'"));
-    }
-
-    private boolean canChangeAdminUIRole() {
-        if (!authUtil.isUserRolePermissionValidationEnabled()) {
-            return true;
-        }
-        HttpHeaders httpHeaders = getHttpHeaders();
-        String loggedInUserInum = httpHeaders == null ? null : authUtil.getUserInum(httpHeaders);
-        if (StringUtils.isBlank(loggedInUserInum)) {
-            return true;
-        }
-        try {
-            return isAdminUser(loggedInUserInum, authUtil.getUserByInum(loggedInUserInum));
-        } catch (ApiApplicationException e) {
-            return false;
-        }
     }
 
     private void handleException(Exception ex, String errorCode) {
