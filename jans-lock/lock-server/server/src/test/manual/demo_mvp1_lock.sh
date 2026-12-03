@@ -30,16 +30,15 @@
 #   * CLIENT_ID holds the scopes https://jans.io/oauth/lock/ trace.write,
 #     trace.readonly, trace.admin and trace.investigate
 #
-# Configuration (environment variables; placeholders are NOT real values)
-#   HOST            https://server.example.org (default: https://<test.server.name>
-#                   from PROFILE_FILE when that file exists)
-#   CLIENT_ID       client id
-#   CLIENT_SECRET   client secret
-#   PROFILE_FILE    properties file read for trace.client.id / trace.client.secret
-#                   (and test.server.name) when CLIENT_ID / CLIENT_SECRET / HOST
-#                   are not set. Default:
-#                   <lock-server>/client/profiles/jans-dev.jans.info/config-jans-lock-test-data.properties
-#   INSECURE        set to 1 to add curl -k (self-signed test hosts only)
+# Configuration
+#   --properties FILE (or -p FILE) loads an external key=value file using the
+#   same Lock settings as automatic_enpoints_tests.sh: test.server.name,
+#   trace.client.id, trace.client.secret, lock.context.path and tls.insecure.
+#   Environment values override the external file, which overrides the profile.
+#   HOST, CLIENT_ID, CLIENT_SECRET and INSECURE take precedence over their
+#   LOCK_* equivalents. Set INSECURE=1 for self-signed test hosts only.
+#   PROFILE_FILE selects the fallback profile. By default, the profile comes from
+#   test.profile in the external file or from the jans-dev.jans.info profile.
 #
 # What the script writes to the server (test data, cannot be deleted from Lock)
 #   * 3 new producer keys (kid carries the run id) and 3 new producer chains
@@ -55,28 +54,80 @@
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-PROFILE_FILE="${PROFILE_FILE:-$SCRIPT_DIR/../../../../client/profiles/jans-dev.jans.info/config-jans-lock-test-data.properties}"
-INSECURE="${INSECURE:-0}"
+PROPERTIES_FILE=""
 
-prop() { grep -m1 "^$1=" "$PROFILE_FILE" 2>/dev/null | cut -d= -f2-; }
+usage() {
+  echo "Usage: ${0##*/} [-p FILE | --properties FILE]"
+}
 
-if [[ -f "$PROFILE_FILE" ]]; then
-  CLIENT_ID="${CLIENT_ID:-$(prop trace.client.id)}"
-  CLIENT_SECRET="${CLIENT_SECRET:-$(prop trace.client.secret)}"
-  [[ -z "${HOST:-}" && -n "$(prop test.server.name)" ]] && HOST="https://$(prop test.server.name)"
+while (( $# )); do
+  case "$1" in
+    -p|--properties)
+      PROPERTIES_FILE="${2:-}"
+      if [[ -z "$PROPERTIES_FILE" || "$PROPERTIES_FILE" == -* ]]; then
+        echo "$1 requires a properties file path" >&2
+        exit 2
+      fi
+      shift 2
+      ;;
+    -h|--help) usage; exit 0 ;;
+    *) echo "Unknown option: $1" >&2; usage >&2; exit 2 ;;
+  esac
+done
+
+if [[ -n "$PROPERTIES_FILE" && ( ! -f "$PROPERTIES_FILE" || ! -r "$PROPERTIES_FILE" ) ]]; then
+  echo "Cannot read properties file: $PROPERTIES_FILE" >&2
+  exit 2
 fi
-HOST="${HOST:-https://server.example.org}"
+
+trim() {
+  local value="$1"
+  value="${value#"${value%%[![:space:]]*}"}"
+  printf '%s' "${value%"${value##*[![:space:]]}"}"
+}
+
+# Read key=value settings as data, preserving any additional '=' in the value.
+file_prop() {
+  local file="$1" key="$2" line value=""
+  [[ -f "$file" ]] || return 0
+  while IFS= read -r line || [[ -n "$line" ]]; do
+    [[ "$line" == *=* && "$(trim "${line%%=*}")" == "$key" ]] || continue
+    value="$(trim "${line#*=}")"
+  done <"$file"
+  printf '%s' "$value"
+}
+
+TEST_PROFILE="${LOCK_TEST_PROFILE:-$(file_prop "$PROPERTIES_FILE" test.profile)}"
+PROFILE_FILE="${PROFILE_FILE:-$SCRIPT_DIR/../../../../client/profiles/${TEST_PROFILE:-jans-dev.jans.info}/config-jans-lock-test-data.properties}"
+
+prop() {
+  local key="$1" env_name value
+  env_name="LOCK_${key^^}"
+  env_name="${env_name//[.-]/_}"
+  value="${!env_name:-$(file_prop "$PROPERTIES_FILE" "$key")}"
+  printf '%s' "${value:-$(file_prop "$PROFILE_FILE" "$key")}"
+}
+
+CLIENT_ID="${CLIENT_ID:-$(prop trace.client.id)}"
+CLIENT_SECRET="${CLIENT_SECRET:-$(prop trace.client.secret)}"
+SERVER_NAME="$(prop test.server.name)"
+HOST="${HOST:-https://${SERVER_NAME:-server.example.org}}"
+INSECURE="${INSECURE:-$(prop tls.insecure)}"
 if [[ -z "${CLIENT_ID:-}" || -z "${CLIENT_SECRET:-}" ]]; then
-  echo "CLIENT_ID / CLIENT_SECRET not set and not found in $PROFILE_FILE"; exit 1
+  echo "Configure trace.client.id and trace.client.secret in the properties file or set CLIENT_ID and CLIENT_SECRET" >&2
+  exit 1
 fi
 
-API="${HOST}/jans-lock/api/v1/audit/trace"
+LOCK_CONTEXT="$(prop lock.context.path)"
+LOCK_CONTEXT="/$(printf '%s' "${LOCK_CONTEXT:-/jans-lock}" | sed 's#^/*##; s#/*$##')"
+API="${HOST%/}${LOCK_CONTEXT%/}/api/v1/audit/trace"
+HOST="${HOST%/}"
 
 SCOPE_PREFIX="https://jans.io/oauth/lock"
 ZERO_HASH="sha256:0000000000000000000000000000000000000000000000000000000000000000"
 
 CURL_BASE=(-sS)
-[[ "$INSECURE" == "1" ]] && CURL_BASE+=(-k)
+[[ "$INSECURE" == "1" || "${INSECURE,,}" == "true" ]] && CURL_BASE+=(-k)
 
 PASS=0
 FAIL=0
