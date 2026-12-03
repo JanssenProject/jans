@@ -31,7 +31,7 @@ final class Builders {
 
     static final class Failure extends RuntimeException {
 
-        final DomainError error;
+        final transient DomainError error;
 
         Failure(DomainError error) {
 
