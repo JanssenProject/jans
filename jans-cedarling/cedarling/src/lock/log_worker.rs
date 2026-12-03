@@ -200,13 +200,13 @@ mod tests {
     use crate::lock::transport::rest::RestTransport;
     use crate::lock::transport::test_utils::{malformed_log_item, sample_log_item};
     use crate::log::{LogLevel, LogStrategy, Logger};
-    use crate::{LogConfig, LogStorage, LogTypeConfig, MemoryLogConfig};
+    use crate::{LogConfig, LogStorage, LogTtl, LogTypeConfig, MemoryLogConfig};
 
     fn memory_log() -> Logger {
         Arc::new(LogStrategy::new(
             &LogConfig {
                 log_type: LogTypeConfig::Memory(MemoryLogConfig {
-                    log_ttl: 60,
+                    log_ttl: LogTtl::from_secs(60),
                     max_item_size: None,
                     max_items: None,
                 }),

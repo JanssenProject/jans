@@ -19,7 +19,7 @@ use super::authorization_config::AuthorizationConfig;
 use super::raw_config::LoggerType;
 use super::trace_config::build_trace_config;
 use super::{
-    BootstrapConfig, BootstrapConfigLoadingError, JwtConfig, LogConfig, LogTypeConfig,
+    BootstrapConfig, BootstrapConfigLoadingError, JwtConfig, LogConfig, LogTtl, LogTypeConfig,
     MemoryLogConfig, PolicyStoreConfig, PolicyStoreSignature, PolicyStoreSource, SigstoreMode,
     SigstoreSigner,
 };
@@ -255,6 +255,7 @@ fn resolve_log_type(
         LoggerType::Memory => LogTypeConfig::Memory(MemoryLogConfig {
             log_ttl: raw_config
                 .log_ttl
+                .map(LogTtl::from_secs)
                 .ok_or(BootstrapConfigLoadingError::MissingLogTTL)?,
             max_item_size: raw_config.log_max_item_size,
             max_items: raw_config.log_max_items,
@@ -400,6 +401,45 @@ mod tests {
         assert_eq!(
             config.policy_store_config.max_file_size, 4096,
             "A string-valued cap must parse to the same number"
+        );
+    }
+
+    #[test]
+    fn log_ttl_of_zero_is_raised_to_one_second() {
+        // A number from JSON or YAML, and a string from an env var.
+        for ttl in ["0", r#""0""#] {
+            let config = decode(&format!(
+                r#", "CEDARLING_LOG_TYPE": "memory", "CEDARLING_LOG_TTL": {ttl}"#
+            ));
+
+            assert!(
+                matches!(
+                    config.log_config.log_type,
+                    LogTypeConfig::Memory(MemoryLogConfig { log_ttl, .. })
+                        if log_ttl.as_duration() == chrono::Duration::seconds(1)
+                ),
+                "a log TTL of {ttl} must load as 1 second, got {:?}",
+                config.log_config.log_type
+            );
+        }
+    }
+
+    #[test]
+    fn log_ttl_above_ten_years_is_capped() {
+        let config = decode(&format!(
+            r#", "CEDARLING_LOG_TYPE": "memory", "CEDARLING_LOG_TTL": {}"#,
+            u64::MAX
+        ));
+
+        let ten_years = chrono::Duration::seconds(crate::common::MAX_TTL_SECS);
+        assert!(
+            matches!(
+                config.log_config.log_type,
+                LogTypeConfig::Memory(MemoryLogConfig { log_ttl, .. })
+                    if log_ttl.as_duration() == ten_years
+            ),
+            "u64::MAX must load as the capped 10-year TTL, got {:?}",
+            config.log_config.log_type
         );
     }
 

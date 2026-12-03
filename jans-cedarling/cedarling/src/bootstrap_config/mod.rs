@@ -36,7 +36,7 @@ use crate::{context_data_api::DataStoreConfig, http::HttpClientConfig};
 pub use authorization_config::AuthorizationConfig;
 pub use jwt_config::JwtConfig;
 pub use lock_config::{LockServiceConfig, LockServiceConfigRaw, LockTransport};
-pub use log_config::{LogConfig, LogTypeConfig, MemoryLogConfig};
+pub use log_config::{LogConfig, LogTtl, LogTypeConfig, MemoryLogConfig};
 pub use policy_store_config::{
     PolicyStoreConfig, PolicyStoreConfigRaw, PolicyStoreSignature, PolicyStoreSource,
     SigstoreSigner,
@@ -88,7 +88,7 @@ impl Default for BootstrapConfig {
             application_name: String::new(),
             log_config: LogConfig {
                 log_type: LogTypeConfig::Memory(MemoryLogConfig {
-                    log_ttl: 60,
+                    log_ttl: LogTtl::from_secs(60),
                     max_items: None,
                     max_item_size: None,
                 }),
