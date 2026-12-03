@@ -42,7 +42,7 @@ final class EventKindValidationSupport {
 	static final Set<String> EFFECT_STATUSES = Collections.unmodifiableSet(
 			new LinkedHashSet<>(Arrays.asList("planned", "dispatched", "confirmed", "failed", "reverted")));
 
-	private static final int MAX_FACT_TEXT_LENGTH = 512;
+	static final int MAX_FACT_TEXT_LENGTH = 512;
 
 	private static final int MAX_FACT_ID_LENGTH = 256;
 
