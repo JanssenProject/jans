@@ -404,9 +404,10 @@ management.
 
 In a browser, Cedarling reaches Lock Server and the Auth Server through the
 page's `fetch`, so the browser's rules apply to every request. Node.js and edge
-workers are not affected by the CORS and certificate points below. Lock Server
-setup is in [Lock Server integration](../reference/cedarling-lock-server.md),
-TRACE setup in [Cedarling TRACE](../reference/cedarling-trace.md).
+workers do not enforce CORS, but the certificate point below applies to them
+too. Lock Server setup is in
+[Lock Server integration](../reference/cedarling-lock-server.md), TRACE setup in
+[Cedarling TRACE](../reference/cedarling-trace.md).
 
 ### CORS
 
@@ -442,8 +443,10 @@ services.
 
 ### Certificates
 
-`CEDARLING_LOCK_ACCEPT_INVALID_CERTS` has no effect in a browser. The browser
-must trust the certificates of Lock Server and the Auth Server.
+`CEDARLING_LOCK_ACCEPT_INVALID_CERTS` has no effect in any JavaScript runtime:
+the runtime's `fetch` always verifies certificates. The browser must trust the
+certificates of Lock Server and the Auth Server. In Node.js, add a private CA
+with the `NODE_EXTRA_CA_CERTS` environment variable.
 
 ### TRACE signing key
 
