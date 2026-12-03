@@ -80,6 +80,26 @@ class TraceEntityMapperTest {
 	}
 
 	@Test
+	void testToEntity_columnHoldsTokenKeysPlusIndexKeys_tokenRefsStayReal() {
+		StoredTraceRecord base = newRecord(ASSERTION);
+		String sessionKey = TRACE_KEYS.sessionKey(DOMAIN, "https://idp.example.org", "s-1");
+		String resourceKey = TRACE_KEYS.resourceKey(DOMAIN, "Report", "r-1");
+		StoredTraceRecord stored = new StoredTraceRecord(base.getIdentity(), base.getAssertionRaw(),
+				base.getContentDigest(), base.getVerification(), base.getReceipt(), base.getFlags(),
+				base.getExecution(), base.getChainPosition(), base.getPrevRecordHash(), base.getTokenRefs(),
+				base.getEventKind(), base.getSignedAt(), base.getNodeId(), base.getCreatedAtMs(), base.getVersion(),
+				null, Arrays.asList(sessionKey, resourceKey, sessionKey));
+		String tokenKey = TRACE_KEYS.tokenKey(DOMAIN, base.getTokenRefs().get(0));
+
+		TraceRecordEntry entity = TraceEntityMapper.toEntity(stored, "jansId=x,ou=records,ou=trace,ou=lock,o=jans", TRACE_KEYS);
+		StoredTraceRecord roundTripped = TraceEntityMapper.toStoredTraceRecord(entity);
+
+		assertEquals(Arrays.asList(tokenKey, sessionKey, resourceKey), entity.getTokenKeys());
+		assertEquals(base.getTokenRefs(), roundTripped.getTokenRefs());
+		assertTrue(roundTripped.getIndexKeys().isEmpty());
+	}
+
+	@Test
 	void testToEntity_thenToStoredTraceRecord_roundTripsIdentityAndCoreFields() {
 		StoredTraceRecord stored = newRecord(ASSERTION);
 

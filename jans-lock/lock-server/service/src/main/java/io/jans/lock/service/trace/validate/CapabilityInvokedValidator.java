@@ -48,6 +48,10 @@ public final class CapabilityInvokedValidator implements EventKindValidator {
 		EventKindValidationSupport.optionalDigests(event, "request_digest", "tool_call_digest", "result_digest");
 
 		validateOptionalTarget(event);
+		if (EventKindValidationSupport.present(event, "target")) {
+			JsonNode target = event.get("target");
+			out.resourceIndex(target.get("resource_type").textValue(), target.get("resource_id").textValue());
+		}
 
 		if (EventKindValidationSupport.present(trace, "policy")) {
 			out.policy(AuthorizationDecisionValidator.validatePolicy(trace));

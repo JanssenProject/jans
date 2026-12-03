@@ -95,6 +95,24 @@ public class TraceKeys {
 		return key("tok", domainId, token.getIssuer(), "fp", token.getFingerprint());
 	}
 
+	/**
+	 * Key type {@code sess}: {@code (domain, session_issuer, session_id)}; shares the token-key column
+	 * but never collides with a {@code tok} key because the type is a key component.
+	 */
+	public String sessionKey(String domainId, String sessionIssuer, String sessionId) {
+		return key("sess", domainId, sessionIssuer, sessionId);
+	}
+
+	/** Key type {@code init}: {@code (domain, issuer, sub)} of the human sponsor who initiated an execution. */
+	public String initiatorKey(String domainId, String issuer, String sub) {
+		return key("init", domainId, issuer, sub);
+	}
+
+	/** Key type {@code res}: {@code (domain, resource_type, resource_id)} of an invoked capability's target. */
+	public String resourceKey(String domainId, String resourceType, String resourceId) {
+		return key("res", domainId, resourceType, resourceId);
+	}
+
 	/** Key type {@code pkey}: {@code (domain, producer_id, kid)}. */
 	public String producerKeyKey(String domainId, String producerId, String kid) {
 		return key("pkey", domainId, producerId, kid);

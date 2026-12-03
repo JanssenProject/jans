@@ -9,6 +9,7 @@ package io.jans.lock.service.trace.validate;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Objects;
 
 import io.jans.lock.service.trace.model.PolicyRef;
 import io.jans.lock.service.trace.model.TokenRef;
@@ -43,7 +44,16 @@ public final class CorrelationInputs {
 
 	private final PolicyRef policy;
 
+	private final IndexComponents sessionIndex;
+
+	private final IndexComponents initiatorIndex;
+
+	private final IndexComponents resourceIndex;
+
 	private CorrelationInputs(Builder builder) {
+		this.sessionIndex = builder.sessionIndex;
+		this.initiatorIndex = builder.initiatorIndex;
+		this.resourceIndex = builder.resourceIndex;
 		this.executionAuthority = builder.executionAuthority;
 		this.traceExecutionId = builder.traceExecutionId;
 		this.tokenRefs = Collections.unmodifiableList(new ArrayList<>(builder.tokenRefs));
@@ -104,7 +114,73 @@ public final class CorrelationInputs {
 		return policy;
 	}
 
+	/**
+	 * @return the session {@code (issuer, id)} pair, or {@code null} when the record carries none
+	 */
+	public IndexComponents getSessionIndex() {
+		return sessionIndex;
+	}
+
+	/**
+	 * @return the human sponsor {@code (issuer, sub)} of an {@code EXECUTION_STARTED} record, or {@code null}
+	 */
+	public IndexComponents getInitiatorIndex() {
+		return initiatorIndex;
+	}
+
+	/**
+	 * @return the {@code (resource_type, resource_id)} of a {@code CAPABILITY_INVOKED} target, or {@code null}
+	 */
+	public IndexComponents getResourceIndex() {
+		return resourceIndex;
+	}
+
+	/**
+	 * The two raw components of a derived index key; the evidence domain is added when the key is computed.
+	 */
+	public static final class IndexComponents {
+
+		private final String first;
+
+		private final String second;
+
+		public IndexComponents(String first, String second) {
+			this.first = Objects.requireNonNull(first, "first");
+			this.second = Objects.requireNonNull(second, "second");
+		}
+
+		public String getFirst() {
+			return first;
+		}
+
+		public String getSecond() {
+			return second;
+		}
+
+	}
+
 	public static final class Builder {
+
+		private IndexComponents sessionIndex;
+
+		private IndexComponents initiatorIndex;
+
+		private IndexComponents resourceIndex;
+
+		public Builder sessionIndex(String issuer, String sessionId) {
+			this.sessionIndex = issuer == null || sessionId == null ? null : new IndexComponents(issuer, sessionId);
+			return this;
+		}
+
+		public Builder initiatorIndex(String issuer, String sub) {
+			this.initiatorIndex = new IndexComponents(issuer, sub);
+			return this;
+		}
+
+		public Builder resourceIndex(String resourceType, String resourceId) {
+			this.resourceIndex = new IndexComponents(resourceType, resourceId);
+			return this;
+		}
 
 		private String executionAuthority;
 

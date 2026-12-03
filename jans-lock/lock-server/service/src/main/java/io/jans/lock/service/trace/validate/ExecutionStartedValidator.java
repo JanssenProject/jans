@@ -51,6 +51,9 @@ public final class ExecutionStartedValidator implements EventKindValidator {
 
 		validateBootstrap(event);
 
+		JsonNode sponsor = trace.get("subject").get("human_sponsor");
+		out.initiatorIndex(sponsor.get("issuer").textValue(), sponsor.get("sub").textValue());
+
 		List<TokenRef> tokenRefs = EventKindValidationSupport.extractTokens(event, "trace.event.tokens");
 		out.tokenRefs(tokenRefs);
 	}

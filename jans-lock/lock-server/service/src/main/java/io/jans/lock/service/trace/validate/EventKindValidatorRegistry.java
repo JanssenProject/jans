@@ -66,7 +66,8 @@ public class EventKindValidatorRegistry {
 				.chainPosition(assertion.getProducerChain())
 				.parents(assertion.getParentRecordIds())
 				.eventKind(assertion.getEventKind())
-				.signedAt(assertion.getSignedAt());
+				.signedAt(assertion.getSignedAt())
+				.sessionIndex(assertion.getSessionIssuer(), assertion.getSessionId());
 
 		validator.validate(assertion, builder);
 

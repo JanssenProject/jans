@@ -380,6 +380,22 @@ public class InMemoryTraceStore implements TraceStore {
 	}
 
 	@Override
+	public List<StoredTraceRecord> findRecordsByIndexKey(String domainId, String indexKey, long fromSecInclusive,
+			long toSecExclusive, int limit) {
+		if (limit <= 0) {
+			return Collections.emptyList();
+		}
+		return recordsByKey.entrySet().stream()
+				.filter(e -> e.getValue().getIdentity().getDomainId().equals(domainId)
+						&& e.getValue().getSignedAt() >= fromSecInclusive && e.getValue().getSignedAt() < toSecExclusive
+						&& (e.getValue().getIndexKeys().contains(indexKey) || e.getValue().getTokenRefs().stream()
+								.anyMatch(ref -> traceKeys.tokenKey(domainId, ref).equals(indexKey))))
+				.sorted(Comparator.comparingLong((Map.Entry<String, StoredTraceRecord> e) -> e.getValue().getSignedAt())
+						.thenComparing(Map.Entry::getKey))
+				.limit(limit).map(e -> e.getValue().copy()).collect(Collectors.toList());
+	}
+
+	@Override
 	public long countRecords(String domainId) {
 		return recordsByKey.values().stream().filter(r -> r.getIdentity().getDomainId().equals(domainId)).count();
 	}
