@@ -234,6 +234,20 @@ impl Ticker {
     }
 }
 
+/// `Send` on native targets, where a task may move between threads; no bound on
+/// WASM, where tasks stay on the one thread. Lets code spawn on both targets.
+#[cfg(not(target_family = "wasm"))]
+pub(crate) trait MaybeSend: Send {}
+#[cfg(not(target_family = "wasm"))]
+impl<T: Send> MaybeSend for T {}
+
+/// `Send` on native targets, where a task may move between threads; no bound on
+/// WASM, where tasks stay on the one thread. Lets code spawn on both targets.
+#[cfg(target_family = "wasm")]
+pub(crate) trait MaybeSend {}
+#[cfg(target_family = "wasm")]
+impl<T> MaybeSend for T {}
+
 /// Helper function for spawning async tasks
 ///
 /// Use this instead of the following:

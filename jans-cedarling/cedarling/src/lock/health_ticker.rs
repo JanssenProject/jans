@@ -11,13 +11,14 @@ use tokio_util::sync::CancellationToken;
 use url::Url;
 
 use super::health_registry::HealthRegistry;
+use super::ticker_task::TickerTask;
 use super::transport::mapping::LockServerHealthEntry;
 use super::transport::{AuditItem, AuditKind, AuditPayload, AuditTransport};
 use crate::app_types::{ApplicationName, PdpID};
 use crate::lock::LockLogEntry;
 use crate::lock::health_registry::{HealthStatus, SystemHealth};
 use crate::log::{LogWriter, LoggerWeak};
-use crate::rt::{JoinHandle, Ticker, spawn_task};
+use crate::rt::Ticker;
 
 pub(super) struct HealthTickerParams {
     pub(super) health_url: url::Url,
@@ -39,11 +40,7 @@ pub(super) struct HealthTicker<T: AuditTransport> {
 }
 
 impl<T: AuditTransport + 'static> HealthTicker<T> {
-    pub(super) fn spawn(
-        transport: Arc<T>,
-        params: HealthTickerParams,
-    ) -> (CancellationToken, JoinHandle<()>) {
-        let cancel_tkn = CancellationToken::new();
+    pub(super) fn spawn(transport: Arc<T>, params: HealthTickerParams) -> TickerTask {
         let ticker = Self {
             transport,
             health_url: params.health_url,
@@ -53,8 +50,7 @@ impl<T: AuditTransport + 'static> HealthTicker<T> {
             logger: params.logger,
             registry: params.registry,
         };
-        let handle = spawn_task(ticker.run(cancel_tkn.clone()));
-        (cancel_tkn, handle)
+        TickerTask::spawn(|cancel_tkn| ticker.run(cancel_tkn))
     }
 
     async fn run(self, cancel_tkn: CancellationToken) {

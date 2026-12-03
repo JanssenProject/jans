@@ -314,7 +314,9 @@ mod tests {
     use crate::trace::TraceRecordStatus;
     use crate::trace::record::{DecisionFacts, DraftError, Outcome, TokenId};
     use crate::trace::test_utils::{CjarStore, cjar_store};
-    use crate::{LogConfig, LogLevel, LogStorage, LogTypeConfig, MemoryLogConfig, TokenInput};
+    use crate::{
+        LogConfig, LogLevel, LogStorage, LogTtl, LogTypeConfig, MemoryLogConfig, TokenInput,
+    };
 
     const ISSUER: &str = "https://idp.example.com";
 
@@ -347,7 +349,7 @@ mod tests {
         Arc::new(LogStrategy::new(
             &LogConfig {
                 log_type: LogTypeConfig::Memory(MemoryLogConfig {
-                    log_ttl: 60,
+                    log_ttl: LogTtl::from_secs(60),
                     max_item_size: None,
                     max_items: None,
                 }),
@@ -957,7 +959,7 @@ mod tests {
         let log = Arc::new(LogStrategy::new(
             &LogConfig {
                 log_type: LogTypeConfig::Memory(MemoryLogConfig {
-                    log_ttl: 60,
+                    log_ttl: LogTtl::from_secs(60),
                     max_item_size: None,
                     max_items: None,
                 }),

@@ -54,7 +54,7 @@ To load the policy store, one of the following properties must be set:
 
 ### Verifying policy store signatures
 
-- **`CEDARLING_POLICY_STORE_SIGSTORE_MODE`** : `disabled` (default) or `enforce`. With `enforce`, Cedarling loads a `.cjar` policy store only if its Sigstore (cosign keyless) bundle verifies against the signer below; otherwise loading fails and, on refresh, the current store is kept. Only `.cjar` sources can be signed, so `enforce` with a directory or YAML policy store fails at startup. Each verified load and refresh is logged at `INFO` with the signer identity, issuer, archive SHA-256 and Rekor timestamp.
+- **`CEDARLING_POLICY_STORE_SIGSTORE_MODE`** : `disabled` (default) or `enforce`. With `enforce`, Cedarling loads a `.cjar` policy store only if its Sigstore (Cosign keyless) bundle verifies against the signer below; otherwise loading fails and, on refresh, the current store is kept. Only `.cjar` sources can be signed, so `enforce` with a directory or YAML policy store fails at startup. Each verified load and refresh is logged at `INFO` with the signer identity, issuer, archive SHA-256 and Rekor timestamp.
 - **`CEDARLING_POLICY_STORE_SIGSTORE_CERT_IDENTITY`** : Expected signer identity (the certificate SAN), matched exactly. Required with `enforce`.
 - **`CEDARLING_POLICY_STORE_SIGSTORE_CERT_OIDC_ISSUER`** : Expected OIDC issuer of the signing certificate, matched exactly. Required with `enforce`.
 - **`CEDARLING_POLICY_STORE_SIGSTORE_BUNDLE_URI`** : Location of the bundle, as a URL for remote stores or a path for a local `.cjar`. Defaults to the policy store location with `.sigstore.json` appended. Required for archives passed as bytes (`initFromArchiveBytes`, `load_from_json_with_archive_bytes`), which have no location of their own.
@@ -76,7 +76,7 @@ the Cedarling will use the default value as specified in the property definition
 
 - **`CEDARLING_LOG_TYPE`** : `off`, `memory`, `std_out`. Default is `off`.
 - **`CEDARLING_LOG_LEVEL`** : System Log Level [See here](./cedarling-logs.md). Default to `WARN`
-- **`CEDARLING_LOG_TTL`** : in case of `memory` store, TTL (time to live) of log entities in seconds.
+- **`CEDARLING_LOG_TTL`** : in case of `memory` store, TTL (time to live) of log entities in seconds. Required when `CEDARLING_LOG_TYPE` is `memory`. `0` is raised to `1`; values above 10 years (`315360000` seconds) are capped to 10 years.
 - **`CEDARLING_LOG_MAX_ITEMS`** : Maximum number of log entities that can be stored using Memory logger. If used `0` value means no limit. And If missed or None, default value is applied.
 - **`CEDARLING_LOG_MAX_ITEM_SIZE`** : Maximum size of a single log entity in bytes using Memory logger. If used `0` value means no limit. And If missed or None, default value is applied.
 - **`CEDARLING_STDOUT_MODE`** : Logging mode for stdout logger: `async` or `immediate` (default). Only applicable for native targets (not WASM). Defaults to `immediate`. In `async` mode entries wait in a queue of 10,000 entries; when stdout cannot keep up and the queue is full, new entries are dropped, and a `WARN` system entry reports how many (written only if `CEDARLING_LOG_LEVEL` allows `WARN`). Entries still queued when the process exits are lost; call `shut_down` before exiting to write them.

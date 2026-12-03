@@ -90,7 +90,7 @@ When using [Janssen Text-based UI(TUI)](../../config-guide/config-tools/jans-tui
 
 ### Dynamic Scopes
 
-In addition to standard scopes, Janssen server allows defining custom scopes which can be associated to user-defined
+In addition to standard scopes, Janssen Server allows defining custom scopes which can be associated to user-defined
 list of claims. This allows administrators to create custom groupings of claims.
 
 When using [Janssen Text-based UI(TUI)](../../config-guide/config-tools/jans-tui/README.md), navigate via
