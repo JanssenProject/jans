@@ -521,6 +521,33 @@ mod tests {
     }
 
     #[test]
+    fn keeps_logs_with_ttl_above_one_hour() {
+        // u64::MAX is capped to 10 years, so the expiry time cannot overflow.
+        for secs in [3601, 86_400, u64::MAX] {
+            let logger = MemoryLogger::new(
+                MemoryLogConfig {
+                    log_ttl: LogTtl::from_secs(secs),
+                    max_items: None,
+                    max_item_size: None,
+                },
+                LogLevel::TRACE,
+                PdpID::new(),
+                None,
+            );
+            let entry = LogEntry::new(BaseLogEntry::new_decision_opt_request_id(None));
+            let id = entry.get_id().to_string();
+
+            logger.log_any(entry.clone());
+
+            assert_eq!(
+                logger.get_log_by_id(&id),
+                Some(json!(entry)),
+                "an entry logged with log_ttl={secs} should be stored"
+            );
+        }
+    }
+
+    #[test]
     fn test_capacity_overflow_evicts_oldest_and_keeps_logging() {
         // Regression: prior to enabling earliest_expiration_eviction in SparKV,
         // a manual single-shot eviction in MemoryLogger could no-op against
