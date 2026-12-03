@@ -16,6 +16,7 @@ import static org.mockito.Mockito.when;
 
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
 
@@ -331,11 +332,61 @@ class TraceLockTransportTest {
 		return TraceEmitter.deliveryIdentity(fido2Configuration, ISSUER);
 	}
 
-	@Test
-	void deliver_ifSettingsDifferFromTheSignedUnderIdentity_sendsNothing() {
-		List<String> signedUnder = TraceEmitter.deliveryIdentity(fido2Configuration, "https://other-issuer.example.com");
+	/**
+	 * The identity a record is signed under, written out by hand (issuer, producer ID, endpoint, keystore path,
+	 * keystore alias, Lock client ID, Lock client secret) so these tests do not depend on the helper under test.
+	 */
+	private static List<String> expectedIdentity() {
+		return Arrays.asList(ISSUER, null, ENDPOINT, null, null, "client-a", "enc-a");
+	}
+
+	private void assertSendsNothingWhenSignedUnder(int fieldIndex, String otherValue) {
+		List<String> signedUnder = new ArrayList<>(expectedIdentity());
+		signedUnder.set(fieldIndex, otherValue);
 
 		assertEquals(TraceLockTransport.Outcome.NOT_CONFIGURED, transport.deliver(RECORD, signedUnder));
 		assertEquals(0, postCalls);
+	}
+
+	@Test
+	void deliver_ifSignedUnderTheSameSettings_delivers() {
+		responses.add(status(202));
+		assertEquals(TraceLockTransport.Outcome.ACCEPTED, transport.deliver(RECORD, expectedIdentity()));
+		assertEquals(1, postCalls);
+	}
+
+	@Test
+	void deliver_ifIssuerDiffers_sendsNothing() {
+		assertSendsNothingWhenSignedUnder(0, "https://other-issuer.example.com");
+	}
+
+	@Test
+	void deliver_ifProducerIdDiffers_sendsNothing() {
+		assertSendsNothingWhenSignedUnder(1, "fido-node-9");
+	}
+
+	@Test
+	void deliver_ifEndpointDiffers_sendsNothing() {
+		assertSendsNothingWhenSignedUnder(2, "https://other.example.com/api/v1/audit/trace");
+	}
+
+	@Test
+	void deliver_ifKeyStorePathDiffers_sendsNothing() {
+		assertSendsNothingWhenSignedUnder(3, "/other/keystore.bcfks");
+	}
+
+	@Test
+	void deliver_ifKeyAliasDiffers_sendsNothing() {
+		assertSendsNothingWhenSignedUnder(4, "other-alias");
+	}
+
+	@Test
+	void deliver_ifLockClientIdDiffers_sendsNothing() {
+		assertSendsNothingWhenSignedUnder(5, "client-b");
+	}
+
+	@Test
+	void deliver_ifLockClientSecretDiffers_sendsNothing() {
+		assertSendsNothingWhenSignedUnder(6, "enc-b");
 	}
 }
