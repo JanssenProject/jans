@@ -205,9 +205,20 @@ def _record_sleeps(monkeypatch, on_sleep=None):
     return sleeps
 
 
-def _not_verified_summaries(caplog):
-    """the final warning that names the containers without the verified new JKS"""
-    return [record.getMessage() for record in caplog.records if "not verified on" in record.getMessage()]
+def _not_verified_container_lines(caplog):
+    """the final warnings, one per container without the verified new JKS"""
+    return [
+        record.getMessage() for record in caplog.records
+        if "not verified on" in record.getMessage() and " container(s); until restarted" not in record.getMessage()
+    ]
+
+
+def _not_verified_count_lines(caplog):
+    """the final warning that gives the number of containers without the verified new JKS and what it means"""
+    return [
+        record.getMessage() for record in caplog.records
+        if "not verified on" in record.getMessage() and " container(s); until restarted" in record.getMessage()
+    ]
 
 
 def _handler_with_options(handler, options):
@@ -261,11 +272,13 @@ def test_pod_added_during_delay_receives_jks(handler, monkeypatch):
 
 
 def test_all_pods_gone_skips_reload(handler, monkeypatch):
+    """every pod is gone after the delay, so every listing is empty: all retry rounds run, nothing is pushed"""
     meta = handler.meta_client
-    _sleep_hook(monkeypatch, lambda: meta.pods.clear())
+    sleeps = _record_sleeps(monkeypatch, lambda sleep_number: meta.pods.clear())
 
     handler.patch()
 
+    assert sleeps == [60, 10, 10, 10]
     assert meta.jks_pushed == []
     assert handler.backend.revisions == [11]  # only the initial bump
 
@@ -342,10 +355,10 @@ def test_failed_restore_is_logged_as_error(handler, monkeypatch, caplog):
     assert handler.backend.revisions == [11, 12]
 
 
-def test_summary_for_a_container_whose_restore_could_not_be_verified_has_the_restore_caveat(
+def test_count_line_for_a_container_whose_restore_could_not_be_verified_has_the_restore_caveat(
     handler, monkeypatch, caplog,
 ):
-    """the final warning names the container and says that a container whose restore failed is the exception to
+    """the final warnings name the container and say that a container whose restore failed is the exception to
     "keeps its previous keys" """
     meta = handler.meta_client
     handler.privkey_push_retries = 0
@@ -356,10 +369,12 @@ def test_summary_for_a_container_whose_restore_could_not_be_verified_has_the_res
     with caplog.at_level("WARNING"):
         handler.patch()
 
-    summaries = _not_verified_summaries(caplog)
-    assert len(summaries) == 1
-    assert "auth-a" in summaries[0]
-    assert "unless its restore failed" in summaries[0]
+    container_lines = _not_verified_container_lines(caplog)
+    assert len(container_lines) == 1
+    assert "auth-a" in container_lines[0]
+    counts = _not_verified_count_lines(caplog)
+    assert len(counts) == 1
+    assert "unless its restore failed" in counts[0]
 
 
 def test_restore_command_that_raises_is_logged_as_error_and_the_job_goes_on(handler, monkeypatch, caplog):
@@ -444,11 +459,11 @@ def test_failed_pod_is_retried_and_receives_jks(handler, monkeypatch, caplog):
     assert handler.backend.revisions == [11, 12]
     # delay + two retry waits of the default 10 seconds
     assert sleeps == [60, 10, 10]
-    # the warning of a failed round names the round, the JKS, the failing container and the wait
+    # the warning of a failed round names the round, the JKS, the number of failing containers and the wait
     round_warnings = [record.getMessage() for record in caplog.records if record.getMessage().startswith("round ")]
     assert round_warnings == [
-        f"round 1 of 4: unable to push {handler.jks_path} to auth-b; next round in 10 seconds",
-        f"round 2 of 4: unable to push {handler.jks_path} to auth-b; next round in 10 seconds",
+        f"round 1 of 4: unable to push {handler.jks_path} to 1 container(s); next round in 10 seconds",
+        f"round 2 of 4: unable to push {handler.jks_path} to 1 container(s); next round in 10 seconds",
     ]
 
 
@@ -467,8 +482,9 @@ def test_pod_that_never_recovers_does_not_fail_job(handler, monkeypatch):
     assert sleeps == [60, 10, 10, 10]
 
 
-def test_pod_that_never_recovers_is_named_once_with_the_impact(handler, monkeypatch, caplog):
-    """one final warning names the container and what it cannot do until restarted; a recovered one is not named"""
+def test_pod_that_never_recovers_has_one_container_line_and_a_count_line_with_the_impact(handler, monkeypatch, caplog):
+    """the final warnings name the container once and say what it cannot do until restarted; a recovered one is not
+    named"""
     handler.meta_client.flaky["auth-b"] = 999
     handler.meta_client.flaky["auth-c"] = 1
     _skip_sleeps(monkeypatch)
@@ -476,10 +492,12 @@ def test_pod_that_never_recovers_is_named_once_with_the_impact(handler, monkeypa
     with caplog.at_level("WARNING"):
         handler.patch()
 
-    summaries = _not_verified_summaries(caplog)
-    assert len(summaries) == 1
-    assert "auth-b" in summaries[0] and "auth-c" not in summaries[0]
-    assert "cannot sign with an algorithm added in this rotation" in summaries[0]
+    container_lines = _not_verified_container_lines(caplog)
+    assert len(container_lines) == 1
+    assert "auth-b" in container_lines[0] and "auth-c" not in container_lines[0]
+    counts = _not_verified_count_lines(caplog)
+    assert len(counts) == 1
+    assert "cannot sign with an algorithm added in this rotation" in counts[0]
 
 
 def test_pod_replaced_during_retry_is_pushed(handler, monkeypatch):
@@ -663,8 +681,8 @@ def test_unreadable_remote_checksum_after_copy_is_a_failure_and_restores_the_pre
         handler.patch()
 
     messages = [record.getMessage() for record in caplog.records]
-    summaries = _not_verified_summaries(caplog)
-    assert len(summaries) == 1 and "auth-a" in summaries[0] and "auth-b" not in summaries[0]
+    container_lines = _not_verified_container_lines(caplog)
+    assert len(container_lines) == 1 and "auth-a" in container_lines[0] and "auth-b" not in container_lines[0]
     assert meta.files["auth-a"][jks] == b"old-jks"
     assert any(
         "checksum mismatch" in message and "remote=n/a" in message and "auth-a" in message
@@ -755,16 +773,17 @@ def test_pod_gone_after_delay_is_tried_once_and_never_retried(handler, monkeypat
     assert len(failures_of_gone_pod) == 1
     assert sleeps == [60, 10]
     assert meta.jks_pushed == ["auth-a", "auth-c"]
-    summaries = _not_verified_summaries(caplog)
-    assert len(summaries) == 1 and "auth-b" in summaries[0]
+    container_lines = _not_verified_container_lines(caplog)
+    assert len(container_lines) == 1 and "auth-b" in container_lines[0]
     assert handler.backend.revisions == [11, 12]
 
 
 def test_reload_runs_when_only_pods_not_listed_after_the_delay_were_updated(handler, monkeypatch, caplog):
-    """no pod is Ready after the delay (for example the only replica is restarting its probes): each still gets
-    the new JKS and the reload runs, as on main, so the pods load it"""
+    """no pod is Ready after the delay (the listing succeeds with no container; for example the only replica is
+    restarting its probes): each still gets the new JKS once and the reload runs, as on main, so the pods load it.
+    The empty listing still costs every retry round: the delay and one wait before each of the 3 extra rounds"""
     meta = handler.meta_client
-    _sleep_hook(monkeypatch, lambda: meta.not_ready.update(meta.pods))
+    sleeps = _record_sleeps(monkeypatch, lambda sleep_number: meta.not_ready.update(meta.pods))
 
     with caplog.at_level("WARNING"):
         handler.patch()
@@ -773,6 +792,28 @@ def test_reload_runs_when_only_pods_not_listed_after_the_delay_were_updated(hand
     assert meta.jks_pushed == ["auth-a", "auth-b", "auth-c"]
     assert handler.backend.revisions == [11, 12]
     assert not any("skipping reload" in message for message in messages)
+    assert sleeps == [60, 10, 10, 10]
+    assert [message for message in messages if message.startswith("round ")] == [
+        f"round {round_number} of 4: listing failed or returned no container; next round in 10 seconds"
+        for round_number in (1, 2, 3)
+    ]
+
+
+def test_empty_listing_in_the_last_round_adds_no_wait_and_no_round_warning(handler, monkeypatch, caplog):
+    """with no retries the one round is the last: the listing succeeds with no container, so there is no wait after the
+    delay and no round warning, the known pods still get the one push and the reload runs"""
+    meta = handler.meta_client
+    handler.privkey_push_retries = 0
+    sleeps = _record_sleeps(monkeypatch, lambda sleep_number: meta.not_ready.update(meta.pods))
+
+    with caplog.at_level("WARNING"):
+        handler.patch()
+
+    messages = [record.getMessage() for record in caplog.records]
+    assert sleeps == [60]
+    assert not any(message.startswith("round ") for message in messages)
+    assert meta.jks_pushed == ["auth-a", "auth-b", "auth-c"]
+    assert handler.backend.revisions == [11, 12]
 
 
 def _record_sleeps_with_auth_c_not_ready_in_round_one(handler, monkeypatch):
@@ -851,8 +892,8 @@ def test_failed_pod_no_longer_listed_is_not_retried_and_is_named_at_the_end(hand
     assert "auth-b" not in meta.jks_pushed
     assert meta.files["auth-b"][handler.jks_path] == b"old-jks"
     assert sleeps == [60, 10]
-    summaries = _not_verified_summaries(caplog)
-    assert len(summaries) == 1 and "auth-b" in summaries[0]
+    container_lines = _not_verified_container_lines(caplog)
+    assert len(container_lines) == 1 and "auth-b" in container_lines[0]
     assert handler.backend.revisions == [11, 12]
 
 
@@ -886,17 +927,17 @@ def test_listing_failure_after_delay_still_pushes_every_known_pod(handler, monke
     # the delay, then one wait before each of the default 3 extra rounds, because every listing fails
     assert sleeps == [60, 10, 10, 10]
     assert sum(message.startswith("unable to list auth-server containers") for message in messages) == 4
-    assert any(
-        message.startswith("pushing")
-        and message.endswith("once to containers listed before the delay: auth-a, auth-b, auth-c")
-        for message in messages
-    )
+    assert [message for message in messages if message.startswith("pushing")] == [
+        f"pushing {handler.jks_path} once to auth-a (listed before the delay)",
+        f"pushing {handler.jks_path} once to auth-b (listed before the delay)",
+        f"pushing {handler.jks_path} once to auth-c (listed before the delay)",
+    ]
     assert not any("but not now" in message for message in messages)
 
 
 def test_listing_failure_in_retry_round_is_followed_by_another_round(handler, monkeypatch, caplog):
-    """auth-b fails in round 1 and the listing of round 2 raises: round 3 lists again and pushes to auth-b, so
-    nothing is named as not verified and the reload runs"""
+    """auth-b fails in round 1 and the listing of round 2 raises (not an empty listing): round 3 lists again and
+    pushes to auth-b, so nothing is named as not verified and the reload runs"""
     meta = handler.meta_client
     meta.flaky["auth-b"] = 1
 
@@ -917,8 +958,11 @@ def test_listing_failure_in_retry_round_is_followed_by_another_round(handler, mo
     messages = [record.getMessage() for record in caplog.records]
     assert sleeps == [60, 10, 10]
     assert meta.files["auth-b"][handler.jks_path] == b"jks"
-    assert any(message.startswith("round 2 of 4: listing failed; next round in 10 seconds") for message in messages)
-    assert _not_verified_summaries(caplog) == []
+    assert any(
+        message.startswith("round 2 of 4: listing failed or returned no container; next round in 10 seconds")
+        for message in messages
+    )
+    assert _not_verified_container_lines(caplog) == []
     assert handler.backend.revisions == [11, 12]
 
 
@@ -1124,7 +1168,7 @@ def test_container_restarted_between_rounds_with_the_new_jks_counts_as_verified(
     messages = [record.getMessage() for record in caplog.records]
     assert sleeps == [60, 10]
     assert meta.jks_pushed.count("auth-b") == 0
-    assert _not_verified_summaries(caplog) == []
+    assert _not_verified_container_lines(caplog) == []
     assert any("already holds the new JKS" in message and "auth-b" in message for message in messages)
 
 
@@ -1163,3 +1207,134 @@ def test_restored_jks_keeps_its_modification_time_from_before_the_rotation(handl
 
     assert meta.files["auth-a"][jks] == b"old-jks"
     assert meta.mtimes.get(("auth-a", jks), 0) == 0
+
+
+def test_push_to_pending_returns_failed_and_verified_names_without_changing_updated_names(handler):
+    """the names come back as (failed, verified) in order; a container in updated_names is skipped and the set is left
+    as it was"""
+    meta = handler.meta_client
+    meta.flaky["auth-b"] = 1
+    updated_names = {"auth-c"}
+    containers = {name: name for name in ["auth-a", "auth-b", "auth-c"]}
+
+    result = handler._push_jks_to_pending(handler.jks_path, containers, updated_names)
+
+    assert result == (["auth-b"], ["auth-a"])
+    assert updated_names == {"auth-c"}
+    assert meta.jks_pushed == ["auth-a"]
+
+
+def test_push_to_unlisted_returns_failed_and_verified_names_without_changing_updated_names(handler):
+    """the containers known before the delay and not listed now get one push each; the names come back as (failed,
+    verified) and the set is left as it was"""
+    meta = handler.meta_client
+    meta.flaky["auth-b"] = 1
+    updated_names = set()
+
+    result = handler._push_jks_to_unlisted(
+        handler.jks_path, ["auth-a", "auth-b", "auth-c"], {"auth-a": "auth-a"}, updated_names, False,
+    )
+
+    assert result == (["auth-b"], ["auth-c"])
+    assert updated_names == set()
+    assert meta.jks_pushed == ["auth-c"]
+
+
+def test_push_to_unlisted_does_nothing_when_every_known_container_is_listed(handler, caplog):
+    """no known container is missing from the listing: nothing is pushed or logged and both lists are empty"""
+    meta = handler.meta_client
+    listed_containers = {name: name for name in ["auth-a", "auth-b", "auth-c"]}
+
+    with caplog.at_level("INFO"):
+        result = handler._push_jks_to_unlisted(
+            handler.jks_path, ["auth-a", "auth-b", "auth-c"], listed_containers, set(), False,
+        )
+
+    assert result == ([], [])
+    assert meta.jks_pushed == []
+    assert not any("pushing" in record.getMessage() for record in caplog.records)
+
+
+def test_list_auth_containers_returns_an_empty_dict_when_the_listing_raises(handler, caplog):
+    """a failed listing is logged with its reason and gives an empty dict, not None"""
+    def fail_listing():
+        raise GoneError("connection refused")
+
+    handler.meta_client.on_list = fail_listing
+
+    with caplog.at_level("WARNING"):
+        result = handler._list_auth_containers()
+
+    assert result == {}
+    assert [record.getMessage() for record in caplog.records] == [
+        "unable to list auth-server containers; reason=connection refused",
+    ]
+
+
+def test_pod_ready_only_after_an_empty_listing_is_pushed_in_the_next_round(handler, monkeypatch, caplog):
+    """the listing after the delay succeeds with no container (it does not raise): that round counts as failed, so
+    round 2 lists again and pushes to the container that became Ready in the meantime. The test removes auth-a..c from
+    the cluster, so the one push to each of them in round 1 fails (it is not recorded in jks_pushed, which holds
+    successful copies only) and they are named as not verified at the end"""
+    meta = handler.meta_client
+
+    def empty_the_listing_then_add_auth_d(sleep_number):
+        if sleep_number == PUSH_DELAY_SLEEP:
+            meta.pods.clear()
+        elif sleep_number == FIRST_RETRY_SLEEP:
+            meta.pods.append("auth-d")
+            meta.files["auth-d"] = {handler.jks_path: b"old-jks"}
+
+    sleeps = _record_sleeps(monkeypatch, empty_the_listing_then_add_auth_d)
+
+    with caplog.at_level("INFO"):
+        handler.patch()
+
+    messages = [record.getMessage() for record in caplog.records]
+    assert [message for message in messages if message.startswith("pushing")] == [
+        f"pushing {handler.jks_path} once to auth-a (listed before the delay)",
+        f"pushing {handler.jks_path} once to auth-b (listed before the delay)",
+        f"pushing {handler.jks_path} once to auth-c (listed before the delay)",
+    ]
+    for name in ["auth-a", "auth-b", "auth-c"]:
+        assert f'unable to push {handler.jks_path} to {name}; reason=pods "{name}" not found' in messages
+    assert [line.rsplit(" ", 1)[-1] for line in _not_verified_container_lines(caplog)] == [
+        "auth-a", "auth-b", "auth-c",
+    ]
+    assert meta.jks_pushed == ["auth-d"]
+    assert sleeps == [60, 10]
+    assert handler.backend.revisions == [11, 12]
+    assert "round 1 of 4: listing failed or returned no container; next round in 10 seconds" in messages
+
+
+def test_each_container_without_the_new_jks_gets_its_own_warning(handler, monkeypatch, caplog):
+    """two containers never verify: one short warning each in sorted order, then exactly one warning with the count"""
+    meta = handler.meta_client
+    handler.privkey_push_retries = 0
+    meta.flaky["auth-c"] = 999
+    meta.flaky["auth-b"] = 999
+    _skip_sleeps(monkeypatch)
+
+    with caplog.at_level("WARNING"):
+        handler.patch()
+
+    assert _not_verified_container_lines(caplog) == [
+        f"new {handler.jks_path} not verified on auth-b",
+        f"new {handler.jks_path} not verified on auth-c",
+    ]
+    counts = _not_verified_count_lines(caplog)
+    assert len(counts) == 1
+    assert counts[0].startswith(f"new {handler.jks_path} not verified on 2 container(s); until restarted")
+
+
+def test_nothing_is_logged_as_not_verified_when_every_failed_container_verified_later(handler, monkeypatch, caplog):
+    """a container that fails in round 1 and verifies in round 2 is not named: no container line and no count line"""
+    handler.meta_client.flaky["auth-b"] = 1
+    _skip_sleeps(monkeypatch)
+
+    with caplog.at_level("WARNING"):
+        handler.patch()
+
+    assert handler.meta_client.jks_pushed.count("auth-b") == 1
+    assert _not_verified_container_lines(caplog) == []
+    assert _not_verified_count_lines(caplog) == []

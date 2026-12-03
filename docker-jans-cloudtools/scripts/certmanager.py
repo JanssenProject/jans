@@ -427,44 +427,47 @@ class AuthHandler:
                 jks_fn, name, exc,
             )
 
-    def _list_auth_containers(self) -> dict[str, Any] | None:
+    def _list_auth_containers(self) -> dict[str, Any]:
         """Return the auth-server containers the meta client lists now, keyed by container name (in list order).
 
         Called only after the delay, when the new keys are already in persistence and secrets, so a failed listing
-        must not stop the job: it is logged and None is returned.
+        must not stop the job: it is logged and an empty dict is returned, as for a listing without containers.
         """
         try:
             containers = self.meta_client.get_containers("APP_NAME=auth-server")
         except Exception as exc:  # noqa: BLE001 - the meta client may be Kubernetes or Docker
             logger.warning("unable to list auth-server containers; reason=%s", exc)
-            return None
+            return {}
         return {self.meta_client.get_container_name(container): container for container in containers}
 
-    def _push_jks_to_pending(self, jks_fn: str, containers: dict[str, Any], updated_names: set[str]) -> list[str]:
+    def _push_jks_to_pending(
+        self, jks_fn: str, containers: dict[str, Any], updated_names: set[str],
+    ) -> tuple[list[str], list[str]]:
         """Push the JKS to each of ``containers`` (name -> container) whose name is not in ``updated_names``.
 
-        Adds the names of the containers that verified the new JKS to ``updated_names``; returns the names of the
-        containers that failed, in order.
+        Returns the names of the containers that failed and the names of those that verified the new JKS, each in
+        order. ``updated_names`` is not changed.
         """
-        failed_names = []
+        failed_names: list[str] = []
+        verified_names: list[str] = []
         for name, container in containers.items():
             if name in updated_names:
                 continue
             if self.push_jks_verified(container, jks_fn):
-                updated_names.add(name)
+                verified_names.append(name)
             else:
                 failed_names.append(name)
-        return failed_names
+        return failed_names, verified_names
 
     def _push_jks_to_unlisted(
         self, jks_fn: str, known_containers: list[Any], listed_containers: dict[str, Any], updated_names: set[str],
         listing_failed: bool,
-    ) -> list[str]:
+    ) -> tuple[list[str], list[str]]:
         """Make one push attempt to each of ``known_containers`` whose name is not in ``listed_containers``.
 
-        Adds the names that verified the new JKS to ``updated_names``; returns the names that failed. Called in
-        round 1 only: a failure here does not start another round, and a container that is not listed in any round
-        is not tried again.
+        Returns the names that failed and the names that verified the new JKS; ``updated_names`` is not changed.
+        Called in round 1 only: a failure here does not start another round, and a container that is not listed in
+        any round is not tried again.
 
         On Kubernetes only Running, Ready, not terminating pods are listed, but exec and copy also reach a pod that
         is not Ready; an attempt on a container that is gone fails and is logged.
@@ -476,10 +479,11 @@ class AuthHandler:
                 unlisted_containers[name] = container
 
         if not unlisted_containers:
-            return []
+            return [], []
 
         reason = "listed before the delay" if listing_failed else "listed before the delay but not now"
-        logger.info("pushing %s once to containers %s: %s", jks_fn, reason, ", ".join(unlisted_containers))
+        for name in unlisted_containers:
+            logger.info("pushing %s once to %s (%s)", jks_fn, name, reason)
         return self._push_jks_to_pending(jks_fn, unlisted_containers, updated_names)
 
     def _retry_options_are_valid(self) -> bool:
@@ -512,22 +516,25 @@ class AuthHandler:
     ) -> None:
         """Warn that a round failed and that the next one starts after the retry interval.
 
-        A failed listing was already logged with its reason by ``_list_auth_containers``, so it is not repeated.
+        A failed listing was already logged with its reason by ``_list_auth_containers``; a listing without
+        containers is logged only here, so not in the last round, which has no next round to announce. Each
+        container that failed was logged with its reason by ``push_jks_verified``, so only their number is given.
         """
         if listing_failed:
             logger.warning(
-                "round %s of %s: listing failed; next round in %s seconds",
+                "round %s of %s: listing failed or returned no container; next round in %s seconds",
                 round_number, total_rounds, self.privkey_push_retry_interval,
             )
         else:
             logger.warning(
-                "round %s of %s: unable to push %s to %s; next round in %s seconds",
-                round_number, total_rounds, jks_fn, ", ".join(failed_names), self.privkey_push_retry_interval,
+                "round %s of %s: unable to push %s to %s container(s); next round in %s seconds",
+                round_number, total_rounds, jks_fn, len(failed_names), self.privkey_push_retry_interval,
             )
 
     def _log_not_verified(self, jks_fn: str, failed_names: set[str], updated_names: set[str]) -> None:
-        """Log one warning naming every container that had a failed attempt and never verified the new JKS.
+        """Log a warning per container that never verified the new JKS, then one with their number and the impact.
 
+        A container is named when it had a failed attempt and is not in ``updated_names``.
         Such a container, if it still runs, keeps its previous JKS until it is restarted (it then loads the new one
         from the secret): it keeps signing with the previous keys, which stay published in the JWKS, but it cannot
         sign with an algorithm added in this rotation, nor decrypt requests encrypted to the new keys. A container
@@ -537,11 +544,13 @@ class AuthHandler:
         """
         not_updated_names = sorted(failed_names - updated_names)
         if not_updated_names:
+            for name in not_updated_names:
+                logger.warning("new %s not verified on %s", jks_fn, name)
             logger.warning(
-                "new %s not verified on %s; until restarted, a running container among them keeps its previous keys "
-                "(unless its restore failed, see the errors above) and cannot sign with an algorithm added in this "
-                "rotation or decrypt with the new keys",
-                jks_fn, ", ".join(not_updated_names),
+                "new %s not verified on %s container(s); until restarted, a running container among them keeps its "
+                "previous keys (unless its restore failed, which is logged as an error) and cannot sign with an "
+                "algorithm added in this rotation or decrypt with the new keys",
+                jks_fn, len(not_updated_names),
             )
 
     def push_jks_with_retry(self, jks_fn: str, known_containers: list[Any]) -> int:
@@ -549,34 +558,37 @@ class AuthHandler:
 
         Round 1 pushes to every container listed now, then once to each of ``known_containers`` (the list taken
         before the delay) that is not listed now; a failure of that one push does not start another round. After a round
-        in which a push to a listed container or the listing failed, up to ``privkey_push_retries`` more rounds follow,
-        each ``privkey_push_retry_interval`` seconds after the previous one. A round lists again and pushes to every
-        listed container that has not verified the new JKS yet, including ones listed for the first time; a round
-        whose listing fails pushes to no listed container.
+        in which a push to a listed container failed, or the listing failed or returned no container, up to
+        ``privkey_push_retries`` more rounds follow, each ``privkey_push_retry_interval`` seconds after the previous
+        one. A round lists again and pushes to every listed container that has not verified the new JKS yet,
+        including ones listed for the first time; a round whose listing fails or returns no container pushes to no
+        listed container.
 
         Returns the number of containers that verified the new JKS, listed or not: a container that is gone needs
         no reload, and one that kept its previous JKS keeps signing with the previous keys. Never raises because of
         a single container or a failed listing.
         """
-        updated_names = set()
-        failed_names = set()
+        updated_names: set[str] = set()
+        failed_names: set[str] = set()
         total_rounds = self.privkey_push_retries + 1
 
         for round_number in range(1, total_rounds + 1):
             listed_containers = self._list_auth_containers()
-            listing_failed = listed_containers is None
-            if listing_failed:
-                listed_containers = {}
+            # an empty listing counts like a failed one: the pods may not be Ready yet, so another round lists again
+            listing_failed = not listed_containers
 
-            round_failed_names = self._push_jks_to_pending(jks_fn, listed_containers, updated_names)
+            round_failed_names, round_verified_names = self._push_jks_to_pending(
+                jks_fn, listed_containers, updated_names,
+            )
             failed_names.update(round_failed_names)
+            updated_names.update(round_verified_names)
 
             if round_number == 1:
-                failed_names.update(
-                    self._push_jks_to_unlisted(
-                        jks_fn, known_containers, listed_containers, updated_names, listing_failed,
-                    )
+                unlisted_failed_names, unlisted_verified_names = self._push_jks_to_unlisted(
+                    jks_fn, known_containers, listed_containers, updated_names, listing_failed,
                 )
+                failed_names.update(unlisted_failed_names)
+                updated_names.update(unlisted_verified_names)
 
             if round_number == total_rounds or not (listing_failed or round_failed_names):
                 break
