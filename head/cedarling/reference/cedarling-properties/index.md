@@ -66,7 +66,7 @@ the Cedarling will use the default value as specified in the property definition
 
 - **`CEDARLING_LOG_TYPE`** : `off`, `memory`, `std_out`. Default is `off`.
 - **`CEDARLING_LOG_LEVEL`** : System Log Level [See here](./cedarling-logs.md). Default to `WARN`
-- **`CEDARLING_LOG_TTL`** : in case of `memory` store, TTL (time to live) of log entities in seconds.
+- **`CEDARLING_LOG_TTL`** : in case of `memory` store, TTL (time to live) of log entities in seconds. Required when `CEDARLING_LOG_TYPE` is `memory`. `0` is raised to `1`; values above 10 years (`315360000` seconds) are capped to 10 years.
 - **`CEDARLING_LOG_MAX_ITEMS`** : Maximum number of log entities that can be stored using Memory logger. If used `0` value means no limit. And If missed or None, default value is applied.
 - **`CEDARLING_LOG_MAX_ITEM_SIZE`** : Maximum size of a single log entity in bytes using Memory logger. If used `0` value means no limit. And If missed or None, default value is applied.
 - **`CEDARLING_STDOUT_MODE`** : Logging mode for stdout logger: `async` or `immediate` (default). Only applicable for native targets (not WASM). Defaults to `immediate`. In `async` mode entries wait in a queue of 10,000 entries; when stdout cannot keep up and the queue is full, new entries are dropped, and a `WARN` system entry reports how many (written only if `CEDARLING_LOG_LEVEL` allows `WARN`). Entries still queued when the process exits are lost; call `shut_down` before exiting to write them.

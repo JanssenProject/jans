@@ -108,7 +108,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         application_name: "example_app".to_string(),
         log_config: LogConfig {
             log_type: LogTypeConfig::Memory(MemoryLogConfig {
-                log_ttl: 3600, // 1 hour
+                log_ttl: LogTtl::from_secs(3600), // 1 hour
                 max_item_size: None,
                 max_items: None,
             }),
