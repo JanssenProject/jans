@@ -58,7 +58,7 @@ public final class CorrelationPlan {
 			List<StoredTraceRecord> positionRows, List<String> warnings) {
 		this.flags = new IngestionFlags(Objects.requireNonNull(flags, "flags"));
 		this.position = Objects.requireNonNull(position, "position");
-		this.execution = Objects.requireNonNull(execution, "execution");
+		this.execution = execution;
 		this.tokenKeys = unmodifiable(tokenKeys);
 		this.equivocationPeers = unmodifiable(equivocationPeers);
 		this.successors = unmodifiable(successors);
@@ -77,6 +77,9 @@ public final class CorrelationPlan {
 		return position;
 	}
 
+	/**
+	 * @return the execution the record belongs to, or {@code null} for a record without an execution pair
+	 */
 	public ExecutionIdentity getExecution() {
 		return execution;
 	}

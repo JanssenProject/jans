@@ -158,8 +158,8 @@ public class TraceCorrelationService {
 			flags.setReservedMembers(reservedMembers);
 		}
 
-		ExecutionIdentity execution = new ExecutionIdentity(domainId, inputs.getExecutionAuthority(),
-				inputs.getTraceExecutionId());
+		ExecutionIdentity execution = inputs.getTraceExecutionId() == null ? null
+				: new ExecutionIdentity(domainId, inputs.getExecutionAuthority(), inputs.getTraceExecutionId());
 
 		List<String> tokenKeys = dedupKeys(inputs.getTokenRefs(), token -> traceKeys.tokenKey(domainId, token));
 

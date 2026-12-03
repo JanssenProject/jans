@@ -63,8 +63,12 @@ class TraceEntityMapperTest {
 	}
 
 	private static StoredTraceRecord newRecord(String assertion, VerificationResult verification) {
+		return newRecord(assertion, verification, new ExecutionIdentity(DOMAIN, "authority-1", "exec-1"));
+	}
+
+	private static StoredTraceRecord newRecord(String assertion, VerificationResult verification,
+			ExecutionIdentity execution) {
 		RecordIdentity identity = new RecordIdentity(DOMAIN, "producer-1", "record-1");
-		ExecutionIdentity execution = new ExecutionIdentity(DOMAIN, "authority-1", "exec-1");
 		ChainIdentity chainIdentity = new ChainIdentity(DOMAIN, "producer-1", "instance-1", "chain-1");
 		ChainPosition chainPosition = new ChainPosition(chainIdentity, 7L);
 		ReceiptEntry receipt = new ReceiptEntry(42L, 5000L, TraceConstants.ZERO_HASH, "sha256:" + "1".repeat(64));
@@ -96,6 +100,22 @@ class TraceEntityMapperTest {
 		assertEquals(stored.getVerification(), roundTripped.getVerification());
 		assertEquals(stored.getFlags(), roundTripped.getFlags());
 		assertEquals(stored.getVersion(), roundTripped.getVersion());
+	}
+
+	@Test
+	void testToEntity_thenToStoredTraceRecord_withoutExecution_leavesExecutionColumnsNullAndMapsBackToNull() {
+		StoredTraceRecord stored = newRecord(ASSERTION, new VerificationResult(true, "kid-1", 1000L, "Ed25519"),
+				null);
+
+		TraceRecordEntry entity = TraceEntityMapper.toEntity(stored, "jansId=x,ou=records,ou=trace,ou=lock,o=jans", TRACE_KEYS);
+
+		assertNull(entity.getExecKey());
+		assertNull(entity.getExecId());
+		assertNull(entity.getExecAuthority());
+		StoredTraceRecord roundTripped = TraceEntityMapper.toStoredTraceRecord(entity);
+		assertNull(roundTripped.getExecution());
+		assertEquals(stored.getIdentity(), roundTripped.getIdentity());
+		assertEquals(stored.getAssertionRaw(), roundTripped.getAssertionRaw());
 	}
 
 	@Test

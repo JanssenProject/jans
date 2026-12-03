@@ -12,6 +12,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
+import io.jans.lock.service.trace.TraceConstants;
+import io.jans.lock.service.trace.error.TraceValidationException;
 import io.jans.lock.service.trace.parse.ParsedAssertion;
 import jakarta.enterprise.context.ApplicationScoped;
 
@@ -39,7 +41,7 @@ public class EventKindValidatorRegistry {
 
 	public EventKindValidatorRegistry() {
 		this(Arrays.asList(new AuthorizationDecisionValidator(), new CapabilityInvokedValidator(),
-				new RuntimeEffectValidator()));
+				new RuntimeEffectValidator(), new AuthenticationEventValidator(), new ExecutionStartedValidator()));
 	}
 
 	/**
@@ -47,7 +49,7 @@ public class EventKindValidatorRegistry {
 	 * @return the correlation inputs extracted for this record
 	 * @throws IllegalStateException if {@code assertion.getEventKind()} has no registered
 	 *         validator; unreachable once {@code CommonAssertionValidator} has run, since it
-	 *         already restricts {@code trace.event_kind} to the MVP catalog
+	 *         already restricts {@code trace.event_kind} to the catalog
 	 */
 	public CorrelationInputs validate(ParsedAssertion assertion) {
 		EventKindValidator validator = validatorsByKind.get(assertion.getEventKind());
@@ -55,6 +57,8 @@ public class EventKindValidatorRegistry {
 			throw new IllegalStateException("No EventKindValidator registered for kind '"
 					+ assertion.getEventKind() + "'; CommonAssertionValidator should have rejected it already");
 		}
+
+		validateAuthenticatedByParents(assertion);
 
 		CorrelationInputs.Builder builder = new CorrelationInputs.Builder()
 				.executionAuthority(assertion.getExecutionAuthority())
@@ -67,6 +71,29 @@ public class EventKindValidatorRegistry {
 		validator.validate(assertion, builder);
 
 		return builder.build();
+	}
+
+	/**
+	 * Relationship type {@code authenticated_by} is accepted only on {@code EXECUTION_STARTED} and at
+	 * most once per record. The parent is not looked up: it may arrive later.
+	 */
+	private static void validateAuthenticatedByParents(ParsedAssertion assertion) {
+		boolean seen = false;
+		List<ParsedAssertion.ParentRecordId> parents = assertion.getParentRecordIds();
+		for (int i = 0; i < parents.size(); i++) {
+			if (!TraceConstants.RELATIONSHIP_AUTHENTICATED_BY.equals(parents.get(i).getRelationshipType())) {
+				continue;
+			}
+			String path = "parent_record_ids[" + i + "].relationship_type";
+			if (!TraceConstants.EVENT_KIND_EXECUTION_STARTED.equals(assertion.getEventKind())) {
+				throw new TraceValidationException(TraceValidationException.ERROR_INVALID_ASSERTION, "invalid:" + path);
+			}
+			if (seen) {
+				throw new TraceValidationException(TraceValidationException.ERROR_INVALID_ASSERTION,
+						"duplicate:" + path);
+			}
+			seen = true;
+		}
 	}
 
 }

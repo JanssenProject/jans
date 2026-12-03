@@ -79,7 +79,7 @@ public abstract class TraceStoreContractTest {
 			String chainProducerId, String chainInstanceId, String chainId, long seq, long receiptSeq,
 			List<TokenRef> tokenRefs) {
 		RecordIdentity identity = new RecordIdentity(DOMAIN, producerId, recordId);
-		ExecutionIdentity execution = new ExecutionIdentity(DOMAIN, execAuthority, execId);
+		ExecutionIdentity execution = execId == null ? null : new ExecutionIdentity(DOMAIN, execAuthority, execId);
 		ChainIdentity chainIdentity = new ChainIdentity(DOMAIN, chainProducerId, chainInstanceId, chainId);
 		ChainPosition chainPosition = new ChainPosition(chainIdentity, seq);
 		VerificationResult verification = new VerificationResult(true, "kid-1", 1000L, "Ed25519");
@@ -285,6 +285,24 @@ public abstract class TraceStoreContractTest {
 		assertEquals(2, page.size());
 		assertEquals("record-3", page.get(0).getIdentity().getRecordId());
 		assertEquals("record-4", page.get(1).getIdentity().getRecordId());
+	}
+
+	// -- records: without execution pair ---------------------------------------------------------
+
+	@Test
+	void testRecordWithoutExecution_storedAndFoundByIdButNeverByExecution() throws Exception {
+		store.insertRecord(newRecord("producer-1", "record-no-exec", null, null, 1L, 1L));
+		store.insertRecord(newRecord("producer-1", "record-exec", "authority-1", "exec-1", 2L, 2L));
+
+		StoredTraceRecord found = store.findRecord(new RecordIdentity(DOMAIN, "producer-1", "record-no-exec")).get();
+
+		assertNull(found.getExecution());
+		assertEquals(1, store.findRecordsByBareRecordId(DOMAIN, "record-no-exec").size());
+		List<StoredTraceRecord> byExecution = store
+				.findRecordsByExecution(new ExecutionIdentity(DOMAIN, "authority-1", "exec-1"), 0, 100);
+		assertEquals(Arrays.asList("record-exec"), recordIds(byExecution));
+		assertEquals(Arrays.asList("authority-1"), store.findExecutionAuthorities(DOMAIN, "exec-1"));
+		assertTrue(store.findExecutionAuthorities(DOMAIN, "record-no-exec").isEmpty());
 	}
 
 	// -- records: policy store release search ----------------------------------------------------

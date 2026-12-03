@@ -306,6 +306,38 @@ final class EventKindValidationSupport {
 	}
 
 	/**
+	 * Requires {@code parent.field} to be a single token reference object that follows the
+	 * {@code tokens[]} entry rules (design §7.3).
+	 */
+	static TokenRef requireTokenRef(JsonNode parent, String field, String path) {
+		return extractTokenRef(requireObject(parent, field, path), path);
+	}
+
+	static void optionalTokenRef(JsonNode parent, String field, String path) {
+		if (present(parent, field)) {
+			requireTokenRef(parent, field, path);
+		}
+	}
+
+	/**
+	 * Requires {@code parent.field} to be an object with non-empty string {@code issuer} and
+	 * {@code sub}.
+	 */
+	static void requireHumanIdentity(JsonNode parent, String field, String path) {
+		JsonNode identity = requireObject(parent, field, path);
+		requireNonEmptyString(identity, "issuer", path + ".issuer", MAX_SUBJECT_ID_LENGTH);
+		requireNonEmptyString(identity, "sub", path + ".sub", MAX_SUBJECT_ID_LENGTH);
+	}
+
+	/** Requires {@code parent.field} to be an opaque fingerprint: {@code sha256:<64 hex>} or the generic form. */
+	static void requireFingerprint(JsonNode parent, String field, String path) {
+		String value = requireNonEmptyString(parent, field, path, null);
+		if (!TraceConstants.HASH_PATTERN.matcher(value).matches() && !FINGERPRINT_PATTERN.matcher(value).matches()) {
+			throw new TraceValidationException(TraceValidationException.ERROR_INVALID_ASSERTION, "invalid:" + path);
+		}
+	}
+
+	/**
 	 * Validates the optional {@code tokens[]} array common to every event kind (design §7.3) and
 	 * returns the extracted {@link TokenRef}s.
 	 */
@@ -330,7 +362,7 @@ final class EventKindValidationSupport {
 		return result;
 	}
 
-	private static TokenRef extractTokenRef(JsonNode entry, String entryPath) {
+	static TokenRef extractTokenRef(JsonNode entry, String entryPath) {
 		rejectRawTokenMaterial(entry);
 
 		String issuer = requireNonEmptyString(entry, "issuer", entryPath + ".issuer", null);
@@ -348,12 +380,8 @@ final class EventKindValidationSupport {
 			return new TokenRef(issuer, tokenType,
 					requireNonEmptyString(entry, "jti", entryPath + ".jti", MAX_JTI_LENGTH), null);
 		}
-		String fingerprint = requireNonEmptyString(entry, FINGERPRINT, entryPath + "." + FINGERPRINT, null);
-		if (!TraceConstants.HASH_PATTERN.matcher(fingerprint).matches()
-				&& !FINGERPRINT_PATTERN.matcher(fingerprint).matches()) {
-			throw new TraceValidationException(TraceValidationException.ERROR_INVALID_ASSERTION,
-					"invalid:" + entryPath + "." + FINGERPRINT);
-		}
+		requireFingerprint(entry, FINGERPRINT, entryPath + "." + FINGERPRINT);
+		String fingerprint = entry.get(FINGERPRINT).textValue();
 		return new TokenRef(issuer, tokenType, null, fingerprint);
 	}
 
