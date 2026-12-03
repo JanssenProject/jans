@@ -6,6 +6,7 @@ import java.util.Collection;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.Objects;
 import java.util.stream.Collectors;
 
 public class NameIdentifiers {
@@ -14,7 +15,13 @@ public class NameIdentifiers {
 
     public NameIdentifiers(List<String> nameIds) {
 
-        this.nameIds = nameIds != null ? List.copyOf(nameIds) : List.of() ;
+        this.nameIds = nameIds != null ? List.copyOf(
+            nameIds.stream()
+                .filter(Objects::nonNull)
+                .map( String::trim)
+                .filter( nameId -> !nameId.isBlank())
+                .toList() )
+            : List.of() ;
     }
 
     public static NameIdentifiers empty() {
@@ -25,6 +32,7 @@ public class NameIdentifiers {
     public static NameIdentifiers of(List<String> nameIds) {
 
         List<String> newNameIds = nameIds.stream()
+            .filter(Objects::nonNull)
             .map( String::trim )
             .filter( nameId -> !nameId.isBlank() )
             .toList();
