@@ -139,7 +139,8 @@ The following sub-commands are supported by the certmanager command:
         Otherwise the job stops with an error before any key is changed.
 
         After the delay, `auth-keys.jks` is pushed to every auth container listed at that moment (on Kubernetes only Ready pods are listed) and once to each container that was listed before the delay but is not listed now.
-        If the push to a listed container fails, or the listing fails or lists no container, an extra round lists the containers again and pushes to every listed one that does not hold the new `auth-keys.jks` yet.
+        If the push to a listed container fails, or the listing fails or lists no container, and `privkey-push-retries` allows another round, an extra round lists the containers again and pushes to those that have not verified the new `auth-keys.jks` yet.
+        A container that has verified it is not checked again.
         If no container verified the new `auth-keys.jks`, the second `jansRevision` increase and the switch to `privkey-push-strategy` are skipped and a warning is logged.
 
         Example:

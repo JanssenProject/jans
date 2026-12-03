@@ -447,7 +447,10 @@ def test_failed_pod_is_retried_and_receives_jks(handler, monkeypatch, caplog):
     """transient failure on one container: job must not fail, it must get the new JKS on a later round"""
     meta = handler.meta_client
     meta.flaky["auth-b"] = 2
-    sleeps = _record_sleeps(monkeypatch)
+    revisions_at_waits = []
+    sleeps = _record_sleeps(
+        monkeypatch, lambda sleep_number: revisions_at_waits.append(list(handler.backend.revisions)),
+    )
 
     with caplog.at_level("WARNING"):
         handler.patch()
@@ -459,6 +462,8 @@ def test_failed_pod_is_retried_and_receives_jks(handler, monkeypatch, caplog):
     assert handler.backend.revisions == [11, 12]
     # delay + two retry waits of the default 10 seconds
     assert sleeps == [60, 10, 10]
+    # the reload is written only after the last retry: at the delay and at both waits only the first write exists
+    assert revisions_at_waits == [[11], [11], [11]]
     # the warning of a failed round names the round, the JKS, the number of failing containers and the wait
     round_warnings = [record.getMessage() for record in caplog.records if record.getMessage().startswith("round ")]
     assert round_warnings == [
@@ -628,7 +633,7 @@ UNREADABLE_CHECKSUMS = [
 
 @pytest.mark.parametrize("unreadable", UNREADABLE_CHECKSUMS)
 def test_unreadable_checksums_after_restore_are_not_counted_as_verified(handler, monkeypatch, caplog, unreadable):
-    """restore ran, but neither checksum can be read afterwards -> two empty checksums must not count as a match"""
+    """restore ran, but the checksum of the restored JKS cannot be read -> empty must not count as a match"""
     meta = handler.meta_client
     meta.docker_style = isinstance(unreadable, DockerResult)
     jks = handler.jks_path
@@ -705,6 +710,45 @@ def test_verified_restore_is_logged_as_warning_not_error(handler, monkeypatch, c
     messages = [record.getMessage() for record in caplog.records]
     assert any(message.startswith("restored previous") and "auth-a" in message for message in messages)
     assert not any("unable to verify restore" in message for message in messages)
+
+
+def test_restore_from_a_backup_changed_during_the_push_is_not_reported_as_restored(handler, monkeypatch, caplog):
+    """the .backup changes after it was verified, so the restored JKS differs from the recorded one -> not verified"""
+    meta = handler.meta_client
+    jks = handler.jks_path
+    handler.privkey_push_retries = 0
+    meta.partial.add("auth-a")
+    original_copy = meta.copy_to_container
+
+    def copy_to_container(container, path):
+        original_copy(container, path)
+        if container == "auth-a" and path == jks:
+            meta.files["auth-a"][f"{jks}.backup"] = b"rewritten-by-another-process"
+
+    meta.copy_to_container = copy_to_container
+    _skip_sleeps(monkeypatch)
+
+    with caplog.at_level("WARNING"):
+        handler.patch()
+
+    messages = [record.getMessage() for record in caplog.records]
+    assert any("unable to verify restore" in message and "auth-a" in message for message in messages)
+    assert not any(message.startswith("restored previous") for message in messages)
+
+
+def test_restore_without_a_recorded_backup_checksum_is_not_reported_as_restored(handler, caplog):
+    """defensive case (restore follows a recorded checksum): no checksum to compare with -> not reported as restored"""
+    meta = handler.meta_client
+    jks = handler.jks_path
+    meta.files["auth-a"][f"{jks}.backup"] = b"old-jks"
+    assert "auth-a" not in handler._original_backups
+
+    with caplog.at_level("WARNING"):
+        handler._restore_jks_backup("auth-a", jks)
+
+    messages = [record.getMessage() for record in caplog.records]
+    assert any("unable to verify restore" in message and "auth-a" in message for message in messages)
+    assert not any(message.startswith("restored previous") for message in messages)
 
 
 def test_pods_are_not_listed_again_after_a_round_without_failures(handler, monkeypatch):

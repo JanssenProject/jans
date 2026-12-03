@@ -402,21 +402,25 @@ class AuthHandler:
         self._original_backups[name] = current_sum
 
     def _restore_jks_backup(self, container: Any, jks_fn: str) -> None:
-        """Restore the verified backup of the previous JKS after a failed push and log whether it worked."""
+        """Restore the previous JKS after a failed push and log whether it equals the backup verified before the push.
+
+        The restored file is compared with the checksum recorded in ``_original_backups`` when the backup was verified,
+        so a restore is reported only when the JKS is again the one the container had before the push.
+        """
         name = self.meta_client.get_container_name(container)
         try:
             # -p keeps the pre-rotation modification time, so jks_sync.py (CN_SYNC_JKS_ENABLED) pulls the new JKS later
             self.meta_client.exec_cmd(container, f"cp -p {jks_fn}.backup {jks_fn}")
             # make sure the restore really happened, otherwise a partial JKS may remain on the container
             restored_sum = self._remote_sha256(container, jks_fn)
-            backup_sum = self._remote_sha256(container, f"{jks_fn}.backup")
+            original_sum = self._original_backups.get(name)
             # an empty checksum means "could not be read" and must never count as a match
-            if restored_sum and restored_sum == backup_sum:
+            if restored_sum and restored_sum == original_sum:
                 logger.warning("restored previous %s on %s", jks_fn, name)
             else:
                 logger.error(
-                    "unable to verify restore of previous %s on %s; the container may have an incomplete keystore "
-                    "and should be restarted",
+                    "unable to verify restore of previous %s on %s; the container may have an incomplete or unexpected "
+                    "keystore and should be restarted",
                     jks_fn, name,
                 )
         except Exception as exc:  # noqa: BLE001
@@ -537,8 +541,8 @@ class AuthHandler:
         Such a container, if it still runs, keeps its previous JKS until it is restarted (it then loads the new one
         from the secret): it keeps signing with the previous keys, which stay published in the JWKS, but it cannot
         sign with an algorithm added in this rotation, nor decrypt requests encrypted to the new keys. A container
-        whose restore failed or could not be verified may hold an incomplete JKS; that is logged as an error by
-        ``_restore_jks_backup``. A container that was never listed (not before the delay, not in any round) was
+        whose restore failed or could not be verified may hold an incomplete or unexpected JKS; that is logged as an
+        error by ``_restore_jks_backup``. A container that was never listed (not before the delay, not in any round) was
         never pushed to and is not named.
         """
         not_updated_names = sorted(failed_names - updated_names)
