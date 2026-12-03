@@ -80,8 +80,8 @@ macro_rules! sparkv_tests {
             );
             assert_eq!(
                 sparkv.expiries.len(),
-                2,
-                "overwriting adds a new expiry entry"
+                1,
+                "an overwrite should replace the key's expiry"
             );
 
             assert!(
@@ -305,7 +305,11 @@ macro_rules! sparkv_tests {
                 sparkv.get("keyA").is_none(),
                 "keyA should be gone after pop"
             );
-            assert_eq!(sparkv.expiries.len(), 1, "pop does not remove expiry entry");
+            assert_eq!(
+                sparkv.expiries.len(),
+                0,
+                "pop should remove the key's expiry"
+            );
         }
 
         #[test]
@@ -382,8 +386,8 @@ macro_rules! sparkv_tests {
             std::thread::sleep(std::time::Duration::from_millis(20));
             assert_eq!(
                 sparkv.expiries.len(),
-                3,
-                "overwriting key does not remove old expiry"
+                2,
+                "overwriting a key should replace its old expiry"
             );
             assert_eq!(sparkv.len(), 2, "should have 2 unique keys");
 
@@ -395,7 +399,7 @@ macro_rules! sparkv_tests {
             assert_eq!(
                 sparkv.expiries.len(),
                 2,
-                "stale expiry entry should be removed"
+                "both live keys should keep their expiry"
             );
             assert_eq!(sparkv.len(), 2, "items should not be deleted");
         }
@@ -463,7 +467,7 @@ macro_rules! sparkv_tests {
             assert_eq!(
                 sparkv.expiries.len(),
                 2,
-                "auto clear should remove expired expiry entry"
+                "the overwrite should have replaced the expiring entry"
             );
             assert_eq!(sparkv.len(), 2, "should have 2 items after auto clear");
 
@@ -982,6 +986,30 @@ macro_rules! sparkv_tests {
                 "expired entry should be auto-cleared"
             );
             assert!(sparkv.contains_key("other"), "newly set entry should exist");
+        }
+
+        #[test]
+        fn one_expiry_per_stored_key() {
+            let mut sparkv = <$sparkv_type>::new();
+            for _ in 0..100 {
+                sparkv
+                    .set("same", "v".into(), later(), &[])
+                    .expect("an overwrite should be stored");
+            }
+            for i in 0..100 {
+                let key = format!("gone{i}");
+                sparkv
+                    .set(&key, "v".into(), later(), &[])
+                    .expect("the entry should be stored");
+                sparkv.pop(&key).expect("the entry should be removed");
+            }
+
+            assert_eq!(sparkv.len(), 1, "only the overwritten key should remain");
+            assert_eq!(
+                sparkv.expiries.len(),
+                1,
+                "overwrites and removals should leave no stale expiry"
+            );
         }
 
         #[test]

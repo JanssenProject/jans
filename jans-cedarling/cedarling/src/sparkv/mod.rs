@@ -4,7 +4,7 @@
  *
  * Copyright (c) 2024 U-Zyn Chua
  */
-use std::collections::{BTreeMap, BinaryHeap, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 mod config;
 mod error;
@@ -37,7 +37,8 @@ where
     pub config: Config,
     data: M,
     index: HashMapIndex,
-    expiries: BinaryHeap<ExpEntry>,
+    /// One entry per stored key, earliest expiry first.
+    expiries: BTreeSet<ExpEntry>,
     /// An optional function that calculates the memory size of a value.
     ///
     /// Used by `ensure_item_size`.
@@ -121,7 +122,7 @@ where
         SparKV {
             config,
             data: M::new(),
-            expiries: BinaryHeap::new(),
+            expiries: BTreeSet::new(),
             index: HashMapIndex::new(),
             // This will underestimate the size of most things.
             size_calculator: Some(|v| std::mem::size_of_val(v)),
@@ -134,7 +135,7 @@ where
         SparKV {
             config,
             data: M::new(),
-            expiries: BinaryHeap::new(),
+            expiries: BTreeSet::new(),
             index: HashMapIndex::new(),
             size_calculator: sizer,
         }
@@ -168,10 +169,15 @@ where
         let item: KvEntry<T> = KvEntry::new(key, value, expired_at);
         let exp_item: ExpEntry = ExpEntry::from_kv_entry(&item);
 
-        self.expiries.push(exp_item);
+        if let Some(replaced) = self.data.insert(key.into(), item) {
+            self.expiries.remove(&ExpEntry {
+                expired_at: replaced.expired_at,
+                key: replaced.key,
+            });
+        }
+        self.expiries.insert(exp_item);
         self.index
             .add_key_value(index::IndexKey(key.into()), index::ValueKey(key.into()));
-        self.data.insert(key.into(), item);
 
         for index_key in index_keys {
             self.add_additional_index(key, index_key);
@@ -203,7 +209,7 @@ where
 
     #[must_use]
     pub fn get_oldest_key_by_expiration(&self) -> Option<&ExpEntry> {
-        self.expiries.peek()
+        self.expiries.first()
     }
 
     /// The keys of entries that have not expired.
@@ -235,11 +241,21 @@ where
     }
 
     pub fn pop(&mut self, key: &str) -> Option<T> {
-        let item = self.data.remove(key)?;
-        self.index.remove_value_key(&index::ValueKey(item.key));
+        let KvEntry {
+            key,
+            value,
+            expired_at,
+        } = self.remove_entry(key)?;
+        self.expiries.remove(&ExpEntry { expired_at, key });
+        Some(value)
+    }
 
-        // Does not delete expiry entry from BinaryHeap as it's expensive.
-        Some(item.value)
+    /// Removes `key` from the map and the index; the caller removes its expiry.
+    fn remove_entry(&mut self, key: &str) -> Option<KvEntry<T>> {
+        let item = self.data.remove(key)?;
+        self.index
+            .remove_value_key(&index::ValueKey(item.key.clone()));
+        Some(item)
     }
 
     /// Entries stored, including expired ones not yet purged: counting only live
@@ -261,40 +277,25 @@ where
         self.get_item(key).is_some()
     }
 
-    /// Removes only last element from expires `BinaryHeap`, even if value is not expired.
+    /// Removes the entry that expires first, even if it is live.
     /// Is used when [`Config::earliest_expiration_eviction`] is true
     fn remove_last(&mut self) {
-        while let Some(exp_item) = self.expiries.pop() {
-            if let Some(kv_entry) = self.data.get(&exp_item.key)
-                && kv_entry.key == exp_item.key
-                && kv_entry.expired_at == exp_item.expired_at
-            {
-                self.pop(&exp_item.key);
-                return;
-            }
+        if let Some(first) = self.expiries.pop_first() {
+            self.remove_entry(&first.key);
         }
     }
 
     pub fn clear_expired(&mut self) -> usize {
         let now = Utc::now();
         let mut cleared_count: usize = 0;
-        while let Some(exp_item) = self.expiries.peek().cloned() {
-            if exp_item.expired_at.is_live(now) {
-                break;
-            }
-            let should_pop = match self.data.get(&exp_item.key) {
-                Some(kv_entry) => {
-                    kv_entry.key == exp_item.key && kv_entry.expired_at == exp_item.expired_at
-                },
-                None => false,
-            };
-
-            if should_pop {
-                cleared_count += 1;
-                self.pop(&exp_item.key);
-            }
-            // remove current item from expiries
-            self.expiries.pop();
+        while self
+            .expiries
+            .first()
+            .is_some_and(|first| !first.expired_at.is_live(now))
+            && let Some(expired) = self.expiries.pop_first()
+        {
+            self.remove_entry(&expired.key);
+            cleared_count += 1;
         }
         cleared_count
     }

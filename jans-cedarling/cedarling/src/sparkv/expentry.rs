@@ -8,10 +8,12 @@
 use super::expires_at::ExpiresAt;
 use super::kventry::KvEntry;
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+/// Ordered by expiry, then key: the set holds one entry per key, and its first
+/// entry expires next.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
 pub struct ExpEntry {
-    pub key: String,
     pub expired_at: ExpiresAt,
+    pub key: String,
 }
 
 impl ExpEntry {
@@ -20,23 +22,6 @@ impl ExpEntry {
             key: kv_entry.key.clone(),
             expired_at: kv_entry.expired_at,
         }
-    }
-}
-
-impl Ord for ExpEntry {
-    // Match in opposite direction (min-heap), so that the smallest element is at the top.
-    fn cmp(&self, other: &Self) -> std::cmp::Ordering {
-        match self.expired_at.cmp(&other.expired_at) {
-            std::cmp::Ordering::Less => std::cmp::Ordering::Greater,
-            std::cmp::Ordering::Equal => std::cmp::Ordering::Equal,
-            std::cmp::Ordering::Greater => std::cmp::Ordering::Less,
-        }
-    }
-}
-
-impl PartialOrd for ExpEntry {
-    fn partial_cmp(&self, other: &Self) -> Option<std::cmp::Ordering> {
-        Some(self.cmp(other))
     }
 }
 
@@ -69,16 +54,27 @@ mod tests {
     }
 
     #[test]
-    fn test_cmp() {
-        let item_small = expiring_in("k1", Duration::seconds(10));
-        let item_big = expiring_in("k2", Duration::seconds(8000));
+    fn earlier_expiry_comes_first() {
+        let soon = expiring_in("b", Duration::seconds(10));
+        let late = expiring_in("a", Duration::seconds(8000));
         assert!(
-            item_small > item_big,
-            "min-heap: smaller TTL should be greater in ordering"
+            soon < late,
+            "the earlier expiry should sort first, whatever the key"
         );
-        assert!(
-            item_big < item_small,
-            "min-heap: larger TTL should be smaller in ordering"
-        );
+    }
+
+    #[test]
+    fn same_expiry_orders_by_key() {
+        let expired_at = ExpiresAt::after(Utc::now(), Duration::seconds(10)).expect("positive");
+        let a = ExpEntry {
+            expired_at,
+            key: "a".into(),
+        };
+        let b = ExpEntry {
+            expired_at,
+            key: "b".into(),
+        };
+        assert!(a < b, "the same expiry should order by key");
+        assert_ne!(a, b, "entries for two keys are not equal");
     }
 }
