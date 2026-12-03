@@ -9,7 +9,7 @@ tags:
 Get up and running quickly with the Janssen Project. Choose a quick start
 guide below based on what you want to try:
 
-## Janssen server Quick Start
+## Janssen Server Quick Start
 
 Deploy Janssen Server using [Docker containers](../janssen-server/install/docker-install/quick-start.md) or [Helm-based local Kubernetes environment](../janssen-server/install/helm-install/prerequisites/local.md). This is the fastest way to
 get a working Janssen Server instance for testing and development.

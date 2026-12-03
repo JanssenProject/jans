@@ -631,7 +631,7 @@ const cedarling = await initFromArchiveBytes(config, bytes);
 
 ## Verifying policy store signatures
 
-Agama Lab publishes each `.cjar` with a Sigstore (cosign keyless) bundle, `<store>.cjar.sigstore.json`, that signs the whole archive. With [`CEDARLING_POLICY_STORE_SIGSTORE_MODE`](./cedarling-properties.md#verifying-policy-store-signatures) set to `enforce`, Cedarling loads a `.cjar` only if that bundle verifies for the configured signer:
+Agama Lab publishes each `.cjar` with a Sigstore (Cosign keyless) bundle, `<store>.cjar.sigstore.json`, that signs the whole archive. With [`CEDARLING_POLICY_STORE_SIGSTORE_MODE`](./cedarling-properties.md#verifying-policy-store-signatures) set to `enforce`, Cedarling loads a `.cjar` only if that bundle verifies for the configured signer:
 
 ```json
 "CEDARLING_POLICY_STORE_SIGSTORE_MODE": "enforce",
@@ -859,7 +859,7 @@ The `policies` field describes the Cedar policies that will be used in Cedarling
 ```
 
 - **unique_policy_id**: (_String_) A unique policy ID used to for tracking and auditing purposes.
-- **description** : (_String_) A brief description of cedar policy
+- **description** : (_String_) A brief description of Cedar policy
 - **policy_content** : (_String_ | _Object_) The Cedar Policy. See [policy_content](#policy_content) below.
 
 ### `policy_content`
@@ -876,7 +876,7 @@ Where _Object_ - An object with `encoding`, `content_type` and `body` keys. For 
 }
 ```
 
-Where _String_ - The policy in cedar format, encoded as Base64. For example:
+Where _String_ - The policy in Cedar format, encoded as Base64. For example:
 
 ```json
 "policy_content": "cGVybWl0KAogICAgc..."
@@ -1402,11 +1402,11 @@ Here `Jans::Access_Token` tokens appear as `context.tokens.acme_access_token` an
 
 You can manually create your Cedar policies and schema in
 [Visual Studio](https://marketplace.visualstudio.com/items?itemName=cedar-policy.vscode-cedar).
-Make sure you run the cedar command line tool to validate both your schema and policies.
+Make sure you run the Cedar command line tool to validate both your schema and policies.
 
 The easiest way to author your policy store is to use the Policy Designer in
 [Agama Lab](https://cloud.gluu.org/agama-lab). This tool helps you define the policies, schema and
-trusted IDPs and to publish a policy store to a Github repository.
+trusted IDPs and to publish a policy store to a GitHub repository.
 
 ### Minimum Cedar Schema
 
@@ -1451,8 +1451,8 @@ For `authorize_multi_issuer`, add token entities with the required structure. Se
 
 ## Note on test fixtures
 
-You will notice that test fixtures in the cedarling code base are quite often in yaml rather than in json.
+You will notice that test fixtures in the Cedarling code base are quite often in yaml rather than in json.
 
-yaml is intended for **cedarling internal use only**.
+yaml is intended for **Cedarling internal use only**.
 
 The rationale is that yaml has excellent support for embedded, indented, multiline string values. That is far easier to read than base64 encoded json strings, and is beneficial for debugging and validation that test cases are correct.

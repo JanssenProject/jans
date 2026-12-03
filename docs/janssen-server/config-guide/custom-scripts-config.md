@@ -179,7 +179,7 @@ Server Response:
 
 ## Update an existing Custom Script
 
-`put-config-scripts` operation-id can be used to update any existing script on the Janssen server.
+`put-config-scripts` operation-id can be used to update any existing script on the Janssen Server.
 
 
 ```

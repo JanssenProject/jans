@@ -173,10 +173,6 @@ pub enum TransportError {
     #[error("invalid gRPC endpoint URL: {0}")]
     #[cfg(feature = "grpc")]
     InvalidUri(String),
-
-    #[error("failed to parse access token: {0}")]
-    #[cfg(feature = "grpc")]
-    InvalidAccessToken(#[from] tonic::metadata::errors::InvalidMetadataValue),
 }
 
 #[cfg(test)]

@@ -48,7 +48,7 @@ This module has next properties:
 3) asimba_entity_id - Set the issuer of the authentication request. This would usually be the URL of the issuing web application
    Example: https://test.gluu.info/saml
 
-4) saml_use_authn_context - Specify if Saml request should contains samlp:RequestedAuthnContext section.
+4) saml_use_authn_context - Specify if SAML request should contains samlp:RequestedAuthnContext section.
    Allowed values: true/false
    Example: true
 
@@ -56,32 +56,32 @@ This module has next properties:
    This property isn't required when saml_use_authn_context has value 'false'
    Example: urn:oasis:names:tc:SAML:2.0:nameid-format:persistent
 
-6) saml_deployment_type - Specify deployment mode. It's optional property. If this property isn't specified Saml script
-   tries to find user in local LDAP by 'Persistent Id' specified in Saml response. If this property has 'map' value Saml script map
-   should map 'Persistent Id' to local user account. If this property has 'enroll' value Saml script should add new user to local LDAP
+6) saml_deployment_type - Specify deployment mode. It's optional property. If this property isn't specified SAML script
+   tries to find user in local LDAP by 'Persistent Id' specified in SAML response. If this property has 'map' value SAML script map
+   should map 'Persistent Id' to local user account. If this property has 'enroll' value SAML script should add new user to local LDAP
    with status 'register'. In order to map IDP attributes to local attributes it uses propertiessaml_idp_attributes_list and
    saml_local_attributes_list.
    Allowed values: map/enroll/enroll_all_attr
    Example: enroll
 
-7) saml_validate_response - Specify if Saml script should valide Saml response signature. The path to IdP certificate should be specified in
-   asimba_saml_certificate_file property. It's optional property. Default mode specify to validate Saml response.
+7) saml_validate_response - Specify if SAML script should valide SAML response signature. The path to IdP certificate should be specified in
+   asimba_saml_certificate_file property. It's optional property. Default mode specify to validate SAML response.
    Allowed values: true/false
    Example: true
 
-8) saml_client_configuration_attribute - Specify oxAuth client entry attribute name which contains Saml configuration in JSON format which
+8) saml_client_configuration_attribute - Specify oxAuth client entry attribute name which contains SAML configuration in JSON format which
    allow to override next properties: asimba_saml_certificate_file, asimba_entity_id, saml_use_authn_context, saml_idp_attributes_list, saml_local_attributes_list.
    It's optional property.
    Property asimba_saml_certificate_file isn't mandatory. If the value is empty Smal script use global asimba_saml_certificate_file value.
    Example: oxAuthExtraConf
    Example content of client oxAuthExtraConf attribute: {"saml_certificate_file": "", "asimba_entity_id": "https://localhost/app1", "saml_use_authn_context": "false", "saml_idp_attributes_list": "http://schemas.xmlsoap.org/ws/2005/05/identity/claims/name, http://schemas.xmlsoap.org/ws/2005/05/identity/claims/emailaddress, http://schemas.xmlsoap.org/ws/2005/05/identity/claims/givenname, http://schemas.xmlsoap.org/ws/2005/05/identity/claims/surname, http://schemas.xmlsoap.org/ws/2005/05/identity/claims/surname", "saml_local_attributes_list": "uid, mail, givenName, sn, cn"}
 
-9) saml_idp_attributes_list - Comma separated list of attribute names. Specify list of IdP attributes which Saml scrpt should use to map to local attributes.
+9) saml_idp_attributes_list - Comma separated list of attribute names. Specify list of IdP attributes which SAML scrpt should use to map to local attributes.
    It's optional property. It's manadatory only if saml_deployment_type has value 'enroll'.
    The count of attributes in this property should be equal to count attributes in saml_local_attributes_list property.
    Example: http://schemas.xmlsoap.org/ws/2005/05/identity/claims/name, http://schemas.xmlsoap.org/ws/2005/05/identity/claims/emailaddress, http://schemas.xmlsoap.org/ws/2005/05/identity/claims/givenname, http://schemas.xmlsoap.org/ws/2005/05/identity/claims/surname, http://schemas.xmlsoap.org/ws/2005/05/identity/claims/surname
 
-10) saml_local_attributes_list - Comma separated list of attribute names. Specify list of local attributes mapped from Saml response.
+10) saml_local_attributes_list - Comma separated list of attribute names. Specify list of local attributes mapped from SAML response.
     It's optional property. It's manadatory only if saml_deployment_type has value 'enroll'.
     The count of attributes in this property should be equal to count attributes in saml_idp_attributes_list property.
     Local attributes list should contains next mandatory attributes: uid, mail, givenName, sn, cn.

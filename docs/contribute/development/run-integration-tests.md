@@ -35,12 +35,12 @@ to create VM on developer workstation or use a remote cloud VM.
 
 ## Install Janssen Server
 
-Install the Janssen server using one of the methods described in the
+Install the Janssen Server using one of the methods described in the
 VM installation guide. Note the points below when
 following installation instructions.
 
 - Make a note
-  of the `host name` that you assign to the Janssen server during the 
+  of the `host name` that you assign to the Janssen Server during the 
   installation. For this guide, the Janssen hostname would be `janssen.op.io`
 - Choose to install with test data load. This can be achieved by using 
   the `-t` switch when invoking the setup script
@@ -50,8 +50,8 @@ Use the [VM installation guide](../../janssen-server/install/vm-install/README.m
 complete set of instructions.
 
 Once the installation is complete, check if the `.well-known` end-points of the
-Janssen server from the browser. A successful response will ascertain that the
-The Janssen server running inside the local VM is healthy and also accessible
+Janssen Server from the browser. A successful response will ascertain that the
+Janssen Server running inside the local VM is healthy and also accessible
 from the developer's machine.
 
 !!! Note
@@ -112,7 +112,7 @@ needs to have the appropriate
 certificate installed. Update cacerts using the steps below:
 
 
-- extract certificate for Janssen server with name `janssen.op.io`
+- extract certificate for Janssen Server with name `janssen.op.io`
   ```shell title="On Developer Workstation"
   openssl s_client -connect test.local.jans.io:443 2>&1 |sed -ne '/-BEGIN CERTIFICATE-/,/-END CERTIFICATE-/p' > /tmp/httpd.crt
   ```
@@ -133,7 +133,7 @@ developer workstation as well, we will
 create and configure the code base on the developer workspace to run integration
 tests.
 
-Get Janssen server code from [Janssen GitHub repository](https://github.com/JanssenProject/jans). Note the path to this location, we will refer to it as `source-base`.
+Get Janssen Server code from [Janssen GitHub repository](https://github.com/JanssenProject/jans). Note the path to this location, we will refer to it as `source-base`.
 
 Janssen Server is composed of multiple modules. For example `source-base/jans-auth-server`, `source-base/jans-link` etc.
 
@@ -199,7 +199,7 @@ from the `jans-auth-server` workspace.
 
 Each module in Janssen Server has its tests that have to be executed separately.
 For example, to run integration tests for `jans-auth-server` module, run the
-following maven command at the directory level:
+following Maven command at the directory level:
 
   ```
   mvn -Dcfg=janssen.op.io test
@@ -207,7 +207,7 @@ following maven command at the directory level:
 
 ### Configuring the jans-core module
 
-This module does not require a profile setup. It can be built with below maven
+This module does not require a profile setup. It can be built with below Maven
 command.
 
 ```shell
@@ -217,7 +217,7 @@ mvn clean compile install
 ### Configuring the jans-link module
 
 This module does not require a profile setup. It can be built with the below
-maven command.
+Maven command.
 
 ```shell
 mvn clean compile install
@@ -226,16 +226,16 @@ mvn clean compile install
 ### Configuring the jans-orm module
 
 This module does not require a profile setup. It can be built with the below
-maven command.
+Maven command.
 
 ```shell
 mvn clean compile install
 ```
 
-### Configuring the agama module
+### Configuring the Agama module
 
 This module does not require a profile setup. It can be built with the below
-maven command.
+Maven command.
 
 ```shell
 mvn clean compile install
@@ -244,7 +244,7 @@ mvn clean compile install
 ### Configuring the SCIM module
 
 This module does not require a profile setup. It can be built with the below
-maven command.
+Maven command.
 
 #### Profile setup for client and server modules
 

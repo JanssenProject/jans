@@ -81,7 +81,9 @@ pub use custom_token::{CustomTokenError, CustomTokenProcessor, ProcessedTokenCla
 pub(crate) use decode::*;
 pub(crate) use error::*;
 pub use loading_info::TrustedIssuerLoadingInfo;
+pub(crate) use status_list::StatusCheckError;
 pub(crate) use token::{CustomTokenIssuerMeta, Token, TokenClaims, TokenIssuer};
+use token_cache::Lookup;
 pub(crate) use token_cache::TokenCache;
 pub(crate) use validation::ValidateJwtError;
 
@@ -102,22 +104,21 @@ use self::fetch::{GetFromUrl, OpenIdConfig};
 use crate::http::HttpClient;
 use crate::log::Logger;
 use chrono::Utc;
-use issuer_index::IssuerIndex;
-use key_service::KeyService;
+use issuer_index::{IssuerIndex, LoadedIssuer};
+use key_service::{DecodingKeyInfo, KeyService};
 use loading_state::TrustedIssuerLoadingState;
 use log_entry::JwtLogEntry;
-use status_list::{JwtStatus, JwtStatusError, StatusListCache};
+use status_list::IssuerStatusList;
 use std::borrow::Cow;
 use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
+use token_cache::TokenKind;
 use tokio::sync::Notify;
 use tokio_util::sync::CancellationToken;
 use trusted_issuers_loader::TrustedIssuerLoader;
 use uuid7::Uuid;
-use validation::{
-    JwtValidator, JwtValidatorCache, OwnedValidatorInfo, TokenKind, ValidatedJwt, ValidatorInfo,
-};
+use validation::ValidatedJwt;
 
 /// A JWT whose mapping no trusted issuer declares. Never returned to the caller: the
 /// token is dropped and this only feeds the log and metrics.
@@ -142,7 +143,6 @@ pub(crate) fn parse_numeric_date(value: &serde_json::Value) -> Option<i64> {
 
 /// Handles JWT validation
 pub(crate) struct JwtService {
-    validators: Arc<JwtValidatorCache>,
     key_service: Arc<KeyService>,
     issuer_configs: Arc<IssuerIndex>,
     logger: Option<Logger>,
@@ -158,8 +158,6 @@ pub(crate) struct JwtService {
 struct IssuerConfig {
     /// The [`TrustedIssuer`] config loaded from the policy store
     policy: Arc<TrustedIssuer>,
-    /// The JWT token types this issuer declares, by entity type.
-    tokens: HashMap<EntityTypeName, TokenEntityMetadata>,
     /// The [`OpenIdConfig`] loaded from the IDP's `/.well-known/openid-configuration` endpoint
     openid_config: Option<OpenIdConfig>,
 }
@@ -319,7 +317,9 @@ impl<'a> MultiIssuerTokenValidator<'a> {
                     .handle_custom_token(self.custom_processor, target, self.custom_timeout, &ctx)
                     .await
             },
-            TokenTypeKind::Jwt { issuer, .. } => service.validate_jwt_token(issuer, &ctx)?,
+            TokenTypeKind::Jwt { issuer, metadata } => {
+                service.validate_jwt_token(issuer, metadata, &ctx)?
+            },
         };
 
         Ok(match outcome {
@@ -386,9 +386,7 @@ impl JwtService {
 
         warn_if_jwt_validation_disabled(jwt_config, logger.as_ref());
 
-        let status_lists = StatusListCache::default();
         let issuer_configs = Arc::new(IssuerIndex::new());
-        let validators = Arc::new(JwtValidatorCache::default());
         let key_service = Arc::new(KeyService::new());
 
         let token_cache = TokenCache::new(
@@ -408,9 +406,7 @@ impl JwtService {
 
         let loader = TrustedIssuerLoader {
             jwt_config: jwt_config.clone(),
-            status_lists: status_lists.clone(),
             issuer_configs: issuer_configs.clone(),
-            validators: validators.clone(),
             key_service: key_service.clone(),
             token_cache: token_cache.clone(),
             logger: logger.clone(),
@@ -437,7 +433,6 @@ impl JwtService {
         }
 
         Ok(Self {
-            validators,
             key_service,
             issuer_configs,
             logger,
@@ -449,44 +444,39 @@ impl JwtService {
         })
     }
 
-    /// Validates a single JWT with the validator of its `iss` and mapping, and
-    /// returns the decoded claims. Only the issuer the mapping names has such a
-    /// validator, so a token of another issuer fails here.
+    /// Validates a JWT sent under a mapping of the trusted issuer `issuer_name`
+    /// and returns its claims. The issuer's validator refuses a token signed with
+    /// an unsupported algorithm or naming another issuer before any key is looked
+    /// up, and the key comes from that issuer, never from the `iss` the token
+    /// names.
     fn validate_single_token(
         &self,
-        token_kind: &TokenKind,
+        issuer_name: &IssuerName,
+        required_claims: &HashSet<String>,
         jwt: &str,
     ) -> Result<ValidatedJwt, ValidateJwtError> {
         let decoded_jwt = decode_jwt(jwt)?;
+        let issuer = self
+            .issuer_configs
+            .get(issuer_name.as_str())
+            .ok_or_else(|| ValidateJwtError::IssuerNotLoaded(issuer_name.to_string()))?;
+        issuer.validator.check_unverified(&decoded_jwt)?;
 
-        // Get decoding key
-        let decoding_key_info = decoded_jwt.decoding_key_info();
-        let decoding_key = self.key_service.get_key(&decoding_key_info);
-
-        if decoding_key.is_none()
-            && let Some(iss) = &decoding_key_info.issuer
-        {
+        let iss = issuer.config.policy.iss_claim();
+        let decoding_key = self.key_service.get_key(&DecodingKeyInfo {
+            issuer: Some(iss.clone()),
+            kid: decoded_jwt.header.kid.clone(),
+            algorithm: decoded_jwt.header.alg,
+        });
+        if decoding_key.is_none() {
             self.signal_jwks_refresh(iss);
         }
 
-        // get validator; only the configured `iss` of `trusted_iss` has one for
-        // this mapping, so a token of another issuer fails here
-        let normalized_iss = decoded_jwt.iss();
-        let validator_key = ValidatorInfo {
-            iss: normalized_iss.as_ref(),
-            token_kind: token_kind.clone(),
-            algorithm: decoded_jwt.header.alg,
-        };
-        let validator: Arc<JwtValidator> = self
-            .validators
-            .get(&validator_key)
-            .ok_or(ValidateJwtError::MissingValidator(validator_key.owned()))?;
-
-        // validate JWT
-        // NOTE: the JWT will be validated depending on the validator's settings that
-        // was set on initialization
-        // The validator has also required the token type's `required_claims`.
-        validator.validate_jwt(jwt, decoding_key)
+        issuer.validator.validate_jwt(
+            jwt,
+            decoding_key,
+            required_claims.iter().map(String::as_str),
+        )
     }
 
     /// Flush cached custom-token verdicts, leaving JWT cache entries intact.
@@ -609,16 +599,26 @@ impl JwtService {
     fn validate_jwt_token(
         &self,
         trusted_iss: &Arc<TrustedIssuer>,
+        token_meta: &TokenEntityMetadata,
         ctx: &TokenCallCtx<'_>,
     ) -> Result<TokenOutcome, MultiIssuerValidationError> {
         let token_kind = TokenKind::AuthorizeMultiIssuer(Cow::Borrowed(&ctx.token.mapping));
 
-        if let Some(cedar_token) = self.token_cache.find(&token_kind, &ctx.token.payload) {
-            return Ok(TokenOutcome::Validated(cedar_token));
-        }
+        let miss = match self.token_cache.lookup_jwt(
+            &token_kind,
+            &ctx.token.payload,
+            trusted_iss.iss_claim(),
+        ) {
+            Lookup::Hit(cedar_token) => return Ok(TokenOutcome::Validated(cedar_token)),
+            Lookup::Miss(miss) => miss,
+        };
 
         // Validate JWT using existing single token validation
-        match self.validate_single_token(&token_kind, &ctx.token.payload) {
+        match self.validate_single_token(
+            &trusted_iss.name,
+            &token_meta.required_claims,
+            &ctx.token.payload,
+        ) {
             Ok(validated_jwt) => {
                 self.metrics.record_jwt_validation(true);
 
@@ -629,12 +629,7 @@ impl JwtService {
                 let cedar_token =
                     Arc::new(Token::new(claims, TokenIssuer::Jwt(trusted_iss.clone())));
 
-                self.token_cache.save(
-                    &token_kind,
-                    &ctx.token.payload,
-                    cedar_token.clone(),
-                    ctx.now,
-                );
+                miss.save(cedar_token.clone(), ctx.now);
 
                 Ok(TokenOutcome::Validated(cedar_token))
             },
@@ -679,9 +674,10 @@ impl JwtService {
         };
 
         // Serve a still-valid cached result if present.
-        if let Some(cached) = self.token_cache.find(&token_kind, &input.payload) {
-            return Ok(cached);
-        }
+        let miss = match self.token_cache.lookup_custom(&token_kind, &input.payload) {
+            Lookup::Hit(cached) => return Ok(cached),
+            Lookup::Miss(miss) => miss,
+        };
 
         let started = Utc::now();
         let outcome: Result<Arc<Token>, MultiIssuerValidationError> = async {
@@ -737,13 +733,7 @@ impl JwtService {
             let cedar_token = Arc::new(Token::new(claims, TokenIssuer::Custom(meta)));
 
             if cacheable {
-                self.token_cache.save_with_expiration(
-                    &token_kind,
-                    &input.payload,
-                    cedar_token.clone(),
-                    now,
-                    expiration,
-                );
+                miss.save_with_expiration(cedar_token.clone(), now, expiration);
             }
 
             Ok(cedar_token)
@@ -841,11 +831,11 @@ fn warn_if_jwt_validation_disabled(jwt_config: &JwtConfig, logger: Option<&Logge
 
 #[cfg(test)]
 mod test {
-    use super::JwtService;
     use super::TrustedIssuerLoadingInfo;
     use super::test_utils::*;
     use super::{CheckedToken, TokenValidation, ValidatedToken};
     use super::{CustomTokenError, CustomTokenProcessor, ProcessedTokenClaims, Token, TokenIssuer};
+    use super::{JwtService, ValidateJwtError};
     use crate::JwtConfig;
     use crate::app_types::PdpID;
     use crate::authz::MultiIssuerValidationError;
@@ -859,6 +849,7 @@ mod test {
     use crate::common::policy_store::{IssuerName, TestJwtIssuer};
     use crate::http::HttpClient;
     use crate::http::HttpClientConfig;
+    use crate::jwt_config::{TrustedIssuerLoaderConfig, WorkersCount};
     use crate::log::{LogStrategy, Logger};
     use crate::{DropReason, LogConfig, LogLevel, LogStorage, LogTypeConfig, MemoryLogConfig};
     use async_trait::async_trait;
@@ -2291,5 +2282,352 @@ mod test {
         // Test failed_trusted_issuer_ids
         let failed_ids = jwt_service.failed_trusted_issuer_ids();
         assert!(failed_ids.is_empty());
+    }
+
+    /// A static issuer on its own mock server, serving `keys` as its JWKS.
+    struct StaticIdp {
+        server: mockito::ServerGuard,
+        keys: KeyPair,
+    }
+
+    impl StaticIdp {
+        async fn start(kid: &str) -> Self {
+            let mut server = mockito::Server::new_async().await;
+            let keys = generate_keypair_hs256(Some(kid)).expect("should generate keys");
+            server
+                .mock("GET", "/keys")
+                .with_status(200)
+                .with_header("content-type", "application/json")
+                .with_body(
+                    json!({ "keys": generate_jwks(std::slice::from_ref(&keys)).keys }).to_string(),
+                )
+                .create();
+            Self { server, keys }
+        }
+
+        fn iss(&self) -> String {
+            self.server.url()
+        }
+
+        /// Trusted issuer `name` of this server declaring `entity_type`, whose
+        /// tokens must carry `required_claims`.
+        fn issuer(&self, name: &str, entity_type: &str, required_claims: &[&str]) -> TestJwtIssuer {
+            let iss = self.iss();
+            TrustedIssuer::new(
+                IssuerName::for_test(name),
+                Url::parse(&iss).expect("valid url"),
+                KeySource::Static {
+                    jwks: Url::parse(&format!("{iss}/keys")).expect("valid url"),
+                },
+            )
+            .with_tokens(HashMap::from([(
+                entity_type.to_string(),
+                TokenEntityMetadata::builder()
+                    .required_claims(required_claims.iter().map(ToString::to_string).collect())
+                    .build(),
+            )]))
+        }
+
+        fn token(&self, claims: &serde_json::Value) -> String {
+            generate_token_using_claims(claims, &self.keys).expect("should sign token")
+        }
+    }
+
+    /// A service for `token_types` that records its error metrics in `metrics`.
+    async fn service_with_metrics(
+        token_types: &TokenTypes,
+        jwt_sig_validation: bool,
+        metrics: &Arc<MetricsCollector>,
+    ) -> JwtService {
+        JwtService::new(
+            &JwtConfig {
+                jwks: None,
+                jwt_sig_validation,
+                jwt_status_validation: false,
+                signature_algorithms_supported: HashSet::from_iter([Algorithm::HS256]),
+                ..Default::default()
+            },
+            token_types,
+            None,
+            metrics.clone(),
+            HTTP_CLIENT.clone(),
+        )
+        .await
+        .expect("the service should start")
+    }
+
+    /// How many times the error with metric key `key` was recorded.
+    fn error_count(metrics: &MetricsCollector, key: &str) -> i64 {
+        metrics
+            .snapshot_and_reset()
+            .error_counters
+            .get(key)
+            .copied()
+            .unwrap_or(0)
+    }
+
+    /// Whether `err` is the refusal of a token's `iss`.
+    fn is_invalid_issuer(err: &ValidateJwtError) -> bool {
+        matches!(
+            err,
+            ValidateJwtError::ValidateJwt(e)
+                if *e.kind() == jsonwebtoken::errors::ErrorKind::InvalidIssuer
+        )
+    }
+
+    /// A token sent under another trusted issuer's mapping is refused for its
+    /// `iss` before any key is looked up, even though its own issuer signed it.
+    #[test]
+    async fn token_of_another_trusted_issuer_is_refused_as_invalid_issuer() {
+        let acme = StaticIdp::start("acme_key").await;
+        let beta = StaticIdp::start("beta_key").await;
+        let token_types = TokenTypes::build(
+            [
+                acme.issuer("Acme", "Acme::Access_token", &[]),
+                beta.issuer("Beta", "Beta::Access_token", &[]),
+            ],
+            [],
+        )
+        .expect("test token types should build");
+        let metrics = Arc::new(MetricsCollector::new(MetricsMode::Local));
+        let svc = service_with_metrics(&token_types, true, &metrics).await;
+
+        let token = beta.token(&json!({ "iss": beta.iss(), "sub": "u", "exp": u64::MAX }));
+        let err = svc
+            .validate_single_token(&IssuerName::for_test("Acme"), &HashSet::new(), &token)
+            .expect_err("a token of another issuer must be refused");
+        assert!(
+            is_invalid_issuer(&err),
+            "the token must fail its `iss` check, got {err:?}"
+        );
+
+        let tokens = vec![TokenInput::new("Acme::Access_token".to_string(), token)];
+        let result = validate_all(&svc, &tokens, None, &token_types, None).await;
+
+        assert!(
+            matches!(
+                result,
+                Err(MultiIssuerValidationError::TokenValidationFailed)
+            ),
+            "a token of another issuer must be dropped, got {result:?}"
+        );
+        let snapshot = metrics.snapshot_and_reset().error_counters;
+        assert_eq!(
+            snapshot.get("jwt.validation_failed"),
+            Some(&1),
+            "the token must fail its `iss` check, got {snapshot:?}"
+        );
+        assert_eq!(
+            snapshot.get("jwt.missing_key"),
+            None,
+            "the `iss` check must run before any key lookup, got {snapshot:?}"
+        );
+    }
+
+    /// A token without `iss` is refused for it, before any key is looked up.
+    #[test]
+    async fn token_without_iss_is_refused_as_invalid_issuer() {
+        let acme = StaticIdp::start("acme_key").await;
+        let token_types = TokenTypes::build([acme.issuer("Acme", "Acme::Access_token", &[])], [])
+            .expect("test token types should build");
+        let metrics = Arc::new(MetricsCollector::new(MetricsMode::Local));
+        let svc = service_with_metrics(&token_types, true, &metrics).await;
+
+        let token = acme.token(&json!({ "sub": "u", "exp": u64::MAX }));
+        let err = svc
+            .validate_single_token(&IssuerName::for_test("Acme"), &HashSet::new(), &token)
+            .expect_err("a token without `iss` must be refused");
+        assert!(
+            is_invalid_issuer(&err),
+            "the token must fail its `iss` check, got {err:?}"
+        );
+
+        let tokens = vec![TokenInput::new("Acme::Access_token".to_string(), token)];
+        let result = validate_all(&svc, &tokens, None, &token_types, None).await;
+
+        assert!(
+            matches!(
+                result,
+                Err(MultiIssuerValidationError::TokenValidationFailed)
+            ),
+            "a token without `iss` must be dropped, got {result:?}"
+        );
+        let snapshot = metrics.snapshot_and_reset().error_counters;
+        assert_eq!(
+            snapshot.get("jwt.validation_failed"),
+            Some(&1),
+            "the token must fail its `iss` check, got {snapshot:?}"
+        );
+        assert_eq!(
+            snapshot.get("jwt.missing_key"),
+            None,
+            "the `iss` check must run before any key lookup, got {snapshot:?}"
+        );
+    }
+
+    /// `iss` is a single string (RFC 7519 §4.1.1), so an array is refused even
+    /// when it names the issuer and the issuer signed the token.
+    #[test]
+    async fn token_with_array_iss_is_refused_as_invalid_issuer() {
+        let acme = StaticIdp::start("acme_key").await;
+        let token_types = TokenTypes::build([acme.issuer("Acme", "Acme::Access_token", &[])], [])
+            .expect("test token types should build");
+        let metrics = Arc::new(MetricsCollector::new(MetricsMode::Local));
+        let svc = service_with_metrics(&token_types, true, &metrics).await;
+
+        let token = acme.token(&json!({
+            "iss": ["https://other.example", acme.iss()],
+            "sub": "u",
+            "exp": u64::MAX,
+        }));
+        let err = svc
+            .validate_single_token(&IssuerName::for_test("Acme"), &HashSet::new(), &token)
+            .expect_err("an `iss` array must be refused");
+
+        assert!(
+            is_invalid_issuer(&err),
+            "the token must fail its `iss` check, got {err:?}"
+        );
+    }
+
+    /// A token signed with an algorithm outside `signature_algorithms_supported`
+    /// is refused by name, whether or not signatures are checked.
+    #[test]
+    async fn unsupported_algorithm_is_refused() {
+        for jwt_sig_validation in [true, false] {
+            let acme = StaticIdp::start("acme_key").await;
+            let token_types =
+                TokenTypes::build([acme.issuer("Acme", "Acme::Access_token", &[])], [])
+                    .expect("test token types should build");
+            let metrics = Arc::new(MetricsCollector::new(MetricsMode::Local));
+            let svc = service_with_metrics(&token_types, jwt_sig_validation, &metrics).await;
+
+            let token = generate_token_with_alg(
+                &json!({ "iss": acme.iss(), "sub": "u", "exp": u64::MAX }),
+                &acme.keys,
+                Algorithm::HS512,
+            )
+            .expect("should sign token");
+            let tokens = vec![TokenInput::new("Acme::Access_token".to_string(), token)];
+            let result = validate_all(&svc, &tokens, None, &token_types, None).await;
+
+            assert!(
+                matches!(
+                    result,
+                    Err(MultiIssuerValidationError::TokenValidationFailed)
+                ),
+                "an HS512 token must be dropped (signatures checked: {jwt_sig_validation}), \
+                 got {result:?}"
+            );
+            assert_eq!(
+                error_count(&metrics, "jwt.unsupported_algorithm"),
+                1,
+                "the algorithm must be named as unsupported (signatures checked: \
+                 {jwt_sig_validation})"
+            );
+        }
+    }
+
+    /// A token for a trusted issuer that failed to load is refused as such.
+    #[test]
+    async fn token_of_issuer_not_loaded_is_refused() {
+        let mut server = mockito::Server::new_async().await;
+        server
+            .mock("GET", "/.well-known/openid-configuration")
+            .with_status(500)
+            .create();
+        let keys = generate_keypair_hs256(Some("acme_key")).expect("should generate keys");
+        let iss = server.url();
+        let issuer = TrustedIssuer::from_configuration(
+            "Acme",
+            Url::parse(&format!("{iss}/.well-known/openid-configuration")).expect("valid url"),
+        )
+        .expect("the configuration endpoint derives an iss")
+        .with_tokens(HashMap::from([(
+            "Acme::Access_token".to_string(),
+            TokenEntityMetadata::builder().build(),
+        )]));
+        let token_types = TokenTypes::build([issuer], []).expect("test token types should build");
+        let metrics = Arc::new(MetricsCollector::new(MetricsMode::Local));
+        // loaded in the background, so the service starts though the issuer fails
+        let svc = JwtService::new(
+            &JwtConfig {
+                jwks: None,
+                jwt_sig_validation: true,
+                jwt_status_validation: false,
+                signature_algorithms_supported: HashSet::from_iter([Algorithm::HS256]),
+                trusted_issuer_loader: TrustedIssuerLoaderConfig::Async {
+                    workers: WorkersCount::MIN,
+                },
+                ..Default::default()
+            },
+            &token_types,
+            None,
+            metrics.clone(),
+            HTTP_CLIENT.clone(),
+        )
+        .await
+        .expect("the service should start while its issuer loads");
+
+        let token =
+            generate_token_using_claims(&json!({ "iss": iss, "sub": "u", "exp": u64::MAX }), &keys)
+                .expect("should sign token");
+        let tokens = vec![TokenInput::new("Acme::Access_token".to_string(), token)];
+        let result = validate_all(&svc, &tokens, None, &token_types, None).await;
+
+        assert!(
+            matches!(
+                result,
+                Err(MultiIssuerValidationError::TokenValidationFailed)
+            ),
+            "a token of an issuer that is not loaded must be dropped, got {result:?}"
+        );
+        assert_eq!(
+            error_count(&metrics, "jwt.issuer_not_loaded"),
+            1,
+            "the token must be refused because its issuer is not loaded"
+        );
+    }
+
+    /// Two trusted issuers sharing an `iss` check each token against the token
+    /// type of the mapping it was sent under.
+    #[test]
+    async fn issuers_sharing_iss_check_each_token_with_its_own_metadata() {
+        let idp = StaticIdp::start("idp_key").await;
+        let token_types = TokenTypes::build(
+            [
+                idp.issuer("Acme", "Acme::Access_token", &["x"]),
+                idp.issuer("Beta", "Beta::Access_token", &[]),
+            ],
+            [],
+        )
+        .expect("test token types should build");
+        let metrics = Arc::new(MetricsCollector::new(MetricsMode::Local));
+        let svc = service_with_metrics(&token_types, true, &metrics).await;
+
+        let token = idp.token(&json!({ "iss": idp.iss(), "sub": "u", "exp": u64::MAX }));
+        let tokens = vec![
+            TokenInput::new("Acme::Access_token".to_string(), token.clone()),
+            TokenInput::new("Beta::Access_token".to_string(), token),
+        ];
+        let out = validate_all(&svc, &tokens, None, &token_types, None)
+            .await
+            .expect("the Beta token should validate");
+
+        assert!(
+            matches!(
+                &out[..],
+                [
+                    TokenValidation::Dropped(DropReason::JwtValidationFailed),
+                    TokenValidation::Accepted(_),
+                ]
+            ),
+            "Acme requires `x` and Beta does not, got {out:?}"
+        );
+        assert_eq!(
+            error_count(&metrics, "jwt.missing_claims"),
+            1,
+            "the Acme token must miss its required claim"
+        );
     }
 }

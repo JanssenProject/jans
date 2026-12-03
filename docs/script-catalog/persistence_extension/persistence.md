@@ -30,7 +30,7 @@ The Jans-Auth server contains a [`PersistenceType`](https://github.com/JanssenPr
 ## Hashed Passwords
 
 Hashed passwords can be created using any method from this [enum](https://github.com/JanssenProject/jans/blob/main/jans-orm/core/src/main/java/io/jans/orm/operation/auth/PasswordEncryptionMethod.java), instead of the native/default SSHA256.
-The ORM module of the Janssen server does the following:
+The ORM module of the Janssen Server does the following:
 
 1. When User entry is persisted and `userPassword` is specified, ORM calls `createHashedPassword`
 2. User authenticates and the password is checked, the ORM module invokes `compareHashedPasswords` 
