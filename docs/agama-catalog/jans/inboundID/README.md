@@ -2,12 +2,12 @@
 
 Using Agama administrators can delegate authorization to external services like social sites and enterprise access management solutions, e.g. Microsoft Entra ID, Oracle Access Management, etc. In a typical setting users are presented a login form with a "Sign in with..." button for authentication to take place at a given 3rd party in order to get access to a target application.
 
-This process is usually referred to as "inbound identity". In this document the steps required to setup inbound identity in your Janssen server are presented.
+This process is usually referred to as "inbound identity". In this document the steps required to setup inbound identity in your Janssen Server are presented.
 
 ## Requisites
 
-- A Janssen server with config-api installed
-- Starter knowledge of [OAuth2](https://www.ietf.org/rfc/rfc6749)/[OpenId Connect](https://openid.net/developers/how-connect-works/) and the Java programming language
+- A Janssen Server with config-api installed
+- Starter knowledge of [OAuth2](https://www.ietf.org/rfc/rfc6749)/[OpenID Connect](https://openid.net/developers/how-connect-works/) and the Java programming language
 
 ## Terminology
 
@@ -33,7 +33,7 @@ For every provider to support there has to be an Agama flow that must:
 To facilitate administrators' work, the following providers are already implemented:
 
 - Apple
-- Facebook, Github, Google (through the "Generic provider" flow)
+- Facebook, GitHub, Google (through the "Generic provider" flow)
 
 ### Main flow
 
@@ -47,7 +47,7 @@ The actual process of inbound identity occurs here. This flow is already [implem
 
 1. If the resulting profile data lacks a value for e-mail, and the provider was configured to require it, a form is displayed where the user can enter his e-mail address
 
-1. User provisioning takes place, in other words, a local user entry is created in the Janssen server database. If an entry already exists, it is updated as long as the provider is configured to allow so
+1. User provisioning takes place, in other words, a local user entry is created in the Janssen Server database. If an entry already exists, it is updated as long as the provider is configured to allow so
 
 1. The flow finishes successfully and the user gets access to the target application
 
@@ -63,7 +63,7 @@ To start, ensure the Agama engine and bridge are enabled. More info [here](https
 
 Let's add the required libraries to the authentication server:
 
-- Visit [this](https://github.com/JanssenProject/jans/releases) page, navigate to the folder matching your Janssen server version, and download the jar file
+- Visit [this](https://github.com/JanssenProject/jans/releases) page, navigate to the folder matching your Janssen Server version, and download the jar file
 - SSH to the server. Transfer the file to directory `/opt/jans/jetty/jans-auth/custom/libs`
 - Restart the server, e.g. `systemctl restart jans-auth`
 
@@ -88,7 +88,7 @@ Wait 30 seconds and press the `d` key. This will show the result of the deployme
 
 ### Collect providers configurations
 
-For every provider collect OAuth 2.0 configurations - or OpenId Connect if supported. Instructions to do this vary across different social sites. For the case of Facebook, for instance, this is approximately what needs to be done:
+For every provider collect OAuth 2.0 configurations - or OpenID Connect if supported. Instructions to do this vary across different social sites. For the case of Facebook, for instance, this is approximately what needs to be done:
 
 - Login to Facebook and [register](https://developers.facebook.com/docs/development/register) as developer
 - Create an application with Facebook login capabilities
@@ -134,7 +134,7 @@ The table below explains the meaning of properties:
 |`flowQname`|The qualified name of the Agama flow associated to this provider (must exist in `code` directory)|Yes|
 |`displayName`|Short name of the provider (will be shown in the selector page)|Yes|
 |`oauthParams`|The actual OAuth configuration for the given provider. See below|Yes|
-|`openIdParams`|OpenId connect configuration. See notes below|No|
+|`openIdParams`|OpenID connect configuration. See notes below|No|
 |`mappingClassField`|The qualified name of the [attribute mapping](#attribute-mappings) for this provider|Yes|
 |`logoImg`|Relative path to the logo image (will be shown in the selector page)|No|
 |`enabled`|A boolean value indicating whether this provider can be shown (and triggered) from the main flow or not. Default value is `true`|No|
@@ -165,7 +165,7 @@ Property `oauthParams` adheres to the following structure:
 
 Edit the properties you consider relevant for every provider. Generally, from the above table, the first six are the only needed.
 
-Section `openIdParams` can be used when the provider supports OpenId Connect too. This will reduce considerably the amount of properties you will need to supply in section  `oauthParams`. Here's the structure:
+Section `openIdParams` can be used when the provider supports OpenID Connect too. This will reduce considerably the amount of properties you will need to supply in section  `oauthParams`. Here's the structure:
 
 |Name|Description|
 |-|-|

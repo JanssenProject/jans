@@ -75,7 +75,7 @@ Global AS Configurations related to scopes.
 - `introspectionAccessTokenMustHaveIntrospectionScope` - if True, rejects introspection requests if access_token does not have the 'introspection' scope in its authorization header. Comparing to 'uma_protection', 'introspection' scope is not allowed for dynamic registration'. Default value is `false`.
 - `umaAddScopesAutomatically` - add UMA scopes automatically if it is not registered yet
 - `umaGrantAccessIfNoPolicies` - specify whether to grant access to resources if there is no any policies associated with scopes. Default value is `false`.
-- `skipAuthorizationForOpenIdScopeAndPairwiseId` - choose whether to skip authorization if a client has an OpenId scope and a pairwise ID, Default value is `false`.
+- `skipAuthorizationForOpenIdScopeAndPairwiseId` - choose whether to skip authorization if a client has an OpenID scope and a pairwise ID, Default value is `false`.
 - `activeSessionAuthorizationScope` - string value, specified authorization Scope for active session
 - `introspectionAccessTokenMustHaveUmaProtectionScope` - boolean value, if True, rejects introspection requests if access_token does not have the uma_protection scope in its authorization header. Default value is `false`.
 - `introspectionAccessTokenMustHaveIntrospectionScope` - boolean value, if True, rejects introspection requests if access_token does not have the 'introspection' scope in its authorization header. Comparing to 'uma_protection', 'introspection' scope is not allowed for dynamic registration'. Default value is `false`.

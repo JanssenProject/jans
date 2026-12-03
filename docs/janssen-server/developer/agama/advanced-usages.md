@@ -16,7 +16,7 @@ To start, use [`Trigger`](../../../agama/language-reference.md#subflows) to play
 
 1. Remove the `https://.../fl/` portion of the URL
 1. Split the URL obtained into two pieces: a *folder* name and a *remainder*. The remainder starts after the last slash found in the URL, and usually ends in `.fls`
-1. In your Janssen server, locate the directory `/opt/jans/jetty/jans-auth/agama/ftl`
+1. In your Janssen Server, locate the directory `/opt/jans/jetty/jans-auth/agama/ftl`
 1. `cd` to the directory specified by the *folder*
 1. List the contents of the directory and pick the *filename* that best matches the *remainder*
 
@@ -294,7 +294,7 @@ Additionally, the engine by default sends responses with proper HTTP headers so 
 
 ### Code transpilation
 
-The engine has some timers running in the background. One of them [transpiles code](https://github.com/JanssenProject/jans/blob/main/jans-auth-server/agama/engine/src/main/java/io/jans/agama/timer/Transpilation.java) when a change is detected in a given flow's source (written in Agama language). The transpilation process generates vanilla Javascript code runnable through [Mozilla Rhino](https://github.com/mozilla/rhino) by using a transformation chain like  (DSL) flow code -> (ANTLR4) parse tree -> (XML) abstract syntax tree -> JS.
+The engine has some timers running in the background. One of them [transpiles code](https://github.com/JanssenProject/jans/blob/main/jans-auth-server/agama/engine/src/main/java/io/jans/agama/timer/Transpilation.java) when a change is detected in a given flow's source (written in Agama language). The transpilation process generates vanilla JavaScript code runnable through [Mozilla Rhino](https://github.com/mozilla/rhino) by using a transformation chain like  (DSL) flow code -> (ANTLR4) parse tree -> (XML) abstract syntax tree -> JS.
 
 The transformation chain guarantees that a flow written in Agama DSL cannot:
 

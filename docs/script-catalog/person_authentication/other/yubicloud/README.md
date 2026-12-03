@@ -4,7 +4,7 @@ Yubicloud OTP Validataion
 Script contents [here](https://github.com/JanssenProject/jans/jans-linux-setup/static/extension/person_authentication/YubicloudExternalAuthenticator.py)
 
 This is a single step authentication workflow. Instead of a human entering a
-password, Yubico's Yubikey OTP will be taken in as password.
+password, Yubico's YubiKey OTP will be taken in as password.
 
 This script uses the Yubicloud Service by Yubico for validation of the OTP.
 
@@ -31,7 +31,7 @@ Here are the steps required to setup the Yubico OTP as password.
         ii) Enter the client secret as `yubicloud_api_key`
         iii) Enter the client ID as `yubicloud_id`
 
-Now the method `yubicloud` can be set as the authentication mechanism and Yubikey
+Now the method `yubicloud` can be set as the authentication mechanism and YubiKey
 can be used in place of the password of the users for authentication.
 
 
