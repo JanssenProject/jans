@@ -13,8 +13,8 @@ Besides the usual onboarding of a plugin jar file in Casa, administrators must d
 
 - When a user tries to login to Casa, the usual username/password form is presented but also a list of links that can take him to external sites (third-party identity providers) where authentication takes place
 - Once authenticated, user profile data is grabbed from the external site - this is all backchannel
-- A process called _attribute mapping_ is performed on profile data. This is a transformation process that turns incoming profile data into a shape compatible with a regular Jans database user entry
-- If the mapped profile data matches an existing user in the Jans database, the existing entry is updated with the incoming data, otherwise, a new entry is inserted - this is called _user provisioning_. When provisioning occurs, the account has no password associated  
+- A process called _attribute mapping_ is performed on profile data. This is a transformation process that turns incoming profile data into a shape compatible with a regular Janssen Server database user entry
+- If the mapped profile data matches an existing user in the Janssen Server database, the existing entry is updated with the incoming data, otherwise, a new entry is inserted - this is called _user provisioning_. When provisioning occurs, the account has no password associated  
 - Finally the user is given access to Casa
 
 From the perspective of a user already logged into Casa, the experience is as follows:

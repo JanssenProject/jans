@@ -25,7 +25,7 @@ A plugin is an artifact packaged in a Java ARchive (_jar_ file) that augments th
 
 In addition to the above:
 
-- Any plugin can have easy access to the underlying Jans Server database
+- Any plugin can have easy access to the underlying Janssen Server database
 - Plugins can onboard their own libraries (jar files) and classes
 
 ### Tools
@@ -36,7 +36,7 @@ Acquaintance with the following technologies is recommended:
 - ZK 9 framework
 - PF4J framework
 - HTML/CSS/Javascript
-- The underlying database engine used by your Jans Server installation, e.g. PostgreSQL, MySQL, etc.
+- The underlying database engine used by your Janssen Server installation, e.g. PostgreSQL, MySQL, etc.
 
 ### Sample plugins
 
@@ -87,7 +87,7 @@ Given the warning above, there has to be a way to launch a different Agama flow 
 
 ### Requisites
 
-Regardless of the customization required, it is desirable to get acquaintance with Agama [framework](../../agama/introduction.md). This is a good time to go through the Agama developer guide pages found in the  Administration section of Jans Server docs. Specifically, several of the Agama [advanced usages](../../janssen-server/developer/agama/advanced-usages.md#advanced-usages) will help you materialize your requirements.
+Regardless of the customization required, it is desirable to get acquaintance with Agama [framework](../../agama/introduction.md). This is a good time to go through the Agama developer guide pages found in the  Administration section of Janssen Server docs. Specifically, several of the Agama [advanced usages](../../janssen-server/developer/agama/advanced-usages.md#advanced-usages) will help you materialize your requirements.
 
 Extract [the Agama project](https://github.com/JanssenProject/jans/releases/download/vreplace-janssen-version/casa-agama-vreplace-janssen-version-project.zip) to your development machine. It is useful to get an idea of how and what the out-of-the-box project does. Also, keep the [Freemarker](https://freemarker.apache.org/docs/index.html) manual at hand.
 

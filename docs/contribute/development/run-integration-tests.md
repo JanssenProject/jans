@@ -51,8 +51,7 @@ complete set of instructions.
 
 Once the installation is complete, check if the `.well-known` end-points of the
 Janssen Server from the browser. A successful response will ascertain that the
-
-The Janssen Server running inside the local VM is healthy and also accessible
+Janssen Server running inside the local VM is healthy and also accessible
 from the developer's machine.
 
 !!! Note

@@ -19,14 +19,14 @@ The Janssen Server implements the [Agama framework](../../../agama/introduction.
 
 - The deployer: a piece of software capable of deploying [Agama projects](./projects-deployment.md) to the engine.
 
-The rest of this document describes implementation-specific details of the engine bundled with the Jans Server. These details give shape to the requirements abstractly defined for an Agama-compliant [engine](../../../agama/execution-rules.md).
+The rest of this document describes implementation-specific details of the engine bundled with the Janssen Server. These details give shape to the requirements abstractly defined for an Agama-compliant [engine](../../../agama/execution-rules.md).
 
 !!! Note
     Ensure both the Agama engine and the bridge are [enabled](./engine-bridge-config.md#availability) in the Janssen Server to effectively use engine's features
 
 ## Launching flows
 
-Flows can be launched by sending an (OpenID Connect) authentication request to the user's browser. This usually boils down to making a redirection to a URL looking like `https://<jans-server-name>/jans-auth/restv1/authorize?acr_values=agama_flowQname&scope=...&response_type=...&redirect_uri=https...&client_id=...&state=...`. Check the OpenID Connect [spec](https://openid.net/specs/openid-connect-core-1_0.html) for more details. Note Jans Server is spec-compliant.
+Flows can be launched by sending an (OpenID Connect) authentication request to the user's browser. This usually boils down to making a redirection to a URL looking like `https://<jans-server-name>/jans-auth/restv1/authorize?acr_values=agama_flowQname&scope=...&response_type=...&redirect_uri=https...&client_id=...&state=...`. Check the OpenID Connect [spec](https://openid.net/specs/openid-connect-core-1_0.html) for more details. Note Janssen Server is spec-compliant.
 
 Things to highlight:
 
@@ -44,7 +44,7 @@ obj = { success: true, data: { userId: "john_doe" } }
 Finish obj 
 ```
 
-By default `userId` maps to the `uid` attribute that generally all user entries already have in the database of Jans Server, in other words, the "user name". This attribute is configurable though via property `finish_userid_db_attribute` of the [bridge script](./engine-bridge-config.md#bridge-configuration). In some cases, you would like to change that to `mail` in order to pass things like `{ success: true, data: { userId: "john_doe@jd.me" } }` for instance.
+By default `userId` maps to the `uid` attribute that generally all user entries already have in the database of Janssen Server, in other words, the "user name". This attribute is configurable though via property `finish_userid_db_attribute` of the [bridge script](./engine-bridge-config.md#bridge-configuration). In some cases, you would like to change that to `mail` in order to pass things like `{ success: true, data: { userId: "john_doe@jd.me" } }` for instance.
 
 !!! Important
     If the database lookup does not produce exactly one user entry, this is treated as a failed authentication attempt by the authentication server.
