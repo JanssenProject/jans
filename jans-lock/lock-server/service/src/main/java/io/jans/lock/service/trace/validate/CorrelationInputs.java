@@ -55,10 +55,16 @@ public final class CorrelationInputs {
 		this.policy = builder.policy;
 	}
 
+	/**
+	 * @return the execution authority, or {@code null} when the record carries no execution pair
+	 */
 	public String getExecutionAuthority() {
 		return executionAuthority;
 	}
 
+	/**
+	 * @return the execution id, or {@code null} when the record carries no execution pair
+	 */
 	public String getTraceExecutionId() {
 		return traceExecutionId;
 	}

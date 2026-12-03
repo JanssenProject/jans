@@ -79,7 +79,7 @@ public final class StoredTraceRecord {
 		this.verification = Objects.requireNonNull(verification, "verification");
 		this.receipt = Objects.requireNonNull(receipt, "receipt");
 		this.flags = new IngestionFlags(Objects.requireNonNull(flags, "flags"));
-		this.execution = Objects.requireNonNull(execution, "execution");
+		this.execution = execution;
 		this.chainPosition = Objects.requireNonNull(chainPosition, "chainPosition");
 		this.prevRecordHash = Objects.requireNonNull(prevRecordHash, "prevRecordHash");
 		this.tokenRefs = tokenRefs == null ? Collections.emptyList()
@@ -119,6 +119,10 @@ public final class StoredTraceRecord {
 		return flags.copy();
 	}
 
+	/**
+	 * @return the execution the record belongs to, or {@code null} for a record without an execution
+	 *         pair (an {@code AUTHENTICATION_EVENT}); such a record matches no execution lookup
+	 */
 	public ExecutionIdentity getExecution() {
 		return execution;
 	}

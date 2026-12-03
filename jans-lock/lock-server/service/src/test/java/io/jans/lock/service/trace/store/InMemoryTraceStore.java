@@ -311,7 +311,7 @@ public class InMemoryTraceStore implements TraceStore {
 
 	@Override
 	public List<StoredTraceRecord> findRecordsByExecution(ExecutionIdentity exec, int start, int count) {
-		return recordsByKey.values().stream().filter(r -> r.getExecution().equals(exec))
+		return recordsByKey.values().stream().filter(r -> exec.equals(r.getExecution()))
 				.sorted(Comparator.comparingLong(r -> r.getReceipt().getReceiptSequence())).skip(Math.max(0, start))
 				.limit(Math.max(0, count)).map(StoredTraceRecord::copy).collect(Collectors.toList());
 	}
@@ -328,7 +328,7 @@ public class InMemoryTraceStore implements TraceStore {
 	public List<String> findExecutionAuthorities(String domainId, String traceExecutionId) {
 		Set<String> authorities = new LinkedHashSet<>();
 		recordsByKey.values().stream()
-				.filter(r -> r.getExecution().getDomainId().equals(domainId)
+				.filter(r -> r.getExecution() != null && r.getExecution().getDomainId().equals(domainId)
 						&& r.getExecution().getTraceExecutionId().equals(traceExecutionId))
 				.sorted(Comparator.comparingLong(r -> r.getReceipt().getReceiptSequence()))
 				.forEach(r -> authorities.add(r.getExecution().getExecutionAuthority()));
