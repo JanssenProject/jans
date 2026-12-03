@@ -2097,7 +2097,7 @@ entries:
       catalog.cattle.io/release-name: janssen
     apiVersion: v2
     appVersion: 0.0.0-nightly
-    created: '2026-12-02T18:19:34.60789009Z'
+    created: '2026-12-03T22:02:24.378660358Z'
     dependencies:
     - condition: global.casa.enabled
       name: casa
@@ -2152,7 +2152,7 @@ entries:
       repository: ''
       version: 0.0.0-nightly
     description: Janssen Access and Identity Management Microservices Chart. This chart deploys each janssen microservice as a separate deployment.
-    digest: c7b91dcd023db4c2021f4b4f20249dd2375bdff1afa95044a88f82e012b4dd2c
+    digest: 36b562e7c41cfe9fee9bbc1c5f776b259da6628b9bbdc8d90e26a1fbc6d3fe3d
     home: https://jans.io
     icon: https://raw.githubusercontent.com/JanssenProject/jans/main/docs/assets/logo/janssen_project_favicon_transparent_50px_50px.png
     kubeVersion: '>=v1.23.0-0'
@@ -2859,9 +2859,9 @@ entries:
       catalog.cattle.io/release-name: janssen-all-in-one
     apiVersion: v2
     appVersion: 0.0.0-nightly
-    created: '2026-12-02T18:19:34.609934747Z'
+    created: '2026-12-03T22:02:24.381460288Z'
     description: Janssen Access and Identity Management All-in-One Chart. This chart deploys the selected janssen microservice all in one deployment.
-    digest: e703a696b2257b28a96054f6d6197bd9c49a2a62fafdb86052935682995f3036
+    digest: 814098bf29d6fbf664a54b3725f38d4381296821ca0713b1e60a62e705936674
     home: https://jans.io
     icon: https://raw.githubusercontent.com/JanssenProject/jans/main/docs/assets/logo/janssen_project_favicon_transparent_50px_50px.png
     kubeVersion: '>=v1.23.0-0'
@@ -2876,4 +2876,4 @@ entries:
     urls:
     - https://github.com/JanssenProject/jans/releases/download/nightly/janssen-all-in-one-0.0.0-nightly.tgz
     version: 0.0.0-nightly
-generated: '2026-12-02T18:19:34.597706957Z'
+generated: '2026-12-03T22:02:24.339497043Z'
