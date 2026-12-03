@@ -11,7 +11,7 @@
 
 use cedarling::{
     AuthorizationConfig, BootstrapConfig, Cedarling, DataStoreConfig, HttpClientConfig, JwtConfig,
-    LogConfig, LogLevel, LogStorage, LogTypeConfig, MemoryLogConfig, PolicyStoreConfig,
+    LogConfig, LogLevel, LogStorage, LogTtl, LogTypeConfig, MemoryLogConfig, PolicyStoreConfig,
     PolicyStoreSource, log_config::StdOutLoggerMode,
 };
 use std::env;
@@ -98,7 +98,7 @@ fn extract_memory_config(args: &[String]) -> LogTypeConfig {
         .parse()
         .expect("Invalid ttl value, should be integer");
     LogTypeConfig::Memory(MemoryLogConfig {
-        log_ttl,
+        log_ttl: LogTtl::from_secs(log_ttl),
         max_item_size: None,
         max_items: None,
     })
