@@ -444,9 +444,10 @@ services.
 ### Certificates
 
 `CEDARLING_LOCK_ACCEPT_INVALID_CERTS` has no effect in any JavaScript runtime:
-the runtime's `fetch` always verifies certificates. The browser must trust the
-certificates of Lock Server and the Auth Server. In Node.js, add a private CA
-with the `NODE_EXTRA_CA_CERTS` environment variable.
+the runtime's `fetch` checks certificates by the runtime's own settings, which
+verify them by default. The browser must trust the certificates of Lock Server
+and the Auth Server. In Node.js, add a private CA with the `NODE_EXTRA_CA_CERTS`
+environment variable.
 
 ### TRACE signing key
 
