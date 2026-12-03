@@ -28,7 +28,7 @@ options you might want to consider are:
 
 1. **nginx**
 
-1. **istio**
+1. **Istio**
 
 1. **f5**
 

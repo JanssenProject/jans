@@ -176,7 +176,7 @@ Now it's time for you to go through the project folder checking one file at a ti
 
 Ensure you make a deep inspection of file `./src/main/resources/assets/user/cred_details.zul`. It contains the markup of the page you visited earlier.
 
-Make an excursion to interface `AuthnMethod` found in `shared` maven module. Note it brings a couple of default methods. Class `SampleCredentialAuthnMethod` implements this interface.
+Make an excursion to interface `AuthnMethod` found in `shared` Maven module. Note it brings a couple of default methods. Class `SampleCredentialAuthnMethod` implements this interface.
 
 ### Editing the project
 

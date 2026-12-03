@@ -28,6 +28,7 @@
 {{- $authzenConfigEnabled := or .Values.routes.authzenConfigEnabled (index .Values.global "auth-server" "ingress" "authzenConfigEnabled") -}}
 {{- $oauthServerConfigEnabled := .Values.routes.oauthServerConfigEnabled -}}
 {{- $lockConfigEnabled := or .Values.routes.lockConfigEnabled (index .Values.global "auth-server" "ingress" "lockConfigEnabled") -}}
+{{- $govopsTraceConfigEnabled := or .Values.routes.govopsTraceConfigEnabled (index .Values.global "auth-server" "ingress" "govopsTraceConfigEnabled") -}}
 {{- $lockAuditEnabled := .Values.routes.lockAuditEnabled -}}
 {{- $lockTraceEnabled := .Values.routes.lockTraceEnabled -}}
 {{- $lockTraceAdminEnabled := .Values.routes.lockTraceAdminEnabled -}}
@@ -152,6 +153,21 @@ spec:
         path:
           type: ReplaceFullPath
           replaceFullPath: /jans-auth/api/v1/configuration
+    backendRefs:
+    - name: {{ $authSvc }}
+      port: 8080
+  {{- end }}
+  {{- if and (index .Values.global "auth-server" "lockEnabled") ($govopsTraceConfigEnabled) }}
+  - matches:
+    - path:
+        type: Exact
+        value: /.well-known/govops-trace-configuration
+    filters:
+    - type: URLRewrite
+      urlRewrite:
+        path:
+          type: ReplaceFullPath
+          replaceFullPath: /jans-auth/api/v1/govops-trace-configuration
     backendRefs:
     - name: {{ $authSvc }}
       port: 8080
