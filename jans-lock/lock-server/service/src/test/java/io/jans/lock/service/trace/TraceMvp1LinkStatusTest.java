@@ -400,7 +400,7 @@ public class TraceMvp1LinkStatusTest {
 		assertEquals(new RecordRef(AUTH_PRODUCER, chain.started), item.getBootstrapLink().getTargetRef());
 		assertNotNull(item.getBootstrapLink().getTarget());
 		assertResolved(item.getAuthenticationLink());
-		assertEquals(PERSON_SUB, item.getInitiator().getSub());
+		assertNull(item.getInitiator());
 		assertEquals(Arrays.asList(
 				new TraceFinding(LinkKind.DECISION, LinkStatus.PENDING, LinkReason.NO_REFERENCE),
 				new TraceFinding(LinkKind.BOOTSTRAP, LinkStatus.CONFLICT, LinkReason.TOKEN_MISMATCH)),

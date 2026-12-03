@@ -93,14 +93,18 @@ public class TraceInvestigationService {
 				TraceLink.refOf(bootstrap), linkResolver.resolveAuthenticationLink(bootstrap));
 	}
 
-	/** @param invocation a {@code CAPABILITY_INVOKED} record */
+	/**
+	 * @param invocation a {@code CAPABILITY_INVOKED} record
+	 * @return the item; its initiator is set only when the bootstrap link is {@code resolved}, it is
+	 *         {@code null} for a pending or conflicting bootstrap link
+	 */
 	public InvocationItem buildInvocationItem(StoredTraceRecord invocation) {
 		Objects.requireNonNull(invocation, "invocation");
 		TraceRecordView view = TraceRecordView.of(invocation);
 		TraceLink decision = linkResolver.resolveDecisionLink(invocation);
 		ExecutionLinks execution = linkResolver.resolveExecutionLinks(invocation);
 
-		TraceRecordView.HumanIdentity initiator = execution.getBootstrap() == null ? null
+		TraceRecordView.HumanIdentity initiator = execution.getBootstrap() == null || !execution.getBootstrapLink().isResolved() ? null
 				: TraceRecordView.of(execution.getBootstrap()).getHumanSponsor();
 		TraceRecordView.Invocation fact = view.getInvocation();
 

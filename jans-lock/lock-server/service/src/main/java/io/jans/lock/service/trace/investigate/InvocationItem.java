@@ -14,10 +14,10 @@ import java.util.Objects;
  * One item of {@code GET <base>/invocations} (MVP+1 §7.4, LOCK-22), built from one
  * {@code CAPABILITY_INVOKED} record. Immutable.
  *
- * <p>{@link #getInitiator()} is the {@code human_sponsor} of the bootstrap record when exactly one
- * bootstrap record exists for the execution, also when the bootstrap link is
- * {@code conflict/token_mismatch}; the finding shows that the link is doubtful. It is {@code null}
- * when the bootstrap is missing or ambiguous. {@link #getFindings()} lists the links that are not
+ * <p>{@link #getInitiator()} is the {@code human_sponsor} of the bootstrap record only when the
+ * bootstrap link is {@code resolved}. It is {@code null} when the bootstrap link is pending or in
+ * conflict (for example {@code token_mismatch} or {@code multiple_candidates}); the finding shows
+ * the link that is doubtful. {@link #getFindings()} lists the links that are not
  * resolved, in the order decision, bootstrap, authentication; it is empty when all three are resolved.
  *
  * @author Yuriy Movchan
@@ -95,7 +95,7 @@ public final class InvocationItem {
 		return traceExecutionId;
 	}
 
-	/** @return the initiator {@code (issuer, sub)}, or {@code null} when no single bootstrap exists */
+	/** @return the initiator {@code (issuer, sub)}, or {@code null} unless the bootstrap link is {@code resolved} */
 	public TraceRecordView.HumanIdentity getInitiator() {
 		return initiator;
 	}
