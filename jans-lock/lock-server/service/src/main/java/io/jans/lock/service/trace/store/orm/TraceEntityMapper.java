@@ -12,6 +12,7 @@ import java.util.Collections;
 import java.util.Date;
 import java.util.List;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -75,15 +76,19 @@ final class TraceEntityMapper {
 		entity.setRecordId(identity.getRecordId());
 		entity.setEventKind(stored.getEventKind());
 		entity.setSignedAt(stored.getSignedAt());
-		entity.setExecKey(traceKeys.executionKey(stored.getExecution()));
-		entity.setExecId(stored.getExecution().getTraceExecutionId());
-		entity.setExecAuthority(stored.getExecution().getExecutionAuthority());
+		ExecutionIdentity execution = stored.getExecution();
+		if (execution != null) {
+			entity.setExecKey(traceKeys.executionKey(execution));
+			entity.setExecId(execution.getTraceExecutionId());
+			entity.setExecAuthority(execution.getExecutionAuthority());
+		}
 		entity.setChainKey(traceKeys.chainKey(chainPosition.getChainIdentity()));
 		entity.setChainPosKey(traceKeys.chainPositionKey(chainPosition));
 		entity.setSeqNum(chainPosition.getSequenceNumber());
 		entity.setPrevRecordHash(stored.getPrevRecordHash());
-		entity.setTokenKeys(stored.getTokenRefs().stream()
-				.map(tokenRef -> traceKeys.tokenKey(identity.getDomainId(), tokenRef)).collect(Collectors.toList()));
+		entity.setTokenKeys(Stream.concat(
+				stored.getTokenRefs().stream().map(tokenRef -> traceKeys.tokenKey(identity.getDomainId(), tokenRef)),
+				stored.getIndexKeys().stream()).distinct().collect(Collectors.toList()));
 		entity.setAssertion(stored.getAssertionRaw());
 		entity.setContentDigest(stored.getContentDigest());
 		entity.setVerification(toVerificationPojo(stored.getVerification()));
@@ -114,8 +119,8 @@ final class TraceEntityMapper {
 		String key = entity.getId();
 		RecordIdentity identity = new RecordIdentity(entity.getDomainId(), entity.getProducerId(),
 				entity.getRecordId());
-		ExecutionIdentity execution = new ExecutionIdentity(entity.getDomainId(), entity.getExecAuthority(),
-				entity.getExecId());
+		ExecutionIdentity execution = entity.getExecKey() == null ? null
+				: new ExecutionIdentity(entity.getDomainId(), entity.getExecAuthority(), entity.getExecId());
 
 		JsonNode assertionRoot = parseAssertion(entity.getAssertion(), key);
 		ChainIdentity chainIdentity = extractChainIdentity(assertionRoot, entity.getDomainId(),
