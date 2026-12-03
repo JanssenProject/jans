@@ -675,6 +675,7 @@ impl Emitter {
                 Err(
                     err @ (PostBulkError::Rejected { .. }
                     | PostBulkError::NotSent { .. }
+                    | PostBulkError::UnusableToken(_)
                     | PostBulkError::UnreadableResponse { .. }),
                 ) => Attempt::Final(err),
             }
@@ -714,7 +715,9 @@ impl Emitter {
                 );
                 // Lock never saw a request that could not be sent, so it refused nothing.
                 let event = match err {
-                    PostBulkError::NotSent(_) => EmitterEvent::Dropped,
+                    PostBulkError::NotSent(_) | PostBulkError::UnusableToken(_) => {
+                        EmitterEvent::Dropped
+                    },
                     _ => EmitterEvent::Rejected,
                 };
                 self.count(event, records);
@@ -1100,7 +1103,9 @@ mod tests {
     use crate::bootstrap_config::TraceConfig;
     use crate::common::app_types::PdpID;
     use crate::common::policy_store::test_utils::fixtures;
-    use crate::lock::{BulkItemResult, BulkSink, PostBulkError, RejectedStatus};
+    use crate::lock::{
+        BulkItemResult, BulkSink, InvalidAccessToken, PostBulkError, RejectedStatus,
+    };
     use crate::log::{LogStrategy, TEST_LOGGER, gen_uuid7};
     use crate::trace::record::{
         DecisionFacts, IssuerRef, Outcome, PolicyFacts, RecordDraft, TokenRef,
@@ -1124,6 +1129,8 @@ mod tests {
         Rejected,
         /// The request could not be sent at all, as with a refused redirect.
         NotSent,
+        /// Lock Server reissued a token that cannot be sent.
+        UnusableToken,
         /// Per record: `None` accepted, `Some(id)` rejected with that error id.
         PerRecord(Vec<Option<&'static str>>),
         /// The whole request refused with `400 invalid_request` and this reason.
@@ -1202,6 +1209,7 @@ mod tests {
                     error: Some("access_denied".to_string()),
                     reason: None,
                 }),
+                Reply::UnusableToken => Err(PostBulkError::UnusableToken(InvalidAccessToken)),
                 Reply::NotSent => Err(PostBulkError::NotSent(
                     crate::http::FinalFailure::InvalidRequest(
                         reqwest::Client::new()
@@ -2138,6 +2146,33 @@ mod tests {
             stats.get("trace.dropped"),
             Some(&1),
             "a record whose request could not be sent is given up"
+        );
+        assert_eq!(
+            stats.get("trace.rejected").copied().unwrap_or(0),
+            0,
+            "Lock never saw the request, so it refused nothing"
+        );
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn an_unusable_reissued_token_drops_the_batch_without_retry() {
+        let lock = FakeLock::new([Reply::UnusableToken]);
+        let metrics = metrics();
+        let emitter = start(params(lock.clone(), metrics.clone()), 4, [draft()]);
+
+        lock.bodies(1).await;
+        emitter.handle.shut_down().await;
+
+        assert_eq!(
+            lock.bodies(0).await.len(),
+            1,
+            "the batch is not sent again, neither by a retry nor on shutdown"
+        );
+        let stats = metrics.snapshot_and_reset().operational_stats;
+        assert_eq!(
+            stats.get("trace.dropped"),
+            Some(&1),
+            "a record that cannot be sent with the reissued token is given up"
         );
         assert_eq!(
             stats.get("trace.rejected").copied().unwrap_or(0),
