@@ -192,6 +192,15 @@ where
         item.expired_at.is_live(Utc::now()).then_some(item)
     }
 
+    /// The value of a live entry, to change in place. Its expiry and index keys stay,
+    /// and the new value is not checked against `max_item_size`.
+    pub fn get_mut(&mut self, key: &str) -> Option<&mut T> {
+        let item = self.data.get_mut(key)?;
+        item.expired_at
+            .is_live(Utc::now())
+            .then_some(&mut item.value)
+    }
+
     #[must_use]
     pub fn get_oldest_key_by_expiration(&self) -> Option<&ExpEntry> {
         self.expiries.peek()

@@ -985,6 +985,33 @@ macro_rules! sparkv_tests {
         }
 
         #[test]
+        fn get_mut_changes_the_value_and_keeps_the_entry() {
+            let mut sparkv = <$sparkv_type>::new();
+            let expired_at = later();
+            sparkv
+                .set("key", "old".into(), expired_at, &["tag".to_string()])
+                .expect("the entry should be stored");
+
+            *sparkv.get_mut("key").expect("a live entry can be changed") = "new".into();
+
+            let item = sparkv
+                .get_item("key")
+                .expect("the entry should still be live");
+            assert_eq!(item.value, "new", "the value should change in place");
+            assert_eq!(item.expired_at, expired_at, "the expiry should stay");
+            assert_eq!(
+                sparkv.get_by_index_key("tag").collect::<Vec<_>>(),
+                vec!["new"],
+                "the index key should still find the entry"
+            );
+            assert_eq!(
+                sparkv.get_mut("missing"),
+                None,
+                "a missing key has no value"
+            );
+        }
+
+        #[test]
         fn expired_entry_is_not_read() {
             let mut config: Config = Config::new();
             config.auto_clear_expired = false;
@@ -1004,6 +1031,7 @@ macro_rules! sparkv_tests {
             std::thread::sleep(std::time::Duration::from_millis(20));
 
             assert_eq!(sparkv.get("expired"), None, "get should skip it");
+            assert_eq!(sparkv.get_mut("expired"), None, "get_mut should skip it");
             assert!(
                 sparkv.get_item("expired").is_none(),
                 "get_item should skip it"

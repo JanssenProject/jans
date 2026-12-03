@@ -28,6 +28,8 @@ pub trait Map<T> {
 
     fn get(&self, key: &str) -> Option<&KvEntry<T>>;
 
+    fn get_mut(&mut self, key: &str) -> Option<&mut KvEntry<T>>;
+
     fn insert(&mut self, key: String, value: KvEntry<T>) -> Option<KvEntry<T>>;
 
     fn remove(&mut self, key: &str) -> Option<KvEntry<T>>;
@@ -67,6 +69,11 @@ impl<T> Map<T> for BTreeMap<String, KvEntry<T>> {
     #[inline]
     fn get(&self, key: &str) -> Option<&KvEntry<T>> {
         self.get(key)
+    }
+
+    #[inline]
+    fn get_mut(&mut self, key: &str) -> Option<&mut KvEntry<T>> {
+        self.get_mut(key)
     }
 
     #[inline]
@@ -138,6 +145,11 @@ where
     #[inline]
     fn get(&self, key: &str) -> Option<&KvEntry<T>> {
         self.get(key)
+    }
+
+    #[inline]
+    fn get_mut(&mut self, key: &str) -> Option<&mut KvEntry<T>> {
+        self.get_mut(key)
     }
 
     #[inline]
