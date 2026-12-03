@@ -27,8 +27,6 @@ public class LogUtils {
     //MUST be a single character string
     private static final String PLACEHOLDER = "%";
     private static final String PREFIX_FORMAT = "|%s| ";
-    //line breaks and other control chars (tab excepted) in logged values could forge log entries
-    private static final Pattern CONTROL_CHARS = Pattern.compile("[\\p{Cntrl}\\u0080-\\u009F\\u2028\\u2029&&[^\\t]]");
 
     private static int maxIterableItems = 1;
     
@@ -58,8 +56,9 @@ public class LogUtils {
         LogLevel level;
         int dummyArgs = 0;
         String sfirst;
+
         int nargs = rest.length - 1;
-        
+        String pref = prefix == null ? "" : String.format(PREFIX_FORMAT, prefix);
         maxIterableItems = CdiUtil.bean(EngineConfig.class).getMaxItemsLoggedInCollections();
 
         Object first = rest[0];
@@ -77,18 +76,19 @@ public class LogUtils {
             level = LogLevel.INFO;
             
             if (ignoreLogStatement(level)) return;
-            
-            sfirst = asString(first) + getFormatString("", nargs).getFirst();
+
+            pref+= asString(first);
+            sfirst = getFormatString("", nargs).getFirst();
         }
 
         Object[] args = new String[nargs + dummyArgs];
         for (int i = 0; i < nargs; i++) {
             args[i] = asString(rest[i + 1]);
         }
+
         Arrays.fill(args, nargs, args.length, "");
-        String pref = prefix == null ? "" : String.format(PREFIX_FORMAT, prefix);
-        String result = CONTROL_CHARS.matcher(pref + String.format(sfirst, args))
-                .replaceAll(m -> String.format("\\\\u%04X", (int) m.group().charAt(0)));
+        String result = (pref + String.format(sfirst, args))
+                .replace("\r", "").replace("\n", "\\n");
 
         switch (level) {
             case ERROR:

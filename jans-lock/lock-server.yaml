@@ -20,6 +20,26 @@ tags:
 - name: Lock - Audit Trace
 - name: Lock - Audit Trace Admin
 paths:
+  /.well-known/govops-trace-configuration:
+    get:
+      description: Request GovOps TRACE configuration
+      operationId: getGovOpsTraceConfiguration
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: string
+          description: Ok
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LockApiError"
+          description: InternalServerError
+      summary: Request GovOps TRACE discovery
+      tags:
+      - Lock - Server Configuration
   /.well-known/lock-server-configuration:
     get:
       description: Request .well-know Lock server configuration
@@ -1034,6 +1054,26 @@ paths:
     get:
       description: Request .well-know Lock server configuration
       operationId: getConfiguration
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: string
+          description: Ok
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LockApiError"
+          description: InternalServerError
+      summary: Request .well-known data
+      tags:
+      - Lock - Server Configuration
+  /api/v1/govops-trace-configuration:
+    get:
+      description: Request GovOps TRACE configuration
+      operationId: getGovOpsTraceConfigurationRest
       responses:
         "200":
           content:
