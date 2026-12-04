@@ -3,7 +3,6 @@
 //
 // Copyright (c) 2024, Gluu, Inc.
 
-use chrono::Duration;
 use std::sync::Mutex;
 
 use crate::sparkv::{BTreeSparKV, Config as ConfigSparKV};
@@ -35,13 +34,13 @@ impl MemoryLogger {
         app_name: Option<ApplicationName>,
     ) -> Self {
         let default_config: ConfigSparKV = ConfigSparKV::default();
+        let log_ttl = config.log_ttl.as_duration();
 
         let sparkv_config = ConfigSparKV {
-            default_ttl: Duration::new(
-                config.log_ttl.try_into().expect("u64 that fits in a i64"),
-                0,
-            )
-            .expect("a valid duration"),
+            // Every entry is stored with `log_ttl`, so it is also the longest TTL
+            // allowed; the sparkv default of one hour would reject longer ones.
+            default_ttl: log_ttl,
+            max_ttl: log_ttl,
             max_items: config.max_items.unwrap_or(default_config.max_items),
             max_item_size: config.max_item_size.unwrap_or(default_config.max_item_size),
             // Let SparKV evict the earliest-expiring entry on capacity overflow.
@@ -87,8 +86,8 @@ impl MemoryLogger {
     }
 }
 
-/// In case of failure in [`MemoryLogger`], log to stderr where supported.
-/// On WASM, stderr is not supported, so log to whatever the wasm logger uses.
+/// In case of failure in [`MemoryLogger`], log to stdout.
+/// On WASM, log to the browser console, as the WASM stdout logger does.
 mod fallback {
     use super::ErrorLogEntry;
     use crate::LogLevel;
@@ -210,13 +209,14 @@ mod tests {
     use super::super::interface::Indexed;
     use super::super::{AuthorizationLogInfo, LogEntry, LogType};
     use super::*;
+    use crate::bootstrap_config::log_config::LogTtl;
     use crate::log::gen_uuid7;
     use serde_json::json;
     use test_utils::assert_eq;
 
     fn create_memory_logger(pdp_id: PdpID, app_name: Option<ApplicationName>) -> MemoryLogger {
         let config = MemoryLogConfig {
-            log_ttl: 60,
+            log_ttl: LogTtl::from_secs(60),
             max_items: None,
             max_item_size: None,
         };
@@ -320,7 +320,7 @@ mod tests {
 
         let logger = MemoryLogger::new(
             MemoryLogConfig {
-                log_ttl: 10,
+                log_ttl: LogTtl::from_secs(10),
                 max_item_size: None,
                 max_items: None,
             },
@@ -397,7 +397,7 @@ mod tests {
         // Test default value when None
         let logger = MemoryLogger::new(
             MemoryLogConfig {
-                log_ttl: 10,
+                log_ttl: LogTtl::from_secs(10),
                 max_items: None,
                 max_item_size: None,
             },
@@ -413,7 +413,7 @@ mod tests {
         // Test disabled check when 0
         let logger = MemoryLogger::new(
             MemoryLogConfig {
-                log_ttl: 10,
+                log_ttl: LogTtl::from_secs(10),
                 max_items: Some(0),
                 max_item_size: None,
             },
@@ -426,7 +426,7 @@ mod tests {
         // Test custom value
         let logger = MemoryLogger::new(
             MemoryLogConfig {
-                log_ttl: 10,
+                log_ttl: LogTtl::from_secs(10),
                 max_items: Some(500),
                 max_item_size: None,
             },
@@ -444,7 +444,7 @@ mod tests {
         // Test default value when None
         let logger = MemoryLogger::new(
             MemoryLogConfig {
-                log_ttl: 10,
+                log_ttl: LogTtl::from_secs(10),
                 max_items: None,
                 max_item_size: None,
             },
@@ -460,7 +460,7 @@ mod tests {
         // Test disabled check when 0
         let logger = MemoryLogger::new(
             MemoryLogConfig {
-                log_ttl: 10,
+                log_ttl: LogTtl::from_secs(10),
                 max_items: None,
                 max_item_size: Some(0),
             },
@@ -473,7 +473,7 @@ mod tests {
         // Test custom value
         let logger = MemoryLogger::new(
             MemoryLogConfig {
-                log_ttl: 10,
+                log_ttl: LogTtl::from_secs(10),
                 max_items: None,
                 max_item_size: Some(10_000),
             },
@@ -492,7 +492,7 @@ mod tests {
         let logger_with_max_item_size = |max_item_size| {
             MemoryLogger::new(
                 MemoryLogConfig {
-                    log_ttl: 60,
+                    log_ttl: LogTtl::from_secs(60),
                     max_items: None,
                     max_item_size: Some(max_item_size),
                 },
@@ -521,6 +521,33 @@ mod tests {
     }
 
     #[test]
+    fn keeps_logs_with_ttl_above_one_hour() {
+        // u64::MAX is capped to 10 years, so the expiry time cannot overflow.
+        for secs in [3601, 86_400, u64::MAX] {
+            let logger = MemoryLogger::new(
+                MemoryLogConfig {
+                    log_ttl: LogTtl::from_secs(secs),
+                    max_items: None,
+                    max_item_size: None,
+                },
+                LogLevel::TRACE,
+                PdpID::new(),
+                None,
+            );
+            let entry = LogEntry::new(BaseLogEntry::new_decision_opt_request_id(None));
+            let id = entry.get_id().to_string();
+
+            logger.log_any(entry.clone());
+
+            assert_eq!(
+                logger.get_log_by_id(&id),
+                Some(json!(entry)),
+                "an entry logged with log_ttl={secs} should be stored"
+            );
+        }
+    }
+
+    #[test]
     fn test_capacity_overflow_evicts_oldest_and_keeps_logging() {
         // Regression: prior to enabling earliest_expiration_eviction in SparKV,
         // a manual single-shot eviction in MemoryLogger could no-op against
@@ -528,7 +555,7 @@ mod tests {
         let max_items = 3;
         let logger = MemoryLogger::new(
             MemoryLogConfig {
-                log_ttl: 60,
+                log_ttl: LogTtl::from_secs(60),
                 max_items: Some(max_items),
                 max_item_size: None,
             },

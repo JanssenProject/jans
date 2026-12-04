@@ -5,7 +5,8 @@
   cbom.py merge NAME VERSION OUT IN... merge CBOMs into one
   cbom.py label IN REF [PLATFORM] [INDEX]  tag every finding with the scanned image
   cbom.py stamp IN NAME=VALUE...       set metadata properties
-  cbom.py gate IN [OUT]                strip key values, fail on secret material
+  cbom.py gate [--values-only] IN [OUT]
+                                       strip key values, fail on secret material
 """
 import json
 import sys
@@ -36,6 +37,9 @@ CRATES_IO = {"registry+https://github.com/rust-lang/crates.io-index", "sparse+ht
 BLOCKED = {"private-key", "secret-key", "shared-secret", "seed", "password", "credential", "token", "key"}
 # gitleaks generic-api-key false positive on stock JDK config (no value is captured).
 ALLOWED = {("key", "generic-api-key", "/conf/security/java.security")}
+# Source scans type key-handling code (KeyGenerator, SecretKeySpec, ...) as these
+# without a value; --values-only skips only those, never passwords or tokens.
+KEY_TYPES = {"key", "secret-key", "private-key"}
 
 
 def bom(components, dependencies, meta_component=None):
@@ -158,7 +162,7 @@ def allowed(kind, name, locs):
         any(kind == a and name == n and loc.endswith(sfx) for a, n, sfx in ALLOWED) for loc in locs)
 
 
-def gate(path, out=None):
+def gate(path, out=None, values_only=False):
     with open(path) as f:
         doc = json.load(f)
     blocked = []
@@ -168,9 +172,11 @@ def gate(path, out=None):
         if not rcm:
             continue
         # Never publish key material, even public keys: bulky and unneeded for an inventory.
-        rcm.pop("value", None)
+        has_value = rcm.pop("value", None) is not None
         locs = [o.get("location") or "" for o in (c.get("evidence") or {}).get("occurrences", [])]
         kind = rcm.get("type")
+        if values_only and kind in KEY_TYPES and not has_value:
+            continue
         if kind in BLOCKED and not allowed(kind, c.get("name"), locs):
             blocked.append(f"{kind}: {c.get('name')} at {', '.join(filter(None, locs)) or 'unknown'}")
     write(out or path, doc)
@@ -199,6 +205,7 @@ if __name__ == "__main__":
     elif cmd == "stamp":
         stamp(args[0], args[1:])
     elif cmd == "gate":
-        gate(*args)
+        values_only = "--values-only" in args
+        gate(*[a for a in args if a != "--values-only"], values_only=values_only)
     else:
         sys.exit(__doc__)

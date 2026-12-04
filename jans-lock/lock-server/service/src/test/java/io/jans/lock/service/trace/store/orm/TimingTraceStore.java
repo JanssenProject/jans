@@ -196,6 +196,17 @@ public class TimingTraceStore implements TraceStore {
 	}
 
 	@Override
+	public List<StoredTraceRecord> findRecordsByIndexKey(String domainId, String indexKey, long fromSecInclusive,
+			long toSecExclusive, int limit) {
+		long start = System.nanoTime();
+		try {
+			return delegate.findRecordsByIndexKey(domainId, indexKey, fromSecInclusive, toSecExclusive, limit);
+		} finally {
+			record("findRecordsByIndexKey", start);
+		}
+	}
+
+	@Override
 	public List<StoredTraceRecord> findRecordsByPolicy(String domainId, PolicyRecordQuery query, int start, int count) {
 		long begin = System.nanoTime();
 		try {

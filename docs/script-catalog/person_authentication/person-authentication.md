@@ -149,7 +149,7 @@ A client may also specify `default_acr_values` during registration
 
 #### Multiple Authentication Mechanisms
 
-The Jans Server can concurrently support multiple authentication mechanisms,
+The Janssen Server can concurrently support multiple authentication mechanisms,
 enabling Web and mobile apps (clients) to request a specific type of
 authentication using the standard OpenID Connect request parameter: `acr_values`.
 Learn more about acr_values in the [OpenID Connect core spec](http://openid.net/specs/openid-connect-core-1_0.html#acrSemantics).

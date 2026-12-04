@@ -26,6 +26,7 @@ import io.jans.lock.service.filter.AuthorizationProcessingFilter;
 import io.jans.lock.service.filter.CedarlingAuthorizationProcessingFilter;
 import io.jans.lock.service.filter.GzipResponseFilter;
 import io.jans.lock.service.ws.rs.ConfigurationRestWebService;
+import io.jans.lock.service.ws.rs.GovOpsTraceConfigurationRestWebService;
 import io.jans.lock.service.ws.rs.audit.AuditRestWebServiceImpl;
 import io.jans.lock.service.ws.rs.policy.PolicyRestWebServiceImpl;
 import io.jans.lock.service.ws.rs.stat.StatRestWebServiceImpl;
@@ -76,7 +77,8 @@ import jakarta.ws.rs.core.Application;
         @OAuthScope(name = ApiAccessConstants.LOCK_STAT_READ_ACCESS, description = "View stat related information"),
         @OAuthScope(name = ApiAccessConstants.LOCK_TRACE_WRITE_ACCESS, description = "Permission to submit TRACE evidence records"),
         @OAuthScope(name = ApiAccessConstants.LOCK_TRACE_READ_ACCESS, description = "Permission to read TRACE records and executions"),
-        @OAuthScope(name = ApiAccessConstants.LOCK_TRACE_ADMIN_ACCESS, description = "Permission to manage TRACE producer keys and chains")
+        @OAuthScope(name = ApiAccessConstants.LOCK_TRACE_ADMIN_ACCESS, description = "Permission to manage TRACE producer keys and chains"),
+        @OAuthScope(name = ApiAccessConstants.LOCK_TRACE_INVESTIGATE_ACCESS, description = "Permission to run TRACE investigation queries over executions and invocations")
         }
 
 )))
@@ -90,6 +92,7 @@ public class ResteasyInitializer extends Application {
         classes.add(GZIPDecodingInterceptor.class);
 
 		classes.add(ConfigurationRestWebService.class);
+        classes.add(GovOpsTraceConfigurationRestWebService.class);
 
 		classes.add(AuditRestWebServiceImpl.class);
 		classes.add(PolicyRestWebServiceImpl.class);

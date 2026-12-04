@@ -58,6 +58,8 @@ public final class StoredTraceRecord {
 
 	private final PolicyRef policy;
 
+	private final List<String> indexKeys;
+
 	public StoredTraceRecord(RecordIdentity identity, String assertionRaw, String contentDigest,
 			VerificationResult verification, ReceiptEntry receipt, IngestionFlags flags, ExecutionIdentity execution,
 			ChainPosition chainPosition, String prevRecordHash, List<TokenRef> tokenRefs, String eventKind, long signedAt, String nodeId,
@@ -73,13 +75,25 @@ public final class StoredTraceRecord {
 			VerificationResult verification, ReceiptEntry receipt, IngestionFlags flags, ExecutionIdentity execution,
 			ChainPosition chainPosition, String prevRecordHash, List<TokenRef> tokenRefs, String eventKind, long signedAt, String nodeId,
 			long createdAtMs, long version, PolicyRef policy) {
+		this(identity, assertionRaw, contentDigest, verification, receipt, flags, execution, chainPosition,
+				prevRecordHash, tokenRefs, eventKind, signedAt, nodeId, createdAtMs, version, policy, null);
+	}
+
+	/**
+	 * @param indexKeys the derived {@code sess}/{@code init}/{@code res} keys of the record, or {@code null}
+	 *                  for none
+	 */
+	public StoredTraceRecord(RecordIdentity identity, String assertionRaw, String contentDigest,
+			VerificationResult verification, ReceiptEntry receipt, IngestionFlags flags, ExecutionIdentity execution,
+			ChainPosition chainPosition, String prevRecordHash, List<TokenRef> tokenRefs, String eventKind, long signedAt, String nodeId,
+			long createdAtMs, long version, PolicyRef policy, List<String> indexKeys) {
 		this.identity = Objects.requireNonNull(identity, "identity");
 		this.assertionRaw = Objects.requireNonNull(assertionRaw, "assertionRaw");
 		this.contentDigest = Objects.requireNonNull(contentDigest, "contentDigest");
 		this.verification = Objects.requireNonNull(verification, "verification");
 		this.receipt = Objects.requireNonNull(receipt, "receipt");
 		this.flags = new IngestionFlags(Objects.requireNonNull(flags, "flags"));
-		this.execution = Objects.requireNonNull(execution, "execution");
+		this.execution = execution;
 		this.chainPosition = Objects.requireNonNull(chainPosition, "chainPosition");
 		this.prevRecordHash = Objects.requireNonNull(prevRecordHash, "prevRecordHash");
 		this.tokenRefs = tokenRefs == null ? Collections.emptyList()
@@ -90,6 +104,8 @@ public final class StoredTraceRecord {
 		this.createdAtMs = createdAtMs;
 		this.version = version;
 		this.policy = policy;
+		this.indexKeys = indexKeys == null ? Collections.emptyList()
+				: Collections.unmodifiableList(new ArrayList<>(indexKeys));
 	}
 
 	public RecordIdentity getIdentity() {
@@ -119,6 +135,10 @@ public final class StoredTraceRecord {
 		return flags.copy();
 	}
 
+	/**
+	 * @return the execution the record belongs to, or {@code null} for a record without an execution
+	 *         pair (an {@code AUTHENTICATION_EVENT}); such a record matches no execution lookup
+	 */
 	public ExecutionIdentity getExecution() {
 		return execution;
 	}
@@ -170,12 +190,23 @@ public final class StoredTraceRecord {
 	}
 
 	/**
+	 * @return the derived session, initiator and resource index keys computed at ingestion, as an
+	 *         unmodifiable list, never {@code null}. Records read back from the database carry an
+	 *         empty list: the keys live only in the indexed column and are never part of
+	 *         {@link #getTokenRefs()}
+	 */
+	public List<String> getIndexKeys() {
+		return indexKeys;
+	}
+
+	/**
 	 * @return an independent deep copy of this record (defensive copy of the mutable
 	 *         {@link IngestionFlags} and the two lists; everything else is already immutable)
 	 */
 	public StoredTraceRecord copy() {
 		return new StoredTraceRecord(identity, assertionRaw, contentDigest, verification, receipt, flags, execution,
-				chainPosition, prevRecordHash, tokenRefs, eventKind, signedAt, nodeId, createdAtMs, version, policy);
+				chainPosition, prevRecordHash, tokenRefs, eventKind, signedAt, nodeId, createdAtMs, version, policy,
+				indexKeys);
 	}
 
 	/**
@@ -186,7 +217,7 @@ public final class StoredTraceRecord {
 	public StoredTraceRecord withFlags(IngestionFlags newFlags, long newVersion) {
 		return new StoredTraceRecord(identity, assertionRaw, contentDigest, verification, receipt, newFlags,
 				execution, chainPosition, prevRecordHash, tokenRefs, eventKind, signedAt, nodeId, createdAtMs,
-				newVersion, policy);
+				newVersion, policy, indexKeys);
 	}
 
 	@Override

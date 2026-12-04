@@ -171,7 +171,10 @@ impl LogStrategy {
             .cloned()
     }
 
-    pub(crate) fn policy_store_bearer_for(&self, uri: &str) -> Option<String> {
+    pub(crate) fn policy_store_bearer_for(
+        &self,
+        uri: &str,
+    ) -> Option<reqwest::header::HeaderValue> {
         self.lock_service
             .read()
             .expect("obtain lock_service read lock")

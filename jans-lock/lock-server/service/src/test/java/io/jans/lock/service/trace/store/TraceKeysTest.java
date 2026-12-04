@@ -128,4 +128,23 @@ class TraceKeysTest {
 		assertTrue(producerKeyDn.length() <= 128, "producer key DN length " + producerKeyDn.length());
 	}
 
+	@Test
+	void testIndexKeys_deterministicDistinctAndDomainScoped() {
+		String session = traceKeys.sessionKey(DOMAIN, "a", "b");
+		String initiator = traceKeys.initiatorKey(DOMAIN, "a", "b");
+		String resource = traceKeys.resourceKey(DOMAIN, "a", "b");
+		String token = traceKeys.tokenKey(DOMAIN, new TokenRef("a", "access_token", "b", null));
+
+		assertEquals(session, traceKeys.sessionKey(DOMAIN, "a", "b"));
+		assertEquals(initiator, traceKeys.initiatorKey(DOMAIN, "a", "b"));
+		assertEquals(resource, traceKeys.resourceKey(DOMAIN, "a", "b"));
+		assertTrue(session.matches("^[0-9a-f]{64}$"));
+		assertEquals(4, new java.util.HashSet<>(java.util.Arrays.asList(session, initiator, resource, token)).size());
+		assertNotEquals(session, traceKeys.sessionKey("other", "a", "b"));
+		assertNotEquals(initiator, traceKeys.initiatorKey("other", "a", "b"));
+		assertNotEquals(resource, traceKeys.resourceKey("other", "a", "b"));
+		assertEquals(TraceHashes.sha256Hex("[\"sess\",\"default\",\"a\",\"b\"]".getBytes(StandardCharsets.UTF_8)),
+				session);
+	}
+
 }

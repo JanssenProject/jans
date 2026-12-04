@@ -203,6 +203,20 @@ def transform_auth_dynamic_config_hook(conf, manager):
             "/restv1/register",
             "/restv1/revoke",
         ]),
+        ("metricAggregationConfiguration", {
+            "enabled": True,
+            "runIntervalSeconds": 300,
+            "maxBucketsPerRun": 48,
+            "recomputeHourly": 2,
+            "recomputeDaily": 1,
+            "recomputeWeekly": 1,
+            "recomputeMonthly": 1,
+            "keepHourlyDays": 90,
+            "keepDailyDays": 730,
+            "keepWeeklyDays": 1825,
+            "keepMonthlyDays": 3650,
+            "leaseSeconds": 600
+        }),
     ]:
         if missing_key not in conf:
             conf[missing_key] = value
