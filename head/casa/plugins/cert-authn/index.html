@@ -1881,15 +1881,15 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#setup-a-cert-pickup-url" class="md-nav__link">
+  <a href="#set-up-a-cert-pickup-url" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Setup a cert pickup URL
+        Set up a cert pickup URL
       </span>
     </span>
   </a>
   
-    <nav class="md-nav" aria-label="Setup a cert pickup URL">
+    <nav class="md-nav" aria-label="Set up a cert pickup URL">
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
@@ -2834,15 +2834,15 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#setup-a-cert-pickup-url" class="md-nav__link">
+  <a href="#set-up-a-cert-pickup-url" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Setup a cert pickup URL
+        Set up a cert pickup URL
       </span>
     </span>
   </a>
   
-    <nav class="md-nav" aria-label="Setup a cert pickup URL">
+    <nav class="md-nav" aria-label="Set up a cert pickup URL">
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
@@ -3298,7 +3298,7 @@
 
 <h1 id="client-certificate-authentication">Client certificate authentication<a class="headerlink" href="#client-certificate-authentication" title="Permanent link">#</a></h1>
 <h2 id="overview">Overview<a class="headerlink" href="#overview" title="Permanent link">#</a></h2>
-<p>At a high level, certificate authentication is a method of verifying identity using digital certificates. Here, the client (user or device) provides a certificate to the server to prove its identity. A certificate contains information like a digital signature, expiration date, name of client (a.k.a subject), certificate authority (CA) name, serial number, and more, all structured using the X.509 standard. Actual authentication occurs in the SSL/TLS handshake, an important process that takes place before any relevant data is transmitted in an SSL/TLS session.</p>
+<p>At a high level, certificate authentication is a method of verifying identity using digital certificates. Here, the client (user or device) provides a certificate to the server to prove its identity. A certificate contains information like a digital signature, expiration date, name of client (a.k.a. subject), certificate authority (CA) name, serial number, and more, all structured using the X.509 standard. Actual authentication occurs in the SSL/TLS handshake, an important process that takes place before any relevant data is transmitted in an SSL/TLS session.</p>
 <p>The Casa client certificate authentication plugin offers:</p>
 <ul>
 <li>Enrollment of digital certificates (may include automatic user registration)</li>
@@ -3312,11 +3312,11 @@
 <li>It is assumed your organization already has an established mechanism of certificate issuance and deployment. For the purpose of testing, this documentation provides manual steps for issuing certificates</li>
 </ul>
 <h3 id="configuration-steps">Configuration steps<a class="headerlink" href="#configuration-steps" title="Permanent link">#</a></h3>
-<p>The below are the steps required to setup client certificate authentication with Casa in Janssen Server:</p>
+<p>The below are the steps required to set up client certificate authentication with Casa in Janssen Server:</p>
 <ul>
 <li>Generate client certificates and an associated certificate chain for testing. This may be skipped if you already own certificates</li>
 <li>Import client certificates in the user's browser</li>
-<li>Setup a cert pickup URL in your front HTTP server</li>
+<li>Set up a cert pickup URL in your front HTTP server</li>
 <li>Deploy and configure the cert-authn Agama project in the server</li>
 <li>Install the cert-authn Casa plugin</li>
 <li>Update the Casa ACR</li>
@@ -3400,10 +3400,10 @@ base64<span class="w"> </span>GoodCACert.crt<span class="w"> </span>&gt;&gt;<spa
 <h3 id="import-client-certificates">Import client certificates<a class="headerlink" href="#import-client-certificates" title="Permanent link">#</a></h3>
 <p>Instructions for this vary among browsers. Often, it boils down to locating a "certificates" section in the settings menu and import the <code>p12</code> file under "Your certificates". A prompt will appear: enter the password used when the <code>p12</code> file was generated.</p>
 <p>If using the NIST PKI test certs, type <strong>password</strong>. Import all the <code>p12</code> files copied.</p>
-<h2 id="setup-a-cert-pickup-url">Setup a cert pickup URL<a class="headerlink" href="#setup-a-cert-pickup-url" title="Permanent link">#</a></h2>
-<p>For certificate authentication, the HTTP sever must configured so the <code>CertificateRequest</code> message is sent in the TLS handshake. This will make the client (web browser in this case) show a dialog for the user to pick one certificate from those already imported into the browser's certificate manager.</p>
+<h2 id="set-up-a-cert-pickup-url">Set up a cert pickup URL<a class="headerlink" href="#set-up-a-cert-pickup-url" title="Permanent link">#</a></h2>
+<p>For certificate authentication, the HTTP sever must be configured so the <code>CertificateRequest</code> message is sent in the TLS handshake. This will make the client (web browser in this case) show a dialog for the user to pick one certificate from those already imported into the browser's certificate manager.</p>
 <p><img alt="browser-dialog" src="../../../assets/casa/plugins/cert-authn-browser_dialog.png" /></p>
-<p>The instructions to setup this URL vary depending on the TLS version required and type of HTTP server. Here we provide guidance for Apache 2.4 with TLS 1.2 and 1.3. You can translate the Apache configuration directives directly to nginx. If you face issues or use a different server, please open a <a href="https://github.com/JanssenProject/jans/discussions">discussion</a>.</p>
+<p>The instructions to set up this URL vary depending on the TLS version required and type of HTTP server. Here we provide guidance for Apache 2.4 with TLS 1.2 and 1.3. You can translate the Apache configuration directives directly to nginx. If you face issues or use a different server, please open a <a href="https://github.com/JanssenProject/jans/discussions">discussion</a>.</p>
 <div class="admonition note">
 <p class="admonition-title">Note</p>
 <p>The last available version of TLS is 1.3 and is highly recommended to use it.</p>
@@ -3573,7 +3573,7 @@ base64<span class="w"> </span>GoodCACert.crt<span class="w"> </span>&gt;&gt;<spa
 <p>Here are steps for testing authentication for a given user (happy path):</p>
 <ol>
 <li>
-<p>If there is a Casa session open, log out and try to login again</p>
+<p>If there is a Casa session open, log out and try to log in again</p>
 </li>
 <li>
 <p>Supply username and password</p>

@@ -3675,7 +3675,7 @@ overridden to implement your business case.</p>
 </tr>
 <tr>
 <td><a href="../../../script-catalog/token_exchange/token-exchange/">Token Exchange</a></td>
-<td>Token Exchange custom script which allows to perform custom validation, send error response and modify existing response if needed.</td>
+<td>Token Exchange custom script which allows you to perform custom validation, send error response and modify existing response if needed.</td>
 </tr>
 <tr>
 <td><a href="../../../script-catalog/scim/scim/">SCIM</a></td>
@@ -3683,7 +3683,7 @@ overridden to implement your business case.</p>
 </tr>
 <tr>
 <td><a href="../../../script-catalog/introspection/">Introspection</a></td>
-<td>Introspection scripts allows to modify response of Introspection Endpoint spec and present additional meta information surrounding the token.</td>
+<td>Introspection scripts allow you to modify response of Introspection Endpoint spec and present additional meta information surrounding the token.</td>
 </tr>
 <tr>
 <td><a href="../../../script-catalog/post_authn/post-authentication/">Post Authentication</a></td>
@@ -3814,7 +3814,7 @@ compiled by AS and executed at runtime.</p>
 <ul>
 <li>The java class file containing the script should not have a package set.</li>
 <li>The name of the class must match to the name set in <a href="https://github.com/JanssenProject/jans/blob/main/jans-core/script/src/main/java/io/jans/model/custom/script/CustomScriptType.java">CustomScriptType source code</a> (e.g. for discovery script it is "Discovery")</li>
-<li>Scripts must implement predefined interface which can be found against the <a href="https://github.com/JanssenProject/jans/tree/main/jans-core/script/src/main/java/io/jans/model/custom/script/type">CustomScriptType</a>. For e.g. if you are writing a Person authentication script then your class should implement the <a href="https://github.com/JanssenProject/jans/blob/main/jans-core/script/src/main/java/io/jans/model/custom/script/type/auth/PersonAuthenticationType.java">following interface</a></li>
+<li>Scripts must implement predefined interface which can be found against the <a href="https://github.com/JanssenProject/jans/tree/main/jans-core/script/src/main/java/io/jans/model/custom/script/type">CustomScriptType</a>. For example, if you are writing a Person authentication script then your class should implement the <a href="https://github.com/JanssenProject/jans/blob/main/jans-core/script/src/main/java/io/jans/model/custom/script/type/auth/PersonAuthenticationType.java">following interface</a></li>
 <li>All libraries available at runtime to server are available also to pure java script</li>
 <li>To log to <code>jans-auth_script.log</code> use <code>scriptLogger</code></li>
 <li>Normal log will log in to <code>jans-auth.log</code></li>
@@ -3942,7 +3942,7 @@ Suppose, we are implementing an Openbanking Identity platform and we have to add
 </li>
 <li>Open the file <code>/etc/jans/conf/jans.properties</code> and look for the line starting
   with <code>pythonModulesDir=</code>. Append the value <code>/opt/jython-&lt;version&gt;/Lib/site-packages</code>
-  to any existing value. Each value is separater by a colon (:). It should look
+  to any existing value. Each value is separated by a colon (:). It should look
   something like this <code>pythonModulesDir=/opt/jans/python/libs:/opt/jython-2.7.2a/Lib/site-packages</code>
   Run the following command <code>/opt/jython-&lt;version&gt;/bin/jython -m ensurepip</code>
   Install your library with <code>/opt/jython-&lt;version&gt;/bin/pip install &lt;library_name&gt;</code>

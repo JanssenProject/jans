@@ -1327,7 +1327,7 @@
   <a href="#find-user-by-id" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Find User by Id
+        Find User by ID
       </span>
     </span>
   </a>
@@ -1338,7 +1338,7 @@
   <a href="#update-user-by-id" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Update User by Id
+        Update User by ID
       </span>
     </span>
   </a>
@@ -1349,7 +1349,7 @@
   <a href="#patch-user-by-id" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Patch User by Id
+        Patch User by ID
       </span>
     </span>
   </a>
@@ -1490,10 +1490,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#create-an-user" class="md-nav__link">
+  <a href="#create-a-user" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Create an User
+        Create a User
       </span>
     </span>
   </a>
@@ -2424,7 +2424,7 @@
   <a href="#find-user-by-id" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Find User by Id
+        Find User by ID
       </span>
     </span>
   </a>
@@ -2435,7 +2435,7 @@
   <a href="#update-user-by-id" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Update User by Id
+        Update User by ID
       </span>
     </span>
   </a>
@@ -2446,7 +2446,7 @@
   <a href="#patch-user-by-id" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Patch User by Id
+        Patch User by ID
       </span>
     </span>
   </a>
@@ -2587,10 +2587,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#create-an-user" class="md-nav__link">
+  <a href="#create-a-user" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Create an User
+        Create a User
       </span>
     </span>
   </a>
@@ -3156,7 +3156,7 @@ To get sample schema type jans cli -scim --schema-sample &lt;schema&gt;, for exa
 <span class="w">  </span><span class="p">]</span>
 <span class="p">}</span>
 </code></pre></div>
-<h3 id="find-user-by-id">Find User by Id<a class="headerlink" href="#find-user-by-id" title="Permanent link">#</a></h3>
+<h3 id="find-user-by-id">Find User by ID<a class="headerlink" href="#find-user-by-id" title="Permanent link">#</a></h3>
 <p>We can retrieve user details using user's <code>id</code>. For example in the above created user id is <code>e24c1479-4a61-4f1f-aa30-2ccc13c0b130</code>. To get the user details by user id, We can use the <code>get-user-by-id</code> operation as below:</p>
 <div class="highlight"><span class="filename">Command</span><pre><span></span><code>jans<span class="w"> </span>cli<span class="w"> </span>-scim<span class="w"> </span>--operation-id<span class="w"> </span>get-user-by-id<span class="w"> </span><span class="se">\</span>
 --url-suffix<span class="o">=</span><span class="s2">&quot;id:e24c1479-4a61-4f1f-aa30-2ccc13c0b130&quot;</span>
@@ -3184,7 +3184,7 @@ To get sample schema type jans cli -scim --schema-sample &lt;schema&gt;, for exa
 <span class="w">  </span><span class="p">]</span>
 <span class="p">}</span>
 </code></pre></div>
-<h3 id="update-user-by-id">Update User by Id<a class="headerlink" href="#update-user-by-id" title="Permanent link">#</a></h3>
+<h3 id="update-user-by-id">Update User by ID<a class="headerlink" href="#update-user-by-id" title="Permanent link">#</a></h3>
 <p>Using Jans CLI, We can update user information. As shown in the <a href="#using-command-line">output</a> command, the <code>update-user-by-id</code> operation requires user data that needs to be changed. You can find details of user properties in <a href="#creating-a-new-user">schema</a>. Let's change the <code>nickname</code> for the above <code>Test user</code>. First,we need to put the update data into a json file <code>/tmp/update-user.json</code>:</p>
 <p>```json title='update-user.json
 {
@@ -3219,8 +3219,8 @@ jans cli -scim --operation-id update-user-by-id \
 <span class="w">  </span><span class="p">]</span>
 <span class="p">}</span>
 </code></pre></div>
-<h3 id="patch-user-by-id">Patch User by Id<a class="headerlink" href="#patch-user-by-id" title="Permanent link">#</a></h3>
-<p>Using <code>patch-user-by-id</code> operation, We can modify user properties partially. As we have seen in the <a href="#using-command-line">Output</a> of <code>--info</code> command, <code>patch-user-by-id</code> operation requires <code>PatchRequest</code> <a href="../../config-tools/jans-cli/#about-schemas">schema</a> definition for payload data. To get the sample <code>PatchRequest</code> schema, run the followwing command:</p>
+<h3 id="patch-user-by-id">Patch User by ID<a class="headerlink" href="#patch-user-by-id" title="Permanent link">#</a></h3>
+<p>Using <code>patch-user-by-id</code> operation, We can modify user properties partially. As we have seen in the <a href="#using-command-line">Output</a> of <code>--info</code> command, <code>patch-user-by-id</code> operation requires <code>PatchRequest</code> <a href="../../config-tools/jans-cli/#about-schemas">schema</a> definition for payload data. To get the sample <code>PatchRequest</code> schema, run the following command:</p>
 <p>```bash titl="Command"
 jans cli -scim --schema-sample PatchRequest
 <div class="highlight"><pre><span></span><code>For example, In the above `test user`, we are going to `add` one more email, `remove` nickName and `replace` displayName. Let&#39;s put all the operations in a json file `/tmp/patch-user.json`:
@@ -3259,12 +3259,12 @@ jans cli -scim --schema-sample PatchRequest
 --data<span class="w"> </span>/tmp/patch-user.json
 </code></pre></div>
 <h3 id="delete-user-by-id">Delete User by ID<a class="headerlink" href="#delete-user-by-id" title="Permanent link">#</a></h3>
-<p>To delete the, run the following command with the specific user ID as <code>--url-suffix=id:user-id</code>. For example, let's delete the <code>test user</code> we have created earlier:</p>
+<p>To delete the user, run the following command with the specific user ID as <code>--url-suffix=id:user-id</code>. For example, let's delete the <code>test user</code> we have created earlier:</p>
 <div class="highlight"><span class="filename">Command</span><pre><span></span><code>jans<span class="w"> </span>cli<span class="w"> </span>-scim<span class="w"> </span>--operation-id<span class="w"> </span>delete-user-by-id<span class="w"> </span><span class="se">\</span>
 --url-suffix<span class="o">=</span><span class="s2">&quot;id:e24c1479-4a61-4f1f-aa30-2ccc13c0b130&quot;</span>
 </code></pre></div>
 <h2 id="using-text-based-ui">Using Text-based UI<a class="headerlink" href="#using-text-based-ui" title="Permanent link">#</a></h2>
-<p>Using TUI, We can add, update and deleter users in the Janssen Server. To do that, Let's start TUI using the command below:</p>
+<p>Using TUI, We can add, update and delete users in the Janssen Server. To do that, Let's start TUI using the command below:</p>
 <div class="highlight"><span class="filename">Command</span><pre><span></span><code>/opt/jans/jans-cli/jans_cli_tui.py
 </code></pre></div>
 <p>Navigate to <code>Users</code> to open the users tab as shown in the image below:</p>
@@ -3417,11 +3417,11 @@ jans cli -scim --schema-sample PatchRequest
 </tbody>
 </table>
 <h3 id="add-user">Add User<a class="headerlink" href="#add-user" title="Permanent link">#</a></h3>
-<p>Let's add an user by selecting <code>Add Users</code> tab. Initially we can provide bellow attributes value,</p>
+<p>Let's add a user by selecting <code>Add Users</code> tab. Initially we can provide bellow attributes value,</p>
 <p><img alt="add-user" src="../../../../assets/jans-tui-create-user.png" /></p>
-<p>We can add extra claims simply by slecting <code>Add Claim</code></p>
+<p>We can add extra claims simply by selecting <code>Add Claim</code></p>
 <p><img alt="add-claim" src="../../../../assets/jans-tui-add-user-claims.png" /></p>
-<p>Finally <code>save</code> and exit. We will get an unique <code>inum</code></p>
+<p>Finally <code>save</code> and exit. We will get a unique <code>inum</code></p>
 <h3 id="update-user">Update User<a class="headerlink" href="#update-user" title="Permanent link">#</a></h3>
 <p>To modify any user properties, find the user from search box and hit <code>Enter</code> to pop-up user details, update user details and finally hit on <code>Save</code> button to update the changes.</p>
 <p><img alt="update-user" src="../../../../assets/jans-tui-update-user.png" /></p>
@@ -3433,7 +3433,7 @@ To change the password of a user, navigate to or search for the user and press <
 <p>Once you enter the new password, go to the <code>&lt; Save &gt;</code> button and press Enter.</p>
 <h3 id="manage-user-fido-devices">Manage User FIDO Devices<a class="headerlink" href="#manage-user-fido-devices" title="Permanent link">#</a></h3>
 <p>To view and manage users registered FIDO devices, first navigate/or search user and press key  <code>f</code> on the keyboard.
-If user has any registered FIDO device, a popup will appears as in image below:</p>
+If user has any registered FIDO device, a popup will appear as in image below:</p>
 <p><img alt="User FIDO Devices" src="../../../../assets/tui-ser-fido-device-list.png" /></p>
 <p>You can veiw details of a device by pressing Enter. To delete a device press key <code>d</code>, you will be
 prompted for confirmation.</p>
@@ -3509,7 +3509,7 @@ In response <code>user.json</code> we will get
   ]
 }
 </code></pre></div></p>
-<h3 id="create-an-user">Create an User<a class="headerlink" href="#create-an-user" title="Permanent link">#</a></h3>
+<h3 id="create-a-user">Create a User<a class="headerlink" href="#create-a-user" title="Permanent link">#</a></h3>
 <p>Let's start creating a dummy user. A client sends a POST request containing a "User" to the "/Users" endpoint.
 <div class="highlight"><pre><span></span><code>POST /Users  HTTP/1.1
 Host: example.com
@@ -3648,7 +3648,7 @@ response looks like
 }
 </code></pre></div>
 <p>A collection of modification are provided under "Operations". They are processed in order of appearance. Also, every operation has a type; patching supports add, remove and replace.</p>
-<p>The first operations states the following: replace the value of <code>givenName</code> subattribute (that belongs to complex attribute <code>name</code>) with the string "Joey".</p>
+<p>The first operation states the following: replace the value of <code>givenName</code> subattribute (that belongs to complex attribute <code>name</code>) with the string "Joey".</p>
 <p>Operations are easier to understand when using a "path". The second operation replaces the value subattribute inside the complex multi-valued attribute emails. Inside the square brackets, we find a filter expression, so the replacement does not apply to all emails in the list but only to those matching the criterion.</p>
 <p>So the second operation can be read as "set the value of value subattribute to string <code>jensen@example.com</code> where the type subattribute of the <code>email</code> equals to string "work" or if primary attribute is false".</p>
 <p>The third operation is similar to the first. It sets the value of a subattribute which was unassigned (null). You could have used "replace" operation in this case and results would have been identical.</p>
@@ -3758,7 +3758,7 @@ response looks like
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    October 02, 2026
+    December 04, 2026
   </span>
 
     

@@ -3347,7 +3347,7 @@ claim of the OpenID Connect configuration response, typically deployed at</p>
 <ol>
 <li><code>dynamicRegistrationEnabled</code> : <code>true</code> or <code>false</code></li>
 <li><code>dynamicRegistrationExpirationTime</code> : Expiration time in seconds for clients created with dynamic registration, 0 or -1 means never expire</li>
-<li><code>dcrForbidExpirationTimeInRequest</code> : Boolean value specifying whether to allow to set client's expiration time in seconds during dynamic registration.. Default value is <code>false</code>.</li>
+<li><code>dcrForbidExpirationTimeInRequest</code> : Boolean value specifying whether to allow setting client's expiration time in seconds during dynamic registration.. Default value is <code>false</code>.</li>
 </ol>
 <p><strong>Client expiration</strong></p>
 <p>Client expiration is set based on <code>dynamicRegistrationExpirationTime</code> AS configuration property or otherwise
@@ -3721,7 +3721,7 @@ eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9.eyJpc3MiOiJJREFtYX...
 <span class="w">    </span><span class="err">Sig</span><span class="kc">nature</span>
 <span class="p">}</span>
 </code></pre></div>
-<p>AS has <code>dcrSsaValidationConfigs</code> configuration value which holds json array. It can be used to validated both DCR and SSA.</p>
+<p>AS has <code>dcrSsaValidationConfigs</code> configuration value which holds json array. It can be used to validate both DCR and SSA.</p>
 <p>Single item of this array has following properties:</p>
 <ul>
 <li><strong>id</strong> - REQUIRED primary key for the entity</li>
@@ -3802,8 +3802,8 @@ eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9.eyJpc3MiOiJJREFtYX...
 <li><code>type</code> MUST be equal to <code>SSA</code> value</li>
 <li><code>issuers</code> MUST have value which equals to <code>iss</code> claim in DCR.</li>
 <li><strong>softwareStatementValidationType</strong>=<em>script</em> - jwks and hmac secret are returned by dynamic client registration script</li>
-<li><strong>softwareStatementValidationType</strong>=<em>jwks_uri</em>, allows to specify jwks_uri claim name from software_statement. Claim name specified by <code>softwareStatementValidationClaimName</code> configuration property.</li>
-<li><strong>softwareStatementValidationType</strong>=<em>jwks</em>, allows to specify jwks claim name from software_statement. Claim name specified by <code>softwareStatementValidationClaimName</code> configuration property.</li>
+<li><strong>softwareStatementValidationType</strong>=<em>jwks_uri</em>, allows specifying jwks_uri claim name from software_statement. Claim name specified by <code>softwareStatementValidationClaimName</code> configuration property.</li>
+<li><strong>softwareStatementValidationType</strong>=<em>jwks</em>, allows specifying jwks claim name from software_statement. Claim name specified by <code>softwareStatementValidationClaimName</code> configuration property.</li>
 <li><strong>softwareStatementValidationType</strong>=<em>none</em>, no validation.</li>
 </ol>
 <h3 id="debugging-dcr">Debugging DCR<a class="headerlink" href="#debugging-dcr" title="Permanent link">#</a></h3>

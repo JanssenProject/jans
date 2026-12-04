@@ -826,7 +826,7 @@
 <div class="highlight"><pre><span></span><code>When iterations is 3
     ...
 </code></pre></div>
-<p>is used to determine if three wrong attempts to lookup the username occurred. In such case, the flow just finishes with failure, otherwise a value like the below is returned to the caller:</p>
+<p>is used to determine if three wrong attempts to look up the username occurred. In such case, the flow just finishes with failure, otherwise a value like the below is returned to the caller:</p>
 <div class="highlight"><pre><span></span><code>{ success: true, data: { userId: &quot;...&quot;, givenName: &quot;...&quot;,  phone: &quot;...&quot; } }
 </code></pre></div>
 <p>where <code>userId</code> has the username in question. </p>

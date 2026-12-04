@@ -75,7 +75,7 @@ You can refer to [here](../../janssen-server/config-guide/scim-config/user-confi
 
 ### Create a User
 
-You can refer to [here](../../janssen-server/config-guide/scim-config/user-config.md#create-an-user) for this topic
+You can refer to [here](../../janssen-server/config-guide/scim-config/user-config.md#create-a-user) for this topic
 
 ### Updating a User(PUT)
 

@@ -91,9 +91,9 @@ The UI pages of the default Casa flow resemble the design of the Casa app itself
 
 For this purpose, create a new Agama project with one flow in it. Pick one of the pages you want to change from the original project and build your own - initially keep it really simple: a dummy page is OK. From your new flow, use the `Trigger` directive to launch flow `io.jans.casa.authn.main`. Add an `Override templates` directive to your `Trigger` so the page in Casa project is superseded by the page you are creating. This is explained [here](../../janssen-server/developer/agama/advanced-usages.md#template-overrides).
 
-Pack your new project and deploy it. Wait for around 30 seconds and try to log into Casa to see the changes. Note you have to configure Casa so your flow is launched, not the default one, ie. `io.jans.casa.authn.main`. This was explained [earlier](#casa-acr-update).
+Pack your new project and deploy it. Wait for around 30 seconds and try to log into Casa to see the changes. Note you have to configure Casa so your flow is launched, not the default one, i.e. `io.jans.casa.authn.main`. This was explained [earlier](#casa-acr-update).
 
-Do as many changes as needed to your page. Then pick another page to alter and feed your `Override templates` accordingly. Repeat until your are done. Recall there is no need to restart `jans-auth` or `casa`.
+Do as many changes as needed to your page. Then pick another page to alter and feed your `Override templates` accordingly. Repeat until you are done. Recall there is no need to restart `jans-auth` or `casa`.
 
 In some cases, the original look-and-feel may be satisfying but it's the text content what you would like to change. Agama engine supports localization and internationalization as explained [here](../../janssen-server/developer/agama/advanced-usages.md#localization-and-internationalization) so you can supply  translated messages in your own project and make templates use those. Note Casa is only bundled with a set of "default" labels out-of-the box and thus pages don't change content regardless of browser's language or location. By overriding templates and providing labels in several languages, you can achieve full localization/internationalization in the authentication UI.
 

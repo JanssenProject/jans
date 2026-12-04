@@ -47,7 +47,7 @@ The tables shown in [this](../../../agama-catalog/jans/inboundID/README.md#suppl
 2. `mappingClassField`. This is key for performing the attribute mapping process and the user provisioning. The remainder of this document is dedicated to these two aspects
 
 !!! Note
-    Recall `enabled` is a handy property that can be used to temporarily "deactive" a given identity provider.
+    Recall `enabled` is a handy property that can be used to temporarily "deactivate" a given identity provider.
 
 ## Configuring attribute mappings
 

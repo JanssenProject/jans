@@ -2118,7 +2118,7 @@
 
 <h1 id="script-debugging">Script Debugging<a class="headerlink" href="#script-debugging" title="Permanent link">#</a></h1>
 <h2 id="setup">Setup<a class="headerlink" href="#setup" title="Permanent link">#</a></h2>
-<p>For development the kubernetes setup must be local and accessible to the debug server address. The following steps will walk you through a setup using Minikube with docker driver, and <a href="https://ksync.github.io/ksync/">ksync</a> for syncing the files between local, and the container. The following instructions assume a fresh ubuntu 20.04, however the setup can be done on a different operating systems such as macOS or Windows.</p>
+<p>For development the kubernetes setup must be local and accessible to the debug server address. The following steps will walk you through a setup using Minikube with docker driver, and <a href="https://ksync.github.io/ksync/">ksync</a> for syncing the files between local, and the container. The following instructions assume a fresh ubuntu 20.04, however the setup can be done on a different operating system such as macOS or Windows.</p>
 <h3 id="system-requirements">System Requirements<a class="headerlink" href="#system-requirements" title="Permanent link">#</a></h3>
 <p>The minimum system requirement for running all jans services are <code>8GB RAM</code>, <code>4 CPU</code>, and <code>50GB disk</code>. This can be dropped to <code>4GB RAM</code>, <code>4CPU</code> and <code>20GB</code> disk space if operating with required services auth-server, and LDAP.</p>
 <h3 id="setup-minikube">Setup Minikube<a class="headerlink" href="#setup-minikube" title="Permanent link">#</a></h3>
@@ -2522,7 +2522,7 @@ if REMOTE_DEBUG:
 <p><img alt="LDAP basic script " src="../../../../assets/basic_script_enabled.png" /></p>
 </li>
 <li>
-<p>Check the following log inside the the auth-server container to verify that auth server loaded the script properly: <code>/opt/jans/jetty/jans-auth/logs/jans-auth_script.log</code>. It should look like this:    </p>
+<p>Check the following log inside the auth-server container to verify that auth server loaded the script properly: <code>/opt/jans/jetty/jans-auth/logs/jans-auth_script.log</code>. It should look like this:    </p>
 <div class="highlight"><pre><span></span><code>kubectl exec -ti &lt;auth-server-pod-name&gt; -n &lt;jans-namespace&gt; -- tail -f /opt/jans/jetty/jans-auth/logs/jans-auth_script.log
 </code></pre></div>
 <p>You should find the following in the log:</p>
@@ -2573,7 +2573,7 @@ if REMOTE_DEBUG:
 </code></pre></div>
 </li>
 <li>
-<p>Add this break condition to the first line in the authenticate method. Place the ip of the maching running the ide , here liclipse i.e <code>192.168.140.2</code>.</p>
+<p>Add this break condition to the first line in the authenticate method. Place the ip of the machine running the ide , here liclipse i.e <code>192.168.140.2</code>.</p>
 <div class="highlight"><pre><span></span><code><span class="k">if</span><span class="w"> </span>REMOTE_DEBUG:<span class="w">   </span>
 <span class="w">    </span>pydevd.settrace<span class="o">(</span><span class="s1">&#39;&lt;ip-of-machine-running-ide&gt;&#39;</span>,<span class="w"> </span><span class="nv">port</span><span class="o">=</span><span class="m">5678</span>,<span class="w"> </span><span class="nv">stdoutToServer</span><span class="o">=</span>True,<span class="w"> </span><span class="nv">stderrToServer</span><span class="o">=</span>True<span class="o">)</span><span class="w">  </span>
 </code></pre></div>

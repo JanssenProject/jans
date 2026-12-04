@@ -2,7 +2,7 @@
 
 ## Overview
 
-At a high level, certificate authentication is a method of verifying identity using digital certificates. Here, the client (user or device) provides a certificate to the server to prove its identity. A certificate contains information like a digital signature, expiration date, name of client (a.k.a subject), certificate authority (CA) name, serial number, and more, all structured using the X.509 standard. Actual authentication occurs in the SSL/TLS handshake, an important process that takes place before any relevant data is transmitted in an SSL/TLS session.
+At a high level, certificate authentication is a method of verifying identity using digital certificates. Here, the client (user or device) provides a certificate to the server to prove its identity. A certificate contains information like a digital signature, expiration date, name of client (a.k.a. subject), certificate authority (CA) name, serial number, and more, all structured using the X.509 standard. Actual authentication occurs in the SSL/TLS handshake, an important process that takes place before any relevant data is transmitted in an SSL/TLS session.
 
 The Casa client certificate authentication plugin offers:
 
@@ -18,11 +18,11 @@ The Casa client certificate authentication plugin offers:
 
 ### Configuration steps
 
-The below are the steps required to setup client certificate authentication with Casa in Janssen Server:
+The below are the steps required to set up client certificate authentication with Casa in Janssen Server:
 
 - Generate client certificates and an associated certificate chain for testing. This may be skipped if you already own certificates
 - Import client certificates in the user's browser
-- Setup a cert pickup URL in your front HTTP server
+- Set up a cert pickup URL in your front HTTP server
 - Deploy and configure the cert-authn Agama project in the server
 - Install the cert-authn Casa plugin
 - Update the Casa ACR
@@ -98,13 +98,13 @@ Instructions for this vary among browsers. Often, it boils down to locating a "c
 
 If using the NIST PKI test certs, type **password**. Import all the `p12` files copied.
 
-## Setup a cert pickup URL
+## Set up a cert pickup URL
 
-For certificate authentication, the HTTP sever must configured so the `CertificateRequest` message is sent in the TLS handshake. This will make the client (web browser in this case) show a dialog for the user to pick one certificate from those already imported into the browser's certificate manager.
+For certificate authentication, the HTTP sever must be configured so the `CertificateRequest` message is sent in the TLS handshake. This will make the client (web browser in this case) show a dialog for the user to pick one certificate from those already imported into the browser's certificate manager.
 
 ![browser-dialog](../../assets/casa/plugins/cert-authn-browser_dialog.png)
 
-The instructions to setup this URL vary depending on the TLS version required and type of HTTP server. Here we provide guidance for Apache 2.4 with TLS 1.2 and 1.3. You can translate the Apache configuration directives directly to nginx. If you face issues or use a different server, please open a [discussion](https://github.com/JanssenProject/jans/discussions).
+The instructions to set up this URL vary depending on the TLS version required and type of HTTP server. Here we provide guidance for Apache 2.4 with TLS 1.2 and 1.3. You can translate the Apache configuration directives directly to nginx. If you face issues or use a different server, please open a [discussion](https://github.com/JanssenProject/jans/discussions).
 
 !!! Note
     The last available version of TLS is 1.3 and is highly recommended to use it.
@@ -243,7 +243,7 @@ Once testing users have certificates enrolled, add other credentials like OTP so
 
 Here are steps for testing authentication for a given user (happy path):
 
-1. If there is a Casa session open, log out and try to login again
+1. If there is a Casa session open, log out and try to log in again
 
 1. Supply username and password
 

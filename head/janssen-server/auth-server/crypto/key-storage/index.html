@@ -2279,7 +2279,7 @@
   - Public Keys and Certificates;
   - Secret Keys.</p>
 <p>KeyStore are used by follow crypto primitives:
-  - asymetric encryption;
+  - asymmetric encryption;
   - digital signature;
   - symmetric-key algorithm.</p>
 <p>Janssen KeyStore files contain:
@@ -3267,14 +3267,14 @@ ExtendedKeyUsages [
 *******************************************
 *******************************************
 </code></pre></div>
-<p>All keys are saved in aliases. Every alias has follow format:
+<p>All keys are saved in aliases. Every alias has the following format:
 <strong>KeyOpsType + GUID + Use + Algorithm</strong>.</p>
 <p>Where:
   - KeyOpsType: values <strong>Connect</strong> | <strong>SSA</strong>
   - Use: <strong>sig</strong> (signature) | <strong>enc</strong> (encryption) 
   - Algorithm: <br />
-      if <strong>Use == sig</strong> follow algorithm values are used: <strong>RS256 RS384 RS512 ES256 ES256K ES384 ES512 PS256 PS384 PS512 EdDSA</strong><br />
-      if <strong>Use == enc</strong> follow algorithm values are used: <strong>RSA1_5 RSA-OAEP RSA-OAEP-256 ECDH-ES ECDH-ES+A128KW ECDH-ES+A192KW ECDH-ES+A256KW</strong><br />
+      if <strong>Use == sig</strong> the following algorithm values are used: <strong>RS256 RS384 RS512 ES256 ES256K ES384 ES512 PS256 PS384 PS512 EdDSA</strong><br />
+      if <strong>Use == enc</strong> the following algorithm values are used: <strong>RSA1_5 RSA-OAEP RSA-OAEP-256 ECDH-ES ECDH-ES+A128KW ECDH-ES+A192KW ECDH-ES+A256KW</strong><br />
 .</p>
 <p>This Key Store is used for keys/certificates keeping, which are used by the OpenID provider (<strong>jans-auth-server</strong>).</p>
 <h3 id="smtp-keyspkcs12">smtp-keys.pkcs12<a class="headerlink" href="#smtp-keyspkcs12" title="Permanent link">#</a></h3>

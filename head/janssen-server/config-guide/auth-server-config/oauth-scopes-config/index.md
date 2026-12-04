@@ -245,7 +245,7 @@ To update the configuration follow the steps below.
    ```bash title="Command"
    jans cli --operation-id put-oauth-scopes --data /tmp/scope.json
    ```
-This will updated the existing oauth scopes matched with inum value.
+This will update the existing oauth scopes matched with inum value.
 
 ### Patch OAuth Scopes by `inum`
 

@@ -3,7 +3,7 @@
 ## OpenID Configuration Endpoint aka `.well-known/openid-configuration`
 
 The Configuration Endpoint returns both the OP server metadata, and OAuth
-AS metdata, most of which
+AS metadata, most of which
 is defined in the [OpenID Discovery Spec](https://openid.net/specs/openid-connect-discovery-1_0.html#ProviderMetadata), although other configuration metadata is defined
 in other OpenID specifications, or in OAuth specifications.
 

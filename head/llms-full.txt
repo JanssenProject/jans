@@ -456,7 +456,7 @@ Check more details about [`AuthzDetailType` custom scripts](../../../script-cata
 ### AS Metadata (Discovery)
 
 Metadata endpoint has `authorization_details_types_supported` which shows supported authorization details types.
-Value for `authorization_details_types_supported` is populated based on valid and enabled `AuthzDetailType` insterception scripts.
+Value for `authorization_details_types_supported` is populated based on valid and enabled `AuthzDetailType` interception scripts.
 
 For `demo_authz_detail` and `financial-transaction` `AuthzDetailType` custom scripts enabled discovery response has:
 
@@ -664,7 +664,7 @@ The `token_endpoint_auth_methods_supported` claim in the response specifies the 
 
 ## Authentication Methods
 
-Authentication methods can be broadly categorised in two categories:
+Authentication methods can be broadly categorized in two categories:
 
 1. Shared key based
 2. Private( or asymmetric) key based
@@ -700,7 +700,7 @@ adding client credentials in request body.
 
 Like `client_secret_basic` and `client_secret_post` methods, this method is also
 based on a shared secret that client receives from Janssen Server. But instead of sending
-secret back to authorization server everytime, the client creates a JWT using an HMAC SHA algorithm where the shared
+secret back to authorization server every time, the client creates a JWT using an HMAC SHA algorithm where the shared
 secret is used as the key. This method is more secure than the `client_secret_basic` and `client_secret_post`
  due to following reasons:
 
@@ -724,7 +724,7 @@ navigate via `Auth Server` -> Get or add clients -> `encryption/signing` -> TODO
 ## private_key_jwt
 
 `private_key_jwt` is private-key-based method where secret is not shared between client and authorization server.
-Instead, the client generates an JSON Web Token(JWT) which is shared with the Janssen Server. Upon receiving JWT singned
+Instead, the client generates a JSON Web Token(JWT) which is shared with the Janssen Server. Upon receiving JWT signed
 by client's private key, the Janssen Server can validate this JWT using public keys supplied by client at the time of
 registration.
 
@@ -1311,7 +1311,7 @@ The Jans Server is compatible with the [Java KeyGenerator](https://github.com/Ja
 * Backup `jansConfWebKeys` attribute data of `jansAppConf` entity from persistence. Location of this attribute is: `o=jans > ou=configuration > ou=jans-auth`
 * Backup `jans-auth-keys.p12` from `/etc/certs/`
 
-[N.B] Below if `Keystore` location is anywhere except `/etc/certs/` no need to backup.
+[N.B] Below if `Keystore` location is anywhere except `/etc/certs/` no need to back up.
 
 ### Key Generate
 To get KeyGenerator, run the following command inside the terminal.
@@ -1331,7 +1331,7 @@ Possible values are:
 - "ssa" - ssa keys which has expiration set to 50 years (it ignores "expiration" parameters)
 - "all" - generate both "connect" and "ssa" keys. Usually should be done during initial setup.
 
-Lets see our newly generated crypto keys
+Let's see our newly generated crypto keys
 
 ```commandLine
 keytool -list -v -keystore /etc/certs/jans-auth-keys.p12 -storetype pkcs12 -storepass <password>
@@ -1364,7 +1364,7 @@ KeyStore stores the following type of data:
   - Secret Keys.
 
 KeyStore are used by follow crypto primitives:
-  - asymetric encryption;
+  - asymmetric encryption;
   - digital signature;
   - symmetric-key algorithm.
 
@@ -2366,15 +2366,15 @@ ExtendedKeyUsages [
 *******************************************
 ```
 
-All keys are saved in aliases. Every alias has follow format:
+All keys are saved in aliases. Every alias has the following format:
 **KeyOpsType + GUID + Use + Algorithm**.
 
 Where:
   - KeyOpsType: values **Connect** | **SSA**
   - Use: **sig** (signature) | **enc** (encryption) 
   - Algorithm:   
-      if **Use == sig** follow algorithm values are used: **RS256 RS384 RS512 ES256 ES256K ES384 ES512 PS256 PS384 PS512 EdDSA**  
-      if **Use == enc** follow algorithm values are used: **RSA1_5 RSA-OAEP RSA-OAEP-256 ECDH-ES ECDH-ES+A128KW ECDH-ES+A192KW ECDH-ES+A256KW**  
+      if **Use == sig** the following algorithm values are used: **RS256 RS384 RS512 ES256 ES256K ES384 ES512 PS256 PS384 PS512 EdDSA**  
+      if **Use == enc** the following algorithm values are used: **RSA1_5 RSA-OAEP RSA-OAEP-256 ECDH-ES ECDH-ES+A128KW ECDH-ES+A192KW ECDH-ES+A256KW**  
 .
 
 This Key Store is used for keys/certificates keeping, which are used by the OpenID provider (**jans-auth-server**).
@@ -3954,7 +3954,7 @@ Authorization Challenge Endpoint AS configuration:
 
 ## Custom script
 
-AS provides `AuthorizationChallengeType` custom script which must be used to control Authorization Challenge Endpoint behaviour.
+AS provides `AuthorizationChallengeType` custom script which must be used to control Authorization Challenge Endpoint behavior.
 
 If request does not have `acr_values` specified and script name falls back to `default_challenge` which is available and enabled during installation.
 Default script name can be changed via `authorizationChallengeDefaultAcr` configuration property.
@@ -4067,7 +4067,7 @@ scriptLogger.trace("Created Authorization challenge session successfully");
 Sometimes it's required to send data sequentially. Step by step. Calls to Authorization Challenge Endpoint must have
 `use_auth_session=true` parameter to force tracking data between request.
 
-Lets consider example when RP first sends `username` and then in next request `OTP`.
+Let's consider example when RP first sends `username` and then in next request `OTP`.
 
 ```text
 POST /jans-auth/restv1/authorize-challenge HTTP/1.1
@@ -4890,7 +4890,7 @@ Example:
 ## Custom Script Registration
 In the table **jansCustomScr** enable 2 new scripts:
 1. Script type **resource_owner_password_credentials** displayName **ropc-backchannel** [ropc-backchannel-script.py] See script below.
-2. Script type **person_autentication** displayName **backchannel-authentication** [backchannel-authentication-script.py] See script below.
+2. Script type **person_authentication** displayName **backchannel-authentication** [backchannel-authentication-script.py] See script below.
 
 ## Client Configuration
 Associate script **person_authentication** on table **jansClnt**.
@@ -5224,7 +5224,7 @@ The Janssen Authorization server will serve a DCR request if the following confi
 
 1. `dynamicRegistrationEnabled` : `true` or `false`
 2. `dynamicRegistrationExpirationTime` : Expiration time in seconds for clients created with dynamic registration, 0 or -1 means never expire
-3. `dcrForbidExpirationTimeInRequest` : Boolean value specifying whether to allow to set client's expiration time in seconds during dynamic registration.. Default value is `false`.
+3. `dcrForbidExpirationTimeInRequest` : Boolean value specifying whether to allow setting client's expiration time in seconds during dynamic registration.. Default value is `false`.
 
 **Client expiration**
 
@@ -5652,7 +5652,7 @@ Decoded DCR Example:
 }
 ```
 
-AS has `dcrSsaValidationConfigs` configuration value which holds json array. It can be used to validated both DCR and SSA.
+AS has `dcrSsaValidationConfigs` configuration value which holds json array. It can be used to validate both DCR and SSA.
 
 Single item of this array has following properties:
 
@@ -5744,8 +5744,8 @@ SSA is validated based on `softwareStatementValidationType` which is enum.
    1. `type` MUST be equal to `SSA` value
    1. `issuers` MUST have value which equals to `iss` claim in DCR.
 1. **softwareStatementValidationType**=*script* - jwks and hmac secret are returned by dynamic client registration script
-1. **softwareStatementValidationType**=*jwks_uri*, allows to specify jwks_uri claim name from software_statement. Claim name specified by `softwareStatementValidationClaimName` configuration property.
-1. **softwareStatementValidationType**=*jwks*, allows to specify jwks claim name from software_statement. Claim name specified by `softwareStatementValidationClaimName` configuration property.
+1. **softwareStatementValidationType**=*jwks_uri*, allows specifying jwks_uri claim name from software_statement. Claim name specified by `softwareStatementValidationClaimName` configuration property.
+1. **softwareStatementValidationType**=*jwks*, allows specifying jwks claim name from software_statement. Claim name specified by `softwareStatementValidationClaimName` configuration property.
 1. **softwareStatementValidationType**=*none*, no validation.
 
 ### Debugging DCR
@@ -6063,7 +6063,7 @@ If you'd like to contribute content to this page, you can get started with our [
 ## OpenID Configuration Endpoint aka `.well-known/openid-configuration`
 
 The Configuration Endpoint returns both the OP server metadata, and OAuth
-AS metdata, most of which
+AS metadata, most of which
 is defined in the [OpenID Discovery Spec](https://openid.net/specs/openid-connect-discovery-1_0.html#ProviderMetadata), although other configuration metadata is defined
 in other OpenID specifications, or in OAuth specifications.
 
@@ -6811,11 +6811,11 @@ navigate via `Auth Server`->`Properties`.
 - [introspectionAccessTokenMustHaveIntrospectionScope](../../reference/json/properties/janssenauthserver-properties.md#introspectionaccesstokenmusthaveintrospectionscope)
 - [introspectionResponseScopesBackwardCompatibility](../../reference/json/properties/janssenauthserver-properties.md#introspectionresponsescopesbackwardcompatibility)
 
-There difference between `introspectionAccessTokenMustHaveUmaProtectionScope` and `introspectionAccessTokenMustHaveIntrospectionScope` is that `uma_protection` scope is enabled for Dynamic Client Registration while `introspection` scope is not. Thus if set `introspectionAccessTokenMustHaveIntrospectionScope` to `true` value allows disable access to Introspection Endpoint to all clients which does not have explicitly granted `introspection` scope.
+The difference between `introspectionAccessTokenMustHaveUmaProtectionScope` and `introspectionAccessTokenMustHaveIntrospectionScope` is that `uma_protection` scope is enabled for Dynamic Client Registration while `introspection` scope is not. Thus if set `introspectionAccessTokenMustHaveIntrospectionScope` to `true` value allows you to disable access to Introspection Endpoint to all clients which does not have explicitly granted `introspection` scope.
 
-## Customising Introspection Endpoint Behaviour using Custom script:
+## Customizing Introspection Endpoint Behavior using Custom script:
 
-Customizing certain aspects of endpoint behaviour, for example, one can modify claims of an access token as JWT, using
+Customizing certain aspects of endpoint behavior, for example, one can modify claims of an access token as JWT, using
 [introspection scripts](../../../script-catalog/introspection/README.md). Use
 [update token](../../../script-catalog/update_token/update-token.md) introspection script for transformation of claims and values in
 id-token and access-token.
@@ -6892,7 +6892,7 @@ If you'd like to contribute content to this page, you can get started with our [
 PAR endpoint is used by client to send authorization request directly to the Janssen Server without using the usual
 redirection mechanism via user agent. When PAR endpoint receives a valid request, it responds with a request URI.
 The request URI is a reference created and stored by Janssen Server. It is a reference to  authorization request and
-the metadata sent with it by the client. Client can send this request uri to the Janssen Server in a authorization
+the metadata sent with it by the client. Client can send this request uri to the Janssen Server in an authorization
 request using user agent redirect mechanism. There are multiple benefits of using this flow which are described along
 with other details in [PAR specification](https://datatracker.ietf.org/doc/html/rfc9126). Janssen Server PAR implementation
 conforms to PAR specification.
@@ -6951,7 +6951,7 @@ PAR endpoint can be further configured using Janssen Server configuration proper
 
 - [mtlsParEndpoint](../../reference/json/properties/janssenauthserver-properties.md#mtlsparendpoint) - Mutual TLS (mTLS) Pushed Authorization Requests (PAR) endpoint URL
 - [parEndpoint](../../reference/json/properties/janssenauthserver-properties.md#parendpoint) - Pushed Authorization Requests (PAR) Endpoint location
-- [requirePar](../../reference/json/properties/janssenauthserver-properties.md#requirepar) - Boolean value to indicate whether Pushed Authorisation Request (PAR) endpoint is required
+- [requirePar](../../reference/json/properties/janssenauthserver-properties.md#requirepar) - Boolean value to indicate whether Pushed Authorization Request (PAR) endpoint is required
 - [requestUriParameterSupported](../../reference/json/properties/janssenauthserver-properties.md#requesturiparametersupported) - Boolean value specifying whether the OP supports use of the request_uri parameter
 
 ### Client specific PAR related configuration properties
@@ -7148,7 +7148,7 @@ If `expiration` is not set take expiration from `ssaConfiguration.ssaExpirationI
 | description    | Describe SSA                                                                                                             | false    |
 | software_id    | The "software_id" is used for software identification. If not set, generates random UUID.                                | false    |
 | software_roles | List of string values, fixed value `["password", "notify"]`.                                                             | false    |
-| grant_types    | Fixed value Fixed value `["client_credentials"]`.                                                                        | false    |
+| grant_types    | Fixed value `["client_credentials"]`.                                                                                    | false    |
 | expiration     | Expiration date. `(Default value: calculated based on global SSA settings)`                                              | false     |
 | one_time_use   | Defined whether the SSA will be used only once or can be used multiple times. `(Default value: true)`                    | false     |
 | rotate_ssa     | TODO - Will be used to rotate expiration of the SSA, currently is only saved as part of the SSA. `(Default value: false)` | true     |
@@ -7611,8 +7611,8 @@ refresh or access token is no longer needed, allowing the server to clean up sec
 conforms with [token revocation specification](https://datatracker.ietf.org/doc/html/rfc7009).
 
 Since a token is part of a grant, when the token is invalidated, all other token within the same grant are also revoked.
-i.e when a refresh token related to a grant is invalidated, all access tokens from the same grant are also invalidated
-and vice-versa.
+i.e. when a refresh token related to a grant is invalidated, all access tokens from the same grant are also invalidated
+and vice versa.
 
 URL to access revocation endpoint on Janssen Server is listed in the response of Janssen Server's well-known
 [configuration endpoint](./configuration.md) given below.
@@ -7918,7 +7918,7 @@ navigate via `Auth Server`->`Properties`.
 
 In context of OpenID Connect specification, claim information released by userinfo endpoint can be controlled using
 scopes. Janssen Server supports all [standard scopes](https://openid.net/specs/openid-connect-core-1_0.html#ScopeClaims)
-and releases corresponding claims as per OpenID Connect specification. Administrator can customise standard scopes and
+and releases corresponding claims as per OpenID Connect specification. Administrator can customize standard scopes and
 define claims to be linked to each standard scope.
 
 When using [Janssen Text-based UI(TUI)](../../config-guide/config-tools/jans-tui/README.md) to configure the scopes, navigate via
@@ -8478,9 +8478,9 @@ If you have content you'd like to contribute to this page in the meantime, you c
 
 All `jans-auth-server` log files are located in `/opt/jans/jetty/jans-auth/logs/`.
 
-1. `jans-auth.log` - main AS log file. All logs during execution goes here.
+1. `jans-auth.log` - main AS log file. All logs during execution go here.
 1. `jans-auth_script.log`: - contains [custom interception scripts](../../developer/scripts/README.md) related log messages. Use `scriptLogger` inside custom script to log messages to this log file.
-1. `jans-auth_persistence.log` - log which contains entries from AS persistance layer 
+1. `jans-auth_persistence.log` - log which contains entries from AS persistence layer 
 1. `jans-auth_persistence_duration.log` - log which contains duration of query execution. It can be useful during performance issues investigation 
 1. `app_persistence_orm_statistics.log` - contains statistics about persistence layer activities
 1. `jans-auth_audit.log` - contains audit log information (audit is disabled by default and can be enabled via `enabledOAuthAuditLogging` AS configuration property) 
@@ -8769,7 +8769,7 @@ response instead.
 
 When [JWT Secured Authorization Response Mode (JARM)](https://openid.net/specs/oauth-v2-jarm.html)
 is used, the authorization response is wrapped in a signed JWT that already contains an
-`iss` claim. RFC 9207 explicitly recognises this: the `iss` JWT claim serves the same
+`iss` claim. RFC 9207 explicitly recognizes this: the `iss` JWT claim serves the same
 protective purpose as the plain `iss` query parameter.
 
 Janssen Server therefore does **not** add a redundant plain-text `iss` parameter when the
@@ -9172,9 +9172,9 @@ Common flow, the device should display `verification_url` and `user_code` receiv
 
 Design device interface following these rules:
 
-1. `user_code` has the following format: XXXX-XXXX where Xs represent to any ASCII character, for example: *RTXD-HTLK*. The length of the `user_code` will be always the same, therefore it's highly recommended to show it as clear and big that the user can read it easly.
+1. `user_code` has the following format: XXXX-XXXX where Xs represent to any ASCII character, for example: *RTXD-HTLK*. The length of the `user_code` will be always the same, therefore it's highly recommended to show it as clear and big that the user can read it easily.
 
-2. `verification_url` should be displayed also in a way that the user can read it easily. The normal length should be around 40 characters, however it could depends also on the domain used for the server. Remember that the user will need to write the whole URL manually in the web browser, therefore it's recommended to use a short URL.
+2. `verification_url` should be displayed also in a way that the user can read it easily. The normal length should be around 40 characters, however it could depend also on the domain used for the server. Remember that the user will need to write the whole URL manually in the web browser, therefore it's recommended to use a short URL.
 
 3. `verification_url_complete` will be used for those cases where device can show QR (Quick Response) codes or NFC (Near Field Communication) to save the user from typing the whole URI. Interaction between device and Janssen Server will be the same, however user can process the authorization faster. For example:
 
@@ -9386,7 +9386,7 @@ Janssen Server [introspection endpoint](../../auth-server/endpoints/introspectio
 confirmation method. Using this, the resource server can introspect an access token and obtain the hash of the public
 key associated with the access token. Response from the introspection endpoint will share this information in the format
 recommended in the
-[specificaiton](https://www.ietf.org/archive/id/draft-ietf-oauth-dpop-16.html#name-jwk-thumbprint-confirmation-)
+[specification](https://www.ietf.org/archive/id/draft-ietf-oauth-dpop-16.html#name-jwk-thumbprint-confirmation-)
 
 ## Janssen Server Configuration for DPoP
 
@@ -9521,7 +9521,7 @@ Janssen Server requires client authentication when using the JWT Bearer Grant.
 ## Assertion Validation
 
 1. Janssen Server validates the JWT assertion's signature using the public keys obtained from the client's configured `jwks` or `jwks_uri`.
-2. `aud` claim of `assertion` must contain AS `issuer` or otherwise any `aud` claim value must starts from AS `issuer` (for example if Token Endpoint address is set in `aud` claim value)
+2. `aud` claim of `assertion` must contain AS `issuer` or otherwise any `aud` claim value must start from AS `issuer` (for example if Token Endpoint address is set in `aud` claim value)
 3. `iss` must not be blank. If AS `trustedSsaIssuers` configuration property is set then AS will validate `iss` value against `trustedSsaIssuers` configuration property.
 4. `exp` is required; an assertion without `exp` or with an expired `exp` is rejected
 5. AS validates `nbf` if it's present
@@ -9545,7 +9545,7 @@ Janssen Server requires client authentication when using the JWT Bearer Grant.
 By default there is no user in assertion and thus no user in JWT Grant.
 It means that User Info Endpoint can't be called with access token obtains with JWT Grant.
 
-However it's possible to associate user with JWT Grant for this two things has to be done:
+However it's possible to associate user with JWT Grant. For this, two things have to be done:
 1. explicitly allow it by setting `jwtGrantAllowUserByUidInAssertion` AS configuration property to `true`
 2. add `uid` claim to `assertion` payload. 
 
@@ -10293,7 +10293,7 @@ link [OAuth 2.0 Mutual-TLS Client Authentication and Certificate-Bound Access To
 
 # Pushed Authorization Request (PAR)
 
-Pushed Authorization Request (PAR) allows to push the payload of an OAuth 2.0 authorization request to the authorization server via
+Pushed Authorization Request (PAR) allows pushing the payload of an OAuth 2.0 authorization request to the authorization server via
 a direct request and provides back with a request URI that is used as reference to the data in a subsequent call to the authorization endpoint.
 
 For more information and implementation details please check [PAR Endpoint documentation](../endpoints/par.md)
@@ -10731,7 +10731,7 @@ HTTP request entity-body should be `application/x-www-form-urlencoded` with a ch
 `subject_token_type` parameter must have `urn:ietf:params:oauth:token-type:id_token` value. It means that
 `subject_token` must be valid `id_token` issued by this AS.
 
-"Token Exchange" interception script allows to customize logic including
+"Token Exchange" interception script allows you to customize logic including
 `subject_token_type`, `subject_token` parameters validation and  response of token exchange.
 
 **Sample request**
@@ -10892,10 +10892,10 @@ must re-authenticate to continue. If the user succeeds, a new session with a new
 
 ## ACR mappings (aliases)
 
-There is `acrMappings` AS configuration property which allows to specify aliases for acrs.
+There is `acrMappings` AS configuration property which allows specifying aliases for acrs.
 `acrMappings` contains simple map in key-value form.
 
-Lets say RP sends request with `acr_values=loginWithOtpCheck`. If `acrMappings` contains mapping "loginWithOtpCheck":"otp" then
+Let's say RP sends request with `acr_values=loginWithOtpCheck`. If `acrMappings` contains mapping "loginWithOtpCheck":"otp" then
 AS will map `loginWithOtpCheck` to `otp` and will use `acr_values=otp` for actual processing on server side.
 It means that custom script must be called `otp` in this case on AS side and not `loginWithOtpCheck` (because `loginWithOtpCheck` is alias to `otp`).
 
@@ -10944,7 +10944,7 @@ flowchart TD
 ### unmet_authentication_requirements
 
 If authorization request is sent to Authorization Endpoint with `acr_values` for which
-AS it not able to find "Person Authentication" custom script, it returns "unmet_authentication_requirements"
+AS is not able to find "Person Authentication" custom script, it returns "unmet_authentication_requirements"
 with detail log in `jans-auth.log`.
 
 ## Want to contribute?
@@ -11679,9 +11679,9 @@ An increasing number of mobile phone users are using multiple mobile application
 from the same software vendor. For instance, it is fairly common to see people
 using multiple mobile apps from software vendors like Google and Microsoft, etc.
 
-Software vendors need a way to allow users to sign-in to one of the apps
+Software vendors need a way to allow users to sign in to one of the apps
 provided by the software vendor and users should be able to use all other apps from
-the same vendor without having to sign-in again. In short, **single sign-on** for
+the same vendor without having to sign in again. In short, **single sign-on** for
 applications belonging to the same vendor.
 
 Janssen Server supports [OpenID Connect native SSO mechanism](https://openid.net/specs/openid-connect-native-sso-1_0.html)
@@ -11741,7 +11741,7 @@ If you have content you'd like to contribute to this page in the meantime, you c
 It is enabled by default. However `prompt=create` can be entirely disabled if set
 AS configuration property `disablePromptCreate` to `true`.
 
-By default for `prompt=create` `createUser` page is shown which allows to enter basic information:
+By default for `prompt=create` `createUser` page is shown which allows entering basic information:
 - display name
 - email
 - login
@@ -12631,7 +12631,7 @@ It can help answer on questions like:
 - successful (`USER_AUTHORIZATION` with `isSuccess=true`) vs failed authentication (`USER_AUTHORIZATION` with `isSuccess=false`) 
 - client registration and update, etc. 
 
-which can help track successful vs failed authenticatio
+which can help track successful vs failed authentication
 Success vs Failed authentications
 
 ### Have questions in the meantime?
@@ -12967,13 +12967,13 @@ Sometimes it's required to handle scope by pattern. For example we wish to grant
 ...
 /user/n
 ```
-In this case we can't register resources for each user since it is dynamic. If lets say we have 1 million users we don't want to register 1 million resources.
+In this case we can't register resources for each user since it is dynamic. If let's say we have 1 million users we don't want to register 1 million resources.
 It can be handled with spontaneous scopes which works via regular expressions.
 
 1. Allow spontaneous scopes for client via `allow_spontaneous_scopes` client property.
 2. Register resource with scope `^/user/.+$`
 3. Register and assign UMA RPT Authorization Policies to `^/user/.+$` 
-4. RS should sent explicit scope in permission during ticket registration, e.g. `/user/1` (AS validates whether `/user/1` matches regexp `^/user/.+$`). After validation AS persists `/user/1` scope and during RPT creation puts permission with explicit scope.
+4. RS should send explicit scope in permission during ticket registration, e.g. `/user/1` (AS validates whether `/user/1` matches regexp `^/user/.+$`). After validation AS persists `/user/1` scope and during RPT creation puts permission with explicit scope.
 
 In this way AS can validate and persist scopes dynamically. Spontaneous scopes have lifetime which is controlled by `spontaneousScopeLifetime` global oxauth configuration property.
 
@@ -13016,7 +13016,7 @@ An example of the scope JSON is given below:
 !!! Note
     The scope JSON may contain custom properties.
 
-The following is an example what an UMA 2 Scope URL may look like:
+The following is an example what a UMA 2 Scope URL may look like:
 
 ```
 https://<hostname>/uma/scopes/view
@@ -13105,7 +13105,7 @@ to re-authenticate the person. SSO ensues.
 For example, let's say a person uses a browser to navigate to the website of
 Relying Party (RP1), which redirects to Jans Auth Server for authentication.
 Once the person is authenticated, the OP creates a `session_id` cookie, sets the
-state to `authenticated`, and places it in the cache. If the person mavigates
+state to `authenticated`, and places it in the cache. If the person navigates
 their browser to the website of RP2, it redirects to the OP for authentication; since the `session_id` detected via the cookie is already authenticated, the OP
 authenticates the person automatically for RP2 (without an authentication
 prompt).
@@ -13367,7 +13367,7 @@ Accept: application/statuslist+json
 **lst** contains encoded status list. Status list has encoded statuses based on [Token Status List spec](https://www.ietf.org/archive/id/draft-ietf-oauth-status-list-02.html).
 
 **Important**
-Logout Status JWT specifies `exp` which means that token must be considered expired when this time is reached independently from Token Status List response.
+Logout Status JWT specifies `exp` which means that token must be considered expired when this time is reached independently of Token Status List response.
 If Token Status List has `INVALID` (`1` - at `idx` index for 2 bits) then RP must consider Logout Status JWT as invalid.
 
 ## Status List Index Reuse
@@ -13593,7 +13593,7 @@ However if intention is to leave Refresh Token after logout, it's required to se
 
 `skipRefreshTokenDuringRefreshing`
 : *Default: False* - Boolean value specifying whether to skip refreshing tokens on refreshing.
-By default AS always creates new Refresh Token on refresh call to Token Endpoint. This property allows to avoid (skip) new Refresh Token creation.
+By default AS always creates new Refresh Token on refresh call to Token Endpoint. This property allows you to avoid (skip) new Refresh Token creation.
 
 For public clients (`token_endpoint_auth_method=none`), a successful refresh always
 returns a replacement refresh token, even when `skipRefreshTokenDuringRefreshing` is
@@ -13750,13 +13750,13 @@ transaction token (not regular `access_token`).
 
 ### TxToken custom script
 
-Custom script allows to modify TxToken JWT payload claim, response or lifetime.
+Custom script allows modifying TxToken JWT payload claim, response or lifetime.
 
 The TxTokenType interception script extends the base script type with the `init`, `destroy` and `getApiVersion` methods:
 
 | Inherited Methods | Method description |
 |:-----|:------|
-| `def init(self, customScript, configurationAttributes)` | This method is only called once during the script initialization. It can be used for global script initialization, initiate objects etc |
+| `def init(self, customScript, configurationAttributes)` | This method is only called once during the script initialization. It can be used for global script initialization, initiate objects etc. |
 | `def destroy(self, configurationAttributes)` | This method is called once to destroy events. It can be used to free resource and objects created in the `init()` method |
 | `def getApiVersion(self, configurationAttributes, customScript)` | The getApiVersion method allows API changes in order to do transparent migration from an old script to a new API. Only include the customScript variable if the value for getApiVersion is greater than 10 |
 
@@ -13904,7 +13904,7 @@ A great tool if you want to decode a JWT is Auth0's [https://jwt.io/](https://jw
 
 Notice that a basic ID Token, like the one above, contains details about the
 authentication event, not user claims. You can configure the client to "include
-claims in id_token", or you can set a Auth Server configuration property,
+claims in id_token", or you can set an Auth Server configuration property,
 `legacyIdTokenClaims` to `True` to set the behavior for all clients.
 
 The `amr` (Authentication Method References) claim is normally derived from the
@@ -13955,7 +13955,7 @@ assertion is much longer.
 
 The [UpdateTokenType](https://docs.jans.io/head/admin/developer/scripts/update-token/) can be used in the following scenarios:
 
-1. In addition to the default claims in an ID token (`iss`, `aud`, `exp` etc), additional custom claims can be added to an ID token.
+1. In addition to the default claims in an ID token (`iss`, `aud`, `exp` etc.), additional custom claims can be added to an ID token.
 2. You can also change the default value of a claim 
 
 # OpenID Userinfo Token
@@ -14109,7 +14109,7 @@ Resource Server (RS): A server that hosts resources on a resource owner's behalf
 
 Authorization Server (AS)_*_: A server that protects, on a resource owner's behalf, resources managed at a resource server.
 
-_*_ _The Janssen Authentication Server acts as an UMA AS_.
+_*_ _The Janssen Authentication Server acts as a UMA AS_.
 
 Learn more in the UMA 2 [Core](https://docs.kantarainitiative.org/uma/wg/uma-core-2.0-20.html), [Federated Authorization](https://docs.kantarainitiative.org/uma/ed/oauth-uma-federated-authz-2.0-07.html) and [Grant](https://docs.kantarainitiative.org/uma/ed/oauth-uma-grant-2.0-06.html) specifications.
 
@@ -14121,7 +14121,7 @@ The Claims Gathering endpoint is part of the User-Managed Access (UMA) authoriza
 
 When additional claims are required, Janssen Server returns a response instructing the client to redirect the requesting party to the Claims Gathering endpoint. The client redirects the requesting party to the endpoint together with the required parameters, including `client_id`, the current permission ticket, and `claims_redirect_uri`.
 
-After the requested claims have been collected, Janssen Server redirects the requesting party to the registered `claims_redirect_uri` with a new permission ticket. The client then presents the new permission ticket to the token endpoint for authorization assessment. The token endpoint returns an RPT or an UMA error based on the authorization result.
+After the requested claims have been collected, Janssen Server redirects the requesting party to the registered `claims_redirect_uri` with a new permission ticket. The client then presents the new permission ticket to the token endpoint for authorization assessment. The token endpoint returns an RPT or a UMA error based on the authorization result.
 
 If the client also presents an existing RPT, Janssen Server may upgrade it. An RPT should be considered upgraded only when the token response contains `"upgraded": true`.
 
@@ -15327,7 +15327,7 @@ Navigate to **Save** button and hit **Enter** key
 
 ### Basic Authentication Method
 
-This tab displays the basic, builtin, authentication method as shown in the image below.
+This tab displays the basic, built-in, authentication method as shown in the image below.
 
 ![image](../../../assets/tui-authn-basic.png)
 
@@ -17105,7 +17105,7 @@ Using the above file, perform the operation as below:
 
 ### Messaging Configuration For Redis
 
-To manage the Redis messaging configuratio, check the operations under
+To manage the Redis messaging configuration, check the operations under
 the task `MessageConfigurationRedis` using the command below:
 
 ```bash title="Command"
@@ -17511,7 +17511,7 @@ To update the configuration follow the steps below.
    ```bash title="Command"
    jans cli --operation-id put-oauth-scopes --data /tmp/scope.json
    ```
-This will updated the existing oauth scopes matched with inum value.
+This will update the existing oauth scopes matched with inum value.
 
 ### Patch OAuth Scopes by `inum`
 
@@ -17975,7 +17975,7 @@ Now let's post this uma to the Janssen Server to be added to the existing set:
 jans cli --operation-id post-oauth-uma-resources --data /tmp/uma.json
 ```
 
-## Updates an UMA resource
+## Updates a UMA resource
 
 To update the uma resource follow the steps below.
 
@@ -17993,7 +17993,7 @@ To update the uma resource follow the steps below.
    ```bash title="Command"
    jans cli --operation-id put-oauth-uma-resources --data /tmp/update-uma.json
    ```
-This will updated the existing uma resource matched with id.
+This will update the existing uma resource matched with id.
 
 
 
@@ -18543,7 +18543,7 @@ Content-Type: application/json
 # Session Management
 
 User sessions in database can be searched, viewed and deleted using TUI,
-command line an rest-api
+command line and rest-api
 
 
 ## Use Command-line
@@ -18611,7 +18611,7 @@ with searching and deleting sessions.
 
 ![Searching Sessions](../../../assets/tui-auth-server-sessions.png)
 
-After entering search criterias, navigate to **< Search >** button end press **Enter**.
+After entering search criteria, navigate to **< Search >** button end press **Enter**.
 To delete a session, select it and press **delete** key.
 
 Refer to complete documentation [here](../../config-guide/config-tools/jans-tui/README.md)
@@ -19295,7 +19295,7 @@ Config API endpoints are OAuth 2.0 protected. It supports simple bearer and JWT 
 
 1) If a user has `write` permission then should be able to read data as well. That is no need for explicit read permission
 2) Need super permission to execute endpoints
- - `https://jans.io/oauth/config/read-all` should be able to able to execute read for all endpoints
+ - `https://jans.io/oauth/config/read-all` should be able to execute read for all endpoints
 - `https://jans.io/oauth/config/write-all` should be able to execute add/update/delete for all endpoints
 3) Functionality wise group permission to enable execution of all endpoints
  - example all OpenID endpoints (client, scope), all admin-ui endpoints(role, mapping, permission, license)
@@ -19321,7 +19321,7 @@ OpenID Client GET endpoint annotation
             "https://jans.io/oauth/config/openid/openid-write", "https://jans.io/oauth/config/openid-read" }, superScopes = { "https://jans.io/oauth/config/read-all")`
 
 - superScopes: If the access token has **https://jans.io/oauth/config/read-all** scopes then no need to check presence of any other scope.
-- groupScopes: If the access token does not of any of applicable superScopes but has either of **https://jans.io/oauth/config/openid/openid-write** or **https://jans.io/oauth/config/openid-read** then no need to check presence of any other scope.
+- groupScopes: If the access token does not have any of applicable superScopes but has either of **https://jans.io/oauth/config/openid/openid-write** or **https://jans.io/oauth/config/openid-read** then no need to check presence of any other scope.
 - scope: If access token does not have any of the super or group level scopes then check it should have the applicable **https://jans.io/oauth/config/openid/clients.readonly** scope to invoke the endpoint.
 
 # Janssen Config-API Configuration
@@ -19649,7 +19649,7 @@ OAuth2, security, endpoints, logging, and plugin management.
 |maxCount|200|To be used to set maximum records returned in response.|
 |userExclusionAttributes|["userPassword"]|List of attributes to be excluded in User response.|
 |userMandatoryAttributes|["mail","displayName","jansStatus","userPassword","givenName"]|List of attributes mandatory for creating a User.|
-|agamaConfiguration|{"mandatoryAttributes":["qname","source"],"optionalAttributes":["serialVersionUID","enabled"]}|Configuration parameters like mandatory, optional, etc for Agama flow.|
+|agamaConfiguration|{"mandatoryAttributes":["qname","source"],"optionalAttributes":["serialVersionUID","enabled"]}|Configuration parameters like mandatory, optional, etc. for Agama flow.|
 |auditLogConf|{"enabled":true,"ignoreHttpMethod":[],"headerAttributes":["User-inum"]}|Audit Log configuration.|
 |dataFormatConversionConf|{"enabled":true,"ignoreHttpMethod":["@jakarta.ws.rs.GET()"]}|DB specific data format conversion configuration for Date field.|
 |plugins|[{"name":"admin","description":"admin-ui plugin","className":"io.jans.ca.plugin.adminui.rest.ApiApplication"},{"name":"fido2","description":"fido2 plugin","className":"io.jans.configapi.plugin.fido2.rest.ApiApplication"},{"name":"scim","description":"scim plugin","className":"io.jans.configapi.plugin.scim.rest.ApiApplication"},{"name":"user-management","description":"user-management plugin","className":"io.jans.configapi.plugin.mgt.rest.ApiApplication"}]|List of configured plugin.|
@@ -19954,7 +19954,7 @@ Log configuration is stored in DB along with the config-application other config
 | Field  | Description |Example |
 |--|--|--|
 |enabled | Flag to enable and disable audit log | true , default value is true, to enable audit logging|
-|ignoreHttpMethod |HTTP methods for which audit is disabled |@jakarta.ws.rs.GET(), @jakarta.ws.rs.PATCH(), @jakarta.ws.rs.PATCH(), etc|
+|ignoreHttpMethod |HTTP methods for which audit is disabled |@jakarta.ws.rs.GET(), @jakarta.ws.rs.PATCH(), @jakarta.ws.rs.PATCH(), etc.|
 |headerAttributes |List of HTTP header attributes whose value is to be logged |User-inum|
 
 #### File name and location on server
@@ -20685,7 +20685,7 @@ To help bootstrap the plugin development, we have put together a sample plugin.
 
 #### beans.xml
 
-The `resources/META-INF/beans.xml` is the CDI deployment descriptor required in `bean archive`. Deployment descriptor helps WELD to explore beans, interceptors, decorators, etc in the `bean archive`. Refer to the [WELD docs](https://docs.jboss.org/weld/reference/latest/en-US/html/ee.html#packaging-and-deployment) to learn more about deployment descriptors.
+The `resources/META-INF/beans.xml` is the CDI deployment descriptor required in `bean archive`. Deployment descriptor helps WELD to explore beans, interceptors, decorators, etc. in the `bean archive`. Refer to the [WELD docs](https://docs.jboss.org/weld/reference/latest/en-US/html/ee.html#packaging-and-deployment) to learn more about deployment descriptors.
 
 #### HelloWorldExtension.java
 
@@ -20815,7 +20815,6 @@ User{<loggedInUserInum>} does not have 'admin' role to fetch/modify user{<inumPa
 ```
 
 # Most useful configurations and operations on Janssen Server using CURL
-
 ## Configuring the Janssen Server
 
 To use CURL commands and configure Janssen's Authorization server, you need to have an access token of "Config-API" (which is an RP of Jans-auth server). Configurations to the AS can be done **only** through "The Config-API client (RP)".
@@ -21568,7 +21567,7 @@ for example:
 ```
 
 In this command line:
-- `patch-config-cache` is a operation-id from *Cache Configurations* task.
+- `patch-config-cache` is an operation-id from *Cache Configurations* task.
 - `patch-replace` type of operation; used to replace values in
 - `memcachedConfiguration/bufferSize:32788` is a `key:value` pair
 
@@ -22376,7 +22375,7 @@ Let's get the task information using below command:
 jans cli --info CustomScripts
 ```
 
-In return we gets each of the sub-task details:
+In return we get each of the sub-task details:
 
 ```
 Operation ID: get-config-scripts
@@ -22643,7 +22642,7 @@ jans cli --operation-id get-config-scripts-by-type --url-suffix type:CLIENT_REGI
 
 It returns all the custom scripts that are related to the `CLIENT_REGISTRATION` type available in the Janssen Server. You will find the name of all the types [here](custom-scripts-config.md#name-of-the-type-of-scripts)
 
-## Get Custom Scripts by it's `inum`
+## Get Custom Scripts by its `inum`
 
 In case we need to find out details configuration of any custom script, we can search by its unique `inum` value.
 
@@ -22938,7 +22937,7 @@ password.method.argon2.parallelism=1
 password.method.argon2.hash-length=32
 ```
 
-After thess properties update `jans-auth` requires restart.
+After these properties update `jans-auth` requires restart.
 
 # Hash Password format
 
@@ -23225,7 +23224,7 @@ jans cli -scim --operation-id update-group-by-id \
 }
 ```
 
-> **Please remember one thing, this update method just replace the data. If you want to add members instead of replacing then you must try [patch-group-by-id](#patch-group).**
+> **Please remember one thing, this update method just replaces the data. If you want to add members instead of replacing then you must try [patch-group-by-id](#patch-group).**
 
 ### Delete Group by ID
 
@@ -23514,7 +23513,7 @@ jans cli -scim --operation-id create-user --data /tmp/user.json
 }
 ```
 
-### Find User by Id
+### Find User by ID
 
 We can retrieve user details using user's `id`. For example in the above created user id is `e24c1479-4a61-4f1f-aa30-2ccc13c0b130`. To get the user details by user id, We can use the `get-user-by-id` operation as below:
 
@@ -23548,7 +23547,7 @@ jans cli -scim --operation-id get-user-by-id \
 }
 ```
 
-### Update User by Id
+### Update User by ID
 
 Using Jans CLI, We can update user information. As shown in the [output](#using-command-line) command, the `update-user-by-id` operation requires user data that needs to be changed. You can find details of user properties in [schema](#creating-a-new-user). Let's change the `nickname` for the above `Test user`. First,we need to put the update data into a json file `/tmp/update-user.json`:
 
@@ -23592,9 +23591,9 @@ jans cli -scim --operation-id update-user-by-id \
 }
 ```
 
-### Patch User by Id
+### Patch User by ID
 
-Using `patch-user-by-id` operation, We can modify user properties partially. As we have seen in the [Output](#using-command-line) of `--info` command, `patch-user-by-id` operation requires `PatchRequest` [schema](../config-tools/jans-cli/README.md#about-schemas) definition for payload data. To get the sample `PatchRequest` schema, run the followwing command:
+Using `patch-user-by-id` operation, We can modify user properties partially. As we have seen in the [Output](#using-command-line) of `--info` command, `patch-user-by-id` operation requires `PatchRequest` [schema](../config-tools/jans-cli/README.md#about-schemas) definition for payload data. To get the sample `PatchRequest` schema, run the following command:
 
 ```bash titl="Command"
 jans cli -scim --schema-sample PatchRequest
@@ -23641,7 +23640,7 @@ jans cli -scim --operation patch-user-by-id \
 
 ### Delete User by ID
 
-To delete the, run the following command with the specific user ID as `--url-suffix=id:user-id`. For example, let's delete the `test user` we have created earlier:
+To delete the user, run the following command with the specific user ID as `--url-suffix=id:user-id`. For example, let's delete the `test user` we have created earlier:
 
 ```bash title="Command"
 jans cli -scim --operation-id delete-user-by-id \
@@ -23650,7 +23649,7 @@ jans cli -scim --operation-id delete-user-by-id \
 
 ## Using Text-based UI
 
-Using TUI, We can add, update and deleter users in the Janssen Server. To do that, Let's start TUI using the command below:
+Using TUI, We can add, update and delete users in the Janssen Server. To do that, Let's start TUI using the command below:
 
 ```bash title="Command"
 /opt/jans/jans-cli/jans_cli_tui.py
@@ -23703,15 +23702,15 @@ Let's see at a glance of available user attributes.
 
 ### Add User
 
-Let's add an user by selecting `Add Users` tab. Initially we can provide bellow attributes value,
+Let's add a user by selecting `Add Users` tab. Initially we can provide bellow attributes value,
 
 ![add-user](../../../assets/jans-tui-create-user.png)
 
-We can add extra claims simply by slecting `Add Claim`
+We can add extra claims simply by selecting `Add Claim`
 
 ![add-claim](../../../assets/jans-tui-add-user-claims.png)
 
-Finally `save` and exit. We will get an unique `inum`
+Finally `save` and exit. We will get a unique `inum`
 
 ### Update User
 
@@ -23731,7 +23730,7 @@ Once you enter the new password, go to the `< Save >` button and press Enter.
 
 ### Manage User FIDO Devices
 To view and manage users registered FIDO devices, first navigate/or search user and press key  `f` on the keyboard.
-If user has any registered FIDO device, a popup will appears as in image below:
+If user has any registered FIDO device, a popup will appear as in image below:
 
 ![User FIDO Devices](../../../assets/tui-ser-fido-device-list.png)
 
@@ -23831,7 +23830,7 @@ In response `user.json` we will get
 }
 ```
 
-### Create an User
+### Create a User
 
 Let's start creating a dummy user. A client sends a POST request containing a "User" to the "/Users" endpoint.
 ```
@@ -23993,7 +23992,7 @@ The following is a simple example that illustrates the kind of modifications dev
 
 A collection of modification are provided under "Operations". They are processed in order of appearance. Also, every operation has a type; patching supports add, remove and replace.
 
-The first operations states the following: replace the value of `givenName` subattribute (that belongs to complex attribute `name`) with the string "Joey".
+The first operation states the following: replace the value of `givenName` subattribute (that belongs to complex attribute `name`) with the string "Joey".
 
 Operations are easier to understand when using a "path". The second operation replaces the value subattribute inside the complex multi-valued attribute emails. Inside the square brackets, we find a filter expression, so the replacement does not apply to all emails in the list but only to those matching the criterion.
 
@@ -24583,7 +24582,7 @@ Using the schema and the example above, we have added below data to the file
 }
 ```
 
-To setup a new SMTP server configuration, run the following command:
+To set up a new SMTP server configuration, run the following command:
 
 ```bash title="Command"
 jans cli --operation-id post-config-smtp \
@@ -24674,7 +24673,7 @@ The SMTP screen displays the input fields. Please enter the following data in th
   * **From Email Address:** Enter the sender’s email address
   * **SMTP User name:** Your full Gmail address
   * **Requires Authentication:** `true`
-  * **SMTP password:** Add `App Password` form gmail account 
+  * **SMTP password:** Add `App Password` from gmail account 
      * Since you are using Gmail, an `App Password` is required for authentication. To create an App Password, follow the instructions in the Gmail Support [documentation](https://support.google.com/mail/answer/185833?hl=en).
   * **Trust Server:** `true`
   * After changing the SMPT data, update the SMPT server using the `Save` button.
@@ -24754,7 +24753,7 @@ Note how the file is split into sections for every locale to support. The first 
 - `th_TH_TH`: Thai as used in Thailand together with Thai digits
 - `ja`: Japanese (in general)
 
-There may be several sections regarding the same language, like `de_CH`, `de_DE`, `de_LU`, and plain `de`. Agama engine will pick the text from the section that best maches the settings of the end-user browser (normally, this is supplied through the `Accept-Language` HTTP header). As an example, if the browser's preferred language is German from Luxembourg, the lookup is made in `de_LU` section. If no text is found there, the `de` section is tried. The opening "no locale" section is used as a last resort - that's why it is said to contain the "default" labels.
+There may be several sections regarding the same language, like `de_CH`, `de_DE`, `de_LU`, and plain `de`. Agama engine will pick the text from the section that best matches the settings of the end-user browser (normally, this is supplied through the `Accept-Language` HTTP header). As an example, if the browser's preferred language is German from Luxembourg, the lookup is made in `de_LU` section. If no text is found there, the `de` section is tried. The opening "no locale" section is used as a last resort - that's why it is said to contain the "default" labels.
 
 To reference a label from a template an expression like `${labels("<KEY>")}` can be used. This will retrieve the proper text using the rules just described. When the lookup fails thoroughly (no way to found a label matching the key), the four character string `null` is returned. This helps to easily locate template issues if any.
 
@@ -24918,9 +24917,9 @@ One way to structure the solution is the following:
 !!! Important
     Ensure you have previously gone through the contents of this [page](./flows-navigation-ui.md) before proceeding
 
-This is a feature that in conjuction with [template overrides](#template-overrides) allows developers to implement alternative routing and backtracking. Suppose a flow is designed to reuse two or more existing subflows. As expected these subflows are neither aware of each other nor of its parent. How can the parent make so that once the user has landed at a page belonging to a given subflow A be presented the alternative to take another route, say, to subflow B?
+This is a feature that in conjunction with [template overrides](#template-overrides) allows developers to implement alternative routing and backtracking. Suppose a flow is designed to reuse two or more existing subflows. As expected these subflows are neither aware of each other nor of its parent. How can the parent make so that once the user has landed at a page belonging to a given subflow A be presented the alternative to take another route, say, to subflow B?
 
-Clearly a page at flow A can be overridden, however, how to abort A and make it jump to B? The answer is cancellation. Through flow cancellation, a running flow can be aborted and the control returned to one of its parents for further processing. This can achieved by overriding a template so that the POST to the current URL includes a form field named `_abort`.
+Clearly a page at flow A can be overridden, however, how to abort A and make it jump to B? The answer is cancellation. Through flow cancellation, a running flow can be aborted and the control returned to one of its parents for further processing. This can be achieved by overriding a template so that the POST to the current URL includes a form field named `_abort`.
 
 POSTing this way will provoke the associated `Trigger` call to return a value like `{ aborted: true, data: ..., url: ... }` where `data` is a _map_ consisting of the payload (form fields) sent with the POST. Thus, developers can build custom pages and add for example a button to provoke the cancellation. Then, back in the flow implementation take the user to the desired path. The `url` property will hold the URL where cancellation took place relative to `https://your-server/jans-auth/fl/`.
 
@@ -25007,7 +25006,7 @@ The transformation chain guarantees that a flow written in Agama DSL cannot:
 Some interesting facts for the curious:
 
 - The engine does not use asynchronous paradigms: no events, callbacks, extra threads, etc. All computations remain in the classic request/response servlet lifecycle familiar to most Java developers
-- _Continuations_ allow to express a flow as if it were a straight sequence of commands despite there are actual pauses in the middle: the gaps between an HTTP response and the next request
+- _Continuations_ allow you to express a flow as if it were a straight sequence of commands despite there are actual pauses in the middle: the gaps between an HTTP response and the next request
 - Currently Mozilla Rhino seems to be the only mechanism that brings continuations into the Java language
 - In order to preserve server statelessness, continuations are persisted to storage at every flow pause. This way the proper state can be restored when the continuation is resumed in the upcoming HTTP request
 
@@ -25102,7 +25101,7 @@ The properties of Agama engine configuration are described in the following:
 
 - `interruptionErrorPage`: A path relative to `/opt/jans/jetty/jans-auth/agama` containing the location of the page shown when a user exceeds the amount of time allowed to take a flow to completion. Note that in order to preserve resources, the engine holds references to unfinished flows only for a small period of time (usually less than two minutes). Once the reference is lost, the error page regarded here won't be shown but `pageMismatchErrorPage`. Default value is `timeout.ftlh`
 
-- `crashErrorPage`: A path relative to `/opt/jans/jetty/jans-auth/agama` containing the location of the page shown when an error has occured while running the flow. It contains a brief description of the problem for troubleshooting. Default value is `crash.ftlh`
+- `crashErrorPage`: A path relative to `/opt/jans/jetty/jans-auth/agama` containing the location of the page shown when an error has occurred while running the flow. It contains a brief description of the problem for troubleshooting. Default value is `crash.ftlh`
 
 - `finishedFlowPage`:  A path relative to `/opt/jans/jetty/jans-auth/agama` containing the location of the page shown when a flow has finished (whether successfully or not) in the phase handled exclusively by the engine. This page features an auto-submitting form that users won't notice in practice. This page will rarely need modifications. Default value is `finished.ftlh`
 
@@ -25287,7 +25286,7 @@ This is to avoid traversing big structures fully. You can increase the value of 
 
 ### How to add two numbers or compare numeric values in Agama?
 
-Agama only provides operators for equality/inequality check in conditional statements. Comparisons like "less-than", "greater-than-or-equal", etc. require Java usage, however, the structure of an authentication flow will rarely have to deal with this kind of computations.
+Agama only provides operators for equality/inequality check in conditional statements. Comparisons like "less-than", "greater-than-or-equal", etc. require Java usage, however, the structure of an authentication flow will rarely have to deal with this kind of computation.
 
 _Hint_: methods like `addExact`, `incrementExact`, etc. in `java.lang.Math` may help you to do some arithmetic.
 
@@ -25460,7 +25459,7 @@ The three-param variant of `RRF` can be useful when:
 
 The Janssen Server implements the [Agama framework](../../../agama/introduction.md) through several components bundled in its authentication server (AS):
 
-- The engine: the piece of software that actually runs the flows and interacts with the user's browser - sort of a small web application. As expected, these flows are mainly targetted at user authentication
+- The engine: the piece of software that actually runs the flows and interacts with the user's browser - sort of a small web application. As expected, these flows are mainly targeted at user authentication
 
 - A transpiler: code written in Agama language is transpiled to an intermediate representation which can then be interpreted at runtime by the engine
 
@@ -25475,7 +25474,7 @@ The rest of this document describes implementation-specific details of the engin
 
 ## Launching flows
 
-Flows can be launched by sending an (OpenID Connect) authentication request to the user's browser. This usually boils down to making a redirection to a URL looking like `https://<jans-server-name>/jans-auth/restv1/authorize?acr_values=agama_flowQname&scope=...&response_type=...&redirect_uri=https...&client_id=...&state=...`. Check the OpenID Connect [spec](https://openid.net/specs/openid-connect-core-1_0.html) for more details. Note Janssen Server is spec-compliant.
+Flows can be launched by sending an (OpenID Connect) authentication request to the user's browser. This usually boils down to making a redirection to a URL looking like `https://<jans-server-name>/jans-auth/restv1/authorize?acr_values=agama_flowQname&scope=...&response_type=...&redirect_uri=https...&client_id=...&state=...`. Check the OpenID Connect [spec](https://openid.net/specs/openid-connect-core-1_0.html) for more details. Note Jans Server is spec-compliant.
 
 Things to highlight:
 
@@ -25802,7 +25801,7 @@ Note Java sources are actually interpreted as Groovy code. 99% of times this is 
 We consider the following to be remarkable:
 
 - Array literals in shorthand syntax not allowed, e.g. `int[] array = {1, 2, 3}`. Use `int[] array = new int[] {1, 2, 3}` instead
-- String interpolation: `"hello $mark"` evaluates the value of variable `mark` and prepends `hello ` to it!. To avoid this use a backslash, like in `"hello \$mark"`. Learn more about interpolation [here](http://groovy-lang.org/syntax.html#_string_interpolation). In general, prepend ocurrences of `$` in your string literals with a `\`
+- String interpolation: `"hello $mark"` evaluates the value of variable `mark` and prepends `hello ` to it!. To avoid this use a backslash, like in `"hello \$mark"`. Learn more about interpolation [here](http://groovy-lang.org/syntax.html#_string_interpolation). In general, prepend occurrences of `$` in your string literals with a `\`
 - Usage of `==` operator actually calls the `equals` method. Most of times this is fine but can be a problem when you are overriding `equals` in your class and make use of `==`. This will introduce a recursive call in your implementation and may degenerate in a stack overflow. If possible, use the `===` operator or the `is` method in these cases
 
 ### OOP prose warning
@@ -25824,9 +25823,9 @@ In this document, we present an overview of how the endpoint works to make your 
 
 ## How do flows actually run?
 
-Before getting into the technicalities, let's cover some key preliminar concepts.
+Before getting into the technicalities, let's cover some key preliminary concepts.
 
-The engine - the piece of software that actually runs flows - is eminently driven by HTTP requests. This is unsurprising because the main "consumers" of the engine are web browsers. When targetting native apps, the engine remains the same, and flows still run at the server side. This means native apps won't hold any business logic, or make computations of significance.
+The engine - the piece of software that actually runs flows - is eminently driven by HTTP requests. This is unsurprising because the main "consumers" of the engine are web browsers. When targeting native apps, the engine remains the same, and flows still run at the server side. This means native apps won't hold any business logic, or make computations of significance.
 
 The [RRF](../../../agama/language-reference.md#rrf) (render-reply-fetch) Agama instruction is of paramount importance in flows. In a regular web setting, it involves three steps:
 
@@ -25988,7 +25987,7 @@ From here onwards, requests must contain the following parameters:
 |`data`|A JSON object that will become the result of the RRF instruction the flow is paused at. If the given RRF has no assignment associated, an empty object must be passed: `{ }`|
 
 !!! Note
-    Whenever a request is missing the `auth_session` param, it is assumed the [inital request](#initial-request) is being attempted.
+    Whenever a request is missing the `auth_session` param, it is assumed the [initial request](#initial-request) is being attempted.
 
 Let's assume the user entered `Joan` as username in the app. A request like the below can then be issued so the variable `obj` at line 4 is assigned a value:
 
@@ -26125,7 +26124,7 @@ Content-Type: application/json
 
 ### Failed flows
 
-Many times, flows simply fail as a way to reject access. This is achived in Agama by using code like:
+Many times, flows simply fail as a way to reject access. This is achieved in Agama by using code like:
 
 ```
 obj = { success: false, error: "You are too suspicious" }
@@ -26304,7 +26303,7 @@ In practice, Agama encompasses several aspects such as a language to write (depi
 
 ## Requirements
 
-To proceed with this guide in a seamlessly manner, the reader is expected to have a basic understanding of imperative programming and HTML. Introductory knowledge of Java and git is desirable. There are no restrictions regarding operating system, development environments, etc., however, deploying and testing flows requires usage of certain tools that present a learning curve.
+To proceed with this guide in a seamless manner, the reader is expected to have a basic understanding of imperative programming and HTML. Introductory knowledge of Java and git is desirable. There are no restrictions regarding operating system, development environments, etc., however, deploying and testing flows requires usage of certain tools that present a learning curve.
 
 For the avoidance of doubt, this guide is intended for a broad audience and is not concerned with specific security standards, frameworks or practices used in the IT industry such as Single Sign-On (SSO), OAuth, or the like.
 
@@ -26349,7 +26348,7 @@ projects in this programming guide only depend on Java Standard Edition APIs - n
 
 ## Need help?
 
-Something went wrong or there is something unclear to you? Feel free to open a [discussion](https://github.com/JanssenProject/jans/discussions) in the Q&A section. Include as much relevant details as possible. 
+Something went wrong or there is something unclear to you? Feel free to open a [discussion](https://github.com/JanssenProject/jans/discussions) in the Q&A section. Include as many relevant details as possible. 
 
 # Controlling flow access
 
@@ -26397,7 +26396,7 @@ When iterations is 3
     ...
 ```
 
-is used to determine if three wrong attempts to lookup the username occurred. In such case, the flow just finishes with failure, otherwise a value like the below is returned to the caller:
+is used to determine if three wrong attempts to look up the username occurred. In such case, the flow just finishes with failure, otherwise a value like the below is returned to the caller:
 
 ```
 { success: true, data: { userId: "...", givenName: "...",  phone: "..." } }
@@ -26487,7 +26486,7 @@ Every flow must be identified by a "qualified" name: a sufficiently expressive n
 
 Agama is an imperative language with a terse, non-distracting syntax. An Agama flow (`.flow` file) is expected to depict the structure of a web flow only, while low-level details and computations have to be delegated to an underlying (foreign) language. For instance, the Janssen engine provides an easy and convenient way to call Java/Groovy code from Agama flows.
 
-The language consists of a series of directives that can be passed parameters. Parameters are supplied after the name of the directive and are separated by spaces: there is no need to wrap parameters in parenthesis and use commas to separate them. Actually the language does not support parenthesis.
+The language consists of a series of directives that can be passed parameters. Parameters are supplied after the name of the directive and are separated by spaces: there is no need to wrap parameters in parentheses and use commas to separate them. Actually the language does not support parenthesis.
 
 Also, there are no curly braces (`{ }`) - nesting of code blocks is made using Python-like indentation.
 
@@ -26579,7 +26578,7 @@ This page illustrates the usage of [`When`/`Otherwise`](../../../../../agama/lan
 
 ## When and how
 
-To write a conditionals, `When` must be followed by a logical expression. This kind of expression consists of one or more equality comparisons chained by disjunction or conjunction operators. In Agama, there are only two equality comparison operators: `is` and `is not` (equivalent to `==` and `!=` in `C` language). The disjunction and conjunction operators are `or` and `and` respectively (equivalent to `||` and `&&`).
+To write a conditional, `When` must be followed by a logical expression. This kind of expression consists of one or more equality comparisons chained by disjunction or conjunction operators. In Agama, there are only two equality comparison operators: `is` and `is not` (equivalent to `==` and `!=` in `C` language). The disjunction and conjunction operators are `or` and `and` respectively (equivalent to `||` and `&&`).
 
 The block of code to execute in case the logical expression evaluates to `true` must be indented under `When`. Here is an example:
 
@@ -26669,7 +26668,7 @@ The first `When` in `com.acme.basic.club_application1` checks if no interests we
 
 If the logical expression evaluates `false` (`interest` exists), code execution continues at the `Otherwise` block where another `When` is found. The check there is regarding the length of the list `interest` in `regData`. If the list length is four, the rejection page is displayed as well and the flow finishes with failure. 
 
-In case the list length length is not four, the flow finishes successfully; no UI feedback shown to the user.  
+In case the list length is not four, the flow finishes successfully; no UI feedback shown to the user.  
 
 ### Rejection template
 
@@ -26707,7 +26706,7 @@ No. The operands for a comparison can be literals, variables, or similar things.
 
 ### How to do numerical comparison?
 
-Agama does not support things like "less than" or "greater than". This may require usage of a foreign language call but real-world experience shows this type of computations do not come up when writing flow structure.
+Agama does not support things like "less than" or "greater than". This may require usage of a foreign language call but real-world experience shows these types of computations do not come up when writing flow structure.
 
 ### Is there an `elsif` equivalent in Agama?
 
@@ -26875,7 +26874,7 @@ Note the use of `Configs` directive. Here is an example of how Agama variable `c
 
 `showIntro` determines if the "welcome page" should be displayed, while `pages` is the list of (question) HTML pages to display. Every page is associated an identifier and a physical location. The templates for this example can be found [here](https://github.com/JanssenProject/jans/blob/main/docs/janssen-server/developer/agama/programming-guide/custom-code/project/web/q). Every page features a single answer.
 
-Note these templates are made up of common markup, with the only exception of the wrapping `macro` tag. This is a freemaker directive that will be regarded soon.
+Note these templates are made up of common markup, with the only exception of the wrapping `macro` tag. This is a FreeMarker directive that will be regarded soon.
 
 ### Welcome page
 
@@ -26922,7 +26921,7 @@ Inside the form, the [macro](https://freemarker.apache.org/docs/dgui_misc_userde
 
 Another important convention followed by question templates in this project is the naming of form fields. It is assumed all input fields are named `option` in the HTML markup. This suits well for a set of checkboxes or radio buttons. For free editable text, the name `text` must be used.
 
-Also, there is some JavaScript code employed to fill the form controls with decisions and text that may have been previously entered. Recall the flow allows to navigate backwards and forwards so earlier selections have to be "restored". The analysis of the JavaScript logic is left as an exercise to the reader.
+Also, there is some JavaScript code employed to fill the form controls with decisions and text that may have been previously entered. Recall the flow allows navigating backwards and forwards so earlier selections have to be "restored". The analysis of the JavaScript logic is left as an exercise to the reader.
 
 Once `RRF` returns, method `storeAnswer` is called by passing both `option` and `text` values, as well as the question identifier.
 
@@ -26940,7 +26939,7 @@ Before terminating, the page [`outro.ftlh`](https://github.com/JanssenProject/ja
 
 # Decomposition and reuse
 
-Agama is capable of dealing with complexity. As in other languages, Agama allows to break down problems into smaller ones that can be tackled more easily. The opposite approach is applicable too: "sophisticated" solutions can be built by "orchestrating" existing flows that solve less challenging problems. In other words, Agama allows composition and flow reuse as it will be shown here.
+Agama is capable of dealing with complexity. As in other languages, Agama allows you to break down problems into smaller ones that can be tackled more easily. The opposite approach is applicable too: "sophisticated" solutions can be built by "orchestrating" existing flows that solve less challenging problems. In other words, Agama allows composition and flow reuse as it will be shown here.
 
 An Agama flow can be understood as a unit that solves a specific problem. Think of a function/method in regular programming. If well-designed, it can be invoked from some other flow or flows to make more interesting stuff. Invocation in Agama is performed through the [`Trigger`](../../../../../agama/language-reference.md#subflows) directive. It is equivalent to `Call` except it is not for foreign but native Agama code.
 
@@ -27084,7 +27083,7 @@ randNumber = Call sr nextInt 4
 
 Firstly, an instance of class `java.security.SecureRandom` is created. This is done by issuing a call similar to a static method invocation using `new` this time.
 
-Object `sr` allows to generate cryptographically strong pseudo-random numbers now. In this case, method [`nextInt`](https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/util/Random.html#nextInt(int)) is called on it. 4 is passed as parameter so `randNumber` will be assigned any of 0, 1, 2, or 3.
+Object `sr` allows generating cryptographically strong pseudo-random numbers now. In this case, method [`nextInt`](https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/util/Random.html#nextInt(int)) is called on it. 4 is passed as parameter so `randNumber` will be assigned any of 0, 1, 2, or 3.
 
 Note syntax differ from static calls. When invoking instance methods, the object is passed followed by the method name and then the arguments.
 
@@ -27522,7 +27521,7 @@ python3 /opt/jans/jans-cli/config-cli-tui.py --noGorn
 
 Follow the instructions: open a browser with the requested URL and provide user credentials, that is, `admin` and the associated password. 
 
-Navigate to the "Scripts" screen (keyboard shorcut should be Alt+r). Search "agama" and highlight the row corresponding to "Agama script". Press Enter and tab successively until "Enabled" is selected, then press enter or space so the field value is marked with an asterisk. 
+Navigate to the "Scripts" screen (keyboard shortcut should be Alt+r). Search "agama" and highlight the row corresponding to "Agama script". Press Enter and tab successively until "Enabled" is selected, then press enter or space so the field value is marked with an asterisk. 
 
 ![agama script enabled](./images/agama_script.png)
 
@@ -27572,7 +27571,7 @@ The [Agama engine doc page](../jans-agama-engine.md#launching-flows) of Janssen 
 
 The output of `Log` statements in flows can be found in the authentication server (AS) scripting log, which is found at `/opt/jans/jetty/jans-auth/logs/jans-auth_script.log`.
 
-In the main AS log (`/opt/jans/jetty/jans-auth/logs/jans-auth.log`) other details can be found such as runtime errors, source code compilation errors, freemarker issues, etc. Normally, when these kind of flow "crashes" occur, relevant errors messages are displayed in-browser.
+In the main AS log (`/opt/jans/jetty/jans-auth/logs/jans-auth.log`) other details can be found such as runtime errors, source code compilation errors, freemarker issues, etc. Normally, when this kind of flow "crashes" occur, relevant errors messages are displayed in-browser.
 
 Visit the [Logging Overview](../../../auth-server/logging/) for more information on Jans logging.
 
@@ -27604,7 +27603,7 @@ Yes. In general any Relying Party (RP) app can be used. This demands some knowle
 
 ### Updates in Java code seem not to take effect, what to do?
 
-This issue sometimes occur (Java code stalled/not refreshed). Remove your project, [restart](../../../vm-ops/jans-command.md#restart) the authentication server (`jans-auth-server`), and attempt to deploy again.
+This issue sometimes occurs (Java code stalled/not refreshed). Remove your project, [restart](../../../vm-ops/jans-command.md#restart) the authentication server (`jans-auth-server`), and attempt to deploy again.
 
 # Collecting user input
 
@@ -27838,7 +27837,7 @@ The following tables summarize the available endpoints. All URLs are relative to
 |-|-|
 |Purpose|Retrieve a list of deployments in the server. This is not a search, just a paged listing|
 |Method|GET|
-|Query params|`start` and `count` helps paginating results. `start` is 0-index based. Both params optional|
+|Query params|`start` and `count` help paginate results. `start` is 0-index based. Both params optional|
 |Output|Existing deployments (regardless they are thoroughly processed or still being deployed). They are listed and sorted by deployment date|
 |Sample output|`{"start":...,"totalEntriesCount":...,"entriesCount":...,"entries":[ ... ]}`|
 |Status|200 (OK)|
@@ -27858,7 +27857,7 @@ The following tables summarize the available endpoints. All URLs are relative to
 |dn|Distinguished name|`jansId=123,ou=deployments,ou=agama,o=jans`|
 |id|Identifier of deployment (generated automatically)|`115276`|
 |createdAt|Datetime (in UTC) of the instant the deployment task was created (POSTed)|`2022-12-07T21:47:42`|
-|taskActive|Boolean value indicating if the deployment task is being currently processed, ie. the `gama` file is being scanned, flows analysed, etc.|`false`|
+|taskActive|Boolean value indicating if the deployment task is being currently processed, i.e. the `gama` file is being scanned, flows analyzed, etc.|`false`|
 |finishedAt|Datetime (in UTC) representing the instant when the deployment task was finished, or `null` if it hasn't ended|`2022-12-07T21:48:42`|
 |details|Extra details, see below|
 
@@ -27903,7 +27902,7 @@ The following tables summarize the available endpoints. All URLs are relative to
 
 |Endpoint -> |`/agama-deployment/{name}`|
 |-|-|
-|Purpose|Undeploy an Agama project from the server. Entails removing flows and assets initally supplied|
+|Purpose|Undeploy an Agama project from the server. Entails removing flows and assets initially supplied|
 |Method|DELETE|
 |Path params|`name` (the project's name)|
 |Status|204 (scheduled for removal), 409 (the project is being deployed currently), 404 (unknown project)|
@@ -27936,7 +27935,7 @@ Then a transfer of templates and assets from `web` directory followed by copying
 
 - Developers are required to restart the authentication server for the classes in jar files to be effectively picked up
 - Steps 3 and 4 are carried out only if all flows passed transpilation successfully
-- In Cloud Native environments only one node takes charge of processing a given deployment thoroughly. Other nodes will automatically sync with regards to the files of step 4.
+- In Cloud Native environments only one node takes charge of processing a given deployment thoroughly. Other nodes will automatically sync with regard to the files of step 4.
 
 The API also offers undeployment capabilities. Here is how it works:
 
@@ -28011,7 +28010,7 @@ customizing the login page to show the organization's logo and align styling to
 meet the branding of the organization.
 
 All of the above need some amount of custom assets, like custom CSS stylesheets,
-logo images, etc to be available on the Janssen Server. All these are called
+logo images, etc. to be available on the Janssen Server. All these are called
 `Custom Assets`.
 
 ## Custom Assets Accepted by Module
@@ -28539,9 +28538,9 @@ overridden to implement your business case.
 | [ID Generator](../../../script-catalog/id_generator/id-generator.md)                                       | Allows administrators to implement custom rules for generating unique identifiers for new person, client, and other entries.                                                                                                                             |
 | [Update Token](../../../script-catalog/update_token/update-token.md)                                       | Enables transformation of claims and values in id_token, Access token and Refresh tokens; allows the setting of token lifetime; allows the addition or removal of scopes to / from tokens; allows the addition of audit logs each time a token is created. |
 | [Session Management](../../auth-server/session-management/README.md)                                       | Allows custom actions to be performed when an application session is created or an end-session event occurs.                                                                                                                                             |
-| [Token Exchange](../../../script-catalog/token_exchange/token-exchange.md)                                 | Token Exchange custom script which allows to perform custom validation, send error response and modify existing response if needed.                                                                                                                      |
+| [Token Exchange](../../../script-catalog/token_exchange/token-exchange.md)                                 | Token Exchange custom script which allows you to perform custom validation, send error response and modify existing response if needed.                                                                                                                      |
 | [SCIM](../../../script-catalog/scim/scim.md)                                                               | Allows customization of SCIM operations, including modifying resources and responses, triggering actions, and implementing fine-grained access to resources.                                                                                             |
-| [Introspection](../../../script-catalog/introspection/README.md)                                            | Introspection scripts allows to modify response of Introspection Endpoint spec and present additional meta information surrounding the token.                                                                                                            |
+| [Introspection](../../../script-catalog/introspection/README.md)                                            | Introspection scripts allow you to modify response of Introspection Endpoint spec and present additional meta information surrounding the token.                                                                                                            |
 | [Post Authentication](../../../script-catalog/post_authn/post-authentication.md)                           | Allows forcing re-authentication or re-authorization during an authorization request, including for pre-authorized clients or clients with persisted authorizations.                                                                                     |
 | [Client Authentication](../../../script-catalog/client_authn/client-authn.md)                              | Customizes client authentication and supports authentication methods beyond the built-in methods.                                                                                                                                                        |
 | [Authorization Challenge](../../../script-catalog/authorization_challenge/authorization-challenge.md)      | Customizes the Authorization Challenge Endpoint to implement authentication and multi-step authorization flows.                                                                                                                                          |
@@ -28588,7 +28587,7 @@ Some rules:
 
 * The java class file containing the script should not have a package set.
 * The name of the class must match to the name set in [CustomScriptType source code](https://github.com/JanssenProject/jans/blob/main/jans-core/script/src/main/java/io/jans/model/custom/script/CustomScriptType.java) (e.g. for discovery script it is "Discovery")
-* Scripts must implement predefined interface which can be found against the [CustomScriptType](https://github.com/JanssenProject/jans/tree/main/jans-core/script/src/main/java/io/jans/model/custom/script/type). For e.g. if you are writing a Person authentication script then your class should implement the [following interface](https://github.com/JanssenProject/jans/blob/main/jans-core/script/src/main/java/io/jans/model/custom/script/type/auth/PersonAuthenticationType.java)
+* Scripts must implement predefined interface which can be found against the [CustomScriptType](https://github.com/JanssenProject/jans/tree/main/jans-core/script/src/main/java/io/jans/model/custom/script/type). For example, if you are writing a Person authentication script then your class should implement the [following interface](https://github.com/JanssenProject/jans/blob/main/jans-core/script/src/main/java/io/jans/model/custom/script/type/auth/PersonAuthenticationType.java)
 * All libraries available at runtime to server are available also to pure java script
 * To log to `jans-auth_script.log` use `scriptLogger`
 * Normal log will log in to `jans-auth.log`
@@ -28719,7 +28718,7 @@ class UpdateToken(UpdateTokenType):
   version.
 * Open the file `/etc/jans/conf/jans.properties` and look for the line starting
   with `pythonModulesDir=`. Append the value `/opt/jython-<version>/Lib/site-packages`
-  to any existing value. Each value is separater by a colon (:). It should look
+  to any existing value. Each value is separated by a colon (:). It should look
   something like this ` pythonModulesDir=/opt/jans/python/libs:/opt/jython-2.7.2a/Lib/site-packages`
   Run the following command ` /opt/jython-<version>/bin/jython -m ensurepip `
   Install your library with `/opt/jython-<version>/bin/pip install <library_name> `
@@ -29091,7 +29090,7 @@ if REMOTE_DEBUG:
 11. To check if the script works, update the default authentication method to Basic Authentication. Use jans-cli.
 
 12. Open another browser or session and try to log in. Make sure to keep the first session open in order to disable the Basic Authentication method in case the script doesn't work as expected.
-13. After executing `pydevd.settrace` the script will transfer execution control to the PyDev server in Eclipse. You can use any debug commands. For example: Step Over (F6), Resume (F8), etc
+13. After executing `pydevd.settrace` the script will transfer execution control to the PyDev server in Eclipse. You can use any debug commands. For example: Step Over (F6), Resume (F8), etc.
 14. After debugging is finished, resume script execution to transfer execution control back to jans-auth
 
 ### Useful link : https://www.pydev.org/manual_adv_remote_debugger.html
@@ -29113,7 +29112,7 @@ cp -f /root/.Xauthority-jans /root/.Xauthority
 sudo su $(logname) -c "xhost +local:
 ```
 ### Unable to access x11
-If Eclipse is unable to access X11, run the following command from the host to check if it has the necessary permissisons:
+If Eclipse is unable to access X11, run the following command from the host to check if it has the necessary permissions:
 ```
 user@u144:~$ xhost +local:
 non-network local connections being added to access control list
@@ -29127,7 +29126,7 @@ If the user is still unable to access X11, remove .Xauthority from user home and
 # Script Debugging
 ## Setup
 
-For development the kubernetes setup must be local and accessible to the debug server address. The following steps will walk you through a setup using Minikube with docker driver, and [ksync](https://ksync.github.io/ksync/) for syncing the files between local, and the container. The following instructions assume a fresh ubuntu 20.04, however the setup can be done on a different operating systems such as macOS or Windows.
+For development the kubernetes setup must be local and accessible to the debug server address. The following steps will walk you through a setup using Minikube with docker driver, and [ksync](https://ksync.github.io/ksync/) for syncing the files between local, and the container. The following instructions assume a fresh ubuntu 20.04, however the setup can be done on a different operating system such as macOS or Windows.
 
 ### System Requirements
 
@@ -29543,7 +29542,7 @@ For Jython scripts, we need additional steps to enable breakpoints.
 
     ![LDAP basic script ](../../../assets/basic_script_enabled.png)
 
-1. Check the following log inside the the auth-server container to verify that auth server loaded the script properly: `/opt/jans/jetty/jans-auth/logs/jans-auth_script.log`. It should look like this:    
+1. Check the following log inside the auth-server container to verify that auth server loaded the script properly: `/opt/jans/jetty/jans-auth/logs/jans-auth_script.log`. It should look like this:    
 
     ```
     kubectl exec -ti <auth-server-pod-name> -n <jans-namespace> -- tail -f /opt/jans/jetty/jans-auth/logs/jans-auth_script.log
@@ -29594,7 +29593,7 @@ For Jython scripts, we need additional steps to enable breakpoints.
             raise  
     ```    
 
-1. Add this break condition to the first line in the authenticate method. Place the ip of the maching running the ide , here liclipse i.e `192.168.140.2`.
+1. Add this break condition to the first line in the authenticate method. Place the ip of the machine running the ide , here liclipse i.e `192.168.140.2`.
 
     ```bash
     if REMOTE_DEBUG:   
@@ -54306,7 +54305,7 @@ You can refer to [here](../../janssen-server/config-guide/scim-config/user-confi
 
 ### Create a User
 
-You can refer to [here](../../janssen-server/config-guide/scim-config/user-config.md#create-an-user) for this topic
+You can refer to [here](../../janssen-server/config-guide/scim-config/user-config.md#create-a-user) for this topic
 
 ### Updating a User(PUT)
 
@@ -55179,7 +55178,7 @@ At least one programming language should be supported by an engine. This feature
 
 ### Routines lookup
 
-Engines should define a clear mechanism to lookup the specific routine to be invoked when using the `Call` directive.
+Engines should define a clear mechanism to look up the specific routine to be invoked when using the `Call` directive.
 
 Actually, the syntax of `Call` fits well into an object-oriented style. The table bellow illustrates this fact:
 
@@ -55202,7 +55201,7 @@ The same analysis has to be done in the other direction: from the target languag
 
 ### Other considerations
 
-Engine implementers may consider to offer the ability for developers to supply routines without the need of engine restarts. This aims for an agile development experience.
+Engine implementers may consider offering the ability for developers to supply routines without the need of engine restarts. This aims for an agile development experience.
 
 # The .gama file format
 
@@ -55335,7 +55334,7 @@ The actual "deployment" of an Agama project is an engine-specific detail. Engine
 
 Agama is a framework that consists of:
 
-- A DSL (domain-specific language) purposedly designed for writing web flows
+- A DSL (domain-specific language) purposely designed for writing web flows
 - A set of rules that drive the behavior of such flows when they are executed
 - The specification of a file format - known as `.gama` - useful for sharing Agama flows. Flows have the `.flow` file extension.  
 
@@ -55345,7 +55344,7 @@ Here, a web flow is understood as a process composed by one or more stages, wher
 
 About the Agama language is worth to mention that:
 
-- It helps depicting the structure of web flows in a natural way
+- It helps depict the structure of web flows in a natural way
 - It is closer to human language than general-purpose programming languages
 - It has a clean, concise, non-distracting syntax
 - It has limited computational power by design, forcing computations to occur in a more formal, general-purpose language like Java, C++, etc.
@@ -55354,7 +55353,7 @@ Intrinsic properties of the language include:
 
 - It follows the imperative paradigm mainly and assumes a traditional sequential execution. It only makes use of a few declarative elements
 - Flows can be treated as functions (reusable routines with well-defined inputs)
-- It provides dedicated contructs for common patterns in web flows like:
+- It provides dedicated constructs for common patterns in web flows like:
     - "show a page" and "retrieve the data user provided in that page"
     - "redirect a user to an external site" and later "retrieve the data provided at a callback URL"
 - It supports typical language elements like assignments, conditionals, loops, etc.
@@ -55552,7 +55551,7 @@ Check this [section](#input-parameters) to learn how callers can pass values to 
 
 ### Flow statements
 
-The statements that make up a flow - body - come after the header and start at column 1, ie. aligned with the `Flow` keyword:
+The statements that make up a flow - body - come after the header and start at column 1, i.e. aligned with the `Flow` keyword:
 
 ```
 Flow com.acme.FoodSurvey
@@ -55590,7 +55589,7 @@ Check your engine's documentation to learn more about how statements are logged.
 
 ## Conditionals and branching
 
-Keywords `When` and `Otherwise` allow to write conditionals. With `and`, `or`, `is`, and `is not`, logical (boolean) expressions can be built. Examples:
+Keywords `When` and `Otherwise` allow you to write conditionals. With `and`, `or`, `is`, and `is not`, logical (boolean) expressions can be built. Examples:
 
 ```
 car = { brand: "Ford", color: null, model: 1963 }
@@ -55672,7 +55671,7 @@ or fear is null
 
 - Comparisons are limited to equality (`is`) or inequality (`is not`). For other forms of comparison you can resort [foreign routines](#foreign-routines)
 
-- As expected `and` has higher priority than `or` when evaluating expressions. There is no way to group expressions to override the precedence: there are no parenthesis in Agama. Assigning the result of a boolean expression to a variable is not supported. These restrictions are important when writing conditionals
+- As expected `and` has higher priority than `or` when evaluating expressions. There is no way to group expressions to override the precedence: there are no parentheses in Agama. Assigning the result of a boolean expression to a variable is not supported. These restrictions are important when writing conditionals
 
 ### Advanced matching
 
@@ -55998,7 +55997,7 @@ Iterate over seasons using sn
 
 ## Subflows
 
-A flow can `Trigger` another flow (a.k.a subflow) and grab its response when `Finish`ed. This feature materializes flow composition and re-use in Agama.
+A flow can `Trigger` another flow (a.k.a. subflow) and grab its response when `Finish`ed. This feature materializes flow composition and re-use in Agama.
 
 <table>
 	<tr><th>Example</th><th>Notes</th></tr>
@@ -56071,7 +56070,7 @@ outcome = Trigger jo.jo.PersonalInfoGathering
 Log "subflow returned with success?" outcome.success
 ```
 
-In an indented block using the `Override templates` keyword, several string literals can be provided. They specify the paths of the (subflows) templates that will be overriden by the parent and the corresponding new paths. In the example above, templates `path/basic.htm` and `path2/dir/detail.htm` rendered by flow `PersonalInfoGathering` (or its subflows) won't be picked from these locations but from the base path of the current (parent) flow using names `basic.htm` and `tmp/mydetail.htm` respectively. Usage of empty string denotes reusing the same file name than the original file.
+In an indented block using the `Override templates` keyword, several string literals can be provided. They specify the paths of the (subflows) templates that will be overridden by the parent and the corresponding new paths. In the example above, templates `path/basic.htm` and `path2/dir/detail.htm` rendered by flow `PersonalInfoGathering` (or its subflows) won't be picked from these locations but from the base path of the current (parent) flow using names `basic.htm` and `tmp/mydetail.htm` respectively. Usage of empty string denotes reusing the same file name than the original file.
 
 Alternatively, every pair of original vs. new path can be specified in a single line for more clarity, like this:
 
@@ -56219,7 +56218,7 @@ x.$propA.c."d".$propB
 	</tr>
 </table>
 
-Usage of `.$` requires to supply a variable after the dollar sign: grouped variable expressions are not supported. Thus, it is not possible to achieve something like `x.a.c.($map.mykey).f` in order to obtain `"hello"` if `map = { mykey: "d" }`.
+Usage of `.$` requires supplying a variable after the dollar sign: grouped variable expressions are not supported. Thus, it is not possible to achieve something like `x.a.c.($map.mykey).f` in order to obtain `"hello"` if `map = { mykey: "d" }`.
 
 ### Indexing in maps
 
@@ -56399,7 +56398,7 @@ and requires no restart. For more information about logging, check the [FAQ entr
 
 ## CORS domains
 
-If a given plugin exposes one or more web services that are to be consumed from within a web browser, you can whitelist the origin domains from which consumption can takes place.
+If a given plugin exposes one or more web services that are to be consumed from within a web browser, you can whitelist the origin domains from which consumption can take place.
 
 ## 2FA settings
 
@@ -56504,7 +56503,7 @@ Particularly, ZK's default theme CSS file was disabled to offer a higher degree 
 
 ### External assets directory
 
-In the `/opt/jans/jetty/casa/static` folder, you can place your own version of the main stylesheet and images Casa uses. No other stylesheet should be overriden.
+In the `/opt/jans/jetty/casa/static` folder, you can place your own version of the main stylesheet and images Casa uses. No other stylesheet should be overridden.
 
 To start, log in to the Janssen Server and do the following:
 
@@ -56687,7 +56686,7 @@ To supply labels in a particular language (or even if you want to override the E
 1. Log in to the Janssen Server using SSH
 1. Extract the Casa default labels: `/opt/jre/bin/jar -xf /opt/jans/jetty/jans-casa/webapps/casa.war WEB-INF/classes/labels`
 1. Run `cp WEB-INF/classes/labels/*.properties .` and delete WEB-INF dir: `rm -R WEB-INF/`
-1. Add the appropriate suffix to the properties files found in the current directory, ie. `_de` for German, `_es` for Spanish, `_ja` for Japanese, etc.
+1. Add the appropriate suffix to the properties files found in the current directory, i.e. `_de` for German, `_es` for Spanish, `_ja` for Japanese, etc.
 1. Edit the contents of files accordingly. Use UTF-8 encoding for opening and saving
 1. `cd` to `/opt/jans/jetty/jans-casa/static`
 1. Create directory `i18n` if it does not exist: `mkdir i18n`
@@ -56714,7 +56713,7 @@ To add your own translation for plugin texts, proceed as follows:
 1. `cd` to the folder where you stored the jar file of the plugin of interest.
 1. Extract the plugin's default labels (requires Java bin on your path): `jar -xf JAR_FILE labels/zk-label.properties`
 1. `cd` to `labels` folder
-1. Add the appropriate suffix to the properties file, ie. `_de` for German, `_es` for Spanish, `_ja` for Japanese, etc.
+1. Add the appropriate suffix to the properties file, i.e. `_de` for German, `_es` for Spanish, `_ja` for Japanese, etc.
 1. Edit the contents accordingly. Use UTF-8 encoding for opening and saving
 1. Connect to your Janssen Server using SSH
 1. `cd` to `/opt/jans/jetty/jans-casa/static`
@@ -56755,7 +56754,7 @@ Jans Casa can be used with [Janssen Server](https://jans.io) or [Gluu Flex Serve
 
 The "out-of-the-box" login experience in Casa consists of the usual username and password prompt. To start leveraging a stronger authentication login to Casa with an administrative account (visit `https://<your-server-name>/jans-casa`) and activate the [methods](./admin-console.md#authentication-methods) you want to offer Casa users.
 
-**Important**: usage of OTP via SMS requires the setup of a [Twilio](https://twilio.com) account and populating configuration properties of flow `io.jans.casa.authn.twilio_sms` found in Casa Agama project. You can do the latter via [TUI](../../janssen-server/config-guide/auth-server-config/agama-project-configuration.md#agama-project-configuration-screen). We encourage you to use the online Twilio testing tools beforehand to ensure you can send SMS to the countries you are targetting.
+**Important**: usage of OTP via SMS requires the setup of a [Twilio](https://twilio.com) account and populating configuration properties of flow `io.jans.casa.authn.twilio_sms` found in Casa Agama project. You can do the latter via [TUI](../../janssen-server/config-guide/auth-server-config/agama-project-configuration.md#agama-project-configuration-screen). We encourage you to use the online Twilio testing tools beforehand to ensure you can send SMS to the countries you are targeting.
 
 ### Add the strong authentication settings plugin
 
@@ -56782,11 +56781,11 @@ Finally, as a security measure you can thoroughly disable access to the administ
 
 1. Connect to your server
 1. Navigate to `/opt/jans/jetty/jans-casa`
-1. remove file `.administrable` (ie. `rm .administrable`)
+1. remove file `.administrable` (i.e. `rm .administrable`)
 
 If you want to make the admin console available again you need to recreate the marker file:
 
-1. Create an empty file (eg. `touch .administrable`)
+1. Create an empty file (e.g. `touch .administrable`)
 1. Run `chown casa:casa .administrable` (do this only if you are on FIPS environment)
 1. Logout in case you have an open browser session, and login again
 
@@ -56830,7 +56829,7 @@ Supporting a new authentication mechanisms consists of two tasks: coding an Agam
 
 Authentication in Casa is implemented through an Agama project called _casa_ - in TUI you can see it listed in the Agama management screen. As a first step, the user is requested to enter the username and password combination, then depending on how the application is configured, personal user settings,  and access policies defined, a second factor may be requested.
 
-The _casa_ project allows to onboard new types of second factors (authentication mechanisms) and also provides a user experience that supports backtracking: if a user is asked to present a specific credential and that credential is not currently available or is not working, he can choose an alternative method for authentication where a different type of credential will be prompted. Users can backtrack several times.
+The _casa_ project allows onboarding new types of second factors (authentication mechanisms) and also provides a user experience that supports backtracking: if a user is asked to present a specific credential and that credential is not currently available or is not working, he can choose an alternative method for authentication where a different type of credential will be prompted. Users can backtrack several times.
 
 ### Flow requisites
 
@@ -56883,7 +56882,7 @@ When data.skipped is ""
     Finish false
 ```
 
-The above means your flow can finish with `false` not only if the authentication did not succeed but also when users wants to backtrack.
+The above means your flow can finish with `false` not only if the authentication did not succeed but also when users want to backtrack.
 
 #### The selector page
 
@@ -57110,9 +57109,9 @@ The UI pages of the default Casa flow resemble the design of the Casa app itself
 
 For this purpose, create a new Agama project with one flow in it. Pick one of the pages you want to change from the original project and build your own - initially keep it really simple: a dummy page is OK. From your new flow, use the `Trigger` directive to launch flow `io.jans.casa.authn.main`. Add an `Override templates` directive to your `Trigger` so the page in Casa project is superseded by the page you are creating. This is explained [here](../../janssen-server/developer/agama/advanced-usages.md#template-overrides).
 
-Pack your new project and deploy it. Wait for around 30 seconds and try to log into Casa to see the changes. Note you have to configure Casa so your flow is launched, not the default one, ie. `io.jans.casa.authn.main`. This was explained [earlier](#casa-acr-update).
+Pack your new project and deploy it. Wait for around 30 seconds and try to log into Casa to see the changes. Note you have to configure Casa so your flow is launched, not the default one, i.e. `io.jans.casa.authn.main`. This was explained [earlier](#casa-acr-update).
 
-Do as many changes as needed to your page. Then pick another page to alter and feed your `Override templates` accordingly. Repeat until your are done. Recall there is no need to restart `jans-auth` or `casa`.
+Do as many changes as needed to your page. Then pick another page to alter and feed your `Override templates` accordingly. Repeat until you are done. Recall there is no need to restart `jans-auth` or `casa`.
 
 In some cases, the original look-and-feel may be satisfying but it's the text content what you would like to change. Agama engine supports localization and internationalization as explained [here](../../janssen-server/developer/agama/advanced-usages.md#localization-and-internationalization) so you can supply  translated messages in your own project and make templates use those. Note Casa is only bundled with a set of "default" labels out-of-the box and thus pages don't change content regardless of browser's language or location. By overriding templates and providing labels in several languages, you can achieve full localization/internationalization in the authentication UI.
 
@@ -57284,11 +57283,11 @@ Additionally this plugin allows to:
 
 Moreover, when administrators allow users to set their own strong authentication policy, users can:
 
-- View the list of physical devices they have used to login (e.g. PC, tablet, phone)
+- View the list of physical devices they have used to log in (e.g. PC, tablet, phone)
 - View the time and location (city) associated to the last login event
-- Remove a device from the list (eg. when it should not be considered trustworthy anymore)
+- Remove a device from the list (e.g. when it should not be considered trustworthy anymore)
 
-A device/location is considered trustworthy when the user has presented a strong credential in order to login to Casa in such device/location. Subsequent login attempts from trustworthy (recognized) device/locations will not require them to present a second factor.
+A device/location is considered trustworthy when the user has presented a strong credential in order to log in to Casa in such device/location. Subsequent login attempts from trustworthy (recognized) device/locations will not require them to present a second factor.
 
 ## Requirements
 
@@ -57327,9 +57326,9 @@ Configurations provided by this plugin can also be applied by means of the API e
 
 This plugin allows users to "link" their local Jans account with existing accounts at third-party identity providers like OIDC OPs and social sites, e.g. Apple, Facebook, Google, etc.
 
-Besides the usual onboarding of a plugin jar file in Casa, administrators must deploy a number of additional components. This will be regarded later. However let's summary the key points of the accounts linking experience:
+Besides the usual onboarding of a plugin jar file in Casa, administrators must deploy a number of additional components. This will be regarded later. However let's summarize the key points of the accounts linking experience:
 
-- When a user tries to login to Casa, the usual username/password form is presented but also a list of links that can take him to external sites (third-party identity providers) where authentication takes place
+- When a user tries to log in to Casa, the usual username/password form is presented but also a list of links that can take him to external sites (third-party identity providers) where authentication takes place
 - Once authenticated, user profile data is grabbed from the external site - this is all backchannel
 - A process called _attribute mapping_ is performed on profile data. This is a transformation process that turns incoming profile data into a shape compatible with a regular Janssen Server database user entry
 - If the mapped profile data matches an existing user in the Janssen Server database, the existing entry is updated with the incoming data, otherwise, a new entry is inserted - this is called _user provisioning_. When provisioning occurs, the account has no password associated  
@@ -57380,7 +57379,7 @@ In the following, it is assumed you have a VM-based installation of Jans Server 
 
 ## Configuration
 
-The first step is figuring out the external sites to support. Keep in mind only OpenID or OAuth 2.0 based providers can be onboarded. There is not support for SAML IDPs.
+The first step is figuring out the external sites to support. Keep in mind only OpenID or OAuth 2.0 based providers can be onboarded. There is no support for SAML IDPs.
 
 The procedures for getting configuration settings in order to integrate third party providers vary widely. Here, only basic guidelines are given:
 
@@ -57458,7 +57457,7 @@ The tables shown in [this](../../../agama-catalog/jans/inboundID/README.md#suppl
 2. `mappingClassField`. This is key for performing the attribute mapping process and the user provisioning. The remainder of this document is dedicated to these two aspects
 
 !!! Note
-    Recall `enabled` is a handy property that can be used to temporarily "deactive" a given identity provider.
+    Recall `enabled` is a handy property that can be used to temporarily "deactivate" a given identity provider.
 
 ## Configuring attribute mappings
 
@@ -57589,7 +57588,7 @@ Using Firefox, follow steps similar to those when the plugin was formerly [teste
 
 ## Overview
 
-At a high level, certificate authentication is a method of verifying identity using digital certificates. Here, the client (user or device) provides a certificate to the server to prove its identity. A certificate contains information like a digital signature, expiration date, name of client (a.k.a subject), certificate authority (CA) name, serial number, and more, all structured using the X.509 standard. Actual authentication occurs in the SSL/TLS handshake, an important process that takes place before any relevant data is transmitted in an SSL/TLS session.
+At a high level, certificate authentication is a method of verifying identity using digital certificates. Here, the client (user or device) provides a certificate to the server to prove its identity. A certificate contains information like a digital signature, expiration date, name of client (a.k.a. subject), certificate authority (CA) name, serial number, and more, all structured using the X.509 standard. Actual authentication occurs in the SSL/TLS handshake, an important process that takes place before any relevant data is transmitted in an SSL/TLS session.
 
 The Casa client certificate authentication plugin offers:
 
@@ -57605,11 +57604,11 @@ The Casa client certificate authentication plugin offers:
 
 ### Configuration steps
 
-The below are the steps required to setup client certificate authentication with Casa in Janssen Server:
+The below are the steps required to set up client certificate authentication with Casa in Janssen Server:
 
 - Generate client certificates and an associated certificate chain for testing. This may be skipped if you already own certificates
 - Import client certificates in the user's browser
-- Setup a cert pickup URL in your front HTTP server
+- Set up a cert pickup URL in your front HTTP server
 - Deploy and configure the cert-authn Agama project in the server
 - Install the cert-authn Casa plugin
 - Update the Casa ACR
@@ -57685,13 +57684,13 @@ Instructions for this vary among browsers. Often, it boils down to locating a "c
 
 If using the NIST PKI test certs, type **password**. Import all the `p12` files copied.
 
-## Setup a cert pickup URL
+## Set up a cert pickup URL
 
-For certificate authentication, the HTTP sever must configured so the `CertificateRequest` message is sent in the TLS handshake. This will make the client (web browser in this case) show a dialog for the user to pick one certificate from those already imported into the browser's certificate manager.
+For certificate authentication, the HTTP sever must be configured so the `CertificateRequest` message is sent in the TLS handshake. This will make the client (web browser in this case) show a dialog for the user to pick one certificate from those already imported into the browser's certificate manager.
 
 ![browser-dialog](../../assets/casa/plugins/cert-authn-browser_dialog.png)
 
-The instructions to setup this URL vary depending on the TLS version required and type of HTTP server. Here we provide guidance for Apache 2.4 with TLS 1.2 and 1.3. You can translate the Apache configuration directives directly to nginx. If you face issues or use a different server, please open a [discussion](https://github.com/JanssenProject/jans/discussions).
+The instructions to set up this URL vary depending on the TLS version required and type of HTTP server. Here we provide guidance for Apache 2.4 with TLS 1.2 and 1.3. You can translate the Apache configuration directives directly to nginx. If you face issues or use a different server, please open a [discussion](https://github.com/JanssenProject/jans/discussions).
 
 !!! Note
     The last available version of TLS is 1.3 and is highly recommended to use it.
@@ -57830,7 +57829,7 @@ Once testing users have certificates enrolled, add other credentials like OTP so
 
 Here are steps for testing authentication for a given user (happy path):
 
-1. If there is a Casa session open, log out and try to login again
+1. If there is a Casa session open, log out and try to log in again
 
 1. Supply username and password
 
@@ -58100,7 +58099,7 @@ By default, you will be able to choose from a few 2FA policies:
 
 - Always (upon every login attempt)
 - If the location (e.g. city) detected in the login attempt is unrecognized
-- If the device used to login is unrecognized
+- If the device used to log in is unrecognized
 
 If you opt for 2FA based on location, device, or both, a new widget will appear to display your trusted devices.
 
@@ -58403,7 +58402,7 @@ can also build it from source.
    ```bash
    cargo build -r -p cedarling_uniffi
    ```
-   In `target/release`, you should find the `libcedarling_uniffi.dylib` (if Mac OS), `libcedarling_uniffi.so` (if Linux OS), or `libcedarling_uniffi.dll` (if Windows OS) file, depending on the operating system you are using.
+   In `target/release`, you should find the `libcedarling_uniffi.dylib` (if macOS), `libcedarling_uniffi.so` (if Linux OS), or `libcedarling_uniffi.dll` (if Windows OS) file, depending on the operating system you are using.
 !!! note
     You can use pre-built `libcedarling_uniffi.so` from the [Jans releases page](https://github.com/JanssenProject/jans/releases) if you are using Linux OS.
 
@@ -58414,7 +58413,7 @@ can also build it from source.
 !!! note
     You can use pre-built kotlin binding (`cedarling_uniffi-kotlin-{version}.zip`) from the [Jans releases page](https://github.com/JanssenProject/jans/releases).
 
-- Copy the generated `libcedarling_uniffi.dylib`, `libcedarling_uniffi.so`, or `libcedarling_uniffi.dll` file to resource directory of the `cedarling-java` Maven project. Replace `{build_file}` in the below commad with `libcedarling_uniffi.dylib`, `libcedarling_uniffi.so`, or `libcedarling_uniffi.dll`, depending on which file is generated in `target/release`.
+- Copy the generated `libcedarling_uniffi.dylib`, `libcedarling_uniffi.so`, or `libcedarling_uniffi.dll` file to resource directory of the `cedarling-java` Maven project. Replace `{build_file}` in the below command with `libcedarling_uniffi.dylib`, `libcedarling_uniffi.so`, or `libcedarling_uniffi.dll`, depending on which file is generated in `target/release`.
    ```bash
    mkdir ./bindings/cedarling-java/src/main/resources
    cp ./target/release/{build_file} ./bindings/cedarling-java/src/main/resources
@@ -58508,7 +58507,7 @@ namespace Jans {
 **Steps:**
 
 - Upload [bootstrap.json](../uniffi/cedarling-sample-inputs.md#bootstrapjson) and policy-store file (with .cjar extension released from the Agama Lab) at `/opt/jans/jetty/jans-auth/custom/static` location of the auth server. The [Asset Screen](https://docs.jans.io/v1.6.0/janssen-server/config-guide/custom-assets-configuration/#asset-screen) can be used to upload assets.
-- Upload the generate `cedarling-java-{version}.jar` at `/opt/jans/jetty/jans-auth/custom/libs` location of the auth server.
+- Upload the generated `cedarling-java-{version}.jar` at `/opt/jans/jetty/jans-auth/custom/libs` location of the auth server.
 
 !!! note
     Rather than building the cedarling-java-{version}.jar from source code, you can directly download
@@ -58531,14 +58530,14 @@ namespace Jans {
     ```bash
     cargo build -r -p cedarling_uniffi
     ```
-   In `target/release`, you should find the `libcedarling_uniffi.dylib` (if Mac OS), `libcedarling_uniffi.so` (if Linux OS), or `libcedarling_uniffi.dll` (if Windows OS) file, depending on the operating system you are using.
+   In `target/release`, you should find the `libcedarling_uniffi.dylib` (if macOS), `libcedarling_uniffi.so` (if Linux OS), or `libcedarling_uniffi.dll` (if Windows OS) file, depending on the operating system you are using.
 
 2. Generate the bindings for Kotlin by running the command below. Replace `{build_file}` with `libcedarling_uniffi.dylib`, `libcedarling_uniffi.so`, or `libcedarling_uniffi.dll`, depending on which file is generated in `target/release`.
     ```bash
     cargo run --bin uniffi-bindgen generate --library ./target/release/{build_file} --language kotlin --out-dir ./bindings/cedarling_uniffi/javaApp/src/main/kotlin/org/example
     ```
 
-3. Copy the generated `libcedarling_uniffi.dylib`, `libcedarling_uniffi.so`, or `libcedarling_uniffi.dll` file to resource directory of the sample Java Maven project. Replace `{build_file}` in the below commad with `libcedarling_uniffi.dylib`, `libcedarling_uniffi.so`, or `libcedarling_uniffi.dll`, depending on which file is generated in `target/release`.
+3. Copy the generated `libcedarling_uniffi.dylib`, `libcedarling_uniffi.so`, or `libcedarling_uniffi.dll` file to resource directory of the sample Java Maven project. Replace `{build_file}` in the below command with `libcedarling_uniffi.dylib`, `libcedarling_uniffi.so`, or `libcedarling_uniffi.dll`, depending on which file is generated in `target/release`.
     ```bash
     cp ./target/release/{build_file} ./bindings/cedarling_uniffi/javaApp/src/main/resources
     ```git add 
@@ -58979,7 +58978,7 @@ Cedarling UniFFI binding exposes its `init`, `authz` and `log` interfaces to dif
     ```
     Use `make android BUILD_TYPE=release` or `make android BUILD_TYPE=debug` to build in `release` or `debug` mode. If `BUILD_TYPE` is not specified, the `release` profile is used by default.
   
-3. We have included a sample Android app using Cedarling UniFFI binding for making authorisation decisions. Open the `./bindings/cedarling_uniffi/androidApp` project on Android Studio.
+3. We have included a sample Android app using Cedarling UniFFI binding for making authorization decisions. Open the `./bindings/cedarling_uniffi/androidApp` project on Android Studio.
 
 4. Press ctrl key twice on Android Studio to open Run Anything dialog.
 
@@ -59047,14 +59046,14 @@ If you do not want to build from source, you can use the pre-built XCFramework p
 
 5. Run iOS project on simulator.
 
-We have included [a sample iOS app](https://github.com/JanssenProject/jans/tree/main/jans-cedarling/bindings/cedarling_uniffi/iOSApp) using Cedarling UniFFI binding for making authorisation decisions. Here is a demonstration video of its working.
+We have included [a sample iOS app](https://github.com/JanssenProject/jans/tree/main/jans-cedarling/bindings/cedarling_uniffi/iOSApp) using Cedarling UniFFI binding for making authorization decisions. Here is a demonstration video of its working.
 
 
 <div style="position: relative; padding-bottom: 214.62686567164178%; height: 0;"><iframe src="https://www.loom.com/embed/9ee1a9cf5cc04c1ea17fdc638ca45625?sid=c22f2463-22f0-4531-8749-403a1e6a25db" frameborder="0" webkitallowfullscreen mozallowfullscreen allowfullscreen style="position: absolute; top: 0; left: 0; width: 100%; height: 100%;"></iframe></div>
 
 # UniFFI binding for Cedarling
 
-[UniFFI](https://mozilla.github.io/uniffi-rs/latest/) (Universal Foreign Function Interface) is a tool developed by Mozilla to simplify cross-language bindings, primarily between Rust and other languages like Kotlin, Swift, and Python. It allows Rust libraries to be used in these languages without manually writing complex foreign function interface (FFI) bindings. For eg. developing iOS applications typically involves languages like Swift or Objective-C. However, with the advent of UniFFI, it’s now possible to use rust code iOS apps.
+[UniFFI](https://mozilla.github.io/uniffi-rs/latest/) (Universal Foreign Function Interface) is a tool developed by Mozilla to simplify cross-language bindings, primarily between Rust and other languages like Kotlin, Swift, and Python. It allows Rust libraries to be used in these languages without manually writing complex foreign function interface (FFI) bindings. For example, developing iOS applications typically involves languages like Swift or Objective-C. However, with the advent of UniFFI, it’s now possible to use rust code iOS apps.
 
 Speaking about Cedarling, it interacts with outside world mainly using 3 interfaces `init`, `authz` and `log`. The UniFFI binding for Cedarling wraps the init, authz and log interfaces of Cedarling and uses the [Procedural Macros](https://mozilla.github.io/uniffi-rs/latest/proc_macro/index.html) to expose them to other languages. It also exposes the required Structs and Enums used as parameters and return-types in these interfaces.
 
@@ -59338,7 +59337,7 @@ If you are running a different version of KrakenD, you can use the following ste
   - Windows:
     - [cedarling_go.dll](https://github.com/JanssenProject/jans/releases/download/nightly/cedarling_go-0.0.0.dll)
     - [cedarling_go.lib](https://github.com/JanssenProject/jans/releases/download/nightly/cedarling_go-0.0.0.lib)
-  - Mac OS: [cedarling_go.dylib](https://github.com/JanssenProject/jans/releases/download/nightly/libcedarling_go-0.0.0.dylib)
+  - macOS: [cedarling_go.dylib](https://github.com/JanssenProject/jans/releases/download/nightly/libcedarling_go-0.0.0.dylib)
   - Linux: [libcedarling_go.so](https://github.com/JanssenProject/jans/releases/download/nightly/libcedarling_go-0.0.0.so)
 - Build the plugin, replacing `<x.y.z>` with the KrakenD version you want to build against:
 
@@ -59400,12 +59399,12 @@ To test the plugin, you will need:
   ```
 - This policy will allow access so long as the access token contains the `profile` scope.
 - A [KrakenD server installation](https://www.krakend.io/docs/overview/installing/). For development purposes, the binary install is recommended. For production setups, the Docker method is recommended.
-- The plugin `.so` file for your architecture. For Mac OS hosts, ARM64 is required.
+- The plugin `.so` file for your architecture. For macOS hosts, ARM64 is required.
 - The dynamic shared object file(s) for the `cedarling_go` binding, compiled for your platform:
   - Windows:
     - [cedarling_go.dll](https://github.com/JanssenProject/jans/releases/download/nightly/cedarling_go-0.0.0.dll)
     - [cedarling_go.lib](https://github.com/JanssenProject/jans/releases/download/nightly/cedarling_go-0.0.0.lib)
-  - Mac OS: [cedarling_go.dylib](https://github.com/JanssenProject/jans/releases/download/nightly/libcedarling_go-0.0.0.dylib)
+  - macOS: [cedarling_go.dylib](https://github.com/JanssenProject/jans/releases/download/nightly/libcedarling_go-0.0.0.dylib)
   - Linux: [libcedarling_go.so](https://github.com/JanssenProject/jans/releases/download/nightly/libcedarling_go-0.0.0.so)
 - A configuration file. Sample configuration is provided in [krakend.json](https://github.com/JanssenProject/jans/blob/main/jans-cedarling/cedarling-krakend/krakend.json).
 
@@ -59422,13 +59421,13 @@ The `namespace` field in the configuration needs to be the Cedar namespace you u
 
 ## Running
 
-**Warning**: Windows and Mac OS are untested. Only Linux has been fully tested against KrakenD.
+**Warning**: Windows and macOS are untested. Only Linux has been fully tested against KrakenD.
 
 1. Place `krakend.json` and the dynamic shared object file(s) in your current working directory
 2. Create a folder named `plugin` in the current working directory and place the plugin `.so` file in that folder
-3. To properly load the shared library, Linux and Mac OS platforms need to be told where to find your shared object file. On Windows this is detected automatically so long as the object file is placed in the current working directory.
+3. To properly load the shared library, Linux and macOS platforms need to be told where to find your shared object file. On Windows this is detected automatically so long as the object file is placed in the current working directory.
 
-   - Mac OS: `export DYLD_LIBRARY_PATH=$(pwd):$DYLD_LIBRARY_PATH`
+   - macOS: `export DYLD_LIBRARY_PATH=$(pwd):$DYLD_LIBRARY_PATH`
    - Linux: `export LD_LIBRARY_PATH=$(pwd):$LD_LIBRARY_PATH`
 
      On Linux, you can verify the dynamic linking like so:
@@ -60051,7 +60050,7 @@ curl -n -H 'Content-Type: application/json' -d @query.json https://oshost/studen
 
 Note that in real-world scenarios, indices already exist and policies are built in conformance afterward. Every resource to add in the schema should resemble existing indices structures. More specifically, resources should at least contain the attributes which are needed for policy evaluation.
 
-## Setup a search pipeline
+## Set up a search pipeline
 
 This plugin implements a search response processor which must be "attached" to a [search pipeline](https://docs.opensearch.org/docs/latest/search-plugins/search-pipelines/index/). Transfer the file [pipeline.json](https://github.com/JanssenProject/jans/raw/refs/heads/main/demos/opensearch-cedarling/pipeline.json) to the OpenSearch server and run:
 
@@ -60079,7 +60078,7 @@ Then, run:
 curl -n -H 'Content-Type: application/json' -d @query_ext.json 'https://oshost/student/_search?pretty&search_pipeline=cedarling_search'
 ```
 
-The `search_pipeline` is required so the response to the query is intercepted and processed by the plugin which in turn will invoke Cedarling. The response will probably contain less hits than the query issued [earlier](#setup-testing-data) and will come with an `ext` section that reports:
+The `search_pipeline` is required so the response to the query is intercepted and processed by the plugin which in turn will invoke Cedarling. The response will probably contain fewer hits than the query issued [earlier](#setup-testing-data) and will come with an `ext` section that reports:
 
 - The amount of hits that passed authorization
 - The average decision time per hit
@@ -67992,7 +67991,7 @@ Also called Token-based Access Control (TBAC). This is the recommended authoriza
 
 **Token cache:**
 
-- **`CEDARLING_TOKEN_CACHE_MAX_TTL`** : Maximum token cache TTL in seconds. The token cache avoids decoding and validating the same token twice. Default is `5` seconds — small enough that revocation and status-list changes are picked up quickly, large enough to amortise repeated requests for the same token. Effective TTL is `min(time-until-exp, max_ttl)` when both apply. Setting this to `0` disables the token cache entirely.
+- **`CEDARLING_TOKEN_CACHE_MAX_TTL`** : Maximum token cache TTL in seconds. The token cache avoids decoding and validating the same token twice. Default is `5` seconds — small enough that revocation and status-list changes are picked up quickly, large enough to amortize repeated requests for the same token. Effective TTL is `min(time-until-exp, max_ttl)` when both apply. Setting this to `0` disables the token cache entirely.
 - **`CEDARLING_TOKEN_CACHE_CAPACITY`** : Maximum number of tokens the cache can store. Default value is 100. 0 means no limit.
 - **`CEDARLING_TOKEN_CACHE_EARLIEST_EXPIRATION_EVICTION`** : Enables eviction policy based on the earliest expiration time. When the cache reaches its capacity, the entry with the nearest expiration timestamp will be removed to make room for a new one. Default value is `true`.
 
@@ -68364,7 +68363,7 @@ To begin using Cedarling, you need to set up a policy store. We'll use this [Aga
     - Entity name: `Access_token`
     - Mandatory: No
 
-6. Save your schema channges
+6. Save your schema changes
 7. Navigate to Policies.
 8. Click `Add Policy`
 9. Paste the following Cedar policy:
@@ -69278,7 +69277,7 @@ The initialization or `init` interface is how you will initialize Cedarling. Ini
 
 **Bootstrap Configuration**
 
-- A set of properties that will tells how Cedarling behaves within your application.
+- A set of properties that will tell how Cedarling behaves within your application.
 - Learn more in the [bootstrap properties guide](../reference/cedarling-properties.md).
 
 **Policy Store**
@@ -69700,7 +69699,7 @@ Go bindings for the Jans Cedarling authorization engine, providing policy-based 
         export LD_LIBRARY_PATH=$(pwd):$LD_LIBRARY_PATH
         ```
 
-    - **MacOS**
+    - **macOS**
 
         Add the library directory that contains `libcedarling_go.dylib` to the
         `LD_LIBRARY_PATH` environment variable
@@ -72730,7 +72729,7 @@ Flow:
    + supply-chain.
 5. **Analysis (optional)** — if `PENTEST_AI_ENDPOINT` / `PENTEST_AI_TOKEN` secrets
    are configured, the consolidated findings (all dimensions) and ingested context
-   are sent to a Messages API endpoint for prioritisation; the model returns a
+   are sent to a Messages API endpoint for prioritization; the model returns a
    `{ "findings": [...] }` object. Absent the secrets, the report keeps the
    tool-derived findings only.
 6. **Report** — `scripts/pentest_report.py` merges every backend and every ingested
@@ -73129,7 +73128,7 @@ to enable and configure logging for CLI and TUI tools:
 
 - Log in as root user
 - open config file for editing `~/.config/jans-cli.ini`
-- Update value for `debug` to `true` and add new entry for `log_dir` key with value pointing to directory where logs need to be generated. e.g 
+- Update value for `debug` to `true` and add new entry for `log_dir` key with value pointing to directory where logs need to be generated. e.g. 
   ```
   debug = true
   log_dir = /opt/jans
@@ -73388,7 +73387,7 @@ Follow this step-by-step guide to install, configure, and run `Jans CE` and its 
 
 ## Data preparation
 
-1. Install Jans CE into VM with all required components. During install select LDAP server. It's most easier way to copy data developer workstation
+1. Install Jans CE into VM with all required components. During install select LDAP server. It's the easiest way to copy data developer workstation
 2. Copy folders to local disk to tree like this:
 
 ```
@@ -73588,7 +73587,7 @@ similar to those below.
     
   ```
 
-## Setup The Certificates
+## Set Up The Certificates
 
 To run the tests against the installed Janssen Server, the workstation JRE
 needs to have the appropriate
@@ -73625,7 +73624,7 @@ tests.
 Below are the instructions for configuring each module for tests.
 
 !!! info "What is a Profile directory?"
-    - To run integration tests, the developer workspace needs to know details about he Janssen Server agaist which the tests are to be run.
+    - To run integration tests, the developer workspace needs to know details about the Janssen Server against which the tests are to be run.
     - Janssen Server workspace holds this information in `source-base/module/sub-module/profiles` directory.
     - The `profiles` directory can contain one or more sub-directories, each representing a profile(i.e a target Janssen Server). These profile directories are used to hold files that contain important information required to run tests.
     - Developers can create one or more profiles and use them to run tests
@@ -73753,7 +73752,7 @@ setting up a profile for the server module.
 
 Post this, remove the `scim-client` directory.
 
-Now as the profile is setup, to build the `jans-scim` module and run tests,
+Now as the profile is set up, to build the `jans-scim` module and run tests,
 use the command below:
 
   ```
@@ -74435,7 +74434,7 @@ Checkout a sample POM [here](https://github.com/JanssenProject/jans/blob/main/ja
 * `Defining general OpenAPI information` @OpenAPIDefinition annotation is used to 
 populate OpenAPI object fields like - info, tags, servers, security, and externalDocs. 
 If more than one class is annotated with OpenAPIDefinition, with the same fields 
-defined, behaviour is inconsistent. Use this is your Application class that extends 
+defined, behavior is inconsistent. Use this in your Application class that extends 
 javax.ws.rs.core.Application.
 
 Sample code snippet
@@ -74613,13 +74612,13 @@ Janssen's FIDO2 server - a component inside the Janssen project enables users of
 
 [Diagram reference](../../../assets/fido2-components.drawio)
 
- 1. **User**: User of an application, the one who possesses the Authenticator and who's role is to pass the Test of User Presence (TUP) (touch device, look, speak etc.).
+ 1. **User**: User of an application, the one who possesses the Authenticator and whose role is to pass the Test of User Presence (TUP) (touch device, look, speak etc.).
 
  2. **WebAuthn API**:
     * A global web standard for password-less FIDO2 authentication, implemented by most browsers (Google Chrome, Mozilla Firefox, Microsoft Edge, Apple Safari, Opera, Microsoft edge).
     * It provides clients access to the underlying capabilities of the Authenticator.
     * WebAuthn offers a very good user experience, there is no need for any additional browser plugin to be installed.
-    * WebAuthn API: enables clients to make requests to authenticators with regards to :
+    * WebAuthn API: enables clients to make requests to authenticators with regard to :
        - creation of a new key-pair
        - provide an assertion about a key
        - report capabilities (capability exists but not offered in Janssen's FIDO2 offering)
@@ -74658,7 +74657,7 @@ Response:
     2. Assertion
     The authenticator credentials obtained after querying the WebAuthn API is forwarded to the FIDO2 server for attestation or assertion.
 
- 7. **Interception script** : In the Janssen ecosystem, the authentication flow that comprises of the calls to WebAuthn API and the FIDO server is achieved using an interception script, details of it can be found in the [Passkey Interception Script guide](../../../script-catalog/person_authentication/passkey/README.md).
+ 7. **Interception script** : In the Janssen ecosystem, the authentication flow that consists of the calls to WebAuthn API and the FIDO server is achieved using an interception script, details of it can be found in the [Passkey Interception Script guide](../../../script-catalog/person_authentication/passkey/README.md).
 
 
 ### Attestation formats supported by Janssen's FIDO server
@@ -74815,7 +74814,7 @@ to ensure the following.
 links to that section.
 - Changes render correctly on the documentation static site
 
-The command below will checkout the documentation and deploy the static site
+The command below will check out the documentation and deploy the static site
 locally. Any changes made to the local documentation will be live reloaded
 on the locally deployed static site.
 
@@ -74843,7 +74842,7 @@ This test uses a Gluu Testing Certificate.
 
 After installation, we have to complete device authentication to use OpenBanking.
 
-###  Testing using commnd line mode
+###  Testing using command line mode
 
 We can run the below command on the command line. For example:
 
@@ -75132,7 +75131,7 @@ There are several reasons why the Janssen Project doesn't require or recommend t
 
 # Janssen Triage Process and labels
 
-Triage process is used to quickly screen and categorise new issues and PRs. Aim is to determine characteristics of new PRs/issues and take quick actions if possible.
+Triage process is used to quickly screen and categorize new issues and PRs. Aim is to determine characteristics of new PRs/issues and take quick actions if possible.
 
 Triage process is a continuous process. As new issues/PRs come in, the community initiates discussions, adds labels, and asks for more details. This process does not wait for triage call or a meeting to be called. <br/><br/>Community holds triage calls at a regular cadence. Triage calls are mainly utilized to discuss issue/PR where consensus is not yet reached and to pick up anything which is not yet triaged. It is encouraged to complete triage outside of triage call to improve velocity.
 
@@ -75144,16 +75143,16 @@ Triage process is a continuous process. As new issues/PRs come in, the community
 | Ready for triage | This label indicates that the issue has enough information and can be triaged.                                                                                                                                                                                                                                                                                                                           |
 | Triaged          | All issues/PRs with the label `ready-for-triage` will <br/>be reviewed by core members of the community who have<br/> permission to add `triaged` label. Reviewer reviews <br/>issue/PR to check if the issue/PR is fully triaged and can <br/>be added to backlog without discussion on triage call. <br/>At this point, the label `triaged` is added and the label <br/>`ready-for-triage` is removed. |
 
-We expect most of the isseus and PRs will be able to follow above path and quickly move out of triage process without waiting for triage call. Issues/PRs which still doesn't have `triaged` label, or has `needs-discussion` label, will be discussed during triage call.
+We expect most of the issues and PRs will be able to follow above path and quickly move out of triage process without waiting for triage call. Issues/PRs which still don't have `triaged` label, or have `needs-discussion` label, will be discussed during triage call.
 
 
 ## Labels
 
-GitHub labels help us annotate issues/PRs with additional data. Janssen community uses labels, as detailed below, to communicate information and help making decisions about issues/PRs.
+GitHub labels help us annotate issues/PRs with additional data. Janssen community uses labels, as detailed below, to communicate information and help make decisions about issues/PRs.
 
 ### Communication labels
 
-These labels communicate status of current triage process for an issue/PR or indicate where community contribution is required. Most of communication labels would be replaced by other labels as triage process progresses and issue enters active development. For example, `help wanted` label would be removed once issue gets under active development and a community members takes ownership of the issue. Below is the list of labels which fall under this category:
+These labels communicate status of current triage process for an issue/PR or indicate where community contribution is required. Most of communication labels would be replaced by other labels as triage process progresses and issue enters active development. For example, `help wanted` label would be removed once issue gets under active development and a community member takes ownership of the issue. Below is the list of labels which fall under this category:
 
 | Label               | Indicates That                                                                                                                                                                                |
 |---------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
@@ -75172,7 +75171,7 @@ These labels enrich issue/PR with metadata that will help during triage process 
 | Label               | Indicates That                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | Details                                                                                |
 |---------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------|
 | `comp-<module>`     | Major Janssen components needing change in order to fix this issue/PR. </br></br>For example, if this issue/PR would require change in files under fido2 module (under jans/fido2) , then apply `comp-jans-fido2` label                                                                                                                                                                                                                                                                                                        | e.g `comp-jans-auth-server`,`comp-jans-fido2`,                                         |
-| `area-<concern>`    | Cross-cutting concerns involved in fixing this issue/PR.</br></br> For example, if changes introduced by this issue/PR will need changes in documentation and need to be mentioned in release notes as well, then apply `area-documentation`, `area-release-notes`.</br></br> `area-CI` should be applied when changes are required in artifacts relevent to automation, CI build infrastructure or release management process. An example of such artifact would be GitHub workflow scripts located under `.github/workflows` | Labels available: </br>`area-documentation`, </br>`area-release-notes`, </br>`area-CI` |
+| `area-<concern>`    | Cross-cutting concerns involved in fixing this issue/PR.</br></br> For example, if changes introduced by this issue/PR will need changes in documentation and need to be mentioned in release notes as well, then apply `area-documentation`, `area-release-notes`.</br></br> `area-CI` should be applied when changes are required in artifacts relevant to automation, CI build infrastructure or release management process. An example of such artifact would be GitHub workflow scripts located under `.github/workflows` | Labels available: </br>`area-documentation`, </br>`area-release-notes`, </br>`area-CI` |
 | `kind-bug`          | Issue/PR is a bug in existing functionality                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    ||
 | `kind-enhancement`  | Issue/PR is an enhancement to an existing functionality                                                                                                                                                                                                                                                                                                                                                                                                                                                                        ||
 | `kind-feature`      | Issue/PR is new feature request                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                ||
@@ -84322,7 +84321,7 @@ There are four kinds of issues you can open:
 
 * **Bug report**: you believe you found a problem in a project and you want to discuss and get it fixed,
   creating an issue with the **bug report template** is the best way to do so.
-* **Feature Request**: any kind of new feature need to be discussed in this kind of issue, do you want a new rule or a new feature? This is the kind of issue you want to open. Be very good at explaining your intent, it's always important that others can understand what you mean in order to discuss, be open and collaborative in letting others help you getting this done!
+* **Feature Request**: any kind of new feature need to be discussed in this kind of issue, do you want a new rule or a new feature? This is the kind of issue you want to open. Be very good at explaining your intent, it's always important that others can understand what you mean in order to discuss, be open and collaborative in letting others help you get this done!
 * **Security Vulnerability**: If you identify a security problem, please report it immediately, providing details about the nature, and if applicable, how to reproduce it. If you want to report an issue privately, you can email <security@gluu.org>.
 
 * **Failing tests**: you noticed a flaky test or a problem with a build? This is the kind of issue to triage that!
@@ -84349,7 +84348,7 @@ When you triage an issue, you:
 
 * take ownership submitting a PR for it, in case you want 😇
 
-Here is how we [continously triage](governance/triage.md) new issues and PRs so that contributors can contribute faster and better.
+Here is how we [continuously triage](governance/triage.md) new issues and PRs so that contributors can contribute faster and better.
 
 ### Code Conventions and Guidelines
 
@@ -84359,12 +84358,12 @@ Janssen Project mandates all commits to follow guidelines as below.
 
 * **Commit messages**
 
-  As commit convention, we adopt [Conventional Commits v1.0.0](https://www.conventionalcommits.org/en/v1.0.0/), we have an history
+  As commit convention, we adopt [Conventional Commits v1.0.0](https://www.conventionalcommits.org/en/v1.0.0/), we have a history
   of commits that do not adopt the convention but any new commit must follow it to be eligible for merge.
 
 * **Add GPG signature to your commit**
 
-    To ensure that contribution is coming for a trusted source, all commits should be signed using GPG key and verified by GitHub. If you have GPG key setup already then just use `-S` switch with your commit to sign it. If you need to setup your GPG key and verification, then you can find detailed instructions in [GitHub's commit signature verification guide](https://docs.github.com/en/authentication/managing-commit-signature-verification)
+    To ensure that contribution is coming for a trusted source, all commits should be signed using GPG key and verified by GitHub. If you have GPG key set up already then just use `-S` switch with your commit to sign it. If you need to setup your GPG key and verification, then you can find detailed instructions in [GitHub's commit signature verification guide](https://docs.github.com/en/authentication/managing-commit-signature-verification)
 
 * **Add DCO sign-off**
   
@@ -84509,11 +84508,11 @@ Janssen Project documentation uses Markdown. Guidelines below are intended to br
 
 #### Document Title
 
-The document title summarises what the document aims to achieve and at the same time, it plays a critical role in making the document easy to find via search. Below are a few guidelines to write good titles for documents.
+The document title summarizes what the document aims to achieve and at the same time, it plays a critical role in making the document easy to find via search. Below are a few guidelines to write good titles for documents.
 
 * Every document **must** start with a title. Meaning, `#<space><title text>`
 
-* Title should summarise what the document is trying to achieve. For examples: `Integrating with the Apache mod_auth_openidc module`, `Integrating DUO's Universal Prompt as an authentication method`, `Install using Ubuntu Linux Package`
+* Title should summarize what the document is trying to achieve. For examples: `Integrating with the Apache mod_auth_openidc module`, `Integrating DUO's Universal Prompt as an authentication method`, `Install using Ubuntu Linux Package`
 
 * Title should include its context. For example, the document under `Installation`>`VM Installation`>`Ubuntu` should not be titled as just `Ubuntu` but it should have a more detailed title similar to  `Install using Ubuntu Linux Package`. When required, to keep the title from becoming too long, assume that `Janssen Server` is already understood as context.
 
@@ -84526,7 +84525,7 @@ Janssen Project documentation uses [tags](https://zensical.org/docs/setup/tags/#
 * Maximum 6 tags
 * First three should establish the context of the section hierarchy under which the document belongs. See the example below.
 * Remaining tags can be based on the content of the document.
-* Each tag should be a single word (no spaces, hyphens or commas, etc)
+* Each tag should be a single word (no spaces, hyphens or commas, etc.)
 * All tags should be in lowercase
 
 Example:
@@ -84577,7 +84576,7 @@ wget https://github.com/JanssenProject/jans/releases/download/vreplace-janssen-v
 * Allow long lines to wrap, rather than manually breaking them. For example, the Introduction paragraph is a single line
 * Keep explanations short and clear
 * Use complete sentences when possible
-* To make text _italicised_, put an `_` on each side, like this: `_word_`.
+* To make text _italicized_, put an `_` on each side, like this: `_word_`.
 * To **bold** text, put a double `*` on each end, like this: `**word**`
 * Leave a blank line between paragraphs. Count a header as a paragraph for this purpose
 * Avoid passive voice as much as possible. It's clearer to say that a subject does something than to say a result was done
@@ -84793,7 +84792,7 @@ To run tests locally before pushing your code, refer to [TESTING] guide.
 
 * If PR does not need any documentation changes, then the developer needs to acknowledge that in one of two ways:
     * Add an empty commit to the PR (using `--allow-empty` git flag) with `docs:` message (i.e `docs: no doc changes required`)
-    * Add footer to the commit message of one of the code commits with `docs:` message e.g
+    * Add footer to the commit message of one of the code commits with `docs:` message e.g.
   
     ```text
     fix: typo on class name

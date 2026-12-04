@@ -8,7 +8,7 @@ KeyStore stores the following type of data:
   - Secret Keys.
 
 KeyStore are used by follow crypto primitives:
-  - asymetric encryption;
+  - asymmetric encryption;
   - digital signature;
   - symmetric-key algorithm.
 
@@ -1010,15 +1010,15 @@ ExtendedKeyUsages [
 *******************************************
 ```
 
-All keys are saved in aliases. Every alias has follow format:
+All keys are saved in aliases. Every alias has the following format:
 **KeyOpsType + GUID + Use + Algorithm**.
 
 Where:
   - KeyOpsType: values **Connect** | **SSA**
   - Use: **sig** (signature) | **enc** (encryption) 
   - Algorithm:   
-      if **Use == sig** follow algorithm values are used: **RS256 RS384 RS512 ES256 ES256K ES384 ES512 PS256 PS384 PS512 EdDSA**  
-      if **Use == enc** follow algorithm values are used: **RSA1_5 RSA-OAEP RSA-OAEP-256 ECDH-ES ECDH-ES+A128KW ECDH-ES+A192KW ECDH-ES+A256KW**  
+      if **Use == sig** the following algorithm values are used: **RS256 RS384 RS512 ES256 ES256K ES384 ES512 PS256 PS384 PS512 EdDSA**  
+      if **Use == enc** the following algorithm values are used: **RSA1_5 RSA-OAEP RSA-OAEP-256 ECDH-ES ECDH-ES+A128KW ECDH-ES+A192KW ECDH-ES+A256KW**  
 .
 
 This Key Store is used for keys/certificates keeping, which are used by the OpenID provider (**jans-auth-server**).

@@ -159,7 +159,7 @@ Navigate to **Save** button and hit **Enter** key
 
 ### Basic Authentication Method
 
-This tab displays the basic, builtin, authentication method as shown in the image below.
+This tab displays the basic, built-in, authentication method as shown in the image below.
 
 ![image](../../../assets/tui-authn-basic.png)
 

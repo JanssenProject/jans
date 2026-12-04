@@ -1576,7 +1576,7 @@
 <p>The Janssen Server implements the <a href="../../../../agama/introduction/">Agama framework</a> through several components bundled in its authentication server (AS):</p>
 <ul>
 <li>
-<p>The engine: the piece of software that actually runs the flows and interacts with the user's browser - sort of a small web application. As expected, these flows are mainly targetted at user authentication</p>
+<p>The engine: the piece of software that actually runs the flows and interacts with the user's browser - sort of a small web application. As expected, these flows are mainly targeted at user authentication</p>
 </li>
 <li>
 <p>A transpiler: code written in Agama language is transpiled to an intermediate representation which can then be interpreted at runtime by the engine</p>
@@ -1594,7 +1594,7 @@
 <p>Ensure both the Agama engine and the bridge are <a href=".././engine-bridge-config/#availability">enabled</a> in the Janssen Server to effectively use engine's features</p>
 </div>
 <h2 id="launching-flows">Launching flows<a class="headerlink" href="#launching-flows" title="Permanent link">#</a></h2>
-<p>Flows can be launched by sending an (OpenID Connect) authentication request to the user's browser. This usually boils down to making a redirection to a URL looking like <code>https://&lt;jans-server-name&gt;/jans-auth/restv1/authorize?acr_values=agama_flowQname&amp;scope=...&amp;response_type=...&amp;redirect_uri=https...&amp;client_id=...&amp;state=...</code>. Check the OpenID Connect <a href="https://openid.net/specs/openid-connect-core-1_0.html">spec</a> for more details. Note Janssen Server is spec-compliant.</p>
+<p>Flows can be launched by sending an (OpenID Connect) authentication request to the user's browser. This usually boils down to making a redirection to a URL looking like <code>https://&lt;jans-server-name&gt;/jans-auth/restv1/authorize?acr_values=agama_flowQname&amp;scope=...&amp;response_type=...&amp;redirect_uri=https...&amp;client_id=...&amp;state=...</code>. Check the OpenID Connect <a href="https://openid.net/specs/openid-connect-core-1_0.html">spec</a> for more details. Note Jans Server is spec-compliant.</p>
 <p>Things to highlight:</p>
 <ul>
 <li>
@@ -2034,7 +2034,7 @@ words = Call java.util.Collections#unmodifiableSet jStrArr
 <p>We consider the following to be remarkable:</p>
 <ul>
 <li>Array literals in shorthand syntax not allowed, e.g. <code>int[] array = {1, 2, 3}</code>. Use <code>int[] array = new int[] {1, 2, 3}</code> instead</li>
-<li>String interpolation: <code>"hello $mark"</code> evaluates the value of variable <code>mark</code> and prepends <code>hello</code> to it!. To avoid this use a backslash, like in <code>"hello \$mark"</code>. Learn more about interpolation <a href="http://groovy-lang.org/syntax.html#_string_interpolation">here</a>. In general, prepend ocurrences of <code>$</code> in your string literals with a <code>\</code></li>
+<li>String interpolation: <code>"hello $mark"</code> evaluates the value of variable <code>mark</code> and prepends <code>hello</code> to it!. To avoid this use a backslash, like in <code>"hello \$mark"</code>. Learn more about interpolation <a href="http://groovy-lang.org/syntax.html#_string_interpolation">here</a>. In general, prepend occurrences of <code>$</code> in your string literals with a <code>\</code></li>
 <li>Usage of <code>==</code> operator actually calls the <code>equals</code> method. Most of times this is fine but can be a problem when you are overriding <code>equals</code> in your class and make use of <code>==</code>. This will introduce a recursive call in your implementation and may degenerate in a stack overflow. If possible, use the <code>===</code> operator or the <code>is</code> method in these cases</li>
 </ul>
 <h3 id="oop-prose-warning">OOP prose warning<a class="headerlink" href="#oop-prose-warning" title="Permanent link">#</a></h3>

@@ -2236,7 +2236,7 @@
 <li>Backup <code>jansConfWebKeys</code> attribute data of <code>jansAppConf</code> entity from persistence. Location of this attribute is: <code>o=jans &gt; ou=configuration &gt; ou=jans-auth</code></li>
 <li>Backup <code>jans-auth-keys.p12</code> from <code>/etc/certs/</code></li>
 </ul>
-<p>[N.B] Below if <code>Keystore</code> location is anywhere except <code>/etc/certs/</code> no need to backup.</p>
+<p>[N.B] Below if <code>Keystore</code> location is anywhere except <code>/etc/certs/</code> no need to back up.</p>
 <h3 id="key-generate">Key Generate<a class="headerlink" href="#key-generate" title="Permanent link">#</a></h3>
 <p>To get KeyGenerator, run the following command inside the terminal.</p>
 <p>You can put expiration according to your own policy. For testing purpose we are keeping it 2 days.</p>
@@ -2252,7 +2252,7 @@
 <li>"ssa" - ssa keys which has expiration set to 50 years (it ignores "expiration" parameters)</li>
 <li>"all" - generate both "connect" and "ssa" keys. Usually should be done during initial setup.</li>
 </ul>
-<p>Lets see our newly generated crypto keys</p>
+<p>Let's see our newly generated crypto keys</p>
 <div class="highlight"><pre><span></span><code>keytool -list -v -keystore /etc/certs/jans-auth-keys.p12 -storetype pkcs12 -storepass &lt;password&gt;
 </code></pre></div>
 <p>The jans implementation of KeyGenerator accepts the following arguments:</p>

@@ -37,7 +37,7 @@ A great tool if you want to decode a JWT is Auth0's [https://jwt.io/](https://jw
 
 Notice that a basic ID Token, like the one above, contains details about the
 authentication event, not user claims. You can configure the client to "include
-claims in id_token", or you can set a Auth Server configuration property,
+claims in id_token", or you can set an Auth Server configuration property,
 `legacyIdTokenClaims` to `True` to set the behavior for all clients.
 
 The `amr` (Authentication Method References) claim is normally derived from the
@@ -88,5 +88,5 @@ assertion is much longer.
 
 The [UpdateTokenType](https://docs.jans.io/head/admin/developer/scripts/update-token/) can be used in the following scenarios:
 
-1. In addition to the default claims in an ID token (`iss`, `aud`, `exp` etc), additional custom claims can be added to an ID token.
+1. In addition to the default claims in an ID token (`iss`, `aud`, `exp` etc.), additional custom claims can be added to an ID token.
 2. You can also change the default value of a claim 

@@ -29,7 +29,7 @@ The properties of Agama engine configuration are described in the following:
 
 - `interruptionErrorPage`: A path relative to `/opt/jans/jetty/jans-auth/agama` containing the location of the page shown when a user exceeds the amount of time allowed to take a flow to completion. Note that in order to preserve resources, the engine holds references to unfinished flows only for a small period of time (usually less than two minutes). Once the reference is lost, the error page regarded here won't be shown but `pageMismatchErrorPage`. Default value is `timeout.ftlh`
 
-- `crashErrorPage`: A path relative to `/opt/jans/jetty/jans-auth/agama` containing the location of the page shown when an error has occured while running the flow. It contains a brief description of the problem for troubleshooting. Default value is `crash.ftlh`
+- `crashErrorPage`: A path relative to `/opt/jans/jetty/jans-auth/agama` containing the location of the page shown when an error has occurred while running the flow. It contains a brief description of the problem for troubleshooting. Default value is `crash.ftlh`
 
 - `finishedFlowPage`:  A path relative to `/opt/jans/jetty/jans-auth/agama` containing the location of the page shown when a flow has finished (whether successfully or not) in the phase handled exclusively by the engine. This page features an auto-submitting form that users won't notice in practice. This page will rarely need modifications. Default value is `finished.ftlh`
 

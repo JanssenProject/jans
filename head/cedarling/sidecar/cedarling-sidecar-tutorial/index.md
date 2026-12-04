@@ -91,7 +91,7 @@ To begin using Cedarling, you need to set up a policy store. We'll use this [Aga
     - Entity name: `Access_token`
     - Mandatory: No
 
-6. Save your schema channges
+6. Save your schema changes
 7. Navigate to Policies.
 8. Click `Add Policy`
 9. Paste the following Cedar policy:

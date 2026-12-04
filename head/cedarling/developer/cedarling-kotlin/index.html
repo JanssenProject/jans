@@ -1782,7 +1782,7 @@ can also build it from source.</p>
 <li>Build Cedarling by executing below command from <code>./jans/jans-cedarling</code> of cloned jans project:
    <div class="highlight"><pre><span></span><code>cargo<span class="w"> </span>build<span class="w"> </span>-r<span class="w"> </span>-p<span class="w"> </span>cedarling_uniffi
 </code></pre></div>
-   In <code>target/release</code>, you should find the <code>libcedarling_uniffi.dylib</code> (if Mac OS), <code>libcedarling_uniffi.so</code> (if Linux OS), or <code>libcedarling_uniffi.dll</code> (if Windows OS) file, depending on the operating system you are using.</li>
+   In <code>target/release</code>, you should find the <code>libcedarling_uniffi.dylib</code> (if macOS), <code>libcedarling_uniffi.so</code> (if Linux OS), or <code>libcedarling_uniffi.dll</code> (if Windows OS) file, depending on the operating system you are using.</li>
 </ul>
 <div class="admonition note">
 <p class="admonition-title">Note</p>
@@ -1799,7 +1799,7 @@ can also build it from source.</p>
 </div>
 <ul>
 <li>
-<p>Copy the generated <code>libcedarling_uniffi.dylib</code>, <code>libcedarling_uniffi.so</code>, or <code>libcedarling_uniffi.dll</code> file to resource directory of the <code>cedarling-java</code> Maven project. Replace <code>{build_file}</code> in the below commad with <code>libcedarling_uniffi.dylib</code>, <code>libcedarling_uniffi.so</code>, or <code>libcedarling_uniffi.dll</code>, depending on which file is generated in <code>target/release</code>.
+<p>Copy the generated <code>libcedarling_uniffi.dylib</code>, <code>libcedarling_uniffi.so</code>, or <code>libcedarling_uniffi.dll</code> file to resource directory of the <code>cedarling-java</code> Maven project. Replace <code>{build_file}</code> in the below command with <code>libcedarling_uniffi.dylib</code>, <code>libcedarling_uniffi.so</code>, or <code>libcedarling_uniffi.dll</code>, depending on which file is generated in <code>target/release</code>.
    <div class="highlight"><pre><span></span><code>mkdir<span class="w"> </span>./bindings/cedarling-java/src/main/resources
 cp<span class="w"> </span>./target/release/<span class="o">{</span>build_file<span class="o">}</span><span class="w"> </span>./bindings/cedarling-java/src/main/resources
 </code></pre></div></p>
@@ -1879,7 +1879,7 @@ when {
 <p><strong>Steps:</strong></p>
 <ul>
 <li>Upload <a href="../../uniffi/cedarling-sample-inputs/#bootstrapjson">bootstrap.json</a> and policy-store file (with .cjar extension released from the Agama Lab) at <code>/opt/jans/jetty/jans-auth/custom/static</code> location of the auth server. The <a href="https://docs.jans.io/v1.6.0/janssen-server/config-guide/custom-assets-configuration/#asset-screen">Asset Screen</a> can be used to upload assets.</li>
-<li>Upload the generate <code>cedarling-java-{version}.jar</code> at <code>/opt/jans/jetty/jans-auth/custom/libs</code> location of the auth server.</li>
+<li>Upload the generated <code>cedarling-java-{version}.jar</code> at <code>/opt/jans/jetty/jans-auth/custom/libs</code> location of the auth server.</li>
 </ul>
 <div class="admonition note">
 <p class="admonition-title">Note</p>
@@ -1918,7 +1918,7 @@ the latest version of the jar from the <a href="https://github.com/JanssenProjec
 <p>Build Cedarling by executing below command from <code>./jans/jans-cedarling</code> of cloned jans project:
     <div class="highlight"><pre><span></span><code>cargo<span class="w"> </span>build<span class="w"> </span>-r<span class="w"> </span>-p<span class="w"> </span>cedarling_uniffi
 </code></pre></div>
-   In <code>target/release</code>, you should find the <code>libcedarling_uniffi.dylib</code> (if Mac OS), <code>libcedarling_uniffi.so</code> (if Linux OS), or <code>libcedarling_uniffi.dll</code> (if Windows OS) file, depending on the operating system you are using.</p>
+   In <code>target/release</code>, you should find the <code>libcedarling_uniffi.dylib</code> (if macOS), <code>libcedarling_uniffi.so</code> (if Linux OS), or <code>libcedarling_uniffi.dll</code> (if Windows OS) file, depending on the operating system you are using.</p>
 </li>
 <li>
 <p>Generate the bindings for Kotlin by running the command below. Replace <code>{build_file}</code> with <code>libcedarling_uniffi.dylib</code>, <code>libcedarling_uniffi.so</code>, or <code>libcedarling_uniffi.dll</code>, depending on which file is generated in <code>target/release</code>.
@@ -1926,7 +1926,7 @@ the latest version of the jar from the <a href="https://github.com/JanssenProjec
 </code></pre></div></p>
 </li>
 <li>
-<p>Copy the generated <code>libcedarling_uniffi.dylib</code>, <code>libcedarling_uniffi.so</code>, or <code>libcedarling_uniffi.dll</code> file to resource directory of the sample Java Maven project. Replace <code>{build_file}</code> in the below commad with <code>libcedarling_uniffi.dylib</code>, <code>libcedarling_uniffi.so</code>, or <code>libcedarling_uniffi.dll</code>, depending on which file is generated in <code>target/release</code>.
+<p>Copy the generated <code>libcedarling_uniffi.dylib</code>, <code>libcedarling_uniffi.so</code>, or <code>libcedarling_uniffi.dll</code> file to resource directory of the sample Java Maven project. Replace <code>{build_file}</code> in the below command with <code>libcedarling_uniffi.dylib</code>, <code>libcedarling_uniffi.so</code>, or <code>libcedarling_uniffi.dll</code>, depending on which file is generated in <code>target/release</code>.
     <code>bash
     cp ./target/release/{build_file} ./bindings/cedarling_uniffi/javaApp/src/main/resources</code>git add </p>
 </li>
@@ -1986,7 +1986,7 @@ The method will execute the steps for Cedarling initialization with a sample boo
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    September 14, 2026
+    December 04, 2026
   </span>
 
     

@@ -2377,13 +2377,13 @@ The sample spontaneous scope script is <a href="./../../../script-catalog/sponta
 ...
 /user/n
 </code></pre></div>
-In this case we can't register resources for each user since it is dynamic. If lets say we have 1 million users we don't want to register 1 million resources.
+In this case we can't register resources for each user since it is dynamic. If let's say we have 1 million users we don't want to register 1 million resources.
 It can be handled with spontaneous scopes which works via regular expressions.</p>
 <ol>
 <li>Allow spontaneous scopes for client via <code>allow_spontaneous_scopes</code> client property.</li>
 <li>Register resource with scope <code>^/user/.+$</code></li>
 <li>Register and assign UMA RPT Authorization Policies to <code>^/user/.+$</code> </li>
-<li>RS should sent explicit scope in permission during ticket registration, e.g. <code>/user/1</code> (AS validates whether <code>/user/1</code> matches regexp <code>^/user/.+$</code>). After validation AS persists <code>/user/1</code> scope and during RPT creation puts permission with explicit scope.</li>
+<li>RS should send explicit scope in permission during ticket registration, e.g. <code>/user/1</code> (AS validates whether <code>/user/1</code> matches regexp <code>^/user/.+$</code>). After validation AS persists <code>/user/1</code> scope and during RPT creation puts permission with explicit scope.</li>
 </ol>
 <p>In this way AS can validate and persist scopes dynamically. Spontaneous scopes have lifetime which is controlled by <code>spontaneousScopeLifetime</code> global oxauth configuration property.</p>
 <p><strong>Ticket registration</strong></p>
@@ -2415,7 +2415,7 @@ It can be handled with spontaneous scopes which works via regular expressions.</
 <p class="admonition-title">Note</p>
 <p>The scope JSON may contain custom properties.</p>
 </div>
-<p>The following is an example what an UMA 2 Scope URL may look like:</p>
+<p>The following is an example what a UMA 2 Scope URL may look like:</p>
 <div class="highlight"><pre><span></span><code>https://&lt;hostname&gt;/uma/scopes/view
 </code></pre></div>
 <div class="admonition note">
@@ -2527,7 +2527,7 @@ combine scopes and thus propose more robust way to grant access.</p>
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    December 02, 2026
+    December 04, 2026
   </span>
 
     

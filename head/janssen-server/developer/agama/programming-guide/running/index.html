@@ -942,7 +942,7 @@
 <div class="highlight"><pre><span></span><code>python3 /opt/jans/jans-cli/config-cli-tui.py --noGorn
 </code></pre></div>
 <p>Follow the instructions: open a browser with the requested URL and provide user credentials, that is, <code>admin</code> and the associated password. </p>
-<p>Navigate to the "Scripts" screen (keyboard shorcut should be Alt+r). Search "agama" and highlight the row corresponding to "Agama script". Press Enter and tab successively until "Enabled" is selected, then press enter or space so the field value is marked with an asterisk. </p>
+<p>Navigate to the "Scripts" screen (keyboard shortcut should be Alt+r). Search "agama" and highlight the row corresponding to "Agama script". Press Enter and tab successively until "Enabled" is selected, then press enter or space so the field value is marked with an asterisk. </p>
 <p><img alt="agama script enabled" src=".././images/agama_script.png" /></p>
 <p>Tab again to highlight the "Save" button and press enter.</p>
 <p>The details in <a href="../../../../config-guide/auth-server-config/agama-project-configuration/#using-text-based-ui">"Using Text-based UI"</a> bring a helpful overview on how to manage Agama projects. Deploy the project of interest by uploading the corresponding <code>gama</code> archive. When projects do not feature metadata (no <code>project.json</code>) like <code>basics-hello-world</code>, TUI will prompt to provide a name. A project name may contain letters, digits, and hyphens.</p>
@@ -978,7 +978,7 @@
 <p>The <a href="../../jans-agama-engine/#launching-flows">Agama engine doc page</a> of Janssen Server illustrates how to encode input parameters.</p>
 <h2 id="logs-location">Logs location<a class="headerlink" href="#logs-location" title="Permanent link">#</a></h2>
 <p>The output of <code>Log</code> statements in flows can be found in the authentication server (AS) scripting log, which is found at <code>/opt/jans/jetty/jans-auth/logs/jans-auth_script.log</code>.</p>
-<p>In the main AS log (<code>/opt/jans/jetty/jans-auth/logs/jans-auth.log</code>) other details can be found such as runtime errors, source code compilation errors, freemarker issues, etc. Normally, when these kind of flow "crashes" occur, relevant errors messages are displayed in-browser.</p>
+<p>In the main AS log (<code>/opt/jans/jetty/jans-auth/logs/jans-auth.log</code>) other details can be found such as runtime errors, source code compilation errors, freemarker issues, etc. Normally, when this kind of flow "crashes" occur, relevant errors messages are displayed in-browser.</p>
 <p>Visit the <a href="../../../../auth-server/logging/">Logging Overview</a> for more information on Jans logging.</p>
 <h2 id="project-redeployment">Project redeployment<a class="headerlink" href="#project-redeployment" title="Permanent link">#</a></h2>
 <p>The avid developer may like to tweak some of the examples to his taste. From simple template changes to more sophisticated flow behavior changes. These are some hints to make the edit-deploy-test cycle more productive:</p>
@@ -998,7 +998,7 @@
 <h3 id="are-there-other-tools-that-can-be-used-to-launch-flows">Are there other tools that can be used to launch flows?<a class="headerlink" href="#are-there-other-tools-that-can-be-used-to-launch-flows" title="Permanent link">#</a></h3>
 <p>Yes. In general any Relying Party (RP) app can be used. This demands some knowledge of OAuth/OIDC though, and possibly coding skills. Tarp is by far the easiest way to test flows.  </p>
 <h3 id="updates-in-java-code-seem-not-to-take-effect-what-to-do">Updates in Java code seem not to take effect, what to do?<a class="headerlink" href="#updates-in-java-code-seem-not-to-take-effect-what-to-do" title="Permanent link">#</a></h3>
-<p>This issue sometimes occur (Java code stalled/not refreshed). Remove your project, <a href="../../../../vm-ops/jans-command/#restart">restart</a> the authentication server (<code>jans-auth-server</code>), and attempt to deploy again.</p>
+<p>This issue sometimes occurs (Java code stalled/not refreshed). Remove your project, <a href="../../../../vm-ops/jans-command/#restart">restart</a> the authentication server (<code>jans-auth-server</code>), and attempt to deploy again.</p>
 
 
 

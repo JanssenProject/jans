@@ -20,7 +20,7 @@ The `token_endpoint_auth_methods_supported` claim in the response specifies the 
 
 ## Authentication Methods
 
-Authentication methods can be broadly categorised in two categories:
+Authentication methods can be broadly categorized in two categories:
 
 1. Shared key based
 2. Private( or asymmetric) key based
@@ -56,7 +56,7 @@ adding client credentials in request body.
 
 Like `client_secret_basic` and `client_secret_post` methods, this method is also
 based on a shared secret that client receives from Janssen Server. But instead of sending
-secret back to authorization server everytime, the client creates a JWT using an HMAC SHA algorithm where the shared
+secret back to authorization server every time, the client creates a JWT using an HMAC SHA algorithm where the shared
 secret is used as the key. This method is more secure than the `client_secret_basic` and `client_secret_post`
  due to following reasons:
 
@@ -80,7 +80,7 @@ navigate via `Auth Server` -> Get or add clients -> `encryption/signing` -> TODO
 ## private_key_jwt
 
 `private_key_jwt` is private-key-based method where secret is not shared between client and authorization server.
-Instead, the client generates an JSON Web Token(JWT) which is shared with the Janssen Server. Upon receiving JWT singned
+Instead, the client generates a JSON Web Token(JWT) which is shared with the Janssen Server. Upon receiving JWT signed
 by client's private key, the Janssen Server can validate this JWT using public keys supplied by client at the time of
 registration.
 

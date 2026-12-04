@@ -1,7 +1,7 @@
 # Script Debugging
 ## Setup
 
-For development the kubernetes setup must be local and accessible to the debug server address. The following steps will walk you through a setup using Minikube with docker driver, and [ksync](https://ksync.github.io/ksync/) for syncing the files between local, and the container. The following instructions assume a fresh ubuntu 20.04, however the setup can be done on a different operating systems such as macOS or Windows.
+For development the kubernetes setup must be local and accessible to the debug server address. The following steps will walk you through a setup using Minikube with docker driver, and [ksync](https://ksync.github.io/ksync/) for syncing the files between local, and the container. The following instructions assume a fresh ubuntu 20.04, however the setup can be done on a different operating system such as macOS or Windows.
 
 ### System Requirements
 
@@ -417,7 +417,7 @@ For Jython scripts, we need additional steps to enable breakpoints.
 
     ![LDAP basic script ](../../../assets/basic_script_enabled.png)
 
-1. Check the following log inside the the auth-server container to verify that auth server loaded the script properly: `/opt/jans/jetty/jans-auth/logs/jans-auth_script.log`. It should look like this:    
+1. Check the following log inside the auth-server container to verify that auth server loaded the script properly: `/opt/jans/jetty/jans-auth/logs/jans-auth_script.log`. It should look like this:    
 
     ```
     kubectl exec -ti <auth-server-pod-name> -n <jans-namespace> -- tail -f /opt/jans/jetty/jans-auth/logs/jans-auth_script.log
@@ -468,7 +468,7 @@ For Jython scripts, we need additional steps to enable breakpoints.
             raise  
     ```    
 
-1. Add this break condition to the first line in the authenticate method. Place the ip of the maching running the ide , here liclipse i.e `192.168.140.2`.
+1. Add this break condition to the first line in the authenticate method. Place the ip of the machine running the ide , here liclipse i.e `192.168.140.2`.
 
     ```bash
     if REMOTE_DEBUG:   

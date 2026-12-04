@@ -23,7 +23,7 @@ The Janssen Authorization server will serve a DCR request if the following confi
 
 1. `dynamicRegistrationEnabled` : `true` or `false`
 2. `dynamicRegistrationExpirationTime` : Expiration time in seconds for clients created with dynamic registration, 0 or -1 means never expire
-3. `dcrForbidExpirationTimeInRequest` : Boolean value specifying whether to allow to set client's expiration time in seconds during dynamic registration.. Default value is `false`.
+3. `dcrForbidExpirationTimeInRequest` : Boolean value specifying whether to allow setting client's expiration time in seconds during dynamic registration.. Default value is `false`.
 
 **Client expiration**
 
@@ -451,7 +451,7 @@ Decoded DCR Example:
 }
 ```
 
-AS has `dcrSsaValidationConfigs` configuration value which holds json array. It can be used to validated both DCR and SSA.
+AS has `dcrSsaValidationConfigs` configuration value which holds json array. It can be used to validate both DCR and SSA.
 
 Single item of this array has following properties:
 
@@ -543,8 +543,8 @@ SSA is validated based on `softwareStatementValidationType` which is enum.
    1. `type` MUST be equal to `SSA` value
    1. `issuers` MUST have value which equals to `iss` claim in DCR.
 1. **softwareStatementValidationType**=*script* - jwks and hmac secret are returned by dynamic client registration script
-1. **softwareStatementValidationType**=*jwks_uri*, allows to specify jwks_uri claim name from software_statement. Claim name specified by `softwareStatementValidationClaimName` configuration property.
-1. **softwareStatementValidationType**=*jwks*, allows to specify jwks claim name from software_statement. Claim name specified by `softwareStatementValidationClaimName` configuration property.
+1. **softwareStatementValidationType**=*jwks_uri*, allows specifying jwks_uri claim name from software_statement. Claim name specified by `softwareStatementValidationClaimName` configuration property.
+1. **softwareStatementValidationType**=*jwks*, allows specifying jwks claim name from software_statement. Claim name specified by `softwareStatementValidationClaimName` configuration property.
 1. **softwareStatementValidationType**=*none*, no validation.
 
 ### Debugging DCR

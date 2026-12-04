@@ -251,7 +251,7 @@ It can help answer on questions like:
 - successful (`USER_AUTHORIZATION` with `isSuccess=true`) vs failed authentication (`USER_AUTHORIZATION` with `isSuccess=false`) 
 - client registration and update, etc. 
 
-which can help track successful vs failed authenticatio
+which can help track successful vs failed authentication
 Success vs Failed authentications
 
 ### Have questions in the meantime?

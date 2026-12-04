@@ -2079,7 +2079,7 @@ ref = CdiUtil.bean(managedBean.class);
 <h3 id="why-are-the-contents-of-a-list-or-map-logged-partially">Why are the contents of a list or map logged partially?<a class="headerlink" href="#why-are-the-contents-of-a-list-or-map-logged-partially" title="Permanent link">#</a></h3>
 <p>This is to avoid traversing big structures fully. You can increase the value of <code>maxItemsLoggedInCollections</code> in the <a href=".././engine-bridge-config/#engine-configuration">engine configuration</a>.</p>
 <h3 id="how-to-add-two-numbers-or-compare-numeric-values-in-agama">How to add two numbers or compare numeric values in Agama?<a class="headerlink" href="#how-to-add-two-numbers-or-compare-numeric-values-in-agama" title="Permanent link">#</a></h3>
-<p>Agama only provides operators for equality/inequality check in conditional statements. Comparisons like "less-than", "greater-than-or-equal", etc. require Java usage, however, the structure of an authentication flow will rarely have to deal with this kind of computations.</p>
+<p>Agama only provides operators for equality/inequality check in conditional statements. Comparisons like "less-than", "greater-than-or-equal", etc. require Java usage, however, the structure of an authentication flow will rarely have to deal with this kind of computation.</p>
 <p><em>Hint</em>: methods like <code>addExact</code>, <code>incrementExact</code>, etc. in <code>java.lang.Math</code> may help you to do some arithmetic.</p>
 <h3 id="how-to-concatenate-strings-in-agama">How to concatenate strings in Agama?<a class="headerlink" href="#how-to-concatenate-strings-in-agama" title="Permanent link">#</a></h3>
 <p>See the previous answer. A two-lines solution could be:</p>

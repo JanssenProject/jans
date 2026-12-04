@@ -1706,8 +1706,8 @@
 <li>A basic understanding of <a href="https://www.ietf.org/archive/id/draft-parecki-oauth-first-party-apps-02.html">OAuth 2.0 for First-Party Applications</a></li>
 </ul>
 <h2 id="how-do-flows-actually-run">How do flows actually run?<a class="headerlink" href="#how-do-flows-actually-run" title="Permanent link">#</a></h2>
-<p>Before getting into the technicalities, let's cover some key preliminar concepts.</p>
-<p>The engine - the piece of software that actually runs flows - is eminently driven by HTTP requests. This is unsurprising because the main "consumers" of the engine are web browsers. When targetting native apps, the engine remains the same, and flows still run at the server side. This means native apps won't hold any business logic, or make computations of significance.</p>
+<p>Before getting into the technicalities, let's cover some key preliminary concepts.</p>
+<p>The engine - the piece of software that actually runs flows - is eminently driven by HTTP requests. This is unsurprising because the main "consumers" of the engine are web browsers. When targeting native apps, the engine remains the same, and flows still run at the server side. This means native apps won't hold any business logic, or make computations of significance.</p>
 <p>The <a href="../../../../agama/language-reference/#rrf">RRF</a> (render-reply-fetch) Agama instruction is of paramount importance in flows. In a regular web setting, it involves three steps:</p>
 <ul>
 <li>Injecting some data to a UI template in order to generate HTML markup. This is known as <em>rendering</em></li>
@@ -1871,7 +1871,7 @@ Content-Type: application/json
 </table>
 <div class="admonition note">
 <p class="admonition-title">Note</p>
-<p>Whenever a request is missing the <code>auth_session</code> param, it is assumed the <a href="#initial-request">inital request</a> is being attempted.</p>
+<p>Whenever a request is missing the <code>auth_session</code> param, it is assumed the <a href="#initial-request">initial request</a> is being attempted.</p>
 </div>
 <p>Let's assume the user entered <code>Joan</code> as username in the app. A request like the below can then be issued so the variable <code>obj</code> at line 4 is assigned a value:</p>
 <div class="highlight"><pre><span></span><code>curl -i -d auth_session=BmAiCeArLdAa0 -d use_auth_session=true
@@ -1968,7 +1968,7 @@ Content-Type: application/json
 }
 </code></pre></div>
 <h3 id="failed-flows">Failed flows<a class="headerlink" href="#failed-flows" title="Permanent link">#</a></h3>
-<p>Many times, flows simply fail as a way to reject access. This is achived in Agama by using code like:</p>
+<p>Many times, flows simply fail as a way to reject access. This is achieved in Agama by using code like:</p>
 <div class="highlight"><pre><span></span><code>obj = { success: false, error: &quot;You are too suspicious&quot; }
 Finish obj
 </code></pre></div>

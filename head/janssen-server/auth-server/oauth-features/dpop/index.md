@@ -87,7 +87,7 @@ Janssen Server [introspection endpoint](../../auth-server/endpoints/introspectio
 confirmation method. Using this, the resource server can introspect an access token and obtain the hash of the public
 key associated with the access token. Response from the introspection endpoint will share this information in the format
 recommended in the
-[specificaiton](https://www.ietf.org/archive/id/draft-ietf-oauth-dpop-16.html#name-jwk-thumbprint-confirmation-)
+[specification](https://www.ietf.org/archive/id/draft-ietf-oauth-dpop-16.html#name-jwk-thumbprint-confirmation-)
 
 ## Janssen Server Configuration for DPoP
 

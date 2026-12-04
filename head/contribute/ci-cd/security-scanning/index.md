@@ -92,7 +92,7 @@ Flow:
    + supply-chain.
 5. **Analysis (optional)** — if `PENTEST_AI_ENDPOINT` / `PENTEST_AI_TOKEN` secrets
    are configured, the consolidated findings (all dimensions) and ingested context
-   are sent to a Messages API endpoint for prioritisation; the model returns a
+   are sent to a Messages API endpoint for prioritization; the model returns a
    `{ "findings": [...] }` object. Absent the secrets, the report keeps the
    tool-derived findings only.
 6. **Report** — `scripts/pentest_report.py` merges every backend and every ingested

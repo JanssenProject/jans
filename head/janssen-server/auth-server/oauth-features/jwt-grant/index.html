@@ -2353,7 +2353,7 @@
 <h2 id="assertion-validation">Assertion Validation<a class="headerlink" href="#assertion-validation" title="Permanent link">#</a></h2>
 <ol>
 <li>Janssen Server validates the JWT assertion's signature using the public keys obtained from the client's configured <code>jwks</code> or <code>jwks_uri</code>.</li>
-<li><code>aud</code> claim of <code>assertion</code> must contain AS <code>issuer</code> or otherwise any <code>aud</code> claim value must starts from AS <code>issuer</code> (for example if Token Endpoint address is set in <code>aud</code> claim value)</li>
+<li><code>aud</code> claim of <code>assertion</code> must contain AS <code>issuer</code> or otherwise any <code>aud</code> claim value must start from AS <code>issuer</code> (for example if Token Endpoint address is set in <code>aud</code> claim value)</li>
 <li><code>iss</code> must not be blank. If AS <code>trustedSsaIssuers</code> configuration property is set then AS will validate <code>iss</code> value against <code>trustedSsaIssuers</code> configuration property.</li>
 <li><code>exp</code> is required; an assertion without <code>exp</code> or with an expired <code>exp</code> is rejected</li>
 <li>AS validates <code>nbf</code> if it's present</li>
@@ -2372,7 +2372,7 @@
 <p><strong>User identification in JWT Grant</strong></p>
 <p>By default there is no user in assertion and thus no user in JWT Grant.
 It means that User Info Endpoint can't be called with access token obtains with JWT Grant.</p>
-<p>However it's possible to associate user with JWT Grant for this two things has to be done:
+<p>However it's possible to associate user with JWT Grant. For this, two things have to be done:
 1. explicitly allow it by setting <code>jwtGrantAllowUserByUidInAssertion</code> AS configuration property to <code>true</code>
 2. add <code>uid</code> claim to <code>assertion</code> payload. </p>
 <p>If <code>jwtGrantAllowUserByUidInAssertion</code> is <code>true</code> and <code>uid</code> claim value points to valid user AS will associate JWT Grant with this user.</p>

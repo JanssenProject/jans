@@ -60,7 +60,7 @@ to ensure the following.
 links to that section.
 - Changes render correctly on the documentation static site
 
-The command below will checkout the documentation and deploy the static site
+The command below will check out the documentation and deploy the static site
 locally. Any changes made to the local documentation will be live reloaded
 on the locally deployed static site.
 
@@ -88,7 +88,7 @@ This test uses a Gluu Testing Certificate.
 
 After installation, we have to complete device authentication to use OpenBanking.
 
-###  Testing using commnd line mode
+###  Testing using command line mode
 
 We can run the below command on the command line. For example:
 

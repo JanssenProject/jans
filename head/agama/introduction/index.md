@@ -2,7 +2,7 @@
 
 Agama is a framework that consists of:
 
-- A DSL (domain-specific language) purposedly designed for writing web flows
+- A DSL (domain-specific language) purposely designed for writing web flows
 - A set of rules that drive the behavior of such flows when they are executed
 - The specification of a file format - known as `.gama` - useful for sharing Agama flows. Flows have the `.flow` file extension.  
 
@@ -12,7 +12,7 @@ Here, a web flow is understood as a process composed by one or more stages, wher
 
 About the Agama language is worth to mention that:
 
-- It helps depicting the structure of web flows in a natural way
+- It helps depict the structure of web flows in a natural way
 - It is closer to human language than general-purpose programming languages
 - It has a clean, concise, non-distracting syntax
 - It has limited computational power by design, forcing computations to occur in a more formal, general-purpose language like Java, C++, etc.
@@ -21,7 +21,7 @@ Intrinsic properties of the language include:
 
 - It follows the imperative paradigm mainly and assumes a traditional sequential execution. It only makes use of a few declarative elements
 - Flows can be treated as functions (reusable routines with well-defined inputs)
-- It provides dedicated contructs for common patterns in web flows like:
+- It provides dedicated constructs for common patterns in web flows like:
     - "show a page" and "retrieve the data user provided in that page"
     - "redirect a user to an external site" and later "retrieve the data provided at a callback URL"
 - It supports typical language elements like assignments, conditionals, loops, etc.

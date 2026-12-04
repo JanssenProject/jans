@@ -89,7 +89,7 @@ response instead.
 
 When [JWT Secured Authorization Response Mode (JARM)](https://openid.net/specs/oauth-v2-jarm.html)
 is used, the authorization response is wrapped in a signed JWT that already contains an
-`iss` claim. RFC 9207 explicitly recognises this: the `iss` JWT claim serves the same
+`iss` claim. RFC 9207 explicitly recognizes this: the `iss` JWT claim serves the same
 protective purpose as the plain `iss` query parameter.
 
 Janssen Server therefore does **not** add a redundant plain-text `iss` parameter when the

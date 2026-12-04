@@ -242,7 +242,7 @@ jans cli -scim --operation-id create-user --data /tmp/user.json
 }
 ```
 
-### Find User by Id
+### Find User by ID
 
 We can retrieve user details using user's `id`. For example in the above created user id is `e24c1479-4a61-4f1f-aa30-2ccc13c0b130`. To get the user details by user id, We can use the `get-user-by-id` operation as below:
 
@@ -276,7 +276,7 @@ jans cli -scim --operation-id get-user-by-id \
 }
 ```
 
-### Update User by Id
+### Update User by ID
 
 Using Jans CLI, We can update user information. As shown in the [output](#using-command-line) command, the `update-user-by-id` operation requires user data that needs to be changed. You can find details of user properties in [schema](#creating-a-new-user). Let's change the `nickname` for the above `Test user`. First,we need to put the update data into a json file `/tmp/update-user.json`:
 
@@ -320,9 +320,9 @@ jans cli -scim --operation-id update-user-by-id \
 }
 ```
 
-### Patch User by Id
+### Patch User by ID
 
-Using `patch-user-by-id` operation, We can modify user properties partially. As we have seen in the [Output](#using-command-line) of `--info` command, `patch-user-by-id` operation requires `PatchRequest` [schema](../config-tools/jans-cli/README.md#about-schemas) definition for payload data. To get the sample `PatchRequest` schema, run the followwing command:
+Using `patch-user-by-id` operation, We can modify user properties partially. As we have seen in the [Output](#using-command-line) of `--info` command, `patch-user-by-id` operation requires `PatchRequest` [schema](../config-tools/jans-cli/README.md#about-schemas) definition for payload data. To get the sample `PatchRequest` schema, run the following command:
 
 ```bash titl="Command"
 jans cli -scim --schema-sample PatchRequest
@@ -369,7 +369,7 @@ jans cli -scim --operation patch-user-by-id \
 
 ### Delete User by ID
 
-To delete the, run the following command with the specific user ID as `--url-suffix=id:user-id`. For example, let's delete the `test user` we have created earlier:
+To delete the user, run the following command with the specific user ID as `--url-suffix=id:user-id`. For example, let's delete the `test user` we have created earlier:
 
 ```bash title="Command"
 jans cli -scim --operation-id delete-user-by-id \
@@ -378,7 +378,7 @@ jans cli -scim --operation-id delete-user-by-id \
 
 ## Using Text-based UI
 
-Using TUI, We can add, update and deleter users in the Janssen Server. To do that, Let's start TUI using the command below:
+Using TUI, We can add, update and delete users in the Janssen Server. To do that, Let's start TUI using the command below:
 
 ```bash title="Command"
 /opt/jans/jans-cli/jans_cli_tui.py
@@ -431,15 +431,15 @@ Let's see at a glance of available user attributes.
 
 ### Add User
 
-Let's add an user by selecting `Add Users` tab. Initially we can provide bellow attributes value,
+Let's add a user by selecting `Add Users` tab. Initially we can provide bellow attributes value,
 
 ![add-user](../../../assets/jans-tui-create-user.png)
 
-We can add extra claims simply by slecting `Add Claim`
+We can add extra claims simply by selecting `Add Claim`
 
 ![add-claim](../../../assets/jans-tui-add-user-claims.png)
 
-Finally `save` and exit. We will get an unique `inum`
+Finally `save` and exit. We will get a unique `inum`
 
 ### Update User
 
@@ -459,7 +459,7 @@ Once you enter the new password, go to the `< Save >` button and press Enter.
 
 ### Manage User FIDO Devices
 To view and manage users registered FIDO devices, first navigate/or search user and press key  `f` on the keyboard.
-If user has any registered FIDO device, a popup will appears as in image below:
+If user has any registered FIDO device, a popup will appear as in image below:
 
 ![User FIDO Devices](../../../assets/tui-ser-fido-device-list.png)
 
@@ -559,7 +559,7 @@ In response `user.json` we will get
 }
 ```
 
-### Create an User
+### Create a User
 
 Let's start creating a dummy user. A client sends a POST request containing a "User" to the "/Users" endpoint.
 ```
@@ -721,7 +721,7 @@ The following is a simple example that illustrates the kind of modifications dev
 
 A collection of modification are provided under "Operations". They are processed in order of appearance. Also, every operation has a type; patching supports add, remove and replace.
 
-The first operations states the following: replace the value of `givenName` subattribute (that belongs to complex attribute `name`) with the string "Joey".
+The first operation states the following: replace the value of `givenName` subattribute (that belongs to complex attribute `name`) with the string "Joey".
 
 Operations are easier to understand when using a "path". The second operation replaces the value subattribute inside the complex multi-valued attribute emails. Inside the square brackets, we find a filter expression, so the replacement does not apply to all emails in the list but only to those matching the criterion.
 

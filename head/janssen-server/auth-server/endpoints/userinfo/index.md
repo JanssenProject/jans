@@ -75,7 +75,7 @@ navigate via `Auth Server`->`Properties`.
 
 In context of OpenID Connect specification, claim information released by userinfo endpoint can be controlled using
 scopes. Janssen Server supports all [standard scopes](https://openid.net/specs/openid-connect-core-1_0.html#ScopeClaims)
-and releases corresponding claims as per OpenID Connect specification. Administrator can customise standard scopes and
+and releases corresponding claims as per OpenID Connect specification. Administrator can customize standard scopes and
 define claims to be linked to each standard scope.
 
 When using [Janssen Text-based UI(TUI)](../../config-guide/config-tools/jans-tui/README.md) to configure the scopes, navigate via

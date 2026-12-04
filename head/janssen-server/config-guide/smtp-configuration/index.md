@@ -123,7 +123,7 @@ Using the schema and the example above, we have added below data to the file
 }
 ```
 
-To setup a new SMTP server configuration, run the following command:
+To set up a new SMTP server configuration, run the following command:
 
 ```bash title="Command"
 jans cli --operation-id post-config-smtp \
@@ -214,7 +214,7 @@ The SMTP screen displays the input fields. Please enter the following data in th
   * **From Email Address:** Enter the sender’s email address
   * **SMTP User name:** Your full Gmail address
   * **Requires Authentication:** `true`
-  * **SMTP password:** Add `App Password` form gmail account 
+  * **SMTP password:** Add `App Password` from gmail account 
      * Since you are using Gmail, an `App Password` is required for authentication. To create an App Password, follow the instructions in the Gmail Support [documentation](https://support.google.com/mail/answer/185833?hl=en).
   * **Trust Server:** `true`
   * After changing the SMPT data, update the SMPT server using the `Save` button.
