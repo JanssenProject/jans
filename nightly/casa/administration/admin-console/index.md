@@ -64,7 +64,7 @@ and requires no restart. For more information about logging, check the [FAQ entr
 
 ## CORS domains
 
-If a given plugin exposes one or more web services that are to be consumed from within a web browser, you can whitelist the origin domains from which consumption can takes place.
+If a given plugin exposes one or more web services that are to be consumed from within a web browser, you can whitelist the origin domains from which consumption can take place.
 
 ## 2FA settings
 

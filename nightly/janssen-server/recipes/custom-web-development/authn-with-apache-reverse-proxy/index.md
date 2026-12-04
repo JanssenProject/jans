@@ -50,7 +50,7 @@ To register a new OpenID connect client on the Janssen Server, we will use `jans
   - Run the command below on Janssen Server to enter interactive mode. 
 
 
-     > Note: </br> `jans-cli` has to be authenticated and authorized with the respective Janssen server. If `jans-cli` is being executed for the first time or if there is no valid access token available, then running the command below will initiate device authentication and authorization flow. In that case, follow the steps for [jans-cli authorization](../../config-guide/config-tools/jans-cli/README.md#cli-authorization) to continue running the command.
+     > Note: </br> `jans-cli` has to be authenticated and authorized with the respective Janssen Server. If `jans-cli` is being executed for the first time or if there is no valid access token available, then running the command below will initiate device authentication and authorization flow. In that case, follow the steps for [jans-cli authorization](../../config-guide/config-tools/jans-cli/README.md#cli-authorization) to continue running the command.
   
     ```
     /opt/jans/jans-cli/config-cli.py
@@ -250,7 +250,7 @@ service apache2 restart
 ## Test Complete Flow
 
 - Accessing `https://test.apache.rp.io/cgi-bin/printHeaders.py` should redirect to the Janssen authentication screen.
-- Upon valid authentication, Janssen will present the user with a consent screen where the user will be able to allow user attributes that can be provided to the app
+- Upon valid authentication, Janssen Server will present the user with a consent screen where the user will be able to allow user attributes that can be provided to the app
 - If allowed, the user will be successfully taken to the `printHeaders.py` page. In the process, `mod_auth_openidc` also requests user claims (i.e attributes) from the `/userinfo` endpoint of the Janssen Server. And makes these claims available as environment variables to the application.
 - `printHeaders.py` prints all the environment variables, along with user claims received from the Janssen Server. The application can use this information to identify the user and also enforce access policies. Sample output below shows some of this user information and token information printed as part of environment variables:
 

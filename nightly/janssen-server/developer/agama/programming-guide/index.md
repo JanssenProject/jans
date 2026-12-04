@@ -6,7 +6,7 @@ In practice, Agama encompasses several aspects such as a language to write (depi
 
 ## Requirements
 
-To proceed with this guide in a seamlessly manner, the reader is expected to have a basic understanding of imperative programming and HTML. Introductory knowledge of Java and git is desirable. There are no restrictions regarding operating system, development environments, etc., however, deploying and testing flows requires usage of certain tools that present a learning curve.
+To proceed with this guide in a seamless manner, the reader is expected to have a basic understanding of imperative programming and HTML. Introductory knowledge of Java and git is desirable. There are no restrictions regarding operating system, development environments, etc., however, deploying and testing flows requires usage of certain tools that present a learning curve.
 
 For the avoidance of doubt, this guide is intended for a broad audience and is not concerned with specific security standards, frameworks or practices used in the IT industry such as Single Sign-On (SSO), OAuth, or the like.
 
@@ -51,4 +51,4 @@ projects in this programming guide only depend on Java Standard Edition APIs - n
 
 ## Need help?
 
-Something went wrong or there is something unclear to you? Feel free to open a [discussion](https://github.com/JanssenProject/jans/discussions) in the Q&A section. Include as much relevant details as possible. 
+Something went wrong or there is something unclear to you? Feel free to open a [discussion](https://github.com/JanssenProject/jans/discussions) in the Q&A section. Include as many relevant details as possible. 

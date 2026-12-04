@@ -213,7 +213,7 @@ Operation ID: patch-oauth-uma-resources-by-id
 
 To use this operation, specify the id of the Uma that needs to be updated using the `--url-suffix`
 and the property and the new value using the [JSON Patch ](https://jsonpatch.com/#the-patch).
-Refer [here](https://docs.jans.io/nightly/admin/config-guide/config-tools/jans-cli/#patch-request-schema) to know more about schema.
+Refer [here](https://docs.jans.io/vreplace-janssen-version/admin/config-guide/config-tools/jans-cli/#patch-request-schema) to know more about schema.
 
 In this example; We will change the value of the property `name` from `uma resource` to `UMA`.
 
@@ -309,7 +309,7 @@ Now let's post this uma to the Janssen Server to be added to the existing set:
 jans cli --operation-id post-oauth-uma-resources --data /tmp/uma.json
 ```
 
-## Updates an UMA resource
+## Updates a UMA resource
 
 To update the uma resource follow the steps below.
 
@@ -327,7 +327,7 @@ To update the uma resource follow the steps below.
    ```bash title="Command"
    jans cli --operation-id put-oauth-uma-resources --data /tmp/update-uma.json
    ```
-This will updated the existing uma resource matched with id.
+This will update the existing uma resource matched with id.
 
 
 

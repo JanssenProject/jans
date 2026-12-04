@@ -38,7 +38,7 @@ Groovy 4.0 and Java 8 or higher. The runtime is Amazon Corretto 17.
 
 ### How to add third party libraries?
 
-You can include jar files in the `lib` directory of a [project](../../../agama/gama-format.md#anatomy-of-a-project). This applies only for VM-based installation of Janssen. Onboarding the jar files require a restart of the authentication server.
+You can include jar files in the `lib` directory of a [project](../../../agama/gama-format.md#anatomy-of-a-project). This applies only for VM-based installation of Janssen Server. Onboarding the jar files require a restart of the authentication server.
 
 <!--
 ### A class does not "see" other classes in its own package
@@ -51,7 +51,7 @@ This is because the JVM does not support unloading: even if a given source file 
 
 ### How to add log statements?
 
-The Jans server uses [slf4j](https://slf4j.org) and [log4j2](https://logging.apache.org/log4j/2.x/) logging frameworks. Below is a simple usage example for Java/Groovy code:
+The Janssen Server uses [slf4j](https://slf4j.org) and [log4j2](https://logging.apache.org/log4j/2.x/) logging frameworks. Below is a simple usage example for Java/Groovy code:
 
 ```
 import org.slf4j.Logger;
@@ -76,7 +76,7 @@ Call method `log` of class `io.jans.agama.engine.script.LogUtils`. This method r
 
 ### How to use Contexts and Dependency Injection (CDI)?
 
-Jans server uses Weld (a CDI reference implementation), and as such makes heavy use of managed beans, scopes, dependency injection, events, etc. Unless the code added is part of a jar [library](#how-to-add-third-party-libraries), annotations related to scopes or dependency injection won't take any effect in your code. This is because the Java container does a thorough scanning of classes upon start, but the source code files in `lib` directory are compiled upon use and modification, as expected in a scripting scenario.
+Janssen Server uses Weld (a CDI reference implementation), and as such makes heavy use of managed beans, scopes, dependency injection, events, etc. Unless the code added is part of a jar [library](#how-to-add-third-party-libraries), annotations related to scopes or dependency injection won't take any effect in your code. This is because the Java container does a thorough scanning of classes upon start, but the source code files in `lib` directory are compiled upon use and modification, as expected in a scripting scenario.
 
 Java/Groovy files can however reuse any of the (application-scoped) managed beans available in the server's classpath. To obtain a reference to a bean, use a call like:
 
@@ -144,7 +144,7 @@ This is to avoid traversing big structures fully. You can increase the value of 
 
 ### How to add two numbers or compare numeric values in Agama?
 
-Agama only provides operators for equality/inequality check in conditional statements. Comparisons like "less-than", "greater-than-or-equal", etc. require Java usage, however, the structure of an authentication flow will rarely have to deal with this kind of computations.
+Agama only provides operators for equality/inequality check in conditional statements. Comparisons like "less-than", "greater-than-or-equal", etc. require Java usage, however, the structure of an authentication flow will rarely have to deal with this kind of computation.
 
 _Hint_: methods like `addExact`, `incrementExact`, etc. in `java.lang.Math` may help you to do some arithmetic.
 

@@ -985,7 +985,7 @@
 
 <h1 id="inbound-identity-with-agama">Inbound identity with Agama<a class="headerlink" href="#inbound-identity-with-agama" title="Permanent link">#</a></h1>
 <p>Using Agama administrators can delegate authorization to external services like social sites and enterprise access management solutions, e.g. Microsoft Entra ID, Oracle Access Management, etc. In a typical setting users are presented a login form with a "Sign in with..." button for authentication to take place at a given 3rd party in order to get access to a target application.</p>
-<p>This process is usually referred to as "inbound identity". In this document the steps required to setup inbound identity in your Janssen Server are presented.</p>
+<p>This process is usually referred to as "inbound identity". In this document the steps required to set up inbound identity in your Janssen Server are presented.</p>
 <h2 id="requisites">Requisites<a class="headerlink" href="#requisites" title="Permanent link">#</a></h2>
 <ul>
 <li>A Janssen Server with config-api installed</li>
@@ -997,7 +997,7 @@
 <p>Provider: An external identity provider, often a social site. Every provider is associated with a unique identifier</p>
 </li>
 <li>
-<p>Provider preselection: A process that designates the provider to employ for authentication without the end-user  making a explicit decision, i.e. without a "Sign in with" button. Here the provider may be inferred from contextual data elicited at earlier stages, for instance.</p>
+<p>Provider preselection: A process that designates the provider to employ for authentication without the end-user  making an explicit decision, i.e. without a "Sign in with" button. Here the provider may be inferred from contextual data elicited at earlier stages, for instance.</p>
 </li>
 </ul>
 <h2 id="scope">Scope<a class="headerlink" href="#scope" title="Permanent link">#</a></h2>
@@ -1037,7 +1037,7 @@
 <p>The flow finishes successfully and the user gets access to the target application</p>
 </li>
 </ol>
-<p>Note the above design does not involve communication protocols. It is responsability of the concrete provider flow how to implement this aspect. The main flow can remain unmodified regardless of any change in existing flows or when new ones are added.</p>
+<p>Note the above design does not involve communication protocols. It is responsibility of the concrete provider flow how to implement this aspect. The main flow can remain unmodified regardless of any change in existing flows or when new ones are added.</p>
 <p>Feel free to modify this flow or create one based on it if customizations are required.</p>
 <h2 id="deployment">Deployment<a class="headerlink" href="#deployment" title="Permanent link">#</a></h2>
 <p>To start, ensure the Agama engine and bridge are enabled. More info <a href="https://docs.jans.io/head/admin/developer/agama/engine-bridge-config/#availability">here</a>.</p>
@@ -1064,7 +1064,7 @@ cd jans/docs/agama-catalog/jans/inboundID/project
 <li>Login to Facebook and <a href="https://developers.facebook.com/docs/development/register">register</a> as developer</li>
 <li>Create an application with Facebook login capabilities</li>
 <li>In the Facebook login settings add <code>https://&lt;your-host&gt;/jans-auth/fl/callback</code> as a valid OAuth redirect URI</li>
-<li>Finally grab the app Id and secret from the app settings page</li>
+<li>Finally grab the app ID and secret from the app settings page</li>
 </ul>
 <p>For Apple, some guidelines are included at the end of this document.</p>
 <h3 id="supply-configurations">Supply configurations<a class="headerlink" href="#supply-configurations" title="Permanent link">#</a></h3>
@@ -1240,7 +1240,7 @@ cd jans/docs/agama-catalog/jans/inboundID/project
 </table>
 <p>When providing <code>openIdParams</code>, the <code>host</code> will be used to grab the endpoints mentioned in the <code>oauthParams</code> section automatically, namely, authorization, token, and userInfo endpoints.  When <code>useDCR</code> is set to <code>true</code>, a client will be registered so there is no need to supply <code>clientId</code> and <code>clientSecret</code>. Under these circumstances, most of times only <code>scopes</code> will be needed under the <code>oauthParams</code> section.</p>
 <h4 id="attribute-mappings">Attribute mappings<a class="headerlink" href="#attribute-mappings" title="Permanent link">#</a></h4>
-<p>This is the process through which the raw user profile data received by an identity provider is transformed into an object suitable for being stored in the Janssen's user database. Here, developers have the opportunity to "map" or "transform" the incoming data to one compatible with the data types, formats, and names required by the database.</p>
+<p>This is the process through which the raw user profile data received by an identity provider is transformed into an object suitable for being stored in the Janssen Server's user database. Here, developers have the opportunity to "map" or "transform" the incoming data to one compatible with the data types, formats, and names required by the database.</p>
 <p>As an example suppose a provider returned the following:</p>
 <div class="highlight"><pre><span></span><code>{
   &quot;id&quot;: dfsg2-3bui2.2.5+ld1,
@@ -1249,13 +1249,13 @@ cd jans/docs/agama-catalog/jans/inboundID/project
   &quot;first_name&quot;: &quot;Moe&quot;
 }
 </code></pre></div>
-<p>None of this attributes exist in Janssen; database adheres to LDAP naming. Conformant names would be <code>uid</code>, <code>mail</code>, <code>sn</code>, and <code>givenName</code>. Also, let's assume you want to set <code>displayName</code> to a string composed by the first and last names separated by a white space. Writing a mapping is required.</p>
+<p>None of these attributes exist in Janssen Server; database adheres to LDAP naming. Conformant names would be <code>uid</code>, <code>mail</code>, <code>sn</code>, and <code>givenName</code>. Also, let's assume you want to set <code>displayName</code> to a string composed by the first and last names separated by a white space. Writing a mapping is required.</p>
 <p>A mapping is implemented in Java in the form of a <code>java.util.function.UnaryOperator&lt;Map&lt;String, Object&gt;&gt;</code>, that is, a function that takes a <code>Map&lt;String, Object&gt;</code> as input and returns a <code>Map&lt;String, Object&gt;</code> as result. Several examples are provided <a href="https://github.com/JanssenProject/jans/blob/main/jans-auth-server/agama/inboundID/src/main/java/io/jans/inbound/Mappings.java">here</a>.</p>
 <p>Note property <code>mappingClassField</code> of every provider defined in the main flow points to the fully qualified name of a mapping. Not all mappings have to belong to the same class.</p>
 <h3 id="import-configurations">Import configurations<a class="headerlink" href="#import-configurations" title="Permanent link">#</a></h3>
 <p>Once the JSON file you have been editing is ready, hit <code>c</code> key again in TUI. This time choose to import the configuration and select the file.</p>
 <h2 id="test">Test<a class="headerlink" href="#test" title="Permanent link">#</a></h2>
-<p>Launch the main flow (learn about this topic <a href="https://docs.jans.io/head/admin/developer/agama/jans-agama-engine/#launching-flows">here</a>). If everything was setup correctly, a screen with a "Sign in using" heading will be shown and next to it links to the providers sites. When clicking on a link, the browser will be taken to the given website for authentication. A prompt for consent of release of personal information may appear as well. Finally, the browser is returned back to your server and then to the target application as described <a href="#main-flow">earlier</a>.</p>
+<p>Launch the main flow (learn about this topic <a href="https://docs.jans.io/head/admin/developer/agama/jans-agama-engine/#launching-flows">here</a>). If everything was set up correctly, a screen with a "Sign in using" heading will be shown and next to it links to the providers sites. When clicking on a link, the browser will be taken to the given website for authentication. A prompt for consent of release of personal information may appear as well. Finally, the browser is returned back to your server and then to the target application as described <a href="#main-flow">earlier</a>.</p>
 <h2 id="how-to-add-another-provider">How to add another provider?<a class="headerlink" href="#how-to-add-another-provider" title="Permanent link">#</a></h2>
 <p><strong>Note</strong>: If you want to integrate Apple Sign In, skip this section: guidelines are included at the end of this document.</p>
 <p>In practice most identity providers adhere to the OAuth2 <code>code</code> grant and require configurations similar to the sample provided. Follow these steps:</p>
@@ -1371,7 +1371,7 @@ From there onwards, you only need to re-upload the file as many times as needed.
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    December 02, 2026
+    December 04, 2026
   </span>
 
     

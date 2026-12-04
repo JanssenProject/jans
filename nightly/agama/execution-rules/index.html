@@ -1601,7 +1601,7 @@
 <h3 id="languages-support">Languages support<a class="headerlink" href="#languages-support" title="Permanent link">#</a></h3>
 <p>At least one programming language should be supported by an engine. This feature is critical because Agama DSL was designed to force developers use a distinct, more powerful language when the task at hand cannot be implemented by simple data manipulation or comparison of values.</p>
 <h3 id="routines-lookup">Routines lookup<a class="headerlink" href="#routines-lookup" title="Permanent link">#</a></h3>
-<p>Engines should define a clear mechanism to lookup the specific routine to be invoked when using the <code>Call</code> directive.</p>
+<p>Engines should define a clear mechanism to look up the specific routine to be invoked when using the <code>Call</code> directive.</p>
 <p>Actually, the syntax of <code>Call</code> fits well into an object-oriented style. The table bellow illustrates this fact:</p>
 <table>
 <thead>
@@ -1628,7 +1628,7 @@
 <p>The arguments conversion/compatibility is also an important topic. Most likely <a href=".././language-reference/#data-types">Agama types</a> will not match the (foreign) target language types. This means passing a "native" Agama value as parameter in a method <code>Call</code> requires some form of compatibility with the target type in the  routine (method) signature. When compatibility does not make sense, seems too complex, or impossible, invocation should "crash" by raising some form of error.</p>
 <p>The same analysis has to be done in the other direction: from the target language to Agama. This is for the case where the <code>Call</code> returns a value. Such value should be "manipulable" in Agama code.</p>
 <h3 id="other-considerations">Other considerations<a class="headerlink" href="#other-considerations" title="Permanent link">#</a></h3>
-<p>Engine implementers may consider to offer the ability for developers to supply routines without the need of engine restarts. This aims for an agile development experience.</p>
+<p>Engine implementers may consider offering the ability for developers to supply routines without the need of engine restarts. This aims for an agile development experience.</p>
 
 
   <nav class="md-tags" >
@@ -1678,7 +1678,7 @@
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    November 21, 2025
+    December 04, 2026
   </span>
 
     

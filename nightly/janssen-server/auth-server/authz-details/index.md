@@ -70,7 +70,7 @@ Check more details about [`AuthzDetailType` custom scripts](../../../script-cata
 ### AS Metadata (Discovery)
 
 Metadata endpoint has `authorization_details_types_supported` which shows supported authorization details types.
-Value for `authorization_details_types_supported` is populated based on valid and enabled `AuthzDetailType` insterception scripts.
+Value for `authorization_details_types_supported` is populated based on valid and enabled `AuthzDetailType` interception scripts.
 
 For `demo_authz_detail` and `financial-transaction` `AuthzDetailType` custom scripts enabled discovery response has:
 

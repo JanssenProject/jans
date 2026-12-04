@@ -98,7 +98,7 @@ Use the [instructions](https://github.com/GluuFederation/agama-passkey/blob/main
 
 ## End-User Management via Casa
 
-Janssen provides [Casa](../../casa/index.md) as a self-service portal, empowering end users to
+Janssen Server provides [Casa](../../casa/index.md) as a self-service portal, empowering end users to
 self-administer their credentials. After the passkey project is installed, users can register
 a passkey (or FIDO2 security key), rename it, and delete it directly from the Casa portal —
 no administrator involvement required.

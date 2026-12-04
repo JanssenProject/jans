@@ -95,7 +95,7 @@ similar to those below.
     
   ```
 
-## Setup The Certificates
+## Set Up The Certificates
 
 To run the tests against the installed Janssen Server, the workstation JRE
 needs to have the appropriate
@@ -132,7 +132,7 @@ tests.
 Below are the instructions for configuring each module for tests.
 
 !!! info "What is a Profile directory?"
-    - To run integration tests, the developer workspace needs to know details about he Janssen Server agaist which the tests are to be run.
+    - To run integration tests, the developer workspace needs to know details about the Janssen Server against which the tests are to be run.
     - Janssen Server workspace holds this information in `source-base/module/sub-module/profiles` directory.
     - The `profiles` directory can contain one or more sub-directories, each representing a profile(i.e a target Janssen Server). These profile directories are used to hold files that contain important information required to run tests.
     - Developers can create one or more profiles and use them to run tests
@@ -260,7 +260,7 @@ setting up a profile for the server module.
 
 Post this, remove the `scim-client` directory.
 
-Now as the profile is setup, to build the `jans-scim` module and run tests,
+Now as the profile is set up, to build the `jans-scim` module and run tests,
 use the command below:
 
   ```

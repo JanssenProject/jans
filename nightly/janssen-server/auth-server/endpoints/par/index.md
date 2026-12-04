@@ -3,7 +3,7 @@
 PAR endpoint is used by client to send authorization request directly to the Janssen Server without using the usual
 redirection mechanism via user agent. When PAR endpoint receives a valid request, it responds with a request URI.
 The request URI is a reference created and stored by Janssen Server. It is a reference to  authorization request and
-the metadata sent with it by the client. Client can send this request uri to the Janssen Server in a authorization
+the metadata sent with it by the client. Client can send this request uri to the Janssen Server in an authorization
 request using user agent redirect mechanism. There are multiple benefits of using this flow which are described along
 with other details in [PAR specification](https://datatracker.ietf.org/doc/html/rfc9126). Janssen Server PAR implementation
 conforms to PAR specification.
@@ -41,7 +41,7 @@ methods used are same as the ones used for client authentication at [token endpo
 
 More information about request and response of the PAR endpoint can be found in
 the OpenAPI specification of
-[jans-auth-server module](https://gluu.org/swagger-ui/?url=https://raw.githubusercontent.com/JanssenProject/jans/0.0.0-nightly/jans-auth-server/docs/swagger.yaml#/Authorization/post_par).
+[jans-auth-server module](https://gluu.org/swagger-ui/?url=https://raw.githubusercontent.com/JanssenProject/jans/replace-janssen-version/jans-auth-server/docs/swagger.yaml#/Authorization/post_par).
 
 ## Disabling The Endpoint Using Feature Flag
 
@@ -62,7 +62,7 @@ PAR endpoint can be further configured using Janssen Server configuration proper
 
 - [mtlsParEndpoint](../../reference/json/properties/janssenauthserver-properties.md#mtlsparendpoint) - Mutual TLS (mTLS) Pushed Authorization Requests (PAR) endpoint URL
 - [parEndpoint](../../reference/json/properties/janssenauthserver-properties.md#parendpoint) - Pushed Authorization Requests (PAR) Endpoint location
-- [requirePar](../../reference/json/properties/janssenauthserver-properties.md#requirepar) - Boolean value to indicate whether Pushed Authorisation Request (PAR) endpoint is required
+- [requirePar](../../reference/json/properties/janssenauthserver-properties.md#requirepar) - Boolean value to indicate whether Pushed Authorization Request (PAR) endpoint is required
 - [requestUriParameterSupported](../../reference/json/properties/janssenauthserver-properties.md#requesturiparametersupported) - Boolean value specifying whether the OP supports use of the request_uri parameter
 
 ### Client specific PAR related configuration properties

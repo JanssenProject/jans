@@ -38,7 +38,7 @@ There are four kinds of issues you can open:
 
 * **Bug report**: you believe you found a problem in a project and you want to discuss and get it fixed,
   creating an issue with the **bug report template** is the best way to do so.
-* **Feature Request**: any kind of new feature need to be discussed in this kind of issue, do you want a new rule or a new feature? This is the kind of issue you want to open. Be very good at explaining your intent, it's always important that others can understand what you mean in order to discuss, be open and collaborative in letting others help you getting this done!
+* **Feature Request**: any kind of new feature need to be discussed in this kind of issue, do you want a new rule or a new feature? This is the kind of issue you want to open. Be very good at explaining your intent, it's always important that others can understand what you mean in order to discuss, be open and collaborative in letting others help you get this done!
 * **Security Vulnerability**: If you identify a security problem, please report it immediately, providing details about the nature, and if applicable, how to reproduce it. If you want to report an issue privately, you can email <security@gluu.org>.
 
 * **Failing tests**: you noticed a flaky test or a problem with a build? This is the kind of issue to triage that!
@@ -65,7 +65,7 @@ When you triage an issue, you:
 
 * take ownership submitting a PR for it, in case you want 😇
 
-Here is how we [continously triage](governance/triage.md) new issues and PRs so that contributors can contribute faster and better.
+Here is how we [continuously triage](governance/triage.md) new issues and PRs so that contributors can contribute faster and better.
 
 ### Code Conventions and Guidelines
 
@@ -75,12 +75,12 @@ Janssen Project mandates all commits to follow guidelines as below.
 
 * **Commit messages**
 
-  As commit convention, we adopt [Conventional Commits v1.0.0](https://www.conventionalcommits.org/en/v1.0.0/), we have an history
+  As commit convention, we adopt [Conventional Commits v1.0.0](https://www.conventionalcommits.org/en/v1.0.0/), we have a history
   of commits that do not adopt the convention but any new commit must follow it to be eligible for merge.
 
 * **Add GPG signature to your commit**
 
-    To ensure that contribution is coming for a trusted source, all commits should be signed using GPG key and verified by GitHub. If you have GPG key setup already then just use `-S` switch with your commit to sign it. If you need to setup your GPG key and verification, then you can find detailed instructions in [GitHub's commit signature verification guide](https://docs.github.com/en/authentication/managing-commit-signature-verification)
+    To ensure that contribution is coming for a trusted source, all commits should be signed using GPG key and verified by GitHub. If you have GPG key set up already then just use `-S` switch with your commit to sign it. If you need to setup your GPG key and verification, then you can find detailed instructions in [GitHub's commit signature verification guide](https://docs.github.com/en/authentication/managing-commit-signature-verification)
 
 * **Add DCO sign-off**
   
@@ -225,11 +225,11 @@ Janssen Project documentation uses Markdown. Guidelines below are intended to br
 
 #### Document Title
 
-The document title summarises what the document aims to achieve and at the same time, it plays a critical role in making the document easy to find via search. Below are a few guidelines to write good titles for documents.
+The document title summarizes what the document aims to achieve and at the same time, it plays a critical role in making the document easy to find via search. Below are a few guidelines to write good titles for documents.
 
 * Every document **must** start with a title. Meaning, `#<space><title text>`
 
-* Title should summarise what the document is trying to achieve. For examples: `Integrating with the Apache mod_auth_openidc module`, `Integrating DUO's Universal Prompt as an authentication method`, `Install using Ubuntu Linux Package`
+* Title should summarize what the document is trying to achieve. For examples: `Integrating with the Apache mod_auth_openidc module`, `Integrating DUO's Universal Prompt as an authentication method`, `Install using Ubuntu Linux Package`
 
 * Title should include its context. For example, the document under `Installation`>`VM Installation`>`Ubuntu` should not be titled as just `Ubuntu` but it should have a more detailed title similar to  `Install using Ubuntu Linux Package`. When required, to keep the title from becoming too long, assume that `Janssen Server` is already understood as context.
 
@@ -242,7 +242,7 @@ Janssen Project documentation uses [tags](https://zensical.org/docs/setup/tags/#
 * Maximum 6 tags
 * First three should establish the context of the section hierarchy under which the document belongs. See the example below.
 * Remaining tags can be based on the content of the document.
-* Each tag should be a single word (no spaces, hyphens or commas, etc)
+* Each tag should be a single word (no spaces, hyphens or commas, etc.)
 * All tags should be in lowercase
 
 Example:
@@ -272,13 +272,13 @@ Above command contains references to the release number at two places. `v1.1.4` 
 name. There are many such places throughout the documentation when release numbers need to be mentioned. Whenever we
 make a new release, these numbers need to change as they point to the latest release number. This becomes a manual task.
 
-To avoid this manual, error-prone approach the Janssen Project uses a release marker, `0.0.0-nightly` instead
+To avoid this manual, error-prone approach the Janssen Project uses a release marker, `replace-janssen-version` instead
 of writing actual release numbers in the `head`(latest) documentation branch. So, when there is a need to mention the release number, instead of
 writing the actual release number, use the release marker. Let's see how to document the above command (at the `head` version)
 so that it stays up-to-date release after release.
 
 ```bash
-wget https://github.com/JanssenProject/jans/releases/download/nightly/jans_0.0.0-nightly.ubuntu20.04_amd64.deb -P /tmp
+wget https://github.com/JanssenProject/jans/releases/download/vreplace-janssen-version/jans_replace-janssen-version.ubuntu20.04_amd64.deb -P /tmp
 ```
 
 !!! Warning
@@ -293,7 +293,7 @@ wget https://github.com/JanssenProject/jans/releases/download/nightly/jans_0.0.0
 * Allow long lines to wrap, rather than manually breaking them. For example, the Introduction paragraph is a single line
 * Keep explanations short and clear
 * Use complete sentences when possible
-* To make text _italicised_, put an `_` on each side, like this: `_word_`.
+* To make text _italicized_, put an `_` on each side, like this: `_word_`.
 * To **bold** text, put a double `*` on each end, like this: `**word**`
 * Leave a blank line between paragraphs. Count a header as a paragraph for this purpose
 * Avoid passive voice as much as possible. It's clearer to say that a subject does something than to say a result was done
@@ -509,7 +509,7 @@ To run tests locally before pushing your code, refer to [TESTING] guide.
 
 * If PR does not need any documentation changes, then the developer needs to acknowledge that in one of two ways:
     * Add an empty commit to the PR (using `--allow-empty` git flag) with `docs:` message (i.e `docs: no doc changes required`)
-    * Add footer to the commit message of one of the code commits with `docs:` message e.g
+    * Add footer to the commit message of one of the code commits with `docs:` message e.g.
   
     ```text
     fix: typo on class name

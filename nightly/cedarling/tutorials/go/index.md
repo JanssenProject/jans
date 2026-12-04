@@ -50,7 +50,7 @@ Go bindings for the Jans Cedarling authorization engine, providing policy-based 
         export LD_LIBRARY_PATH=$(pwd):$LD_LIBRARY_PATH
         ```
 
-    - **MacOS**
+    - **macOS**
 
         Add the library directory that contains `libcedarling_go.dylib` to the
         `LD_LIBRARY_PATH` environment variable

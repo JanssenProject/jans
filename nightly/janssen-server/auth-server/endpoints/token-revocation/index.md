@@ -5,8 +5,8 @@ refresh or access token is no longer needed, allowing the server to clean up sec
 conforms with [token revocation specification](https://datatracker.ietf.org/doc/html/rfc7009).
 
 Since a token is part of a grant, when the token is invalidated, all other token within the same grant are also revoked.
-i.e when a refresh token related to a grant is invalidated, all access tokens from the same grant are also invalidated
-and vice-versa.
+i.e. when a refresh token related to a grant is invalidated, all access tokens from the same grant are also invalidated
+and vice versa.
 
 URL to access revocation endpoint on Janssen Server is listed in the response of Janssen Server's well-known
 [configuration endpoint](./configuration.md) given below.
@@ -23,7 +23,7 @@ https://jans-dynamic-mysql/jans-auth/restv1/revoke
 ```
 
 More information about request and response of the revocation endpoint can be found in
-the OpenAPI specification of [jans-auth-server module](https://gluu.org/swagger-ui/?url=https://raw.githubusercontent.com/JanssenProject/jans/nightly/jans-auth-server/docs/swagger.yaml#/Token/revoke).
+the OpenAPI specification of [jans-auth-server module](https://gluu.org/swagger-ui/?url=https://raw.githubusercontent.com/JanssenProject/jans/vreplace-janssen-version/jans-auth-server/docs/swagger.yaml#/Token/revoke).
 
 
 

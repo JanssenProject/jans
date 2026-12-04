@@ -1537,7 +1537,7 @@ key/value pairs for this locale
 <li><code>th_TH_TH</code>: Thai as used in Thailand together with Thai digits</li>
 <li><code>ja</code>: Japanese (in general)</li>
 </ul>
-<p>There may be several sections regarding the same language, like <code>de_CH</code>, <code>de_DE</code>, <code>de_LU</code>, and plain <code>de</code>. Agama engine will pick the text from the section that best maches the settings of the end-user browser (normally, this is supplied through the <code>Accept-Language</code> HTTP header). As an example, if the browser's preferred language is German from Luxembourg, the lookup is made in <code>de_LU</code> section. If no text is found there, the <code>de</code> section is tried. The opening "no locale" section is used as a last resort - that's why it is said to contain the "default" labels.</p>
+<p>There may be several sections regarding the same language, like <code>de_CH</code>, <code>de_DE</code>, <code>de_LU</code>, and plain <code>de</code>. Agama engine will pick the text from the section that best matches the settings of the end-user browser (normally, this is supplied through the <code>Accept-Language</code> HTTP header). As an example, if the browser's preferred language is German from Luxembourg, the lookup is made in <code>de_LU</code> section. If no text is found there, the <code>de</code> section is tried. The opening "no locale" section is used as a last resort - that's why it is said to contain the "default" labels.</p>
 <p>To reference a label from a template an expression like <code>${labels("&lt;KEY&gt;")}</code> can be used. This will retrieve the proper text using the rules just described. When the lookup fails thoroughly (no way to found a label matching the key), the four character string <code>null</code> is returned. This helps to easily locate template issues if any.</p>
 <p>A value (message) associated to a key can contain placeholders where data can be injected. Suppose the following key/value pair:</p>
 <div class="highlight"><pre><span></span><code>disk.count = The disk {1} contains {0} file(s)
@@ -1680,8 +1680,8 @@ myproject.salutation = ciao!
 <p class="admonition-title">Important</p>
 <p>Ensure you have previously gone through the contents of this <a href=".././flows-navigation-ui/">page</a> before proceeding</p>
 </div>
-<p>This is a feature that in conjuction with <a href="#template-overrides">template overrides</a> allows developers to implement alternative routing and backtracking. Suppose a flow is designed to reuse two or more existing subflows. As expected these subflows are neither aware of each other nor of its parent. How can the parent make so that once the user has landed at a page belonging to a given subflow A be presented the alternative to take another route, say, to subflow B?</p>
-<p>Clearly a page at flow A can be overridden, however, how to abort A and make it jump to B? The answer is cancellation. Through flow cancellation, a running flow can be aborted and the control returned to one of its parents for further processing. This can achieved by overriding a template so that the POST to the current URL includes a form field named <code>_abort</code>.</p>
+<p>This is a feature that in conjunction with <a href="#template-overrides">template overrides</a> allows developers to implement alternative routing and backtracking. Suppose a flow is designed to reuse two or more existing subflows. As expected these subflows are neither aware of each other nor of its parent. How can the parent make so that once the user has landed at a page belonging to a given subflow A be presented the alternative to take another route, say, to subflow B?</p>
+<p>Clearly a page at flow A can be overridden, however, how to abort A and make it jump to B? The answer is cancellation. Through flow cancellation, a running flow can be aborted and the control returned to one of its parents for further processing. This can be achieved by overriding a template so that the POST to the current URL includes a form field named <code>_abort</code>.</p>
 <p>POSTing this way will provoke the associated <code>Trigger</code> call to return a value like <code>{ aborted: true, data: ..., url: ... }</code> where <code>data</code> is a <em>map</em> consisting of the payload (form fields) sent with the POST. Thus, developers can build custom pages and add for example a button to provoke the cancellation. Then, back in the flow implementation take the user to the desired path. The <code>url</code> property will hold the URL where cancellation took place relative to <code>https://your-server/jans-auth/fl/</code>.</p>
 <p>As an example, suppose there exists two flows that allow users to enter and validate a one-time passcode (OTP), one flow sends the OTP via e-mail while the other through an SMS. Assume these flows receive a user identifier as input and render a single UI page each to enter the received OTP. If we are interested in building a flow that prompts for username/password credentials and use the SMS-based OTP flow with a customization that consists of showing a link like "Didn't get an SMS?, send the passcode to my e-mail", the following is a sketch of an implementation:</p>
 <div class="highlight"><pre><span></span><code>...
@@ -1750,7 +1750,7 @@ Finish result
 <p>Some interesting facts for the curious:</p>
 <ul>
 <li>The engine does not use asynchronous paradigms: no events, callbacks, extra threads, etc. All computations remain in the classic request/response servlet lifecycle familiar to most Java developers</li>
-<li><em>Continuations</em> allow to express a flow as if it were a straight sequence of commands despite there are actual pauses in the middle: the gaps between an HTTP response and the next request</li>
+<li><em>Continuations</em> allow you to express a flow as if it were a straight sequence of commands despite there are actual pauses in the middle: the gaps between an HTTP response and the next request</li>
 <li>Currently Mozilla Rhino seems to be the only mechanism that brings continuations into the Java language</li>
 <li>In order to preserve server statelessness, continuations are persisted to storage at every flow pause. This way the proper state can be restored when the continuation is resumed in the upcoming HTTP request</li>
 </ul>
@@ -1796,7 +1796,7 @@ Finish result
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    December 02, 2026
+    December 04, 2026
   </span>
 
     

@@ -2275,7 +2275,7 @@
 </div>
 <p>Check this <a href="#input-parameters">section</a> to learn how callers can pass values to input parameters of a flow.</p>
 <h3 id="flow-statements">Flow statements<a class="headerlink" href="#flow-statements" title="Permanent link">#</a></h3>
-<p>The statements that make up a flow - body - come after the header and start at column 1, ie. aligned with the <code>Flow</code> keyword:</p>
+<p>The statements that make up a flow - body - come after the header and start at column 1, i.e. aligned with the <code>Flow</code> keyword:</p>
 <div class="highlight"><pre><span></span><code>Flow com.acme.FoodSurvey
     Basepath &quot;mydir&quot;
     Timeout 100 seconds
@@ -2348,7 +2348,7 @@ y = false
 </table>
 <p>Check your engine's documentation to learn more about how statements are logged.</p>
 <h2 id="conditionals-and-branching">Conditionals and branching<a class="headerlink" href="#conditionals-and-branching" title="Permanent link">#</a></h2>
-<p>Keywords <code>When</code> and <code>Otherwise</code> allow to write conditionals. With <code>and</code>, <code>or</code>, <code>is</code>, and <code>is not</code>, logical (boolean) expressions can be built. Examples:</p>
+<p>Keywords <code>When</code> and <code>Otherwise</code> allow you to write conditionals. With <code>and</code>, <code>or</code>, <code>is</code>, and <code>is not</code>, logical (boolean) expressions can be built. Examples:</p>
 <div class="highlight"><pre><span></span><code>car = { brand: &quot;Ford&quot;, color: null, model: 1963 }
 When car.color is null
     car.color = &quot;pink&quot;
@@ -2417,7 +2417,7 @@ or fear is null
 <p>Comparisons are limited to equality (<code>is</code>) or inequality (<code>is not</code>). For other forms of comparison you can resort <a href="#foreign-routines">foreign routines</a></p>
 </li>
 <li>
-<p>As expected <code>and</code> has higher priority than <code>or</code> when evaluating expressions. There is no way to group expressions to override the precedence: there are no parenthesis in Agama. Assigning the result of a boolean expression to a variable is not supported. These restrictions are important when writing conditionals</p>
+<p>As expected <code>and</code> has higher priority than <code>or</code> when evaluating expressions. There is no way to group expressions to override the precedence: there are no parentheses in Agama. Assigning the result of a boolean expression to a variable is not supported. These restrictions are important when writing conditionals</p>
 </li>
 </ul>
 <h3 id="advanced-matching">Advanced matching<a class="headerlink" href="#advanced-matching" title="Permanent link">#</a></h3>
@@ -2705,7 +2705,7 @@ Iterate over seasons using sn
 </table>
 
 <h2 id="subflows">Subflows<a class="headerlink" href="#subflows" title="Permanent link">#</a></h2>
-<p>A flow can <code>Trigger</code> another flow (a.k.a subflow) and grab its response when <code>Finish</code>ed. This feature materializes flow composition and re-use in Agama.</p>
+<p>A flow can <code>Trigger</code> another flow (a.k.a. subflow) and grab its response when <code>Finish</code>ed. This feature materializes flow composition and re-use in Agama.</p>
 <table>
     <tr><th>Example</th><th>Notes</th></tr>
     <tr>
@@ -2770,7 +2770,7 @@ Trigger $flow
     Override templates &quot;path/basic.htm&quot; &quot;&quot; &quot;path2/dir/detail.htm&quot; &quot;tmp/mydetail.htm&quot;
 Log &quot;subflow returned with success?&quot; outcome.success
 </code></pre></div>
-<p>In an indented block using the <code>Override templates</code> keyword, several string literals can be provided. They specify the paths of the (subflows) templates that will be overriden by the parent and the corresponding new paths. In the example above, templates <code>path/basic.htm</code> and <code>path2/dir/detail.htm</code> rendered by flow <code>PersonalInfoGathering</code> (or its subflows) won't be picked from these locations but from the base path of the current (parent) flow using names <code>basic.htm</code> and <code>tmp/mydetail.htm</code> respectively. Usage of empty string denotes reusing the same file name than the original file.</p>
+<p>In an indented block using the <code>Override templates</code> keyword, several string literals can be provided. They specify the paths of the (subflows) templates that will be overridden by the parent and the corresponding new paths. In the example above, templates <code>path/basic.htm</code> and <code>path2/dir/detail.htm</code> rendered by flow <code>PersonalInfoGathering</code> (or its subflows) won't be picked from these locations but from the base path of the current (parent) flow using names <code>basic.htm</code> and <code>tmp/mydetail.htm</code> respectively. Usage of empty string denotes reusing the same file name than the original file.</p>
 <p>Alternatively, every pair of original vs. new path can be specified in a single line for more clarity, like this:</p>
 <div class="highlight"><pre><span></span><code>outcome = Trigger jo.jo.PersonalInfoGathering
     Override templates &quot;path/basic.htm&quot; &quot;&quot; 
@@ -2889,7 +2889,7 @@ x.$propA.c.&quot;d&quot;.$propB
     </tr>
 </table>
 
-<p>Usage of <code>.$</code> requires to supply a variable after the dollar sign: grouped variable expressions are not supported. Thus, it is not possible to achieve something like <code>x.a.c.($map.mykey).f</code> in order to obtain <code>"hello"</code> if <code>map = { mykey: "d" }</code>.</p>
+<p>Usage of <code>.$</code> requires supplying a variable after the dollar sign: grouped variable expressions are not supported. Thus, it is not possible to achieve something like <code>x.a.c.($map.mykey).f</code> in order to obtain <code>"hello"</code> if <code>map = { mykey: "d" }</code>.</p>
 <h3 id="indexing-in-maps">Indexing in maps<a class="headerlink" href="#indexing-in-maps" title="Permanent link">#</a></h3>
 <p>For convenience, when a key name “looks like” a positive integer (or zero), e.g. <code>"2"</code>, <code>"10"</code>, etc., numeric values can directly be used to get/set data in a map:</p>
 <div class="highlight"><pre><span></span><code>x = { }
@@ -3092,7 +3092,7 @@ x[2] = &quot;polo&quot;    //adds the key/value pair &quot;2&quot; / &quot;polo&
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    September 18, 2026
+    December 04, 2026
   </span>
 
     

@@ -333,7 +333,7 @@ Operation ID: patch-config-jwks
 
 To use this operation, specify the id of the key that needs to be updated using the `--url-suffix`
 and the property and the new value using the [JSON Patch ](https://jsonpatch.com/#the-patch).
-Refer [here](https://docs.jans.io/nightly/admin/config-guide/config-tools/jans-cli/#patch-request-schema) to know more about schema.
+Refer [here](https://docs.jans.io/vreplace-janssen-version/admin/config-guide/config-tools/jans-cli/#patch-request-schema) to know more about schema.
 
 In this example; We will change the value of the property `use` from `enc` to `sig`.
 
@@ -391,7 +391,7 @@ It will delete the jwk if it matches with the given `kid`.
 
 ## Using Text-based UI
 
-In Janssen, you can view the JSON web keys using
+In Janssen Server, you can view the JSON web keys using
 the [Text-Based UI](../config-tools/jans-tui/README.md) also.
 
 You can start TUI using the command below:

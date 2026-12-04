@@ -1273,10 +1273,10 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#how-consent-is-handled-in-janssen" class="md-nav__link">
+  <a href="#how-consent-is-handled-in-janssen-server" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        How consent is handled in Janssen
+        How consent is handled in Janssen Server
       </span>
     </span>
   </a>
@@ -2212,10 +2212,10 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#how-consent-is-handled-in-janssen" class="md-nav__link">
+  <a href="#how-consent-is-handled-in-janssen-server" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        How consent is handled in Janssen
+        How consent is handled in Janssen Server
       </span>
     </span>
   </a>
@@ -2506,12 +2506,12 @@
 <p>Consent is the step where a user approves what a client application can access (for example, requested OpenID Connect/OAuth scopes). In OpenID Connect Core, this behavior is tied to the authorization request and can be explicitly requested with <code>prompt=consent</code>.</p>
 <ul>
 <li>OpenID Connect Core specification: <a href="https://openid.net/specs/openid-connect-core-1_0.html">OpenID Connect Core 1.0</a></li>
-<li>Authorization endpoint behavior in Janssen: <a href="../../endpoints/authorization/">Authorization Endpoint</a></li>
+<li>Authorization endpoint behavior in Janssen Server: <a href="../../endpoints/authorization/">Authorization Endpoint</a></li>
 </ul>
 <p>In Janssen Server, consent happens during the authorization flow after user authentication. By default, users are shown requested scopes and can allow or deny access.</p>
-<h2 id="how-consent-is-handled-in-janssen">How consent is handled in Janssen<a class="headerlink" href="#how-consent-is-handled-in-janssen" title="Permanent link">#</a></h2>
+<h2 id="how-consent-is-handled-in-janssen-server">How consent is handled in Janssen Server<a class="headerlink" href="#how-consent-is-handled-in-janssen-server" title="Permanent link">#</a></h2>
 <ul>
-<li><strong>Default consent UI</strong>: Janssen shows consent screens in the authorization flow.</li>
+<li><strong>Default consent UI</strong>: Janssen Server shows consent screens in the authorization flow.</li>
 <li><strong>Prompt control</strong>: clients can request explicit consent with <code>prompt=consent</code>.</li>
 <li><strong>When consent can be skipped</strong>: server logic may skip the consent page in specific cases, such as trusted clients or when prior consent and scope conditions are already satisfied.</li>
 <li><strong>Persistence</strong>: user approvals are represented through authorization/token grant data, which can be queried and revoked via Config API token endpoints.</li>
@@ -2521,7 +2521,7 @@
 <p>Jans Casa ("Casa") is a self-service web portal for end-users to manage authentication and authorization preferences for their account in a Janssen Server.</p>
 <p>Casa's <a href="../../../../casa/plugins/consent-management/">consent management plugin</a> gives end-users the ability to view and revoke previously granted authorizations provided to applications accessed with their account in a Janssen Server.</p>
 <h3 id="using-api">Using API<a class="headerlink" href="#using-api" title="Permanent link">#</a></h3>
-<p>Janssen config API allows applications to administer consent via REST APIs. Janssen stores authorization/consent decisions in token grant data. To view and revoke them, use the Config API token endpoints.</p>
+<p>Janssen config API allows applications to administer consent via REST APIs. Janssen Server stores authorization/consent decisions in token grant data. To view and revoke them, use the Config API token endpoints.</p>
 <p>As noted in Janssen planning docs, viewing and revoking consent is done via Config API (not OpenID Connect or SCIM):</p>
 <ul>
 <li><a href="../../../planning/use-cases/">Consent Gathering (planning context)</a></li>
@@ -2548,7 +2548,7 @@
 </code></pre></div>
 <p>After revocation, the corresponding token entry is removed. Repeating this for all tokens associated with a user/client effectively removes previously stored consent approvals for that pairing.</p>
 <h2 id="customize">Customize<a class="headerlink" href="#customize" title="Permanent link">#</a></h2>
-<p>Janssen supports customizing consent management beyond the default implementation. This can be achieved either by using interception scripts or by using Agama-based consent flows.</p>
+<p>Janssen Server supports customizing consent management beyond the default implementation. This can be achieved either by using interception scripts or by using Agama-based consent flows.</p>
 <p>Refer to <a href="../../../../script-catalog/consent_gathering/consent-gathering/">Consent Gathering</a> for implementation details and examples.</p>
 <h2 id="related-openid-connect-behavior">Related OpenID Connect Behavior<a class="headerlink" href="#related-openid-connect-behavior" title="Permanent link">#</a></h2>
 <ul>
@@ -2623,7 +2623,7 @@
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    May 18, 2026
+    December 04, 2026
   </span>
 
     

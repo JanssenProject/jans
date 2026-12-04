@@ -837,7 +837,7 @@ Finish true
 </ul>
 <h3 id="rrf-and-dynamic-content-serving">RRF and dynamic content serving<a class="headerlink" href="#rrf-and-dynamic-content-serving" title="Permanent link">#</a></h3>
 <p>Before sending content to the browser, <code>RRF</code> performs a process of rendering. This implies reading the contents of the (HTML) template whose path is passed as the first parameter, and inject data passed in the second parameter, if any. The resulting markup is what is actually replied. This process allows serving dynamic content instead of plain static markup.</p>
-<p>There are different technologies for rendering UI templates. For instance, Janssen uses <a href="https://freemarker.apache.org">Apache Freemarker</a>. This is better understood with the example itself.</p>
+<p>There are different technologies for rendering UI templates. For instance, Janssen Server uses <a href="https://freemarker.apache.org">Apache Freemarker</a>. This is better understood with the example itself.</p>
 <p>For the second <code>RRF</code> directive in flow <code>com.acme.basic.salutation</code>, two parameters are being passed: <code>"salutation.ftlh"</code> and <code>data</code>. Here <code>salutation.ftlh</code> is a Freemarker template located under the <code>web</code> directory of the project. Its contents look like:</p>
 <div class="highlight"><pre><span></span><code>&lt;!doctype html&gt;
 &lt;html xmlns=&quot;http://www.w3.org/1999/xhtml&quot;&gt;
@@ -875,7 +875,7 @@ Finish true
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    September 18, 2026
+    December 04, 2026
   </span>
 
     

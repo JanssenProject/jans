@@ -2,7 +2,7 @@
 
 ## Overview
 
-The Janssen Shibboleth IDP module provides SAML 2.0 Identity Provider functionality integrated with the Janssen Auth Server. This integration enables organizations to provide SAML-based Single Sign-On (SSO) while leveraging Janssen's powerful authentication capabilities including multi-factor authentication, adaptive authentication, and customizable authentication flows.
+The Janssen Shibboleth IDP module provides SAML 2.0 Identity Provider functionality integrated with the Janssen Auth Server. This integration enables organizations to provide SAML-based Single Sign-On (SSO) while leveraging Janssen Server's powerful authentication capabilities including multi-factor authentication, adaptive authentication, and customizable authentication flows.
 
 ## Key Features
 
@@ -18,7 +18,7 @@ The Shibboleth IDP acts as a SAML Identity Provider while delegating actual user
 
 1. **Separation of Concerns**: SAML protocol handling is separate from authentication logic
 2. **Unified Authentication**: All authentication methods available in Janssen work with SAML SPs
-3. **Centralized User Management**: User data remains in Janssen's LDAP/database
+3. **Centralized User Management**: User data remains in Janssen Server's LDAP/database
 
 ### Authentication Flow
 

@@ -44,7 +44,7 @@ User Info response should contain: `sub`, `jti` and `client_id` claims.
 
 Since userinfo endpoint is an OAuth2-protected resource, a valid access token with appropriate scope is required to
 access the endpoint. More information about request and response of the userinfo endpoint can be found in
-the OpenAPI specification of [jans-auth-server module](https://gluu.org/swagger-ui/?url=https://raw.githubusercontent.com/JanssenProject/jans/nightly/jans-auth-server/docs/swagger.yaml#/User_Info).
+the OpenAPI specification of [jans-auth-server module](https://gluu.org/swagger-ui/?url=https://raw.githubusercontent.com/JanssenProject/jans/vreplace-janssen-version/jans-auth-server/docs/swagger.yaml#/User_Info).
 
 
 ## Disabling The Endpoint Using Feature Flag
@@ -75,7 +75,7 @@ navigate via `Auth Server`->`Properties`.
 
 In context of OpenID Connect specification, claim information released by userinfo endpoint can be controlled using
 scopes. Janssen Server supports all [standard scopes](https://openid.net/specs/openid-connect-core-1_0.html#ScopeClaims)
-and releases corresponding claims as per OpenID Connect specification. Administrator can customise standard scopes and
+and releases corresponding claims as per OpenID Connect specification. Administrator can customize standard scopes and
 define claims to be linked to each standard scope.
 
 When using [Janssen Text-based UI(TUI)](../../config-guide/config-tools/jans-tui/README.md) to configure the scopes, navigate via

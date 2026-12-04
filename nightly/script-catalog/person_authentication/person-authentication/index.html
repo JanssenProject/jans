@@ -4150,7 +4150,7 @@ workflow.</p>
 <li>Offer Social logins</li>
 <li>Proactively perform fraud detection and block a fraudulent user</li>
 </ul>
-<p>Authentication mechanisms offered by Jans can be confirmed by checking the
+<p>Authentication mechanisms offered by Janssen Server can be confirmed by checking the
 Janssen Server OP configuration URL:</p>
 <div class="highlight"><pre><span></span><code>https://&lt;hostname&gt;/.well-known/openid-configuration
 </code></pre></div>
@@ -4233,7 +4233,7 @@ specifically requests a different form of authentication using the
 OpenID Connect acr_values parameter (as specified below), users will receive
 the form of authentication specified in this field.</p>
 <h4 id="internal-acr">Internal ACR<a class="headerlink" href="#internal-acr" title="Permanent link">#</a></h4>
-<p>If a default ACR is not specified, Janssen will determine it based on enabled
+<p>If a default ACR is not specified, Janssen Server will determine it based on enabled
 scripts and the internal user/password ACR. This internal ACR,
 <code>simple_password_auth</code>, is set to level -1. This means that it has lower
 priority than any scripts, so Janssen Server will use it only if no other
@@ -4243,7 +4243,7 @@ authentication method is set.</p>
 <p>A client may also specify <code>default_acr_values</code> during registration
 (and omit the parameter <code>acr_values</code> while making an authentication request).</p>
 <h4 id="multiple-authentication-mechanisms">Multiple Authentication Mechanisms<a class="headerlink" href="#multiple-authentication-mechanisms" title="Permanent link">#</a></h4>
-<p>The Jans Server can concurrently support multiple authentication mechanisms,
+<p>The Janssen Server can concurrently support multiple authentication mechanisms,
 enabling Web and mobile apps (clients) to request a specific type of
 authentication using the standard OpenID Connect request parameter: <code>acr_values</code>.
 Learn more about acr_values in the <a href="http://openid.net/specs/openid-connect-core-1_0.html#acrSemantics">OpenID Connect core spec</a>.</p>
@@ -4286,7 +4286,7 @@ enrollment and authentication flows. And after enrollment it needs to store
 data into user entry for later use in authentication flow.
 To search by enrolled authenticator there is another multi-valued
 attribute <code>jansExtUid</code>. This attribute has default DB index to quick search.
-Both attributes are recommended to use in Jans since 1.1.1 version for better
+Both attributes are recommended to use in Janssen Server since 1.1.1 version for better
 compatibility in future.</p>
 <h4 id="1-format-of-attributes">1. Format of attributes<a class="headerlink" href="#1-format-of-attributes" title="Permanent link">#</a></h4>
 <div class="highlight"><pre><span></span><code>jansExtUid: [otp:xyz1, cert:xyz2, duo:xyz3, ...]
@@ -4569,7 +4569,7 @@ The <code>&lt;f:viewAction action="#{authenticator.authenticateWithOutcome}" /&g
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    December 02, 2026
+    December 04, 2026
   </span>
 
     

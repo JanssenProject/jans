@@ -2777,7 +2777,7 @@ However it's possible explicitly set <code>acr</code> value during Device Author
 </tr>
 <tr>
 <td>scope</td>
-<td><strong>Required</strong> A space separated list of scopes that identify the resources that the device could access on the user's behalf. These values inform the consent screen that Jans server displays to the user.</td>
+<td><strong>Required</strong> A space separated list of scopes that identify the resources that the device could access on the user's behalf. These values inform the consent screen that Janssen Server displays to the user.</td>
 </tr>
 </tbody>
 </table>
@@ -2841,21 +2841,21 @@ Server: Jetty(9.4.19.v20190610)
 }
 </code></pre></div>
 <h2 id="device-display">Device Display<a class="headerlink" href="#device-display" title="Permanent link">#</a></h2>
-<p>Common flow, the device should display <code>verification_url</code> and <code>user_code</code> received from Jans server. The content that the device displays to the user should instruct the user to navigate to the <code>verification_url</code> on a separate device and enter the <code>user_code</code>.</p>
+<p>Common flow, the device should display <code>verification_url</code> and <code>user_code</code> received from Janssen Server. The content that the device displays to the user should instruct the user to navigate to the <code>verification_url</code> on a separate device and enter the <code>user_code</code>.</p>
 <p>Design device interface following these rules:</p>
 <ol>
 <li>
-<p><code>user_code</code> has the following format: XXXX-XXXX where Xs represent to any ASCII character, for example: <em>RTXD-HTLK</em>. The length of the <code>user_code</code> will be always the same, therefore it's highly recommended to show it as clear and big that the user can read it easly.</p>
+<p><code>user_code</code> has the following format: XXXX-XXXX where Xs represent to any ASCII character, for example: <em>RTXD-HTLK</em>. The length of the <code>user_code</code> will be always the same, therefore it's highly recommended to show it as clear and big that the user can read it easily.</p>
 </li>
 <li>
-<p><code>verification_url</code> should be displayed also in a way that the user can read it easily. The normal length should be around 40 characters, however it could depends also on the domain used for the server. Remember that the user will need to write the whole URL manually in the web browser, therefore it's recommended to use a short URL.</p>
+<p><code>verification_url</code> should be displayed also in a way that the user can read it easily. The normal length should be around 40 characters, however it could depend also on the domain used for the server. Remember that the user will need to write the whole URL manually in the web browser, therefore it's recommended to use a short URL.</p>
 </li>
 <li>
-<p><code>verification_url_complete</code> will be used for those cases where device can show QR (Quick Response) codes or NFC (Near Field Communication) to save the user from typing the whole URI. Interaction between device and Jans server will be the same, however user can process the authorization faster. For example:</p>
+<p><code>verification_url_complete</code> will be used for those cases where device can show QR (Quick Response) codes or NFC (Near Field Communication) to save the user from typing the whole URI. Interaction between device and Janssen Server will be the same, however user can process the authorization faster. For example:</p>
 </li>
 </ol>
 <h2 id="user-login-authorization">User Login &amp; Authorization<a class="headerlink" href="#user-login-authorization" title="Permanent link">#</a></h2>
-<p>The user will need to put <code>user_code</code> value in the browser and after that, he will be redirected to the common authorization flow, it requires login whether there is no session between the user-agent and the Jans server and grant the permissions based on the device request.</p>
+<p>The user will need to put <code>user_code</code> value in the browser and after that, he will be redirected to the common authorization flow, it requires login whether there is no session between the user-agent and the Janssen Server and grant the permissions based on the device request.</p>
 <h2 id="poll-token">Poll Token<a class="headerlink" href="#poll-token" title="Permanent link">#</a></h2>
 <p>Since the user will be using a separate device to navigate to the <code>verification_url</code> and grant or deny access, the requesting device is not automatically notified when the user responds to the access request. For that reason, the requesting device needs to poll the Jans Server to determine when the user has responded to the request.</p>
 <p>The requesting device continues polling the token endpoint while authorization is pending, until it receives a successful token response, a terminal error, or the <code>device_code</code> expires. The <code>interval</code> parameter returned by the device authorization endpoint specifies the minimum number of seconds between polling requests. If the server returns a <code>slow_down</code> error, the device must increase the polling interval by at least five seconds.</p>
@@ -2879,7 +2879,7 @@ Server: Jetty(9.4.19.v20190610)
 </tr>
 <tr>
 <td>device_code</td>
-<td><strong>Required</strong> The device verification code which is returned by Jans server in Step 2.</td>
+<td><strong>Required</strong> The device verification code which is returned by Janssen Server in Step 2.</td>
 </tr>
 </tbody>
 </table>
@@ -3023,7 +3023,7 @@ This token endpoint can return any error code already defined, for example wheth
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    November 01, 2026
+    December 04, 2026
   </span>
 
     

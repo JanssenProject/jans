@@ -2761,11 +2761,11 @@
 </ul>
 <p>Moreover, when administrators allow users to set their own strong authentication policy, users can:</p>
 <ul>
-<li>View the list of physical devices they have used to login (e.g. PC, tablet, phone)</li>
+<li>View the list of physical devices they have used to log in (e.g. PC, tablet, phone)</li>
 <li>View the time and location (city) associated to the last login event</li>
-<li>Remove a device from the list (eg. when it should not be considered trustworthy anymore)</li>
+<li>Remove a device from the list (e.g. when it should not be considered trustworthy anymore)</li>
 </ul>
-<p>A device/location is considered trustworthy when the user has presented a strong credential in order to login to Casa in such device/location. Subsequent login attempts from trustworthy (recognized) device/locations will not require them to present a second factor.</p>
+<p>A device/location is considered trustworthy when the user has presented a strong credential in order to log in to Casa in such device/location. Subsequent login attempts from trustworthy (recognized) device/locations will not require them to present a second factor.</p>
 <h2 id="requirements">Requirements<a class="headerlink" href="#requirements" title="Permanent link">#</a></h2>
 <ul>
 <li>The plugin jar file must match the version of your Janssen Server installation.</li>
@@ -2773,7 +2773,7 @@
 <h2 id="installation">Installation<a class="headerlink" href="#installation" title="Permanent link">#</a></h2>
 <ol>
 <li>
-<p><a href="https://github.com/JanssenProject/jans/releases/download/nightly/strong-authn-settings-0.0.0-nightly-jar-with-dependencies.jar">Download the plugin</a></p>
+<p><a href="https://github.com/JanssenProject/jans/releases/download/vreplace-janssen-version/strong-authn-settings-replace-janssen-version-jar-with-dependencies.jar">Download the plugin</a></p>
 </li>
 <li>
 <p>Log in to Casa using an administrator account</p>
@@ -2795,7 +2795,7 @@
 <p>For regular users, proper details appear in the widget where 2FA is turned on.</p>
 <p><img alt="2fa-settings" src="../../../assets/casa/admin-console/2fa_user_policy.png" /></p>
 <h2 id="api">API<a class="headerlink" href="#api" title="Permanent link">#</a></h2>
-<p>Configurations provided by this plugin can also be applied by means of the API exposed for this purpose. A formal description of the API can be found in this <a href="https://raw.githubusercontent.com/JanssenProject/jans/nightly/jans-casa/plugins/strong-authn-settings/src/main/resources/assets/2fa-admin-api.yaml">swagger</a> file. Note all endpoints are protected by tokens which must have the <code>https://jans.io/casa.config</code> OAuth scope.</p>
+<p>Configurations provided by this plugin can also be applied by means of the API exposed for this purpose. A formal description of the API can be found in this <a href="https://raw.githubusercontent.com/JanssenProject/jans/vreplace-janssen-version/jans-casa/plugins/strong-authn-settings/src/main/resources/assets/2fa-admin-api.yaml">swagger</a> file. Note all endpoints are protected by tokens which must have the <code>https://jans.io/casa.config</code> OAuth scope.</p>
 
 
   <nav class="md-tags" >
@@ -2838,7 +2838,7 @@
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    June 15, 2026
+    December 04, 2026
   </span>
 
     

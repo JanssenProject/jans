@@ -2755,7 +2755,7 @@ challenge endpoint looks like below:</p>
 If scope is not present, AS rejects the call with a 401 (unauthorized) HTTP status code.</p>
 <p>Authorization Challenge Endpoint supports Proof Key for Code Exchange (PKCE).</p>
 <p>More information about request and response of the authorization challenge endpoint can be found in the OpenAPI specification
-of <a href="https://gluu.org/swagger-ui/?url=https://raw.githubusercontent.com/JanssenProject/jans/nightly/jans-auth-server/docs/swagger.yaml#/authorize-challenge">jans-auth-server module</a>.</p>
+of <a href="https://gluu.org/swagger-ui/?url=https://raw.githubusercontent.com/JanssenProject/jans/vreplace-janssen-version/jans-auth-server/docs/swagger.yaml#/authorize-challenge">jans-auth-server module</a>.</p>
 <p>Sample request
 <div class="highlight"><pre><span></span><code>POST /authorize HTTP/1.1
 Host: server.example.com
@@ -2791,7 +2791,7 @@ Cache-Control: no-store
 <li><strong>mtlsAuthorizationChallengeEndpoint</strong> - URL for Mutual TLS (mTLS) Client Authentication and Certificate-Bound Access Tokens (MTLS) Authorization Challenge Endpoint.</li>
 </ul>
 <h2 id="custom-script">Custom script<a class="headerlink" href="#custom-script" title="Permanent link">#</a></h2>
-<p>AS provides <code>AuthorizationChallengeType</code> custom script which must be used to control Authorization Challenge Endpoint behaviour.</p>
+<p>AS provides <code>AuthorizationChallengeType</code> custom script which must be used to control Authorization Challenge Endpoint behavior.</p>
 <p>If request does not have <code>acr_values</code> specified and script name falls back to <code>default_challenge</code> which is available and enabled during installation.
 Default script name can be changed via <code>authorizationChallengeDefaultAcr</code> configuration property.</p>
 <p>Main method return true/false which indicates to server whether to issue <code>authorization_code</code> in response or not.</p>
@@ -2880,7 +2880,7 @@ in script and set it into context. Example:</p>
 <h2 id="multi-step-example">Multi-step example<a class="headerlink" href="#multi-step-example" title="Permanent link">#</a></h2>
 <p>Sometimes it's required to send data sequentially. Step by step. Calls to Authorization Challenge Endpoint must have
 <code>use_auth_session=true</code> parameter to force tracking data between request.</p>
-<p>Lets consider example when RP first sends <code>username</code> and then in next request <code>OTP</code>.</p>
+<p>Let's consider example when RP first sends <code>username</code> and then in next request <code>OTP</code>.</p>
 <div class="highlight"><pre><span></span><code>POST /jans-auth/restv1/authorize-challenge HTTP/1.1
 Host: server.example.com
 Content-Type: application/x-www-form-urlencoded
@@ -3508,7 +3508,7 @@ X-Xss-Protection: 1; mode=block
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    March 12, 2026
+    December 04, 2026
   </span>
 
     

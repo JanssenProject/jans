@@ -820,7 +820,7 @@
 <p>Every flow must be identified by a "qualified" name: a sufficiently expressive name to give an idea of what the flow is about. By convention, qualified names adhere to a reverse Internet domain name notation. As an example, if a flow asks the user about their food preferences, a qualified name could be <code>com.acme.FoodSurvey</code>. Thus, the corresponding physical file should be <code>com.acme.FoodSurvey.flow</code>.</p>
 <h2 id="language-traits">Language traits<a class="headerlink" href="#language-traits" title="Permanent link">#</a></h2>
 <p>Agama is an imperative language with a terse, non-distracting syntax. An Agama flow (<code>.flow</code> file) is expected to depict the structure of a web flow only, while low-level details and computations have to be delegated to an underlying (foreign) language. For instance, the Janssen engine provides an easy and convenient way to call Java/Groovy code from Agama flows.</p>
-<p>The language consists of a series of directives that can be passed parameters. Parameters are supplied after the name of the directive and are separated by spaces: there is no need to wrap parameters in parenthesis and use commas to separate them. Actually the language does not support parenthesis.</p>
+<p>The language consists of a series of directives that can be passed parameters. Parameters are supplied after the name of the directive and are separated by spaces: there is no need to wrap parameters in parentheses and use commas to separate them. Actually the language does not support parenthesis.</p>
 <p>Also, there are no curly braces (<code>{ }</code>) - nesting of code blocks is made using Python-like indentation.</p>
 <h2 id="hello-world">Hello world<a class="headerlink" href="#hello-world" title="Permanent link">#</a></h2>
 <p>Here, a salutation message will be displayed on the user's browser. It is very straightforward.</p>
@@ -853,7 +853,7 @@
 <div class="highlight"><pre><span></span><code>Finish true
 </code></pre></div>
 <p>This indicates success. </p>
-<p><strong>Note</strong>: If this project is tested in a Janssen Server, after submitting the form, the browser will be taken to an error page. This is because in Janssen, Agama flows run as authentication flows where the identity of the user to authenticate must be passed in the <code>Finish</code> directive. In later examples, this topic is explored.</p>
+<p><strong>Note</strong>: If this project is tested in a Janssen Server, after submitting the form, the browser will be taken to an error page. This is because in Janssen Server, Agama flows run as authentication flows where the identity of the user to authenticate must be passed in the <code>Finish</code> directive. In later examples, this topic is explored.</p>
 <h3 id="flow-code">Flow code<a class="headerlink" href="#flow-code" title="Permanent link">#</a></h3>
 <p>So here's how the contents of file <code>com.acme.basic.helloworld.flow</code> look like:</p>
 <div class="highlight"><pre><span></span><code>Flow com.acme.basic.helloworld
@@ -895,7 +895,7 @@ Finish true
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    September 18, 2026
+    December 04, 2026
   </span>
 
     

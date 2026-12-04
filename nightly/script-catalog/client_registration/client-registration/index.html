@@ -3679,7 +3679,7 @@
 <h1 id="client-registration-scripts">Client Registration scripts<a class="headerlink" href="#client-registration-scripts" title="Permanent link">#</a></h1>
 <p>The Jans-Auth server implements the OpenID Connect <a href="https://openid.net/specs/openid-connect-registration-1_0.html">Dynamic Client Registration</a> specification. This allows developers to register a client with the Authorization Server (AS) without any intervention from the administrator. By default, all clients are given the same default scopes and attributes. Through the use of an interception script, this behavior can be modified. These scripts can be used to analyze the registration request and apply customizations to the registered client. For example, a client can be given specific scopes by analyzing the <a href="https://www.rfc-editor.org/rfc/rfc7591.html#section-2.3">Software Statement</a> that is sent with the registration request.</p>
 <h2 id="behavior">Behavior<a class="headerlink" href="#behavior" title="Permanent link">#</a></h2>
-<p>By default, Jans server has no dynamic client registration scripts enabled, and all clients are given the same attributes. When a script is added and enabled, the script will run and return a <code>boolean</code> after applying logic to the registration request. If <code>true</code>, the client is registered and client credentials are returned. Generally, the script is global for all registration requests, and only one script is enabled at a time.</p>
+<p>By default, Janssen Server has no dynamic client registration scripts enabled, and all clients are given the same attributes. When a script is added and enabled, the script will run and return a <code>boolean</code> after applying logic to the registration request. If <code>true</code>, the client is registered and client credentials are returned. Generally, the script is global for all registration requests, and only one script is enabled at a time.</p>
 <h3 id="registration-flow">Registration flow<a class="headerlink" href="#registration-flow" title="Permanent link">#</a></h3>
 <pre class="mermaid"><code>sequenceDiagram
 title Client Registration script
@@ -3821,7 +3821,7 @@ Jans AS-&gt;&gt;RP: return client credentials</code></pre>
         <span class="k">return</span> <span class="kc">True</span>   
 
     <span class="c1"># Update client entry before persistent it</span>
-    <span class="c1"># context refers to io.jans.as.server.service.external.context.DynamicClientRegistrationContext - see https://github.com/JanssenProject/jans-auth-server/blob/nightly/server/src/main/java/io/jans/as/server/service/external/context/DynamicClientRegistrationContext.java#L24</span>
+    <span class="c1"># context refers to io.jans.as.server.service.external.context.DynamicClientRegistrationContext - see https://github.com/JanssenProject/jans-auth-server/blob/vreplace-janssen-version/server/src/main/java/io/jans/as/server/service/external/context/DynamicClientRegistrationContext.java#L24</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">createClient</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">context</span><span class="p">):</span>
         <span class="nb">print</span> <span class="s2">&quot;Client registration. CreateClient method&quot;</span>
         <span class="n">client</span> <span class="o">=</span> <span class="n">context</span><span class="o">.</span><span class="n">getClient</span><span class="p">()</span>
@@ -3851,7 +3851,7 @@ Jans AS-&gt;&gt;RP: return client credentials</code></pre>
         <span class="k">return</span> <span class="kc">True</span>
 
     <span class="c1"># Update client entry before persistent it</span>
-    <span class="c1"># context refers to io.jans.as.server.service.external.context.DynamicClientRegistrationContext - see https://github.com/JanssenProject/jans-auth-server/blob/nightly/server/src/main/java/io/jans/as/server/service/external/context/DynamicClientRegistrationContext.java#L24</span>
+    <span class="c1"># context refers to io.jans.as.server.service.external.context.DynamicClientRegistrationContext - see https://github.com/JanssenProject/jans-auth-server/blob/vreplace-janssen-version/server/src/main/java/io/jans/as/server/service/external/context/DynamicClientRegistrationContext.java#L24</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">updateClient</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">context</span><span class="p">):</span>
         <span class="nb">print</span> <span class="s2">&quot;Client registration. UpdateClient method&quot;</span>
         <span class="k">return</span> <span class="kc">True</span>
@@ -3895,7 +3895,7 @@ Jans AS-&gt;&gt;RP: return client credentials</code></pre>
         <span class="k">return</span> <span class="s2">&quot;&quot;</span>
 
     <span class="c1"># cert - java.security.cert.X509Certificate</span>
-    <span class="c1"># context refers to io.jans.as.server.service.external.context.DynamicClientRegistrationContext - see https://github.com/JanssenProject/jans-auth-server/blob/nightly/server/src/main/java/io/jans/as/server/service/external/context/DynamicClientRegistrationContext.java#L24</span>
+    <span class="c1"># context refers to io.jans.as.server.service.external.context.DynamicClientRegistrationContext - see https://github.com/JanssenProject/jans-auth-server/blob/vreplace-janssen-version/server/src/main/java/io/jans/as/server/service/external/context/DynamicClientRegistrationContext.java#L24</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">isCertValidForClient</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">cert</span><span class="p">,</span> <span class="n">context</span><span class="p">):</span>
         <span class="k">return</span> <span class="kc">False</span>
 
@@ -4097,7 +4097,7 @@ Jans AS-&gt;&gt;RP: return client credentials</code></pre>
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    February 04, 2026
+    December 04, 2026
   </span>
 
     

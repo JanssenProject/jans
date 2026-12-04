@@ -1,6 +1,6 @@
-# Install Janssen with Helm
+# Install Janssen Server with Helm
 
-After configuring your cluster, ingress, and database, you're ready to install Janssen.
+After configuring your cluster, ingress, and database, you're ready to install Janssen Server.
 
 ## Complete override.yaml Example
 
@@ -53,7 +53,7 @@ helm install janssen oci://ghcr.io/janssenproject/charts/janssen \
   -n jans --create-namespace -f override.yaml
 ```
 
-## Install Janssen
+## Install Janssen Server
 
 ```bash
 helm install janssen janssen/janssen -n jans --create-namespace -f override.yaml
@@ -79,7 +79,7 @@ helm upgrade janssen janssen/janssen -n jans -f override.yaml
 
 ## Uninstall
 
-To remove Janssen:
+To remove Janssen Server:
 
 ```bash
 helm uninstall janssen -n jans

@@ -20,7 +20,7 @@ https://janssen.server.host/jans-auth/restv1/ssa
 
 More information about request and response of the revocation endpoint can be found in
 the OpenAPI specification
-of [jans-auth-server module](https://gluu.org/swagger-ui/?url=https://raw.githubusercontent.com/JanssenProject/jans/nightly/jans-auth-server/docs/swagger.yaml#/SSA).
+of [jans-auth-server module](https://gluu.org/swagger-ui/?url=https://raw.githubusercontent.com/JanssenProject/jans/vreplace-janssen-version/jans-auth-server/docs/swagger.yaml#/SSA).
 
 ## Disabling The Endpoint Using Feature Flag
 
@@ -86,7 +86,7 @@ If `expiration` is not set take expiration from `ssaConfiguration.ssaExpirationI
 | description    | Describe SSA                                                                                                             | false    |
 | software_id    | The "software_id" is used for software identification. If not set, generates random UUID.                                | false    |
 | software_roles | List of string values, fixed value `["password", "notify"]`.                                                             | false    |
-| grant_types    | Fixed value Fixed value `["client_credentials"]`.                                                                        | false    |
+| grant_types    | Fixed value `["client_credentials"]`.                                                                                    | false    |
 | expiration     | Expiration date. `(Default value: calculated based on global SSA settings)`                                              | false     |
 | one_time_use   | Defined whether the SSA will be used only once or can be used multiple times. `(Default value: true)`                    | false     |
 | rotate_ssa     | TODO - Will be used to rotate expiration of the SSA, currently is only saved as part of the SSA. `(Default value: false)` | true     |

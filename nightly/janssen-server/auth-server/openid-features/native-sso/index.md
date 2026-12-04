@@ -4,9 +4,9 @@ An increasing number of mobile phone users are using multiple mobile application
 from the same software vendor. For instance, it is fairly common to see people
 using multiple mobile apps from software vendors like Google and Microsoft, etc.
 
-Software vendors need a way to allow users to sign-in to one of the apps
+Software vendors need a way to allow users to sign in to one of the apps
 provided by the software vendor and users should be able to use all other apps from
-the same vendor without having to sign-in again. In short, **single sign-on** for
+the same vendor without having to sign in again. In short, **single sign-on** for
 applications belonging to the same vendor.
 
 Janssen Server supports [OpenID Connect native SSO mechanism](https://openid.net/specs/openid-connect-native-sso-1_0.html)

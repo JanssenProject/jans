@@ -2,7 +2,7 @@
 
 !!! warning "Legacy grant"
     The Resource Owner Password Credentials (ROPC) Grant is not included in
-    OAuth 2.1 and is not enabled in Janssen's default supported grant types.
+    OAuth 2.1 and is not enabled in Janssen Server's default supported grant types.
     It is not recommended for new integrations. Legacy deployments may
     explicitly configure support for this grant. For new applications,
     use the Authorization Code Grant with PKCE (`S256`) instead.

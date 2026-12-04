@@ -8,7 +8,7 @@ The [Janssen Authentication Server](https://github.com/JanssenProject/jans/tree/
 - Public clients receive a new refresh token on every refresh.
 - Authorization responses include the `iss` parameter.
 
-For backward compatibility, Janssen still supports OAuth 2.0 features that OAuth 2.1 removes or discourages. See [Enabling Legacy OAuth 2.0 Features](#enabling-legacy-oauth-20-features).
+For backward compatibility, Janssen Server still supports OAuth 2.0 features that OAuth 2.1 removes or discourages. See [Enabling Legacy OAuth 2.0 Features](#enabling-legacy-oauth-20-features).
 
 The Janssen Authentication Server supports the following OAuth specifications and related extensions:
 
@@ -46,7 +46,7 @@ OAuth 2.0 is the industry-standard framework for authorization. OAuth 2.1 builds
 OAuth 2.0 with updated security recommendations and safer defaults for authorization
 flows across different types of applications.
 
-For new applications, use the Authorization Code Grant with PKCE. OAuth 2.0 grants removed by OAuth 2.1 do remain available in Janssen when explicitly enabled.
+For new applications, use the Authorization Code Grant with PKCE. OAuth 2.0 grants removed by OAuth 2.1 do remain available in Janssen Server when explicitly enabled.
 
 OAuth defines the following four primary roles:
 
@@ -66,7 +66,7 @@ OAuth defines the following four primary roles:
 
 ## Enabling Legacy OAuth 2.0 Features
 
-Janssen supports OAuth 2.0 features that OAuth 2.1 removes or discourages, so that existing
+Janssen Server supports OAuth 2.0 features that OAuth 2.1 removes or discourages, so that existing
 applications keep working. Each feature has its own setting; there is no single switch.
 These options are not recommended for new integrations.
 

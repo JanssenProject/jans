@@ -2015,7 +2015,7 @@
 <h3 id="what-groovy-and-java-versions-are-supported">What Groovy and Java versions are supported?<a class="headerlink" href="#what-groovy-and-java-versions-are-supported" title="Permanent link">#</a></h3>
 <p>Groovy 4.0 and Java 8 or higher. The runtime is Amazon Corretto 17.</p>
 <h3 id="how-to-add-third-party-libraries">How to add third party libraries?<a class="headerlink" href="#how-to-add-third-party-libraries" title="Permanent link">#</a></h3>
-<p>You can include jar files in the <code>lib</code> directory of a <a href="../../../../agama/gama-format/#anatomy-of-a-project">project</a>. This applies only for VM-based installation of Janssen. Onboarding the jar files require a restart of the authentication server.</p>
+<p>You can include jar files in the <code>lib</code> directory of a <a href="../../../../agama/gama-format/#anatomy-of-a-project">project</a>. This applies only for VM-based installation of Janssen Server. Onboarding the jar files require a restart of the authentication server.</p>
 <!--
 ### A class does not "see" other classes in its own package
 
@@ -2024,7 +2024,7 @@ This is a limitation of the scripting engine. Here, classes have to be imported 
 <h3 id="a-class-is-still-available-after-removing-the-corresponding-file">A class is still available after removing the corresponding file<a class="headerlink" href="#a-class-is-still-available-after-removing-the-corresponding-file" title="Permanent link">#</a></h3>
 <p>This is because the JVM does not support unloading: even if a given source file is removed, its corresponding class will still be accessible - it remains in the classpath. The classpath will be clean again after a service restart.</p>
 <h3 id="how-to-add-log-statements">How to add log statements?<a class="headerlink" href="#how-to-add-log-statements" title="Permanent link">#</a></h3>
-<p>The Jans server uses <a href="https://slf4j.org">slf4j</a> and <a href="https://logging.apache.org/log4j/2.x/">log4j2</a> logging frameworks. Below is a simple usage example for Java/Groovy code:</p>
+<p>The Janssen Server uses <a href="https://slf4j.org">slf4j</a> and <a href="https://logging.apache.org/log4j/2.x/">log4j2</a> logging frameworks. Below is a simple usage example for Java/Groovy code:</p>
 <div class="highlight"><pre><span></span><code>import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -2044,7 +2044,7 @@ logger.info(&quot;ahoy, ahoy&quot;);
 <h3 id="how-to-append-data-to-a-flows-log-directly">How to append data to a flow's log directly?<a class="headerlink" href="#how-to-append-data-to-a-flows-log-directly" title="Permanent link">#</a></h3>
 <p>Call method <code>log</code> of class <code>io.jans.agama.engine.script.LogUtils</code>. This method receives a variable number of arguments as DSL's <code>Log</code> does. Thus you can do <code>LogUtils.log("@w Today is Friday %th", 13)</code>, as in the logging <a href="../../../../agama/language-reference/#logging">examples</a>.</p>
 <h3 id="how-to-use-contexts-and-dependency-injection-cdi">How to use Contexts and Dependency Injection (CDI)?<a class="headerlink" href="#how-to-use-contexts-and-dependency-injection-cdi" title="Permanent link">#</a></h3>
-<p>Jans server uses Weld (a CDI reference implementation), and as such makes heavy use of managed beans, scopes, dependency injection, events, etc. Unless the code added is part of a jar <a href="#how-to-add-third-party-libraries">library</a>, annotations related to scopes or dependency injection won't take any effect in your code. This is because the Java container does a thorough scanning of classes upon start, but the source code files in <code>lib</code> directory are compiled upon use and modification, as expected in a scripting scenario.</p>
+<p>Janssen Server uses Weld (a CDI reference implementation), and as such makes heavy use of managed beans, scopes, dependency injection, events, etc. Unless the code added is part of a jar <a href="#how-to-add-third-party-libraries">library</a>, annotations related to scopes or dependency injection won't take any effect in your code. This is because the Java container does a thorough scanning of classes upon start, but the source code files in <code>lib</code> directory are compiled upon use and modification, as expected in a scripting scenario.</p>
 <p>Java/Groovy files can however reuse any of the (application-scoped) managed beans available in the server's classpath. To obtain a reference to a bean, use a call like:</p>
 <div class="highlight"><pre><span></span><code>import io.jans.service.cdi.util.CdiUtil;
 ...
@@ -2079,7 +2079,7 @@ ref = CdiUtil.bean(managedBean.class);
 <h3 id="why-are-the-contents-of-a-list-or-map-logged-partially">Why are the contents of a list or map logged partially?<a class="headerlink" href="#why-are-the-contents-of-a-list-or-map-logged-partially" title="Permanent link">#</a></h3>
 <p>This is to avoid traversing big structures fully. You can increase the value of <code>maxItemsLoggedInCollections</code> in the <a href=".././engine-bridge-config/#engine-configuration">engine configuration</a>.</p>
 <h3 id="how-to-add-two-numbers-or-compare-numeric-values-in-agama">How to add two numbers or compare numeric values in Agama?<a class="headerlink" href="#how-to-add-two-numbers-or-compare-numeric-values-in-agama" title="Permanent link">#</a></h3>
-<p>Agama only provides operators for equality/inequality check in conditional statements. Comparisons like "less-than", "greater-than-or-equal", etc. require Java usage, however, the structure of an authentication flow will rarely have to deal with this kind of computations.</p>
+<p>Agama only provides operators for equality/inequality check in conditional statements. Comparisons like "less-than", "greater-than-or-equal", etc. require Java usage, however, the structure of an authentication flow will rarely have to deal with this kind of computation.</p>
 <p><em>Hint</em>: methods like <code>addExact</code>, <code>incrementExact</code>, etc. in <code>java.lang.Math</code> may help you to do some arithmetic.</p>
 <h3 id="how-to-concatenate-strings-in-agama">How to concatenate strings in Agama?<a class="headerlink" href="#how-to-concatenate-strings-in-agama" title="Permanent link">#</a></h3>
 <p>See the previous answer. A two-lines solution could be:</p>
@@ -2152,7 +2152,7 @@ String label = lbls.get(&quot;&lt;label key&gt;&quot;, ... optional extra params
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    December 02, 2026
+    December 04, 2026
   </span>
 
     

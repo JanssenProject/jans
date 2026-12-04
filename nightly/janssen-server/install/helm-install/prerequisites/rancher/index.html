@@ -1540,15 +1540,15 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#install-janssen" class="md-nav__link">
+  <a href="#install-janssen-server" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Install Janssen
+        Install Janssen Server
       </span>
     </span>
   </a>
   
-    <nav class="md-nav" aria-label="Install Janssen">
+    <nav class="md-nav" aria-label="Install Janssen Server">
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
@@ -1602,10 +1602,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#3-install-janssen" class="md-nav__link">
+  <a href="#3-install-janssen-server" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        3. Install Janssen
+        3. Install Janssen Server
       </span>
     </span>
   </a>
@@ -2425,15 +2425,15 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#install-janssen" class="md-nav__link">
+  <a href="#install-janssen-server" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Install Janssen
+        Install Janssen Server
       </span>
     </span>
   </a>
   
-    <nav class="md-nav" aria-label="Install Janssen">
+    <nav class="md-nav" aria-label="Install Janssen Server">
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
@@ -2487,10 +2487,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#3-install-janssen" class="md-nav__link">
+  <a href="#3-install-janssen-server" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        3. Install Janssen
+        3. Install Janssen Server
       </span>
     </span>
   </a>
@@ -2760,7 +2760,7 @@
 
   <h1 id="__skip">Rancher</h1>
 
-<p>This guide covers installing Janssen through the Rancher Marketplace.</p>
+<p>This guide covers installing Janssen Server through the Rancher Marketplace.</p>
 <h2 id="install-rancher">Install Rancher<a class="headerlink" href="#install-rancher" title="Permanent link">#</a></h2>
 <p>For a stable, production-ready environment that natively supports Persistent Volumes (PVs), install Rancher on a dedicated Kubernetes cluster using Helm. Follow the official <a href="https://ranchermanager.docs.rancher.com/pages-for-subheaders/install-upgrade-on-a-kubernetes-cluster">Rancher Helm Installation Guide</a>.</p>
 <div class="admonition tip">
@@ -2779,7 +2779,7 @@
 <p>Log in with the default <code>admin</code> credentials or your bootstrap password.</p>
 <p>Set a new password when prompted.</p>
 </div>
-<h2 id="install-janssen">Install Janssen<a class="headerlink" href="#install-janssen" title="Permanent link">#</a></h2>
+<h2 id="install-janssen-server">Install Janssen Server<a class="headerlink" href="#install-janssen-server" title="Permanent link">#</a></h2>
 <h3 id="1-install-database">1. Install Database<a class="headerlink" href="#1-install-database" title="Permanent link">#</a></h3>
 <p>You have two options for setting up your backend database depending on your infrastructure's capabilities. </p>
 <h4 id="option-a-install-via-kubernetes-requires-pv-support">Option A: Install via Kubernetes (Requires PV Support)<a class="headerlink" href="#option-a-install-via-kubernetes-requires-pv-support" title="Permanent link">#</a></h4>
@@ -2791,12 +2791,12 @@
 <div class="tabbed-set tabbed-alternate" data-tabs="1:2"><input checked="checked" id="__tabbed_1_1" name="__tabbed_1" type="radio" /><input id="__tabbed_1_2" name="__tabbed_1" type="radio" /><div class="tabbed-labels"><label for="__tabbed_1_1">MySQL</label><label for="__tabbed_1_2">PostgreSQL</label></div>
 <div class="tabbed-content">
 <div class="tabbed-block">
-<div class="highlight"><pre><span></span><code>wget<span class="w"> </span>https://raw.githubusercontent.com/JanssenProject/jans/nightly/automation/mysql.yaml
+<div class="highlight"><pre><span></span><code>wget<span class="w"> </span>https://raw.githubusercontent.com/JanssenProject/jans/vreplace-janssen-version/automation/mysql.yaml
 kubectl<span class="w"> </span>apply<span class="w"> </span>-f<span class="w"> </span>mysql.yaml<span class="w"> </span><span class="c1"># adjust values as preferred</span>
 </code></pre></div>
 </div>
 <div class="tabbed-block">
-<div class="highlight"><pre><span></span><code>wget<span class="w"> </span>https://raw.githubusercontent.com/JanssenProject/jans/nightly/automation/pgsql.yaml
+<div class="highlight"><pre><span></span><code>wget<span class="w"> </span>https://raw.githubusercontent.com/JanssenProject/jans/vreplace-janssen-version/automation/pgsql.yaml
 kubectl<span class="w"> </span>apply<span class="w"> </span>-f<span class="w"> </span>pgsql.yaml<span class="w"> </span><span class="c1"># adjust values as preferred</span>
 </code></pre></div>
 </div>
@@ -2806,7 +2806,7 @@ kubectl<span class="w"> </span>apply<span class="w"> </span>-f<span class="w"> <
 <p>Use this option if you are running a single-node Docker test environment or lack PV support. You can install the database package(MySQL/PostgreSQL) directly on your Linux VM.</p>
 <h3 id="2-configure-ingress-and-traffic-management">2. Configure Ingress and Traffic Management<a class="headerlink" href="#2-configure-ingress-and-traffic-management" title="Permanent link">#</a></h3>
 <p>Follow this <a href="../../external-access/">guide</a> to choose between the modern Gateway API (recommended) or the legacy Kubernetes Ingress.</p>
-<h3 id="3-install-janssen">3. Install Janssen<a class="headerlink" href="#3-install-janssen" title="Permanent link">#</a></h3>
+<h3 id="3-install-janssen-server">3. Install Janssen Server<a class="headerlink" href="#3-install-janssen-server" title="Permanent link">#</a></h3>
 <ul>
 <li>Navigate to <strong>Apps</strong> &gt; <strong>Repositories</strong> &gt; <strong>Create</strong></li>
 <li>Add repository with Name: <code>Janssen</code> and Index URL: <code>https://docs.jans.io/charts</code></li>
@@ -2878,7 +2878,7 @@ kubectl<span class="w"> </span>apply<span class="w"> </span>-f<span class="w"> <
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    December 01, 2026
+    December 04, 2026
   </span>
 
     

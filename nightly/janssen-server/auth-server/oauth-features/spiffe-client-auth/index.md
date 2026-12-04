@@ -1,6 +1,6 @@
 # SPIFFE-Based Client Authentication
 
-Janssen supports SPIFFE-based OAuth client authentication, letting SPIFFE-enabled workloads
+Janssen Server supports SPIFFE-based OAuth client authentication, letting SPIFFE-enabled workloads
 authenticate using their SPIFFE Verifiable Identity Documents (SVIDs) instead of a client secret.
 
 This is based on the IETF draft specification:
@@ -96,7 +96,7 @@ curl --insecure --location 'https://<YOUR_DOMAIN>/jans-auth/restv1/register' \
 ```
 
 At the token endpoint, present the client's X.509-SVID as the mTLS client certificate, forwarded
-to Janssen via one of the headers described in [mTLS](./mtls.md). The authorization server:
+to Janssen Server via one of the headers described in [mTLS](./mtls.md). The authorization server:
 
 1. Path-validates the certificate against the trust anchors configured for the SPIFFE ID's trust
    domain.

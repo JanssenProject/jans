@@ -1953,7 +1953,7 @@ the Cedarling will use the default value as specified in the property definition
 <ul>
 <li><strong><code>CEDARLING_LOG_TYPE</code></strong> : <code>off</code>, <code>memory</code>, <code>std_out</code>. Default is <code>off</code>.</li>
 <li><strong><code>CEDARLING_LOG_LEVEL</code></strong> : System Log Level <a href=".././cedarling-logs/">See here</a>. Default to <code>WARN</code></li>
-<li><strong><code>CEDARLING_LOG_TTL</code></strong> : in case of <code>memory</code> store, TTL (time to live) of log entities in seconds.</li>
+<li><strong><code>CEDARLING_LOG_TTL</code></strong> : in case of <code>memory</code> store, TTL (time to live) of log entities in seconds. Required when <code>CEDARLING_LOG_TYPE</code> is <code>memory</code>. <code>0</code> is raised to <code>1</code>; values above 10 years (<code>315360000</code> seconds) are capped to 10 years.</li>
 <li><strong><code>CEDARLING_LOG_MAX_ITEMS</code></strong> : Maximum number of log entities that can be stored using Memory logger. If used <code>0</code> value means no limit. And If missed or None, default value is applied.</li>
 <li><strong><code>CEDARLING_LOG_MAX_ITEM_SIZE</code></strong> : Maximum size of a single log entity in bytes using Memory logger. If used <code>0</code> value means no limit. And If missed or None, default value is applied.</li>
 <li><strong><code>CEDARLING_STDOUT_MODE</code></strong> : Logging mode for stdout logger: <code>async</code> or <code>immediate</code> (default). Only applicable for native targets (not WASM). Defaults to <code>immediate</code>. In <code>async</code> mode entries wait in a queue of 10,000 entries; when stdout cannot keep up and the queue is full, new entries are dropped, and a <code>WARN</code> system entry reports how many (written only if <code>CEDARLING_LOG_LEVEL</code> allows <code>WARN</code>). Entries still queued when the process exits are lost; call <code>shut_down</code> before exiting to write them.</li>
@@ -2048,7 +2048,7 @@ Also called Token-based Access Control (TBAC). This is the recommended authoriza
 </ul>
 <p><strong>Token cache:</strong></p>
 <ul>
-<li><strong><code>CEDARLING_TOKEN_CACHE_MAX_TTL</code></strong> : Maximum token cache TTL in seconds. The token cache avoids decoding and validating the same token twice. Default is <code>5</code> seconds — small enough that revocation and status-list changes are picked up quickly, large enough to amortise repeated requests for the same token. Effective TTL is <code>min(time-until-exp, max_ttl)</code> when both apply. Setting this to <code>0</code> disables the token cache entirely.</li>
+<li><strong><code>CEDARLING_TOKEN_CACHE_MAX_TTL</code></strong> : Maximum token cache TTL in seconds. The token cache avoids decoding and validating the same token twice. Default is <code>5</code> seconds — small enough that revocation and status-list changes are picked up quickly, large enough to amortize repeated requests for the same token. Effective TTL is <code>min(time-until-exp, max_ttl)</code> when both apply. Setting this to <code>0</code> disables the token cache entirely.</li>
 <li><strong><code>CEDARLING_TOKEN_CACHE_CAPACITY</code></strong> : Maximum number of tokens the cache can store. Default value is 100. 0 means no limit.</li>
 <li><strong><code>CEDARLING_TOKEN_CACHE_EARLIEST_EXPIRATION_EVICTION</code></strong> : Enables eviction policy based on the earliest expiration time. When the cache reaches its capacity, the entry with the nearest expiration timestamp will be removed to make room for a new one. Default value is <code>true</code>.</li>
 </ul>
@@ -2131,7 +2131,7 @@ Also called Token-based Access Control (TBAC). This is the recommended authoriza
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    December 02, 2026
+    December 04, 2026
   </span>
 
     

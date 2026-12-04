@@ -22,7 +22,7 @@ Typically, a `PersonAuthenticationType` script can be used to:
 - Offer Social logins
 - Proactively perform fraud detection and block a fraudulent user
 
-Authentication mechanisms offered by Jans can be confirmed by checking the
+Authentication mechanisms offered by Janssen Server can be confirmed by checking the
 Janssen Server OP configuration URL:
 
 ```
@@ -121,7 +121,7 @@ the form of authentication specified in this field.
 
 #### Internal ACR
 
-If a default ACR is not specified, Janssen will determine it based on enabled
+If a default ACR is not specified, Janssen Server will determine it based on enabled
 scripts and the internal user/password ACR. This internal ACR,
 `simple_password_auth`, is set to level -1. This means that it has lower
 priority than any scripts, so Janssen Server will use it only if no other
@@ -136,7 +136,7 @@ A client may also specify `default_acr_values` during registration
 
 #### Multiple Authentication Mechanisms
 
-The Jans Server can concurrently support multiple authentication mechanisms,
+The Janssen Server can concurrently support multiple authentication mechanisms,
 enabling Web and mobile apps (clients) to request a specific type of
 authentication using the standard OpenID Connect request parameter: `acr_values`.
 Learn more about acr_values in the [OpenID Connect core spec](http://openid.net/specs/openid-connect-core-1_0.html#acrSemantics).
@@ -182,7 +182,7 @@ enrollment and authentication flows. And after enrollment it needs to store
 data into user entry for later use in authentication flow.
 To search by enrolled authenticator there is another multi-valued
 attribute `jansExtUid`. This attribute has default DB index to quick search.
-Both attributes are recommended to use in Jans since 1.1.1 version for better
+Both attributes are recommended to use in Janssen Server since 1.1.1 version for better
 compatibility in future.
 
 

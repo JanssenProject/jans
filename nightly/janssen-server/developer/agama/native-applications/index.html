@@ -1706,8 +1706,8 @@
 <li>A basic understanding of <a href="https://www.ietf.org/archive/id/draft-parecki-oauth-first-party-apps-02.html">OAuth 2.0 for First-Party Applications</a></li>
 </ul>
 <h2 id="how-do-flows-actually-run">How do flows actually run?<a class="headerlink" href="#how-do-flows-actually-run" title="Permanent link">#</a></h2>
-<p>Before getting into the technicalities, let's cover some key preliminar concepts.</p>
-<p>The engine - the piece of software that actually runs flows - is eminently driven by HTTP requests. This is unsurprising because the main "consumers" of the engine are web browsers. When targetting native apps, the engine remains the same, and flows still run at the server side. This means native apps won't hold any business logic, or make computations of significance.</p>
+<p>Before getting into the technicalities, let's cover some key preliminary concepts.</p>
+<p>The engine - the piece of software that actually runs flows - is eminently driven by HTTP requests. This is unsurprising because the main "consumers" of the engine are web browsers. When targeting native apps, the engine remains the same, and flows still run at the server side. This means native apps won't hold any business logic, or make computations of significance.</p>
 <p>The <a href="../../../../agama/language-reference/#rrf">RRF</a> (render-reply-fetch) Agama instruction is of paramount importance in flows. In a regular web setting, it involves three steps:</p>
 <ul>
 <li>Injecting some data to a UI template in order to generate HTML markup. This is known as <em>rendering</em></li>
@@ -1786,7 +1786,7 @@ Finish obj
 <p>Flow <code>co.acme.flows.emailOtp</code> is self-explanatory and does not require further insight. Note the templates referenced in RRF directives don't necessarily have to exist, however, the template names will be included in the output of the endpoint as the flow executes. This serves as a hint or reference for the app to know the current point of execution and determine what should be shown in the UI. It will be more clearly seen in the next section.</p>
 <h2 id="running-the-flow">Running the flow<a class="headerlink" href="#running-the-flow" title="Permanent link">#</a></h2>
 <h3 id="requisites">Requisites<a class="headerlink" href="#requisites" title="Permanent link">#</a></h3>
-<p>To be able to run an Agama flow from a native app using the endpoint, it is required to register an OAuth Client in the Jans server with at least the <code>authorization_challenge</code> scope. The process of client registration is beyond the scope of this document.</p>
+<p>To be able to run an Agama flow from a native app using the endpoint, it is required to register an OAuth Client in the Janssen Server with at least the <code>authorization_challenge</code> scope. The process of client registration is beyond the scope of this document.</p>
 <p>All HTTP requests exemplified here make use of <code>curl</code>. Ensure this tool is familiar to you.</p>
 <h3 id="workflow">Workflow<a class="headerlink" href="#workflow" title="Permanent link">#</a></h3>
 <p>Requests to the endpoint are all issued to the URL <code>https://&lt;jans-hostname&gt;/jans-auth/restv1/authorize-challenge</code> using the POST verb. Responses will contain JSON content whose structure will vary depending on the result of the operation as we will see.</p>
@@ -1871,7 +1871,7 @@ Content-Type: application/json
 </table>
 <div class="admonition note">
 <p class="admonition-title">Note</p>
-<p>Whenever a request is missing the <code>auth_session</code> param, it is assumed the <a href="#initial-request">inital request</a> is being attempted.</p>
+<p>Whenever a request is missing the <code>auth_session</code> param, it is assumed the <a href="#initial-request">initial request</a> is being attempted.</p>
 </div>
 <p>Let's assume the user entered <code>Joan</code> as username in the app. A request like the below can then be issued so the variable <code>obj</code> at line 4 is assigned a value:</p>
 <div class="highlight"><pre><span></span><code>curl -i -d auth_session=BmAiCeArLdAa0 -d use_auth_session=true
@@ -1968,7 +1968,7 @@ Content-Type: application/json
 }
 </code></pre></div>
 <h3 id="failed-flows">Failed flows<a class="headerlink" href="#failed-flows" title="Permanent link">#</a></h3>
-<p>Many times, flows simply fail as a way to reject access. This is achived in Agama by using code like:</p>
+<p>Many times, flows simply fail as a way to reject access. This is achieved in Agama by using code like:</p>
 <div class="highlight"><pre><span></span><code>obj = { success: false, error: &quot;You are too suspicious&quot; }
 Finish obj
 </code></pre></div>
@@ -2164,7 +2164,7 @@ Content-Type: application/json
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    April 15, 2026
+    December 04, 2026
   </span>
 
     

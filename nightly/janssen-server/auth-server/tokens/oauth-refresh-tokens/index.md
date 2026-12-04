@@ -32,7 +32,7 @@ However if intention is to leave Refresh Token after logout, it's required to se
 
 `skipRefreshTokenDuringRefreshing`
 : *Default: False* - Boolean value specifying whether to skip refreshing tokens on refreshing.
-By default AS always creates new Refresh Token on refresh call to Token Endpoint. This property allows to avoid (skip) new Refresh Token creation.
+By default AS always creates new Refresh Token on refresh call to Token Endpoint. This property allows you to avoid (skip) new Refresh Token creation.
 
 For public clients (`token_endpoint_auth_method=none`), a successful refresh always
 returns a replacement refresh token, even when `skipRefreshTokenDuringRefreshing` is

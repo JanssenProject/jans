@@ -31,7 +31,7 @@ The directory holding Terraform configuration files may look like the following:
 
 ```
 
-## Example - Configure Janssen
+## Example - Configure Janssen Server
 
 Let's have an example on `importing` the current `logging level` of a deployment and `changing` it using Terraform.
 

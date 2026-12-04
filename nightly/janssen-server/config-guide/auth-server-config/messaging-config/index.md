@@ -285,7 +285,7 @@ Using the above file, perform the operation as below:
 
 ### Messaging Configuration For Redis
 
-To manage the Redis messaging configuratio, check the operations under
+To manage the Redis messaging configuration, check the operations under
 the task `MessageConfigurationRedis` using the command below:
 
 ```bash title="Command"

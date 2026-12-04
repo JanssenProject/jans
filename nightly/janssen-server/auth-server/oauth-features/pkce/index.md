@@ -10,7 +10,7 @@ Public clients, such as Single Page Applications (SPAs) and mobile applications,
 cannot securely store client secrets. PKCE protects the authorization code
 exchange without requiring a client secret.
 
-Janssen requires PKCE by default for the Authorization Code Grant, including
+Janssen Server requires PKCE by default for the Authorization Code Grant, including
 public and confidential clients, using the `S256` code challenge method.
 
 Let's see in the following diagram how it works:
@@ -21,7 +21,7 @@ Let's see in the following diagram how it works:
 
 ## PKCE Configuration
 
-Janssen requires PKCE for the Authorization Code Grant by default through the
+Janssen Server requires PKCE for the Authorization Code Grant by default through the
 server-level `requirePkce` property. A client can also require PKCE through its
 client attributes. Setting the server-level property to `false` does not disable
 PKCE for clients that individually require it.

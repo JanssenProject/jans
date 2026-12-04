@@ -2307,7 +2307,7 @@ to re-authenticate the person. SSO ensues.</p>
 <p>For example, let's say a person uses a browser to navigate to the website of
 Relying Party (RP1), which redirects to Jans Auth Server for authentication.
 Once the person is authenticated, the OP creates a <code>session_id</code> cookie, sets the
-state to <code>authenticated</code>, and places it in the cache. If the person mavigates
+state to <code>authenticated</code>, and places it in the cache. If the person navigates
 their browser to the website of RP2, it redirects to the OP for authentication; since the <code>session_id</code> detected via the cookie is already authenticated, the OP
 authenticates the person automatically for RP2 (without an authentication
 prompt).</p>
@@ -2353,7 +2353,7 @@ upgrading.</p>
 OP-hosted iframe JavaScript can read them for OIDC Session Management. Neither
 <code>Secure</code> (HTTPS-only transmission) nor <code>HttpOnly</code> (blocks JS access) is a CSRF
 defense; <code>SameSite=None</code> adds no CSRF hardening of its own, it simply
-preserves every cross-site SSO flow that Janssen supports today.</p>
+preserves every cross-site SSO flow that Janssen Server supports today.</p>
 <p>Changing the value tightens CSRF defense-in-depth but can break SSO for RPs
 hosted on a different site (eTLD+1) than the OP, which is the common Janssen
 deployment topology:</p>
@@ -2463,7 +2463,7 @@ undesirable default browser behavior.</p>
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    December 02, 2026
+    December 04, 2026
   </span>
 
     

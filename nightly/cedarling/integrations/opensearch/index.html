@@ -1289,10 +1289,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#setup-a-search-pipeline" class="md-nav__link">
+  <a href="#set-up-a-search-pipeline" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Setup a search pipeline
+        Set up a search pipeline
       </span>
     </span>
   </a>
@@ -1586,10 +1586,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#setup-a-search-pipeline" class="md-nav__link">
+  <a href="#set-up-a-search-pipeline" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Setup a search pipeline
+        Set up a search pipeline
       </span>
     </span>
   </a>
@@ -1791,7 +1791,7 @@ when {
     }
 }
 </code></pre></div>
-<p>For this, follow the steps found <a href="https://docs.jans.io/nightly/cedarling/quick-start/cedarling-quick-start/#implement-rbac-using-signed-tokens-tbac">here</a> as a guide. Note it is highly recommended to use Agama Lab's policy designer in this case as well as Tarp for quickly testing the policy. </p>
+<p>For this, follow the steps found <a href="https://docs.jans.io/vreplace-janssen-version/cedarling/quick-start/cedarling-quick-start/#implement-rbac-using-signed-tokens-tbac">here</a> as a guide. Note it is highly recommended to use Agama Lab's policy designer in this case as well as Tarp for quickly testing the policy. </p>
 <p>For the short of time, there is a readily available policy store <a href="https://github.com/jgomer2001/CedarlingQuickstart/releases/download/v0.0.2/tarpDemo.cjar">here</a>.</p>
 <p><strong>Notes</strong>:</p>
 <ul>
@@ -1833,7 +1833,7 @@ when {
 </code></pre></div>
 <p><a href="https://github.com/JanssenProject/jans/raw/refs/heads/main/demos/opensearch-cedarling/query.json">query.json</a> contains a <a href="https://docs.opensearch.org/docs/latest/query-dsl/">search request</a> that matches all documents in the index. </p>
 <p>Note that in real-world scenarios, indices already exist and policies are built in conformance afterward. Every resource to add in the schema should resemble existing indices structures. More specifically, resources should at least contain the attributes which are needed for policy evaluation.</p>
-<h2 id="setup-a-search-pipeline">Setup a search pipeline<a class="headerlink" href="#setup-a-search-pipeline" title="Permanent link">#</a></h2>
+<h2 id="set-up-a-search-pipeline">Set up a search pipeline<a class="headerlink" href="#set-up-a-search-pipeline" title="Permanent link">#</a></h2>
 <p>This plugin implements a search response processor which must be "attached" to a <a href="https://docs.opensearch.org/docs/latest/search-plugins/search-pipelines/index/">search pipeline</a>. Transfer the file <a href="https://github.com/JanssenProject/jans/raw/refs/heads/main/demos/opensearch-cedarling/pipeline.json">pipeline.json</a> to the OpenSearch server and run:</p>
 <div class="highlight"><pre><span></span><code>curl -n -H &#39;Content-Type: application/json&#39; -d @pipeline.json -X PUT https://oshost/_search/pipeline/cedarling_search?pretty
 </code></pre></div>
@@ -1850,7 +1850,7 @@ when {
 <p>Then, run:</p>
 <div class="highlight"><pre><span></span><code>curl -n -H &#39;Content-Type: application/json&#39; -d @query_ext.json &#39;https://oshost/student/_search?pretty&amp;search_pipeline=cedarling_search&#39;
 </code></pre></div>
-<p>The <code>search_pipeline</code> is required so the response to the query is intercepted and processed by the plugin which in turn will invoke Cedarling. The response will probably contain less hits than the query issued <a href="#setup-testing-data">earlier</a> and will come with an <code>ext</code> section that reports:</p>
+<p>The <code>search_pipeline</code> is required so the response to the query is intercepted and processed by the plugin which in turn will invoke Cedarling. The response will probably contain fewer hits than the query issued <a href="#setup-testing-data">earlier</a> and will come with an <code>ext</code> section that reports:</p>
 <ul>
 <li>The amount of hits that passed authorization</li>
 <li>The average decision time per hit</li>
@@ -1907,7 +1907,7 @@ rm -rf ~/.gradle/daemon/*
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    December 02, 2026
+    December 04, 2026
   </span>
 
     

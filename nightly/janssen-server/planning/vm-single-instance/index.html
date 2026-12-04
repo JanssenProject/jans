@@ -2656,13 +2656,13 @@ uptime, you may want to consider a single VM instance if simplicity of
 operation trumps availability. If you do a good job at monitoring, and
 can restore from backup quickly, it's certainly possible to meet an SLA
 of 99.9% availability using just one server.</p>
-<p>Janssen has Linux packages available for SUSE, Red Hat and Ubuntu. One
+<p>Janssen Server has Linux packages available for SUSE, Red Hat and Ubuntu. One
 operational consideration is that you should <code>hold</code> the version
 of Jans Auth Server, to avoid update during the normal package update process.
 As many applications may rely on a central IDP, you want to plan updates and
 have a rollback plan if something goes wrong. An automated, unattended update
 process for the IDP is too risky.</p>
-<p>An important security tradeoff when you run Janssen on a single VM is that
+<p>An important security tradeoff when you run Janssen Server on a single VM is that
 services which you want to control access to are running on a server with
 an Internet-facing ethernet interface: the Config API, database, and SCIM
 server. Even though these services are running on <code>localhost</code>, if the Internet
@@ -2729,7 +2729,7 @@ to your business, the expense of deploying and operating a cluster may not be ju
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    November 21, 2025
+    December 04, 2026
   </span>
 
     

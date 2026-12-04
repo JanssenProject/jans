@@ -172,7 +172,7 @@ Check this [section](#input-parameters) to learn how callers can pass values to 
 
 ### Flow statements
 
-The statements that make up a flow - body - come after the header and start at column 1, ie. aligned with the `Flow` keyword:
+The statements that make up a flow - body - come after the header and start at column 1, i.e. aligned with the `Flow` keyword:
 
 ```
 Flow com.acme.FoodSurvey
@@ -210,7 +210,7 @@ Check your engine's documentation to learn more about how statements are logged.
 
 ## Conditionals and branching
 
-Keywords `When` and `Otherwise` allow to write conditionals. With `and`, `or`, `is`, and `is not`, logical (boolean) expressions can be built. Examples:
+Keywords `When` and `Otherwise` allow you to write conditionals. With `and`, `or`, `is`, and `is not`, logical (boolean) expressions can be built. Examples:
 
 ```
 car = { brand: "Ford", color: null, model: 1963 }
@@ -292,7 +292,7 @@ or fear is null
 
 - Comparisons are limited to equality (`is`) or inequality (`is not`). For other forms of comparison you can resort [foreign routines](#foreign-routines)
 
-- As expected `and` has higher priority than `or` when evaluating expressions. There is no way to group expressions to override the precedence: there are no parenthesis in Agama. Assigning the result of a boolean expression to a variable is not supported. These restrictions are important when writing conditionals
+- As expected `and` has higher priority than `or` when evaluating expressions. There is no way to group expressions to override the precedence: there are no parentheses in Agama. Assigning the result of a boolean expression to a variable is not supported. These restrictions are important when writing conditionals
 
 ### Advanced matching
 
@@ -618,7 +618,7 @@ Iterate over seasons using sn
 
 ## Subflows
 
-A flow can `Trigger` another flow (a.k.a subflow) and grab its response when `Finish`ed. This feature materializes flow composition and re-use in Agama.
+A flow can `Trigger` another flow (a.k.a. subflow) and grab its response when `Finish`ed. This feature materializes flow composition and re-use in Agama.
 
 <table>
 	<tr><th>Example</th><th>Notes</th></tr>
@@ -691,7 +691,7 @@ outcome = Trigger jo.jo.PersonalInfoGathering
 Log "subflow returned with success?" outcome.success
 ```
 
-In an indented block using the `Override templates` keyword, several string literals can be provided. They specify the paths of the (subflows) templates that will be overriden by the parent and the corresponding new paths. In the example above, templates `path/basic.htm` and `path2/dir/detail.htm` rendered by flow `PersonalInfoGathering` (or its subflows) won't be picked from these locations but from the base path of the current (parent) flow using names `basic.htm` and `tmp/mydetail.htm` respectively. Usage of empty string denotes reusing the same file name than the original file.
+In an indented block using the `Override templates` keyword, several string literals can be provided. They specify the paths of the (subflows) templates that will be overridden by the parent and the corresponding new paths. In the example above, templates `path/basic.htm` and `path2/dir/detail.htm` rendered by flow `PersonalInfoGathering` (or its subflows) won't be picked from these locations but from the base path of the current (parent) flow using names `basic.htm` and `tmp/mydetail.htm` respectively. Usage of empty string denotes reusing the same file name than the original file.
 
 Alternatively, every pair of original vs. new path can be specified in a single line for more clarity, like this:
 
@@ -839,7 +839,7 @@ x.$propA.c."d".$propB
 	</tr>
 </table>
 
-Usage of `.$` requires to supply a variable after the dollar sign: grouped variable expressions are not supported. Thus, it is not possible to achieve something like `x.a.c.($map.mykey).f` in order to obtain `"hello"` if `map = { mykey: "d" }`.
+Usage of `.$` requires supplying a variable after the dollar sign: grouped variable expressions are not supported. Thus, it is not possible to achieve something like `x.a.c.($map.mykey).f` in order to obtain `"hello"` if `map = { mykey: "d" }`.
 
 ### Indexing in maps
 

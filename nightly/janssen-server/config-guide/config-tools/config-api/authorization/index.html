@@ -777,7 +777,7 @@
 <h2 id="authorization-requirements">Authorization Requirements<a class="headerlink" href="#authorization-requirements" title="Permanent link">#</a></h2>
 <p>1) If a user has <code>write</code> permission then should be able to read data as well. That is no need for explicit read permission
 2) Need super permission to execute endpoints
- - <code>https://jans.io/oauth/config/read-all</code> should be able to able to execute read for all endpoints
+ - <code>https://jans.io/oauth/config/read-all</code> should be able to execute read for all endpoints
 - <code>https://jans.io/oauth/config/write-all</code> should be able to execute add/update/delete for all endpoints
 3) Functionality wise group permission to enable execution of all endpoints
  - example all OpenID endpoints (client, scope), all admin-ui endpoints(role, mapping, permission, license)
@@ -799,7 +799,7 @@ OpenID Client GET endpoint annotation
             "https://jans.io/oauth/config/openid/openid-write", "https://jans.io/oauth/config/openid-read" }, superScopes = { "https://jans.io/oauth/config/read-all")</code></p>
 <ul>
 <li>superScopes: If the access token has <strong>https://jans.io/oauth/config/read-all</strong> scopes then no need to check presence of any other scope.</li>
-<li>groupScopes: If the access token does not of any of applicable superScopes but has either of <strong>https://jans.io/oauth/config/openid/openid-write</strong> or <strong>https://jans.io/oauth/config/openid-read</strong> then no need to check presence of any other scope.</li>
+<li>groupScopes: If the access token does not have any of applicable superScopes but has either of <strong>https://jans.io/oauth/config/openid/openid-write</strong> or <strong>https://jans.io/oauth/config/openid-read</strong> then no need to check presence of any other scope.</li>
 <li>scope: If access token does not have any of the super or group level scopes then check it should have the applicable <strong>https://jans.io/oauth/config/openid/clients.readonly</strong> scope to invoke the endpoint.</li>
 </ul>
 
@@ -858,7 +858,7 @@ OpenID Client GET endpoint annotation
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    December 16, 2025
+    December 04, 2026
   </span>
 
     

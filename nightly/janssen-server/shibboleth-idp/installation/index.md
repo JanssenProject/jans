@@ -7,7 +7,7 @@ This guide covers installation of the Janssen Shibboleth IDP on various platform
 Before installing the Shibboleth IDP, ensure you have:
 
 1. **Janssen Auth Server** - A running Janssen Auth Server instance
-2. **OAuth Client** - An OAuth client configured in Janssen for the IDP
+2. **OAuth Client** - An OAuth client configured in Janssen Server for the IDP
 3. **SSL Certificate** - Valid SSL certificate for the IDP hostname
 
 ### OAuth Client Configuration

@@ -2,7 +2,7 @@
 
 ## Availability
 
-The engine and the bridge are two of the components part of the Agama Framework implementation in Janssen. The [engine](./jans-agama-engine.md) is a piece of software in charge of parsing flows written in Agama DSL and put them into action. The "bridge" is a regular jython script that temporarily hands control to the engine when an Agama flow is started, and receives control back once the flow has finished. This script is in charge of completing the authentication process for the user.
+The engine and the bridge are two of the components part of the Agama Framework implementation in Janssen Server. The [engine](./jans-agama-engine.md) is a piece of software in charge of parsing flows written in Agama DSL and put them into action. The "bridge" is a regular jython script that temporarily hands control to the engine when an Agama flow is started, and receives control back once the flow has finished. This script is in charge of completing the authentication process for the user.
 
 By default, the bridge is disabled. To activate it do the following:
 
@@ -29,7 +29,7 @@ The properties of Agama engine configuration are described in the following:
 
 - `interruptionErrorPage`: A path relative to `/opt/jans/jetty/jans-auth/agama` containing the location of the page shown when a user exceeds the amount of time allowed to take a flow to completion. Note that in order to preserve resources, the engine holds references to unfinished flows only for a small period of time (usually less than two minutes). Once the reference is lost, the error page regarded here won't be shown but `pageMismatchErrorPage`. Default value is `timeout.ftlh`
 
-- `crashErrorPage`: A path relative to `/opt/jans/jetty/jans-auth/agama` containing the location of the page shown when an error has occured while running the flow. It contains a brief description of the problem for troubleshooting. Default value is `crash.ftlh`
+- `crashErrorPage`: A path relative to `/opt/jans/jetty/jans-auth/agama` containing the location of the page shown when an error has occurred while running the flow. It contains a brief description of the problem for troubleshooting. Default value is `crash.ftlh`
 
 - `finishedFlowPage`:  A path relative to `/opt/jans/jetty/jans-auth/agama` containing the location of the page shown when a flow has finished (whether successfully or not) in the phase handled exclusively by the engine. This page features an auto-submitting form that users won't notice in practice. This page will rarely need modifications. Default value is `finished.ftlh`
 

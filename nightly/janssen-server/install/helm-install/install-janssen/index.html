@@ -29,7 +29,7 @@
     
     
       
-        <title>Install Janssen with Helm - Janssen Documentation</title>
+        <title>Install Janssen Server with Helm - Janssen Documentation</title>
       
     
     
@@ -116,7 +116,7 @@
     <div data-md-component="skip">
       
         
-        <a href="#install-janssen-with-helm" class="md-skip">
+        <a href="#install-janssen-server-with-helm" class="md-skip">
           Skip to content
         </a>
       
@@ -167,7 +167,7 @@
         <div class="md-header__topic" data-md-component="header-topic">
           <span class="md-ellipsis">
             
-              Install Janssen with Helm
+              Install Janssen Server with Helm
             
           </span>
         </div>
@@ -1500,10 +1500,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#install-janssen" class="md-nav__link">
+  <a href="#install-janssen-server" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Install Janssen
+        Install Janssen Server
       </span>
     </span>
   </a>
@@ -2286,10 +2286,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#install-janssen" class="md-nav__link">
+  <a href="#install-janssen-server" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Install Janssen
+        Install Janssen Server
       </span>
     </span>
   </a>
@@ -2562,8 +2562,8 @@
   
 
 
-<h1 id="install-janssen-with-helm">Install Janssen with Helm<a class="headerlink" href="#install-janssen-with-helm" title="Permanent link">#</a></h1>
-<p>After configuring your cluster, ingress, and database, you're ready to install Janssen.</p>
+<h1 id="install-janssen-server-with-helm">Install Janssen Server with Helm<a class="headerlink" href="#install-janssen-server-with-helm" title="Permanent link">#</a></h1>
+<p>After configuring your cluster, ingress, and database, you're ready to install Janssen Server.</p>
 <h2 id="complete-overrideyaml-example">Complete override.yaml Example<a class="headerlink" href="#complete-overrideyaml-example" title="Permanent link">#</a></h2>
 <p>Here's a complete <code>override.yaml</code> combining Gateway API and MySQL:</p>
 <div class="highlight"><pre><span></span><code><span class="nt">global</span><span class="p">:</span>
@@ -2605,7 +2605,7 @@ adding a repository:</p>
 <div class="highlight"><pre><span></span><code>helm<span class="w"> </span>install<span class="w"> </span>janssen<span class="w"> </span>oci://ghcr.io/janssenproject/charts/janssen<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>-n<span class="w"> </span>jans<span class="w"> </span>--create-namespace<span class="w"> </span>-f<span class="w"> </span>override.yaml
 </code></pre></div>
-<h2 id="install-janssen">Install Janssen<a class="headerlink" href="#install-janssen" title="Permanent link">#</a></h2>
+<h2 id="install-janssen-server">Install Janssen Server<a class="headerlink" href="#install-janssen-server" title="Permanent link">#</a></h2>
 <div class="highlight"><pre><span></span><code>helm<span class="w"> </span>install<span class="w"> </span>janssen<span class="w"> </span>janssen/janssen<span class="w"> </span>-n<span class="w"> </span>jans<span class="w"> </span>--create-namespace<span class="w"> </span>-f<span class="w"> </span>override.yaml
 </code></pre></div>
 <h2 id="verify-installation">Verify Installation<a class="headerlink" href="#verify-installation" title="Permanent link">#</a></h2>
@@ -2618,7 +2618,7 @@ adding a repository:</p>
 <div class="highlight"><pre><span></span><code>helm<span class="w"> </span>upgrade<span class="w"> </span>janssen<span class="w"> </span>janssen/janssen<span class="w"> </span>-n<span class="w"> </span>jans<span class="w"> </span>-f<span class="w"> </span>override.yaml
 </code></pre></div>
 <h2 id="uninstall">Uninstall<a class="headerlink" href="#uninstall" title="Permanent link">#</a></h2>
-<p>To remove Janssen:</p>
+<p>To remove Janssen Server:</p>
 <div class="highlight"><pre><span></span><code>helm<span class="w"> </span>uninstall<span class="w"> </span>janssen<span class="w"> </span>-n<span class="w"> </span>jans
 </code></pre></div>
 <h2 id="chart-reference">Chart Reference<a class="headerlink" href="#chart-reference" title="Permanent link">#</a></h2>
@@ -2674,7 +2674,7 @@ adding a repository:</p>
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    September 14, 2026
+    December 04, 2026
   </span>
 
     

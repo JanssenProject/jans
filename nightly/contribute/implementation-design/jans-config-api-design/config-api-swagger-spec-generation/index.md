@@ -95,7 +95,7 @@ Checkout a sample POM [here](https://github.com/JanssenProject/jans/blob/main/ja
 * `Defining general OpenAPI information` @OpenAPIDefinition annotation is used to 
 populate OpenAPI object fields like - info, tags, servers, security, and externalDocs. 
 If more than one class is annotated with OpenAPIDefinition, with the same fields 
-defined, behaviour is inconsistent. Use this is your Application class that extends 
+defined, behavior is inconsistent. Use this in your Application class that extends 
 javax.ws.rs.core.Application.
 
 Sample code snippet

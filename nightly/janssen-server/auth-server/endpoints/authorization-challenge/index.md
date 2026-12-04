@@ -26,7 +26,7 @@ If scope is not present, AS rejects the call with a 401 (unauthorized) HTTP stat
 Authorization Challenge Endpoint supports Proof Key for Code Exchange (PKCE).
 
 More information about request and response of the authorization challenge endpoint can be found in the OpenAPI specification
-of [jans-auth-server module](https://gluu.org/swagger-ui/?url=https://raw.githubusercontent.com/JanssenProject/jans/nightly/jans-auth-server/docs/swagger.yaml#/authorize-challenge).
+of [jans-auth-server module](https://gluu.org/swagger-ui/?url=https://raw.githubusercontent.com/JanssenProject/jans/vreplace-janssen-version/jans-auth-server/docs/swagger.yaml#/authorize-challenge).
 
 Sample request
 ```
@@ -72,7 +72,7 @@ Authorization Challenge Endpoint AS configuration:
 
 ## Custom script
 
-AS provides `AuthorizationChallengeType` custom script which must be used to control Authorization Challenge Endpoint behaviour.
+AS provides `AuthorizationChallengeType` custom script which must be used to control Authorization Challenge Endpoint behavior.
 
 If request does not have `acr_values` specified and script name falls back to `default_challenge` which is available and enabled during installation.
 Default script name can be changed via `authorizationChallengeDefaultAcr` configuration property.
@@ -185,7 +185,7 @@ scriptLogger.trace("Created Authorization challenge session successfully");
 Sometimes it's required to send data sequentially. Step by step. Calls to Authorization Challenge Endpoint must have
 `use_auth_session=true` parameter to force tracking data between request.
 
-Lets consider example when RP first sends `username` and then in next request `OTP`.
+Let's consider example when RP first sends `username` and then in next request `OTP`.
 
 ```text
 POST /jans-auth/restv1/authorize-challenge HTTP/1.1

@@ -1,7 +1,7 @@
 # Session Management
 
 User sessions in database can be searched, viewed and deleted using TUI,
-command line an rest-api
+command line and rest-api
 
 
 ## Use Command-line
@@ -69,7 +69,7 @@ with searching and deleting sessions.
 
 ![Searching Sessions](../../../assets/tui-auth-server-sessions.png)
 
-After entering search criterias, navigate to **< Search >** button end press **Enter**.
+After entering search criteria, navigate to **< Search >** button end press **Enter**.
 To delete a session, select it and press **delete** key.
 
 Refer to complete documentation [here](../../config-guide/config-tools/jans-tui/README.md)
@@ -106,4 +106,4 @@ Another example is to delete session with **sid=c190667e-a186-421d-8679-420e8261
 curl -k -X DELETE "https://example.jans.io/jans-config-api/api/v1/jans-auth-server/session/sid/c190667e-a186-421d-8679-420e82615a38" -H "Authorization: Bearer 5abf61a6-b86f-49d7-8134-77168303d0f9"
 ```
 
-Navigate to **Auth - Session Management** for other endpoints of managing sessions in config-api [Swagger file](https://raw.githubusercontent.com/JanssenProject/jans/nightly/jans-config-api/docs/jans-config-api-swagger.yaml).
+Navigate to **Auth - Session Management** for other endpoints of managing sessions in config-api [Swagger file](https://raw.githubusercontent.com/JanssenProject/jans/vreplace-janssen-version/jans-config-api/docs/jans-config-api-swagger.yaml).

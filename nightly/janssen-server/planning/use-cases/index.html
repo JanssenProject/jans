@@ -1813,7 +1813,7 @@
   <h1 id="__skip">Use cases</h1>
 
 <h2 id="browser-single-sign-on-b-ss0">Browser Single Sign-On (B-SS0)<a class="headerlink" href="#browser-single-sign-on-b-ss0" title="Permanent link">#</a></h2>
-<p>Web browser SSO is one of the main use cases for Janssen. The OpenID Connect
+<p>Web browser SSO is one of the main use cases for Janssen Server. The OpenID Connect
 interfaces of the Auth Server provide the identity layer that manages
 authentication and B-SSO. Auth Server tracks web browser sessions via a cookie.
 An end user may actually have several active sessions, although only one session is
@@ -1843,7 +1843,7 @@ square-peg situation. But with that said, Auth Server supports it.</p>
 <h2 id="api-access-management">API Access Management<a class="headerlink" href="#api-access-management" title="Permanent link">#</a></h2>
 <p>Janssen Auth Server is frequently used to issue access tokens to authenticate
 software clients that needs to call an API. The <a href="https://datatracker.ietf.org/group/oauth/documents/">OAuth WG</a> has published many useful
-specifications about how to do this securely, and Janssen implements <a href="../../auth-server/#supported-standards">many</a> of
+specifications about how to do this securely, and Janssen Server implements <a href="../../auth-server/#supported-standards">many</a> of
 these RFCs and drafts. In OAuth parlance, Jans Auth Server is the Authorization
 Server; and Jans Client API is a service that helps clients with advanced
 features like MTLS and private key authentication. As OAuth scopes are frequently
@@ -1892,7 +1892,7 @@ platforms that will enable you to do so.</p>
 <p>This could really be covered under the MFA section. But it's not uncommon that
 as part of an authentication workflow, Auth Server may redirect you to an
 external identity provider, which then sends you back to Auth Server with
-some kind of reference id or assertion. Out of the box, Jans supports the top
+some kind of reference id or assertion. Out of the box, Janssen Server supports the top
 three social sites: Google, Apple, and Facebook (which account for 80% of social
 login). But of course, you can implement any social login using an Agama project.</p>
 <h2 id="registration">Registration<a class="headerlink" href="#registration" title="Permanent link">#</a></h2>
@@ -2000,7 +2000,7 @@ is not shared via OpenID Connect or SCIM.</p>
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    December 17, 2025
+    December 04, 2026
   </span>
 
     

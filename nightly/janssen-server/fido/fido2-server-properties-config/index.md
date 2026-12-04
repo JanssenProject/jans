@@ -235,7 +235,7 @@ files the readiness check compares a deployed copy against.
 | `GET /jans-fido2/restv1/rp/{rpConfigId}/association/apple-app-site-association` | Apple file, one `TeamID.BundleID` per complete `iosApps` entry |
 
 `{rpConfigId}` is the RP `id` as configured, URL-encoded. The answer is a JSON download, `404` when the RP is
-not configured or has no app of that platform. Nothing is served from Jans: both Apple and Android fetch
+not configured or has no app of that platform. Nothing is served from Janssen Server: both Apple and Android fetch
 `https://<rp-id>/.well-known/...` without following redirects, so deploy each file on the RP-ID host itself.
 Apple's file is named `apple-app-site-association`, with no `.json` extension.
 
