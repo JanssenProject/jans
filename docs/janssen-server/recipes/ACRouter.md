@@ -10,7 +10,7 @@ tags:
 
 ## User Journey
 
-Janssen's authentication server can integrate with any number of authentication mechanisms from different vendors. Factoring the pros and cons of each method, organizations can offer a diverse set of options. A users can register multiple types of credentials and use any preferred credential to perform a login.
+Janssen's authentication server can integrate with any number of authentication mechanisms from different vendors. Factoring the pros and cons of each method, organizations can offer a diverse set of options. A user can register multiple types of credentials and use any preferred credential to perform a login.
 
 An ACRouter Script is a `PersonAuthenticationType` script orchestrates a 2FA flow by delegating specific implementation details of authentication methods to other scripts. This allows the flow to present users with alternatives in case some credential is not working as expected or is lost.
 
@@ -58,7 +58,7 @@ The `passwordless` script offers a 2 steps authentication flow with username pro
 ### Adding a new authentication method as an "alternative authentication method":
 
 #### Step 1: Write a custom script:
-Ensure the following preconditions are met so that the authentication mehtod integrates seamlessly within flow:
+Ensure the following preconditions are met so that the authentication method integrates seamlessly within flow:
 1. The orchestrator script looks for authentication method scripts under `/opt/jans/python/libs`.  Write a custom script that focuses only on authentication. The script file name should follow naming convention like `orchestratorName-external_acrName` e.g. `casa-external_fido2` or `pwdless-external_fido2`
 1. For step 1, `prepareForStep` must only return `True`  
 1. For step 1, `getExtraParametersForStep` must only return `None`  

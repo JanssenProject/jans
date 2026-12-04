@@ -14,7 +14,7 @@ The UmaRptClaims script implements the [UmaRptClaimsType](https://github.com/Jan
 
 | Method header | Method description |
 |:-----|:------|
-| `def init(self, customScript, configurationAttributes)` | This method is only called once during the script initialization. It can be used for global script initialization, initiate objects etc |
+| `def init(self, customScript, configurationAttributes)` | This method is only called once during the script initialization. It can be used for global script initialization, initiate objects etc. |
 | `def destroy(self, configurationAttributes)` | This method is called once to destroy events. It can be used to free resource and objects created in the `init()` method |
 | `def getApiVersion(self, configurationAttributes, customScript)` | The getApiVersion method allows API changes in order to do transparent migration from an old script to a new API. Only include the customScript variable if the value for getApiVersion is greater than 10 |
 
@@ -22,7 +22,7 @@ The UmaRptClaims script implements the [UmaRptClaimsType](https://github.com/Jan
 
 | Method header | Method description |
 |:-----|:------|
-| `def modify(self, rptAsJsonObject, context)` | responseAsJsonObject - is `org.codehaus.jettison.json.JSONObject`, you can use any method to manipulate json. `context` is reference of `io.jans.as.service.external.context.ExternalUmaRptClaimsContext` (in `https://github.com/JanssenFederation/oxauth` project, )|
+| `def modify(self, rptAsJsonObject, context)` | responseAsJsonObject - is `org.codehaus.jettison.json.JSONObject`, you can use any method to manipulate json. `context` is reference of `io.jans.as.service.external.context.ExternalUmaRptClaimsContext` (in `https://github.com/JanssenFederation/oxauth` project)|
 
 ### Objects
 | Object name | Object description |
