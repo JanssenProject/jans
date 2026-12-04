@@ -64081,7 +64081,7 @@ AuthorizeOptions options = new AuthorizeOptions(
 AuthorizeResult result = adapter.authorizeUnsigned(principalJson, action, resource, context, options);
 ```
 
-The WASM and C bindings take the request as JSON, so `options` is the member shown above. TRACE is not supported on WASM, so there `options` has no effect. In Go, set the `Options` field of the request struct:
+The WASM and C bindings take the request as JSON, so `options` is the member shown above. In Go, set the `Options` field of the request struct:
 
 ```go
 request := cedarling_go.RequestUnsigned{
@@ -65268,6 +65268,8 @@ A successful response will contain the following scopes:
 ## Client Setup
 
 To enable Lock Server integration in the Cedarling client, set `CEDARLING_LOCK` to `enabled`, `CEDARLING_LOCK_SERVER_CONFIGURATION_URI` to the Lock Server `.well-known/lock-server-configuration`, and `CEDARLING_LOCK_SSA_JWT` to the SSA created in [Auth Server Setup](#auth-server-setup). All Lock properties are described in [Lock Server integration properties](./cedarling-properties.md#lock-server-integration-properties).
+
+In a browser, Lock Server needs CORS headers and, for the gRPC transport, a gRPC-Web proxy: see [Lock Server and TRACE in the browser](../tutorials/javascript.md#lock-server-and-trace-in-the-browser).
 
 ## Loading Policy Stores from Lock Server
 
@@ -68289,7 +68291,7 @@ the Cedarling will use the default value as specified in the property definition
 
 **HTTP client:**
 
-- **`CEDARLING_HTTP_REQUEST_TIMEOUT`** : Per-request timeout in seconds. Only applicable for native targets (not WASM). Default is `10` (10 seconds).
+- **`CEDARLING_HTTP_REQUEST_TIMEOUT`** : Per-request timeout in seconds. Default is `10` (10 seconds).
 - **`CEDARLING_HTTP_REQUEST_MAX_RETRIES`** : Maximum number of retries per request. Only network failures and the statuses `408`, `429` and `5xx` are retried. Any other `4xx`, an invalid URL or a refused redirect fails at once, because it would fail the same way again. A policy store fetched with the Lock Server's token also retries `401`, because the Lock Server refuses a client for a few seconds after registering it. Applies to native and WASM builds. Default is `3`.
 - **`CEDARLING_HTTP_REQUEST_RETRY_DELAY`** : Delay before the first retry, in seconds; it doubles with each retry, up to 5 minutes. Applies to native and WASM builds. Default is `3` (3 seconds).
 - **`CEDARLING_HTTP_MAX_RESPONSE_SIZE_BYTES`** : Maximum bytes Cedarling will buffer from any HTTP response (JWKS, OIDC discovery, status list, policy store, Lock Server). Oversized responses are rejected before they exhaust memory. Set to `0` to disable. Default is `10485760` (10 MB).
@@ -68322,13 +68324,14 @@ TRACE also uses two Lock properties: `CEDARLING_LOCK_LOG_CHANNEL_CAPACITY` is th
 
 - **`CEDARLING_TRACE`** : `enabled` | `disabled`. Default is `disabled`.
 - **`CEDARLING_TRACE_PRODUCER_ID`** : Producer id signed into every record. 1 to 255 ASCII characters: a letter or digit, then letters, digits or `._:/-`. Default is `CEDARLING_APPLICATION_NAME`, which must then follow the same rule (the default `My App` does not, because of the space). Lock Server must allow it, see [Lock Server setup](./cedarling-trace.md#auth-server-and-lock-server-setup).
-- **`CEDARLING_TRACE_SIGNING_KEY`** : Path to the Ed25519 private key, an unencrypted PKCS#8 PEM file, for example from `openssl genpkey -algorithm ed25519 -out trace-key.pem`. With TRACE enabled, this property or `CEDARLING_TRACE_SIGNING_KEY_PEM` is required; when both are set, this one is used. Prefer it to the PEM property: a file, such as a mounted secret, keeps the key out of the configuration.
-- **`CEDARLING_TRACE_SIGNING_KEY_PEM`** : The same key as PEM text, for hosts that pass secrets only as values. Used only when `CEDARLING_TRACE_SIGNING_KEY` is not set. Treat a configuration that contains it as a secret: it can leak through environment dumps, process listings or version control.
+- **`CEDARLING_TRACE_SIGNING_KEY`** : Path to the Ed25519 private key, an unencrypted PKCS#8 PEM file, for example from `openssl genpkey -algorithm ed25519 -out trace-key.pem`. With TRACE enabled, this property or `CEDARLING_TRACE_SIGNING_KEY_PEM` is required; when both are set, this one is used. Prefer it to the PEM property: a file, such as a mounted secret, keeps the key out of the configuration. Not available on WASM builds, which have no file system: Cedarling does not start, and the error names `CEDARLING_TRACE_SIGNING_KEY_PEM`.
+- **`CEDARLING_TRACE_SIGNING_KEY_PEM`** : The same key as PEM text, for hosts that pass secrets only as values. Used only when `CEDARLING_TRACE_SIGNING_KEY` is not set. Treat a configuration that contains it as a secret: it can leak through environment dumps, process listings or version control. The only key property on WASM builds. In a browser, whoever uses the page can read the key and sign records with it.
 - **`CEDARLING_TRACE_SIGNING_KID`** : `kid` the key is registered under in Lock Server, at most 255 characters. Default is the key thumbprint, `sha256:<hex>`. Cedarling logs the producer id, `kid` and thumbprint at startup, for registering the key.
 - **`CEDARLING_TRACE_ENDPOINT`** : `discovered` or the URL of the TRACE bulk endpoint. Default is `discovered`: the `trace_bulk_endpoint` of the Lock Server configuration. A blank value also means `discovered`. The endpoint must use `https`, or `http` only to `localhost`, `127.0.0.1` or `[::1]`, because requests carry the Lock access token; otherwise Cedarling logs a `WARN` and sends no records.
 - **`CEDARLING_TRACE_TRANSPORT`** : `rest` | `grpc`. Protocol for sending records. Default is `rest`.
     - `grpc` uses only the scheme, host and port of `CEDARLING_TRACE_ENDPOINT`. Lock Server and its proxy must serve TRACE over gRPC, see [Lock Server gRPC transport](../../janssen-server/lock/trace.md#grpc-transport). To reach a Lock Server gRPC port directly, set `CEDARLING_TRACE_ENDPOINT` to it, for example `https://lock.example.com:50051`.
     - `grpc` requires a build with the `grpc` feature.
+    - On WASM builds `grpc` sends gRPC-Web, as the audit gRPC transport does, so the proxy in front of Lock Server must accept gRPC-Web.
     - Independent of `CEDARLING_LOCK_TRANSPORT`.
     - Over gRPC the Lock Server certificate is always verified: `CEDARLING_LOCK_ACCEPT_INVALID_CERTS` does not apply, and Cedarling logs a `WARN` when both are set.
 - **`CEDARLING_TRACE_BULK_MAX_RECORDS`** : Maximum number of records in one request. Greater than 0. Default is `100`, the Lock Server default. Keep it at most the Lock Server `traceConfiguration.maxBulkRecords`.
@@ -68376,9 +68379,9 @@ This page covers what Cedarling needs to emit records and how to find out why re
 
 - `CEDARLING_LOCK` set to `enabled`.
 - A `.cjar` policy store: a local `.cjar` file, a `.cjar` URL, Lock Server or a policy store URI. A directory or YAML policy store cannot be used, because each record carries the SHA-256 of the `.cjar` Cedarling loaded.
-- A signing key: `CEDARLING_TRACE_SIGNING_KEY` or `CEDARLING_TRACE_SIGNING_KEY_PEM`.
-- A native build. TRACE is not supported on WASM.
+- A signing key: `CEDARLING_TRACE_SIGNING_KEY` or `CEDARLING_TRACE_SIGNING_KEY_PEM`. On WASM only `CEDARLING_TRACE_SIGNING_KEY_PEM`, because WASM has no file system.
 - Auth Server and Lock Server set up as below.
+- In a browser, Lock Server reachable from the page: see [Lock Server and TRACE in the browser](../tutorials/javascript.md#lock-server-and-trace-in-the-browser).
 
 If a requirement is not met or a TRACE property is invalid, Cedarling does not start, and the error names the property.
 
@@ -71169,6 +71172,77 @@ own `free()` method. Read the fields you need before releasing each wrapper.
 For wrappers with `jsonString()`, you can keep a JSON copy. Generated wrappers
 also implement `[Symbol.dispose]()` for runtimes with explicit resource
 management.
+
+## Lock Server and TRACE in the browser
+
+In a browser, Cedarling reaches Lock Server and the Auth Server through the
+page's `fetch`, so the browser's rules apply to every request. Node.js and edge
+workers do not enforce CORS, but the certificate point below applies to them
+too. Lock Server setup is in
+[Lock Server integration](../reference/cedarling-lock-server.md), TRACE setup in
+[Cedarling TRACE](../reference/cedarling-trace.md).
+
+### CORS
+
+Lock Server does not send CORS headers, so the page cannot read its answers.
+Cedarling then does not start: it fails to get the Lock Server configuration,
+and the browser console shows a CORS error.
+
+In the proxy in front of Lock Server, add CORS to the Lock Server configuration
+endpoint (`/.well-known/lock-server-configuration`) and to the endpoints it
+lists (audit, TRACE and policy store endpoints):
+
+- allow the application's origin and the methods `GET`, `POST` and `OPTIONS`
+- allow the request headers `Authorization` and `Content-Type`
+- expose `Retry-After`: without it, TRACE cannot read how long Lock Server asks
+  it to wait and retries on its own backoff
+
+The Auth Server endpoints that Cedarling uses for client registration and
+tokens send CORS headers themselves. In a browser extension, CORS does not
+apply when Cedarling runs in the service worker or an extension page and the
+host permissions include Lock Server. A content script runs under the web page's
+CORS rules, so it needs the CORS headers above.
+
+### gRPC transport
+
+In a browser, `CEDARLING_LOCK_TRANSPORT=grpc` and `CEDARLING_TRACE_TRANSPORT=grpc`
+send gRPC-Web, which Lock Server does not serve. Lock Server answers with plain
+gRPC, which the browser cannot read: TRACE logs `TRACE bulk request failed: gRPC
+Unknown: invalid content type: application/grpc` and drops the records. Use
+`rest`, the default, or put a proxy that translates gRPC-Web to gRPC in front
+of the `io.jans.lock.*` services, such as the Envoy `grpc_web` filter or the
+Traefik `grpcWeb` middleware. That proxy must also answer CORS for those
+services.
+
+### Certificates
+
+`CEDARLING_LOCK_ACCEPT_INVALID_CERTS` has no effect in any JavaScript runtime:
+the runtime's `fetch` checks certificates by the runtime's own settings, which
+verify them by default. The browser must trust the certificates of Lock Server
+and the Auth Server. In Node.js, add a private CA with the `NODE_EXTRA_CA_CERTS`
+environment variable.
+
+### TRACE signing key
+
+The browser has no file system, so the key can only be set inline with
+`CEDARLING_TRACE_SIGNING_KEY_PEM`. Whoever can open the page can read that key
+and sign records as the producer it is registered for. Use TRACE in the browser
+where the page's users are trusted, for example a demo or an internal tool. For
+records that must stand as evidence, run Cedarling on a server.
+
+### Page lifetime
+
+Records wait in memory until they are sent. Await `cedarling.shutDown()` at a
+point your application controls, such as logout or when the component that holds
+Cedarling unmounts: it sends what is queued once, without retries, and each
+request waits at most `CEDARLING_HTTP_REQUEST_TIMEOUT`. Do not call it from
+`beforeunload`, `pagehide` or `unload`: the browser does not wait for the
+promise and cancels the requests as the page goes away. Records still queued
+when the page closes are lost.
+
+Each page load starts a new producer chain. With
+`chainRegistrationMode: FIRST_OBSERVED`, Lock Server registers a chain for
+every load.
 
 ## Choose a runtime
 

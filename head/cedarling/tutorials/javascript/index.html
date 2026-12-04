@@ -1103,6 +1103,78 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#lock-server-and-trace-in-the-browser" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Lock Server and TRACE in the browser
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Lock Server and TRACE in the browser">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#cors" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        CORS
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#grpc-transport" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        gRPC transport
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#certificates" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Certificates
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#trace-signing-key" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        TRACE signing key
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#page-lifetime" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Page lifetime
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#choose-a-runtime" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -1811,6 +1883,78 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#lock-server-and-trace-in-the-browser" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Lock Server and TRACE in the browser
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Lock Server and TRACE in the browser">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#cors" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        CORS
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#grpc-transport" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        gRPC transport
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#certificates" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Certificates
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#trace-signing-key" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        TRACE signing key
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#page-lifetime" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Page lifetime
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#choose-a-runtime" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -2278,6 +2422,63 @@ own <code>free()</code> method. Read the fields you need before releasing each w
 For wrappers with <code>jsonString()</code>, you can keep a JSON copy. Generated wrappers
 also implement <code>[Symbol.dispose]()</code> for runtimes with explicit resource
 management.</p>
+<h2 id="lock-server-and-trace-in-the-browser">Lock Server and TRACE in the browser<a class="headerlink" href="#lock-server-and-trace-in-the-browser" title="Permanent link">#</a></h2>
+<p>In a browser, Cedarling reaches Lock Server and the Auth Server through the
+page's <code>fetch</code>, so the browser's rules apply to every request. Node.js and edge
+workers do not enforce CORS, but the certificate point below applies to them
+too. Lock Server setup is in
+<a href="../../reference/cedarling-lock-server/">Lock Server integration</a>, TRACE setup in
+<a href="../../reference/cedarling-trace/">Cedarling TRACE</a>.</p>
+<h3 id="cors">CORS<a class="headerlink" href="#cors" title="Permanent link">#</a></h3>
+<p>Lock Server does not send CORS headers, so the page cannot read its answers.
+Cedarling then does not start: it fails to get the Lock Server configuration,
+and the browser console shows a CORS error.</p>
+<p>In the proxy in front of Lock Server, add CORS to the Lock Server configuration
+endpoint (<code>/.well-known/lock-server-configuration</code>) and to the endpoints it
+lists (audit, TRACE and policy store endpoints):</p>
+<ul>
+<li>allow the application's origin and the methods <code>GET</code>, <code>POST</code> and <code>OPTIONS</code></li>
+<li>allow the request headers <code>Authorization</code> and <code>Content-Type</code></li>
+<li>expose <code>Retry-After</code>: without it, TRACE cannot read how long Lock Server asks
+  it to wait and retries on its own backoff</li>
+</ul>
+<p>The Auth Server endpoints that Cedarling uses for client registration and
+tokens send CORS headers themselves. In a browser extension, CORS does not
+apply when Cedarling runs in the service worker or an extension page and the
+host permissions include Lock Server. A content script runs under the web page's
+CORS rules, so it needs the CORS headers above.</p>
+<h3 id="grpc-transport">gRPC transport<a class="headerlink" href="#grpc-transport" title="Permanent link">#</a></h3>
+<p>In a browser, <code>CEDARLING_LOCK_TRANSPORT=grpc</code> and <code>CEDARLING_TRACE_TRANSPORT=grpc</code>
+send gRPC-Web, which Lock Server does not serve. Lock Server answers with plain
+gRPC, which the browser cannot read: TRACE logs <code>TRACE bulk request failed: gRPC
+Unknown: invalid content type: application/grpc</code> and drops the records. Use
+<code>rest</code>, the default, or put a proxy that translates gRPC-Web to gRPC in front
+of the <code>io.jans.lock.*</code> services, such as the Envoy <code>grpc_web</code> filter or the
+Traefik <code>grpcWeb</code> middleware. That proxy must also answer CORS for those
+services.</p>
+<h3 id="certificates">Certificates<a class="headerlink" href="#certificates" title="Permanent link">#</a></h3>
+<p><code>CEDARLING_LOCK_ACCEPT_INVALID_CERTS</code> has no effect in any JavaScript runtime:
+the runtime's <code>fetch</code> checks certificates by the runtime's own settings, which
+verify them by default. The browser must trust the certificates of Lock Server
+and the Auth Server. In Node.js, add a private CA with the <code>NODE_EXTRA_CA_CERTS</code>
+environment variable.</p>
+<h3 id="trace-signing-key">TRACE signing key<a class="headerlink" href="#trace-signing-key" title="Permanent link">#</a></h3>
+<p>The browser has no file system, so the key can only be set inline with
+<code>CEDARLING_TRACE_SIGNING_KEY_PEM</code>. Whoever can open the page can read that key
+and sign records as the producer it is registered for. Use TRACE in the browser
+where the page's users are trusted, for example a demo or an internal tool. For
+records that must stand as evidence, run Cedarling on a server.</p>
+<h3 id="page-lifetime">Page lifetime<a class="headerlink" href="#page-lifetime" title="Permanent link">#</a></h3>
+<p>Records wait in memory until they are sent. Await <code>cedarling.shutDown()</code> at a
+point your application controls, such as logout or when the component that holds
+Cedarling unmounts: it sends what is queued once, without retries, and each
+request waits at most <code>CEDARLING_HTTP_REQUEST_TIMEOUT</code>. Do not call it from
+<code>beforeunload</code>, <code>pagehide</code> or <code>unload</code>: the browser does not wait for the
+promise and cancels the requests as the page goes away. Records still queued
+when the page closes are lost.</p>
+<p>Each page load starts a new producer chain. With
+<code>chainRegistrationMode: FIRST_OBSERVED</code>, Lock Server registers a chain for
+every load.</p>
 <h2 id="choose-a-runtime">Choose a runtime<a class="headerlink" href="#choose-a-runtime" title="Permanent link">#</a></h2>
 <table>
 <thead>
@@ -2389,7 +2590,7 @@ types. For signatures and return values, see the <a href="https://janssenproject
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    November 20, 2026
+    December 04, 2026
   </span>
 
     

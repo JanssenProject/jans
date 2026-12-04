@@ -1793,9 +1793,9 @@
 <ul>
 <li><code>CEDARLING_LOCK</code> set to <code>enabled</code>.</li>
 <li>A <code>.cjar</code> policy store: a local <code>.cjar</code> file, a <code>.cjar</code> URL, Lock Server or a policy store URI. A directory or YAML policy store cannot be used, because each record carries the SHA-256 of the <code>.cjar</code> Cedarling loaded.</li>
-<li>A signing key: <code>CEDARLING_TRACE_SIGNING_KEY</code> or <code>CEDARLING_TRACE_SIGNING_KEY_PEM</code>.</li>
-<li>A native build. TRACE is not supported on WASM.</li>
+<li>A signing key: <code>CEDARLING_TRACE_SIGNING_KEY</code> or <code>CEDARLING_TRACE_SIGNING_KEY_PEM</code>. On WASM only <code>CEDARLING_TRACE_SIGNING_KEY_PEM</code>, because WASM has no file system.</li>
 <li>Auth Server and Lock Server set up as below.</li>
+<li>In a browser, Lock Server reachable from the page: see <a href="../../tutorials/javascript/#lock-server-and-trace-in-the-browser">Lock Server and TRACE in the browser</a>.</li>
 </ul>
 <p>If a requirement is not met or a TRACE property is invalid, Cedarling does not start, and the error names the property.</p>
 <h2 id="auth-server-and-lock-server-setup">Auth Server and Lock Server setup<a class="headerlink" href="#auth-server-and-lock-server-setup" title="Permanent link">#</a></h2>
@@ -2060,7 +2060,7 @@
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    December 02, 2026
+    December 04, 2026
   </span>
 
     
