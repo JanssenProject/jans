@@ -40,7 +40,7 @@ The jans implementation of KeyGenerator accepts the following arguments:
 | Argument	        | Description                                                                                       |
 |-------------------|---------------------------------------------------------------------------------------------------|
 | -dnname           | DN of certificate issuer                                                                          |
-| -key_length       | Length of hash key                                                                                |
+| -key_length       | Length of RSA key in bits. Default is 3072                                                        |
 | -enc_keys         | Encryption keys to generate (For example: RSA_OAEP, RSA1_5)                                       |
 | -expiration       | Expiration in days                                                                                |
 | -expiration_hours | Expiration in hours                                                                               |
