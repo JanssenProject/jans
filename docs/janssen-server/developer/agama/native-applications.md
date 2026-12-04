@@ -118,7 +118,7 @@ Flow `co.acme.flows.emailOtp` is self-explanatory and does not require further i
 
 ### Requisites
 
-To be able to run an Agama flow from a native app using the endpoint, it is required to register an OAuth Client in the Jans server with at least the `authorization_challenge` scope. The process of client registration is beyond the scope of this document.
+To be able to run an Agama flow from a native app using the endpoint, it is required to register an OAuth Client in the Janssen Server with at least the `authorization_challenge` scope. The process of client registration is beyond the scope of this document.
 
 All HTTP requests exemplified here make use of `curl`. Ensure this tool is familiar to you.
 

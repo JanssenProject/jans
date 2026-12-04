@@ -21,7 +21,7 @@ to tuning, availability and rapid diagnosis. So beyond the performance
 requirements that determine the right choice for a database, you also need to
 consider operational concerns.
 
-Janssen's strategy is to provide optionality for persistence. There is no one
+Janssen Server's strategy is to provide optionality for persistence. There is no one
 size fits all solution for databases. The following section will detail some of
 the pros and cons of the various databases we currently support.
 

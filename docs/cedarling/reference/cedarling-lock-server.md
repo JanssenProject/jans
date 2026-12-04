@@ -71,7 +71,7 @@ The script adds the scopes only to clients that register with an SSA. A JWT that
 
 > Note:
 >
-> Do not change the field ordering; The Jans server expects a specific structure.
+> Do not change the field ordering; The Janssen Server expects a specific structure.
 
 Finally, register the script with the Auth Server:
 

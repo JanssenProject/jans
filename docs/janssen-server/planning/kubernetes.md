@@ -8,14 +8,14 @@ tags:
 # Kubernetes
 
 
-This planning guide helps you learn about when to use Jans with Kubernetes, why to use it, an overview of best practices around it, platforms supported and important tools that can help ease the operations.
+This planning guide helps you learn about when to use Janssen Server with Kubernetes, why to use it, an overview of best practices around it, platforms supported and important tools that can help ease the operations.
 
 ## The When and Why?
 
 Whether to use Kubernetes , VM or a cluster of VMs depends on answering several key questions some of which are:
 
 #### What's the size of my organization/customer serving base?
-Answering this question gives the load of authentications per second expected which determines if you are in the threshold of operating a VM for Jans. Anything past 50 auths per second points to a cluster setup which is curerntly Kuberentes. We do plan to support more cloud-native setups soon.
+Answering this question gives the load of authentications per second expected which determines if you are in the threshold of operating a VM for Janssen Server. Anything past 50 auths per second points to a cluster setup which is curerntly Kuberentes. We do plan to support more cloud-native setups soon.
 
 #### Can my organization handle  min-hrs of downtime?
 This ties to question 1 but even with the best operational automation VM setups restoring/patching a VM will result in downtime.

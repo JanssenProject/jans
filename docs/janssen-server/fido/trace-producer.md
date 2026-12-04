@@ -125,7 +125,7 @@ Lock accepts a new key only under a new `kid`, and it never changes a registered
 
 !!! warning "FIPS builds"
     Ed25519 signs and verifies under the BC-FIPS 1.0.2.7 provider that the FIPS build uses. When BC-FIPS
-    approved-only mode is enabled, Ed25519 is rejected. Jans does not enable that mode, so TRACE signing works
+    approved-only mode is enabled, Ed25519 is rejected. Janssen Server does not enable that mode, so TRACE signing works
     in the FIPS build but is not FIPS-approved. Do not describe TRACE signing as FIPS-approved until this changes.
 
 !!! note "Lock compatibility"

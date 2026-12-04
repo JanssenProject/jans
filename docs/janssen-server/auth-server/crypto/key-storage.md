@@ -35,9 +35,9 @@ There is some set of standardized KeyStore formats. Janssen applications use fol
 
 ## Installed KeyStore files
 
-Janssen installs KeyStore files in the directory: **/etc/certs**.
+Janssen Server installs KeyStore files in the directory: **/etc/certs**.
 
-Follow Keystore files are used by Janssen:
+Follow Keystore files are used by Janssen Server:
 
   - jans-auth-keys.pkcs12
   - smtp-keys.pkcs12
@@ -1083,7 +1083,7 @@ Alias **smtp_sig_ec256** contains self-signed certificate. User/Admin can update
 
 ### BCFKS KeyStore
 
-Janssen also supports **BCFKS** format of KeyStore. As a rule this format is used on **RHEL/DISA-STIG** OS. Access to this type of KeyStore is provided by **BCFIPS** crypto provider. Modules of cryptoprovider can be found (after installing on **RHEL/DISA-STIG** OS) here:
+Janssen Server also supports **BCFKS** format of KeyStore. As a rule this format is used on **RHEL/DISA-STIG** OS. Access to this type of KeyStore is provided by **BCFIPS** crypto provider. Modules of cryptoprovider can be found (after installing on **RHEL/DISA-STIG** OS) here:
 
   - /var/gluu/dist/app/bc-fips-1.0.2.3.jar
   - /var/gluu/dist/app/bcpkix-fips-1.0.6.jar
