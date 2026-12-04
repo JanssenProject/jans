@@ -3839,6 +3839,18 @@ verification. See <a href=".././trace/">TRACE Evidence</a> for the feature descr
 <td>Days a policy store release no node serves any more is kept before it is deleted; never less than the check's acceptance window.</td>
 </tr>
 <tr>
+<td><code>investigationSearchRetentionDays</code></td>
+<td>integer</td>
+<td><code>90</code></td>
+<td>Days back from now that the investigation queries search. Lock raises the lower bound of <code>from</code> to now minus this many days. A value of <code>0</code> or less falls back to <code>90</code>. Records reached through a link are not limited by it. See <a href=".././trace/#investigation-queries">TRACE</a>.</td>
+</tr>
+<tr>
+<td><code>investigationMaxPageSize</code></td>
+<td>integer</td>
+<td><code>1000</code></td>
+<td>Largest <code>count</code> the investigation queries accept. A value of <code>0</code> or less falls back to <code>1000</code>, and a value above <code>1000</code> is capped at <code>1000</code>. See <a href=".././trace/#investigation-queries">TRACE</a>.</td>
+</tr>
+<tr>
 <td><code>maxFutureSkewSeconds</code></td>
 <td>integer</td>
 <td><code>300</code></td>
@@ -4102,7 +4114,8 @@ Existing TRACE clients must use this new discovery URL; the TRACE API paths are 
 <span class="w">    </span><span class="nt">&quot;trace_endpoint&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;https://lock-server.example.com/jans-lock/api/v1/audit/trace&quot;</span><span class="p">,</span>
 <span class="w">    </span><span class="nt">&quot;trace_bulk_endpoint&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;https://lock-server.example.com/jans-lock/api/v1/audit/trace/bulk&quot;</span><span class="p">,</span>
 <span class="w">    </span><span class="nt">&quot;trace_record_endpoint&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;https://lock-server.example.com/jans-lock/api/v1/audit/trace/records&quot;</span><span class="p">,</span>
-<span class="w">    </span><span class="nt">&quot;trace_execution_endpoint&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;https://lock-server.example.com/jans-lock/api/v1/audit/trace/executions&quot;</span>
+<span class="w">    </span><span class="nt">&quot;trace_execution_endpoint&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;https://lock-server.example.com/jans-lock/api/v1/audit/trace/executions&quot;</span><span class="p">,</span>
+<span class="w">    </span><span class="nt">&quot;trace_invocation_endpoint&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;https://lock-server.example.com/jans-lock/api/v1/audit/trace/invocations&quot;</span>
 <span class="w">  </span><span class="p">}</span>
 <span class="p">}</span>
 </code></pre></div>
@@ -4149,6 +4162,11 @@ The deployment's existing Lock discovery routing flag exposes both discovery URL
 <td><code>https://jans.io/oauth/lock/trace.readonly</code></td>
 <td><code>/audit/trace/records</code>, <code>/audit/trace/records/*</code>, <code>/audit/trace/executions/*</code></td>
 <td>Read and search TRACE records and executions</td>
+</tr>
+<tr>
+<td><code>https://jans.io/oauth/lock/trace.investigate</code></td>
+<td><code>/audit/trace/executions</code>, <code>/audit/trace/invocations</code></td>
+<td>Run the TRACE investigation queries</td>
 </tr>
 <tr>
 <td><code>https://jans.io/oauth/lock/trace.admin</code></td>
@@ -4553,7 +4571,7 @@ tail<span class="w"> </span>-f<span class="w"> </span>/opt/jans/lock-server/logs
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    December 01, 2026
+    December 04, 2026
   </span>
 
     

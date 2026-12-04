@@ -28,6 +28,8 @@
 | externalLoggerConfiguration | The path to the external log4j2 logging configuration | [Details](#externalloggerconfiguration) |
 | grpcConfiguration | gRPC server configuration | [Details](#grpcconfiguration) |
 | grpcPort | Specify grpc port | [Details](#grpcport) |
+| investigationMaxPageSize | Maximum count accepted by the investigation endpoints, 1-1000 | [Details](#investigationmaxpagesize) |
+| investigationSearchRetentionDays | Days back from now an investigation search returns index entries; older entries are not returned | [Details](#investigationsearchretentiondays) |
 | latenessThresholdSeconds | Seconds after signed_at a record is accepted before being flagged late | [Details](#latenessthresholdseconds) |
 | loggingLayout | Logging layout used for Jans Authorization Server loggers | [Details](#logginglayout) |
 | loggingLevel | Specify the logging level of loggers | [Details](#logginglevel) |
@@ -297,6 +299,24 @@
 - Required: No
 
 - Default value: 50051
+
+
+## investigationMaxPageSize
+
+- Description: Maximum count accepted by the investigation endpoints, 1-1000
+
+- Required: No
+
+- Default value: 1000
+
+
+## investigationSearchRetentionDays
+
+- Description: Days back from now an investigation search returns index entries; older entries are not returned
+
+- Required: No
+
+- Default value: 90
 
 
 ## latenessThresholdSeconds
