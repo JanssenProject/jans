@@ -8,7 +8,7 @@ tags:
 
 
 
-This is a guide for user authentication at any external Social Providers(Google, Apple, Facebook, etc) using Passport-JS(a.k.a "inbound identity").
+This is a guide for user authentication at any external Social Providers(Google, Apple, Facebook, etc.) using Passport-JS(a.k.a. "inbound identity").
 
 ## Components
 
@@ -37,11 +37,11 @@ Check [Script](../../script-catalog/person_authentication/passport/passport-soci
 
 ### Setup Passport JS Project
 
-[Passport JS](https://www.passportjs.org/) is very good library in Node JS which helps to add many social provider authentication in project. For this Inbound Jans Flow, You have to make a Passport Node JS project which help to generates auth request for your external social providers, get the user information, and send it to the Janssen Server.
+[Passport JS](https://www.passportjs.org/) is very good library in Node.js which helps to add many social provider authentication in project. For this Inbound Jans Flow, You have to make a Passport Node.js project which helps to generate auth request for your external social providers, get the user information, and send it to the Janssen Server.
 
-Below things need to add in Passport JS Project to setup complete auth flow with Janssen Server.
+Below things need to add in Passport JS Project to set up complete auth flow with Janssen Server.
 
-1. Make a token endpoint which expose token with unique id. Janssen Server will use this endpoint to get token and use this token for secur auth request. Passport Project has to validate this token in Janssen Server request. This is just a simple strategy to protect passport endpoint from spam requests and only allow jans to request it. Code sample:
+1. Make a token endpoint which expose token with unique id. Janssen Server will use this endpoint to get token and use this token for secure auth request. Passport Project has to validate this token in Janssen Server request. This is just a simple strategy to protect passport endpoint from spam requests and only allow jans to request it. Code sample:
 
    ```js
    // Encryption compatible with Jans EncryptionService
@@ -56,11 +56,11 @@ Below things need to add in Passport JS Project to setup complete auth flow with
    )
    ```
 
-   You need to use Salt File `/etc/jans/conf/salt` as a secret key. You will get this salt file after Jans intallation. Janssen Server [interception script](../../script-catalog/person_authentication/passport/passport-social-jans-script.py) uses this same file for decryption.
+   You need to use Salt File `/etc/jans/conf/salt` as a secret key. You will get this salt file after Jans installation. Janssen Server [interception script](../../script-catalog/person_authentication/passport/passport-social-jans-script.py) uses this same file for decryption.
 
-1. Create auth request endpoints which will be request by User on Jans auth login page. For Example: Suppose you have added Google strategy in your passport project. In that case you can make a endpoint like `/google/:token`. `google` is provider id in [providers_json_file](#add-passport-social-script). `token` is the same token which we created in above step. Verify it and store its `jwt` claim in `req.session.passportRequestId` for the `request_id` claim below.
+1. Create auth request endpoints which will be request by User on Jans auth login page. For Example: Suppose you have added Google strategy in your passport project. In that case you can make an endpoint like `/google/:token`. `google` is provider id in [providers_json_file](#add-passport-social-script). `token` is the same token which we created in above step. Verify it and store its `jwt` claim in `req.session.passportRequestId` for the `request_id` claim below.
 
-1. After authentication Passport Project has to send encoded userinfo data to Janssen Server `https://<your.jans.server.com>/jans-auth/postlogin.htm`. Below is the Node JS code sample to send POST request with data to Jans Post Login Endpoint.
+1. After authentication Passport Project has to send encoded userinfo data to Janssen Server `https://<your.jans.server.com>/jans-auth/postlogin.htm`. Below is the Node.js code sample to send POST request with data to Jans Post Login Endpoint.
 
    ```js
    const postUrl = "https://<your.jans.server.com>/jans-auth/postlogin.htm"
