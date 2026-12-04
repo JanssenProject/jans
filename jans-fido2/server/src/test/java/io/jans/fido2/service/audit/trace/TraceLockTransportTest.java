@@ -326,4 +326,15 @@ class TraceLockTransportTest {
 		assertEquals(Optional.of(true), TraceLockTransport.declaredRetryable("{\"retryable\":true}"));
 		assertEquals(Optional.of(false), TraceLockTransport.declaredRetryable("{\"retryable\":true,\"error\":{\"retryable\":false}}"));
 	}
+
+	/** A 401 means the trace token was rejected: it must be dropped, and the record retried with a new one. */
+	@Test
+	void deliver_ifLockAnswers401_invalidatesTheTokenAndRetries() {
+		responses.add(status(401));
+		responses.add(status(202));
+
+		assertEquals(TraceLockTransport.Outcome.ACCEPTED, transport.deliver(RECORD));
+		assertEquals(2, postCalls);
+		verify(lockAuditTokenService).invalidateTraceAccessToken();
+	}
 }

@@ -118,6 +118,11 @@ public class LockAuditTokenService {
 	 * @return a cached access token for {@link #LOCK_TRACE_WRITE_SCOPE}, obtained and cached the same way as
 	 *         {@link #getAccessToken()}, or {@code null} if one could not be obtained.
 	 */
+	/** Drops the cached trace.write token so the next delivery requests a new one, used after Lock answers 401. */
+	public void invalidateTraceAccessToken() {
+		cachedTraceToken.set(null);
+	}
+
 	public String getTraceAccessToken(String issuer, String clientId, String encryptedClientSecret) {
 		String key = credentialsKey(issuer, clientId, encryptedClientSecret);
 		CachedToken cached = cachedTraceToken.get();

@@ -64,6 +64,7 @@ public class TraceLockTransport {
 	private static final String ERROR_MEMBER = "error";
 	private static final String RETRYABLE_MEMBER = "retryable";
 	private static final String RETRY_AFTER_HEADER = "Retry-After";
+	static final int HTTP_UNAUTHORIZED = 401;
 
 	private static final ObjectMapper MAPPER = new ObjectMapper();
 
@@ -243,6 +244,11 @@ public class TraceLockTransport {
 			log.debug("TRACE record accepted by Lock, status: {}, attempt: {}", result.status, attempt);
 			return Attempt.done(Outcome.ACCEPTED);
 		}
+		if (result.status == HTTP_UNAUTHORIZED) {
+			// The token was rejected, most often because it expired or was revoked. Drop it so the next attempt uses a new one.
+			lockAuditTokenService.invalidateTraceAccessToken();
+			return Attempt.retry("status 401, trace token refreshed", jitteredDelay(attempt));
+		}
 		if (!isRetryable(result.status, result.body)) {
 			log.warn("Lock rejected TRACE record, status: {}", result.status);
 			return Attempt.done(Outcome.REJECTED);
@@ -359,7 +365,8 @@ public class TraceLockTransport {
 		}
 	}
 
-	private PostResult httpPost(String endpoint, String accessToken, String recordJson) {
+	/** Package-visible so the HTTP behaviour can be tested against a real server. */
+	PostResult httpPost(String endpoint, String accessToken, String recordJson) {
 		Client client = ClientBuilder.newBuilder()
 				.connectTimeout(CONNECT_TIMEOUT_SECONDS, TimeUnit.SECONDS)
 				.readTimeout(READ_TIMEOUT_SECONDS, TimeUnit.SECONDS)
