@@ -1306,7 +1306,7 @@ The current release does not implement:
 - Lock emitting TRACE records for access to its own endpoints;
 - graph traversal beyond direct execution membership;
 - evidence retention as a setting of its own, and with it the `removed` link status with reason `retention`. The model defines the status, but Lock does not produce it. The search retention of the [investigation queries](#search-retention) only limits the search and removes nothing;
-- rebuilding the session, initiator and resource indexes from the stored records. Records stored before the indexes existed are not returned by the investigation queries;
+- rebuilding the session, initiator and resource indexes from the stored records. Lock writes `jansTraceIdxKeys` only when it stores a record and never backfills it, so the investigation queries assume an installation where every record was stored by a Lock version that writes these keys. An upgraded installation has records without keys, and the investigation queries do not return them;
 - resolving the links of a page in one batch instead of one lookup per item;
 - a switch that hides `human_principal` and `human_sponsor` in the `trace.readonly` responses;
 - investigation queries over gRPC.
