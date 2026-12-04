@@ -37,7 +37,8 @@ public class ProducerKeyRegistrationRequest {
 
 	@JsonProperty("authorized_event_kinds")
 	@Schema(description = "Event kinds the key may sign; required, non-empty, no duplicates", example = "[\"AUTHORIZATION_DECISION\"]", allowableValues = {
-			"AUTHORIZATION_DECISION", "CAPABILITY_INVOKED", "RUNTIME_EFFECT" })
+			"AUTHORIZATION_DECISION", "CAPABILITY_INVOKED", "RUNTIME_EFFECT", "AUTHENTICATION_EVENT",
+			"EXECUTION_STARTED" })
 	private List<String> authorizedEventKinds;
 
 	@JsonProperty("valid_from")

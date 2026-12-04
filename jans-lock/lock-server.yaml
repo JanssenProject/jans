@@ -791,6 +791,98 @@ paths:
       summary: Submit a batch of TRACE evidence records
       tags:
       - Lock - Audit Trace
+  /api/v1/audit/trace/executions:
+    get:
+      description: "Executions whose bootstrap record names the given human sponsor\
+        \ and whose signed_at lies in [from, to), ordered by time and record identity.\
+        \ Requires the trace.investigate scope"
+      operationId: investigateExecutions
+      parameters:
+      - description: Issuer of the person identity
+        in: query
+        name: person_issuer
+        required: true
+        schema:
+          type: string
+      - description: Subject of the person identity
+        in: query
+        name: person_sub
+        required: true
+        schema:
+          type: string
+      - description: "Start of the period, RFC 3339, inclusive"
+        in: query
+        name: from
+        required: true
+        schema:
+          type: string
+      - description: "End of the period, RFC 3339, exclusive"
+        in: query
+        name: to
+        required: true
+        schema:
+          type: string
+      - description: Opaque cursor returned as next_cursor by the previous page
+        in: query
+        name: cursor
+        schema:
+          type: string
+      - description: "Page size, at most traceConfiguration.investigationMaxPageSize\
+          \ (default 1000, never above 1000), default 100"
+        in: query
+        name: count
+        schema:
+          type: integer
+          format: int32
+          default: 100
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TraceExecutionPageResponse"
+          description: Ok
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TraceErrorResponse"
+          description: Bad Request
+        "401":
+          description: "Missing, expired, revoked or invalid access token"
+          headers:
+            WWW-Authenticate:
+              description: Bearer challenge; error="invalid_token" when a token was
+                sent
+              schema:
+                type: string
+              style: simple
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TraceErrorResponse"
+          description: "Access token lacks a required scope (WWW-Authenticate: Bearer\
+            \ error=\"insufficient_scope\"), or the request is not allowed for the\
+            \ client"
+          headers:
+            WWW-Authenticate:
+              description: Bearer challenge with error="insufficient_scope"
+              schema:
+                type: string
+              style: simple
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TraceErrorResponse"
+          description: InternalServerError
+      security:
+      - oauth2:
+        - https://jans.io/oauth/lock/trace.investigate
+      summary: Find TRACE executions started by a person
+      tags:
+      - Lock - Audit Trace
   /api/v1/audit/trace/executions/{trace_execution_id}:
     get:
       description: "All direct records of an execution, ordered by receipt sequence"
@@ -879,6 +971,99 @@ paths:
       - oauth2:
         - https://jans.io/oauth/lock/trace.readonly
       summary: Retrieve one TRACE execution
+      tags:
+      - Lock - Audit Trace
+  /api/v1/audit/trace/invocations:
+    get:
+      description: "Capability invocations on the given resource whose signed_at lies\
+        \ in [from, to), with the status of the links to the decision, bootstrap and\
+        \ authentication records, ordered by time and record identity. Requires the\
+        \ trace.investigate scope"
+      operationId: investigateInvocations
+      parameters:
+      - description: Type of the resource
+        in: query
+        name: resource_type
+        required: true
+        schema:
+          type: string
+      - description: Id of the resource
+        in: query
+        name: resource_id
+        required: true
+        schema:
+          type: string
+      - description: "Start of the period, RFC 3339, inclusive"
+        in: query
+        name: from
+        required: true
+        schema:
+          type: string
+      - description: "End of the period, RFC 3339, exclusive"
+        in: query
+        name: to
+        required: true
+        schema:
+          type: string
+      - description: Opaque cursor returned as next_cursor by the previous page
+        in: query
+        name: cursor
+        schema:
+          type: string
+      - description: "Page size, at most traceConfiguration.investigationMaxPageSize\
+          \ (default 1000, never above 1000), default 100"
+        in: query
+        name: count
+        schema:
+          type: integer
+          format: int32
+          default: 100
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TraceInvocationPageResponse"
+          description: Ok
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TraceErrorResponse"
+          description: Bad Request
+        "401":
+          description: "Missing, expired, revoked or invalid access token"
+          headers:
+            WWW-Authenticate:
+              description: Bearer challenge; error="invalid_token" when a token was
+                sent
+              schema:
+                type: string
+              style: simple
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TraceErrorResponse"
+          description: "Access token lacks a required scope (WWW-Authenticate: Bearer\
+            \ error=\"insufficient_scope\"), or the request is not allowed for the\
+            \ client"
+          headers:
+            WWW-Authenticate:
+              description: Bearer challenge with error="insufficient_scope"
+              schema:
+                type: string
+              style: simple
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TraceErrorResponse"
+          description: InternalServerError
+      security:
+      - oauth2:
+        - https://jans.io/oauth/lock/trace.investigate
+      summary: Find TRACE invocations of a resource
       tags:
       - Lock - Audit Trace
   /api/v1/audit/trace/records:
@@ -1670,6 +1855,8 @@ components:
           - AUTHORIZATION_DECISION
           - CAPABILITY_INVOKED
           - RUNTIME_EFFECT
+          - AUTHENTICATION_EVENT
+          - EXECUTION_STARTED
           example:
           - AUTHORIZATION_DECISION
           items:
@@ -1679,6 +1866,8 @@ components:
             - AUTHORIZATION_DECISION
             - CAPABILITY_INVOKED
             - RUNTIME_EFFECT
+            - AUTHENTICATION_EVENT
+            - EXECUTION_STARTED
             example: "[\"AUTHORIZATION_DECISION\"]"
         kid:
           type: string
@@ -2015,6 +2204,50 @@ components:
           description: "Machine-readable detail, present only when error reporting\
             \ is enabled"
           example: missing:trace.signed_at
+    TraceExecutionItemResponse:
+      type: object
+      description: One execution found by the investigation query
+      properties:
+        authentication:
+          $ref: "#/components/schemas/TraceLinkResponse"
+        bootstrap_record:
+          $ref: "#/components/schemas/TraceRecordRef"
+        execution_authority:
+          type: string
+          description: The execution's authority
+          example: https://idp.example.org
+        session_id:
+          type: string
+          description: Session id of the bootstrap record
+          example: S
+        session_issuer:
+          type: string
+          description: Session issuer of the bootstrap record
+          example: https://idp.example.org
+        started_at:
+          type: string
+          description: RFC 3339 UTC time of the bootstrap record signed_at
+          example: 2026-06-11T00:41:02.000Z
+        trace_execution_id:
+          type: string
+          description: Execution id
+          example: T
+        workload_id:
+          type: string
+          description: Workload of the execution
+          example: spiffe://example.org/agent/agent-17
+    TraceExecutionPageResponse:
+      type: object
+      description: One page of executions found by the investigation query
+      properties:
+        items:
+          type: array
+          description: "Executions of the page, ordered by time and record identity"
+          items:
+            $ref: "#/components/schemas/TraceExecutionItemResponse"
+        next_cursor:
+          type: string
+          description: "Opaque cursor of the next page, absent on the last page"
     TraceExecutionResponse:
       type: object
       description: "Direct TRACE records of one execution, ordered by receipt sequence"
@@ -2040,6 +2273,34 @@ components:
           type: string
           description: Execution id
           example: exec-01J...
+    TraceFindingResponse:
+      type: object
+      description: A link of an invocation that is not resolved
+      properties:
+        link:
+          type: string
+          description: "Link kind: decision, bootstrap or authentication"
+          example: bootstrap
+        reason:
+          type: string
+          description: Link reason
+          example: record_not_received
+        status:
+          type: string
+          description: Link status
+          example: pending
+    TraceIdentityResponse:
+      type: object
+      description: A human identity as an issuer and subject pair
+      properties:
+        issuer:
+          type: string
+          description: Issuer of the identity
+          example: https://idp.example.org
+        sub:
+          type: string
+          description: Subject at the issuer
+          example: 7f3c9a
     TraceIngestionResponse:
       type: object
       description: Receipt-chain position and ingestion flags for a TRACE record
@@ -2099,6 +2360,87 @@ components:
             description: "The first 32 paths of the ignored Lock-derived members,\
               \ for example trace.trust_tier; their values inside assertion are producer-supplied\
               \ and unused"
+    TraceInvocationItemResponse:
+      type: object
+      description: One invocation found by the investigation query
+      properties:
+        action:
+          type: string
+          description: Invoked action
+          example: PublishReport
+        authentication:
+          $ref: "#/components/schemas/TraceLinkResponse"
+        bootstrap:
+          $ref: "#/components/schemas/TraceLinkResponse"
+        decision:
+          $ref: "#/components/schemas/TraceLinkResponse"
+        execution_authority:
+          type: string
+          description: The execution's authority
+          example: https://idp.example.org
+        findings:
+          type: array
+          description: Links that are not resolved
+          items:
+            $ref: "#/components/schemas/TraceFindingResponse"
+        initiator:
+          $ref: "#/components/schemas/TraceIdentityResponse"
+        invocation_record:
+          $ref: "#/components/schemas/TraceRecordRef"
+        invoked_at:
+          type: string
+          description: RFC 3339 UTC time of the invocation record signed_at
+          example: 2026-06-11T00:41:02.000Z
+        outcome:
+          type: string
+          description: Invocation outcome
+          example: SUCCESS
+        trace_execution_id:
+          type: string
+          description: Execution id
+          example: T
+        workload_id:
+          type: string
+          description: Workload that invoked the capability
+          example: spiffe://example.org/agent/agent-17
+    TraceInvocationPageResponse:
+      type: object
+      description: One page of invocations found by the investigation query
+      properties:
+        items:
+          type: array
+          description: "Invocations of the page, ordered by time and record identity"
+          items:
+            $ref: "#/components/schemas/TraceInvocationItemResponse"
+        next_cursor:
+          type: string
+          description: "Opaque cursor of the next page, absent on the last page"
+    TraceLinkResponse:
+      type: object
+      description: Status of one derived link of the evidence chain
+      properties:
+        reason:
+          type: string
+          description: "Reason, present when status is not resolved"
+          example: record_not_received
+        record:
+          $ref: "#/components/schemas/TraceRecordRef"
+        status:
+          type: string
+          description: "Link status: resolved, pending, conflict or removed"
+          example: resolved
+    TraceRecordRef:
+      type: object
+      description: Producer-scoped identity of a TRACE record
+      properties:
+        producer_id:
+          type: string
+          description: Producer of the record
+          example: jans-auth
+        record_id:
+          type: string
+          description: Record id
+          example: 0197e2c0-0000-7000-8000-000000000000
     TraceRecordResponse:
       type: object
       description: A single TRACE record envelope
@@ -2181,6 +2523,8 @@ components:
             https://jans.io/oauth/lock/telemetry.write: Write telemetry health entries
             https://jans.io/oauth/lock/trace.admin: Permission to manage TRACE producer
               keys and chains
+            https://jans.io/oauth/lock/trace.investigate: Permission to run TRACE
+              investigation queries over executions and invocations
             https://jans.io/oauth/lock/trace.readonly: Permission to read TRACE records
               and executions
             https://jans.io/oauth/lock/trace.write: Permission to submit TRACE evidence

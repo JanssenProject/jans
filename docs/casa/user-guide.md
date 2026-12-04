@@ -50,7 +50,7 @@ By default, you will be able to choose from a few 2FA policies:
 
 - Always (upon every login attempt)
 - If the location (e.g. city) detected in the login attempt is unrecognized
-- If the device used to login is unrecognized
+- If the device used to log in is unrecognized
 
 If you opt for 2FA based on location, device, or both, a new widget will appear to display your trusted devices.
 

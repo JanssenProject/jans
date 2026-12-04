@@ -13,7 +13,7 @@ tags:
 For OAuth, mutual-TLS client authentication and certificate-bound access tokens
 are defined by [RFC 8705](https://datatracker.ietf.org/doc/html/rfc8705), an
 OAuth 2.0 specification. This describes the standard mTLS follows; it does not
-mean Janssen supports only OAuth 2.0. Janssen also applies OAuth 2.1-aligned
+mean Janssen Server supports only OAuth 2.0. Janssen Server also applies OAuth 2.1-aligned
 security defaults, including requiring PKCE `S256` for Authorization Code by
 default. These defaults do not replace or remove RFC 8705 mTLS support.
 
@@ -66,13 +66,13 @@ In practice, mTLS can identify and authorize the following:
   token can be introspected.
 
 The PKI trust-chain validation for `tls_client_auth` is performed by the TLS-terminating
-proxy (for example Apache), while Jans checks the forwarded certificate subject against
-`tls_client_auth_subject_dn`. For `self_signed_tls_client_auth`, Jans matches the
+proxy (for example Apache), while Janssen Server checks the forwarded certificate subject against
+`tls_client_auth_subject_dn`. For `self_signed_tls_client_auth`, Janssen Server matches the
 certificate public key against a key in the client's registered JWKS. Protect the
 forwarded-certificate headers: the proxy must remove client-supplied copies and set its
 own value only after authenticating the TLS client.
 
-When Jans creates a certificate-bound access token, the current token-creation path
+When Janssen Server creates a certificate-bound access token, the current token-creation path
 calculates `x5t#S256` from the `X-ClientCert` request header. Although client
 authentication can parse Envoy/Istio and Traefik forwarded-certificate headers too,
 the token-binding path reads `X-ClientCert` directly. Ensure the TLS-terminating

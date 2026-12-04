@@ -152,7 +152,7 @@ public class TraceEmitter {
 			ObjectNode unsigned = current.builder.build(new TraceRecordBuilder.Ceremony(type, outcome, sessionId,
 					appConfiguration.getIssuer()));
 			ObjectNode signed = current.chainState.signAndAdvance(unsigned);
-			TraceLockTransport.Outcome result = transport.deliver(signed.toString());
+			TraceLockTransport.Outcome result = transport.deliver(signed.toString(), queuedIdentity);
 			if (result != TraceLockTransport.Outcome.ACCEPTED) {
 				log.error("TRACE record {} not delivered to Lock, outcome {}; later records will show a coverage gap",
 						signed.path("record_id").asText(), result);
