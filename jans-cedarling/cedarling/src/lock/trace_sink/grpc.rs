@@ -14,7 +14,7 @@ use tonic::codegen::http::uri::InvalidUri;
 use tonic::transport::{Channel, ClientTlsConfig};
 use tonic::{Code, Request};
 #[cfg(target_arch = "wasm32")]
-use tonic_web_wasm_client::Client as Channel;
+use tonic_web_wasm_client::{Client as Channel, options::FetchOptions};
 
 use super::{Attempt, BulkItemResult, ErrorBody, PostBulkError, ProblemFlag, RejectedStatus};
 use crate::HttpClientConfig;
@@ -55,7 +55,8 @@ impl GrpcTraceClient {
     /// TLS uses the native roots only: `CEDARLING_LOCK_ACCEPT_INVALID_CERTS` is not
     /// honoured, as for the audit gRPC transport. The response cap and timeout are
     /// the ones REST requests get. On WASM requests go over gRPC-Web through the
-    /// browser, which does TLS and timing, as for the audit gRPC transport.
+    /// browser, which does TLS, as for the audit gRPC transport; the timeout is
+    /// set there too, as `fetch` has none of its own.
     #[cfg_attr(
         target_arch = "wasm32",
         expect(
@@ -69,7 +70,10 @@ impl GrpcTraceClient {
     ) -> Result<Self, GrpcTraceClientError> {
         let origin = endpoint.origin().ascii_serialization();
         #[cfg(target_arch = "wasm32")]
-        let channel = Channel::new(origin);
+        let channel = Channel::new_with_options(
+            origin,
+            FetchOptions::new().timeout(http_conf.request_timeout),
+        );
         #[cfg(not(target_arch = "wasm32"))]
         let channel = Channel::from_shared(origin.clone())
             .map_err(|source| GrpcTraceClientError::InvalidUri {
