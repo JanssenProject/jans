@@ -68,6 +68,11 @@ def is_integer(value: object) -> bool:
     return True
 
 
+def single_line_reason(exc: Exception) -> str:
+    """Return the text of ``exc`` on one line: every run of whitespace, line breaks included, becomes one space."""
+    return " ".join(str(exc).split())
+
+
 # TODO: replace with jans.pycloudlib.utils.exec_cmd once the image ships a jans-pycloudlib that has the env parameter
 def exec_cmd(cmd, env=None):
     args = shlex.split(cmd)
@@ -363,7 +368,7 @@ class AuthHandler:
                 return True
             reason = f"checksum mismatch (local={local_sum}, remote={remote_sum or 'n/a'})"
         except Exception as exc:  # noqa: BLE001
-            reason = str(exc)
+            reason = single_line_reason(exc)
 
         # a single bad container must not abort the push to the remaining ones; a container that is restarted later
         # loads the JKS from the updated secret
@@ -427,7 +432,7 @@ class AuthHandler:
             logger.error(
                 "unable to restore previous %s on %s; reason=%s; the container may have an incomplete keystore "
                 "and should be restarted",
-                jks_fn, name, exc,
+                jks_fn, name, single_line_reason(exc),
             )
 
     def _list_auth_containers(self) -> dict[str, Any]:
@@ -439,7 +444,7 @@ class AuthHandler:
         try:
             containers = self.meta_client.get_containers("APP_NAME=auth-server")
         except Exception as exc:  # noqa: BLE001 - the meta client may be Kubernetes or Docker
-            logger.warning("unable to list auth-server containers; reason=%s", exc)
+            logger.warning("unable to list auth-server containers; reason=%s", single_line_reason(exc))
             return {}
         return {self.meta_client.get_container_name(container): container for container in containers}
 

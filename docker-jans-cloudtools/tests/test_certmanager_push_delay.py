@@ -11,6 +11,7 @@ import sys
 from collections import namedtuple
 
 import pytest
+from kubernetes.client.rest import ApiException
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "scripts"))
 import certmanager  # noqa: E402
@@ -1382,3 +1383,86 @@ def test_nothing_is_logged_as_not_verified_when_every_failed_container_verified_
     assert handler.meta_client.jks_pushed.count("auth-b") == 1
     assert _not_verified_container_lines(caplog) == []
     assert _not_verified_count_lines(caplog) == []
+
+
+# the reason text of the ApiException the Kubernetes client raised on a cluster when exec reached a pod that was gone
+POD_GONE_HANDSHAKE_REASON = (
+    "Handshake status 404 Not Found -+-+- {'audit-id': 'a1'} -+-+- "
+    '{"message":"pods \\"auth-a\\" not found","code":404}'
+)
+POD_GONE_BODY = '{"message":"pods \\"auth-a\\" not found","code":404}'
+POD_GONE_HANDSHAKE_ONE_LINE = f"(0) Reason: {POD_GONE_HANDSHAKE_REASON}"
+POD_GONE_HTTP_ONE_LINE = (
+    f"(404) Reason: Not Found HTTP response headers: {{'audit-id': 'a1'}} HTTP response body: {POD_GONE_BODY}"
+)
+
+
+def _pod_gone_handshake_error():
+    """the ApiException of an exec or copy to a pod that is gone, as seen on a cluster; its str() has two lines"""
+    return ApiException(status=0, reason=POD_GONE_HANDSHAKE_REASON)
+
+
+def _pod_gone_http_error():
+    """an ApiException with an HTTP status, headers and body; its str() has four lines"""
+    error = ApiException(status=404, reason="Not Found")
+    error.headers = {"audit-id": "a1"}
+    error.body = POD_GONE_BODY
+    return error
+
+
+def test_push_failure_with_a_multi_line_kubernetes_error_is_logged_on_one_line(handler, caplog):
+    """the push warning keeps the whole reason of a multi-line ApiException, on one line"""
+    meta = handler.meta_client
+
+    def copy_to_container(container, path):
+        raise _pod_gone_handshake_error()
+
+    meta.copy_to_container = copy_to_container
+
+    with caplog.at_level("WARNING"):
+        result = handler.push_jks_verified("auth-a", handler.jks_path)
+
+    assert result is False
+    messages = [record.getMessage() for record in caplog.records if record.getMessage().startswith("unable to push")]
+    assert messages == [f"unable to push {handler.jks_path} to auth-a; reason={POD_GONE_HANDSHAKE_ONE_LINE}"]
+    assert "\n" not in messages[0]
+
+
+def test_restore_failure_with_a_multi_line_kubernetes_error_is_logged_on_one_line(handler, caplog):
+    """the restore error keeps the whole reason of a multi-line ApiException, on one line"""
+    meta = handler.meta_client
+    jks = handler.jks_path
+    original_exec_cmd = meta.exec_cmd
+
+    def exec_cmd(container, cmd):
+        if container == "auth-a" and _is_copy(cmd, f"{jks}.backup", jks):
+            raise _pod_gone_handshake_error()
+        return original_exec_cmd(container, cmd)
+
+    meta.exec_cmd = exec_cmd
+
+    with caplog.at_level("ERROR"):
+        handler._restore_jks_backup("auth-a", jks)
+
+    errors = [record.getMessage() for record in caplog.records if record.levelname == "ERROR"]
+    assert errors == [
+        f"unable to restore previous {jks} on auth-a; reason={POD_GONE_HANDSHAKE_ONE_LINE}; "
+        "the container may have an incomplete keystore and should be restarted",
+    ]
+    assert "\n" not in errors[0]
+
+
+def test_listing_failure_with_a_multi_line_kubernetes_error_is_logged_on_one_line(handler, caplog):
+    """the listing warning keeps the whole reason of a four-line ApiException (status, headers, body), on one line"""
+    def fail_listing():
+        raise _pod_gone_http_error()
+
+    handler.meta_client.on_list = fail_listing
+
+    with caplog.at_level("WARNING"):
+        result = handler._list_auth_containers()
+
+    assert result == {}
+    messages = [record.getMessage() for record in caplog.records]
+    assert messages == [f"unable to list auth-server containers; reason={POD_GONE_HTTP_ONE_LINE}"]
+    assert "\n" not in messages[0]
