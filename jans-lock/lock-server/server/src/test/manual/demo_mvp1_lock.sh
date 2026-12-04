@@ -585,11 +585,11 @@ else
   check "discovery trace_execution_endpoint ends with /audit/trace/executions" '.audit.trace_execution_endpoint | type == "string" and endswith("/audit/trace/executions")' "$HTTP_BODY"
 fi
 
-http GET "$API/invocations" "$INVESTIGATE_TOKEN" -G --data-urlencode "to=$RUN_END"
+http GET "$API/invocations" "$INVESTIGATE_TOKEN" -G --data-urlencode "resource_type=$RESOURCE_TYPE" --data-urlencode "resource_id=$RESOURCE_ID" --data-urlencode "to=$RUN_END"
 [[ "$HTTP_STATUS" == "400" ]] && pass "/invocations without from (HTTP 400)" || fail "/invocations without from (HTTP $HTTP_STATUS, expected 400)" "$HTTP_BODY"
 check "/invocations without from: error invalid_request" '.error == "invalid_request"' "$HTTP_BODY"
 
-http GET "$API/invocations" "$INVESTIGATE_TOKEN" -G --data-urlencode "from=$RUN_START" --data-urlencode "to=$RUN_END" --data-urlencode "count=1001"
+http GET "$API/invocations" "$INVESTIGATE_TOKEN" -G --data-urlencode "resource_type=$RESOURCE_TYPE" --data-urlencode "resource_id=$RESOURCE_ID" --data-urlencode "from=$RUN_START" --data-urlencode "to=$RUN_END" --data-urlencode "count=1001"
 [[ "$HTTP_STATUS" == "400" ]] && pass "/invocations count=1001 (HTTP 400)" || fail "/invocations count=1001 (HTTP $HTTP_STATUS, expected 400)" "$HTTP_BODY"
 check "/invocations count=1001: error invalid_request" '.error == "invalid_request"' "$HTTP_BODY"
 if jq -e 'has("reason")' >/dev/null 2>&1 <<<"$HTTP_BODY"; then
@@ -598,11 +598,11 @@ else
   echo "SKIP  count=1001 reason (error reasons are not enabled: body has no reason)"
 fi
 
-http GET "$API/invocations" "$INVESTIGATE_TOKEN" -G --data-urlencode "from=2020-01-01T00:00:00Z" --data-urlencode "to=2020-01-02T00:00:00Z"
+http GET "$API/invocations" "$INVESTIGATE_TOKEN" -G --data-urlencode "resource_type=$RESOURCE_TYPE" --data-urlencode "resource_id=$RESOURCE_ID" --data-urlencode "from=2020-01-01T00:00:00Z" --data-urlencode "to=2020-01-02T00:00:00Z"
 [[ "$HTTP_STATUS" == "200" ]] && pass "/invocations window older than retention (HTTP 200)" || fail "/invocations window older than retention (HTTP $HTTP_STATUS, expected 200)" "$HTTP_BODY"
 check "retention window: items empty, no next_cursor" '(.items // null) == [] and (has("next_cursor") | not)' "$HTTP_BODY"
 
-http GET "$API/invocations" "$INVESTIGATE_TOKEN" -G --data-urlencode "from=${RUN_START%Z}.0001Z" --data-urlencode "to=${RUN_START%Z}.0009Z"
+http GET "$API/invocations" "$INVESTIGATE_TOKEN" -G --data-urlencode "resource_type=$RESOURCE_TYPE" --data-urlencode "resource_id=$RESOURCE_ID" --data-urlencode "from=${RUN_START%Z}.0001Z" --data-urlencode "to=${RUN_START%Z}.0009Z"
 [[ "$HTTP_STATUS" == "200" ]] && pass "/invocations sub-millisecond window (HTTP 200)" || fail "/invocations sub-millisecond window (HTTP $HTTP_STATUS, expected 200)" "$HTTP_BODY"
 
 # --- answer -------------------------------------------------------------------
