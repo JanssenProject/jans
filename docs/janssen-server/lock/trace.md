@@ -427,7 +427,7 @@ Every record can carry an execution pair (`trace_execution_id` and `execution_au
 | `AUTHORIZATION_DECISION`, `CAPABILITY_INVOKED`, `RUNTIME_EFFECT` | Required. | Optional. |
 
 - **Execution pair on `AUTHENTICATION_EVENT`.** If one of the two members is present, the other must be present too. Otherwise Lock returns `400 invalid_assertion` with reason `missing:trace.execution_authority` or `missing:trace.trace_execution_id`. A pair that is present follows the usual limits: non-empty strings of at most 255 characters.
-- **Session pair.** A missing member returns `missing:trace.session_id` or `missing:trace.session_issuer`. On `AUTHENTICATION_EVENT` and `EXECUTION_STARTED`, `session_id` is at most 255 characters, the same limit as `trace_execution_id` (`length:trace.session_id`). On the other kinds `session_id` is a non-empty string with no length limit. `session_issuer` must be an `https` URL, or an `http` URL for `localhost`, otherwise the reason is `invalid:trace.session_issuer`. It does not accept the Cedarling custom-issuer URN that `tokens[]` accepts, because a session is always issued by an identity provider.
+- **Session pair.** A missing member returns `missing:trace.session_id` or `missing:trace.session_issuer`. On every event kind that carries `session_id`, it is a non-empty string of at most 255 characters, the same limit as `trace_execution_id` (`length:trace.session_id`). `session_issuer` must be an `https` URL, or an `http` URL for `localhost`, otherwise the reason is `invalid:trace.session_issuer`. It does not accept the Cedarling custom-issuer URN that `tokens[]` accepts, because a session is always issued by an identity provider.
 - **Records without an execution pair.** Lock stores an `AUTHENTICATION_EVENT` that has no execution pair and returns it from `GET /audit/trace/records/{record_id}`. It never matches an execution lookup and does not join the execution of any other record.
 
 ### Authentication and bootstrap records
@@ -739,13 +739,14 @@ Lock matches `person_issuer` and `person_sub` against the `human_sponsor` of the
 
 `from` and `to` are RFC 3339 timestamps with an offset, for example `2026-06-11T00:00:00Z` or `2026-06-11T02:00:00+02:00`. The interval is half-open: `from` is inclusive and `to` is exclusive. A timestamp that does not parse, for example one without an offset, returns `400 invalid_request` with reason `invalid:from` or `invalid:to`. A `from` that is not before `to` returns reason `invalid:interval`.
 
-A producer signs `signed_at` as whole seconds, and Lock stores it that way. Lock reads `from` and `to` to the millisecond, drops any finer digits, and rounds each up to the next whole second. A record matches when its `signed_at` is not before the rounded `from` and is before the rounded `to`. With a record signed at `2026-06-11T00:41:02Z`:
+A producer signs `signed_at` as whole seconds, and Lock stores it that way. Lock keeps the full precision of `from` and `to`, including digits below the millisecond. It checks that `from` is before `to` on the full values, then rounds each up to the next whole second. A value that has no fraction is not changed. A record matches when its `signed_at` is not before the rounded `from` and is before the rounded `to`. With a record signed at `2026-06-11T00:41:02Z`:
 
 | `from` | Includes the record? | `to` | Includes the record? |
 |---|---|---|---|
 | `2026-06-11T00:41:02.000Z` | Yes. | `2026-06-11T00:41:02.000Z` | No. |
 | `2026-06-11T00:41:01.500Z` | Yes. | `2026-06-11T00:41:02.001Z` | Yes. |
 | `2026-06-11T00:41:02.001Z` | No. | `2026-06-11T00:41:03.000Z` | Yes. |
+| `2026-06-11T00:41:02.0001Z` | No. | `2026-06-11T00:41:02.0009Z` | Yes. |
 
 #### Search retention
 
@@ -896,7 +897,7 @@ Lock computes the statuses when it answers a query and stores nothing. A record 
 
 Lock does not check the event kind of the `authorized` parent.
 
-**Bootstrap link** (`bootstrap` on an invocation item). Lock looks for the `EXECUTION_STARTED` record that has the execution pair of the invocation. It reads at most the first 1000 records of the execution, in receipt order, to find it. A bootstrap record that is stored after the first 1000 records of an execution is not found, and the link reports `pending` / `record_not_received`.
+**Bootstrap link** (`bootstrap` on an invocation item). Lock looks for the `EXECUTION_STARTED` record that has the execution pair of the invocation. Lock queries the records of the execution by event kind, so a bootstrap record is found however many other records of the execution arrived before it.
 
 | Status and reason | Meaning for the investigator |
 |---|---|
@@ -1306,7 +1307,7 @@ The current release does not implement:
 - graph traversal beyond direct execution membership;
 - evidence retention as a setting of its own, and with it the `removed` link status with reason `retention`. The model defines the status, but Lock does not produce it. The search retention of the [investigation queries](#search-retention) only limits the search and removes nothing;
 - rebuilding the session, initiator and resource indexes from the stored records. Records stored before the indexes existed are not returned by the investigation queries;
-- finding a bootstrap record after the first 1000 records of an execution, and resolving the links of a page in one batch instead of one lookup per item;
+- resolving the links of a page in one batch instead of one lookup per item;
 - a switch that hides `human_principal` and `human_sponsor` in the `trace.readonly` responses;
 - investigation queries over gRPC.
 

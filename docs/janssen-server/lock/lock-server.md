@@ -494,7 +494,8 @@ Existing TRACE clients must use this new discovery URL; the TRACE API paths are 
     "trace_endpoint": "https://lock-server.example.com/jans-lock/api/v1/audit/trace",
     "trace_bulk_endpoint": "https://lock-server.example.com/jans-lock/api/v1/audit/trace/bulk",
     "trace_record_endpoint": "https://lock-server.example.com/jans-lock/api/v1/audit/trace/records",
-    "trace_execution_endpoint": "https://lock-server.example.com/jans-lock/api/v1/audit/trace/executions"
+    "trace_execution_endpoint": "https://lock-server.example.com/jans-lock/api/v1/audit/trace/executions",
+    "trace_invocation_endpoint": "https://lock-server.example.com/jans-lock/api/v1/audit/trace/invocations"
   }
 }
 ```

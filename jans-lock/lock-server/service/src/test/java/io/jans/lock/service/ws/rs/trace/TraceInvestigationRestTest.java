@@ -502,6 +502,38 @@ class TraceInvestigationRestTest extends BaseLockServiceTest {
 	}
 
 	@Test
+	void lockT14_subMillisecondInterval_isAccepted() {
+		ingestFullChain(DOMAIN, EXEC, T0);
+
+		assertTrue(executionPage(executions(iso(T0, 100_000), iso(T0, 900_000), null, 100)).getItems().isEmpty());
+		assertTrue(invocationPage(invocations(iso(T0, 100_000), iso(T0, 900_000), null, 100)).getItems().isEmpty());
+		assertEquals(200, invocations(iso(T0, 100_000), iso(T0, 900_000), null, 100).getStatus());
+	}
+
+	@Test
+	void lockT14_subMillisecondFrom_excludesRecordOfThatSecond() {
+		ingestFullChain(DOMAIN, EXEC, T0);
+
+		assertTrue(invocationPage(invocations(iso(T0, 100_000), iso(T0 + 5), null, 100)).getItems().isEmpty());
+		assertTrue(executionPage(executions(iso(T0, 1), iso(T0 + 5), null, 100)).getItems().isEmpty());
+		assertEquals(1, invocationPage(invocations(iso(T0), iso(T0 + 5), null, 100)).getItems().size());
+	}
+
+	@Test
+	void lockT14_subMillisecondTo_includesRecordOfPreviousSecond() {
+		ingestFullChain(DOMAIN, EXEC, T0);
+
+		assertEquals(1, invocationPage(invocations(iso(T0 - 5), iso(T0, 100_000), null, 100)).getItems().size());
+		assertEquals(1, executionPage(executions(iso(T0 - 5), iso(T0, 1), null, 100)).getItems().size());
+	}
+
+	@Test
+	void lockT14_equalFractionalBounds_areInvalidInterval() {
+		assertBadRequest(() -> executions(iso(T0, 100_000), iso(T0, 100_000), null, 100), "invalid:interval");
+		assertBadRequest(() -> invocations(iso(T0, 900_000), iso(T0, 100_000), null, 100), "invalid:interval");
+	}
+
+	@Test
 	void lockT14_offsetTimestamps_areConverted() {
 		ingestFullChain(DOMAIN, EXEC, T0);
 		String from = "2023-11-15T00:13:20+02:00";
@@ -829,6 +861,14 @@ class TraceInvestigationRestTest extends BaseLockServiceTest {
 			assertEquals(Arrays.asList(ApiAccessConstants.LOCK_TRACE_INVESTIGATE_ACCESS),
 					Arrays.asList(protectedApi.scopes()), name);
 			assertFalse(Arrays.asList(protectedApi.scopes()).contains(ApiAccessConstants.LOCK_TRACE_READ_ACCESS));
+		}
+	}
+
+	@Test
+	void lockT15_bothMethodsUseTheInvestigateCedarId() {
+		for (String name : NEW_METHODS) {
+			assertEquals("lock_audit_trace_investigate", method(name).getAnnotation(ProtectedCedarlingApi.class).id(),
+					name);
 		}
 	}
 

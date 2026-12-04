@@ -19,6 +19,9 @@
 #   D  access: a trace.readonly token is refused (403) by both queries
 #   E  person query: executions started by one person, authentication resolved
 #   F  paging: count=1 and next_cursor return the same invocations
+#   G  iteration 2 checks: TRACE discovery document, missing from (400),
+#      count above the maximum (400), search retention (empty result),
+#      sub-millisecond period (200)
 #
 # Requirements: bash 4+, curl, jq, python3 with the `cryptography` package
 # (or `uv`, used to fetch `cryptography` on the fly).
@@ -196,13 +199,36 @@ py() { "${PY[@]}" "$WORK/demo_sign.py" "$@"; }
 HTTP_STATUS=""
 HTTP_BODY=""
 
+curl_quote() { # VALUE -> curl config quoted-string body on stdout; fails on other control characters
+  local v="$1" nl=$'\n' cr=$'\r' tab=$'\t' vt=$'\v'
+  if [[ "$v" =~ [[:cntrl:]] ]]; then
+    local stripped="${v//$nl/}"; stripped="${stripped//$cr/}"; stripped="${stripped//$tab/}"; stripped="${stripped//$vt/}"
+    [[ ! "$stripped" =~ [[:cntrl:]] ]] || return 1
+  fi
+  v="${v//\\/\\\\}"
+  v="${v//\"/\\\"}"
+  v="${v//$nl/\\n}"
+  v="${v//$cr/\\r}"
+  v="${v//$tab/\\t}"
+  v="${v//$vt/\\v}"
+  printf '%s' "$v"
+}
+
 pass() { PASS=$((PASS + 1)); echo "PASS  $1"; }
 fail() { FAIL=$((FAIL + 1)); echo "FAIL  $1"; [[ -n "${2:-}" ]] && echo "      $2"; return 0; }
 section() { echo; echo "=== $1"; }
 
 get_token() { # SCOPE_NAME -> token on stdout
-  local response token
-  response=$(printf 'user = "%s:%s"\n' "$CLIENT_ID" "$CLIENT_SECRET" \
+  local response token qid qsecret
+  if [[ "$CLIENT_ID" == *:* ]]; then
+    echo "client id must not contain ':'" >&2
+    return 1
+  fi
+  qid="$(curl_quote "$CLIENT_ID")" && qsecret="$(curl_quote "$CLIENT_SECRET")" || {
+    echo "client credentials contain unsupported control characters" >&2
+    return 1
+  }
+  response=$(printf 'user = "%s:%s"\n' "$qid" "$qsecret" \
     | curl "${CURL_BASE[@]}" -K - "$TOKEN_URL" -d "grant_type=client_credentials" \
         -d "scope=${SCOPE_PREFIX}/$1") || return 1
   token=$(jq -r '.access_token // empty' <<<"$response") || return 1
@@ -222,7 +248,7 @@ http() { # METHOD URL TOKEN [curl args...] -> HTTP_STATUS, HTTP_BODY
   shift 3
   local out="$WORK/response.body" cfg="$WORK/request.curlrc" auth=()
   if [[ -n "$token" ]]; then
-    printf 'header = "Authorization: Bearer %s"\n' "$token" >"$cfg"
+    printf 'header = "Authorization: Bearer %s"\n' "$(curl_quote "$token")" >"$cfg"
     auth=(-K "$cfg")
   fi
   HTTP_STATUS="$(curl "${CURL_BASE[@]}" -o "$out" -w '%{http_code}' -X "$method" ${auth[@]+"${auth[@]}"} "$@" "$url")" || HTTP_STATUS="000"
@@ -249,10 +275,10 @@ RUN_START="$(py iso -5)"
 RUN_END="$(py iso 300)"
 
 IDP="https://idp.example.org"
-PERSON_SUB="7f3c9a"
+PERSON_SUB="7f3c9a-${RUN}"
 WORKLOAD="spiffe://example.org/agent/agent-17"
 RESOURCE_TYPE="Report"
-RESOURCE_ID='Report::"q3-revenue"'
+RESOURCE_ID="Report::\"q3-revenue-${RUN}\""
 ACTION="PublishReport"
 GATEWAY="demo-gateway-1"
 SESSION="S-${RUN}"
@@ -436,7 +462,7 @@ else
   check "T1 decision resolved" '.decision.status == "resolved"' "$ITEM"
   check "T1 bootstrap resolved" '.bootstrap.status == "resolved"' "$ITEM"
   check "T1 authentication resolved" '.authentication.status == "resolved"' "$ITEM"
-  check "T1 initiator is (idp, 7f3c9a)" ".initiator == {issuer: \"$IDP\", sub: \"$PERSON_SUB\"}" "$ITEM"
+  check "T1 initiator is (idp, $PERSON_SUB)" ".initiator == {issuer: \"$IDP\", sub: \"$PERSON_SUB\"}" "$ITEM"
   check "T1 workload is agent-17" ".workload_id == \"$WORKLOAD\"" "$ITEM"
   check "T1 findings empty" '.findings == []' "$ITEM"
   check "T1 invocation record id matches" ".invocation_record.record_id == \"$R_INV1\"" "$ITEM"
@@ -543,6 +569,41 @@ if (( PAGING_OK )); then
     || fail "paging collected a different record set ($PAGES pages)" "got: $(echo $GOT) | want: $(echo $WANT)"
   [[ -z "$CURSOR" ]] && pass "last page has no next_cursor" || fail "paging did not finish within 10 pages"
 fi
+
+# --- G ------------------------------------------------------------------------
+
+section "G. Iteration 2 checks"
+
+DISCOVERY_URL="$HOST/.well-known/govops-trace-configuration"
+http GET "$DISCOVERY_URL" ""
+if [[ "$HTTP_STATUS" == "404" ]]; then
+  echo "SKIP  GovOps TRACE discovery ($DISCOVERY_URL returned 404: the discovery routing flag is probably off on this deployment)"
+elif [[ "$HTTP_STATUS" != "200" ]]; then
+  fail "GovOps TRACE discovery (HTTP $HTTP_STATUS, expected 200)" "$HTTP_BODY"
+else
+  check "discovery trace_invocation_endpoint ends with /audit/trace/invocations" '.audit.trace_invocation_endpoint | type == "string" and endswith("/audit/trace/invocations")' "$HTTP_BODY"
+  check "discovery trace_execution_endpoint ends with /audit/trace/executions" '.audit.trace_execution_endpoint | type == "string" and endswith("/audit/trace/executions")' "$HTTP_BODY"
+fi
+
+http GET "$API/invocations" "$INVESTIGATE_TOKEN" -G --data-urlencode "to=$RUN_END"
+[[ "$HTTP_STATUS" == "400" ]] && pass "/invocations without from (HTTP 400)" || fail "/invocations without from (HTTP $HTTP_STATUS, expected 400)" "$HTTP_BODY"
+check "/invocations without from: error invalid_request" '.error == "invalid_request"' "$HTTP_BODY"
+
+http GET "$API/invocations" "$INVESTIGATE_TOKEN" -G --data-urlencode "from=$RUN_START" --data-urlencode "to=$RUN_END" --data-urlencode "count=1001"
+[[ "$HTTP_STATUS" == "400" ]] && pass "/invocations count=1001 (HTTP 400)" || fail "/invocations count=1001 (HTTP $HTTP_STATUS, expected 400)" "$HTTP_BODY"
+check "/invocations count=1001: error invalid_request" '.error == "invalid_request"' "$HTTP_BODY"
+if jq -e 'has("reason")' >/dev/null 2>&1 <<<"$HTTP_BODY"; then
+  check "/invocations count=1001: reason count_out_of_range" '.reason == "count_out_of_range"' "$HTTP_BODY"
+else
+  echo "SKIP  count=1001 reason (error reasons are not enabled: body has no reason)"
+fi
+
+http GET "$API/invocations" "$INVESTIGATE_TOKEN" -G --data-urlencode "from=2020-01-01T00:00:00Z" --data-urlencode "to=2020-01-02T00:00:00Z"
+[[ "$HTTP_STATUS" == "200" ]] && pass "/invocations window older than retention (HTTP 200)" || fail "/invocations window older than retention (HTTP $HTTP_STATUS, expected 200)" "$HTTP_BODY"
+check "retention window: items empty, no next_cursor" '(.items // null) == [] and (has("next_cursor") | not)' "$HTTP_BODY"
+
+http GET "$API/invocations" "$INVESTIGATE_TOKEN" -G --data-urlencode "from=${RUN_START%Z}.0001Z" --data-urlencode "to=${RUN_START%Z}.0009Z"
+[[ "$HTTP_STATUS" == "200" ]] && pass "/invocations sub-millisecond window (HTTP 200)" || fail "/invocations sub-millisecond window (HTTP $HTTP_STATUS, expected 200)" "$HTTP_BODY"
 
 # --- answer -------------------------------------------------------------------
 

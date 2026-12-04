@@ -627,6 +627,47 @@ public class TraceMvp1LinkStatusTest {
 	// -- bootstrap candidates -----------------------------------------------------------------------
 
 	@Test
+	void bootstrapLink_bootstrapAfterMoreThanThousandRecords_resolved() {
+		Chain chain = new Chain();
+		env.ingest(env.authentication(chain.auth, SESSION));
+		ingestFillers(EXEC, 1001);
+		env.ingest(env.bootstrap(chain.started, EXEC, SESSION, TokenSpec.jti("access_token", JTI)).withParent(
+				AUTH_PRODUCER, chain.auth, TraceConstants.RELATIONSHIP_AUTHENTICATED_BY));
+		env.ingest(env.invocation(chain.invoked, EXEC, TokenSpec.jti("access_token", JTI)));
+
+		InvocationItem item = onlyInvocation();
+
+		assertResolved(item.getBootstrapLink());
+		assertEquals(new RecordRef(AUTH_PRODUCER, chain.started), item.getBootstrapLink().getTargetRef());
+		assertResolved(item.getAuthenticationLink());
+		assertEquals(PERSON_SUB, item.getInitiator().getSub());
+	}
+
+	@Test
+	void bootstrapLink_secondBootstrapAfterMoreThanThousandRecords_multipleCandidates() {
+		Chain chain = new Chain();
+		String secondStarted = TraceRecordBuilder.freshRecordId();
+		env.ingest(env.authentication(chain.auth, SESSION));
+		env.ingest(env.bootstrap(chain.started, EXEC, SESSION, TokenSpec.jti("access_token", JTI)).withParent(
+				AUTH_PRODUCER, chain.auth, TraceConstants.RELATIONSHIP_AUTHENTICATED_BY));
+		ingestFillers(EXEC, 1001);
+		env.ingest(env.bootstrap(secondStarted, EXEC, SESSION, TokenSpec.jti("access_token", JTI)).withParent(
+				AUTH_PRODUCER, chain.auth, TraceConstants.RELATIONSHIP_AUTHENTICATED_BY));
+		env.ingest(env.invocation(chain.invoked, EXEC, TokenSpec.jti("access_token", JTI)));
+
+		InvocationItem item = onlyInvocation();
+
+		assertLink(LinkStatus.CONFLICT, LinkReason.MULTIPLE_CANDIDATES, item.getBootstrapLink());
+		assertNull(item.getInitiator());
+	}
+
+	private void ingestFillers(String exec, int count) {
+		for (int i = 0; i < count; i++) {
+			env.ingest(env.decision(TraceRecordBuilder.freshRecordId(), exec, TokenSpec.jti("access_token", JTI)));
+		}
+	}
+
+	@Test
 	void bootstrapLink_twoBootstrapsForOneExecution_multipleCandidates() {
 		Chain chain = new Chain();
 		String secondStarted = TraceRecordBuilder.freshRecordId();

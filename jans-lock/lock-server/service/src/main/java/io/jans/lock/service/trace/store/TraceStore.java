@@ -91,6 +91,13 @@ public interface TraceStore {
 	List<StoredTraceRecord> findRecordsByExecution(ExecutionIdentity exec, int start, int count);
 
 	/**
+	 * @return records of the given execution (same domain, same execution key) whose event kind equals
+	 *         {@code eventKind}, ordered by {@code receiptSequence} ascending, at most {@code limit};
+	 *         empty when {@code limit} is not positive or nothing matches
+	 */
+	List<StoredTraceRecord> findRecordsByExecutionAndKind(ExecutionIdentity exec, String eventKind, int limit);
+
+	/**
 	 * Bare-{@code trace_execution_id} lookup, ignoring {@code execution_authority} — distinct
 	 * authorities that have used this execution id in the domain (design §14).
 	 */

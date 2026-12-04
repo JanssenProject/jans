@@ -256,6 +256,51 @@ public abstract class TraceStoreContractTest {
 
 	// -- records: execution ordering -----------------------------------------------------------
 
+	private StoredTraceRecord newKindRecord(String recordId, String authority, String execId, long receiptSeq,
+			String eventKind) {
+		StoredTraceRecord row = newRecord("producer-1", recordId, authority, execId, 1L, receiptSeq);
+		return new StoredTraceRecord(row.getIdentity(), row.getAssertionRaw(), row.getContentDigest(),
+				row.getVerification(), row.getReceipt(), row.getFlags(), row.getExecution(), row.getChainPosition(),
+				row.getPrevRecordHash(), row.getTokenRefs(), eventKind, row.getSignedAt(), row.getNodeId(),
+				row.getCreatedAtMs(), row.getVersion());
+	}
+
+	@Test
+	void testFindRecordsByExecutionAndKind_onlyMatchingExecutionAndKind_inReceiptOrder() throws Exception {
+		String started = TraceConstants.EVENT_KIND_EXECUTION_STARTED;
+		store.insertRecord(newKindRecord("started-3", "authority-1", "exec-1", 30L, started));
+		store.insertRecord(newKindRecord("invoked-1", "authority-1", "exec-1", 10L,
+				TraceConstants.EVENT_KIND_CAPABILITY_INVOKED));
+		store.insertRecord(newKindRecord("started-1", "authority-1", "exec-1", 20L, started));
+		store.insertRecord(newKindRecord("other-exec", "authority-1", "exec-2", 21L, started));
+		store.insertRecord(newKindRecord("other-authority", "authority-2", "exec-1", 22L, started));
+		ExecutionIdentity exec = new ExecutionIdentity(DOMAIN, "authority-1", "exec-1");
+
+		assertEquals(Arrays.asList("started-1", "started-3"), recordIds(store.findRecordsByExecutionAndKind(exec, started, 10)));
+		assertEquals(Arrays.asList("started-1"), recordIds(store.findRecordsByExecutionAndKind(exec, started, 1)));
+		assertTrue(store.findRecordsByExecutionAndKind(exec, started, 0).isEmpty());
+	}
+
+	@Test
+	void testFindRecordsByExecutionAndKind_noMatch_empty() throws Exception {
+		store.insertRecord(newKindRecord("invoked-1", "authority-1", "exec-1", 10L,
+				TraceConstants.EVENT_KIND_CAPABILITY_INVOKED));
+
+		assertTrue(store.findRecordsByExecutionAndKind(new ExecutionIdentity(DOMAIN, "authority-1", "exec-1"),
+				TraceConstants.EVENT_KIND_EXECUTION_STARTED, 10).isEmpty());
+		assertTrue(store.findRecordsByExecutionAndKind(new ExecutionIdentity(DOMAIN, "authority-1", "unknown"),
+				TraceConstants.EVENT_KIND_CAPABILITY_INVOKED, 10).isEmpty());
+	}
+
+	@Test
+	void testFindRecordsByExecutionAndKind_otherDomain_notReturned() throws Exception {
+		store.insertRecord(newKindRecord("started-1", "authority-1", "exec-1", 10L,
+				TraceConstants.EVENT_KIND_EXECUTION_STARTED));
+
+		assertTrue(store.findRecordsByExecutionAndKind(new ExecutionIdentity("other-domain", "authority-1", "exec-1"),
+				TraceConstants.EVENT_KIND_EXECUTION_STARTED, 10).isEmpty());
+	}
+
 	@Test
 	void testFindRecordsByExecution_orderedByReceiptSequenceAscending() throws Exception {
 		StoredTraceRecord third = newRecord("producer-1", "record-3", "authority-1", "exec-1", 1L, 30L);

@@ -338,8 +338,12 @@ public class TraceRestWebServiceImpl extends BaseResource implements TraceRestWe
 		if (StringUtils.isBlank(value)) {
 			return null;
 		}
+		return parseInstant(value, fieldName).toEpochMilli();
+	}
+
+	private static Instant parseInstant(String value, String fieldName) {
 		try {
-			return OffsetDateTime.parse(value.trim()).toInstant().toEpochMilli();
+			return OffsetDateTime.parse(value.trim()).toInstant();
 		} catch (DateTimeParseException ex) {
 			throw new TraceValidationException(TraceErrorResponseType.INVALID_REQUEST, "invalid:" + fieldName, ex);
 		}
@@ -477,20 +481,20 @@ public class TraceRestWebServiceImpl extends BaseResource implements TraceRestWe
 		int maxPageSize = config.getInvestigationMaxPageSize();
 		int effectiveCount = count == DEFAULT_COUNT && maxPageSize < DEFAULT_COUNT ? maxPageSize : count;
 		requireCountInRange(effectiveCount, maxPageSize);
-		Long fromMs = parseTimestamp(requireText(from, "from"), "from");
-		Long toMs = parseTimestamp(requireText(to, "to"), "to");
-		if (fromMs >= toMs) {
+		Instant fromAt = parseInstant(requireText(from, "from"), "from");
+		Instant toAt = parseInstant(requireText(to, "to"), "to");
+		if (!fromAt.isBefore(toAt)) {
 			throw new TraceValidationException(TraceErrorResponseType.INVALID_REQUEST, "invalid:interval");
 		}
 		IndexPosition after = InvestigationCursor.decode(cursor);
 		long horizonSec = Instant.now(clock).getEpochSecond()
 				- config.getInvestigationSearchRetentionDays() * SECONDS_PER_DAY;
-		long fromSec = Math.max(ceilSeconds(fromMs), horizonSec);
-		return new InvestigationWindow(fromSec, ceilSeconds(toMs), after, effectiveCount);
+		long fromSec = Math.max(ceilSeconds(fromAt), horizonSec);
+		return new InvestigationWindow(fromSec, ceilSeconds(toAt), after, effectiveCount);
 	}
 
-	private static long ceilSeconds(long epochMs) {
-		return -Math.floorDiv(-epochMs, 1000L);
+	private static long ceilSeconds(Instant instant) {
+		return instant.getNano() == 0 ? instant.getEpochSecond() : instant.getEpochSecond() + 1;
 	}
 
 	private static String nextCursor(InvestigationPage<?> page) {

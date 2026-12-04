@@ -318,6 +318,14 @@ public class InMemoryTraceStore implements TraceStore {
 	}
 
 	@Override
+	public List<StoredTraceRecord> findRecordsByExecutionAndKind(ExecutionIdentity exec, String eventKind, int limit) {
+		return recordsByKey.values().stream()
+				.filter(r -> exec.equals(r.getExecution()) && eventKind.equals(r.getEventKind()))
+				.sorted(Comparator.comparingLong(r -> r.getReceipt().getReceiptSequence())).limit(Math.max(0, limit))
+				.map(StoredTraceRecord::copy).collect(Collectors.toList());
+	}
+
+	@Override
 	public List<StoredTraceRecord> findRecordsByPolicy(String domainId, PolicyRecordQuery query, int start, int count) {
 		return recordsByKey.values().stream()
 				.filter(r -> r.getIdentity().getDomainId().equals(domainId) && query.matches(r))

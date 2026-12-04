@@ -73,6 +73,7 @@ public class OrmTraceStore implements TraceStore {
 	private static final String ATTR_DOMAIN_ID = "jansTraceDomainId";
 	private static final String ATTR_RECORD_ID = "jansTraceRecordId";
 	private static final String ATTR_EXEC_KEY = "jansTraceExecKey";
+	private static final String ATTR_EVENT_KIND = "jansTraceEventKind";
 	private static final String ATTR_EXEC_ID = "jansTraceExecId";
 	private static final String ATTR_EXEC_AUTHORITY = "jansTraceExecAuthority";
 	private static final String ATTR_CHAIN_POS_KEY = "jansTraceChainPosKey";
@@ -267,6 +268,19 @@ public class OrmTraceStore implements TraceStore {
 				TraceRecordEntry.class, filter, null, ATTR_RECEIPT_SEQ, SortOrder.ASCENDING, Math.max(0, start), count,
 				count);
 		return toStoredList(exec.getDomainId(), paged.getEntries());
+	}
+
+	@Override
+	public List<StoredTraceRecord> findRecordsByExecutionAndKind(ExecutionIdentity exec, String eventKind, int limit) {
+		if (limit <= 0) {
+			return Collections.emptyList();
+		}
+		String key = traceKeys.executionKey(exec);
+		Filter filter = Filter.createANDFilter(Filter.createEqualityFilter(ATTR_DOMAIN_ID, exec.getDomainId()),
+				Filter.createEqualityFilter(ATTR_EXEC_KEY, key), Filter.createEqualityFilter(ATTR_EVENT_KIND, eventKind));
+		List<TraceRecordEntry> entries = persistenceEntryManager.findEntries(recordsBase(), TraceRecordEntry.class,
+				filter, null, ATTR_RECEIPT_SEQ, SortOrder.ASCENDING, 0, limit, limit);
+		return toStoredList(exec.getDomainId(), entries);
 	}
 
 	@Override
