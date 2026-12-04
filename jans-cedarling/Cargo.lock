@@ -774,6 +774,7 @@ dependencies = [
  "gloo-timers",
  "hdrhistogram",
  "jans-trace-core",
+ "js-sys",
  "jsonschema",
  "jsonwebtoken",
  "mockito",
@@ -880,6 +881,7 @@ name = "cedarling_wasm"
 version = "0.0.0"
 dependencies = [
  "cedarling",
+ "jans-trace-core",
  "serde",
  "serde-wasm-bindgen",
  "serde_json",
