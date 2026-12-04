@@ -459,9 +459,13 @@ records that must stand as evidence, run Cedarling on a server.
 
 ### Page lifetime
 
-Records wait in memory until they are sent. When the page closes, the records
-not yet sent are lost. Where the application can, await `cedarling.shutDown()`
-before the page goes away: it sends what is queued once, without retries.
+Records wait in memory until they are sent. Await `cedarling.shutDown()` at a
+point your application controls, such as logout or when the component that holds
+Cedarling unmounts: it sends what is queued once, without retries, and each
+request waits at most `CEDARLING_HTTP_REQUEST_TIMEOUT`. Do not call it from
+`beforeunload`, `pagehide` or `unload`: the browser does not wait for the
+promise and cancels the requests as the page goes away. Records still queued
+when the page closes are lost.
 
 Each page load starts a new producer chain. With
 `chainRegistrationMode: FIRST_OBSERVED`, Lock Server registers a chain for
