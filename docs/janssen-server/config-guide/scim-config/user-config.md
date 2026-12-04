@@ -566,6 +566,7 @@ In response `user.json` we will get
 }
 ```
 
+<a id="create-an-user"></a>
 ### Create a User
 
 Let's start creating a dummy user. A client sends a POST request containing a "User" to the "/Users" endpoint.
