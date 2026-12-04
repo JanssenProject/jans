@@ -141,14 +141,14 @@ public class Collector {
             }
         }
 
-        IntHMap failedFlowsCount = new IntHMap();
+        IntHMap failedFlowsTime = new IntHMap();
         for (Map.Entry<Triad, LongAdder> e : failedCounter.entrySet()) {
 
             Triad t = e.getKey();
             int hash = t.hfqn;
             int sum = (int) e.getValue().sumThenReset();
 
-            failedFlowsCount.compute(hash, (k, v) -> v == null ? 0 : v + sum);            
+            failedFlowsTime.merge(hash, sum, (a, b) -> a + b);            
             FlowMetrics meth = gata.get(hash);
 
             if (meth == null) {
@@ -194,7 +194,7 @@ public class Collector {
             int hash = e.getKey();
             double sum = e.getValue().sumThenReset();
             
-            Integer total = failedFlowsCount.get(hash);
+            Integer total = failedFlowsTime.get(hash);
             //this won't be null, in theory
             if (total == null) continue;
 
