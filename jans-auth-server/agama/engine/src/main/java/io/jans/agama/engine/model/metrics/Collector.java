@@ -82,9 +82,9 @@ public class Collector {
                 bb = bb.putInt(herror);
             }
             if (!minLine) {
-                bb = bb.putShort(line);
+                bb = bb.put(line);
             }
-            return bb.array().hashCode();
+            return Arrays.hashCode(bb.array());
             
         }
 

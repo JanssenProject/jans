@@ -46,14 +46,15 @@ public class MetricsAggregation {
         isActive = new AtomicBoolean(false);
         
         //Send event when the next hour starts
-        int delay = 60 - OffsetTime.now(ZoneOffset.UTC).getMinute();
+        OffsetTime now = OffsetTime.now(ZoneOffset.UTC);
+        int delay = 3600 - 60 * now.getMinute() - now.getSecond();
         timerEvent.fire(new TimerEvent(new TimerSchedule(delay, INTERVAL),
                 new MetricsAggregationEvent(), Scheduled.Literal.INSTANCE));
         
     }
     
     @Asynchronous
-    public void run(@Observes @Scheduled TranspilationEvent event) {
+    public void run(@Observes @Scheduled MetricsAggregationEvent event) {
 
         if (!futils.serviceEnabled()) return;
 
