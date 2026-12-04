@@ -44,7 +44,7 @@ When iterations is 3
     ...
 ```
 
-is used to determine if three wrong attempts to lookup the username occurred. In such case, the flow just finishes with failure, otherwise a value like the below is returned to the caller:
+is used to determine if three wrong attempts to look up the username occurred. In such case, the flow just finishes with failure, otherwise a value like the below is returned to the caller:
 
 ```
 { success: true, data: { userId: "...", givenName: "...",  phone: "..." } }

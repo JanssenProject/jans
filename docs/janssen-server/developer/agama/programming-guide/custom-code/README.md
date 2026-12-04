@@ -41,7 +41,7 @@ Note the use of `Configs` directive. Here is an example of how Agama variable `c
 
 `showIntro` determines if the "welcome page" should be displayed, while `pages` is the list of (question) HTML pages to display. Every page is associated an identifier and a physical location. The templates for this example can be found [here](https://github.com/JanssenProject/jans/blob/main/docs/janssen-server/developer/agama/programming-guide/custom-code/project/web/q). Every page features a single answer.
 
-Note these templates are made up of common markup, with the only exception of the wrapping `macro` tag. This is a freemaker directive that will be regarded soon.
+Note these templates are made up of common markup, with the only exception of the wrapping `macro` tag. This is a FreeMarker directive that will be regarded soon.
 
 ### Welcome page
 
@@ -88,7 +88,7 @@ Inside the form, the [macro](https://freemarker.apache.org/docs/dgui_misc_userde
 
 Another important convention followed by question templates in this project is the naming of form fields. It is assumed all input fields are named `option` in the HTML markup. This suits well for a set of checkboxes or radio buttons. For free editable text, the name `text` must be used.
 
-Also, there is some JavaScript code employed to fill the form controls with decisions and text that may have been previously entered. Recall the flow allows to navigate backwards and forwards so earlier selections have to be "restored". The analysis of the JavaScript logic is left as an exercise to the reader.
+Also, there is some JavaScript code employed to fill the form controls with decisions and text that may have been previously entered. Recall the flow allows navigating backwards and forwards so earlier selections have to be "restored". The analysis of the JavaScript logic is left as an exercise to the reader.
 
 Once `RRF` returns, method `storeAnswer` is called by passing both `option` and `text` values, as well as the question identifier.
 

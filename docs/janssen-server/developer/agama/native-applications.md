@@ -21,9 +21,9 @@ In this document, we present an overview of how the endpoint works to make your 
 
 ## How do flows actually run?
 
-Before getting into the technicalities, let's cover some key preliminar concepts.
+Before getting into the technicalities, let's cover some key preliminary concepts.
 
-The engine - the piece of software that actually runs flows - is eminently driven by HTTP requests. This is unsurprising because the main "consumers" of the engine are web browsers. When targetting native apps, the engine remains the same, and flows still run at the server side. This means native apps won't hold any business logic, or make computations of significance.
+The engine - the piece of software that actually runs flows - is eminently driven by HTTP requests. This is unsurprising because the main "consumers" of the engine are web browsers. When targeting native apps, the engine remains the same, and flows still run at the server side. This means native apps won't hold any business logic, or make computations of significance.
 
 The [RRF](../../../agama/language-reference.md#rrf) (render-reply-fetch) Agama instruction is of paramount importance in flows. In a regular web setting, it involves three steps:
 
@@ -185,7 +185,7 @@ From here onwards, requests must contain the following parameters:
 |`data`|A JSON object that will become the result of the RRF instruction the flow is paused at. If the given RRF has no assignment associated, an empty object must be passed: `{ }`|
 
 !!! Note
-    Whenever a request is missing the `auth_session` param, it is assumed the [inital request](#initial-request) is being attempted.
+    Whenever a request is missing the `auth_session` param, it is assumed the [initial request](#initial-request) is being attempted.
 
 Let's assume the user entered `Joan` as username in the app. A request like the below can then be issued so the variable `obj` at line 4 is assigned a value:
 
@@ -322,7 +322,7 @@ Content-Type: application/json
 
 ### Failed flows
 
-Many times, flows simply fail as a way to reject access. This is achived in Agama by using code like:
+Many times, flows simply fail as a way to reject access. This is achieved in Agama by using code like:
 
 ```
 obj = { success: false, error: "You are too suspicious" }

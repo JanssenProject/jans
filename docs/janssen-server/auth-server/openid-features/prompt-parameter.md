@@ -15,7 +15,7 @@ tags:
 It is enabled by default. However `prompt=create` can be entirely disabled if set
 AS configuration property `disablePromptCreate` to `true`.
 
-By default for `prompt=create` `createUser` page is shown which allows to enter basic information:
+By default for `prompt=create` `createUser` page is shown which allows entering basic information:
 - display name
 - email
 - login

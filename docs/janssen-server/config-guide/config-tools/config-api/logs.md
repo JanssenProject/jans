@@ -126,7 +126,7 @@ Log configuration is stored in DB along with the config-application other config
 | Field  | Description |Example |
 |--|--|--|
 |enabled | Flag to enable and disable audit log | true , default value is true, to enable audit logging|
-|ignoreHttpMethod |HTTP methods for which audit is disabled |@jakarta.ws.rs.GET(), @jakarta.ws.rs.PATCH(), @jakarta.ws.rs.PATCH(), etc|
+|ignoreHttpMethod |HTTP methods for which audit is disabled |@jakarta.ws.rs.GET(), @jakarta.ws.rs.PATCH(), @jakarta.ws.rs.PATCH(), etc.|
 |headerAttributes |List of HTTP header attributes whose value is to be logged |User-inum|
 
 #### File name and location on server
