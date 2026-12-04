@@ -22,7 +22,6 @@ import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
-import java.util.Base64;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -157,8 +156,6 @@ public class TraceRestWebServiceImpl extends BaseResource implements TraceRestWe
 	private static final int DEFAULT_COUNT = 100;
 
 	private static final long SECONDS_PER_DAY = 86400L;
-
-	private static final int MAX_CURSOR_OFFSET = Integer.MAX_VALUE - MAX_COUNT - 2;
 
 	private static final ObjectMapper ASSERTION_MAPPER = new ObjectMapper();
 
@@ -383,13 +380,14 @@ public class TraceRestWebServiceImpl extends BaseResource implements TraceRestWe
 	@Override
 	public Response investigateExecutions(String personIssuer, String personSub, String from, String to,
 			String cursor, int count) {
-		AuditLogEntry auditLogEntry = newAuditLogEntry(AuditActionType.TRACE_EXECUTION_READ);
+		AuditLogEntry auditLogEntry = newAuditLogEntry(AuditActionType.TRACE_INVESTIGATE);
 
 		Response response = null;
 		String clientId = null;
 		int resultCount = -1;
 		try {
 			checkEnabled();
+			clientId = readClientIdQuietly();
 			String issuer = requireText(personIssuer, "person_issuer");
 			String sub = requireText(personSub, "person_sub");
 			InvestigationWindow window = parseWindow(from, to, cursor, count);
@@ -423,13 +421,14 @@ public class TraceRestWebServiceImpl extends BaseResource implements TraceRestWe
 	@Override
 	public Response investigateInvocations(String resourceType, String resourceId, String from, String to,
 			String cursor, int count) {
-		AuditLogEntry auditLogEntry = newAuditLogEntry(AuditActionType.TRACE_EXECUTION_READ);
+		AuditLogEntry auditLogEntry = newAuditLogEntry(AuditActionType.TRACE_INVESTIGATE);
 
 		Response response = null;
 		String clientId = null;
 		int resultCount = -1;
 		try {
 			checkEnabled();
+			clientId = readClientIdQuietly();
 			String type = requireText(resourceType, "resource_type");
 			String id = requireText(resourceId, "resource_id");
 			InvestigationWindow window = parseWindow(from, to, cursor, count);
@@ -537,6 +536,19 @@ public class TraceRestWebServiceImpl extends BaseResource implements TraceRestWe
 
 	private boolean useBatchPath(TraceConfiguration config) {
 		return config.isBatchIngestEnabled() && ingestionService.isBatchIngestAvailable();
+	}
+
+	/**
+	 * Reads the client ID of the caller for the investigation log line. A failure is swallowed here: the
+	 * same lookup runs again in {@link #resolveContext()} at its original position and raises the error
+	 * there, so the order of errors is unchanged.
+	 */
+	private String readClientIdQuietly() {
+		try {
+			return submitterIdentityService.resolve(currentRequest()).getClientId();
+		} catch (RuntimeException ex) {
+			return null;
+		}
 	}
 
 	private TraceRequestContext resolveContext() {

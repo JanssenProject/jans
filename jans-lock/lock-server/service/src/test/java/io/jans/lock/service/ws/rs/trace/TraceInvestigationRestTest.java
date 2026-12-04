@@ -13,6 +13,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.lenient;
@@ -60,6 +61,7 @@ import io.jans.core.cedarling.service.security.api.ProtectedCedarlingApi;
 import io.jans.lock.model.config.AppConfiguration;
 import io.jans.lock.model.error.ErrorResponseFactory;
 import io.jans.lock.model.error.TraceErrorResponseType;
+import io.jans.lock.service.trace.error.TraceValidationException;
 import io.jans.lock.model.trace.api.TraceExecutionPageResponse;
 import io.jans.lock.model.trace.api.TraceInvocationItemResponse;
 import io.jans.lock.model.trace.api.TraceInvocationPageResponse;
@@ -881,7 +883,7 @@ class TraceInvestigationRestTest extends BaseLockServiceTest {
 		ArgumentCaptor<AuditLogEntry> entries = ArgumentCaptor.forClass(AuditLogEntry.class);
 		verify(applicationAuditLogger, times(2)).log(entries.capture(), eq(true));
 		for (AuditLogEntry entry : entries.getAllValues()) {
-			assertEquals(AuditActionType.TRACE_EXECUTION_READ, entry.getAction());
+			assertEquals(AuditActionType.TRACE_INVESTIGATE, entry.getAction());
 		}
 
 		List<String> lines = Mockito.mockingDetails(log).getInvocations().stream()
@@ -910,6 +912,69 @@ class TraceInvestigationRestTest extends BaseLockServiceTest {
 
 		verify(applicationAuditLogger, times(1)).log(any(), eq(false));
 		assertEquals(1, Mockito.mockingDetails(log).getInvocations().stream().filter(inv -> inv.getMethod().getName().equals("info")).count());
+	}
+
+	@Test
+	void lockT24_rejectedCall_isAuditedAsInvestigateAndLogsClientId() {
+		assertBadRequest(() -> invocations(null, null, null, 100), "missing:from");
+		assertBadRequest(() -> executions(null, null, null, 100), "missing:from");
+
+		ArgumentCaptor<AuditLogEntry> entries = ArgumentCaptor.forClass(AuditLogEntry.class);
+		verify(applicationAuditLogger, times(2)).log(entries.capture(), eq(false));
+		for (AuditLogEntry entry : entries.getAllValues()) {
+			assertEquals(AuditActionType.TRACE_INVESTIGATE, entry.getAction());
+		}
+
+		List<String> lines = infoLines();
+		assertEquals(2, lines.size());
+		for (String line : lines) {
+			assertTrue(line.contains("clientId: {}"), line);
+			assertTrue(line.contains(CLIENT_ID), line);
+		}
+	}
+
+	@Test
+	void lockT24_unboundClientWithBadParameters_stillGetsBadRequest_andNoClientIdIsLogged() {
+		when(submitterIdentityService.resolve(any()))
+				.thenThrow(new TraceValidationException(TraceErrorResponseType.CLIENT_NOT_BOUND, "no_authenticated_client"));
+
+		assertBadRequest(() -> invocations(null, null, null, 100), "missing:from");
+		WebApplicationException ex = assertThrows(WebApplicationException.class,
+				() -> invocations(iso(T0 - 10), iso(T0 + 10), null, 100));
+		assertEquals(TraceErrorResponseType.CLIENT_NOT_BOUND.getParameter(),
+				((Map<?, ?>) ex.getResponse().getEntity()).get("error"));
+		assertFalse(infoLines().get(0).contains(CLIENT_ID));
+	}
+
+	@Test
+	void lockT24_auditEntryDoesNotCarryResultContent() {
+		Chain chain = ingestFullChain(DOMAIN, EXEC, T0);
+
+		TraceInvocationPageResponse invocationPage = invocationPage(invocations(iso(T0 - 10), iso(T0 + 10), null, 100));
+		TraceExecutionPageResponse executionPage = executionPage(executions(iso(T0 - 10), iso(T0 + 10), null, 100));
+		assertEquals(1, invocationPage.getItems().size());
+		assertEquals(1, executionPage.getItems().size());
+		assertBadRequest(() -> invocations(null, null, null, 100), "missing:from");
+
+		ArgumentCaptor<AuditLogEntry> entries = ArgumentCaptor.forClass(AuditLogEntry.class);
+		verify(applicationAuditLogger, times(3)).log(entries.capture(), anyBoolean());
+		for (AuditLogEntry entry : entries.getAllValues()) {
+			String content = entry.getIp() + "|" + entry.getAction() + "|" + entry.getTimestamp() + "|"
+					+ entry.getMacAddress() + "|" + entry.isSuccess();
+			for (String leaked : Arrays.asList(chain.invoked, chain.started, chain.auth, chain.decision, WORKLOAD,
+					RESOURCE_ID, RESOURCE_TYPE)) {
+				assertFalse(content.contains(leaked), "audit entry leaks " + leaked + ": " + content);
+			}
+		}
+	}
+
+	private List<String> infoLines() {
+		return Mockito.mockingDetails(log).getInvocations().stream()
+				.filter(inv -> inv.getMethod().getName().equals("info"))
+				.map(inv -> Arrays.stream(inv.getRawArguments())
+						.flatMap(arg -> arg instanceof Object[] ? Arrays.stream((Object[]) arg) : Stream.of(arg))
+						.map(String::valueOf).collect(Collectors.joining(" | ")))
+				.collect(Collectors.toList());
 	}
 
 	// -- search retention and maximum page size ---------------------------------------------------
