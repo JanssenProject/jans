@@ -140,6 +140,8 @@ def _transform_lock_dynamic_config(conf, manager):
         ("policyReleaseRetentionDays", 30),
         ("correlationRetryLimit", 3),
         ("chainRegistrationMode", "PRE_REGISTERED"),
+        ("investigationSearchRetentionDays", 90),
+        ("investigationMaxPageSize", 1000),
     ]:
         if tconf_k not in conf["traceConfiguration"]:
             conf["traceConfiguration"][tconf_k] = tconf_v
