@@ -106,7 +106,7 @@ Making changes in the schema to add custom columns/attributes
                 name: custom-schema-cm 
     ```
 
-1.  Run helm install or helm upgrade if Jans has been already installed.
+1.  Run helm install or helm upgrade if Janssen Server has been already installed.
 
     ```bash
     helm upgrade <helm-release-name> janssen/janssen -n <namespace> -f override.yaml --version=1.0.x

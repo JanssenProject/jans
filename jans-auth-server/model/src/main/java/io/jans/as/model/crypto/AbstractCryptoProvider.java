@@ -35,6 +35,8 @@ import java.util.*;
  */
 public abstract class AbstractCryptoProvider {
 
+    public static final int DEFAULT_RSA_KEY_LENGTH = 3072;
+
     protected static final Logger LOG = Logger.getLogger(AbstractCryptoProvider.class);
 
     private static final String DEF_EXPIRESON = "\n\tExpires On: ";

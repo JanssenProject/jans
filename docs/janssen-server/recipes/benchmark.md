@@ -167,7 +167,7 @@ A Kubernetes cluster can be created with three nodes or more in one region and t
 
 ## Load-test
 
-Our tests used 10 million users that were loaded. We have created a docker image to load users. That same image is also used to load test Janssen using jmeter tests for the `Authorization code` flow. More tests will come!. This image will load users and use a unique password for each user.
+Our tests used 10 million users that were loaded. We have created a docker image to load users. That same image is also used to load test Janssen Server using jmeter tests for the `Authorization code` flow. More tests will come!. This image will load users and use a unique password for each user.
 
 ### Loading users
 

@@ -20,6 +20,7 @@ import java.nio.charset.StandardCharsets;
 import java.time.OffsetDateTime;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
+import java.util.Base64;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -150,6 +151,8 @@ public class TraceRestWebServiceImpl extends BaseResource implements TraceRestWe
 	private static final int MIN_COUNT = 1;
 
 	private static final int MAX_COUNT = 1000;
+
+	private static final int MAX_CURSOR_OFFSET = Integer.MAX_VALUE - MAX_COUNT - 2;
 
 	private static final ObjectMapper ASSERTION_MAPPER = new ObjectMapper();
 
