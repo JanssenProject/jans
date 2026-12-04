@@ -17,6 +17,8 @@ import java.nio.charset.CharacterCodingException;
 import java.nio.charset.CharsetDecoder;
 import java.nio.charset.CodingErrorAction;
 import java.nio.charset.StandardCharsets;
+import java.time.Clock;
+import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
@@ -152,6 +154,10 @@ public class TraceRestWebServiceImpl extends BaseResource implements TraceRestWe
 
 	private static final int MAX_COUNT = 1000;
 
+	private static final int DEFAULT_COUNT = 100;
+
+	private static final long SECONDS_PER_DAY = 86400L;
+
 	private static final int MAX_CURSOR_OFFSET = Integer.MAX_VALUE - MAX_COUNT - 2;
 
 	private static final ObjectMapper ASSERTION_MAPPER = new ObjectMapper();
@@ -182,6 +188,12 @@ public class TraceRestWebServiceImpl extends BaseResource implements TraceRestWe
 
 	@Inject
 	private ApplicationAuditLogger applicationAuditLogger;
+
+	private Clock clock = Clock.systemUTC();
+
+	void setClock(Clock clock) {
+		this.clock = clock;
+	}
 
 	@Override
 	public Response submitRecord(InputStream body, HttpServletRequest request, SecurityContext sec) {
@@ -384,13 +396,16 @@ public class TraceRestWebServiceImpl extends BaseResource implements TraceRestWe
 
 			TraceRequestContext context = resolveContext();
 			clientId = context.getClientId();
-			InvestigationPage<ExecutionItem> found = investigationService.findExecutionsByInitiator(
-					context.getEvidenceDomainId(), issuer, sub, window.fromSec, window.toSecExclusive, window.after,
-					window.count);
-
 			TraceExecutionPageResponse dto = new TraceExecutionPageResponse();
-			dto.setItems(found.getItems().stream().map(this::toExecutionItem).collect(Collectors.toList()));
-			dto.setNextCursor(nextCursor(found));
+			if (window.isEmpty()) {
+				dto.setItems(new ArrayList<>());
+			} else {
+				InvestigationPage<ExecutionItem> found = investigationService.findExecutionsByInitiator(
+						context.getEvidenceDomainId(), issuer, sub, window.fromSec, window.toSecExclusive,
+						window.after, window.count);
+				dto.setItems(found.getItems().stream().map(this::toExecutionItem).collect(Collectors.toList()));
+				dto.setNextCursor(nextCursor(found));
+			}
 			resultCount = dto.getItems().size();
 			response = Response.ok(dto).cacheControl(ServerUtil.cacheControl(true))
 					.header(ServerUtil.PRAGMA, ServerUtil.NO_CACHE).build();
@@ -421,13 +436,16 @@ public class TraceRestWebServiceImpl extends BaseResource implements TraceRestWe
 
 			TraceRequestContext context = resolveContext();
 			clientId = context.getClientId();
-			InvestigationPage<InvocationItem> found = investigationService.findInvocationsByResource(
-					context.getEvidenceDomainId(), type, id, window.fromSec, window.toSecExclusive, window.after,
-					window.count);
-
 			TraceInvocationPageResponse dto = new TraceInvocationPageResponse();
-			dto.setItems(found.getItems().stream().map(this::toInvocationItem).collect(Collectors.toList()));
-			dto.setNextCursor(nextCursor(found));
+			if (window.isEmpty()) {
+				dto.setItems(new ArrayList<>());
+			} else {
+				InvestigationPage<InvocationItem> found = investigationService.findInvocationsByResource(
+						context.getEvidenceDomainId(), type, id, window.fromSec, window.toSecExclusive, window.after,
+						window.count);
+				dto.setItems(found.getItems().stream().map(this::toInvocationItem).collect(Collectors.toList()));
+				dto.setNextCursor(nextCursor(found));
+			}
 			resultCount = dto.getItems().size();
 			response = Response.ok(dto).cacheControl(ServerUtil.cacheControl(true))
 					.header(ServerUtil.PRAGMA, ServerUtil.NO_CACHE).build();
@@ -449,15 +467,27 @@ public class TraceRestWebServiceImpl extends BaseResource implements TraceRestWe
 		return value;
 	}
 
+	/**
+	 * Builds the search window. The lower bound is raised to the search retention horizon
+	 * ({@code now - investigationSearchRetentionDays}); linked records are not limited by it. When the
+	 * configured maximum page size is below the JAX-RS default of 100, an incoming count of 100 cannot be
+	 * told from an omitted count and is lowered to the maximum.
+	 */
 	private InvestigationWindow parseWindow(String from, String to, String cursor, int count) {
-		requireCountInRange(count);
+		TraceConfiguration config = appConfiguration.getTraceConfiguration();
+		int maxPageSize = config.getInvestigationMaxPageSize();
+		int effectiveCount = count == DEFAULT_COUNT && maxPageSize < DEFAULT_COUNT ? maxPageSize : count;
+		requireCountInRange(effectiveCount, maxPageSize);
 		Long fromMs = parseTimestamp(requireText(from, "from"), "from");
 		Long toMs = parseTimestamp(requireText(to, "to"), "to");
 		if (fromMs >= toMs) {
 			throw new TraceValidationException(TraceErrorResponseType.INVALID_REQUEST, "invalid:interval");
 		}
-		return new InvestigationWindow(ceilSeconds(fromMs), ceilSeconds(toMs), InvestigationCursor.decode(cursor),
-				count);
+		IndexPosition after = InvestigationCursor.decode(cursor);
+		long horizonSec = Instant.now(clock).getEpochSecond()
+				- config.getInvestigationSearchRetentionDays() * SECONDS_PER_DAY;
+		long fromSec = Math.max(ceilSeconds(fromMs), horizonSec);
+		return new InvestigationWindow(fromSec, ceilSeconds(toMs), after, effectiveCount);
 	}
 
 	private static long ceilSeconds(long epochMs) {
@@ -483,6 +513,10 @@ public class TraceRestWebServiceImpl extends BaseResource implements TraceRestWe
 			this.toSecExclusive = toSecExclusive;
 			this.after = after;
 			this.count = count;
+		}
+
+		private boolean isEmpty() {
+			return fromSec >= toSecExclusive;
 		}
 
 	}
@@ -517,7 +551,11 @@ public class TraceRestWebServiceImpl extends BaseResource implements TraceRestWe
 	}
 
 	private void requireCountInRange(int count) {
-		if (count < MIN_COUNT || count > MAX_COUNT) {
+		requireCountInRange(count, MAX_COUNT);
+	}
+
+	private void requireCountInRange(int count, int maxCount) {
+		if (count < MIN_COUNT || count > maxCount) {
 			throw new TraceValidationException(TraceErrorResponseType.INVALID_REQUEST, "count_out_of_range");
 		}
 	}

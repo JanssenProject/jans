@@ -26,7 +26,9 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.KeyPair;
+import java.time.Clock;
 import java.time.Instant;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Base64;
@@ -154,6 +156,8 @@ class TraceInvestigationRestTest extends BaseLockServiceTest {
 
 	private int chainCounter;
 
+	private TraceConfiguration traceConfiguration;
+
 	private final Map<String, KeyPair> keys = new LinkedHashMap<>();
 
 	@BeforeEach
@@ -177,7 +181,8 @@ class TraceInvestigationRestTest extends BaseLockServiceTest {
 		setField(impl, "investigationService", investigationService);
 		setField(impl, "applicationAuditLogger", applicationAuditLogger);
 
-		TraceConfiguration traceConfiguration = new TraceConfiguration();
+		impl.setClock(Clock.fixed(Instant.ofEpochSecond(T0 + 3600), ZoneOffset.UTC));
+		traceConfiguration = new TraceConfiguration();
 		traceConfiguration.setEnabled(true);
 		lenient().when(appConfiguration.getTraceConfiguration()).thenReturn(traceConfiguration);
 		lenient().when(submitterIdentityService.resolve(any())).thenReturn(new SubmitterIdentity(CLIENT_ID, true));
@@ -905,6 +910,141 @@ class TraceInvestigationRestTest extends BaseLockServiceTest {
 
 		verify(applicationAuditLogger, times(1)).log(any(), eq(false));
 		assertEquals(1, Mockito.mockingDetails(log).getInvocations().stream().filter(inv -> inv.getMethod().getName().equals("info")).count());
+	}
+
+	// -- search retention and maximum page size ---------------------------------------------------
+
+	private static final long DAY = 86400L;
+
+	@Test
+	void retention_recordOlderThanRetention_isNotReturnedInsideRequestedRange() {
+		long now = T0 + 3600;
+		ingestFullChain(DOMAIN, "T-old", now - 91 * DAY);
+		Chain recent = ingestFullChain(DOMAIN, "T-new", now - 89 * DAY);
+
+		TraceInvocationPageResponse page = invocationPage(invocations(iso(now - 200 * DAY), iso(now), null, 100));
+
+		assertEquals(1, page.getItems().size());
+		assertEquals(recent.invoked, page.getItems().get(0).getInvocationRecord().getRecordId());
+		assertEquals(1, executionPage(executions(iso(now - 200 * DAY), iso(now), null, 100)).getItems().size());
+	}
+
+	@Test
+	void retention_recordJustInsideRetention_isReturned() {
+		long now = T0 + 3600;
+		Chain chain = ingestFullChain(DOMAIN, EXEC, now - 90 * DAY);
+
+		TraceInvocationPageResponse page = invocationPage(invocations(iso(now - 200 * DAY), iso(now), null, 100));
+
+		assertEquals(1, page.getItems().size());
+		assertEquals(chain.invoked, page.getItems().get(0).getInvocationRecord().getRecordId());
+	}
+
+	@Test
+	void retention_wholePeriodOlderThanRetention_returnsEmptyItems() {
+		long now = T0 + 3600;
+		ingestFullChain(DOMAIN, EXEC, now - 95 * DAY);
+
+		TraceInvocationPageResponse invPage = invocationPage(invocations(iso(now - 100 * DAY), iso(now - 91 * DAY), null, 100));
+		TraceExecutionPageResponse execPage = executionPage(executions(iso(now - 100 * DAY), iso(now - 91 * DAY), null, 100));
+
+		assertTrue(invPage.getItems().isEmpty());
+		assertNull(invPage.getNextCursor());
+		assertTrue(execPage.getItems().isEmpty());
+		assertNull(execPage.getNextCursor());
+	}
+
+	@Test
+	void retention_customOneDay_isHonored() {
+		long now = T0 + 3600;
+		traceConfiguration.setInvestigationSearchRetentionDays(1);
+		ingestFullChain(DOMAIN, "T-old", now - 2 * DAY);
+		Chain recent = ingestFullChain(DOMAIN, "T-new", now - 3600);
+
+		TraceInvocationPageResponse page = invocationPage(invocations(iso(now - 10 * DAY), iso(now), null, 100));
+
+		assertEquals(1, page.getItems().size());
+		assertEquals(recent.invoked, page.getItems().get(0).getInvocationRecord().getRecordId());
+	}
+
+	@Test
+	void retention_linkedRecordsOlderThanRetention_stillResolved() {
+		long now = T0 + 3600;
+		Chain chain = new Chain();
+		ingest(DOMAIN, authentication(DOMAIN, chain.auth, now - 120 * DAY));
+		ingest(DOMAIN, bootstrap(DOMAIN, chain.started, EXEC, now - 120 * DAY).withParent(AUTH_PRODUCER, chain.auth,
+				TraceConstants.RELATIONSHIP_AUTHENTICATED_BY));
+		ingest(DOMAIN, decision(DOMAIN, chain.decision, EXEC, now - 120 * DAY));
+		ingest(DOMAIN, invocation(DOMAIN, chain.invoked, EXEC, now - DAY).withParent(PDP_PRODUCER, chain.decision,
+				TraceLinkResolver.RELATIONSHIP_AUTHORIZED));
+
+		TraceInvocationPageResponse page = invocationPage(invocations(iso(now - 200 * DAY), iso(now), null, 100));
+
+		assertEquals(1, page.getItems().size());
+		assertEquals("resolved", page.getItems().get(0).getDecision().getStatus());
+		assertEquals("resolved", page.getItems().get(0).getBootstrap().getStatus());
+	}
+
+	@Test
+	void retention_paging_worksWithClampedLowerBound() {
+		long now = T0 + 3600;
+		ingestFullChain(DOMAIN, "T-old", now - 95 * DAY);
+		for (int i = 0; i < 3; i++) {
+			ingestFullChain(DOMAIN, "T-" + i, now - 10 * DAY + i);
+		}
+
+		List<String> seen = new ArrayList<>();
+		String cursor = null;
+		int pages = 0;
+		do {
+			TraceInvocationPageResponse page = invocationPage(invocations(iso(now - 200 * DAY), iso(now), cursor, 2));
+			page.getItems().forEach(item -> seen.add(item.getInvocationRecord().getRecordId()));
+			cursor = page.getNextCursor();
+			pages++;
+		} while (cursor != null && pages < 5);
+
+		assertEquals(3, seen.size());
+		assertEquals(3, new HashSet<>(seen).size());
+		assertEquals(2, pages);
+	}
+
+	@Test
+	void maxPageSize_countAboveConfiguredMax_isRejected() {
+		traceConfiguration.setInvestigationMaxPageSize(50);
+		String from = iso(T0 - 10);
+		String to = iso(T0 + 10);
+
+		assertBadRequest(() -> executions(from, to, null, 51), "count_out_of_range");
+		assertBadRequest(() -> invocations(from, to, null, 51), "count_out_of_range");
+	}
+
+	@Test
+	void maxPageSize_countEqualToConfiguredMax_isAccepted() {
+		traceConfiguration.setInvestigationMaxPageSize(50);
+
+		assertEquals(200, executions(iso(T0 - 10), iso(T0 + 10), null, 50).getStatus());
+		assertEquals(200, invocations(iso(T0 - 10), iso(T0 + 10), null, 50).getStatus());
+	}
+
+	@Test
+	void maxPageSize_defaultCountIsClampedToMaxBelowHundred() {
+		traceConfiguration.setInvestigationMaxPageSize(2);
+		for (int i = 0; i < 3; i++) {
+			ingestFullChain(DOMAIN, "T-" + i, T0 + i);
+		}
+
+		TraceInvocationPageResponse page = invocationPage(invocations(iso(T0 - 10), iso(T0 + 10), null, 100));
+
+		assertEquals(2, page.getItems().size());
+		assertNotNull(page.getNextCursor());
+	}
+
+	@Test
+	void maxPageSize_configuredAboveThousand_staysCappedAtThousand() {
+		traceConfiguration.setInvestigationMaxPageSize(5000);
+
+		assertBadRequest(() -> executions(iso(T0 - 10), iso(T0 + 10), null, 1001), "count_out_of_range");
+		assertEquals(200, executions(iso(T0 - 10), iso(T0 + 10), null, 1000).getStatus());
 	}
 
 }
