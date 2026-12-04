@@ -111,7 +111,7 @@ Use the `CEDARLING_LOCK_SSA_JWT` to provide the Software Statement Assertion JWT
 
 ### Local Setup Notes
 
-Use the [head](https://docs.jans.io/head/) branch of the Jans server. Earlier versions (e.g. 1.5) had bugs.
+Use the [head](https://docs.jans.io/head/) branch of the Janssen Server. Earlier versions (e.g. 1.5) had bugs.
 
 Download the latest builds from: [Dynamic Download](../../../janssen-server/install/vm-install/dynamic-download.md).
 

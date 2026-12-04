@@ -375,7 +375,7 @@ jans cli --operation-id delete-asset \
 ## Using Text-based UI
 
 
-In Janssen, You can deploy custom asset using
+In Janssen Server, You can deploy custom asset using
 the [Text-Based UI](./config-tools/jans-tui/README.md) also.
 
 You can start TUI using the command below:

@@ -1,6 +1,6 @@
 # Local Kubernetes Setup (Minikube/MicroK8s)
 
-This guide covers setting up Janssen on a local Kubernetes cluster for development and testing.
+This guide covers setting up Janssen Server on a local Kubernetes cluster for development and testing.
 
 ## System Requirements
 
@@ -20,7 +20,7 @@ sudo su -
 wget https://raw.githubusercontent.com/JanssenProject/jans/vreplace-janssen-version/automation/startjanssendemo.sh && chmod u+x startjanssendemo.sh && ./startjanssendemo.sh
 ```
 
-This installs Docker, MicroK8s, Helm, and Janssen with default settings.
+This installs Docker, MicroK8s, Helm, and Janssen Server with default settings.
 
 ### Accessing Endpoints
 

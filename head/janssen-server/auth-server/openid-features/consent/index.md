@@ -3,13 +3,13 @@
 Consent is the step where a user approves what a client application can access (for example, requested OpenID Connect/OAuth scopes). In OpenID Connect Core, this behavior is tied to the authorization request and can be explicitly requested with `prompt=consent`.
 
 - OpenID Connect Core specification: [OpenID Connect Core 1.0](https://openid.net/specs/openid-connect-core-1_0.html)
-- Authorization endpoint behavior in Janssen: [Authorization Endpoint](../endpoints/authorization.md)
+- Authorization endpoint behavior in Janssen Server: [Authorization Endpoint](../endpoints/authorization.md)
 
 In Janssen Server, consent happens during the authorization flow after user authentication. By default, users are shown requested scopes and can allow or deny access.
 
-## How consent is handled in Janssen
+## How consent is handled in Janssen Server
 
-- **Default consent UI**: Janssen shows consent screens in the authorization flow.
+- **Default consent UI**: Janssen Server shows consent screens in the authorization flow.
 - **Prompt control**: clients can request explicit consent with `prompt=consent`.
 - **When consent can be skipped**: server logic may skip the consent page in specific cases, such as trusted clients or when prior consent and scope conditions are already satisfied.
 - **Persistence**: user approvals are represented through authorization/token grant data, which can be queried and revoked via Config API token endpoints.
@@ -24,7 +24,7 @@ Casa's [consent management plugin](../../../casa/plugins/consent-management.md) 
 
 ### Using API
 
-Janssen config API allows applications to administer consent via REST APIs. Janssen stores authorization/consent decisions in token grant data. To view and revoke them, use the Config API token endpoints.
+Janssen config API allows applications to administer consent via REST APIs. Janssen Server stores authorization/consent decisions in token grant data. To view and revoke them, use the Config API token endpoints.
 
 As noted in Janssen planning docs, viewing and revoking consent is done via Config API (not OpenID Connect or SCIM):
 
@@ -68,7 +68,7 @@ After revocation, the corresponding token entry is removed. Repeating this for a
 
 ## Customize
 
-Janssen supports customizing consent management beyond the default implementation. This can be achieved either by using interception scripts or by using Agama-based consent flows.
+Janssen Server supports customizing consent management beyond the default implementation. This can be achieved either by using interception scripts or by using Agama-based consent flows.
 
 Refer to [Consent Gathering](../../../script-catalog/consent_gathering/consent-gathering.md) for implementation details and examples.
 

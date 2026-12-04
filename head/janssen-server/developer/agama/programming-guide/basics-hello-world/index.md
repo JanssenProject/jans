@@ -73,7 +73,7 @@ Finish true
 
 This indicates success. 
 
-**Note**: If this project is tested in a Janssen Server, after submitting the form, the browser will be taken to an error page. This is because in Janssen, Agama flows run as authentication flows where the identity of the user to authenticate must be passed in the `Finish` directive. In later examples, this topic is explored.
+**Note**: If this project is tested in a Janssen Server, after submitting the form, the browser will be taken to an error page. This is because in Janssen Server, Agama flows run as authentication flows where the identity of the user to authenticate must be passed in the `Finish` directive. In later examples, this topic is explored.
 
 ### Flow code
 

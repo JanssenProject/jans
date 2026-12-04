@@ -15,7 +15,7 @@ Claim is a piece of information asserted about an Entity. User claims refer to p
 
 The Janssen Server includes all standard claims defined in [OpenID Connect specifications](https://openid.net/specs/openid-connect-core-1_0.html#StandardClaims). Built-in claims defines a standard set of pre-defined claims available to use after installation for sharing of user attributes between identity providers and relying parties.
 
-The built-in user claims in Janssen are listed in below table
+The built-in user claims in Janssen Server are listed in below table
 
 |Display Name|Claim Name|Description|
 |---|---|---|

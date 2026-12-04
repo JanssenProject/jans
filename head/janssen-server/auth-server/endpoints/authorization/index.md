@@ -140,7 +140,7 @@ the end user. Multiple acr values can be specified by separating them with a spa
 
 In order to use a particular acr value, the client needs to be authorized to use all the acr values in the list. If no
 the request doesn't specify any acr value then the default acr value configured for respective client is used by Janssen
-server for end user authentication.
+Server for end user authentication.
 
 ## Customizing using Interception Scripts
 

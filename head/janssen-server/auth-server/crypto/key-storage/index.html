@@ -2291,8 +2291,8 @@
   - <strong>PKCS#12</strong>: Personal Information Exchange Syntax, developed by RSA Security. PKCS #12 defines an archive file format for storing many cryptography objects as a single file. KeyStore file extensions: <strong>.pkcs12</strong>, <strong>.p12</strong>, <strong>.pfx</strong>;
   - <strong>BCFKS</strong>: Bouncy Castle FIPS Key Store (BCFKS) format supports storage of certificates and private keys using AES-CCM and PBKDF2 algorithms, providing greater security than the standard JKS and PKCS12 implementations. Support for BCFKS format is implemented, using BCFIPS Crypto Provider (https://www.bouncycastle.org/fips_java_roadmap.html). KeyStore file extensions: <strong>.bcfks</strong>, <strong>bcf</strong>, <strong>bcfips</strong>. </p>
 <h2 id="installed-keystore-files">Installed KeyStore files<a class="headerlink" href="#installed-keystore-files" title="Permanent link">#</a></h2>
-<p>Janssen installs KeyStore files in the directory: <strong>/etc/certs</strong>.</p>
-<p>Follow Keystore files are used by Janssen:</p>
+<p>Janssen Server installs KeyStore files in the directory: <strong>/etc/certs</strong>.</p>
+<p>Follow Keystore files are used by Janssen Server:</p>
 <ul>
 <li>jans-auth-keys.pkcs12</li>
 <li>smtp-keys.pkcs12
@@ -3320,7 +3320,7 @@ KeyIdentifier [
 <p>This Key Store stores one alias (<strong>smtp_sig_ec256</strong>) and it is used for keeping of key/certificate, which is used by email sending functionality - signing of emails.
 Alias <strong>smtp_sig_ec256</strong> contains self-signed certificate. User/Admin can update this KeyStore, adding key/certificate signed by trusted certificate authority (CA) (X-509 PKI).</p>
 <h3 id="bcfks-keystore">BCFKS KeyStore<a class="headerlink" href="#bcfks-keystore" title="Permanent link">#</a></h3>
-<p>Janssen also supports <strong>BCFKS</strong> format of KeyStore. As a rule this format is used on <strong>RHEL/DISA-STIG</strong> OS. Access to this type of KeyStore is provided by <strong>BCFIPS</strong> crypto provider. Modules of cryptoprovider can be found (after installing on <strong>RHEL/DISA-STIG</strong> OS) here:</p>
+<p>Janssen Server also supports <strong>BCFKS</strong> format of KeyStore. As a rule this format is used on <strong>RHEL/DISA-STIG</strong> OS. Access to this type of KeyStore is provided by <strong>BCFIPS</strong> crypto provider. Modules of cryptoprovider can be found (after installing on <strong>RHEL/DISA-STIG</strong> OS) here:</p>
 <ul>
 <li>/var/gluu/dist/app/bc-fips-1.0.2.3.jar</li>
 <li>/var/gluu/dist/app/bcpkix-fips-1.0.6.jar
@@ -4020,7 +4020,7 @@ Version: 3
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    December 04, 2025
+    December 04, 2026
   </span>
 
     

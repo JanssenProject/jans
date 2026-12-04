@@ -1,6 +1,6 @@
 # Post-Installation
 
-After installing Janssen, use this guide to configure and verify your deployment.
+After installing Janssen Server, use this guide to configure and verify your deployment.
 
 ## Verify Pod Status
 
@@ -12,7 +12,7 @@ kubectl get pods -n jans
 
 Expected output shows pods in `Running` or `Completed` state.
 
-## Configure Janssen with TUI
+## Configure Janssen Server with TUI
 
 The Terminal User Interface (TUI) provides an interactive way to configure Janssen components. The TUI calls the Config API to perform configuration.
 

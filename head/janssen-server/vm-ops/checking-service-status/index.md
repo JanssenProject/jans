@@ -26,7 +26,7 @@ There are more services other than Jans services like Apache. To get the status 
 sudo systemctl list-units --all "apache2*"
 ```
 
-Note: depending on your OS and the components of Jans installed, the output may be different.
+Note: depending on your OS and the components of Janssen Server installed, the output may be different.
 
 ## Checking status of a service
 ```bash

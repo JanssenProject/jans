@@ -33,7 +33,7 @@ jans cli
 
 ### TUI
 
-Launches the text-based user interface for Janssen.
+Launches the text-based user interface for Janssen Server.
 
 ```bash title="Command"
 jans tui

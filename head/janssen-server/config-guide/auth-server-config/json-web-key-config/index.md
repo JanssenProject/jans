@@ -391,7 +391,7 @@ It will delete the jwk if it matches with the given `kid`.
 
 ## Using Text-based UI
 
-In Janssen, you can view the JSON web keys using
+In Janssen Server, you can view the JSON web keys using
 the [Text-Based UI](../config-tools/jans-tui/README.md) also.
 
 You can start TUI using the command below:

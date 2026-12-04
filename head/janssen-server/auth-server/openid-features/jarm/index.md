@@ -8,12 +8,12 @@ In Janssen Server, JARM is supported at the authorization endpoint through these
 - `form_post.jwt`
 - `jwt` (shortcut mode)
 
-For `response_mode=jwt`, Janssen follows the JARM default mapping:
+For `response_mode=jwt`, Janssen Server follows the JARM default mapping:
 
 - `response_type=code` -> `query.jwt`
 - response types that include `token` and/or `id_token` -> `fragment.jwt`
 
-This means `jwt` acts as a shorthand, and Janssen automatically chooses where the `response=<JWT>` parameter is delivered based on response type:
+This means `jwt` acts as a shorthand, and Janssen Server automatically chooses where the `response=<JWT>` parameter is delivered based on response type:
 
 - **Code flow only**: returned via query component (`query.jwt`)
 - **Implicit or hybrid-style flows** (any response type containing `token` or `id_token`): returned via fragment component (`fragment.jwt`)
@@ -47,8 +47,8 @@ To make a client use JARM, configure client metadata through Dynamic Client Regi
 
 At runtime:
 
-- If only `authorization_signed_response_alg` is set, Janssen returns a **signed JARM JWT**
-- If encryption fields are set, Janssen returns an **encrypted JWT** (or nested signed+encrypted JWT when signing is also configured)
+- If only `authorization_signed_response_alg` is set, Janssen Server returns a **signed JARM JWT**
+- If encryption fields are set, Janssen Server returns an **encrypted JWT** (or nested signed+encrypted JWT when signing is also configured)
 
 You can configure them using the [Janssen TUI](../../config-guide/config-tools/jans-tui/README.md).
 
@@ -138,7 +138,7 @@ GET https://<your-domain>/jans-auth/restv1/authorize?
 
 ### Authorization response
 
-Instead of plain fields in query/fragment/form body, Janssen returns:
+Instead of plain fields in query/fragment/form body, Janssen Server returns:
 
 - `response=<JWT>`
 
@@ -146,7 +146,7 @@ The JWT includes standard authorization response data such as success or error f
 
 ## FAPI note
 
-When [fapiCompatibility](../../reference/json/properties/janssenauthserver-properties.md#fapicompatibility) is enabled, Janssen applies stricter checks. In this mode:
+When [fapiCompatibility](../../reference/json/properties/janssenauthserver-properties.md#fapicompatibility) is enabled, Janssen Server applies stricter checks. In this mode:
 
 - `response_type=code` must use `response_mode=jwt`
 - `response_mode=query` is rejected

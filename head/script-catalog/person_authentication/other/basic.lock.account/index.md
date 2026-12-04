@@ -23,7 +23,7 @@ and version are unchanged since the lock, so accounts disabled or edited by an a
 
 On backends with versioned updates, the script's user writes are compare-and-set on `jansVersion`: a counter, lock
 or unlock write that races a write which advances `jansVersion` re-reads the user and decides again instead of
-overwriting it. Janssen's own user writers (auth server, Config API, SCIM, Casa, Jans Link) all advance `jansVersion`.
+overwriting it. Janssen Server's own user writers (auth server, Config API, SCIM, Casa, Jans Link) all advance `jansVersion`.
 Custom entity classes or direct database updates on `jansPerson` must advance it too, or the script and unlock cannot
 see their changes.
 

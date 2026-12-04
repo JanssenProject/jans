@@ -898,7 +898,7 @@
 <p>This page provides guidance on how to deploy and test any of the projects in this programming guide. Basic Linux and OS virtualization knowledge is desirable.</p>
 <h2 id="janssen-server-setup">Janssen Server setup<a class="headerlink" href="#janssen-server-setup" title="Permanent link">#</a></h2>
 <p>The first step is setting up a <a href="../../../../../getting-started/">Janssen Server</a> instance. While there are <a href="../../../../install/#installation-overview">several ways</a> to do so, this guide focuses on a Virtual Machine approach. Desktop Virtualization software such as Oracle VirtualBox or VMWare Fusion/Workstation can be used, however, since there is no need for a GUI, developers may consider using more command-line oriented tools like Incus.</p>
-<p>Several <a href="../../../../install/vm-install/vm-requirements/#supported-os-versions">operating systems</a> are supported for Jans. For the purpose of testing here, 8GB of disk and 4GB of RAM suffices: only a couple of server components will be installed. This is assuming a minimalistic OS image was used.</p>
+<p>Several <a href="../../../../install/vm-install/vm-requirements/#supported-os-versions">operating systems</a> are supported for Janssen Server. For the purpose of testing here, 8GB of disk and 4GB of RAM suffices: only a couple of server components will be installed. This is assuming a minimalistic OS image was used.</p>
 <p>The next step is downloading a suitable package. Navigate to the Janssen <a href="https://github.com/JanssenProject/jans/releases">releases</a> page and click on the latest stable version on the release list, e.g. <code>v2.3.0</code>. Scroll down, click on "Show all assets", and pick the file that matches the selected operating system, e.g. <code>jans_2.3.0-stable.ubuntu22.04_amd64.deb</code>.</p>
 <p>Download the file and transfer it to the VM, or preferably download it directly from the VM. Then install the file in accordance to the OS. This <a href="../../../../install/vm-install/">page</a> includes links with specific commands for the supported operating systems. In the case of Ubuntu, for instance, it would be a matter of issuing <code>sudo apt install  jans_2.3.0-stable.ubuntu24.04_amd64.deb</code>. Note the installation process may download package dependencies, if missing.</p>
 <p>Finally, launch the Jans installer. The below command performs a non-interactive installation with the components required to run the examples: </p>
@@ -971,11 +971,11 @@
 <p><img alt="tarp error" src=".././images/tarp_error.png" /></p>
 <p>indicating the authorization server did not complete user authentication.</p>
 <p>When the user to authenticate is referenced in <code>Finish</code>, as in the <a href="../access-control/">Access control</a> project, Tarp will show a "User details" tab with one or more tokens (possibly in <a href="https://www.jwt.io/introduction">JWT</a> format) that relate to the authentication event. At this point, there will be an existing session for the given user. To launch another flow, click on the "Logout" button.</p>
-<p><strong>Note</strong>: The user referenced must match the identifier of an existing user in Jans, of course. TUI can be used for adding/removing users as well: visit the "Users" section at the top of the window. The identifier is the "Username" in this case.</p>
+<p><strong>Note</strong>: The user referenced must match the identifier of an existing user in Janssen Server, of course. TUI can be used for adding/removing users as well: visit the "Users" section at the top of the window. The identifier is the "Username" in this case.</p>
 <p>In the case of failed flows, like when using <code>Finish false</code>, an "Autentication failed" page is displayed.</p>
 <h3 id="sending-parameters">Sending parameters<a class="headerlink" href="#sending-parameters" title="Permanent link">#</a></h3>
 <p>Input parameters are also included in the launch URL (the URL Tarp generates for the window where the flow will run). Note parameters are not passed using the "additional params" field in Tarp but in the Acr value, like this: <code>agama_&lt;qualified-flow-name&gt;-&lt;encoded-params&gt;</code>.</p>
-<p>The <a href="../../jans-agama-engine/#launching-flows">Agama engine doc page</a> of Jans illustrates how to encode input parameters.</p>
+<p>The <a href="../../jans-agama-engine/#launching-flows">Agama engine doc page</a> of Janssen Server illustrates how to encode input parameters.</p>
 <h2 id="logs-location">Logs location<a class="headerlink" href="#logs-location" title="Permanent link">#</a></h2>
 <p>The output of <code>Log</code> statements in flows can be found in the authentication server (AS) scripting log, which is found at <code>/opt/jans/jetty/jans-auth/logs/jans-auth_script.log</code>.</p>
 <p>In the main AS log (<code>/opt/jans/jetty/jans-auth/logs/jans-auth.log</code>) other details can be found such as runtime errors, source code compilation errors, freemarker issues, etc. Normally, when these kind of flow "crashes" occur, relevant errors messages are displayed in-browser.</p>
@@ -1023,7 +1023,7 @@
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    December 02, 2026
+    December 04, 2026
   </span>
 
     

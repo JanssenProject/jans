@@ -1,6 +1,6 @@
 # Database Setup
 
-Janssen requires a database for persistence storage. Choose between PostgreSQL (recommended) or MySQL.
+Janssen Server requires a database for persistence storage. Choose between PostgreSQL (recommended) or MySQL.
 
 ## Production Recommendations
 

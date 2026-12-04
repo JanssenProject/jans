@@ -1,6 +1,6 @@
 # JSON Signing and Encryption
 
-Janssen uses keys for signing and encryption, primarily concerning
+Janssen Server uses keys for signing and encryption, primarily concerning
 JSON documents. There are six IETF RFCs that provide considerable detail:
 
 * [RFC 7515 JSON Web Signing (JWS)](https://www.rfc-editor.org/rfc/rfc7515)
@@ -56,7 +56,7 @@ they create applications--lest they forget and their software breaks a year
 later when rotation happens.
 
 In a single VM deployment, key rotation is controlled by Auth Server. But in a
-clustered deployment, key rotation has to happen centrally. Janssen includes a
+clustered deployment, key rotation has to happen centrally. Janssen Server includes a
 key rotation service for cloud deployments.
 
 # Certificates

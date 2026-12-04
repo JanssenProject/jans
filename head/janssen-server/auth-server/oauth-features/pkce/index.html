@@ -2562,13 +2562,13 @@ authorization request to the token request.</p>
 <p>Public clients, such as Single Page Applications (SPAs) and mobile applications,
 cannot securely store client secrets. PKCE protects the authorization code
 exchange without requiring a client secret.</p>
-<p>Janssen requires PKCE by default for the Authorization Code Grant, including
+<p>Janssen Server requires PKCE by default for the Authorization Code Grant, including
 public and confidential clients, using the <code>S256</code> code challenge method.</p>
 <p>Let's see in the following diagram how it works:</p>
 <p><img alt="pkce1.png" src="../../../../assets/pkce1.png" /></p>
 <p><a href="https://sequencediagram.org/index.html#initialData=C4S2BsFMAIEEFdgAsD2AnEAvAhqFA7aAYRQBMYAxcFAd2gGppoAFAaSIFEAoLgB2zSgAxiH75g0AKoBnSGj4Dho7OLi9eCwSBFiJAKRXSEyHtkQF4AWwBGcnjLkBaAHyx1ALmLhtAa2jUAcxBCb3wfLjdeF0jPAHFIfDlcGAAqFJJyaAA1ORAAMxA5NOgVUmg0jJgiJGxwKHwAyDSI9RcDfCNEJE9jVAwcPEJK6AAlSABHeEhpCUZh6tr6xuhgFHKUgHozZHQsJpSuds7kRxcHNE8x0hA0SCEJVf8UIPwtrt2BkAJoXjQUS14wC45zahl6PS6CWEyRK+DKJA6UMOYK6p1cHjg736uC+QzIkBaUWcR3BmJ22MGxHxDCpmRyGAKchWazSG1WPgSzRJqOJKOQniytRApBhw3p+UKaFh8JqdQSjWRHV6aJi0AAkgARaAAFRQHMIpTgQiE02kOr1CS4QA">Source</a></p>
 <h2 id="pkce-configuration">PKCE Configuration<a class="headerlink" href="#pkce-configuration" title="Permanent link">#</a></h2>
-<p>Janssen requires PKCE for the Authorization Code Grant by default through the
+<p>Janssen Server requires PKCE for the Authorization Code Grant by default through the
 server-level <code>requirePkce</code> property. A client can also require PKCE through its
 client attributes. Setting the server-level property to <code>false</code> does not disable
 PKCE for clients that individually require it.</p>
@@ -2797,7 +2797,7 @@ code=&lt;YOUR_CODE&gt;
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    November 01, 2026
+    December 04, 2026
   </span>
 
     

@@ -14,7 +14,7 @@ You will need to configure a service id, linked to your App identifier. For each
 2. In the `Register a new identifier` select `Service ID`
 3. After filling out the description and identifier name, save the Service ID
 4. Now edit the saved Service ID and enable the `Sign in with Apple` checkbox and click `Configure` button
-5. Configure the Janssen's server's callback url `https://<your.janssen.server>/postlogin.htm` as a `Website URL`
+5. Configure the Janssen Server's callback url `https://<your.janssen.server>/postlogin.htm` as a `Website URL`
 
 ## Configure jans-auth server
 

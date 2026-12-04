@@ -2633,12 +2633,12 @@
 <li><code>form_post.jwt</code></li>
 <li><code>jwt</code> (shortcut mode)</li>
 </ul>
-<p>For <code>response_mode=jwt</code>, Janssen follows the JARM default mapping:</p>
+<p>For <code>response_mode=jwt</code>, Janssen Server follows the JARM default mapping:</p>
 <ul>
 <li><code>response_type=code</code> -&gt; <code>query.jwt</code></li>
 <li>response types that include <code>token</code> and/or <code>id_token</code> -&gt; <code>fragment.jwt</code></li>
 </ul>
-<p>This means <code>jwt</code> acts as a shorthand, and Janssen automatically chooses where the <code>response=&lt;JWT&gt;</code> parameter is delivered based on response type:</p>
+<p>This means <code>jwt</code> acts as a shorthand, and Janssen Server automatically chooses where the <code>response=&lt;JWT&gt;</code> parameter is delivered based on response type:</p>
 <ul>
 <li><strong>Code flow only</strong>: returned via query component (<code>query.jwt</code>)</li>
 <li><strong>Implicit or hybrid-style flows</strong> (any response type containing <code>token</code> or <code>id_token</code>): returned via fragment component (<code>fragment.jwt</code>)</li>
@@ -2667,8 +2667,8 @@
 </ul>
 <p>At runtime:</p>
 <ul>
-<li>If only <code>authorization_signed_response_alg</code> is set, Janssen returns a <strong>signed JARM JWT</strong></li>
-<li>If encryption fields are set, Janssen returns an <strong>encrypted JWT</strong> (or nested signed+encrypted JWT when signing is also configured)</li>
+<li>If only <code>authorization_signed_response_alg</code> is set, Janssen Server returns a <strong>signed JARM JWT</strong></li>
+<li>If encryption fields are set, Janssen Server returns an <strong>encrypted JWT</strong> (or nested signed+encrypted JWT when signing is also configured)</li>
 </ul>
 <p>You can configure them using the <a href="../../../config-guide/config-tools/jans-tui/">Janssen TUI</a>.</p>
 <p><img alt="tui-jarm-properties" src="../../../../assets/tui-client-jarm-properties.png" /></p>
@@ -2729,13 +2729,13 @@ endpoint.</p>
     code_challenge_method=S256
 </code></pre></div>
 <h3 id="authorization-response">Authorization response<a class="headerlink" href="#authorization-response" title="Permanent link">#</a></h3>
-<p>Instead of plain fields in query/fragment/form body, Janssen returns:</p>
+<p>Instead of plain fields in query/fragment/form body, Janssen Server returns:</p>
 <ul>
 <li><code>response=&lt;JWT&gt;</code></li>
 </ul>
 <p>The JWT includes standard authorization response data such as success or error fields (for example <code>code</code>, <code>state</code>, <code>error</code>) as JWT claims.</p>
 <h2 id="fapi-note">FAPI note<a class="headerlink" href="#fapi-note" title="Permanent link">#</a></h2>
-<p>When <a href="../../../reference/json/properties/janssenauthserver-properties/#fapicompatibility">fapiCompatibility</a> is enabled, Janssen applies stricter checks. In this mode:</p>
+<p>When <a href="../../../reference/json/properties/janssenauthserver-properties/#fapicompatibility">fapiCompatibility</a> is enabled, Janssen Server applies stricter checks. In this mode:</p>
 <ul>
 <li><code>response_type=code</code> must use <code>response_mode=jwt</code></li>
 <li><code>response_mode=query</code> is rejected</li>
@@ -2819,7 +2819,7 @@ endpoint.</p>
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    November 01, 2026
+    December 04, 2026
   </span>
 
     

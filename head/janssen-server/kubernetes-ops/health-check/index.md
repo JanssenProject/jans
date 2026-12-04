@@ -4,7 +4,7 @@
 
 Health checks are used to determine if a container is working as it should or not. This is done in Kubernetes using probes.
 
-Jans deployed components uses two types of probes:
+Janssen Server deployed components uses two types of probes:
 
 1.  [Readiness probes](https://kubernetes.io/docs/tasks/configure-pod-container/configure-liveness-readiness-startup-probes/): used to know when a container is ready to start accepting traffic
 

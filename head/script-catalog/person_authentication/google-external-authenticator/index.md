@@ -19,7 +19,7 @@ The following steps explain how to create credentials for your project. Your app
 2. Click Create credentials > OAuth client ID.
 3. Select the Web application application type.
 4. Name your OAuth 2.0 client and click Create
-5. Configure **Authorized redirect URIs** , click **ADD URI** to add the Janssen's `https://my.auth.server/postlogin.htm` where the control returns back to the AS.
+5. Configure **Authorized redirect URIs** , click **ADD URI** to add the Janssen Server's `https://my.auth.server/postlogin.htm` where the control returns back to the AS.
 6. Configure **Authorized JavaScript origins**, click **ADD URI** to add Janssen's FQDN `https://my.auth.server` because we are using [Google Client JS](https://developers.google.com/identity/gsi/web/guides/client-library) and it needs valid JS origin.
 
 ## Configure jans-auth server

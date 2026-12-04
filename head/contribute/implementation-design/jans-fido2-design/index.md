@@ -7,7 +7,7 @@ Janssen's FIDO2 server - a component inside the Janssen project enables users of
 2. The FIDO2 server implements the [FIDO Metadata Service (MDS3)](https://fidoalliance.org/metadata/metadata-service-overview/) defined by FIDO Alliance.
 3. The FIDO2 server stores user data into the same persistence store as the Jans-Auth server. (PostgreSQL, MySQL etc.)
 
-### Components of the FIDO2 ecosystem in Janssen
+### Components of the FIDO2 ecosystem in Janssen Server
 
 
 ![FIDO2 ecosystem](../../../assets/fido2-components.png)

@@ -92,7 +92,7 @@ Templates refers to the common interface layout and style. For example, a banner
             name: my-custom-jar
     ```
 
-1.  Run helm install or helm upgrade if Jans has been already installed.
+1.  Run helm install or helm upgrade if Janssen Server has been already installed.
     ```bash
     helm upgrade <helm-release-name> janssen/janssen -n <namespace> -f values.yaml --version=1.0.x
     ```
@@ -124,7 +124,7 @@ Templates refers to the common interface layout and style. For example, a banner
         - /tmp/mycustomjar.sh
     ```
 
-1.  Run helm install or helm upgrade if Jans has been already installed.
+1.  Run helm install or helm upgrade if Janssen Server has been already installed.
     ```bash
     helm upgrade <helm-release-name> janssen/janssen -n <namespace> -f values.yaml --version=1.0.x
     ```
@@ -236,7 +236,7 @@ As an example, we will add text to the top of the form and change the color of t
             name: auth-server-custom-css
     ```
 
-1.  Run helm install or helm upgrade if Jans has been already installed.
+1.  Run helm install or helm upgrade if Janssen Server has been already installed.
 
     ```bash
     helm upgrade <helm-release-name> janssen/janssen -n <namespace> -f values.yaml --version=1.0.x
@@ -312,7 +312,7 @@ As an example, we will change the color of the button to blue using the followin
             name: device-code-custom-html
     ```
 
-1.  Run helm install or helm upgrade if Jans has been already installed.
+1.  Run helm install or helm upgrade if Janssen Server has been already installed.
 
     ```bash
     helm upgrade <helm-release-name> janssen/janssen -n <namespace> -f values.yaml --version=1.0.x
@@ -383,7 +383,7 @@ As an example, we will change the color of the text at the top of the error page
             name: error-custom-html
     ```
 
-1.  Run helm install or helm upgrade if Jans has been already installed.
+1.  Run helm install or helm upgrade if Janssen Server has been already installed.
 
     ```bash
     helm upgrade <helm-release-name> janssen/janssen -n <namespace> -f values.yaml --version=1.0.x

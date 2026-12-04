@@ -60,7 +60,7 @@ upgrading.
 OP-hosted iframe JavaScript can read them for OIDC Session Management. Neither
 `Secure` (HTTPS-only transmission) nor `HttpOnly` (blocks JS access) is a CSRF
 defense; `SameSite=None` adds no CSRF hardening of its own, it simply
-preserves every cross-site SSO flow that Janssen supports today.
+preserves every cross-site SSO flow that Janssen Server supports today.
 
 Changing the value tightens CSRF defense-in-depth but can break SSO for RPs
 hosted on a different site (eTLD+1) than the OP, which is the common Janssen

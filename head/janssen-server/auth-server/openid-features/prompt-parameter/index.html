@@ -2277,7 +2277,7 @@ should redirect to that custom page.</p>
 <li><a href="../../../../script-catalog/create_user/create-user/">"CreateUser" custom script</a></li>
 </ul>
 <h1 id="prompt-none">Prompt NONE<a class="headerlink" href="#prompt-none" title="Permanent link">#</a></h1>
-<p>The OpenID Connect protocol supports a prompt=none parameter on the authentication request that allows applications to indicate that the authorization server must not display any user interaction (such as authentication, consent, or MFA). Janssen will either return the requested response back to the application, or return an error if the user is not already authenticated or if some type of consent or prompt is required before proceeding.</p>
+<p>The OpenID Connect protocol supports a prompt=none parameter on the authentication request that allows applications to indicate that the authorization server must not display any user interaction (such as authentication, consent, or MFA). Janssen Server will either return the requested response back to the application, or return an error if the user is not already authenticated or if some type of consent or prompt is required before proceeding.</p>
 <p>Initiate Silent Authentication requests
 To initiate a silent authentication request, add the <strong>prompt=none</strong> parameter when you
 redirect a user to the /authorize endpoint of Janssen authentication API.
@@ -2302,12 +2302,12 @@ at the token endpoint.</p>
 interaction. If authentication or consent requires user interaction,
 the authorization server returns an appropriate error, such as
 <code>login_required</code> or <code>consent_required</code>.</p>
-<p>The <strong>prompt=none</strong> parameter causes Janssen to immediately send a result to the specified
+<p>The <strong>prompt=none</strong> parameter causes Janssen Server to immediately send a result to the specified
 <strong>redirect_uri</strong> (callback URL) using the specified <strong>response_mode</strong> with one of two possible
 responses: success or error.</p>
 <p>Note: Any applicable rules will be executed as part of the silent authentication process.</p>
 <p>Successful authentication responses
-If the user was already logged in to Janssen and no other interactive prompts are required, Janssen
+If the user was already logged in to Janssen Server and no other interactive prompts are required, Janssen Server
 will respond exactly as if the user had authenticated manually through the login page.</p>
 <p>This response is indistinguishable from a login performed directly without the <strong>prompt=none</strong> parameter.</p>
 <p>Example 1: <strong>Prompt None (Without credentials in Header)</strong>
@@ -2486,7 +2486,7 @@ Janssen-&gt;Browser: /redirect_uri?with_param=...
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    November 01, 2026
+    December 04, 2026
   </span>
 
     

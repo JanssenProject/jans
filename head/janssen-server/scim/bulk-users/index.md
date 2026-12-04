@@ -116,7 +116,7 @@ The following contains a potential response obtained for the bulk request mentio
 
 ## Bulk operation configuration
 
-SCIM Jans server has a couple of configuration properties related to bulk operations:
+SCIM Janssen Server has a couple of configuration properties related to bulk operations:
 
 - _bulkMaxOperations_: The maximum number of operations per bulk request. Default is 30
 - _bulkMaxPayloadSize_:  The maximum payload size in bytes. Default value is 3072000

@@ -1,21 +1,21 @@
 # Keys
 
-Janssen uses keys for signing and encryption, primarily concerning JSON documents. Janssen
+Janssen Server uses keys for signing and encryption, primarily concerning JSON documents. Janssen Server
 supports several signing and encryption algorithms in salted and unsalted
-formats to meet different business requirements. If other algorithms are necessary, Janssen supports them via interception scripts.
+formats to meet different business requirements. If other algorithms are necessary, Janssen Server supports them via interception scripts.
 
 
-A key is a piece of information, usually a string of numbers or letters that are stored in a file, which, when processed through a cryptographic algorithm, can encode or decode cryptographic data. In Janssen we use keys for creating token like `id_token`,`access_token`.
+A key is a piece of information, usually a string of numbers or letters that are stored in a file, which, when processed through a cryptographic algorithm, can encode or decode cryptographic data. In Janssen Server we use keys for creating token like `id_token`,`access_token`.
 
 * ***access_token :***
 Access tokens are what the OAuth client uses to make requests to an API. The access token is meant to be read and validated by the API.
 
 * ***id_token :***
-An ID token is an artifact that proves that the user has been authenticated. It was introduced by [OpenID Connect (OIDC)](https://openid.net/connect/), an open standard for authentication used by Janssen.
+An ID token is an artifact that proves that the user has been authenticated. It was introduced by [OpenID Connect (OIDC)](https://openid.net/connect/), an open standard for authentication used by Janssen Server.
 It contains information about what happened when a user authenticated, and is intended to be read by the OAuth client. The ID token may also contain information about the user such as their name or email address, although that is not a requirement of an ID token.
 
 
-## Jans server JSON objects of public key
+## Janssen Server JSON objects of public key
 Gets list of JSON Web Key (JWK) used by server. JWK is a JSON data structure that represents a set of public keys as a JSON object. Browse below endpoint to know more about public keys used by server.
 
 ```https://<your_server>/jans-auth/restv1/jwks```
