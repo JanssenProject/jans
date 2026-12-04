@@ -269,6 +269,8 @@ verification. See [TRACE Evidence](./trace.md) for the feature description and A
 | `latenessThresholdSeconds` | integer | `300` | Seconds after `signed_at` a record may still be accepted before it is flagged `late_flag: true`. |
 | `policyMismatchGraceSeconds` | integer | `300` | Seconds after the last Lock node stops serving a policy store release during which records judged under it are not flagged `policy_mismatch_flag`. The check uses the larger of this and `latenessThresholdSeconds`, plus about 130 seconds for update and cache lag. See [TRACE](./trace.md#policy-store-release-check). |
 | `policyReleaseRetentionDays` | integer | `30` | Days a policy store release no node serves any more is kept before it is deleted; never less than the check's acceptance window. |
+| `investigationSearchRetentionDays` | integer | `90` | Days back from now that the investigation queries search. Lock raises the lower bound of `from` to now minus this many days. A value of `0` or less falls back to `90`. Records reached through a link are not limited by it. See [TRACE](./trace.md#investigation-queries). |
+| `investigationMaxPageSize` | integer | `1000` | Largest `count` the investigation queries accept. A value of `0` or less falls back to `1000`, and a value above `1000` is capped at `1000`. See [TRACE](./trace.md#investigation-queries). |
 | `maxFutureSkewSeconds` | integer | `300` | Seconds `signed_at` may be ahead of Lock's clock. A later `signed_at` is rejected with `invalid_assertion` (`signed_at_in_future`). |
 | `maxRequestBytes` | integer | `262144` | Maximum accepted TRACE request body size, in bytes. |
 | `maxJsonDepth` | integer | `32` | Maximum accepted JSON nesting depth of a TRACE assertion. |
@@ -514,6 +516,7 @@ The Lock Server uses OAuth 2.0 scopes to control access to different endpoints:
 | `https://jans.io/oauth/lock/telemetry.write` | `/audit/telemetry` | Submit telemetry and metrics data |
 | `https://jans.io/oauth/lock/trace.write` | `/audit/trace` | Submit TRACE evidence records |
 | `https://jans.io/oauth/lock/trace.readonly` | `/audit/trace/records`, `/audit/trace/records/*`, `/audit/trace/executions/*` | Read and search TRACE records and executions |
+| `https://jans.io/oauth/lock/trace.investigate` | `/audit/trace/executions`, `/audit/trace/invocations` | Run the TRACE investigation queries |
 | `https://jans.io/oauth/lock/trace.admin` | `/audit/trace/admin/*` | Manage TRACE producer keys and chains |
 
 ## Logging and Monitoring
