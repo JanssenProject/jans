@@ -74,6 +74,9 @@ public class TraceRecordEntry extends BaseEntry implements Serializable {
     @AttributeName(name = "jansTraceTokenKeys", ignoreDuringUpdate = true)
     private List<String> tokenKeys;
 
+    @AttributeName(name = "jansTraceIdxKeys", ignoreDuringUpdate = true)
+    private List<String> indexKeys;
+
     @AttributeName(name = "jansTraceAssertion", ignoreDuringUpdate = true)
     private String assertion;
 
@@ -92,6 +95,18 @@ public class TraceRecordEntry extends BaseEntry implements Serializable {
 
     @AttributeName(name = "jansTraceReceivedAtMs", ignoreDuringUpdate = true)
     private Long receivedAtMs;
+
+    @AttributeName(name = "jansTraceRetentionKeyMs", ignoreDuringUpdate = true)
+    private Long retentionKeyMs;
+
+    @AttributeName(name = "jansTraceRemovedAtMs", ignoreDuringUpdate = true)
+    private Long removedAtMs;
+
+    @AttributeName(name = "jansTraceProducerInstanceId", ignoreDuringUpdate = true)
+    private String producerInstanceId;
+
+    @AttributeName(name = "jansTraceProducerChainId", ignoreDuringUpdate = true)
+    private String producerChainId;
 
     @AttributeName(name = "jansTracePrevReceiptHash", ignoreDuringUpdate = true)
     private String prevReceiptHash;
@@ -248,6 +263,14 @@ public class TraceRecordEntry extends BaseEntry implements Serializable {
         this.tokenKeys = tokenKeys;
     }
 
+    public List<String> getIndexKeys() {
+        return indexKeys;
+    }
+
+    public void setIndexKeys(List<String> indexKeys) {
+        this.indexKeys = indexKeys;
+    }
+
     public String getAssertion() {
         return assertion;
     }
@@ -294,6 +317,38 @@ public class TraceRecordEntry extends BaseEntry implements Serializable {
 
     public void setReceivedAtMs(Long receivedAtMs) {
         this.receivedAtMs = receivedAtMs;
+    }
+
+    public Long getRetentionKeyMs() {
+        return retentionKeyMs;
+    }
+
+    public void setRetentionKeyMs(Long retentionKeyMs) {
+        this.retentionKeyMs = retentionKeyMs;
+    }
+
+    public Long getRemovedAtMs() {
+        return removedAtMs;
+    }
+
+    public void setRemovedAtMs(Long removedAtMs) {
+        this.removedAtMs = removedAtMs;
+    }
+
+    public String getProducerInstanceId() {
+        return producerInstanceId;
+    }
+
+    public void setProducerInstanceId(String producerInstanceId) {
+        this.producerInstanceId = producerInstanceId;
+    }
+
+    public String getProducerChainId() {
+        return producerChainId;
+    }
+
+    public void setProducerChainId(String producerChainId) {
+        this.producerChainId = producerChainId;
     }
 
     public String getPrevReceiptHash() {
@@ -424,7 +479,8 @@ public class TraceRecordEntry extends BaseEntry implements Serializable {
                 && Objects.equals(execAuthority, that.execAuthority) && Objects.equals(chainKey, that.chainKey)
                 && Objects.equals(chainPosKey, that.chainPosKey) && Objects.equals(seqNum, that.seqNum)
                 && Objects.equals(prevRecordHash, that.prevRecordHash)
-                && Objects.equals(tokenKeys, that.tokenKeys) && Objects.equals(assertion, that.assertion)
+                && Objects.equals(tokenKeys, that.tokenKeys) && Objects.equals(indexKeys, that.indexKeys)
+                && Objects.equals(assertion, that.assertion)
                 && Objects.equals(contentDigest, that.contentDigest)
                 && Objects.equals(verification, that.verification) && Objects.equals(receiptSeq, that.receiptSeq)
                 && Objects.equals(receivedAt, that.receivedAt) && Objects.equals(receivedAtMs, that.receivedAtMs)
@@ -443,7 +499,7 @@ public class TraceRecordEntry extends BaseEntry implements Serializable {
     @Override
     public int hashCode() {
         return Objects.hash(id, domainId, producerId, recordId, eventKind, signedAt, execKey, execId, execAuthority,
-                chainKey, chainPosKey, seqNum, prevRecordHash, tokenKeys, assertion, contentDigest,
+                chainKey, chainPosKey, seqNum, prevRecordHash, tokenKeys, indexKeys, assertion, contentDigest,
                 verification, receiptSeq, receivedAt, receivedAtMs, prevReceiptHash, receiptHash, coverageGap,
                 chainLinkFailure, equivocation, late, nodeId, policyStoreId, policyStoreVersion, bundleHash,
                 policyMismatch, reservedMembers, version, creationDate);
@@ -455,9 +511,11 @@ public class TraceRecordEntry extends BaseEntry implements Serializable {
                 + recordId + ", eventKind=" + eventKind + ", signedAt=" + signedAt + ", execKey=" + execKey
                 + ", execId=" + execId + ", execAuthority=" + execAuthority + ", chainKey=" + chainKey
                 + ", chainPosKey=" + chainPosKey + ", seqNum=" + seqNum + ", prevRecordHash=" + prevRecordHash
-                 + ", tokenKeys=" + tokenKeys + ", contentDigest=" + contentDigest
+                 + ", tokenKeys=" + tokenKeys + ", indexKeys=" + indexKeys + ", contentDigest=" + contentDigest
                 + ", verification=" + verification + ", receiptSeq=" + receiptSeq + ", receivedAt=" + receivedAt
-                + ", receivedAtMs=" + receivedAtMs + ", prevReceiptHash=" + prevReceiptHash + ", receiptHash="
+                + ", receivedAtMs=" + receivedAtMs + ", retentionKeyMs=" + retentionKeyMs + ", removedAtMs="
+                + removedAtMs + ", producerInstanceId=" + producerInstanceId + ", producerChainId="
+                + producerChainId + ", prevReceiptHash=" + prevReceiptHash + ", receiptHash="
                 + receiptHash + ", coverageGap=" + coverageGap + ", chainLinkFailure=" + chainLinkFailure
                 + ", equivocation=" + equivocation + ", late=" + late + ", nodeId=" + nodeId + ", policyStoreId="
                 + policyStoreId + ", policyStoreVersion=" + policyStoreVersion + ", bundleHash=" + bundleHash

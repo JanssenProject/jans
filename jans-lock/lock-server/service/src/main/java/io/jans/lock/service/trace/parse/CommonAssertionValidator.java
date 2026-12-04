@@ -229,14 +229,14 @@ public class CommonAssertionValidator {
 	}
 
 	/**
-	 * @param sessionRequired {@code true} for the kinds that must carry the session pair; then
-	 *        {@code session_id} is bounded like {@code trace_execution_id}
+	 * @param sessionRequired {@code true} for the kinds that must carry the session pair. Any
+	 *        {@code session_id} that is present is bounded like {@code trace_execution_id}
 	 */
 	private void validateSession(ObjectNode trace, boolean sessionRequired) {
 		if (sessionRequired) {
 			requireNonEmptyString(trace, "session_id", "trace.session_id", MAX_SHORT_STRING);
 		} else {
-			optionalNonEmptyString(trace, "session_id", "trace.session_id", null);
+			optionalNonEmptyString(trace, "session_id", "trace.session_id", MAX_SHORT_STRING);
 		}
 		if (sessionRequired || isPresent(trace.get("session_id")) || isPresent(trace.get("session_issuer"))) {
 			String sessionIssuer = requireNonEmptyString(trace, "session_issuer", "trace.session_issuer", null);

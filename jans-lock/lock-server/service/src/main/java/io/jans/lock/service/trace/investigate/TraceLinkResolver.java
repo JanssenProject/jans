@@ -6,7 +6,6 @@
 
 package io.jans.lock.service.trace.investigate;
 
-import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
@@ -33,8 +32,9 @@ import jakarta.inject.Inject;
  * <li>Decision link: several {@code authorized} parents give {@code conflict/multiple_candidates}
  * (a demo simplification; the demo gateway sends one). The parent is not checked for its event kind.</li>
  * <li>Bootstrap link: the token check applies to {@code CAPABILITY_INVOKED} records only. The
- * bootstrap is found among at most {@value #EXECUTION_SCAN_LIMIT} records of the execution, filtered to
- * {@code EXECUTION_STARTED}; a longer execution can hide a bootstrap.</li>
+ * bootstrap is queried by execution pair and event kind {@code EXECUTION_STARTED}, at most
+ * {@value #BOOTSTRAP_CANDIDATE_LIMIT} candidates (zero, one, or more than one is all the link needs), so a
+ * bootstrap received after any number of other records of the execution is found.</li>
  * <li>Authentication link of an execution whose bootstrap is missing or ambiguous is
  * {@code pending/record_not_received}: the link cannot be followed yet. When the bootstrap is present it
  * is followed whatever the bootstrap link status.</li>
@@ -49,8 +49,8 @@ import jakarta.inject.Inject;
 @ApplicationScoped
 public class TraceLinkResolver {
 
-	/** Upper bound of the records of one execution read to find its bootstrap record. */
-	public static final int EXECUTION_SCAN_LIMIT = 1000;
+	/** Bootstrap candidates read for one execution: two are enough to tell a conflict from a single bootstrap. */
+	public static final int BOOTSTRAP_CANDIDATE_LIMIT = 2;
 
 	public static final String RELATIONSHIP_AUTHORIZED = "authorized";
 
@@ -177,14 +177,8 @@ public class TraceLinkResolver {
 	}
 
 	private List<StoredTraceRecord> findBootstraps(ExecutionIdentity execution) {
-		List<StoredTraceRecord> records = traceStore.findRecordsByExecution(execution, 0, EXECUTION_SCAN_LIMIT);
-		List<StoredTraceRecord> result = new ArrayList<>();
-		for (StoredTraceRecord candidate : records) {
-			if (TraceConstants.EVENT_KIND_EXECUTION_STARTED.equals(candidate.getEventKind())) {
-				result.add(candidate);
-			}
-		}
-		return Collections.unmodifiableList(result);
+		return Collections.unmodifiableList(traceStore.findRecordsByExecutionAndKind(execution,
+				TraceConstants.EVENT_KIND_EXECUTION_STARTED, BOOTSTRAP_CANDIDATE_LIMIT));
 	}
 
 	private StoredTraceRecord findParent(StoredTraceRecord child, RecordRef ref) {
