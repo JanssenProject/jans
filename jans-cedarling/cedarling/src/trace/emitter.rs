@@ -1112,7 +1112,7 @@ mod tests {
     };
     use crate::trace::test_utils::{CjarStore, cjar_store};
     use crate::trace::{ProducerKey, TraceRecordStatus, TraceRecorder};
-    use crate::{LogConfig, LogStorage, LogTypeConfig, MemoryLogConfig};
+    use crate::{LogConfig, LogStorage, LogTtl, LogTypeConfig, MemoryLogConfig};
 
     /// RFC 8410 section 10.3 example key: public test vector, not a secret.
     const KEY_PEM: &str = include_str!("../../../test_files/trace/producer_ed25519.pem");
@@ -1436,7 +1436,7 @@ mod tests {
         Arc::new(LogStrategy::new(
             &LogConfig {
                 log_type: LogTypeConfig::Memory(MemoryLogConfig {
-                    log_ttl: 60,
+                    log_ttl: LogTtl::from_secs(60),
                     max_item_size: None,
                     max_items: None,
                 }),
