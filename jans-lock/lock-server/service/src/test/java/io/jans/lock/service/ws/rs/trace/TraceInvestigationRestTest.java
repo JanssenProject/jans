@@ -71,6 +71,8 @@ import io.jans.lock.service.trace.identity.SubmitterIdentityService;
 import io.jans.lock.service.trace.identity.TraceRequestContext;
 import io.jans.lock.service.trace.investigate.TraceInvestigationService;
 import io.jans.lock.service.trace.investigate.TraceLinkResolver;
+import io.jans.lock.service.trace.model.IndexPosition;
+import io.jans.lock.service.trace.model.RecordIdentity;
 import io.jans.lock.service.trace.retrieve.TraceRetrievalService;
 import io.jans.lock.service.trace.store.TraceKeys;
 import io.jans.lock.service.trace.testkit.TraceRecordBuilder;
@@ -557,7 +559,13 @@ class TraceInvestigationRestTest extends BaseLockServiceTest {
 		String negative = Base64.getUrlEncoder().withoutPadding().encodeToString("-1".getBytes(StandardCharsets.UTF_8));
 		String huge = Base64.getUrlEncoder().withoutPadding().encodeToString("2147483647".getBytes(StandardCharsets.UTF_8));
 
-		for (String cursor : new String[] { "!!!not-base64!!!", notNumber, negative, huge }) {
+		String key = "a".repeat(64);
+		java.util.function.Function<String, String> encode = text -> Base64.getUrlEncoder().withoutPadding()
+				.encodeToString(text.getBytes(StandardCharsets.UTF_8));
+
+		for (String cursor : new String[] { "!!!not-base64!!!", notNumber, negative, huge, encode.apply("v2:1:" + key),
+				encode.apply("v1:abc:" + key), encode.apply("v1:-5:" + key), encode.apply("v1:5:" + key.substring(1)),
+				encode.apply("v1:5:" + key.toUpperCase()), encode.apply("v1:5:" + key + ":x") }) {
 			assertBadRequest(() -> executions(from, to, cursor, 10), "invalid:cursor");
 			assertBadRequest(() -> invocations(from, to, cursor, 10), "invalid:cursor");
 		}
@@ -627,14 +635,134 @@ class TraceInvestigationRestTest extends BaseLockServiceTest {
 	}
 
 	@Test
-	void paging_cursorBeyondEnd_returnsEmptyPage() {
-		ingest(DOMAIN, invocation(DOMAIN, TraceRecordBuilder.freshRecordId(), EXEC, T0));
-		String cursor = Base64.getUrlEncoder().withoutPadding().encodeToString("50".getBytes(StandardCharsets.UTF_8));
+	void paging_cursorAfterTheLastRecord_returnsEmptyPage() {
+		String id = TraceRecordBuilder.freshRecordId();
+		ingest(DOMAIN, invocation(DOMAIN, id, EXEC, T0));
+		String cursor = InvestigationCursor
+				.encode(new IndexPosition(T0, traceKeys.recordKey(new RecordIdentity(DOMAIN, PEP_PRODUCER, id))));
 
 		TraceInvocationPageResponse page = invocationPage(invocations(iso(T0), iso(T0 + 100), cursor, 10));
 
 		assertTrue(page.getItems().isEmpty());
 		assertNull(page.getNextCursor());
+	}
+
+	@Test
+	void paging_oldOffsetCursor_isRejected() {
+		ingest(DOMAIN, invocation(DOMAIN, TraceRecordBuilder.freshRecordId(), EXEC, T0));
+		String offsetCursor = Base64.getUrlEncoder().withoutPadding().encodeToString("50".getBytes(StandardCharsets.UTF_8));
+
+		assertBadRequest(() -> invocations(iso(T0), iso(T0 + 100), offsetCursor, 10), "invalid:cursor");
+		assertBadRequest(() -> executions(iso(T0), iso(T0 + 100), offsetCursor, 10), "invalid:cursor");
+	}
+
+	private List<String> invocationRecordKeysOrdered(List<String> ids) {
+		return ids.stream().map(id -> new RecordIdentity(DOMAIN, PEP_PRODUCER, id))
+				.sorted(java.util.Comparator.comparing(traceKeys::recordKey)).map(RecordIdentity::getRecordId)
+				.collect(Collectors.toList());
+	}
+
+	@Test
+	void paging_invocationsWithTiesAcrossPageBoundaries_noDuplicatesNoGaps() {
+		List<String> ids = new ArrayList<>();
+		for (int i = 0; i < 5; i++) {
+			String id = TraceRecordBuilder.freshRecordId();
+			ids.add(id);
+			ingest(DOMAIN, invocation(DOMAIN, id, EXEC + i, T0 + 1));
+		}
+
+		List<String> seen = new ArrayList<>();
+		List<Integer> sizes = new ArrayList<>();
+		String cursor = null;
+		TraceInvocationPageResponse page;
+		do {
+			page = invocationPage(invocations(iso(T0), iso(T0 + 100), cursor, 2));
+			sizes.add(page.getItems().size());
+			page.getItems().forEach(item -> seen.add(item.getInvocationRecord().getRecordId()));
+			cursor = page.getNextCursor();
+			assertTrue(sizes.size() <= 3);
+		} while (cursor != null);
+
+		assertEquals(Arrays.asList(2, 2, 1), sizes);
+		assertNull(page.getNextCursor());
+		assertEquals(5, new HashSet<>(seen).size());
+		assertEquals(invocationRecordKeysOrdered(ids), seen);
+	}
+
+	@Test
+	void paging_executionsWithTiesAcrossPageBoundaries_noDuplicatesNoGaps() {
+		List<String> execs = new ArrayList<>();
+		for (int i = 0; i < 5; i++) {
+			execs.add(EXEC + i);
+			ingest(DOMAIN, bootstrap(DOMAIN, TraceRecordBuilder.freshRecordId(), EXEC + i, T0 + (i < 3 ? 1 : 2)));
+		}
+
+		List<String> seen = new ArrayList<>();
+		String cursor = null;
+		int pages = 0;
+		TraceExecutionPageResponse page;
+		do {
+			page = executionPage(executions(iso(T0), iso(T0 + 100), cursor, 2));
+			page.getItems().forEach(item -> seen.add(item.getTraceExecutionId()));
+			cursor = page.getNextCursor();
+			pages++;
+			assertTrue(pages <= 3);
+		} while (cursor != null);
+
+		assertEquals(3, pages);
+		assertEquals(5, new HashSet<>(seen).size());
+		assertEquals(new HashSet<>(execs), new HashSet<>(seen));
+		assertEquals(1, page.getItems().size());
+	}
+
+	@Test
+	void paging_recordIngestedBeforeCursor_isNotShownAndDoesNotShiftLaterPages() {
+		List<String> ids = new ArrayList<>();
+		for (int i = 0; i < 5; i++) {
+			String id = TraceRecordBuilder.freshRecordId();
+			ids.add(id);
+			ingest(DOMAIN, invocation(DOMAIN, id, EXEC + i, T0 + 10));
+		}
+		List<String> ordered = invocationRecordKeysOrdered(ids);
+
+		TraceInvocationPageResponse first = invocationPage(invocations(iso(T0), iso(T0 + 100), null, 2));
+		String early = TraceRecordBuilder.freshRecordId();
+		ingest(DOMAIN, invocation(DOMAIN, early, EXEC + "early", T0 + 1));
+
+		List<String> rest = new ArrayList<>();
+		String cursor = first.getNextCursor();
+		while (cursor != null) {
+			TraceInvocationPageResponse page = invocationPage(invocations(iso(T0), iso(T0 + 100), cursor, 2));
+			page.getItems().forEach(item -> rest.add(item.getInvocationRecord().getRecordId()));
+			cursor = page.getNextCursor();
+		}
+
+		assertEquals(ordered.subList(0, 2), first.getItems().stream()
+				.map(item -> item.getInvocationRecord().getRecordId()).collect(Collectors.toList()));
+		assertEquals(ordered.subList(2, 5), rest);
+		assertFalse(rest.contains(early));
+	}
+
+	@Test
+	void paging_recordIngestedAfterCursor_appearsOnLaterPage() {
+		for (int i = 0; i < 2; i++) {
+			ingest(DOMAIN, invocation(DOMAIN, TraceRecordBuilder.freshRecordId(), EXEC + i, T0 + 10));
+		}
+		TraceInvocationPageResponse first = invocationPage(invocations(iso(T0), iso(T0 + 100), null, 1));
+		String late = TraceRecordBuilder.freshRecordId();
+		ingest(DOMAIN, invocation(DOMAIN, late, EXEC + "late", T0 + 50));
+
+		List<String> rest = new ArrayList<>();
+		String cursor = first.getNextCursor();
+		assertNotNull(cursor);
+		while (cursor != null) {
+			TraceInvocationPageResponse page = invocationPage(invocations(iso(T0), iso(T0 + 100), cursor, 1));
+			page.getItems().forEach(item -> rest.add(item.getInvocationRecord().getRecordId()));
+			cursor = page.getNextCursor();
+		}
+
+		assertEquals(2, rest.size());
+		assertEquals(late, rest.get(1));
 	}
 
 	// -- domain isolation (LOCK-28) ----------------------------------------------------------------------

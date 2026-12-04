@@ -369,6 +369,13 @@
     },
 
     {
+        "attribute": "jansTraceIdxKeys",
+        "type": "string",
+        "index": ["equality"],
+        "backend": ["userRoot"]
+    },
+
+    {
         "attribute": "jansRequestId",
         "type": "string",
         "index": ["equality"],
@@ -421,6 +428,13 @@
         "attribute": "jansTraceReceiptSeq",
         "type": "integer",
         "index": ["ordering"],
+        "backend": ["userRoot"]
+    },
+
+    {
+        "attribute": "jansTraceSignedAt",
+        "type": "integer",
+        "index": ["equality", "ordering"],
         "backend": ["userRoot"]
     },
 

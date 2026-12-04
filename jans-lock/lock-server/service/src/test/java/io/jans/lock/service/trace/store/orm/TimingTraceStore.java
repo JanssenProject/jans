@@ -26,6 +26,7 @@ import io.jans.lock.service.trace.error.TraceStorageException;
 import io.jans.lock.service.trace.model.ChainIdentity;
 import io.jans.lock.service.trace.model.ChainPosition;
 import io.jans.lock.service.trace.model.ExecutionIdentity;
+import io.jans.lock.service.trace.model.IndexPosition;
 import io.jans.lock.service.trace.model.IngestionFlags;
 import io.jans.lock.service.trace.model.PolicyRecordQuery;
 import io.jans.lock.service.trace.model.ReceiptHead;
@@ -197,10 +198,10 @@ public class TimingTraceStore implements TraceStore {
 
 	@Override
 	public List<StoredTraceRecord> findRecordsByIndexKey(String domainId, String indexKey, long fromSecInclusive,
-			long toSecExclusive, int limit) {
+			long toSecExclusive, IndexPosition after, int limit) {
 		long start = System.nanoTime();
 		try {
-			return delegate.findRecordsByIndexKey(domainId, indexKey, fromSecInclusive, toSecExclusive, limit);
+			return delegate.findRecordsByIndexKey(domainId, indexKey, fromSecInclusive, toSecExclusive, after, limit);
 		} finally {
 			record("findRecordsByIndexKey", start);
 		}

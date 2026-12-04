@@ -249,7 +249,18 @@ public class TraceMvp1LinkStatusTest {
 	}
 
 	private List<InvocationItem> invocations(String domain) {
-		return service.findInvocationsByResource(domain, RESOURCE_TYPE, RESOURCE_ID, 0L, T0 + 1_000_000L, 100);
+		return firstPageOfInvocations(domain, RESOURCE_TYPE, RESOURCE_ID, 0L, T0 + 1_000_000L, 100);
+	}
+
+	private List<InvocationItem> firstPageOfInvocations(String domain, String resourceType, String resourceId,
+			long fromSec, long toSecExclusive, int limit) {
+		return service.findInvocationsByResource(domain, resourceType, resourceId, fromSec, toSecExclusive, null, limit)
+				.getItems();
+	}
+
+	private List<ExecutionItem> firstPageOfExecutions(String domain, String issuer, String sub, long fromSec,
+			long toSecExclusive, int limit) {
+		return service.findExecutionsByInitiator(domain, issuer, sub, fromSec, toSecExclusive, null, limit).getItems();
 	}
 
 	private InvocationItem onlyInvocation() {
@@ -259,7 +270,7 @@ public class TraceMvp1LinkStatusTest {
 	}
 
 	private List<ExecutionItem> executions(String domain) {
-		return service.findExecutionsByInitiator(domain, IDP, PERSON_SUB, 0L, T0 + 1_000_000L, 100);
+		return firstPageOfExecutions(domain, IDP, PERSON_SUB, 0L, T0 + 1_000_000L, 100);
 	}
 
 	private static void assertLink(LinkStatus status, LinkReason reason, TraceLink link) {
@@ -742,22 +753,22 @@ public class TraceMvp1LinkStatusTest {
 		env.ingest(env.invocation(late.invoked, "T-late", TokenSpec.jti("access_token", "J-late")).signedAt(T0 + 110));
 
 		assertEquals(Collections.singletonList(early.invoked), recordIds(
-				service.findInvocationsByResource(DOMAIN, RESOURCE_TYPE, RESOURCE_ID, T0, T0 + 50, 10)));
+				firstPageOfInvocations(DOMAIN, RESOURCE_TYPE, RESOURCE_ID, T0, T0 + 50, 10)));
 		assertEquals(Collections.singletonList(late.invoked), recordIds(
-				service.findInvocationsByResource(DOMAIN, RESOURCE_TYPE, RESOURCE_ID, T0 + 50, T0 + 200, 10)));
+				firstPageOfInvocations(DOMAIN, RESOURCE_TYPE, RESOURCE_ID, T0 + 50, T0 + 200, 10)));
 		assertEquals(Collections.singletonList(early.invoked), recordIds(
-				service.findInvocationsByResource(DOMAIN, RESOURCE_TYPE, RESOURCE_ID, T0 + 20, T0 + 21, 10)));
-		assertTrue(service.findInvocationsByResource(DOMAIN, RESOURCE_TYPE, RESOURCE_ID, T0 + 21, T0 + 110, 10)
+				firstPageOfInvocations(DOMAIN, RESOURCE_TYPE, RESOURCE_ID, T0 + 20, T0 + 21, 10)));
+		assertTrue(firstPageOfInvocations(DOMAIN, RESOURCE_TYPE, RESOURCE_ID, T0 + 21, T0 + 110, 10)
 				.isEmpty());
-		assertTrue(service.findInvocationsByResource(DOMAIN, RESOURCE_TYPE, RESOURCE_ID, T0, T0 + 20, 10).isEmpty());
+		assertTrue(firstPageOfInvocations(DOMAIN, RESOURCE_TYPE, RESOURCE_ID, T0, T0 + 20, 10).isEmpty());
 
-		List<ExecutionItem> executions = service.findExecutionsByInitiator(DOMAIN, IDP, PERSON_SUB, T0 + 11,
+		List<ExecutionItem> executions = firstPageOfExecutions(DOMAIN, IDP, PERSON_SUB, T0 + 11,
 				T0 + 100, 10);
 		assertTrue(executions.isEmpty());
-		executions = service.findExecutionsByInitiator(DOMAIN, IDP, PERSON_SUB, T0 + 10, T0 + 101, 10);
+		executions = firstPageOfExecutions(DOMAIN, IDP, PERSON_SUB, T0 + 10, T0 + 101, 10);
 		assertEquals(Arrays.asList("T-early", "T-late"),
 				Arrays.asList(executions.get(0).getTraceExecutionId(), executions.get(1).getTraceExecutionId()));
-		executions = service.findExecutionsByInitiator(DOMAIN, IDP, PERSON_SUB, T0 + 10, T0 + 100, 10);
+		executions = firstPageOfExecutions(DOMAIN, IDP, PERSON_SUB, T0 + 10, T0 + 100, 10);
 		assertEquals(1, executions.size());
 	}
 
@@ -769,20 +780,20 @@ public class TraceMvp1LinkStatusTest {
 		env.ingest(env.invocation(first.invoked, "T-1", TokenSpec.jti("access_token", "J-1")).signedAt(T0 + 1));
 
 		assertEquals(Arrays.asList(first.invoked, second.invoked), recordIds(
-				service.findInvocationsByResource(DOMAIN, RESOURCE_TYPE, RESOURCE_ID, T0, T0 + 10, 10)));
+				firstPageOfInvocations(DOMAIN, RESOURCE_TYPE, RESOURCE_ID, T0, T0 + 10, 10)));
 		assertEquals(Collections.singletonList(first.invoked), recordIds(
-				service.findInvocationsByResource(DOMAIN, RESOURCE_TYPE, RESOURCE_ID, T0, T0 + 10, 1)));
-		assertTrue(service.findInvocationsByResource(DOMAIN, RESOURCE_TYPE, RESOURCE_ID, T0, T0 + 10, 0).isEmpty());
+				firstPageOfInvocations(DOMAIN, RESOURCE_TYPE, RESOURCE_ID, T0, T0 + 10, 1)));
+		assertTrue(firstPageOfInvocations(DOMAIN, RESOURCE_TYPE, RESOURCE_ID, T0, T0 + 10, 0).isEmpty());
 	}
 
 	@Test
 	void otherResource_orOtherPerson_isNotReturned() {
 		env.fullChain();
 
-		assertTrue(service.findInvocationsByResource(DOMAIN, RESOURCE_TYPE, "Report::\"q4\"", 0L, T0 + 10, 10)
+		assertTrue(firstPageOfInvocations(DOMAIN, RESOURCE_TYPE, "Report::\"q4\"", 0L, T0 + 10, 10)
 				.isEmpty());
-		assertTrue(service.findExecutionsByInitiator(DOMAIN, IDP, "someone-else", 0L, T0 + 10, 10).isEmpty());
-		assertTrue(service.findExecutionsByInitiator(DOMAIN, "https://other.example.org", PERSON_SUB, 0L, T0 + 10, 10)
+		assertTrue(firstPageOfExecutions(DOMAIN, IDP, "someone-else", 0L, T0 + 10, 10).isEmpty());
+		assertTrue(firstPageOfExecutions(DOMAIN, "https://other.example.org", PERSON_SUB, 0L, T0 + 10, 10)
 				.isEmpty());
 	}
 

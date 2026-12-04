@@ -15,6 +15,7 @@ import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -34,6 +35,7 @@ import io.jans.lock.service.trace.error.TraceStorageException;
 import io.jans.lock.service.trace.model.ChainIdentity;
 import io.jans.lock.service.trace.model.ChainPosition;
 import io.jans.lock.service.trace.model.ExecutionIdentity;
+import io.jans.lock.service.trace.model.IndexPosition;
 import io.jans.lock.service.trace.model.IngestionFlags;
 import io.jans.lock.service.trace.model.PolicyRecordQuery;
 import io.jans.lock.service.trace.model.ReceiptHead;
@@ -75,6 +77,7 @@ public class OrmTraceStore implements TraceStore {
 	private static final String ATTR_EXEC_AUTHORITY = "jansTraceExecAuthority";
 	private static final String ATTR_CHAIN_POS_KEY = "jansTraceChainPosKey";
 	private static final String ATTR_TOKEN_KEYS = "jansTraceTokenKeys";
+	private static final String ATTR_INDEX_KEYS = "jansTraceIdxKeys";
 	private static final String ATTR_SIGNED_AT = "jansTraceSignedAt";
 	private static final String ATTR_RECEIPT_SEQ = "jansTraceReceiptSeq";
 
@@ -362,38 +365,84 @@ public class OrmTraceStore implements TraceStore {
 	}
 
 	/**
-	 * Filter: domain equality AND multi-valued equality on {@code jansTraceTokenKeys} AND
-	 * {@code jansTraceSignedAt >= from} AND {@code <= to - 1}, sorted by {@code jansTraceSignedAt}
-	 * ascending with {@code limit} applied in the query. The tie order by record key is applied in
-	 * memory: when the page is full, the rows sharing the last {@code signed_at} are read in full so
-	 * the cut at {@code limit} is made on the record-key order, not on an arbitrary one.
+	 * Keyset page over {@code jansTraceIdxKeys}, in at most three bounded queries, none of which
+	 * relies on a secondary sort of the ORM (the entity default sort, {@code jansTraceReceiptSeq}, is
+	 * not the record key). Every query filters on the domain and on multi-valued equality of
+	 * {@code indexKey}.
+	 *
+	 * <ol>
+	 * <li>With {@code after}: the rows of {@code after.signedAt} whose {@code jansId} is greater than
+	 * {@code after.recordKey}, sorted by {@code jansId}, at most {@code limit}.</li>
+	 * <li>If the page is not full: the rows with {@code signed_at} in the rest of the window, sorted by
+	 * {@code jansTraceSignedAt}, at most the remaining count. Rows before the last
+	 * {@code signed_at} value of this read are complete groups and are ordered by record key in
+	 * memory.</li>
+	 * <li>If query 2 was full: the rows of its last {@code signed_at} value, sorted by
+	 * {@code jansId}, at most the number of places left. Query 2 cuts that value in an arbitrary
+	 * order, so only this query decides which of its rows enter the page.</li>
+	 * </ol>
+	 *
+	 * Record keys are lowercase hex, so the database and Java agree on their order.
 	 */
 	@Override
 	public List<StoredTraceRecord> findRecordsByIndexKey(String domainId, String indexKey, long fromSecInclusive,
-			long toSecExclusive, int limit) {
+			long toSecExclusive, IndexPosition after, int limit) {
 		if (limit <= 0 || toSecExclusive <= fromSecInclusive) {
 			return Collections.emptyList();
 		}
-		Filter filter = Filter.createANDFilter(Filter.createEqualityFilter(ATTR_DOMAIN_ID, domainId),
-				Filter.createEqualityFilter(ATTR_TOKEN_KEYS, indexKey).multiValued(),
-				Filter.createGreaterOrEqualFilter(ATTR_SIGNED_AT, fromSecInclusive),
-				Filter.createLessOrEqualFilter(ATTR_SIGNED_AT, toSecExclusive - 1));
-		List<TraceRecordEntry> page = policyBatch(filter, ATTR_SIGNED_AT, SortOrder.ASCENDING, limit);
-		List<TraceRecordEntry> rows = new ArrayList<>(page);
-		if (page.size() >= limit) {
-			Long lastSignedAt = page.get(page.size() - 1).getSignedAt();
-			Filter ties = Filter.createANDFilter(Filter.createEqualityFilter(ATTR_DOMAIN_ID, domainId),
-					Filter.createEqualityFilter(ATTR_TOKEN_KEYS, indexKey).multiValued(),
-					Filter.createEqualityFilter(ATTR_SIGNED_AT, lastSignedAt));
-			rows.removeIf(row -> lastSignedAt.equals(row.getSignedAt()));
-			rows.addAll(persistenceEntryManager.findEntries(recordsBase(), TraceRecordEntry.class, ties));
+		List<TraceRecordEntry> rows = new ArrayList<>();
+		long windowStart = fromSecInclusive;
+		if (after != null && after.getSignedAt() >= fromSecInclusive) {
+			if (after.getSignedAt() >= toSecExclusive) {
+				return Collections.emptyList();
+			}
+			Filter sameSecond = Filter.createANDFilter(indexFilter(domainId, indexKey),
+					Filter.createEqualityFilter(ATTR_SIGNED_AT, after.getSignedAt()),
+					Filter.createGreaterOrEqualFilter(ATTR_ID, after.getRecordKey()),
+					Filter.createNOTFilter(Filter.createEqualityFilter(ATTR_ID, after.getRecordKey())));
+			rows.addAll(indexRows(sameSecond, ATTR_ID, limit));
+			windowStart = after.getSignedAt() + 1;
 		}
-		rows.sort(Comparator.comparingLong((TraceRecordEntry row) -> row.getSignedAt() == null ? 0L : row.getSignedAt())
-				.thenComparing(TraceRecordEntry::getId));
-		if (rows.size() > limit) {
-			rows = new ArrayList<>(rows.subList(0, limit));
+		int remaining = limit - rows.size();
+		if (remaining > 0 && windowStart < toSecExclusive) {
+			Filter window = Filter.createANDFilter(indexFilter(domainId, indexKey),
+					Filter.createGreaterOrEqualFilter(ATTR_SIGNED_AT, windowStart),
+					Filter.createLessOrEqualFilter(ATTR_SIGNED_AT, toSecExclusive - 1));
+			List<TraceRecordEntry> bySignedAt = indexRows(window, ATTR_SIGNED_AT, remaining);
+			if (bySignedAt.size() < remaining) {
+				rows.addAll(sortByKey(bySignedAt));
+			} else {
+				Long lastSignedAt = bySignedAt.get(bySignedAt.size() - 1).getSignedAt();
+				List<TraceRecordEntry> complete = new ArrayList<>(bySignedAt);
+				complete.removeIf(row -> Objects.equals(lastSignedAt, row.getSignedAt()));
+				rows.addAll(sortByKey(complete));
+				Filter lastGroup = Filter.createANDFilter(indexFilter(domainId, indexKey),
+						Filter.createEqualityFilter(ATTR_SIGNED_AT, lastSignedAt));
+				rows.addAll(indexRows(lastGroup, ATTR_ID, remaining - complete.size()));
+			}
 		}
 		return toStoredList(domainId, rows);
+	}
+
+	private static Filter indexFilter(String domainId, String indexKey) {
+		return Filter.createANDFilter(Filter.createEqualityFilter(ATTR_DOMAIN_ID, domainId),
+				Filter.createEqualityFilter(ATTR_INDEX_KEYS, indexKey).multiValued());
+	}
+
+	private List<TraceRecordEntry> indexRows(Filter filter, String sortBy, int limit) {
+		try {
+			return persistenceEntryManager.findEntries(recordsBase(), TraceRecordEntry.class, filter, null, sortBy,
+					SortOrder.ASCENDING, 0, limit, limit);
+		} catch (BasePersistenceException e) {
+			throw new TraceStorageException("read_failed", "Failed to read records by index key", e);
+		}
+	}
+
+	private static List<TraceRecordEntry> sortByKey(List<TraceRecordEntry> rows) {
+		List<TraceRecordEntry> sorted = new ArrayList<>(rows);
+		sorted.sort(Comparator.comparingLong((TraceRecordEntry row) -> row.getSignedAt() == null ? 0L : row.getSignedAt())
+				.thenComparing(TraceRecordEntry::getId));
+		return sorted;
 	}
 
 	@Override

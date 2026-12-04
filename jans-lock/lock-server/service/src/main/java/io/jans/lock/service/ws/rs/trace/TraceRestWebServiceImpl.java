@@ -20,7 +20,6 @@ import java.nio.charset.StandardCharsets;
 import java.time.OffsetDateTime;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
-import java.util.Base64;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -75,12 +74,14 @@ import io.jans.lock.service.trace.ingest.BatchElement;
 import io.jans.lock.service.trace.ingest.BatchOutcome;
 import io.jans.lock.service.trace.ingest.TraceIngestionService;
 import io.jans.lock.service.trace.investigate.ExecutionItem;
+import io.jans.lock.service.trace.investigate.InvestigationPage;
 import io.jans.lock.service.trace.investigate.InvocationItem;
 import io.jans.lock.service.trace.investigate.RecordRef;
 import io.jans.lock.service.trace.investigate.TraceFinding;
 import io.jans.lock.service.trace.investigate.TraceInvestigationService;
 import io.jans.lock.service.trace.investigate.TraceLink;
 import io.jans.lock.service.trace.investigate.TraceRecordView;
+import io.jans.lock.service.trace.model.IndexPosition;
 import io.jans.lock.service.trace.model.IngestionFlags;
 import io.jans.lock.service.trace.model.PolicyRecordQuery;
 import io.jans.lock.service.trace.model.ReceiptEntry;
@@ -149,8 +150,6 @@ public class TraceRestWebServiceImpl extends BaseResource implements TraceRestWe
 	private static final int MIN_COUNT = 1;
 
 	private static final int MAX_COUNT = 1000;
-
-	private static final int MAX_CURSOR_OFFSET = Integer.MAX_VALUE - MAX_COUNT - 2;
 
 	private static final ObjectMapper ASSERTION_MAPPER = new ObjectMapper();
 
@@ -382,12 +381,13 @@ public class TraceRestWebServiceImpl extends BaseResource implements TraceRestWe
 
 			TraceRequestContext context = resolveContext();
 			clientId = context.getClientId();
-			List<ExecutionItem> found = investigationService.findExecutionsByInitiator(context.getEvidenceDomainId(),
-					issuer, sub, window.fromSec, window.toSecExclusive, window.limit());
+			InvestigationPage<ExecutionItem> found = investigationService.findExecutionsByInitiator(
+					context.getEvidenceDomainId(), issuer, sub, window.fromSec, window.toSecExclusive, window.after,
+					window.count);
 
 			TraceExecutionPageResponse dto = new TraceExecutionPageResponse();
-			dto.setItems(window.page(found).stream().map(this::toExecutionItem).collect(Collectors.toList()));
-			dto.setNextCursor(window.nextCursor(found.size()));
+			dto.setItems(found.getItems().stream().map(this::toExecutionItem).collect(Collectors.toList()));
+			dto.setNextCursor(nextCursor(found));
 			resultCount = dto.getItems().size();
 			response = Response.ok(dto).cacheControl(ServerUtil.cacheControl(true))
 					.header(ServerUtil.PRAGMA, ServerUtil.NO_CACHE).build();
@@ -418,12 +418,13 @@ public class TraceRestWebServiceImpl extends BaseResource implements TraceRestWe
 
 			TraceRequestContext context = resolveContext();
 			clientId = context.getClientId();
-			List<InvocationItem> found = investigationService.findInvocationsByResource(context.getEvidenceDomainId(),
-					type, id, window.fromSec, window.toSecExclusive, window.limit());
+			InvestigationPage<InvocationItem> found = investigationService.findInvocationsByResource(
+					context.getEvidenceDomainId(), type, id, window.fromSec, window.toSecExclusive, window.after,
+					window.count);
 
 			TraceInvocationPageResponse dto = new TraceInvocationPageResponse();
-			dto.setItems(window.page(found).stream().map(this::toInvocationItem).collect(Collectors.toList()));
-			dto.setNextCursor(window.nextCursor(found.size()));
+			dto.setItems(found.getItems().stream().map(this::toInvocationItem).collect(Collectors.toList()));
+			dto.setNextCursor(nextCursor(found));
 			resultCount = dto.getItems().size();
 			response = Response.ok(dto).cacheControl(ServerUtil.cacheControl(true))
 					.header(ServerUtil.PRAGMA, ServerUtil.NO_CACHE).build();
@@ -452,30 +453,16 @@ public class TraceRestWebServiceImpl extends BaseResource implements TraceRestWe
 		if (fromMs >= toMs) {
 			throw new TraceValidationException(TraceErrorResponseType.INVALID_REQUEST, "invalid:interval");
 		}
-		return new InvestigationWindow(ceilSeconds(fromMs), ceilSeconds(toMs), decodeCursor(cursor), count);
+		return new InvestigationWindow(ceilSeconds(fromMs), ceilSeconds(toMs), InvestigationCursor.decode(cursor),
+				count);
 	}
 
 	private static long ceilSeconds(long epochMs) {
 		return -Math.floorDiv(-epochMs, 1000L);
 	}
 
-	private static String encodeCursor(int offset) {
-		return Base64.getUrlEncoder().withoutPadding().encodeToString(Integer.toString(offset).getBytes(StandardCharsets.UTF_8));
-	}
-
-	private static int decodeCursor(String cursor) {
-		if (StringUtils.isBlank(cursor)) {
-			return 0;
-		}
-		try {
-			int offset = Integer.parseInt(new String(Base64.getUrlDecoder().decode(cursor.trim()), StandardCharsets.UTF_8));
-			if (offset < 0 || offset > MAX_CURSOR_OFFSET) {
-				throw new IllegalArgumentException("offset out of range");
-			}
-			return offset;
-		} catch (IllegalArgumentException ex) {
-			throw new TraceValidationException(TraceErrorResponseType.INVALID_REQUEST, "invalid:cursor", ex);
-		}
+	private static String nextCursor(InvestigationPage<?> page) {
+		return page.hasMore() ? InvestigationCursor.encode(page.getLast()) : null;
 	}
 
 	private static final class InvestigationWindow {
@@ -484,28 +471,15 @@ public class TraceRestWebServiceImpl extends BaseResource implements TraceRestWe
 
 		private final long toSecExclusive;
 
-		private final int offset;
+		private final IndexPosition after;
 
 		private final int count;
 
-		private InvestigationWindow(long fromSec, long toSecExclusive, int offset, int count) {
+		private InvestigationWindow(long fromSec, long toSecExclusive, IndexPosition after, int count) {
 			this.fromSec = fromSec;
 			this.toSecExclusive = toSecExclusive;
-			this.offset = offset;
+			this.after = after;
 			this.count = count;
-		}
-
-		private int limit() {
-			return offset + count + 1;
-		}
-
-		private <T> List<T> page(List<T> found) {
-			int start = Math.min(offset, found.size());
-			return found.subList(start, Math.min(offset + count, found.size()));
-		}
-
-		private String nextCursor(int foundSize) {
-			return foundSize > offset + count ? encodeCursor(offset + count) : null;
 		}
 
 	}

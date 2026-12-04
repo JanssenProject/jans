@@ -57,6 +57,16 @@ public class TraceEntityAnnotationsTest {
     }
 
     @Test
+    public void testRecordEntry_indexKeysAreSeparateImmutableColumn() throws Exception {
+        AttributeName index = TraceRecordEntry.class.getDeclaredField("indexKeys").getAnnotation(AttributeName.class);
+        AttributeName token = TraceRecordEntry.class.getDeclaredField("tokenKeys").getAnnotation(AttributeName.class);
+
+        assertEquals("jansTraceIdxKeys", index.name());
+        assertEquals("jansTraceTokenKeys", token.name());
+        assertTrue(index.ignoreDuringUpdate());
+    }
+
+    @Test
     public void testReceiptEntry_onlyStateIsUpdatable() {
         assertEquals(new HashSet<>(Arrays.asList("jansTraceReceiptState")),
                 mutableAttributeNames(TraceReceiptEntry.class));
