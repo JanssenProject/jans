@@ -36,8 +36,8 @@ public class Collector {
     private int maxErrorsTrackedPerLine, maxErrorsTrackedFailed;
     
     public Collector(int maxErrorsTrackedPerLine, int maxErrorsTrackedFailed) {
-        this.maxErrorsTrackedPerLine = maxErrorsTrackedPerLine;
-        this.maxErrorsTrackedFailed = maxErrorsTrackedFailed;
+        this.maxErrorsTrackedPerLine = Math.max(1, maxErrorsTrackedPerLine);
+        this.maxErrorsTrackedFailed = Math.max(1, maxErrorsTrackedFailed);
     }
 
     class Triad {
@@ -141,11 +141,14 @@ public class Collector {
             }
         }
 
+        IntHMap failedFlowsCount = new IntHMap();
         for (Map.Entry<Triad, LongAdder> e : failedCounter.entrySet()) {
 
             Triad t = e.getKey();
             int hash = t.hfqn;
-            int sum = (int) e.getValue().sum();
+            int sum = (int) e.getValue().sumThenReset();
+
+            failedFlowsCount.compute(hash, (k, v) -> v == null ? 0 : v + sum);            
             FlowMetrics meth = gata.get(hash);
 
             if (meth == null) {
@@ -176,13 +179,13 @@ public class Collector {
             double sum = e.getValue().sumThenReset();
             
             LongAdder adder = finishedCounter.get(hash);
-            //this should not be null, in theory
+            //this won't be null, in theory
             if (adder == null) continue;
             
             int avgRuntime = (int) (sum/adder.sumThenReset());
             
             FlowMetrics meth = gata.get(hash);
-            //meth is not null because finishedTimeCounter has the same keys of finishedCounter
+            //meth is not null because (see finishedCounter loop above)
             meth.setSuccessAvgRuntime(avgRuntime);            
         }
 
@@ -191,15 +194,13 @@ public class Collector {
             int hash = e.getKey();
             double sum = e.getValue().sumThenReset();
             
-            LongAdder adder = failedCounter.get(hash);
-            //this should not be null, in theory
-            if (adder == null) continue;
-            
-            int avgRuntime = (int) (sum/adder.sumThenReset());
-            
+            Integer total = failedFlowsCount.get(hash);
+            //this won't be null, in theory
+            if (total == null) continue;
+
             FlowMetrics meth = gata.get(hash);
             //meth is not null because failedTimeCounter has the same keys of failedCounter
-            meth.setFailedAvgRuntime(avgRuntime);            
+            meth.setFailedAvgRuntime((int)(sum / total));            
         }
 
         for (Map.Entry<Triad, LongAdder> e : templateViewCounter.entrySet()) {
@@ -291,7 +292,13 @@ public class Collector {
         //make lno belong to interval [ Byte.MIN_VALUE, Byte.MAX_VALUE] 
         byte line = (byte) (lno + Byte.MIN_VALUE);
 
-        int hError = countError(Optional.ofNullable(e).map(Throwable::getMessage).orElse(""));
+        String err = e == null ? "" : e.getMessage();
+        //empty string means there was no error at all 
+        if (err == null) {
+            err = e.getClass().getName() + ": null";
+        }
+
+        int hError = countError(err);
         flows.add(fqn);
         increment(errorsCounter, new Triad(fqn.getId(), line, hError)); 
         
