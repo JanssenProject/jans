@@ -146,26 +146,31 @@ public class UserResourceFilter extends BaseFilter {
     }
 
     private boolean isRolePermissionExemptClient(IntrospectionResponse introspectionResponse) {
-
+        log.error("UserResourceFilter::isRolePermissionExemptClient() - introspectionResponse:{}", introspectionResponse);
         if (introspectionResponse == null) {
             return false;
         }
 
+        log.error("UserResourceFilter::isRolePermissionExemptClient() - getExcludedClients:{}, introspectionResponse.getClientId():{}", getExcludedClients(), introspectionResponse.getClientId());
+        
         if (!getExcludedClients().contains(introspectionResponse.getClientId())) {
             return false;
         }
 
-        log.info("Skipping user role-permission check for excluded client:{}", introspectionResponse.getClientId());
+        log.error("UserResourceFilter::isRolePermissionExemptClient() - Skipping user role-permission check for excluded client:{}", introspectionResponse.getClientId());
         return true;
     }
 
     private List<String> getExcludedClients() {
+        log.error("UserResourceFilter::getExcludedClients() - authUtil.getUserRolePermissionExcludedClients():{}", authUtil.getUserRolePermissionExcludedClients());
         List<String> excludedClients = authUtil.getUserRolePermissionExcludedClients();
+        
+        log.error("UserResourceFilter::getExcludedClients() - excludedClients:{}", authUtil.getUserRolePermissionExcludedClients());
         return excludedClients == null ? Collections.emptyList() : excludedClients;
     }
 
     private IntrospectionResponse getIntrospectionResponse(ContainerRequestContext context) {
-
+        log.error("UserResourceFilter::getIntrospectionResponse() -  context:{}", context);
         String authorizationHeader = getAuthorizationHeader(context);
         IntrospectionResponse introspectionResponse = null;
         try {
@@ -182,6 +187,8 @@ public class UserResourceFilter extends BaseFilter {
 
     private void setDataInRequest(IntrospectionResponse introspectionResponse,
             Map<ProtectionScopeType, List<String>> resourceScopesByType) {
+        
+        log.error("UserResourceFilter::setDataInRequest() - introspectionResponse:{}, resourceScopesByType:{}", introspectionResponse, resourceScopesByType);
         if (servletRequest == null || introspectionResponse == null) {
             return;
         }
@@ -194,7 +201,7 @@ public class UserResourceFilter extends BaseFilter {
         List<String> introspectionTokenScopes = introspectionResponse.getScope();
         List<String> resourceScopes = (resourceScopesByType == null) ? null
                 : resourceScopesByType.get(ProtectionScopeType.SUPER);
-        log.info(
+        log.error(
                 "UserResourceFilter::setDataInRequest() - userInum:{}, clientId:{}, userRole:{}, introspectionTokenScopes:{}, resourceScopesByType:{}, resourceScopes:{}",
                 userInum, clientId, userRole, introspectionTokenScopes, resourceScopesByType, resourceScopes);
 
