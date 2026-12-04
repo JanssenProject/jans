@@ -48,6 +48,10 @@ public final class ParsedAssertion {
 
 	private String executionAuthority;
 
+	private String sessionId;
+
+	private String sessionIssuer;
+
 	private ProducerChain producerChain;
 
 	private List<ParentRecordId> parentRecordIds = Collections.emptyList();
@@ -128,6 +132,10 @@ public final class ParsedAssertion {
 		this.signedAt = signedAt;
 	}
 
+	/**
+	 * @return {@code trace.trace_execution_id}; {@code null} only for an {@code AUTHENTICATION_EVENT}
+	 *         that carries no execution pair
+	 */
 	public String getTraceExecutionId() {
 		return traceExecutionId;
 	}
@@ -136,12 +144,38 @@ public final class ParsedAssertion {
 		this.traceExecutionId = traceExecutionId;
 	}
 
+	/**
+	 * @return {@code trace.execution_authority}; {@code null} only for an {@code AUTHENTICATION_EVENT}
+	 *         that carries no execution pair
+	 */
 	public String getExecutionAuthority() {
 		return executionAuthority;
 	}
 
 	void setExecutionAuthority(String executionAuthority) {
 		this.executionAuthority = executionAuthority;
+	}
+
+	/**
+	 * @return {@code trace.session_id}, or {@code null} when absent
+	 */
+	public String getSessionId() {
+		return sessionId;
+	}
+
+	void setSessionId(String sessionId) {
+		this.sessionId = sessionId;
+	}
+
+	/**
+	 * @return {@code trace.session_issuer}, or {@code null} when absent
+	 */
+	public String getSessionIssuer() {
+		return sessionIssuer;
+	}
+
+	void setSessionIssuer(String sessionIssuer) {
+		this.sessionIssuer = sessionIssuer;
 	}
 
 	public ProducerChain getProducerChain() {

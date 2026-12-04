@@ -70,7 +70,7 @@ Once the HTTP POST occurs, variable `data` will have a value like: `{ nickname: 
 
 Before sending content to the browser, `RRF` performs a process of rendering. This implies reading the contents of the (HTML) template whose path is passed as the first parameter, and inject data passed in the second parameter, if any. The resulting markup is what is actually replied. This process allows serving dynamic content instead of plain static markup.
 
-There are different technologies for rendering UI templates. For instance, Janssen uses [Apache Freemarker](https://freemarker.apache.org). This is better understood with the example itself.
+There are different technologies for rendering UI templates. For instance, Janssen Server uses [Apache Freemarker](https://freemarker.apache.org). This is better understood with the example itself.
 
 For the second `RRF` directive in flow `com.acme.basic.salutation`, two parameters are being passed: `"salutation.ftlh"` and `data`. Here `salutation.ftlh` is a Freemarker template located under the `web` directory of the project. Its contents look like:
 

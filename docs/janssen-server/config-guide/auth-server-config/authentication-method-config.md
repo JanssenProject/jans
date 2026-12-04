@@ -141,7 +141,7 @@ It will show the updated result.
 
 ##  Using Text-based UI
 
-In Janssen, You can manage the default authentication method using
+In Janssen Server, You can manage the default authentication method using
 the [Text-Based UI](../config-tools/jans-tui/README.md) also.
 
 You can start TUI using the command below:
@@ -168,7 +168,7 @@ Navigate to **Save** button and hit **Enter** key
 
 ### Basic Authentication Method
 
-This tab displays the basic, builtin, authentication method as shown in the image below.
+This tab displays the basic, built-in, authentication method as shown in the image below.
 
 ![image](../../../assets/tui-authn-basic.png)
 

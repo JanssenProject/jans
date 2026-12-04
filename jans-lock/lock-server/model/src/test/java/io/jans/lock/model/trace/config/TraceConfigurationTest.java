@@ -103,6 +103,8 @@ class TraceConfigurationTest {
         assertEquals(TraceConfiguration.DEFAULT_LATENESS_THRESHOLD_SECONDS, traceConfiguration.getLatenessThresholdSeconds());
         assertEquals(TraceConfiguration.DEFAULT_POLICY_MISMATCH_GRACE_SECONDS, traceConfiguration.getPolicyMismatchGraceSeconds());
         assertEquals(TraceConfiguration.DEFAULT_POLICY_RELEASE_RETENTION_DAYS, traceConfiguration.getPolicyReleaseRetentionDays());
+        assertEquals(TraceConfiguration.DEFAULT_INVESTIGATION_SEARCH_RETENTION_DAYS, traceConfiguration.getInvestigationSearchRetentionDays());
+        assertEquals(TraceConfiguration.DEFAULT_INVESTIGATION_MAX_PAGE_SIZE, traceConfiguration.getInvestigationMaxPageSize());
         assertEquals(TraceConfiguration.DEFAULT_MAX_FUTURE_SKEW_SECONDS, traceConfiguration.getMaxFutureSkewSeconds());
         assertEquals(TraceConfiguration.DEFAULT_MAX_REQUEST_BYTES, traceConfiguration.getMaxRequestBytes());
         assertEquals(TraceConfiguration.DEFAULT_MAX_JSON_DEPTH, traceConfiguration.getMaxJsonDepth());
@@ -124,6 +126,8 @@ class TraceConfigurationTest {
         traceConfiguration.setLatenessThresholdSeconds(0);
         traceConfiguration.setPolicyMismatchGraceSeconds(-1);
         traceConfiguration.setPolicyReleaseRetentionDays(0);
+        traceConfiguration.setInvestigationSearchRetentionDays(-5);
+        traceConfiguration.setInvestigationMaxPageSize(0);
         traceConfiguration.setMaxFutureSkewSeconds(0);
         traceConfiguration.setMaxRequestBytes(-1);
         traceConfiguration.setMaxJsonDepth(0);
@@ -139,6 +143,8 @@ class TraceConfigurationTest {
         assertEquals(TraceConfiguration.DEFAULT_LATENESS_THRESHOLD_SECONDS, traceConfiguration.getLatenessThresholdSeconds());
         assertEquals(TraceConfiguration.DEFAULT_POLICY_MISMATCH_GRACE_SECONDS, traceConfiguration.getPolicyMismatchGraceSeconds());
         assertEquals(TraceConfiguration.DEFAULT_POLICY_RELEASE_RETENTION_DAYS, traceConfiguration.getPolicyReleaseRetentionDays());
+        assertEquals(TraceConfiguration.DEFAULT_INVESTIGATION_SEARCH_RETENTION_DAYS, traceConfiguration.getInvestigationSearchRetentionDays());
+        assertEquals(TraceConfiguration.DEFAULT_INVESTIGATION_MAX_PAGE_SIZE, traceConfiguration.getInvestigationMaxPageSize());
         assertEquals(TraceConfiguration.DEFAULT_MAX_FUTURE_SKEW_SECONDS, traceConfiguration.getMaxFutureSkewSeconds());
         assertEquals(TraceConfiguration.DEFAULT_MAX_REQUEST_BYTES, traceConfiguration.getMaxRequestBytes());
         assertEquals(TraceConfiguration.DEFAULT_MAX_JSON_DEPTH, traceConfiguration.getMaxJsonDepth());
@@ -150,6 +156,24 @@ class TraceConfigurationTest {
         assertEquals(TraceConfiguration.DEFAULT_PENDING_RECEIPT_TIMEOUT_SECONDS, traceConfiguration.getPendingReceiptTimeoutSeconds());
         assertEquals(TraceConfiguration.DEFAULT_MAX_BULK_RECORDS, traceConfiguration.getMaxBulkRecords());
         assertEquals(TraceConfiguration.DEFAULT_MAX_BULK_REQUEST_BYTES, traceConfiguration.getMaxBulkRequestBytes());
+    }
+
+    @Test
+    void testInvestigation_defaultsAndClamp() {
+        TraceConfiguration traceConfiguration = new TraceConfiguration();
+        assertEquals(90, traceConfiguration.getInvestigationSearchRetentionDays());
+        assertEquals(1000, traceConfiguration.getInvestigationMaxPageSize());
+
+        traceConfiguration.setInvestigationSearchRetentionDays(7);
+        traceConfiguration.setInvestigationMaxPageSize(50);
+        assertEquals(7, traceConfiguration.getInvestigationSearchRetentionDays());
+        assertEquals(50, traceConfiguration.getInvestigationMaxPageSize());
+
+        traceConfiguration.setInvestigationMaxPageSize(5000);
+        assertEquals(1000, traceConfiguration.getInvestigationMaxPageSize());
+
+        traceConfiguration.setInvestigationMaxPageSize(-1);
+        assertEquals(1000, traceConfiguration.getInvestigationMaxPageSize());
     }
 
     @Test

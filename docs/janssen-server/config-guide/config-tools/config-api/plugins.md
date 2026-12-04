@@ -40,7 +40,7 @@ To help bootstrap the plugin development, we have put together a sample plugin.
 
 #### beans.xml
 
-The `resources/META-INF/beans.xml` is the CDI deployment descriptor required in `bean archive`. Deployment descriptor helps WELD to explore beans, interceptors, decorators, etc in the `bean archive`. Refer to the [WELD docs](https://docs.jboss.org/weld/reference/latest/en-US/html/ee.html#packaging-and-deployment) to learn more about deployment descriptors.
+The `resources/META-INF/beans.xml` is the CDI deployment descriptor required in `bean archive`. Deployment descriptor helps WELD to explore beans, interceptors, decorators, etc. in the `bean archive`. Refer to the [WELD docs](https://docs.jboss.org/weld/reference/latest/en-US/html/ee.html#packaging-and-deployment) to learn more about deployment descriptors.
 
 #### HelloWorldExtension.java
 

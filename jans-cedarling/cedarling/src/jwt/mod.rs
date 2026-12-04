@@ -851,7 +851,9 @@ mod test {
     use crate::http::HttpClientConfig;
     use crate::jwt_config::{TrustedIssuerLoaderConfig, WorkersCount};
     use crate::log::{LogStrategy, Logger};
-    use crate::{DropReason, LogConfig, LogLevel, LogStorage, LogTypeConfig, MemoryLogConfig};
+    use crate::{
+        DropReason, LogConfig, LogLevel, LogStorage, LogTtl, LogTypeConfig, MemoryLogConfig,
+    };
     use async_trait::async_trait;
     use jsonwebtoken::Algorithm;
     use serde_json::json;
@@ -1728,7 +1730,7 @@ mod test {
             &LogConfig {
                 log_level: LogLevel::WARN,
                 log_type: LogTypeConfig::Memory(MemoryLogConfig {
-                    log_ttl: 60,
+                    log_ttl: LogTtl::from_secs(60),
                     max_items: None,
                     max_item_size: None,
                 }),

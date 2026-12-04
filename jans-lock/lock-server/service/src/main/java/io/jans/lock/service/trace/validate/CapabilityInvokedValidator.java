@@ -11,6 +11,7 @@ import java.util.List;
 import com.fasterxml.jackson.databind.JsonNode;
 
 import io.jans.lock.service.trace.TraceConstants;
+import io.jans.lock.service.trace.error.TraceValidationException;
 import io.jans.lock.service.trace.model.TokenRef;
 import io.jans.lock.service.trace.parse.ParsedAssertion;
 
@@ -46,6 +47,12 @@ public final class CapabilityInvokedValidator implements EventKindValidator {
 
 		EventKindValidationSupport.optionalDigests(event, "request_digest", "tool_call_digest", "result_digest");
 
+		validateOptionalTarget(event);
+		if (EventKindValidationSupport.present(event, "target")) {
+			JsonNode target = event.get("target");
+			out.resourceIndex(target.get("resource_type").textValue(), target.get("resource_id").textValue());
+		}
+
 		if (EventKindValidationSupport.present(trace, "policy")) {
 			out.policy(AuthorizationDecisionValidator.validatePolicy(trace));
 		}
@@ -53,6 +60,32 @@ public final class CapabilityInvokedValidator implements EventKindValidator {
 		List<TokenRef> tokenRefs = EventKindValidationSupport.extractTokens(event, "trace.event.tokens");
 
 		out.tokenRefs(tokenRefs);
+	}
+
+	/**
+	 * Validates the optional {@code trace.event.target} (LOCK-9): a resource object with non-empty
+	 * {@code resource_type} and {@code resource_id}, each at most
+	 * {@value EventKindValidationSupport#MAX_FACT_TEXT_LENGTH} characters. It is allowed only with the
+	 * singular {@code invocation}, and its {@code resource_type} must equal the invocation's.
+	 */
+	private static void validateOptionalTarget(JsonNode event) {
+		if (!EventKindValidationSupport.present(event, "target")) {
+			return;
+		}
+		String path = TraceConstants.TRACE_EVENT_PATH + "target";
+		JsonNode target = EventKindValidationSupport.requireObject(event, "target", path);
+		if (EventKindValidationSupport.present(event, "invocations")) {
+			throw new TraceValidationException(TraceValidationException.ERROR_INVALID_ASSERTION, "forbidden:" + path);
+		}
+		String targetType = EventKindValidationSupport.requireNonEmptyString(target, "resource_type",
+				path + ".resource_type", EventKindValidationSupport.MAX_FACT_TEXT_LENGTH);
+		EventKindValidationSupport.requireNonEmptyString(target, "resource_id", path + ".resource_id",
+				EventKindValidationSupport.MAX_FACT_TEXT_LENGTH);
+		String invocationType = event.get("invocation").get("resource_type").textValue();
+		if (!targetType.equals(invocationType)) {
+			throw new TraceValidationException(TraceValidationException.ERROR_INVALID_ASSERTION,
+					"invalid:" + path + ".resource_type");
+		}
 	}
 
 }
