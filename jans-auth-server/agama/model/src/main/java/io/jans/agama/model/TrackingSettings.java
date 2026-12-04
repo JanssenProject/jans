@@ -8,6 +8,8 @@ public class TrackingSettings {
     private boolean skipTemplateViews;
     private boolean skipInstructionFrequencies;
     private List<String> excludedFlows;
+    private double samplingFactor;
+    private int maxFrequentErrorsTracked;
 
     public boolean isEnabled() {
         return enabled;
@@ -39,6 +41,22 @@ public class TrackingSettings {
 
     public void setExcludedFlows(List<String> excludedFlows) {
         this.excludedFlows = excludedFlows;
+    }
+
+    public double getSamplingFactor() {
+        return samplingFactor;
+    }
+
+    public void setSamplingFactor(double samplingFactor) {
+        this.samplingFactor = samplingFactor;
+    }
+
+    public int getMaxFrequentErrorsTracked() {
+        return maxFrequentErrorsTracked;
+    }
+
+    public void setMaxFrequentErrorsTracked(int maxFrequentErrorsTracked) {
+        this.maxFrequentErrorsTracked = maxFrequentErrorsTracked;
     }
 
 }
