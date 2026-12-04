@@ -67,6 +67,19 @@ public class TraceEntityAnnotationsTest {
     }
 
     @Test
+    public void testRecordEntry_retentionAndProducerChainAttributesAreImmutable() throws Exception {
+        String[][] expected = {{"retentionKeyMs", "jansTraceRetentionKeyMs"},
+                {"removedAtMs", "jansTraceRemovedAtMs"}, {"producerInstanceId", "jansTraceProducerInstanceId"},
+                {"producerChainId", "jansTraceProducerChainId"}};
+        for (String[] pair : expected) {
+            AttributeName annotation = TraceRecordEntry.class.getDeclaredField(pair[0])
+                    .getAnnotation(AttributeName.class);
+            assertEquals(pair[1], annotation.name());
+            assertTrue(annotation.ignoreDuringUpdate());
+        }
+    }
+
+    @Test
     public void testReceiptEntry_onlyStateIsUpdatable() {
         assertEquals(new HashSet<>(Arrays.asList("jansTraceReceiptState")),
                 mutableAttributeNames(TraceReceiptEntry.class));

@@ -101,6 +101,19 @@ class TraceEntityMapperTest {
 	}
 
 	@Test
+	void testToEntity_setsRetentionKeyAndProducerChainIdentity_leavesRemovedAtUnset() {
+		StoredTraceRecord stored = newRecord(ASSERTION);
+
+		TraceRecordEntry entity = TraceEntityMapper.toEntity(stored, "jansId=x,ou=records,ou=trace,ou=lock,o=jans", TRACE_KEYS);
+
+		assertEquals(5000L, entity.getReceivedAtMs());
+		assertEquals(entity.getReceivedAtMs(), entity.getRetentionKeyMs());
+		assertEquals("instance-1", entity.getProducerInstanceId());
+		assertEquals("chain-1", entity.getProducerChainId());
+		assertNull(entity.getRemovedAtMs());
+	}
+
+	@Test
 	void testToEntity_thenToStoredTraceRecord_roundTripsIdentityAndCoreFields() {
 		StoredTraceRecord stored = newRecord(ASSERTION);
 

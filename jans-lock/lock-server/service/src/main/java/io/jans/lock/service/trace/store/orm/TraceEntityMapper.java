@@ -95,6 +95,9 @@ final class TraceEntityMapper {
 		entity.setReceiptSeq(receipt.getReceiptSequence());
 		entity.setReceivedAt(new Date(receipt.getReceivedAtMs()));
 		entity.setReceivedAtMs(receipt.getReceivedAtMs());
+		entity.setRetentionKeyMs(receipt.getReceivedAtMs());
+		entity.setProducerInstanceId(chainPosition.getChainIdentity().getProducerInstanceId());
+		entity.setProducerChainId(chainPosition.getChainIdentity().getProducerChainId());
 		entity.setPrevReceiptHash(receipt.getPrevReceiptHash());
 		entity.setReceiptHash(receipt.getReceiptHash());
 		entity.setCoverageGap(flags.isCoverageGap());

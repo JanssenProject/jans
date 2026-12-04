@@ -96,6 +96,18 @@ public class TraceRecordEntry extends BaseEntry implements Serializable {
     @AttributeName(name = "jansTraceReceivedAtMs", ignoreDuringUpdate = true)
     private Long receivedAtMs;
 
+    @AttributeName(name = "jansTraceRetentionKeyMs", ignoreDuringUpdate = true)
+    private Long retentionKeyMs;
+
+    @AttributeName(name = "jansTraceRemovedAtMs", ignoreDuringUpdate = true)
+    private Long removedAtMs;
+
+    @AttributeName(name = "jansTraceProducerInstanceId", ignoreDuringUpdate = true)
+    private String producerInstanceId;
+
+    @AttributeName(name = "jansTraceProducerChainId", ignoreDuringUpdate = true)
+    private String producerChainId;
+
     @AttributeName(name = "jansTracePrevReceiptHash", ignoreDuringUpdate = true)
     private String prevReceiptHash;
 
@@ -307,6 +319,38 @@ public class TraceRecordEntry extends BaseEntry implements Serializable {
         this.receivedAtMs = receivedAtMs;
     }
 
+    public Long getRetentionKeyMs() {
+        return retentionKeyMs;
+    }
+
+    public void setRetentionKeyMs(Long retentionKeyMs) {
+        this.retentionKeyMs = retentionKeyMs;
+    }
+
+    public Long getRemovedAtMs() {
+        return removedAtMs;
+    }
+
+    public void setRemovedAtMs(Long removedAtMs) {
+        this.removedAtMs = removedAtMs;
+    }
+
+    public String getProducerInstanceId() {
+        return producerInstanceId;
+    }
+
+    public void setProducerInstanceId(String producerInstanceId) {
+        this.producerInstanceId = producerInstanceId;
+    }
+
+    public String getProducerChainId() {
+        return producerChainId;
+    }
+
+    public void setProducerChainId(String producerChainId) {
+        this.producerChainId = producerChainId;
+    }
+
     public String getPrevReceiptHash() {
         return prevReceiptHash;
     }
@@ -469,7 +513,9 @@ public class TraceRecordEntry extends BaseEntry implements Serializable {
                 + ", chainPosKey=" + chainPosKey + ", seqNum=" + seqNum + ", prevRecordHash=" + prevRecordHash
                  + ", tokenKeys=" + tokenKeys + ", indexKeys=" + indexKeys + ", contentDigest=" + contentDigest
                 + ", verification=" + verification + ", receiptSeq=" + receiptSeq + ", receivedAt=" + receivedAt
-                + ", receivedAtMs=" + receivedAtMs + ", prevReceiptHash=" + prevReceiptHash + ", receiptHash="
+                + ", receivedAtMs=" + receivedAtMs + ", retentionKeyMs=" + retentionKeyMs + ", removedAtMs="
+                + removedAtMs + ", producerInstanceId=" + producerInstanceId + ", producerChainId="
+                + producerChainId + ", prevReceiptHash=" + prevReceiptHash + ", receiptHash="
                 + receiptHash + ", coverageGap=" + coverageGap + ", chainLinkFailure=" + chainLinkFailure
                 + ", equivocation=" + equivocation + ", late=" + late + ", nodeId=" + nodeId + ", policyStoreId="
                 + policyStoreId + ", policyStoreVersion=" + policyStoreVersion + ", bundleHash=" + bundleHash

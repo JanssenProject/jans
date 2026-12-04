@@ -457,5 +457,12 @@
         "type": "integer",
         "index": ["ordering"],
         "backend": ["userRoot"]
+    },
+
+    {
+        "attribute": "jansTraceRetentionKeyMs",
+        "type": "integer",
+        "index": ["equality", "ordering"],
+        "backend": ["userRoot"]
     }
 ]
