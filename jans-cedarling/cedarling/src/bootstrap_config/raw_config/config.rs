@@ -73,7 +73,8 @@ pub struct BootstrapConfigRaw {
     pub log_level: LogLevel,
 
     /// If `log_type` is set to [`LogType::Memory`], this is the TTL (time to live) of
-    /// log entities in seconds.
+    /// log entities in seconds. `0` is raised to 1 second, and values above 10 years
+    /// are capped to 10 years.
     #[serde(rename = "CEDARLING_LOG_TTL", default)]
     #[serde(deserialize_with = "deserialize_or_parse_string_as_json")]
     pub log_ttl: Option<u64>,

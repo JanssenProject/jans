@@ -1522,12 +1522,12 @@ mod test {
     /// A logger keeping its entries, so a test can read the warnings.
     #[cfg(not(target_arch = "wasm32"))]
     fn memory_log() -> Arc<crate::log::LogStrategy> {
-        use crate::{LogConfig, LogTypeConfig, MemoryLogConfig};
+        use crate::{LogConfig, LogTtl, LogTypeConfig, MemoryLogConfig};
 
         Arc::new(crate::log::LogStrategy::new(
             &LogConfig {
                 log_type: LogTypeConfig::Memory(MemoryLogConfig {
-                    log_ttl: 60,
+                    log_ttl: LogTtl::from_secs(60),
                     max_item_size: None,
                     max_items: None,
                 }),

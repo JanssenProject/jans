@@ -18,7 +18,7 @@ This list of steps needed to do to enable Basic Multi person authentication modu
   - bindPassword: password for bindDN
     - 'bindPassword' should be the base64 encoded of password text
     - You can take the advantage of 'encode.py' script to encode/decode your password.
-    - 'encode.py' is available inside Jans ( location: /opt/jans/bin/ )
+    - 'encode.py' is available inside Janssen Server ( location: /opt/jans/bin/ )
   - useSSL: for 1636/636, it will be "true", otherwise "false"
   - maxConnections: total number of concurrent connection to LDAP/AD servers.
   - baseDN: where users are located.

@@ -6,7 +6,7 @@ This page provides guidance on how to deploy and test any of the projects in thi
 
 The first step is setting up a [Janssen Server](../../../../getting-started/index.md) instance. While there are [several ways](../../../install/#installation-overview) to do so, this guide focuses on a Virtual Machine approach. Desktop Virtualization software such as Oracle VirtualBox or VMWare Fusion/Workstation can be used, however, since there is no need for a GUI, developers may consider using more command-line oriented tools like Incus.
 
-Several [operating systems](../../../install/vm-install/vm-requirements.md#supported-os-versions) are supported for Jans. For the purpose of testing here, 8GB of disk and 4GB of RAM suffices: only a couple of server components will be installed. This is assuming a minimalistic OS image was used.
+Several [operating systems](../../../install/vm-install/vm-requirements.md#supported-os-versions) are supported for Janssen Server. For the purpose of testing here, 8GB of disk and 4GB of RAM suffices: only a couple of server components will be installed. This is assuming a minimalistic OS image was used.
 
 The next step is downloading a suitable package. Navigate to the Janssen [releases](https://github.com/JanssenProject/jans/releases) page and click on the latest stable version on the release list, e.g. `v2.3.0`. Scroll down, click on "Show all assets", and pick the file that matches the selected operating system, e.g. `jans_2.3.0-stable.ubuntu22.04_amd64.deb`.
 
@@ -110,7 +110,7 @@ indicating the authorization server did not complete user authentication.
 
 When the user to authenticate is referenced in `Finish`, as in the [Access control](access-control/README.md) project, Tarp will show a "User details" tab with one or more tokens (possibly in [JWT](https://www.jwt.io/introduction) format) that relate to the authentication event. At this point, there will be an existing session for the given user. To launch another flow, click on the "Logout" button.
 
-**Note**: The user referenced must match the identifier of an existing user in Jans, of course. TUI can be used for adding/removing users as well: visit the "Users" section at the top of the window. The identifier is the "Username" in this case.
+**Note**: The user referenced must match the identifier of an existing user in Janssen Server, of course. TUI can be used for adding/removing users as well: visit the "Users" section at the top of the window. The identifier is the "Username" in this case.
 
 In the case of failed flows, like when using `Finish false`, an "Autentication failed" page is displayed.
 
@@ -118,7 +118,7 @@ In the case of failed flows, like when using `Finish false`, an "Autentication f
 
 Input parameters are also included in the launch URL (the URL Tarp generates for the window where the flow will run). Note parameters are not passed using the "additional params" field in Tarp but in the Acr value, like this: `agama_<qualified-flow-name>-<encoded-params>`.
 
-The [Agama engine doc page](../jans-agama-engine.md#launching-flows) of Jans illustrates how to encode input parameters.
+The [Agama engine doc page](../jans-agama-engine.md#launching-flows) of Janssen Server illustrates how to encode input parameters.
 
 ## Logs location
 

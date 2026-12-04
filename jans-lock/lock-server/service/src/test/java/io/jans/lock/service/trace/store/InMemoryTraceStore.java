@@ -311,7 +311,7 @@ public class InMemoryTraceStore implements TraceStore {
 
 	@Override
 	public List<StoredTraceRecord> findRecordsByExecution(ExecutionIdentity exec, int start, int count) {
-		return recordsByKey.values().stream().filter(r -> r.getExecution().equals(exec))
+		return recordsByKey.values().stream().filter(r -> exec.equals(r.getExecution()))
 				.sorted(Comparator.comparingLong(r -> r.getReceipt().getReceiptSequence())).skip(Math.max(0, start))
 				.limit(Math.max(0, count)).map(StoredTraceRecord::copy).collect(Collectors.toList());
 	}
@@ -328,7 +328,7 @@ public class InMemoryTraceStore implements TraceStore {
 	public List<String> findExecutionAuthorities(String domainId, String traceExecutionId) {
 		Set<String> authorities = new LinkedHashSet<>();
 		recordsByKey.values().stream()
-				.filter(r -> r.getExecution().getDomainId().equals(domainId)
+				.filter(r -> r.getExecution() != null && r.getExecution().getDomainId().equals(domainId)
 						&& r.getExecution().getTraceExecutionId().equals(traceExecutionId))
 				.sorted(Comparator.comparingLong(r -> r.getReceipt().getReceiptSequence()))
 				.forEach(r -> authorities.add(r.getExecution().getExecutionAuthority()));
@@ -377,6 +377,22 @@ public class InMemoryTraceStore implements TraceStore {
 						.anyMatch(ref -> traceKeys.tokenKey(domainId, ref).equals(targetKey)))
 				.sorted(Comparator.comparingLong(r -> r.getReceipt().getReceiptSequence())).map(StoredTraceRecord::copy)
 				.collect(Collectors.toList());
+	}
+
+	@Override
+	public List<StoredTraceRecord> findRecordsByIndexKey(String domainId, String indexKey, long fromSecInclusive,
+			long toSecExclusive, int limit) {
+		if (limit <= 0) {
+			return Collections.emptyList();
+		}
+		return recordsByKey.entrySet().stream()
+				.filter(e -> e.getValue().getIdentity().getDomainId().equals(domainId)
+						&& e.getValue().getSignedAt() >= fromSecInclusive && e.getValue().getSignedAt() < toSecExclusive
+						&& (e.getValue().getIndexKeys().contains(indexKey) || e.getValue().getTokenRefs().stream()
+								.anyMatch(ref -> traceKeys.tokenKey(domainId, ref).equals(indexKey))))
+				.sorted(Comparator.comparingLong((Map.Entry<String, StoredTraceRecord> e) -> e.getValue().getSignedAt())
+						.thenComparing(Map.Entry::getKey))
+				.limit(limit).map(e -> e.getValue().copy()).collect(Collectors.toList());
 	}
 
 	@Override

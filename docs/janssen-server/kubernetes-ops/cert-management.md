@@ -124,7 +124,7 @@ kubectl apply -f load-web-key-rotation.yaml -n <jans-namespace>
 
 Ingress or Gateway API controllers may use TLS secret named `tls-certificate` in release namespace. The TLS secret need to be updated to reflect the changes.
 
-1.  Extract TLS cert and key from Janssen, for example:
+1.  Extract TLS cert and key from Janssen Server, for example:
 
     ```bash
     umask 077

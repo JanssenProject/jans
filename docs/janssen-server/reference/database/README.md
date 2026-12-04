@@ -7,13 +7,13 @@ tags:
 
 # Database Guide
 
-Modern systems can work with different DB. Jans is also not exception from this rule. Currently it can work with different DB types and also can work in hybrid environment where application can use the strong power of each DB. This part is based on [jans-orm](https://github.com/JanssenProject/jans/tree/main/jans-orm) layer. It has pluggable architecture which allows to add support for more DB in future.
+Modern systems can work with different DB. Janssen Server is also not exception from this rule. Currently it can work with different DB types and also can work in hybrid environment where application can use the strong power of each DB. This part is based on [jans-orm](https://github.com/JanssenProject/jans/tree/main/jans-orm) layer. It has pluggable architecture which allows to add support for more DB in future.
 
 One of the main target of ORM module is to provide simple lightweight layer to access DB. Also it provides abstractions which hide dependency to specific DB.
 
 ## Supported DB
 
-Jans has next persistence modules out-of-the-box:
+Janssen Server has next persistence modules out-of-the-box:
 
 -  [MySQL](./mysql-config.md)
 -  [PostgreSQL](./pgsql-config.md)

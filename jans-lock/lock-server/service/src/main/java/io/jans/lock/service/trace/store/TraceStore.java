@@ -124,6 +124,20 @@ public interface TraceStore {
 	List<StoredTraceRecord> findRecordsByToken(String domainId, TokenRef token);
 
 	/**
+	 * @param indexKey a {@code sess}, {@code init} or {@code res} key from {@link TraceKeys}, already
+	 *                 domain-scoped
+	 * @param fromSecInclusive lower bound of {@code signed_at}, in seconds, inclusive
+	 * @param toSecExclusive upper bound of {@code signed_at}, in seconds, exclusive
+	 * @return at most {@code limit} records of the domain whose index or token key column holds
+	 *         {@code indexKey} and whose {@code signed_at} lies in {@code [from, to)}, ordered by
+	 *         {@code signed_at} ascending and, for equal values, by record key ascending; empty when
+	 *         {@code limit} is not positive. Index keys are stored only for records ingested after
+	 *         this lookup was introduced
+	 */
+	List<StoredTraceRecord> findRecordsByIndexKey(String domainId, String indexKey, long fromSecInclusive,
+			long toSecExclusive, int limit);
+
+	/**
 	 * @return records in the domain whose indexed {@code trace.policy} release matches
 	 *         {@code query}, ordered by {@code receiptSequence} ascending, paged by
 	 *         {@code start}/{@code count}

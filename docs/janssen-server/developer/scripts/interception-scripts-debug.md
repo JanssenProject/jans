@@ -38,11 +38,11 @@ The minimum system requirement for running all jans services are `8GB RAM`, `4 C
     minikube addons enable ingress
     ```
 
-### Install Janssen
+### Install Janssen Server
 
 1. Install [Helm](https://helm.sh/docs/intro/install/)
 
-1. Install Janssen
+1. Install Janssen Server
 
     ```bash
     helm repo add janssen https://docs.jans.io/charts
@@ -52,7 +52,7 @@ The minimum system requirement for running all jans services are `8GB RAM`, `4 C
 
 ### Install Ksync
 
-Once Janssen is fully running we want to create an active sync between a local folder, and the folder that will hold the interception scripts inside the auth server container.
+Once Janssen Server is fully running we want to create an active sync between a local folder, and the folder that will hold the interception scripts inside the auth server container.
 
 1. Create a folder that will hold the interception script inside the auth server container. Place the namespace where jans is installed in the env `JANS_NAMESPACE` and execute:
 
@@ -267,7 +267,7 @@ systemctl list-units --all "jans*"
 systemctl restart jans-auth.service
 ```
 
-If you are running Jans on a local VM or anywhere that is not the same as the machine that will be debugging, you will need to set up an SSH tunnel on port 5005. Execute the following command:
+If you are running Janssen Server on a local VM or anywhere that is not the same as the machine that will be debugging, you will need to set up an SSH tunnel on port 5005. Execute the following command:
 
 ```
 ssh -L 5005:localhost:5005 <username>@<host>

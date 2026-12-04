@@ -20,6 +20,7 @@ import java.nio.charset.StandardCharsets;
 import java.time.OffsetDateTime;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
+import java.util.Base64;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -46,8 +47,16 @@ import io.jans.lock.model.trace.api.TraceAcceptanceResponse;
 import io.jans.lock.model.trace.api.TraceBulkIngestionResponse;
 import io.jans.lock.model.trace.api.TraceBulkResultEntry;
 import io.jans.lock.model.trace.api.TraceErrorResponse;
+import io.jans.lock.model.trace.api.TraceExecutionItemResponse;
+import io.jans.lock.model.trace.api.TraceExecutionPageResponse;
 import io.jans.lock.model.trace.api.TraceExecutionResponse;
+import io.jans.lock.model.trace.api.TraceFindingResponse;
+import io.jans.lock.model.trace.api.TraceIdentityResponse;
 import io.jans.lock.model.trace.api.TraceIngestionResponse;
+import io.jans.lock.model.trace.api.TraceInvocationItemResponse;
+import io.jans.lock.model.trace.api.TraceInvocationPageResponse;
+import io.jans.lock.model.trace.api.TraceLinkResponse;
+import io.jans.lock.model.trace.api.TraceRecordRef;
 import io.jans.lock.model.trace.api.TraceRecordResponse;
 import io.jans.lock.model.trace.api.TraceRecordSearchResponse;
 import io.jans.lock.model.trace.api.TraceVerificationResponse;
@@ -65,6 +74,13 @@ import io.jans.lock.service.trace.ingest.AcceptanceResult;
 import io.jans.lock.service.trace.ingest.BatchElement;
 import io.jans.lock.service.trace.ingest.BatchOutcome;
 import io.jans.lock.service.trace.ingest.TraceIngestionService;
+import io.jans.lock.service.trace.investigate.ExecutionItem;
+import io.jans.lock.service.trace.investigate.InvocationItem;
+import io.jans.lock.service.trace.investigate.RecordRef;
+import io.jans.lock.service.trace.investigate.TraceFinding;
+import io.jans.lock.service.trace.investigate.TraceInvestigationService;
+import io.jans.lock.service.trace.investigate.TraceLink;
+import io.jans.lock.service.trace.investigate.TraceRecordView;
 import io.jans.lock.service.trace.model.IngestionFlags;
 import io.jans.lock.service.trace.model.PolicyRecordQuery;
 import io.jans.lock.service.trace.model.ReceiptEntry;
@@ -134,6 +150,8 @@ public class TraceRestWebServiceImpl extends BaseResource implements TraceRestWe
 
 	private static final int MAX_COUNT = 1000;
 
+	private static final int MAX_CURSOR_OFFSET = Integer.MAX_VALUE - MAX_COUNT - 2;
+
 	private static final ObjectMapper ASSERTION_MAPPER = new ObjectMapper();
 
 	@Inject
@@ -156,6 +174,9 @@ public class TraceRestWebServiceImpl extends BaseResource implements TraceRestWe
 
 	@Inject
 	private TraceRetrievalService retrievalService;
+
+	@Inject
+	private TraceInvestigationService investigationService;
 
 	@Inject
 	private ApplicationAuditLogger applicationAuditLogger;
@@ -343,6 +364,150 @@ public class TraceRestWebServiceImpl extends BaseResource implements TraceRestWe
 		} finally {
 			applicationAuditLogger.log(auditLogEntry, getResponseResult(response));
 		}
+	}
+
+	@Override
+	public Response investigateExecutions(String personIssuer, String personSub, String from, String to,
+			String cursor, int count) {
+		AuditLogEntry auditLogEntry = newAuditLogEntry(AuditActionType.TRACE_EXECUTION_READ);
+
+		Response response = null;
+		String clientId = null;
+		int resultCount = -1;
+		try {
+			checkEnabled();
+			String issuer = requireText(personIssuer, "person_issuer");
+			String sub = requireText(personSub, "person_sub");
+			InvestigationWindow window = parseWindow(from, to, cursor, count);
+
+			TraceRequestContext context = resolveContext();
+			clientId = context.getClientId();
+			List<ExecutionItem> found = investigationService.findExecutionsByInitiator(context.getEvidenceDomainId(),
+					issuer, sub, window.fromSec, window.toSecExclusive, window.limit());
+
+			TraceExecutionPageResponse dto = new TraceExecutionPageResponse();
+			dto.setItems(window.page(found).stream().map(this::toExecutionItem).collect(Collectors.toList()));
+			dto.setNextCursor(window.nextCursor(found.size()));
+			resultCount = dto.getItems().size();
+			response = Response.ok(dto).cacheControl(ServerUtil.cacheControl(true))
+					.header(ServerUtil.PRAGMA, ServerUtil.NO_CACHE).build();
+			return response;
+		} catch (RuntimeException ex) {
+			throw TraceErrors.toWebApplicationException(ex, errorResponseFactory);
+		} finally {
+			log.info("TRACE investigation, endpoint: investigateExecutions, clientId: {}, person_issuer: {}, person_sub: {}, from: {}, to: {}, cursor: {}, count: {}, resultCount: {}",
+					escapeLog(clientId), escapeLog(personIssuer), escapeLog(personSub), escapeLog(from), escapeLog(to),
+					escapeLog(cursor), count, resultCount);
+			applicationAuditLogger.log(auditLogEntry, getResponseResult(response));
+		}
+	}
+
+	@Override
+	public Response investigateInvocations(String resourceType, String resourceId, String from, String to,
+			String cursor, int count) {
+		AuditLogEntry auditLogEntry = newAuditLogEntry(AuditActionType.TRACE_EXECUTION_READ);
+
+		Response response = null;
+		String clientId = null;
+		int resultCount = -1;
+		try {
+			checkEnabled();
+			String type = requireText(resourceType, "resource_type");
+			String id = requireText(resourceId, "resource_id");
+			InvestigationWindow window = parseWindow(from, to, cursor, count);
+
+			TraceRequestContext context = resolveContext();
+			clientId = context.getClientId();
+			List<InvocationItem> found = investigationService.findInvocationsByResource(context.getEvidenceDomainId(),
+					type, id, window.fromSec, window.toSecExclusive, window.limit());
+
+			TraceInvocationPageResponse dto = new TraceInvocationPageResponse();
+			dto.setItems(window.page(found).stream().map(this::toInvocationItem).collect(Collectors.toList()));
+			dto.setNextCursor(window.nextCursor(found.size()));
+			resultCount = dto.getItems().size();
+			response = Response.ok(dto).cacheControl(ServerUtil.cacheControl(true))
+					.header(ServerUtil.PRAGMA, ServerUtil.NO_CACHE).build();
+			return response;
+		} catch (RuntimeException ex) {
+			throw TraceErrors.toWebApplicationException(ex, errorResponseFactory);
+		} finally {
+			log.info("TRACE investigation, endpoint: investigateInvocations, clientId: {}, resource_type: {}, resource_id: {}, from: {}, to: {}, cursor: {}, count: {}, resultCount: {}",
+					escapeLog(clientId), escapeLog(resourceType), escapeLog(resourceId), escapeLog(from), escapeLog(to),
+					escapeLog(cursor), count, resultCount);
+			applicationAuditLogger.log(auditLogEntry, getResponseResult(response));
+		}
+	}
+
+	private static String requireText(String value, String fieldName) {
+		if (StringUtils.isBlank(value)) {
+			throw new TraceValidationException(TraceErrorResponseType.INVALID_REQUEST, "missing:" + fieldName);
+		}
+		return value;
+	}
+
+	private InvestigationWindow parseWindow(String from, String to, String cursor, int count) {
+		requireCountInRange(count);
+		Long fromMs = parseTimestamp(requireText(from, "from"), "from");
+		Long toMs = parseTimestamp(requireText(to, "to"), "to");
+		if (fromMs >= toMs) {
+			throw new TraceValidationException(TraceErrorResponseType.INVALID_REQUEST, "invalid:interval");
+		}
+		return new InvestigationWindow(ceilSeconds(fromMs), ceilSeconds(toMs), decodeCursor(cursor), count);
+	}
+
+	private static long ceilSeconds(long epochMs) {
+		return -Math.floorDiv(-epochMs, 1000L);
+	}
+
+	private static String encodeCursor(int offset) {
+		return Base64.getUrlEncoder().withoutPadding().encodeToString(Integer.toString(offset).getBytes(StandardCharsets.UTF_8));
+	}
+
+	private static int decodeCursor(String cursor) {
+		if (StringUtils.isBlank(cursor)) {
+			return 0;
+		}
+		try {
+			int offset = Integer.parseInt(new String(Base64.getUrlDecoder().decode(cursor.trim()), StandardCharsets.UTF_8));
+			if (offset < 0 || offset > MAX_CURSOR_OFFSET) {
+				throw new IllegalArgumentException("offset out of range");
+			}
+			return offset;
+		} catch (IllegalArgumentException ex) {
+			throw new TraceValidationException(TraceErrorResponseType.INVALID_REQUEST, "invalid:cursor", ex);
+		}
+	}
+
+	private static final class InvestigationWindow {
+
+		private final long fromSec;
+
+		private final long toSecExclusive;
+
+		private final int offset;
+
+		private final int count;
+
+		private InvestigationWindow(long fromSec, long toSecExclusive, int offset, int count) {
+			this.fromSec = fromSec;
+			this.toSecExclusive = toSecExclusive;
+			this.offset = offset;
+			this.count = count;
+		}
+
+		private int limit() {
+			return offset + count + 1;
+		}
+
+		private <T> List<T> page(List<T> found) {
+			int start = Math.min(offset, found.size());
+			return found.subList(start, Math.min(offset + count, found.size()));
+		}
+
+		private String nextCursor(int foundSize) {
+			return foundSize > offset + count ? encodeCursor(offset + count) : null;
+		}
+
 	}
 
 	private void checlStart(int start) {
@@ -687,6 +852,76 @@ public class TraceRestWebServiceImpl extends BaseResource implements TraceRestWe
 		dto.setContentDigest(stored.getContentDigest());
 		dto.setVerification(toVerificationResponse(stored.getVerification()));
 		dto.setIngestion(toIngestionResponse(stored.getReceipt(), stored.getFlags(), receiptState));
+		return dto;
+	}
+
+	private TraceExecutionItemResponse toExecutionItem(ExecutionItem item) {
+		TraceExecutionItemResponse dto = new TraceExecutionItemResponse();
+		dto.setTraceExecutionId(item.getTraceExecutionId());
+		dto.setExecutionAuthority(item.getExecutionAuthority());
+		dto.setStartedAt(formatSeconds(item.getStartedAt()));
+		dto.setWorkloadId(item.getWorkloadId());
+		dto.setSessionId(item.getSessionId());
+		dto.setSessionIssuer(item.getSessionIssuer());
+		dto.setBootstrapRecord(toRecordRef(item.getBootstrapRef()));
+		dto.setAuthentication(toLinkResponse(item.getAuthenticationLink()));
+		return dto;
+	}
+
+	private TraceInvocationItemResponse toInvocationItem(InvocationItem item) {
+		TraceInvocationItemResponse dto = new TraceInvocationItemResponse();
+		dto.setInvocationRecord(toRecordRef(item.getInvocationRef()));
+		dto.setInvokedAt(formatSeconds(item.getInvokedAt()));
+		dto.setAction(item.getAction());
+		dto.setOutcome(item.getOutcome());
+		dto.setWorkloadId(item.getWorkloadId());
+		dto.setTraceExecutionId(item.getTraceExecutionId());
+		dto.setExecutionAuthority(item.getExecutionAuthority());
+		dto.setInitiator(toIdentityResponse(item.getInitiator()));
+		dto.setDecision(toLinkResponse(item.getDecisionLink()));
+		dto.setBootstrap(toLinkResponse(item.getBootstrapLink()));
+		dto.setAuthentication(toLinkResponse(item.getAuthenticationLink()));
+		dto.setFindings(item.getFindings().stream().map(this::toFindingResponse).collect(Collectors.toList()));
+		return dto;
+	}
+
+	private static String formatSeconds(long epochSeconds) {
+		return TraceTime.formatMillis(epochSeconds * 1000L);
+	}
+
+	private static TraceRecordRef toRecordRef(RecordRef ref) {
+		if (ref == null) {
+			return null;
+		}
+		TraceRecordRef dto = new TraceRecordRef();
+		dto.setProducerId(ref.getProducerId());
+		dto.setRecordId(ref.getRecordId());
+		return dto;
+	}
+
+	private static TraceLinkResponse toLinkResponse(TraceLink link) {
+		TraceLinkResponse dto = new TraceLinkResponse();
+		dto.setStatus(link.getStatus().getWireValue());
+		dto.setReason(link.getReason() == null ? null : link.getReason().getWireValue());
+		dto.setRecord(toRecordRef(link.getTargetRef()));
+		return dto;
+	}
+
+	private TraceFindingResponse toFindingResponse(TraceFinding finding) {
+		TraceFindingResponse dto = new TraceFindingResponse();
+		dto.setLink(finding.getLink().getWireValue());
+		dto.setStatus(finding.getStatus().getWireValue());
+		dto.setReason(finding.getReason().getWireValue());
+		return dto;
+	}
+
+	private static TraceIdentityResponse toIdentityResponse(TraceRecordView.HumanIdentity identity) {
+		if (identity == null) {
+			return null;
+		}
+		TraceIdentityResponse dto = new TraceIdentityResponse();
+		dto.setIssuer(identity.getIssuer());
+		dto.setSub(identity.getSub());
 		return dto;
 	}
 

@@ -9,7 +9,7 @@ tags:
 
 ## Availability
 
-The engine and the bridge are two of the components part of the Agama Framework implementation in Janssen. The [engine](./jans-agama-engine.md) is a piece of software in charge of parsing flows written in Agama DSL and put them into action. The "bridge" is a regular jython script that temporarily hands control to the engine when an Agama flow is started, and receives control back once the flow has finished. This script is in charge of completing the authentication process for the user.
+The engine and the bridge are two of the components part of the Agama Framework implementation in Janssen Server. The [engine](./jans-agama-engine.md) is a piece of software in charge of parsing flows written in Agama DSL and put them into action. The "bridge" is a regular jython script that temporarily hands control to the engine when an Agama flow is started, and receives control back once the flow has finished. This script is in charge of completing the authentication process for the user.
 
 By default, the bridge is disabled. To activate it do the following:
 
