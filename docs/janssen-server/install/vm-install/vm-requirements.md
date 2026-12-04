@@ -58,7 +58,7 @@ Janssen Server requires the following ports to be open for incoming connections.
 | 443  | TCP      | TLS/HTTP        |
 
 You may want to use a redirect on port 80 to 443, although it is not required.
-Of course you will also need some way to login to your server, but that is
+Of course you will also need some way to log in to your server, but that is
 out of scope of these docs.
 
 Check your server firewall documentation to configure your firewall to
