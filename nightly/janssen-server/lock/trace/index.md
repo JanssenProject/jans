@@ -1,6 +1,6 @@
 # Lock Server TRACE Evidence
 
-TRACE support in the Lock Server accepts signed evidence records from authenticated producers, verifies who signed them, stores them unchanged, and lets authorized clients retrieve them by record or by governed execution. This page describes what the feature does and does not establish, how to configure and operate it, and its API.
+TRACE support in the Lock Server accepts signed evidence records from authenticated producers, verifies who signed them, stores them unchanged, and lets authorized clients retrieve them by record or by governed execution. It also links a person's authentication to the capability invocations that followed, so an investigator can ask who started an operation. This page describes what the feature does and does not establish, how to configure and operate it, and its API.
 
 ## Purpose
 
@@ -16,6 +16,13 @@ The Lock Server provides attributable, tamper-evident records and basic correlat
 `authorization decision → capability invocation → optional runtime effect`
 
 A policy decision point (PDP) records what was authorized (`AUTHORIZATION_DECISION`). Cedarling support for producing TRACE records is in progress. The enforcement point, agent gateway, or tool gateway that mediates the action records `CAPABILITY_INVOKED`. An agent's own statement that it invoked a capability is not equivalent to enforcement-point evidence. An observer can record `RUNTIME_EFFECT`.
+
+An investigator can also ask two questions about people and resources:
+
+1. Which executions did a given person start, and which capabilities were invoked in them?
+2. Which invocations happened on a given resource during a given period, which agent performed them, and whose authentication started the execution?
+
+Lock answers both from signed evidence with the [investigation queries](#investigation-queries). The answer keeps the person who authenticated apart from the agent that acted. The person comes from the records that the identity provider signed (`AUTHENTICATION_EVENT` and `EXECUTION_STARTED`). The agent comes from the records of the policy decision point and the enforcement point. Each link in the chain carries an explicit status, so a missing or late record cannot produce a wrong conclusion about who started an operation.
 
 ### What TRACE does not claim
 
@@ -57,9 +64,12 @@ Three independent checks apply. Do not confuse them:
 |---|---|
 | `https://jans.io/oauth/lock/trace.write` | `POST /audit/trace`, `POST /audit/trace/bulk` |
 | `https://jans.io/oauth/lock/trace.readonly` | `GET /audit/trace/records`, `GET /audit/trace/records/{record_id}`, `GET /audit/trace/executions/{trace_execution_id}` |
+| `https://jans.io/oauth/lock/trace.investigate` | `GET /audit/trace/executions`, `GET /audit/trace/invocations` (see [Investigation queries](#investigation-queries)) |
 | `https://jans.io/oauth/lock/trace.admin` | `/audit/trace/admin/*` (producer keys and chains) |
 
-The client created by the Lock setup script receives scopes from the config-api Lock plugin, not from the Lock Server's own OpenAPI file. A client that uses TRACE needs these three scopes granted to it explicitly.
+The scope for the two investigation endpoints is separate from `trace.readonly`. A token that has only `trace.readonly` gets `403` on both endpoints, and a token that has only `trace.investigate` gets `403` on the record and execution retrieval endpoints. The Lock endpoint policy for the investigation endpoints is `trace_investigate.cedar` (policy id `lock_audit_trace_investigate`) in the Lock policy store. It permits `GET` when the access token carries the `trace.investigate` scope. `GET /audit/trace/executions/{trace_execution_id}` keeps its `trace.readonly` scope and its own policy.
+
+The client created by the Lock setup script receives scopes from the config-api Lock plugin, not from the Lock Server's own OpenAPI file. A client that uses TRACE needs the scopes it uses granted to it explicitly. An investigation client needs `trace.investigate`.
 
 ### Evidence domains
 
@@ -90,6 +100,8 @@ TRACE is configured in the `traceConfiguration` block of the Lock Server dynamic
   "latenessThresholdSeconds": 300,
   "policyMismatchGraceSeconds": 300,
   "policyReleaseRetentionDays": 30,
+  "investigationSearchRetentionDays": 90,
+  "investigationMaxPageSize": 1000,
   "maxFutureSkewSeconds": 300,
   "maxRequestBytes": 262144,
   "maxBulkRecords": 100,
@@ -142,6 +154,8 @@ A value that is not one of the two names is treated as `JAVA` and logged once at
 
 **Policy store release check.** `policyMismatchGraceSeconds` (default `300`) is how long after the last node stops serving a policy store release records judged under it still count as matching; see the acceptance window below. `policyReleaseRetentionDays` (default `30`) is how long a release no node serves any more is kept before it is deleted. A mismatch only sets `policy_mismatch_flag`; it never rejects a record. See [Policy store release check](#policy-store-release-check).
 
+**Investigation queries.** `investigationSearchRetentionDays` (default `90`) is how far back from now the [investigation queries](#investigation-queries) search. A value of `0` or less falls back to `90`. `investigationMaxPageSize` (default `1000`) is the largest `count` the two endpoints accept. A value of `0` or less falls back to `1000`, and a value above `1000` is capped at `1000`, so the effective maximum is always between `1` and `1000`.
+
 **Batch ingest.** `batchIngestEnabled` (default `false`) changes how Lock writes a request. Off, Lock ingests each element on its own: about three database commits per record (claim the receipt, insert the record, settle the receipt). On, Lock verifies and plans every element first, then writes the receipts and the records of the whole request in one database transaction; a single submission is written as a batch of one, with one commit. `batchVerifyThreads` and `postCommitCorrelationThreads` (both default `0`) move verification and the post-commit flag updates of the batch path to bounded thread pools. `rangeAllocationRetryLimit` (default `32`), `rangeAllocationBackoffMs` (default `5`) and `rangeAllocationMaxBackoffMs` (default `250`) bound how often, and after what random wait, a batch retries its receipt range when another node took a position first; `receiptAllocationRetryLimit` (default `8`) applies only to the per-record path. See [Batch ingest](#batch-ingest) for the behavior and for how to enable and roll back.
 
 **Timers.** The receipt repair timer runs every `receiptRepairIntervalSeconds`. It settles receipt claims that stayed `PENDING` longer than `pendingReceiptTimeoutSeconds`, up to 500 per run (see [Receipt chain](#receipt-chain) and [Deployment constraints](#deployment-constraints)). Lock derives its ingest deadline from `pendingReceiptTimeoutSeconds`. It has no setting of its own. Setting `enabled` to `false` makes every TRACE endpoint return a structured `invalid_request` error with reason `trace_disabled` and stops the timer.
@@ -179,7 +193,7 @@ curl -s -X POST "$API/admin/producer-keys" \
 
 `producer_id` is the stable logical producer identifier, for example `cedarling-fleet-1`. It is not a `name/semver` string. Software version and build travel as separate signed metadata (see [Single record](#single-record)), so a software upgrade does not force a new producer identity, key or chain. The identifier is 1 to 255 characters, starts with a letter or digit, and then uses letters, digits and `. _ : / -`. Lock compares it byte for byte and never normalizes it.
 
-`authorized_event_kinds` is required. It is a non-empty list of `AUTHORIZATION_DECISION`, `CAPABILITY_INVOKED` and `RUNTIME_EFFECT` without duplicates. A missing or empty list, an unknown kind or a duplicate returns `400 invalid_key` with reason `authorized_event_kinds`. The scope is immutable. To change it, register a new `kid`.
+`authorized_event_kinds` is required. It is a non-empty list of `AUTHORIZATION_DECISION`, `CAPABILITY_INVOKED`, `RUNTIME_EFFECT`, `AUTHENTICATION_EVENT` and `EXECUTION_STARTED` without duplicates. A missing or empty list, an unknown kind or a duplicate returns `400 invalid_key` with reason `authorized_event_kinds`. The scope is immutable. To change it, register a new `kid`.
 
 The response is `201` with the stored key, including `evidence_domain_id`, `authorized_event_kinds` and `revoked_at: null`. Registering the same `(producer_id, kid)` again returns `409 key_already_exists`. Keys are create-only: rotate by registering a new `kid`, and retire a key by revoking it. A JWK that is not `{kty: OKP, crv: Ed25519}` with a 32-byte `x`, or dates that do not parse, return `400 invalid_key`.
 
@@ -321,8 +335,8 @@ Key points:
 - `producer` is the stable logical producer identifier. It must equal `producer_chain.producer_id` byte for byte. `kid` is part of the signed content. `producer_version`, when present, is a string of 1 to 255 characters. It is signed and stored unchanged, and Lock does not interpret it.
 - `record_id` is a producer-generated UUID or ULID. Record identity is `(evidence domain, producer, record_id)`, so two producers can use the same `record_id`.
 - `trace.policy.policy_store_id`, `policy_store_version` and `bundle_hash` are at most 255 characters each (`length:<path>`). Lock indexes them for [search by policy store release](#search-by-policy-store-release).
-- `trace_execution_id` and `execution_authority` are required and travel together. Lock correlates records by them. Lock neither creates them nor authorizes the execution. They are different from `subject.workload_id`: the authority scopes the execution identifier, and the workload is the subject that takes part in it.
-- `trace.subject.workload_id` is required (non-empty string, at most 255 characters) for `AUTHORIZATION_DECISION` and `CAPABILITY_INVOKED`. `workload_instance_id` is optional. For `RUNTIME_EFFECT` the subject is optional and is validated when present.
+- `trace_execution_id` and `execution_authority` are required and travel together, except on `AUTHENTICATION_EVENT`, where the pair is optional as a whole (see [Correlation rule per event kind](#correlation-rule-per-event-kind)). Lock correlates records by them. Lock neither creates them nor authorizes the execution. They are different from `subject.workload_id`: the authority scopes the execution identifier, and the workload is the subject that takes part in it.
+- `trace.subject.workload_id` is required (non-empty string, at most 255 characters) for `AUTHORIZATION_DECISION`, `CAPABILITY_INVOKED` and `EXECUTION_STARTED`. `workload_instance_id` is optional. For `RUNTIME_EFFECT` the subject is optional and is validated when present.
 - Producers sign capability *facts*, not a governance label. An `AUTHORIZATION_DECISION` carries a singular `decision` and a `CAPABILITY_INVOKED` carries a singular `invocation`. Each has `action` and `resource_type` (the Cedar action and resource type, never a resource id) and an `outcome`. See [Event kinds](#event-kinds). Lock does not resolve capability ids.
 - `tokens[]` holds references only: `issuer`, `token_type`, and either `jti` or `fingerprint`. Never send a raw bearer token. Lock rejects material that looks like a JWT. Token identity is `(domain, issuer, jti)`, never a bare `jti`.
 - A producer should not sign a member that Lock derives or assigns itself: `evidence_domain_id`, `cnf`, `content_digest`, `receipt_sequence`, `received_at`, `prev_receipt_hash`, `coverage_gap_flag`, `chain_link_failure_flag`, `equivocation_flag`, `late_flag`, `policy_mismatch_flag`, `reserved_member_flag`, `unattributed_flag`, `candidate_flag`, `key_resolved`, `key_temporally_valid`, `key_not_revoked`, `key_authorized_for_producer`, `producer_authorized_for_claim`, `key_thumbprint`, `key_authorization_ref`, `verified_at`, `trust_tier`, `capability_resolution`, `capability_id` and `capability_ids`. Lock checks the top level, `trace`, `trace.policy`, `trace.event`, the singular `decision` and `invocation`, and each entry of `decisions[]` and `invocations[]`. It does not check `producer_chain`, `parent_record_ids[]`, `trace.subject`, `trace.runtime` or `tokens[]`, so a member with a reserved name there is not flagged. A record that carries one is not rejected: the member is ignored, Lock uses its own derived values, and the record is accepted with `reserved_member_flag: true` (GovOps profile §12). The member stays in the stored and returned `assertion`, because the signature covers it; its value there is producer-supplied and ignored, and Lock's own values are in `ingestion` and `verification`. The paths are stored and returned as `reserved_members`, for example `["trace.trust_tier"]`. Only the first 32 are kept, and the flag stays `true` when more were found. Lock logs the total count. A `cnf` member never supplies, replaces or limits a key. Lock resolves the verification key only from the producer key registry, never from a key in the body.
@@ -337,7 +351,7 @@ Lock checks the JSON type of each optional member below when the producer signs 
 |---|---|---|
 | `trace` | `execution_epoch_id`, `previous_epoch_id`, `parent_execution_id` | Non-empty string of at most 255 characters. |
 | `trace` | `operation_ids` | Array of non-empty strings. |
-| `trace` | `session_id`, `session_issuer` | Non-empty strings. `session_issuer` is required when `session_id` is present (`missing:trace.session_issuer`) and follows the token issuer rule (`https`, or `http` for `localhost`). |
+| `trace` | `session_id`, `session_issuer` | Non-empty strings. `session_issuer` is required when `session_id` is present (`missing:trace.session_issuer`). It must be an `https` URL, or an `http` URL for `localhost` (`invalid:trace.session_issuer`). The custom-issuer URN that `tokens[]` accepts is not accepted here. `AUTHENTICATION_EVENT` and `EXECUTION_STARTED` require both members: see [Correlation rule per event kind](#correlation-rule-per-event-kind). |
 | `trace` | `evidence_origin`, `measurement_point` | Non-empty strings. Lock does not restrict the values. |
 | `trace` | `recorder` | Object or string. |
 | `trace` | `attestation_ref` | Object. |
@@ -351,7 +365,9 @@ Lock checks the JSON type of each optional member below when the producer signs 
 | Event kind | Producer | Required event data |
 |---|---|---|
 | `AUTHORIZATION_DECISION` | Cedarling or another PDP | Exactly one of a singular `trace.event.decision` `{action, resource_type, outcome}` or `trace.event.decisions[]`. A complete `trace.policy` block. `trace.runtime.pdp_id`. `trace.subject.workload_id`. |
-| `CAPABILITY_INVOKED` | PEP, agent gateway or tool gateway | Exactly one of a singular `trace.event.invocation` `{action, resource_type, outcome}` or `trace.event.invocations[]`. `trace.event.enforcement_point_id`. `trace.subject.workload_id`. `trace.policy` is optional. When present, it must be complete, like a decision's. |
+| `CAPABILITY_INVOKED` | PEP, agent gateway or tool gateway | Exactly one of a singular `trace.event.invocation` `{action, resource_type, outcome}` or `trace.event.invocations[]`. `trace.event.enforcement_point_id`. `trace.subject.workload_id`. `trace.policy` is optional. When present, it must be complete, like a decision's. `trace.event.target` is optional (see [Invocation target](#invocation-target)). |
+| `AUTHENTICATION_EVENT` | Identity provider (OP) | `trace.event.outcome` (`SUCCESS` or `FAILURE`) and `trace.event.auth_method`. `trace.session_id` and `trace.session_issuer`. `trace.subject.human_principal` when the outcome is `SUCCESS`. See [Authentication and bootstrap records](#authentication-and-bootstrap-records). |
+| `EXECUTION_STARTED` | Identity provider (OP), at the token exchange that starts an execution | The bootstrap form of `trace.event.bootstrap`. `trace.subject.workload_id` and `trace.subject.human_sponsor`. The execution pair and the session pair. See [Authentication and bootstrap records](#authentication-and-bootstrap-records). |
 | `RUNTIME_EFFECT` | Target system or trusted observer | `trace.event.effect_status` (required): `planned`, `dispatched`, `confirmed`, `failed` or `reverted`. `trace.event.outcome`, required for every status except `planned`. `trace.event.result_digest`, required when the status is `confirmed`. It carries no `decision`, `decisions`, `invocation`, `invocations` or `trace.policy`. It normally has a `produced_effect` parent in `parent_record_ids`. Lock accepts it without one and notes a warning at debug level. |
 
 Rules for `RUNTIME_EFFECT`:
@@ -390,6 +406,75 @@ Rules for the capability facts:
 - Both the singular and the plural member in one record, and a `resource_id` inside a fact, are rejected with `400 invalid_assertion` (reason such as `forbidden:trace.event.decisions`). A signed `capability_ids` is a Lock-derived member: it is ignored and flagged with `reserved_member_flag`.
 
 Lock validates the schema for the declared kind and rejects fields that contradict it. Lock does not infer that an authorization caused an invocation because their timestamps are close. Producers state causal relationships in `parent_record_ids`.
+
+### Correlation rule per event kind
+
+Every record can carry an execution pair (`trace_execution_id` and `execution_authority`) and a session pair (`session_id` and `session_issuer`). Which pairs a kind needs depends on the kind:
+
+| Event kind | Execution pair | Session pair |
+|---|---|---|
+| `AUTHENTICATION_EVENT` | Optional, all or nothing. | Required. |
+| `EXECUTION_STARTED` | Required. | Required. |
+| `AUTHORIZATION_DECISION`, `CAPABILITY_INVOKED`, `RUNTIME_EFFECT` | Required. | Optional. |
+
+- **Execution pair on `AUTHENTICATION_EVENT`.** If one of the two members is present, the other must be present too. Otherwise Lock returns `400 invalid_assertion` with reason `missing:trace.execution_authority` or `missing:trace.trace_execution_id`. A pair that is present follows the usual limits: non-empty strings of at most 255 characters.
+- **Session pair.** A missing member returns `missing:trace.session_id` or `missing:trace.session_issuer`. On every event kind that carries `session_id`, it is a non-empty string of at most 255 characters, the same limit as `trace_execution_id` (`length:trace.session_id`). `session_issuer` must be an `https` URL, or an `http` URL for `localhost`, otherwise the reason is `invalid:trace.session_issuer`. It does not accept the Cedarling custom-issuer URN that `tokens[]` accepts, because a session is always issued by an identity provider.
+- **Records without an execution pair.** Lock stores an `AUTHENTICATION_EVENT` that has no execution pair and returns it from `GET /audit/trace/records/{record_id}`. It never matches an execution lookup and does not join the execution of any other record.
+
+### Authentication and bootstrap records
+
+An identity provider signs these two kinds. Lock checks their shape and does not check that the claims are true.
+
+**`AUTHENTICATION_EVENT`**
+
+| Member | Rule |
+|---|---|
+| `trace.event.outcome` | Required. `SUCCESS` or `FAILURE`. |
+| `trace.event.auth_method` | Required. Non-empty string. |
+| `trace.event.acr` | Optional string. |
+| `trace.event.amr` | Optional array of strings. |
+| `trace.subject.human_principal` | An object with non-empty `issuer` and `sub`, at most 255 characters each. Required when `outcome` is `SUCCESS`. Checked when present on `FAILURE`. |
+| `trace.event.tokens[]` | Optional. Follows the token reference rules below. |
+
+Lock rejects `trace.event.decision`, `decisions`, `invocation`, `invocations` and `trace.policy` on this kind with reason `forbidden:<path>`. The reason for a missing principal is `missing:trace.subject.human_principal`. A bad `amr` returns `type:trace.event.amr` or `type:trace.event.amr[<index>]`.
+
+**`EXECUTION_STARTED`** (bootstrap form)
+
+Lock accepts only the bootstrap form. The record states that an identity provider started an execution for a workload on behalf of a person.
+
+| Member | Rule |
+|---|---|
+| `trace.subject.workload_id` | Required. Non-empty string of at most 255 characters. `workload_instance_id` is optional. |
+| `trace.subject.human_sponsor` | Required. An object with non-empty `issuer` and `sub`, at most 255 characters each. |
+| `trace.event.bootstrap.source_token_fingerprint` | Required. `sha256:` and 64 lowercase hex characters, or 16 to 128 characters from `A-Z a-z 0-9 _ -`. |
+| `trace.event.bootstrap.source_token_ref` | Required token reference. |
+| `trace.event.bootstrap.issued_token_ref` | Required token reference. The invocations of the execution have to carry this token (see [Link statuses](#link-statuses)). |
+| `trace.event.bootstrap.upstream_token_ref` | Optional token reference. |
+| `trace.event.bootstrap.initial_capability_constraints` | Required object. Lock does not interpret it. |
+| `trace.event.bootstrap.exchange_context` | Required object. `grant_type`, `requested_token_type` and `exchange_service_id` are required non-empty strings. |
+| `trace.event.tokens[]` | Optional. Follows the token reference rules below. |
+
+Lock rejects `trace.event.decision`, `decisions`, `invocation`, `invocations` and `trace.policy` on this kind with reason `forbidden:<path>`. A missing or mistyped bootstrap member returns `missing:<path>`, `type:<path>`, `empty:<path>` or `invalid:<path>`, with the path under `trace.event.bootstrap`.
+
+**Token references.** A token reference in `bootstrap`, and an entry of `tokens[]`, has an `issuer`, a `token_type` of at most 64 characters, and exactly one of `jti` (at most 256 characters) or `fingerprint`. The `issuer` is an `https` URL, an `http` URL for `localhost`, or a Cedarling custom-issuer URN. Lock rejects a reference that carries both or neither of `jti` and `fingerprint` (`token_ref_identity`). It rejects a string member that looks like a raw JWS or JWE (`raw_token_material`). Lock does not compare `token_type`. The values are producer-defined. Lock indexes the entries of `tokens[]`, and it validates the three bootstrap references without adding them to the token index.
+
+### Authenticated-by relationship
+
+The relationship type `authenticated_by` in `parent_record_ids` connects a bootstrap record to the authentication record that preceded it.
+
+- Lock accepts `authenticated_by` only on `EXECUTION_STARTED`. On any other kind the record is rejected with `invalid:parent_record_ids[<index>].relationship_type`.
+- A record can carry `authenticated_by` at most once. A second entry returns `duplicate:parent_record_ids[<index>].relationship_type`.
+- Lock does not look up the parent at ingestion, because the parent can arrive later. A bootstrap record that names a parent that does not exist yet is accepted. The [link status](#link-statuses) shows the state when someone queries.
+
+### Invocation target
+
+A `CAPABILITY_INVOKED` record can carry `trace.event.target`, an object that names the resource that the invocation acted on. It makes the invocation findable by resource (see [Derived indexes](#derived-indexes)).
+
+- `target.resource_type` and `target.resource_id` are required non-empty strings of at most 512 characters each.
+- `target.resource_type` must equal `invocation.resource_type`. Otherwise Lock returns `invalid:trace.event.target.resource_type`.
+- `target` is allowed only with the singular `invocation`. With `invocations[]` the reason is `forbidden:trace.event.target`.
+- The rule that rejects `resource_id` inside the `invocation` fact is unchanged (`forbidden:trace.event.invocation.resource_id`).
+- A `CAPABILITY_INVOKED` record without `target` behaves as before and is not findable by resource.
 
 ### Signature scope and digest scope
 
@@ -476,8 +561,8 @@ Errors use the structured body `{"error": "<id>", "error_description": "<text>",
 
 | Error id | HTTP | When |
 |---|---|---|
-| `invalid_request` | 400 | Malformed JSON, a limit exceeded, an unreadable body, bad query parameters, TRACE disabled (`trace_disabled`), or a bulk envelope problem such as `bulk_mixed_producers` (see [Bulk submission](#bulk-submission)). |
-| `invalid_assertion` | 400 | A schema violation in the assertion. `reason` names the field. A `signed_at` ahead of Lock's clock by more than `maxFutureSkewSeconds` has reason `signed_at_in_future`. A `RUNTIME_EFFECT` without a valid `effect_status` has a reason from [Event kinds](#event-kinds). |
+| `invalid_request` | 400 | Malformed JSON, a limit exceeded, an unreadable body, bad query parameters, TRACE disabled (`trace_disabled`), or a bulk envelope problem such as `bulk_mixed_producers` (see [Bulk submission](#bulk-submission)). The investigation queries add the reasons `missing:<parameter>`, `invalid:from`, `invalid:to`, `invalid:interval`, `invalid:cursor` and `count_out_of_range` (see [Investigation queries](#investigation-queries)). |
+| `invalid_assertion` | 400 | A schema violation in the assertion. `reason` names the field. A `signed_at` ahead of Lock's clock by more than `maxFutureSkewSeconds` has reason `signed_at_in_future`. A `RUNTIME_EFFECT` without a valid `effect_status` has a reason from [Event kinds](#event-kinds). The new kinds and `target` add reasons such as `missing:trace.session_id`, `invalid:trace.session_issuer`, `missing:trace.subject.human_principal`, `invalid:parent_record_ids[<index>].relationship_type` and `invalid:trace.event.target.resource_type`. |
 | `unsupported_profile` | 400 | `trace.eat_profile` is not `tag:jans.io,2026:trace-v1`. |
 | `producer_mismatch` | 400 | `producer` does not equal `producer_chain.producer_id`. |
 | `unknown_producer_key` | 400 | No registered key for the domain, producer, and `kid`, or the record's `event_kind` is outside the key's `authorized_event_kinds` (reason `event_kind_not_authorized`). |
@@ -606,6 +691,252 @@ curl -s "$API/records?policy_store_id=https%3A%2F%2Fexample.org%2Fpolicy-stores%
 At least one of `policy_store_id` or `bundle_hash` is required; otherwise Lock returns `400 invalid_request` with reason `missing:policy_store_id`. The response is `{"ordering": "receipt_sequence", "records": [...]}` with record envelopes in receipt order. No match returns `200` with an empty list. Only records that carry `trace.policy` (`AUTHORIZATION_DECISION`, and `CAPABILITY_INVOKED` when present) are indexed. Records stored before this index existed are not returned.
 
 The execution response carries `execution_authority`, `trace_execution_id`, `"ordering": "receipt_sequence"`, `"completeness": "not_assessed"`, and `records`, ordered by Lock receipt sequence. `start` (default 0) and `count` (default 100, maximum 1000) page the list. The execution view contains the directly associated records only. It claims no global event order, does not traverse child executions, and does not assess completeness.
+
+### Investigation queries
+
+Two endpoints answer the investigation questions in [Purpose](#purpose). Both need the `trace.investigate` scope, read only the caller's evidence domain, and return one page of items with the status of the links in the evidence chain.
+
+```bash
+API=https://lock.example.org/jans-lock/api/v1/audit/trace
+
+# Executions that one person started.
+curl -s -G "$API/executions" \
+  --data-urlencode "person_issuer=https://idp.example.org" \
+  --data-urlencode "person_sub=7f3c9a" \
+  --data-urlencode "from=2026-06-11T00:00:00Z" \
+  --data-urlencode "to=2026-06-12T00:00:00Z" \
+  --data-urlencode "count=100" \
+  -H "Authorization: Bearer $INVESTIGATE_TOKEN"
+
+# Invocations on one resource.
+curl -s -G "$API/invocations" \
+  --data-urlencode "resource_type=Acme::Report" \
+  --data-urlencode "resource_id=quarterly-2026-q2" \
+  --data-urlencode "from=2026-06-11T00:00:00Z" \
+  --data-urlencode "to=2026-06-12T00:00:00Z" \
+  -H "Authorization: Bearer $INVESTIGATE_TOKEN"
+```
+
+| Endpoint | Question | Required parameters |
+|---|---|---|
+| `GET /audit/trace/executions` | Which executions did this person start? | `person_issuer`, `person_sub`, `from`, `to` |
+| `GET /audit/trace/invocations` | Which invocations hit this resource, by which agent, started by whose authentication? | `resource_type`, `resource_id`, `from`, `to` |
+
+Both endpoints also take the optional `cursor` and `count`. A missing or blank required parameter returns `400 invalid_request` with reason `missing:<parameter>`. The existing `GET /audit/trace/executions/{trace_execution_id}` is a different endpoint with the `trace.readonly` scope. It keeps its behavior. To see what an execution invoked, read its direct records with that endpoint, using the `trace_execution_id` and `execution_authority` of an execution item.
+
+Lock matches `person_issuer` and `person_sub` against the `human_sponsor` of the bootstrap record, and `resource_type` and `resource_id` against the `trace.event.target` of the invocation record. The match is exact. Lock does not resolve an e-mail address to a `sub`. The caller does that.
+
+#### Period
+
+`from` and `to` are RFC 3339 timestamps with an offset, for example `2026-06-11T00:00:00Z` or `2026-06-11T02:00:00+02:00`. The interval is half-open: `from` is inclusive and `to` is exclusive. A timestamp that does not parse, for example one without an offset, returns `400 invalid_request` with reason `invalid:from` or `invalid:to`. A `from` that is not before `to` returns reason `invalid:interval`.
+
+A producer signs `signed_at` as whole seconds, and Lock stores it that way. Lock keeps the full precision of `from` and `to`, including digits below the millisecond. It checks that `from` is before `to` on the full values, then rounds each up to the next whole second. A value that has no fraction is not changed. A record matches when its `signed_at` is not before the rounded `from` and is before the rounded `to`. With a record signed at `2026-06-11T00:41:02Z`:
+
+| `from` | Includes the record? | `to` | Includes the record? |
+|---|---|---|---|
+| `2026-06-11T00:41:02.000Z` | Yes. | `2026-06-11T00:41:02.000Z` | No. |
+| `2026-06-11T00:41:01.500Z` | Yes. | `2026-06-11T00:41:02.001Z` | Yes. |
+| `2026-06-11T00:41:02.001Z` | No. | `2026-06-11T00:41:03.000Z` | Yes. |
+| `2026-06-11T00:41:02.0001Z` | No. | `2026-06-11T00:41:02.0009Z` | Yes. |
+
+#### Search retention
+
+Lock raises the lower bound of the period to now minus `investigationSearchRetentionDays` (default `90`), using its own clock. Records older than that are not returned, even when `from` asks for them. A period that lies entirely before that bound returns `200` with an empty `items` list and no `next_cursor`. The limit applies to the search only. It does not delete or change any stored record, and the records that a returned item links to (decision, bootstrap, authentication) are found whatever their age.
+
+#### Page size and cursor
+
+`count` is the page size. It is an integer from `1` to `investigationMaxPageSize` (default `1000`, never above `1000`) and defaults to `100`. A `count` outside that range returns `400 invalid_request` with reason `count_out_of_range`. When `investigationMaxPageSize` is below `100`, a request without `count` (or with `count=100`) uses `investigationMaxPageSize`.
+
+Lock orders the items by `signed_at`, oldest first, then by the Lock record key, a hash of the record identity. Two records signed in the same second have a fixed order that carries no meaning. The `next_cursor` of a page is an opaque string. To get the next page, send the same parameters and pass it back as `cursor`, unchanged. Do not read or build it.
+
+- The cursor holds the position of the last item of the page. The next page starts after that position. A record that Lock stores between two requests with a position before the cursor does not appear on the later pages and does not shift them. A record with a later position appears on a later page.
+- `next_cursor` is absent on the last page. When the number of items is an exact multiple of `count`, the last page still has no `next_cursor`.
+- A cursor that Lock did not issue, including the offset cursor of an earlier version, returns `400 invalid_request` with reason `invalid:cursor`. Lock does not check that a cursor belongs to the query it is used with. Use it only with the parameters that produced it.
+
+#### Access, domain and errors
+
+A token without `trace.investigate` gets `403`. Lock then derives the evidence domain from the client, as for the other retrieval endpoints, and searches only that domain. A client with no domain binding gets `403 client_not_bound`. Lock checks the parameters first, so a request with bad parameters gets `400` before the domain is resolved. Errors use the structured body that the [Error catalog](#error-catalog) describes. A client whose domain has no matching record gets `200` and an empty `items` list.
+
+#### Execution item
+
+`GET /audit/trace/executions` returns `{"items": [...], "next_cursor": "..."}`. Each item comes from one bootstrap (`EXECUTION_STARTED`) record whose `human_sponsor` matches and whose `signed_at` is in the period.
+
+| Field | Meaning |
+|---|---|
+| `trace_execution_id`, `execution_authority` | The execution pair of the bootstrap record. |
+| `started_at` | `signed_at` of the bootstrap record, as an RFC 3339 UTC time with milliseconds. |
+| `workload_id` | The agent workload that the execution was started for. |
+| `session_id`, `session_issuer` | The session pair of the bootstrap record. |
+| `bootstrap_record` | `{producer_id, record_id}` of the bootstrap record. |
+| `authentication` | The [link](#link-statuses) from the bootstrap record to its authentication record. |
+
+```json
+{
+  "items": [
+    {
+      "trace_execution_id": "exec-01JABCXYZQK8P5N9F2C7R3T4V6",
+      "execution_authority": "https://idp.example.org",
+      "started_at": "2026-06-11T00:41:02.000Z",
+      "workload_id": "spiffe://example.org/agent/agent-17",
+      "session_id": "sess-4c1f",
+      "session_issuer": "https://idp.example.org",
+      "bootstrap_record": {
+        "producer_id": "jans-auth-1",
+        "record_id": "5b1f0c1e-3f4a-4a8e-9a42-0d6a1f7c2b10"
+      },
+      "authentication": {
+        "status": "resolved",
+        "record": {
+          "producer_id": "jans-auth-1",
+          "record_id": "c7d2e8a4-6b3f-4d0e-8f19-2a5b7c9d1e33"
+        }
+      }
+    }
+  ],
+  "next_cursor": "<opaque cursor>"
+}
+```
+
+#### Invocation item
+
+`GET /audit/trace/invocations` returns `{"items": [...], "next_cursor": "..."}`. Each item comes from one `CAPABILITY_INVOKED` record that carries a matching `trace.event.target` and whose `signed_at` is in the period.
+
+| Field | Meaning |
+|---|---|
+| `invocation_record` | `{producer_id, record_id}` of the invocation record. |
+| `invoked_at` | `signed_at` of the invocation record, as an RFC 3339 UTC time with milliseconds. |
+| `action`, `outcome` | The `action` and `outcome` (`SUCCESS` or `FAILURE`) of the signed `invocation` fact. |
+| `workload_id` | The agent workload that invoked the capability. |
+| `trace_execution_id`, `execution_authority` | The execution pair of the invocation record. |
+| `initiator` | `{issuer, sub}`, the `human_sponsor` of the bootstrap record. Present only when the `bootstrap` link is `resolved`; otherwise the member is absent. |
+| `decision` | The link to the authorization decision. |
+| `bootstrap` | The link to the bootstrap record of the execution. |
+| `authentication` | The link from that bootstrap record to its authentication record. |
+| `findings` | The links that are not `resolved`, as `{link, status, reason}`. Empty when all three links are resolved. |
+
+The `action` and `outcome` come from the singular `invocation` fact. A record that signs `invocations[]` cannot carry a `target`, so it is not returned by this endpoint.
+
+```json
+{
+  "items": [
+    {
+      "invocation_record": {
+        "producer_id": "gateway-fleet-1",
+        "record_id": "e4a9b1d0-7c52-4f3a-b6e8-91d3c5a07f24"
+      },
+      "invoked_at": "2026-06-11T00:41:07.000Z",
+      "action": "PublishReport",
+      "outcome": "SUCCESS",
+      "workload_id": "spiffe://example.org/agent/agent-17",
+      "trace_execution_id": "exec-01JABCXYZQK8P5N9F2C7R3T4V6",
+      "execution_authority": "https://idp.example.org",
+      "initiator": { "issuer": "https://idp.example.org", "sub": "7f3c9a" },
+      "decision": {
+        "status": "resolved",
+        "record": {
+          "producer_id": "cedarling-fleet-1",
+          "record_id": "9f3e9e2a-6b0e-4b2c-9f6e-3a2f7b0c9d41"
+        }
+      },
+      "bootstrap": {
+        "status": "resolved",
+        "record": {
+          "producer_id": "jans-auth-1",
+          "record_id": "5b1f0c1e-3f4a-4a8e-9a42-0d6a1f7c2b10"
+        }
+      },
+      "authentication": {
+        "status": "pending",
+        "reason": "record_not_received",
+        "record": {
+          "producer_id": "jans-auth-1",
+          "record_id": "c7d2e8a4-6b3f-4d0e-8f19-2a5b7c9d1e33"
+        }
+      },
+      "findings": [
+        { "link": "authentication", "status": "pending", "reason": "record_not_received" }
+      ]
+    }
+  ]
+}
+```
+
+In this example the authentication record that the bootstrap record names has not arrived. The investigator knows which agent acted and which person the bootstrap record names, and sees that the authentication of that person is not yet in evidence.
+
+#### Link statuses
+
+Each link has a `status` and, unless the status is `resolved`, a `reason`. A link can also carry `record`, the `{producer_id, record_id}` of the record it points to, when Lock knows it. The statuses are:
+
+| Status | Meaning |
+|---|---|
+| `resolved` | Lock found the linked record and the checks passed. |
+| `pending` | The link cannot be followed yet. A record is missing or the link is not stated. A later record can change this. |
+| `conflict` | Lock found record or records that contradict the link. |
+| `removed` | The linked record was removed by evidence retention. Lock defines this status (with reason `retention`) but does not produce it yet, because evidence retention does not exist yet. |
+
+Lock computes the statuses when it answers a query and stores nothing. A record that arrives later changes the status on the next query. Lock never infers a missing edge: it follows only a relationship that a producer signed in `parent_record_ids`, and the execution pair of the records. It never links records because their times are close. Lock looks up every linked record in the evidence domain of the record that the link starts from.
+
+**Decision link** (`decision` on an invocation item). The invocation record points to its authorization decision with a parent entry whose `relationship_type` is `authorized`.
+
+| Status and reason | Meaning for the investigator |
+|---|---|
+| `resolved` | The decision record is stored and has the same execution pair as the invocation. |
+| `pending` / `no_reference` | The invocation record has no `authorized` parent. The enforcement point did not say which decision it relied on. |
+| `pending` / `record_not_received` | The invocation names a decision that Lock has not received. It can still arrive. |
+| `conflict` / `multiple_candidates` | The invocation has more than one `authorized` parent. |
+| `conflict` / `execution_mismatch` | The decision record exists, but its execution pair differs from the invocation's. |
+
+Lock does not check the event kind of the `authorized` parent.
+
+**Bootstrap link** (`bootstrap` on an invocation item). Lock looks for the `EXECUTION_STARTED` record that has the execution pair of the invocation. Lock queries the records of the execution by event kind, so a bootstrap record is found however many other records of the execution arrived before it.
+
+| Status and reason | Meaning for the investigator |
+|---|---|
+| `resolved` | Exactly one bootstrap record exists, and the `tokens[]` of the invocation contain its `issued_token_ref`. |
+| `pending` / `record_not_received` | No bootstrap record has arrived for the execution. It can still arrive. |
+| `conflict` / `multiple_candidates` | More than one bootstrap record exists for the execution pair. Lock does not pick one. |
+| `conflict` / `token_mismatch` | One bootstrap record exists, but the invocation does not carry the token that the bootstrap record issued. This includes an invocation that has no `tokens[]`. The person behind the bootstrap record cannot be tied to this invocation. |
+
+Tokens match on `(issuer, jti)`, or on `(issuer, fingerprint)` when a reference has no `jti`. A reference with a `jti` never matches one with a fingerprint. Lock does not compare `token_type`. The token check applies to `CAPABILITY_INVOKED` records only. A record without an execution pair has the bootstrap link `pending` / `no_reference`. The two endpoints do not return such records.
+
+**Authentication link** (`authentication` on both item types). Lock follows the `authenticated_by` parent of the bootstrap record. On an invocation item Lock follows it whenever exactly one bootstrap record exists, also when the bootstrap link is `conflict` / `token_mismatch`.
+
+| Status and reason | Meaning for the investigator |
+|---|---|
+| `resolved` | The parent record is stored, is an `AUTHENTICATION_EVENT`, and has the session pair (`session_id` and `session_issuer`) of the bootstrap record. |
+| `pending` / `no_reference` | The bootstrap record has no `authenticated_by` parent. The identity provider did not say which authentication started the execution. |
+| `pending` / `record_not_received` | The parent is not stored yet, or, on an invocation item, the bootstrap record is missing or ambiguous, so Lock cannot follow the link. |
+| `conflict` / `wrong_parent_kind` | The parent record exists but is not an `AUTHENTICATION_EVENT`. |
+| `conflict` / `session_mismatch` | The parent is an `AUTHENTICATION_EVENT`, but its session pair differs from the bootstrap record's, or one of the two has no session pair. |
+| `conflict` / `multiple_candidates` | The bootstrap record names more than one `authenticated_by` parent. Ingestion rejects such a record, so this status is not expected in practice. |
+
+A resolved authentication link shows that the bootstrap record names an authentication record of the same session. Lock does not compare the `human_principal` of that record with the `human_sponsor` of the bootstrap record.
+
+**Initiator.** The `initiator` of an invocation item is the `human_sponsor` of the bootstrap record, and Lock includes it only when the `bootstrap` link is `resolved`. When the link is `pending` or `conflict`, Lock omits `initiator`, so that a missing or conflicting record cannot give a wrong answer about who started the operation. The `findings` then show which link is in doubt. The `initiator` can be present while the `authentication` link is `pending`, as in the example above.
+
+**Findings.** `findings` lists each link that is not `resolved`, in the order decision, bootstrap, authentication. Each entry has the link name (`decision`, `bootstrap` or `authentication`), the `status` and the `reason`. An empty list means that all three links are `resolved`. Lock does not rank findings or compute a verdict. TRACE still claims neither completeness nor truth: see [What TRACE does not claim](#what-trace-does-not-claim).
+
+Lock resolves the links of each item with its own store lookups.
+
+#### Audit and logging
+
+Every call to an investigation endpoint writes one audit entry with the action `TRACE_INVESTIGATE`. The entry records the outcome (success or failure), as for the other TRACE endpoints. A rejected call, for example one with a bad parameter, also writes one entry, marked as failed.
+
+Lock also writes one `INFO` log line per call. It contains the endpoint, the client ID, the query parameters (`from`, `to`, `cursor`, `count` and the person or resource parameters) and the number of items returned (`resultCount`, `-1` when the call failed). It never contains the content of the result. For a call that fails before Lock has resolved the client, the client ID in the line can be missing.
+
+The person and resource parameters are personal or business data. Protect the Lock log like the evidence itself. A `trace.readonly` client that reads a record still receives the full assertion, including `human_principal` and `human_sponsor`. Lock has no switch yet that hides those members in the `trace.readonly` responses.
+
+### Derived indexes
+
+Lock keeps three derived indexes so the investigation queries do not scan records. Each entry is a key in the multi-valued column `jansTraceIdxKeys` of the stored record. The key is a typed hash: the lowercase hex SHA-256 of the canonical JSON array of the key type and its components, so the column holds hashes and not the person or resource values. The evidence domain is a component of every key, so a key from one domain never matches another.
+
+| Index | Key type and components | Written for |
+|---|---|---|
+| Session | `sess`: evidence domain, `session_issuer`, `session_id` | Every record that carries the session pair. |
+| Initiator | `init`: evidence domain, `human_sponsor.issuer`, `human_sponsor.sub` | `EXECUTION_STARTED` records. |
+| Resource | `res`: evidence domain, `target.resource_type`, `target.resource_id` | `CAPABILITY_INVOKED` records that carry `trace.event.target`. |
+
+Lock writes the keys when it stores a record. The token keys of `tokens[]` stay in their own column, `jansTraceTokenKeys`. The period filter of a query runs on the stored `signed_at` of the record. The initiator and the resource queries read the initiator and the resource index. No endpoint reads the session index yet. Records that Lock stored before these keys existed have none of them, so the investigation queries do not return those records.
 
 ## Flags explained
 
@@ -780,6 +1111,8 @@ Send the access token in the `authorization: Bearer <token>` metadata entry. The
 - **Optional fields.** An unset optional field behaves like an absent REST query parameter. `SearchRecordsRequest` and `GetExecutionRequest` use `start` 0 and `count` 100 when unset.
 - **Bulk results.** `BulkResultEntry.flags` and `receipt_sequence` are set only for accepted entries, and `error` only for rejected ones.
 - **Message size.** Lock accepts inbound gRPC messages of up to `maxBulkRequestBytes` (4 MiB by default, at most 16 MiB) plus 64 KiB of envelope. The server reads the value at startup, so restart Lock after you change it. The limit applies to every gRPC method, including the audit service. The servlet bridge (`bridge` mode) accepts at least 10 MiB. A bulk body over `maxBulkRequestBytes` but inside the transport limit fails with `INVALID_ARGUMENT`; a larger message is rejected by gRPC with `RESOURCE_EXHAUSTED`.
+
+The investigation endpoints (`GET /audit/trace/executions` and `GET /audit/trace/invocations`) have no gRPC counterpart. `TraceService` has no method for them. Use the REST endpoints.
 
 Errors use the gRPC status code that matches the HTTP status of the REST error. The status description is the structured JSON error body described in the [error catalog](#error-catalog).
 
@@ -962,6 +1295,11 @@ The current release does not implement:
 - attestation assessment or trust tiers;
 - cross-domain correlation or import;
 - Lock emitting TRACE records for access to its own endpoints;
-- graph traversal beyond direct execution membership.
+- graph traversal beyond direct execution membership;
+- evidence retention as a setting of its own, and with it the `removed` link status with reason `retention`. The model defines the status, but Lock does not produce it. The search retention of the [investigation queries](#search-retention) only limits the search and removes nothing;
+- rebuilding the session, initiator and resource indexes from the stored records. Lock writes `jansTraceIdxKeys` only when it stores a record and never backfills it, so the investigation queries assume an installation where every record was stored by a Lock version that writes these keys. An upgraded installation has records without keys, and the investigation queries do not return them;
+- resolving the links of a page in one batch instead of one lookup per item;
+- a switch that hides `human_principal` and `human_sponsor` in the `trace.readonly` responses;
+- investigation queries over gRPC.
 
 Later features are meant to be additive. They may assess, correlate, checkpoint, or package an accepted assertion, but they never rewrite it.
