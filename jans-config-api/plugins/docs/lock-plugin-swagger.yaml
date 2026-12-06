@@ -734,10 +734,6 @@ components:
     HealthEntry:
       type: object
       properties:
-        dn:
-          type: string
-        baseDn:
-          type: string
         inum:
           type: string
         creationDate:
@@ -770,10 +766,6 @@ components:
     LogEntry:
       type: object
       properties:
-        dn:
-          type: string
-        baseDn:
-          type: string
         inum:
           type: string
         creationDate:
@@ -859,10 +851,6 @@ components:
     TelemetryEntry:
       type: object
       properties:
-        dn:
-          type: string
-        baseDn:
-          type: string
         inum:
           type: string
         creationDate:
@@ -995,6 +983,8 @@ components:
         metricReporterEnabled:
           type: boolean
           description: Enable metric reporter
+        metricAggregationConfiguration:
+          $ref: "#/components/schemas/MetricAggregationConfiguration"
         cleanServiceInterval:
           type: integer
           description: Time interval for the Clean Service in seconds
@@ -1070,6 +1060,48 @@ components:
           type: string
           description: TLS Private Key File Path
       description: gRPC server configuration
+    MetricAggregationConfiguration:
+      type: object
+      properties:
+        enabled:
+          type: boolean
+        runIntervalSeconds:
+          type: integer
+          format: int32
+        maxBucketsPerRun:
+          type: integer
+          format: int32
+        recomputeHourly:
+          type: integer
+          format: int32
+        recomputeDaily:
+          type: integer
+          format: int32
+        recomputeWeekly:
+          type: integer
+          format: int32
+        recomputeMonthly:
+          type: integer
+          format: int32
+        keepHourlyDays:
+          type: integer
+          format: int32
+        keepDailyDays:
+          type: integer
+          format: int32
+        keepWeeklyDays:
+          type: integer
+          format: int32
+        keepMonthlyDays:
+          type: integer
+          format: int32
+        leaseSeconds:
+          type: integer
+          format: int32
+      description: "Metric aggregation settings. Builds HOURLY, DAILY, WEEKLY and\
+        \ MONTHLY rows in jansMetricAggregation from raw metric rows. Runs only when\
+        \ the metric reporter is enabled and metricAggregationConfiguration.enabled\
+        \ is true (default true). When the property is missing, all defaults apply"
     PolicySource:
       type: object
       properties:
@@ -1142,15 +1174,6 @@ components:
             for the policy release check before it is deleted; never less than the
             check's acceptance window
           format: int32
-        investigationSearchRetentionDays:
-          type: integer
-          description: Days back from now an investigation search returns index
-            entries; older entries are not returned
-          format: int32
-        investigationMaxPageSize:
-          type: integer
-          description: "Maximum count accepted by the investigation endpoints, 1-1000"
-          format: int32
         maxFutureSkewSeconds:
           type: integer
           description: Seconds a signed_at may be ahead of Lock's clock before the
@@ -1215,7 +1238,11 @@ components:
           format: int32
         postCommitCorrelationThreads:
           type: integer
-          description: "Threads that update the derived flags of neighboring records after a batch commit when batchIngestEnabled is true, so the response normally does not wait for them, though a task runs in the request thread when the pool queue is full; 0 updates them in the request thread before the response; clamped to 64"
+          description: "Threads that update the derived flags of neighboring records\
+            \ after a batch commit when batchIngestEnabled is true, so the response\
+            \ normally does not wait for them, though a task runs in the request thread\
+            \ when the pool queue is full; 0 updates them in the request thread before\
+            \ the response; clamped to 64"
           format: int32
         correlationRetryLimit:
           type: integer
