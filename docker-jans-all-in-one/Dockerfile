@@ -52,7 +52,7 @@ FROM bellsoft/liberica-openjdk-alpine-musl:17.0.21@sha256:3b473690cc2ede830f9897
 # hadolint ignore=DL3018
 RUN apk update \
     && apk upgrade --available \
-    && apk add --no-cache tini bash curl openssl python3 py3-psycopg2 nginx gcompat \
+    && apk add --no-cache tini bash curl openssl python3 py3-psycopg2 nginx gcompat libgcc \
     && apk add --no-cache --virtual .build-deps git wget
 
 # ===========

@@ -9,7 +9,7 @@ FROM bellsoft/liberica-openjdk-alpine-musl:17.0.21@sha256:3b473690cc2ede830f9897
 
 RUN apk update \
     && apk upgrade --available \
-    && apk add --no-cache openssl python3 tini curl bash py3-psycopg2 gcompat \
+    && apk add --no-cache openssl python3 tini curl bash py3-psycopg2 gcompat libgcc \
     && apk add --no-cache --virtual .build-deps wget git zip
 
 # =====
