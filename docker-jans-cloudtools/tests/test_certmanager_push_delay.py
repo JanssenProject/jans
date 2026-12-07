@@ -16,6 +16,8 @@ from kubernetes.client.rest import ApiException
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "scripts"))
 import certmanager  # noqa: E402
 
+REAL_HAS_EXT_JWKS_URI = certmanager.has_ext_jwks_uri  # the handler fixture replaces it
+
 
 class GoneError(Exception):
     """Stand-in for kubernetes ApiException(404)."""
@@ -96,20 +98,39 @@ class FakeMeta:
 
 
 class FakeBackend:
+    """One jans-auth config row kept like SqlPersistence keeps it: jansConfDyn is JSON text, replaced whole."""
+
     def __init__(self, *args):
         self.revisions = []
+        self.conf_dyn_text = json.dumps({"keyRegenerationEnabled": False, "idTokenLifetime": 3600})
+        self.conf_dyn_as_dict = False  # True: return jansConfDyn decoded, like a JSON-typed column
+        self.row_exists = True
+        self.written_conf_dyns = []
+        self.written_keys = []
+        self.revision_raised_by_others = 0  # added to the stored jansRevision, like a change made by someone else
+        self.failing_write = None  # number (1 = first) of the modify_auth_config call that returns False
 
     def get_auth_config(self):
+        if not self.row_exists:
+            return {}
+        conf_dyn = json.loads(self.conf_dyn_text) if self.conf_dyn_as_dict else self.conf_dyn_text
         return {
             "id": "1",
-            "jansRevision": 10 + len(self.revisions),
+            "jansRevision": 10 + len(self.revisions) + self.revision_raised_by_others,
             "jansConfWebKeys": {"keys": []},
-            "jansConfDyn": {"keyRegenerationEnabled": False, "idTokenLifetime": 3600},
+            "jansConfDyn": conf_dyn,
         }
 
     def modify_auth_config(self, id_, rev, conf_dynamic, keys):
         self.revisions.append(rev)
-        return True
+        self.conf_dyn_text = json.dumps(conf_dynamic)
+        self.written_conf_dyns.append(json.loads(self.conf_dyn_text))
+        self.written_keys.append(keys)
+        return len(self.revisions) != self.failing_write
+
+    def edit_conf_dyn(self, **fields):
+        """an admin's edit through config-api: read jansConfDyn, change ``fields``, write it back"""
+        self.conf_dyn_text = json.dumps({**json.loads(self.conf_dyn_text), **fields})
 
 
 class FakeKV:
@@ -1466,3 +1487,185 @@ def test_listing_failure_with_a_multi_line_kubernetes_error_is_logged_on_one_lin
     messages = [record.getMessage() for record in caplog.records]
     assert messages == [f"unable to list auth-server containers; reason={POD_GONE_HTTP_ONE_LINE}"]
     assert "\n" not in messages[0]
+
+
+NOT_A_JSON_OBJECT = "jansConfDyn is not a JSON object with at least one field"
+
+
+@pytest.fixture
+def handler_with_default_jwks_uri(handler, monkeypatch):
+    """the handler with the real has_ext_jwks_uri and the default JWKS URI of hostname "x" stored"""
+    monkeypatch.setattr(certmanager, "has_ext_jwks_uri", REAL_HAS_EXT_JWKS_URI)
+    handler.backend.conf_dyn_text = json.dumps(
+        {"keyRegenerationEnabled": False, "idTokenLifetime": 3600, "jwksUri": "https://x/jans-auth/restv1/jwks"},
+    )
+    return handler
+
+
+def _error_messages(caplog):
+    return [record.getMessage() for record in caplog.records if record.levelname == "ERROR"]
+
+
+@pytest.mark.parametrize("stored_as_dict", [False, True], ids=["text", "dict"])
+def test_config_edits_made_during_the_push_delay_and_a_retry_wait_are_kept_by_the_reload(
+    handler, monkeypatch, stored_as_dict,
+):
+    """an admin edits jansConfDyn during the delay and during a retry wait, and jansRevision is raised during the
+    delay: the reload changes only the strategy and writes the fresh jansRevision + 1"""
+    backend = handler.backend
+    backend.conf_dyn_as_dict = stored_as_dict
+    handler.key_strategy = "OLDER"
+    handler.meta_client.flaky["auth-b"] = 1
+
+    def edit_config(sleep_number):
+        if sleep_number == PUSH_DELAY_SLEEP:
+            backend.edit_conf_dyn(idTokenLifetime=7200)
+            backend.revision_raised_by_others = 1
+        elif sleep_number == FIRST_RETRY_SLEEP:
+            backend.edit_conf_dyn(accessTokenLifetime=600)
+
+    _record_sleeps(monkeypatch, edit_config)
+
+    handler.patch()
+
+    assert backend.revisions == [11, 13]
+    assert backend.written_conf_dyns[0]["keySelectionStrategy"] == "OLDER"
+    assert backend.written_conf_dyns[1]["keySelectionStrategy"] == "NEWER"
+    assert backend.written_conf_dyns[1]["idTokenLifetime"] == 7200
+    assert backend.written_conf_dyns[1]["accessTokenLifetime"] == 600
+    assert backend.written_keys[1] == backend.written_keys[0] == {"keys": []}
+
+
+@pytest.mark.parametrize(
+    ("unreadable", "reason"),
+    [
+        pytest.param(None, "the JSON object must be str, bytes or bytearray, not NoneType", id="null"),
+        pytest.param(
+            "{not json", "Expecting property name enclosed in double quotes: line 1 column 2 (char 1)",
+            id="invalid-json",
+        ),
+        pytest.param("{}", NOT_A_JSON_OBJECT, id="empty-object"),
+        pytest.param("[1]", NOT_A_JSON_OBJECT, id="json-list"),
+    ],
+)
+def test_reload_restores_the_copy_from_before_the_delay_when_jans_conf_dyn_is_unreadable(
+    handler, monkeypatch, caplog, unreadable, reason,
+):
+    """jansConfDyn is unreadable after the delay: the copy from before it is written back, with one error"""
+    backend = handler.backend
+    handler.key_strategy = "OLDER"
+
+    def make_config_unreadable(sleep_number):
+        if sleep_number == PUSH_DELAY_SLEEP:
+            backend.conf_dyn_text = unreadable
+
+    _record_sleeps(monkeypatch, make_config_unreadable)
+
+    with caplog.at_level("ERROR"):
+        handler.patch()
+
+    assert backend.revisions == [11, 12]
+    assert backend.written_conf_dyns[1] == {**backend.written_conf_dyns[0], "keySelectionStrategy": "NEWER"}
+    assert _error_messages(caplog) == [
+        f"Unable to read jansConfDyn of jans-auth config after pushing {handler.jks_path}; reason={reason}; "
+        "writing back the copy from before the private key push delay, "
+        "so any change made to jansConfDyn since then is lost"
+    ]
+
+
+def test_reload_keeps_the_config_when_jwks_uri_was_removed_during_the_push_delay(
+    handler_with_default_jwks_uri, monkeypatch,
+):
+    """a stored jansConfDyn without jwksUri counts as no external JWKS: the second write still happens"""
+    handler = handler_with_default_jwks_uri
+    backend = handler.backend
+
+    def remove_jwks_uri(sleep_number):
+        if sleep_number == PUSH_DELAY_SLEEP:
+            backend.conf_dyn_text = json.dumps({"keyRegenerationEnabled": False, "idTokenLifetime": 7200})
+
+    _record_sleeps(monkeypatch, remove_jwks_uri)
+
+    handler.patch()
+
+    assert backend.revisions == [11, 12]
+    assert backend.written_conf_dyns[1] == {
+        "keyRegenerationEnabled": False, "idTokenLifetime": 7200, "keySelectionStrategy": "NEWER",
+    }
+
+
+def test_failed_second_write_is_logged_as_an_error(handler, monkeypatch, caplog):
+    """modify_auth_config returns False for the write that sets the strategy: one error says it is not changed"""
+    handler.backend.failing_write = 2
+    _skip_sleeps(monkeypatch)
+
+    with caplog.at_level("ERROR"):
+        handler.patch()
+
+    assert handler.backend.revisions == [11, 12]
+    assert _error_messages(caplog) == [
+        f"Unable to modify jans-auth config after pushing {handler.jks_path}; "
+        "keySelectionStrategy is not changed to NEWER",
+    ]
+
+
+def test_reload_is_skipped_with_an_error_when_the_config_row_is_missing_after_the_push(
+    handler, monkeypatch, caplog,
+):
+    """the config row is gone after the push: nothing is written and one error says the reload is skipped"""
+    backend = handler.backend
+
+    def delete_row(sleep_number):
+        if sleep_number == PUSH_DELAY_SLEEP:
+            backend.row_exists = False
+
+    _record_sleeps(monkeypatch, delete_row)
+
+    with caplog.at_level("ERROR"):
+        handler.patch()  # must not raise
+
+    assert handler.meta_client.jks_pushed == ["auth-a", "auth-b", "auth-c"]
+    assert backend.revisions == [11]
+    assert _error_messages(caplog) == [
+        f"Unable to find jans-auth config after pushing {handler.jks_path}; skipping reload, "
+        "keySelectionStrategy is not changed to NEWER",
+    ]
+
+
+@pytest.mark.parametrize(
+    ("edit", "warning"),
+    [
+        pytest.param(
+            {"keyRegenerationEnabled": True},
+            "keyRegenerationEnabled config was set to true since the private key push delay started; "
+            "skipping reload of {jks} to avoid conflict with builtin key rotation feature in jans-auth",
+            id="key-regeneration-enabled",
+        ),
+        pytest.param(
+            {"jwksUri": "https://external.example/jwks"},
+            "Found external JWKS URI at https://external.example/jwks; "
+            "skipping proccess to avoid conflict with builtin key rotation feature in jans-auth",
+            id="external-jwks-uri",
+        ),
+    ],
+)
+def test_reload_is_skipped_when_key_rotation_was_handed_over_during_the_push_delay(
+    handler_with_default_jwks_uri, monkeypatch, caplog, edit, warning,
+):
+    """key rotation is handed to jans-auth or to an external JWKS URI during the delay: no second write, one warning"""
+    handler = handler_with_default_jwks_uri
+    backend = handler.backend
+
+    def hand_over_rotation(sleep_number):
+        if sleep_number == PUSH_DELAY_SLEEP:
+            backend.edit_conf_dyn(**edit)
+
+    _record_sleeps(monkeypatch, hand_over_rotation)
+
+    with caplog.at_level("WARNING"):
+        handler.patch()
+
+    messages = [record.getMessage() for record in caplog.records]
+    assert backend.revisions == [11]
+    assert json.loads(backend.conf_dyn_text).items() >= edit.items()
+    assert messages == [warning.format(jks=handler.jks_path)]
