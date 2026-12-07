@@ -31,6 +31,8 @@ import org.apache.commons.lang3.BooleanUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
 
+import java.net.URI;
+import java.net.URISyntaxException;
 import java.security.NoSuchAlgorithmException;
 import java.security.NoSuchProviderException;
 import java.util.Date;
@@ -88,18 +90,22 @@ public class DpopService {
         }
     }
 
-    public boolean validateDpop(String dpop) {
+    public boolean validateDpop(String dpop, HttpServletRequest request) {
         try {
-            return validateDpop(Jwt.parseOrThrow(dpop));
+            return validateDpop(Jwt.parseOrThrow(dpop), request);
         } catch (InvalidJwtException e) {
             log.error("Failed to validate dpop: " + dpop, e);
             return false;
         }
     }
 
-    public boolean validateDpop(Jwt dpop) {
+    public boolean validateDpop(Jwt dpop, HttpServletRequest request) {
         try {
             validateDpopHeader(dpop);
+
+            if (!isDpopProofForRequest(dpop, request, appConfiguration.getBaseEndpoint())) {
+                throw new InvalidJwtException("Invalid DPoP Proof Payload. The htm or htu param does not match the request.");
+            }
 
             validateDpopPayload(dpop);
 
@@ -114,6 +120,42 @@ public class DpopService {
             log.error("Invalid dpop: " + dpop, e);
         }
         return false;
+    }
+
+    // RFC 9449 section 4.3: htm and htu must match the method and URI of the request
+    public static boolean isDpopProofForRequest(Jwt dpop, HttpServletRequest request, String baseEndpoint) {
+        if (request == null || StringUtils.isBlank(baseEndpoint)) {
+            return false;
+        }
+        final String htm = dpop.getClaims().getClaimAsString(DPoPJwtPayloadParam.HTM);
+        final String htu = dpop.getClaims().getClaimAsString(DPoPJwtPayloadParam.HTU);
+        if (!StringUtils.equals(request.getMethod(), htm) || StringUtils.isBlank(htu)) {
+            return false;
+        }
+        final URI htuUri;
+        try {
+            htuUri = new URI(htu);
+        } catch (URISyntaxException e) {
+            return false;
+        }
+        if (!StringUtils.equals(request.getRequestURI(), htuUri.getRawPath())) {
+            return false;
+        }
+        // scheme/authority come from the configured public endpoint, not the request, because of TLS-terminating proxies
+        return isSameOrigin(htuUri, URI.create(baseEndpoint));
+    }
+
+    private static boolean isSameOrigin(URI a, URI b) {
+        return StringUtils.equalsIgnoreCase(a.getScheme(), b.getScheme())
+                && StringUtils.equalsIgnoreCase(a.getHost(), b.getHost())
+                && effectivePort(a) == effectivePort(b);
+    }
+
+    private static int effectivePort(URI uri) {
+        if (uri.getPort() != -1) {
+            return uri.getPort();
+        }
+        return "http".equalsIgnoreCase(uri.getScheme()) ? 80 : 443;
     }
 
     private boolean validateDpopSignature(Jwt dpop, JSONWebKey jwk, String dpopJwkThumbprint) throws InvalidJwtException, CryptoProviderException {
@@ -250,7 +292,7 @@ public class DpopService {
             if (isDpopBlank) return null;
 
             if (!Boolean.TRUE.equals(httpRequest.getAttribute(DPOP_PROOF_VALIDATED_ATTRIBUTE))) {
-                if (!validateDpop(dpopStr)) {
+                if (!validateDpop(dpopStr, httpRequest)) {
                     throw new InvalidJwtException("Invalid DPoP Proof.");
                 }
                 httpRequest.setAttribute(DPOP_PROOF_VALIDATED_ATTRIBUTE, Boolean.TRUE);

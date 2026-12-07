@@ -41,7 +41,6 @@ import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
 import jakarta.ws.rs.core.SecurityContext;
 
-import java.net.URI;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
@@ -221,8 +220,8 @@ public class SessionRestWebService {
         final String dpop = request != null ? request.getHeader("DPoP") : null;
         boolean valid = false;
         try {
-            valid = StringUtils.isNotBlank(dpop) && dpopService.validateDpop(dpop) && jkt.equals(DpopService.getDpopJwkThumbprint(dpop))
-                    && isDpopProofForRequest(Jwt.parseOrThrow(dpop), accessToken, request, appConfiguration.getBaseEndpoint());
+            valid = StringUtils.isNotBlank(dpop) && dpopService.validateDpop(dpop, request) && jkt.equals(DpopService.getDpopJwkThumbprint(dpop))
+                    && isDpopProofForAccessToken(Jwt.parseOrThrow(dpop), accessToken);
         } catch (WebApplicationException e) {
             throw e;
         } catch (Exception e) {
@@ -234,34 +233,10 @@ public class SessionRestWebService {
         }
     }
 
-    // RFC 9449 section 7.1: the proof must be for this method, this endpoint and this access token
-    static boolean isDpopProofForRequest(Jwt dpop, String accessToken, HttpServletRequest request, String baseEndpoint) {
-        final String htm = dpop.getClaims().getClaimAsString(DPoPJwtPayloadParam.HTM);
-        final String htu = dpop.getClaims().getClaimAsString(DPoPJwtPayloadParam.HTU);
+    // RFC 9449 section 7.1: the proof must be for this access token (htm/htu are checked by DpopService)
+    static boolean isDpopProofForAccessToken(Jwt dpop, String accessToken) {
         final String ath = dpop.getClaims().getClaimAsString(DPoPJwtPayloadParam.ATH);
-        if (!request.getMethod().equals(htm) || StringUtils.isBlank(htu)
-                || !Base64Util.base64urlencode(DigestUtils.sha256(accessToken)).equals(ath)) {
-            return false;
-        }
-        final URI htuUri = URI.create(htu);
-        if (!request.getRequestURI().equals(htuUri.getRawPath())) {
-            return false;
-        }
-        // scheme/authority come from the configured public endpoint, not the request, because of TLS-terminating proxies
-        return StringUtils.isNotBlank(baseEndpoint) && isSameOrigin(htuUri, URI.create(baseEndpoint));
-    }
-
-    private static boolean isSameOrigin(URI a, URI b) {
-        return StringUtils.equalsIgnoreCase(a.getScheme(), b.getScheme())
-                && StringUtils.equalsIgnoreCase(a.getHost(), b.getHost())
-                && effectivePort(a) == effectivePort(b);
-    }
-
-    private static int effectivePort(URI uri) {
-        if (uri.getPort() != -1) {
-            return uri.getPort();
-        }
-        return "http".equalsIgnoreCase(uri.getScheme()) ? 80 : 443;
+        return Base64Util.base64urlencode(DigestUtils.sha256(accessToken)).equals(ath);
     }
 
     private Response response(Response.Status status, UserInfoErrorResponseType errorResponseType) {
