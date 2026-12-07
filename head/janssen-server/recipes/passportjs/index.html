@@ -979,8 +979,6 @@ Check <a href="../../../script-catalog/person_authentication/passport/passport-s
 <p>For seamless flow, You can deploy Passport Project on Janssen Server and you can use an apache proxy pass to configure the passport with jans-server. Add the below configuration to the Janssen apache server and restart the apache server.</p>
 <div class="highlight"><pre><span></span><code>&lt;Location /passport&gt;
     ProxyPass http://localhost:8090/passport retry=5 connectiontimeout=60 timeout=60
-    Order deny,allow
-    Allow from all
 &lt;/Location&gt;
 </code></pre></div>
 <p>After these configurations, you need to use <code>jans-fqdn</code> in passport callback URL. This is optional configurations, you can deploy your passport project on another server.</p>

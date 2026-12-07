@@ -148,8 +148,6 @@ For seamless flow, You can deploy Passport Project on Janssen Server and you can
 ```
 <Location /passport>
     ProxyPass http://localhost:8090/passport retry=5 connectiontimeout=60 timeout=60
-    Order deny,allow
-    Allow from all
 </Location>
 ```
 
