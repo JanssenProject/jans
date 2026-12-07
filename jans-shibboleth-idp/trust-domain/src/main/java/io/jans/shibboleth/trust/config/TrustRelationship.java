@@ -672,7 +672,7 @@ public class TrustRelationship {
 
             if (isEffectivelyModified()) {
 
-                version = version.next(); 
+                version = original.version.next();
             }
             return Result.success(createCandidate());
 
