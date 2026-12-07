@@ -111,11 +111,10 @@ class HttpdInstaller(BaseInstaller, SetupUtils):
         cmd_a2dismod = shutil.which('a2dismod')
 
         if base.clone_type == 'deb':
-            for mod_load_fn in glob.glob('/etc/apache2/mods-enabled/*'):
-                mod_load_base_name = os.path.basename(mod_load_fn)
-                f_name, _f_ext = os.path.splitext(mod_load_base_name)
-                if not f_name in mods_enabled:
-                    self.run([cmd_a2dismod, mod_load_fn])
+            current_modules = {os.path.splitext(os.path.basename(mod_load_fn))[0] for mod_load_fn in glob.glob('/etc/apache2/mods-enabled/*.load')}
+            # a2dismod takes module names, not file paths
+            for amod in sorted(current_modules.difference(mods_enabled)):
+                self.run([cmd_a2dismod, amod])
             for amod in mods_enabled:
                 if os.path.exists('/etc/apache2/mods-available/{}.load'.format(amod)):
                     self.run([cmd_a2enmod, amod])
