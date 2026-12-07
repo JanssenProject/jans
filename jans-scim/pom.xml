@@ -27,7 +27,7 @@
 
 		<jans.bom.version>${project.version}</jans.bom.version>
         
-		<jacoco.version>0.8.15</jacoco.version>
+		<jacoco.version>0.8.16</jacoco.version>
 
 	</properties>
 
