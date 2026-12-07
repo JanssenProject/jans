@@ -1,7 +1,7 @@
 # =================================
 # Main Image
 # =================================
-FROM bellsoft/liberica-openjdk-alpine-musl:17.0.21@sha256:3b473690cc2ede830f9897ce5c71d40e04bda230797db5efcf8295635ecf5311
+FROM bellsoft/liberica-openjdk-alpine:17.0.21@sha256:d2a7df63eacdba722b47e628cafb3b433c4a2f7369d73db6f3925fa8b2b49d03
 
 # ===============
 # Alpine packages
@@ -9,7 +9,7 @@ FROM bellsoft/liberica-openjdk-alpine-musl:17.0.21@sha256:3b473690cc2ede830f9897
 
 RUN apk update \
     && apk upgrade --available \
-    && apk add --no-cache openssl python3 tini curl bash py3-psycopg2 gcompat libgcc \
+    && apk add --no-cache openssl python3 tini curl bash py3-psycopg2 \
     && apk add --no-cache --virtual .build-deps wget git zip
 
 # =====
@@ -94,12 +94,6 @@ RUN set -e \
 RUN wget -nv ${CN_RELEASE_DOWNLOAD_URL}/jans-lock-server-${CN_VERSION}-service-deps-pack.zip -O /tmp/lock-svc-deps.zip \
     && unzip -q /tmp/lock-svc-deps.zip -d ${JETTY_BASE}/jans-auth/_lock_libs \
     && rm -f /tmp/lock-svc-deps.zip
-
-# musl builds of the UniFFI native libs; JNA loads these before the glibc copies bundled in the jars
-RUN for lib in cedarling_uniffi jans_trace_uniffi; \
-    do \
-        wget -nv "https://github.com/JanssenProject/jans/releases/download/${CN_RELEASE_TAG}/lib${lib}-musl-$(uname -m)-${CN_VERSION%-nightly}.so" -O "/usr/lib/lib${lib}.so" || exit 1; \
-    done
 
 # ===========
 # Assets sync

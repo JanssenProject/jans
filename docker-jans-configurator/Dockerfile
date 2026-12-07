@@ -1,4 +1,4 @@
-FROM bellsoft/liberica-openjre-alpine-musl:17.0.21@sha256:c2690741367a3b2a405a1874d4e57211253afbe2bbb095cb65ef9662f98cb317
+FROM bellsoft/liberica-openjre-alpine:17.0.21@sha256:804f98b28c12668e57825acd09d591879a9f79b9297d67f594965467a956b191
 
 # ===============
 # Alpine packages

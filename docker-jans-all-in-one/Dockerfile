@@ -47,12 +47,12 @@ FROM ${JANS_CASA_IMAGE} AS jans-casa-src
 # app
 # ===
 
-FROM bellsoft/liberica-openjdk-alpine-musl:17.0.21@sha256:3b473690cc2ede830f9897ce5c71d40e04bda230797db5efcf8295635ecf5311
+FROM bellsoft/liberica-openjdk-alpine:17.0.21@sha256:d2a7df63eacdba722b47e628cafb3b433c4a2f7369d73db6f3925fa8b2b49d03
 
 # hadolint ignore=DL3018
 RUN apk update \
     && apk upgrade --available \
-    && apk add --no-cache tini bash curl openssl python3 py3-psycopg2 nginx gcompat libgcc \
+    && apk add --no-cache tini bash curl openssl python3 py3-psycopg2 nginx \
     && apk add --no-cache --virtual .build-deps git wget
 
 # ===========
@@ -126,7 +126,6 @@ COPY --from=jans-auth-src /etc/certs /etc/certs
 COPY --from=jans-auth-src /opt/jans/python/libs /opt/jans/python/libs
 COPY --from=jans-auth-src /app/templates /app/templates
 COPY --from=jans-auth-src /opt/prometheus /opt/prometheus
-COPY --from=jans-auth-src /usr/lib/libcedarling_uniffi.so /usr/lib/libjans_trace_uniffi.so /usr/lib/
 COPY --from=jans-auth-src /app/scripts /app/jans_aio/jans_auth
 RUN ln -sf /app/jans_aio/jans_auth/entrypoint.sh /app/bin/jans-auth-entrypoint.sh
 

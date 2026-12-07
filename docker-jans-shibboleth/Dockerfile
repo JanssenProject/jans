@@ -2,7 +2,7 @@
 # Janssen Shibboleth IDP Container
 # Shibboleth IdP 5.1.6
 # =================================
-FROM bellsoft/liberica-openjdk-alpine-musl:17.0.21@sha256:3b473690cc2ede830f9897ce5c71d40e04bda230797db5efcf8295635ecf5311
+FROM bellsoft/liberica-openjdk-alpine:17.0.21@sha256:d2a7df63eacdba722b47e628cafb3b433c4a2f7369d73db6f3925fa8b2b49d03
 
 # ===============
 # Alpine packages

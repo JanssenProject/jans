@@ -54,11 +54,6 @@ on:
         required: true
         type: boolean
         default: false
-      run_cedarling_uniffi_musl:
-        description: 'Run "build_cedarling_uniffi_musl" job? (OCI images)'
-        required: true
-        type: boolean
-        default: false
       run_cedarling_uniffi_ios:
         description: >-
           Run "build_cedarling_uniffi_ios" job?
@@ -1405,91 +1400,6 @@ jobs:
         name: cedarling-uniffi-digest
         path: /tmp/cedarling-uniffi-digest.sha256
         retention-days: 1
-
-  # The Alpine-based OCI images run a musl JVM, which cannot load the glibc
-  # builds above.
-  build_cedarling_uniffi_musl:
-    if: |
-      github.repository == 'JanssenProject/jans' &&
-      ((github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' && (github.event.workflow_run.head_branch == 'nightly' || startsWith(github.event.workflow_run.head_branch, 'v'))) || (github.event_name == 'workflow_dispatch' && inputs.run_cedarling_uniffi_musl))
-    runs-on: ${{ matrix.os }}
-    permissions:
-      id-token: write
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - os: ubuntu-22.04
-            arch: x86_64
-          - os: ubuntu-24.04-arm
-            arch: aarch64
-    steps:
-    - name: Harden Runner
-      uses: step-security/harden-runner@8d3c67de8e2fe68ef647c8db1e6a09f647780f40 # v2.19.0
-      with:
-        egress-policy: audit
-
-    - name: Resolve checkout ref
-      id: resolve-ref
-      env:
-        WF_HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
-        INPUT_TARGET_TAG: ${{ inputs.target_tag }}
-      run: echo "ref=${WF_HEAD_BRANCH:-${INPUT_TARGET_TAG:-$GITHUB_SHA}}" >> "$GITHUB_OUTPUT"
-
-    - name: Checkout
-      uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
-      with:
-        ref: ${{ steps.resolve-ref.outputs.ref }}
-        persist-credentials: false
-
-    - name: Install Cosign
-      uses: sigstore/cosign-installer@cad07c2e89fa2edd6e2d7bab4c1aa38e53f76003 # v4.1.1
-
-    - name: Build musl native libs
-      working-directory: ${{ github.workspace }}/jans-cedarling
-      run: |
-        # cdylib needs a dynamically linked musl target
-        docker run --rm -v "${PWD}:/src" -w /src \
-          -e RUSTFLAGS="-C target-feature=-crt-static" \
-          rust:1.95.0-alpine@sha256:606fd313a0f49743ee2a7bd49a0914bab7deedb12791f3a846a34a4711db7ed2 \
-          sh -euc '
-            apk add --no-cache build-base cmake perl protobuf-dev protoc git
-            cargo build -r --locked -p cedarling_uniffi -p jans_trace_uniffi
-            chown -R '"$(id -u):$(id -g)"' target
-          '
-
-    - name: Smoke-test and release musl native libs
-      working-directory: ${{ github.workspace }}/jans-cedarling
-      env:
-        GH_TOKEN: ${{ secrets.MOAUTO2_WORKFLOW_TOKEN || secrets.MOAUTO_WORKFLOW_TOKEN }}
-        ARCH: ${{ matrix.arch }}
-      run: |
-        set -euo pipefail
-        if [[ "${{ github.event_name }}" == "workflow_dispatch" ]]; then
-          VERSION="${{ inputs.target_tag }}"
-        else
-          VERSION=${{ github.event.workflow_run.head_branch }}
-        fi
-        TAG=$(echo "${VERSION}" | sed 's/^v//')
-        if [ "${TAG}" == "nightly" ]; then
-          TAG="0.0.0"
-        fi
-
-        docker run --rm -v "${PWD}/target/release:/libs:ro" alpine:3.24 sh -euc '
-          apk add --no-cache python3 >/dev/null
-          for l in /libs/libcedarling_uniffi.so /libs/libjans_trace_uniffi.so; do
-            python3 -c "import ctypes,sys; ctypes.CDLL(sys.argv[1])" "$l"
-          done
-        '
-
-        FILES=()
-        for LIB in cedarling_uniffi jans_trace_uniffi; do
-          FILE="lib${LIB}-musl-${ARCH}-${TAG}.so"
-          cp "target/release/lib${LIB}.so" "${FILE}"
-          cosign sign-blob --yes --bundle "${FILE}.bundle" "${FILE}"
-          FILES+=("${FILE}" "${FILE}.bundle")
-        done
-        gh release upload "${VERSION}" "${FILES[@]}" --clobber --repo "${{ github.repository }}"
 
   build_cedarling_uniffi_ios:
     name: Build Cedarling UniFFI — iOS XCFramework
