@@ -191,7 +191,7 @@ jobs:
 
     - name: Upload source CBOM
       if: steps.after.outputs.current == 'true'
-      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
       with:
         name: source-cbom
         path: source-cbom.json
@@ -308,7 +308,7 @@ jobs:
         python3 "$S" merge "${IMAGE}" "${IMAGE_TAG}" "image-${IMAGE}.cbom.json" scans/*.json
 
     - name: Upload image CBOM
-      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
       with:
         name: image-cbom-${{ matrix.image }}
         path: image-${{ matrix.image }}.cbom.json
@@ -356,7 +356,7 @@ jobs:
         fi
 
     - name: Upload merged image CBOM
-      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
       with:
         name: ${{ steps.merge.outputs.name }}
         path: jans-image-cbom.json
@@ -418,7 +418,7 @@ jobs:
         python3 "$S" gate --values-only jans-cbom.json
 
     - name: Upload merged CBOM
-      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
       with:
         name: jans-cbom
         path: jans-cbom.json
