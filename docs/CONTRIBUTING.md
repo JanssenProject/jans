@@ -312,7 +312,7 @@ AI tools are welcome, but the contributor owns every line they submit. Generated
 * Do not start every bullet with a bolded label, and do not put emoji in headings
 * Prefer numbered steps and short paragraphs over nested bullet lists
 
-Documentation PRs are checked by [Vale](https://vale.sh) using the rules in `.github/vale/styles/Jans`. To run the same check locally, install Vale and run `vale docs/path/to/file.md` from the repository root.
+[Vale](https://vale.sh) checks Markdown files under `docs/` using the rules in `.github/vale/styles/Jans`. In CI it runs only on PRs that target `main`, and it reports only on lines the PR adds. Other files, such as `docker-jans-*/README.md`, and PRs to other branches are not checked. To check locally, install Vale and run `vale path/to/file.md` from the repository root. This checks the whole file, so fix alerts on the lines you changed and leave existing text alone unless you are editing it.
 
 #### Page Setup
 
