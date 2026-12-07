@@ -38,7 +38,7 @@ class TokenResponseRepository(context: Context) {
 
         Log.d(
             TAG,
-            "dpop token" + opConfiguration.tokenEndpoint?.let {
+            "dpop token" + opConfiguration.issuer?.let {
                 DPoPProofFactory.issueDPoPJWTToken("POST",
                     it
                 )
@@ -57,7 +57,7 @@ class TokenResponseRepository(context: Context) {
                     (oidcClient.clientId + ":" + oidcClient.clientSecret).toByteArray(),
                     Base64.NO_WRAP
                 ),
-                opConfiguration.tokenEndpoint?.let { DPoPProofFactory.issueDPoPJWTToken("POST", it) },
+                opConfiguration.issuer?.let { DPoPProofFactory.issueDPoPJWTToken("POST", it) },
                 opConfiguration.tokenEndpoint
             )
 
