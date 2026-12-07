@@ -268,7 +268,7 @@ jobs:
         sudo tar xzf "$archive" -C /usr/local/bin --strip-components=1
         wasm-pack --version
     - name: Setup Node.js ${{ matrix.node-version }}
-      uses: actions/setup-node@53b83947a5a98c8d113130e565377fae1a50d02f # v6.3.0
+      uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
       with:
         node-version: ${{ matrix.node-version }}
         cache: npm
