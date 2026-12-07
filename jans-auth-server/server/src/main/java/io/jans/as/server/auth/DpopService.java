@@ -138,11 +138,41 @@ public class DpopService {
         } catch (URISyntaxException e) {
             return false;
         }
-        if (!StringUtils.equals(request.getRequestURI(), htuUri.getRawPath())) {
+        if (!StringUtils.equals(normalizePercentEncoding(request.getRequestURI()), normalizePercentEncoding(htuUri.getRawPath()))) {
             return false;
         }
         // scheme/authority come from the configured public endpoint, not the request, because of TLS-terminating proxies
         return isSameOrigin(htuUri, URI.create(baseEndpoint));
+    }
+
+    // RFC 3986 section 6.2.2: decode percent-encoded unreserved characters, upper-case hex digits of the rest
+    private static String normalizePercentEncoding(String path) {
+        if (path == null || path.indexOf('%') < 0) {
+            return path;
+        }
+        final StringBuilder result = new StringBuilder(path.length());
+        for (int i = 0; i < path.length(); i++) {
+            final char c = path.charAt(i);
+            final int high = c == '%' && i + 2 < path.length() ? Character.digit(path.charAt(i + 1), 16) : -1;
+            final int low = high >= 0 ? Character.digit(path.charAt(i + 2), 16) : -1;
+            if (low < 0) {
+                result.append(c);
+                continue;
+            }
+            final char decoded = (char) (high * 16 + low);
+            if (isUnreserved(decoded)) {
+                result.append(decoded);
+            } else {
+                result.append('%').append(Character.toUpperCase(path.charAt(i + 1))).append(Character.toUpperCase(path.charAt(i + 2)));
+            }
+            i += 2;
+        }
+        return result.toString();
+    }
+
+    private static boolean isUnreserved(char c) {
+        return (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9')
+                || c == '-' || c == '.' || c == '_' || c == '~';
     }
 
     private static boolean isSameOrigin(URI a, URI b) {
