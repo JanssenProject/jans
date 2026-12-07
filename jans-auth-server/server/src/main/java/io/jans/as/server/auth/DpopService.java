@@ -103,7 +103,7 @@ public class DpopService {
         try {
             validateDpopHeader(dpop);
 
-            if (!isDpopProofForRequest(dpop, request, appConfiguration.getBaseEndpoint())) {
+            if (!isDpopProofForRequest(dpop, request, trustedEndpoints())) {
                 throw new InvalidJwtException("Invalid DPoP Proof Payload. The htm or htu param does not match the request.");
             }
 
@@ -122,9 +122,19 @@ public class DpopService {
         return false;
     }
 
+    // RFC 8705 section 5: proofs may target the mTLS aliases of endpoints that validate DPoP
+    private String[] trustedEndpoints() {
+        return new String[]{
+                appConfiguration.getBaseEndpoint(),
+                appConfiguration.getMtlsTokenEndpoint(),
+                appConfiguration.getMtlsParEndpoint(),
+                appConfiguration.getMtlsAuthorizationChallengeEndpoint()
+        };
+    }
+
     // RFC 9449 section 4.3: htm and htu must match the method and URI of the request
-    public static boolean isDpopProofForRequest(Jwt dpop, HttpServletRequest request, String baseEndpoint) {
-        if (request == null || StringUtils.isBlank(baseEndpoint)) {
+    public static boolean isDpopProofForRequest(Jwt dpop, HttpServletRequest request, String... trustedEndpoints) {
+        if (request == null) {
             return false;
         }
         final String htm = dpop.getClaims().getClaimAsString(DPoPJwtPayloadParam.HTM);
@@ -141,8 +151,13 @@ public class DpopService {
         if (!StringUtils.equals(normalizePercentEncoding(request.getRequestURI()), normalizePercentEncoding(htuUri.getRawPath()))) {
             return false;
         }
-        // scheme/authority come from the configured public endpoint, not the request, because of TLS-terminating proxies
-        return isSameOrigin(htuUri, URI.create(baseEndpoint));
+        // scheme/authority come from the configured public endpoints, not the request, because of TLS-terminating proxies
+        for (String endpoint : trustedEndpoints) {
+            if (StringUtils.isNotBlank(endpoint) && isSameOrigin(htuUri, URI.create(endpoint))) {
+                return true;
+            }
+        }
+        return false;
     }
 
     // RFC 3986 section 6.2.2: decode percent-encoded unreserved characters, upper-case hex digits of the rest

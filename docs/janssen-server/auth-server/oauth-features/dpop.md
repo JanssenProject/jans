@@ -45,6 +45,12 @@ must match the
 configuration property. The server rejects a proof that fails the `htm` or `htu` check. For example, a proof for the
 token endpoint has `"htm": "POST"` and `"htu": "https://<jans-host>/jans-auth/restv1/token"`.
 
+If mTLS endpoint aliases are configured, the `htu` scheme, host and port may also match the
+[mtlsTokenEndpoint](../../../janssen-server/reference/json/properties/janssenauthserver-properties.md#mtlstokenendpoint),
+[mtlsParEndpoint](../../../janssen-server/reference/json/properties/janssenauthserver-properties.md#mtlsparendpoint) or
+[mtlsAuthorizationChallengeEndpoint](../../../janssen-server/reference/json/properties/janssenauthserver-properties.md#mtlsauthorizationchallengeendpoint)
+property. The server publishes these aliases in `mtls_endpoint_aliases` of the discovery document.
+
 Clients must omit the query and fragment from `htu`, as the DPoP specification requires. The server ignores them
 when it compares `htu` with the request. Before the paths are compared, percent-encoded unreserved characters are
 decoded (for example, `%74` becomes `t`), as RFC 3986 section 6.2.2 describes.

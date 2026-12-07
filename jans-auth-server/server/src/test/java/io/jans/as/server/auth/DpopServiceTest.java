@@ -49,6 +49,8 @@ public class DpopServiceTest {
     private static final String BASE_ENDPOINT = "https://as.example.org/jans-auth/restv1";
     private static final String TOKEN_PATH = "/jans-auth/restv1/token";
     private static final String TOKEN_ENDPOINT = BASE_ENDPOINT + "/token";
+    private static final String MTLS_HOST = "https://mtls.as.example.org";
+    private static final String MTLS_TOKEN_ENDPOINT = MTLS_HOST + TOKEN_PATH;
 
     @InjectMocks
     private DpopService dpopService;
@@ -278,6 +280,40 @@ public class DpopServiceTest {
 
         assertFalse(dpopService.validateDpop(validDpop("GET", TOKEN_ENDPOINT), request("POST", TOKEN_PATH)));
         verify(cacheService, never()).get(anyString());
+        verify(cacheService, never()).put(anyInt(), anyString(), any());
+    }
+
+    @Test
+    public void isDpopProofForRequest_whenHtuUsesTrustedMtlsAlias_shouldReturnTrue() {
+        assertTrue(DpopService.isDpopProofForRequest(dpop("POST", MTLS_TOKEN_ENDPOINT), request("POST", TOKEN_PATH), BASE_ENDPOINT, MTLS_TOKEN_ENDPOINT));
+    }
+
+    @Test
+    public void isDpopProofForRequest_whenHtuUsesMtlsAliasThatIsNotTrusted_shouldReturnFalse() {
+        assertFalse(DpopService.isDpopProofForRequest(dpop("POST", MTLS_TOKEN_ENDPOINT), request("POST", TOKEN_PATH), BASE_ENDPOINT, null));
+    }
+
+    @Test
+    public void validateDpop_whenHtuUsesConfiguredMtlsTokenEndpoint_shouldReturnTrue() throws Exception {
+        stubValidProofChecks();
+        when(appConfiguration.getMtlsTokenEndpoint()).thenReturn(MTLS_TOKEN_ENDPOINT);
+
+        assertTrue(dpopService.validateDpop(validDpop("POST", MTLS_TOKEN_ENDPOINT), request("POST", TOKEN_PATH)));
+    }
+
+    @Test
+    public void validateDpop_whenHtuUsesConfiguredMtlsParEndpoint_shouldReturnTrue() throws Exception {
+        stubValidProofChecks();
+        when(appConfiguration.getMtlsParEndpoint()).thenReturn(MTLS_HOST + "/jans-auth/restv1/par");
+
+        assertTrue(dpopService.validateDpop(validDpop("POST", MTLS_HOST + "/jans-auth/restv1/par"), request("POST", "/jans-auth/restv1/par")));
+    }
+
+    @Test
+    public void validateDpop_whenHtuUsesMtlsHostButNoAliasIsConfigured_shouldReturnFalse() throws Exception {
+        stubValidProofChecks();
+
+        assertFalse(dpopService.validateDpop(validDpop("POST", MTLS_TOKEN_ENDPOINT), request("POST", TOKEN_PATH)));
         verify(cacheService, never()).put(anyInt(), anyString(), any());
     }
 
