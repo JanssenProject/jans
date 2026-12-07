@@ -1142,6 +1142,15 @@ components:
             for the policy release check before it is deleted; never less than the
             check's acceptance window
           format: int32
+        investigationSearchRetentionDays:
+          type: integer
+          description: Days back from now an investigation search returns index
+            entries; older entries are not returned
+          format: int32
+        investigationMaxPageSize:
+          type: integer
+          description: "Maximum count accepted by the investigation endpoints, 1-1000"
+          format: int32
         maxFutureSkewSeconds:
           type: integer
           description: Seconds a signed_at may be ahead of Lock's clock before the

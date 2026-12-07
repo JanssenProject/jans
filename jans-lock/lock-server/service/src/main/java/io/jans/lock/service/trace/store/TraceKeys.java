@@ -96,8 +96,8 @@ public class TraceKeys {
 	}
 
 	/**
-	 * Key type {@code sess}: {@code (domain, session_issuer, session_id)}; shares the token-key column
-	 * but never collides with a {@code tok} key because the type is a key component.
+	 * Key type {@code sess}: {@code (domain, session_issuer, session_id)}; stored in the index-key column
+	 * ({@code jansTraceIdxKeys}), and distinct from a {@code tok} key because the type is a key component.
 	 */
 	public String sessionKey(String domainId, String sessionIssuer, String sessionId) {
 		return key("sess", domainId, sessionIssuer, sessionId);

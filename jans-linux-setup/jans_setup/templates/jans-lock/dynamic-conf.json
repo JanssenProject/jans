@@ -55,6 +55,8 @@
 		"latenessThresholdSeconds": 300,
 		"policyMismatchGraceSeconds": 300,
 		"policyReleaseRetentionDays": 30,
+		"investigationSearchRetentionDays": 90,
+		"investigationMaxPageSize": 1000,
 		"maxFutureSkewSeconds": 300,
 		"maxRequestBytes": 262144,
 		"maxJsonDepth": 32,

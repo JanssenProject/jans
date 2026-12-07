@@ -813,11 +813,13 @@ paths:
       - description: "Start of the period, RFC 3339, inclusive"
         in: query
         name: from
+        required: true
         schema:
           type: string
       - description: "End of the period, RFC 3339, exclusive"
         in: query
         name: to
+        required: true
         schema:
           type: string
       - description: Opaque cursor returned as next_cursor by the previous page
@@ -825,7 +827,8 @@ paths:
         name: cursor
         schema:
           type: string
-      - description: "Page size, 1-1000"
+      - description: "Page size, at most traceConfiguration.investigationMaxPageSize\
+          \ (default 1000, never above 1000), default 100"
         in: query
         name: count
         schema:
@@ -993,11 +996,13 @@ paths:
       - description: "Start of the period, RFC 3339, inclusive"
         in: query
         name: from
+        required: true
         schema:
           type: string
       - description: "End of the period, RFC 3339, exclusive"
         in: query
         name: to
+        required: true
         schema:
           type: string
       - description: Opaque cursor returned as next_cursor by the previous page
@@ -1005,7 +1010,8 @@ paths:
         name: cursor
         schema:
           type: string
-      - description: "Page size, 1-1000"
+      - description: "Page size, at most traceConfiguration.investigationMaxPageSize\
+          \ (default 1000, never above 1000), default 100"
         in: query
         name: count
         schema:
@@ -1849,6 +1855,8 @@ components:
           - AUTHORIZATION_DECISION
           - CAPABILITY_INVOKED
           - RUNTIME_EFFECT
+          - AUTHENTICATION_EVENT
+          - EXECUTION_STARTED
           example:
           - AUTHORIZATION_DECISION
           items:
@@ -1858,6 +1866,8 @@ components:
             - AUTHORIZATION_DECISION
             - CAPABILITY_INVOKED
             - RUNTIME_EFFECT
+            - AUTHENTICATION_EVENT
+            - EXECUTION_STARTED
             example: "[\"AUTHORIZATION_DECISION\"]"
         kid:
           type: string
