@@ -166,7 +166,7 @@ LABEL maintainer="Janssen Project <jans@googlegroups.com>" \
       org.opencontainers.image.licenses="Apache-2.0" \
       org.opencontainers.image.vendor="Janssen Project" \
       org.opencontainers.image.url="ghcr.io/janssenproject/jans/shibboleth" \
-      org.opencontainers.image.version="2.7.0-1"
+      org.opencontainers.image.version="2.7.0-2"
 
 USER shibboleth
 

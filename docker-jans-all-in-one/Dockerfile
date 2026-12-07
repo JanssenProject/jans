@@ -3,7 +3,7 @@
 # ==============
 
 # original Janssen base version
-ARG BASE_VERSION=2.7.0-1
+ARG BASE_VERSION=2.7.0-2
 
 # the following ARGs set default base images
 # they can be overriden in build process via --build-arg option
@@ -234,7 +234,7 @@ ENV JETTY_BASE=/opt/jans/jetty \
 LABEL org.opencontainers.image.url="ghcr.io/janssenproject/jans/all-in-one" \
     org.opencontainers.image.authors="Janssen Project <support@jans.io>" \
     org.opencontainers.image.vendor="Janssen Project" \
-    org.opencontainers.image.version="2.7.0-1" \
+    org.opencontainers.image.version="2.7.0-2" \
     org.opencontainers.image.title="Janssen All-in-One" \
     org.opencontainers.image.description=""
 
