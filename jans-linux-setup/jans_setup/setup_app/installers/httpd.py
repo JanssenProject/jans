@@ -170,7 +170,8 @@ class HttpdInstaller(BaseInstaller, SetupUtils):
         if base.os_type == 'suse':
             self.copyFile(self.un_mako_fn(self.apache2_ssl_conf), self.https_jans_fn)
 
-        elif base.clone_type == 'rpm' and base.os_initdaemon == 'init':
+        # httpd.conf is an Apache 2.2 template; never write it over the 2.4 one
+        elif base.clone_type == 'rpm' and base.os_initdaemon == 'init' and self.apache_version != "2.4":
             self.copyFile(self.un_mako_fn(self.apache2_conf), '/etc/httpd/conf/httpd.conf')
             self.copyFile(self.un_mako_fn(self.apache2_ssl_conf), self.https_jans_fn)
 
