@@ -50,7 +50,7 @@ sequenceDiagram
 ```
 
 
-The Janssen server offers two different ways to implement passkeys. Both achieve the same result; the Agama-based implementation follows a low-code approach. Internally, the Agama-based implementation uses the same scripts
+The Janssen Server offers two different ways to implement passkeys. Both achieve the same result; the Agama-based implementation follows a low-code approach. Internally, the Agama-based implementation uses the same scripts
 and allows for the same level of customization as the script-based implementation.
 
 - [Script-based Passkey Implementation](#script-based-passkey-implementation)
@@ -98,7 +98,7 @@ Agama provides a pre-packaged, graphical orchestration flow designed to deploy p
 
 #### Step 1: Obtain the Agama Passkey Project
 
-Add the Agama passkey project to your Janssen server using the [TUI](../config-guide/auth-server-config/agama-project-configuration.md#using-text-based-ui). For the full deployment workflow (packaging, uploading, and configuring an Agama project), see [Agama projects deployment](../developer/agama/projects-deployment.md).
+Add the Agama passkey project to your Janssen Server using the [TUI](../config-guide/auth-server-config/agama-project-configuration.md#using-text-based-ui). For the full deployment workflow (packaging, uploading, and configuring an Agama project), see [Agama projects deployment](../developer/agama/projects-deployment.md).
 
 #### Step 2: Configure and Test the Agama Flow
 
@@ -106,7 +106,7 @@ Use the [instructions](https://github.com/GluuFederation/agama-passkey/blob/main
 
 ## End-User Management via Casa
 
-Janssen provides [Casa](../../casa/index.md) as a self-service portal, empowering end users to
+Janssen Server provides [Casa](../../casa/index.md) as a self-service portal, empowering end users to
 self-administer their credentials. After the passkey project is installed, users can register
 a passkey (or FIDO2 security key), rename it, and delete it directly from the Casa portal —
 no administrator involvement required.

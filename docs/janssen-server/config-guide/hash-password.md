@@ -30,7 +30,7 @@ password.method.argon2.parallelism=1
 password.method.argon2.hash-length=32
 ```
 
-After thess properties update `jans-auth` requires restart.
+After these properties update `jans-auth` requires restart.
 
 # Hash Password format
 

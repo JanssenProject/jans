@@ -45,5 +45,11 @@
         </classes>
     </test>
 
+    <test name="OpenId Authorization" enabled="true">
+        <classes>
+            <class name="io.jans.configapi.security.service.OpenIdAuthorizationServiceTest" />
+        </classes>
+    </test>
+
 
 </suite>

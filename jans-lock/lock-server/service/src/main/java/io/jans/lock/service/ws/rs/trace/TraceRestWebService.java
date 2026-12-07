@@ -12,7 +12,9 @@ import io.jans.core.cedarling.service.security.api.ProtectedCedarlingApi;
 import io.jans.lock.model.trace.api.TraceAcceptanceResponse;
 import io.jans.lock.model.trace.api.TraceBulkIngestionResponse;
 import io.jans.lock.model.trace.api.TraceErrorResponse;
+import io.jans.lock.model.trace.api.TraceExecutionPageResponse;
 import io.jans.lock.model.trace.api.TraceExecutionResponse;
+import io.jans.lock.model.trace.api.TraceInvocationPageResponse;
 import io.jans.lock.model.trace.api.TraceRecordResponse;
 import io.jans.lock.model.trace.api.TraceRecordSearchResponse;
 import io.jans.lock.util.ApiAccessConstants;
@@ -150,5 +152,49 @@ public interface TraceRestWebService {
 			@Parameter(description = "Disambiguate a bare trace_execution_id used by more than one authority") @QueryParam("execution_authority") String executionAuthority,
 			@Parameter(description = "Paging offset") @QueryParam("start") @DefaultValue("0") int start,
 			@Parameter(description = "Paging size, 1-1000") @QueryParam("count") @DefaultValue("100") int count);
+
+	@Operation(summary = "Find TRACE executions started by a person", description = "Executions whose bootstrap record names the given human sponsor and whose signed_at lies in [from, to), ordered by time and record identity. Requires the trace.investigate scope", tags = {
+			"Lock - Audit Trace" }, security = @SecurityRequirement(name = "oauth2", scopes = {
+					ApiAccessConstants.LOCK_TRACE_INVESTIGATE_ACCESS }))
+	@ApiResponses(value = {
+			@ApiResponse(responseCode = "200", description = "Ok", content = @Content(mediaType = MediaType.APPLICATION_JSON, schema = @Schema(implementation = TraceExecutionPageResponse.class))),
+			@ApiResponse(responseCode = "400", description = "Bad Request", content = @Content(mediaType = MediaType.APPLICATION_JSON, schema = @Schema(implementation = TraceErrorResponse.class))),
+			@ApiResponse(responseCode = "401", description = "Missing, expired, revoked or invalid access token", headers = @Header(name = HttpHeaders.WWW_AUTHENTICATE, description = "Bearer challenge; error=\"invalid_token\" when a token was sent", schema = @Schema(type = "string"))),
+			@ApiResponse(responseCode = "403", description = "Access token lacks a required scope (WWW-Authenticate: Bearer error=\"insufficient_scope\"), or the request is not allowed for the client", headers = @Header(name = HttpHeaders.WWW_AUTHENTICATE, description = "Bearer challenge with error=\"insufficient_scope\"", schema = @Schema(type = "string")), content = @Content(mediaType = MediaType.APPLICATION_JSON, schema = @Schema(implementation = TraceErrorResponse.class))),
+			@ApiResponse(responseCode = "500", description = "InternalServerError", content = @Content(mediaType = MediaType.APPLICATION_JSON, schema = @Schema(implementation = TraceErrorResponse.class))), })
+	@GET
+	@Path("/executions")
+	@Produces(MediaType.APPLICATION_JSON)
+	@ProtectedApi(scopes = { ApiAccessConstants.LOCK_TRACE_INVESTIGATE_ACCESS })
+	@ProtectedCedarlingApi(action = "Jans::Action::\"GET\"", resource = "Jans::HTTP_Request", id = "lock_audit_trace_investigate", path = "/audit/trace/executions")
+	Response investigateExecutions(
+			@Parameter(description = "Issuer of the person identity", required = true) @QueryParam("person_issuer") String personIssuer,
+			@Parameter(description = "Subject of the person identity", required = true) @QueryParam("person_sub") String personSub,
+			@Parameter(description = "Start of the period, RFC 3339, inclusive", required = true) @QueryParam("from") String from,
+			@Parameter(description = "End of the period, RFC 3339, exclusive", required = true) @QueryParam("to") String to,
+			@Parameter(description = "Opaque cursor returned as next_cursor by the previous page") @QueryParam("cursor") String cursor,
+			@Parameter(description = "Page size, at most traceConfiguration.investigationMaxPageSize (default 1000, never above 1000), default 100") @QueryParam("count") @DefaultValue("100") int count);
+
+	@Operation(summary = "Find TRACE invocations of a resource", description = "Capability invocations on the given resource whose signed_at lies in [from, to), with the status of the links to the decision, bootstrap and authentication records, ordered by time and record identity. Requires the trace.investigate scope", tags = {
+			"Lock - Audit Trace" }, security = @SecurityRequirement(name = "oauth2", scopes = {
+					ApiAccessConstants.LOCK_TRACE_INVESTIGATE_ACCESS }))
+	@ApiResponses(value = {
+			@ApiResponse(responseCode = "200", description = "Ok", content = @Content(mediaType = MediaType.APPLICATION_JSON, schema = @Schema(implementation = TraceInvocationPageResponse.class))),
+			@ApiResponse(responseCode = "400", description = "Bad Request", content = @Content(mediaType = MediaType.APPLICATION_JSON, schema = @Schema(implementation = TraceErrorResponse.class))),
+			@ApiResponse(responseCode = "401", description = "Missing, expired, revoked or invalid access token", headers = @Header(name = HttpHeaders.WWW_AUTHENTICATE, description = "Bearer challenge; error=\"invalid_token\" when a token was sent", schema = @Schema(type = "string"))),
+			@ApiResponse(responseCode = "403", description = "Access token lacks a required scope (WWW-Authenticate: Bearer error=\"insufficient_scope\"), or the request is not allowed for the client", headers = @Header(name = HttpHeaders.WWW_AUTHENTICATE, description = "Bearer challenge with error=\"insufficient_scope\"", schema = @Schema(type = "string")), content = @Content(mediaType = MediaType.APPLICATION_JSON, schema = @Schema(implementation = TraceErrorResponse.class))),
+			@ApiResponse(responseCode = "500", description = "InternalServerError", content = @Content(mediaType = MediaType.APPLICATION_JSON, schema = @Schema(implementation = TraceErrorResponse.class))), })
+	@GET
+	@Path("/invocations")
+	@Produces(MediaType.APPLICATION_JSON)
+	@ProtectedApi(scopes = { ApiAccessConstants.LOCK_TRACE_INVESTIGATE_ACCESS })
+	@ProtectedCedarlingApi(action = "Jans::Action::\"GET\"", resource = "Jans::HTTP_Request", id = "lock_audit_trace_investigate", path = "/audit/trace/invocations")
+	Response investigateInvocations(
+			@Parameter(description = "Type of the resource", required = true) @QueryParam("resource_type") String resourceType,
+			@Parameter(description = "Id of the resource", required = true) @QueryParam("resource_id") String resourceId,
+			@Parameter(description = "Start of the period, RFC 3339, inclusive", required = true) @QueryParam("from") String from,
+			@Parameter(description = "End of the period, RFC 3339, exclusive", required = true) @QueryParam("to") String to,
+			@Parameter(description = "Opaque cursor returned as next_cursor by the previous page") @QueryParam("cursor") String cursor,
+			@Parameter(description = "Page size, at most traceConfiguration.investigationMaxPageSize (default 1000, never above 1000), default 100") @QueryParam("count") @DefaultValue("100") int count);
 
 }

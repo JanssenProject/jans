@@ -7,17 +7,17 @@ tags:
 
 # Database Guide
 
-Modern systems can work with different DB. Jans is also not exception from this rule. Currently it can work with different DB types and also can work in hybrid environment where application can use the strong power of each DB. This part is based on [jans-orm](https://github.com/JanssenProject/jans/tree/main/jans-orm) layer. It has pluggable architecture which allows to add support for more DB in future.
+Modern systems can work with different DB. Janssen Server is also not exception to this rule. Currently it can work with different DB types and also can work in hybrid environment where application can use the strong power of each DB. This part is based on [jans-orm](https://github.com/JanssenProject/jans/tree/main/jans-orm) layer. It has pluggable architecture which allows adding support for more DB in future.
 
 One of the main target of ORM module is to provide simple lightweight layer to access DB. Also it provides abstractions which hide dependency to specific DB.
 
 ## Supported DB
 
-Jans has next persistence modules out-of-the-box:
+Janssen Server has next persistence modules out-of-the-box:
 
 -  [MySQL](./mysql-config.md)
 -  [PostgreSQL](./pgsql-config.md)
--  [Hybrid](./pgsql-config.md). This is virtual DB layer which allows to combine few DB types based on record type.
+-  [Hybrid](./pgsql-config.md). This is virtual DB layer which allows combining few DB types based on record type.
 
 ## Configuration
 
@@ -140,7 +140,7 @@ directory which contains config files for Janssen modules. For example
 
 ## Architecture
 
-Jans ORM has modular architecture. The are few layers in this implementation
+Jans ORM has modular architecture. There are few layers in this implementation
 
 1. **jans-orm-core**: This is base layer with next functionality:
 
@@ -271,13 +271,13 @@ The ORM developed with perspective to simplify to add new DB support. New ORM im
 
 1. Extend `public interface DbOperationService extends PersistenceOperationService` interface to define list of CRUD method which `DbEntryManager` can use.
 
-1. Implement abstract methods `DbEntryManager extends BaseEntryManager<DbOperationService>`. This define DB specific methods to work with DB low layer.
+1. Implement abstract methods `DbEntryManager extends BaseEntryManager<DbOperationService>`. This defines DB specific methods to work with DB low layer.
 
-1. Implement `public class DbEntryManagerFactory implements PersistenceEntryManagerFactory`. This CDI `@ApplicationScoped` needed to allow integrate new DB module into application.
+1. Implement `public class DbEntryManagerFactory implements PersistenceEntryManagerFactory`. This CDI `@ApplicationScoped` needed to allow integrating new DB module into application.
 
 1. Put into final jar file `/META-INF/beans.xml` to allow CDI framework automatically find *DbEntryManagerFactory* from previous point.
 
-After this it's enough to put new ORM DB module into application war file or follow customization sections to add jar file to custom jetty classpath.
+After this it's enough to put new ORM DB module into application war file or follow customization sections to add jar file to custom Jetty classpath.
 
 
 ## DB Schema

@@ -42,6 +42,8 @@ public final class StoredTraceRecordFactory {
 
 	private String traceExecutionId = "exec-1";
 
+	private boolean withoutExecution;
+
 	private String producerInstanceId = "instance-1";
 
 	private String producerChainId = "chain-1";
@@ -112,6 +114,12 @@ public final class StoredTraceRecordFactory {
 
 	public StoredTraceRecordFactory executionAuthority(String executionAuthority) {
 		this.executionAuthority = executionAuthority;
+		return this;
+	}
+
+	/** Builds a record without an execution pair, as an {@code AUTHENTICATION_EVENT} may be. */
+	public StoredTraceRecordFactory withoutExecution() {
+		this.withoutExecution = true;
 		return this;
 	}
 
@@ -253,7 +261,8 @@ public final class StoredTraceRecordFactory {
 		}
 
 		RecordIdentity identity = new RecordIdentity(domainId, producerId, recordId);
-		ExecutionIdentity execution = new ExecutionIdentity(domainId, executionAuthority, traceExecutionId);
+		ExecutionIdentity execution = withoutExecution ? null
+				: new ExecutionIdentity(domainId, executionAuthority, traceExecutionId);
 		ChainIdentity chainIdentity = new ChainIdentity(domainId, producerId, producerInstanceId, producerChainId);
 		ChainPosition chainPosition = new ChainPosition(chainIdentity, sequenceNumber);
 		VerificationResult verificationResult = this.verification != null ? this.verification

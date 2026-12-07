@@ -41,11 +41,11 @@ Additionally this plugin allows to:
 
 Moreover, when administrators allow users to set their own strong authentication policy, users can:
 
-- View the list of physical devices they have used to login (e.g. PC, tablet, phone)
+- View the list of physical devices they have used to log in (e.g. PC, tablet, phone)
 - View the time and location (city) associated to the last login event
-- Remove a device from the list (eg. when it should not be considered trustworthy anymore)
+- Remove a device from the list (e.g. when it should not be considered trustworthy anymore)
 
-A device/location is considered trustworthy when the user has presented a strong credential in order to login to Casa in such device/location. Subsequent login attempts from trustworthy (recognized) device/locations will not require them to present a second factor.
+A device/location is considered trustworthy when the user has presented a strong credential in order to log in to Casa in such device/location. Subsequent login attempts from trustworthy (recognized) device/locations will not require them to present a second factor.
 
 ## Requirements
 

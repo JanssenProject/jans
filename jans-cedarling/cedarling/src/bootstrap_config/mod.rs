@@ -36,7 +36,7 @@ use crate::{context_data_api::DataStoreConfig, http::HttpClientConfig};
 pub use authorization_config::AuthorizationConfig;
 pub use jwt_config::JwtConfig;
 pub use lock_config::{LockServiceConfig, LockServiceConfigRaw, LockTransport};
-pub use log_config::{LogConfig, LogTypeConfig, MemoryLogConfig};
+pub use log_config::{LogConfig, LogTtl, LogTypeConfig, MemoryLogConfig};
 pub use policy_store_config::{
     PolicyStoreConfig, PolicyStoreConfigRaw, PolicyStoreSignature, PolicyStoreSource,
     SigstoreSigner,
@@ -88,7 +88,7 @@ impl Default for BootstrapConfig {
             application_name: String::new(),
             log_config: LogConfig {
                 log_type: LogTypeConfig::Memory(MemoryLogConfig {
-                    log_ttl: 60,
+                    log_ttl: LogTtl::from_secs(60),
                     max_items: None,
                     max_item_size: None,
                 }),
@@ -298,12 +298,6 @@ pub enum BootstrapConfigLoadingError {
     #[error("`CEDARLING_POLICY_STORE_SIGSTORE_MODE` is `enforce` but `{0}` is not set")]
     MissingSigstoreProperty(&'static str),
 
-    /// Error returned when transport is set to gRPC but no gRPC endpoint is configured.
-    #[error(
-        "`CEDARLING_LOCK_TRANSPORT` is set to `grpc` but `CEDARLING_LOCK_GRPC_ENDPOINT` is not set."
-    )]
-    MissingGrpcEndpoint,
-
     /// Error returned when TRACE is enabled without what it needs from the rest
     /// of the configuration.
     #[error(transparent)]
@@ -315,6 +309,15 @@ pub enum BootstrapConfigLoadingError {
          `CEDARLING_TRACE_SIGNING_KEY_PEM` is set"
     )]
     MissingTraceSigningKey,
+
+    /// Error returned when the TRACE signing key is a file on WASM, which has no
+    /// file system.
+    #[cfg(target_arch = "wasm32")]
+    #[error(
+        "`CEDARLING_TRACE_SIGNING_KEY` (a key file) is not supported on WASM: set the key \
+         itself in `CEDARLING_TRACE_SIGNING_KEY_PEM`"
+    )]
+    TraceSigningKeyFileOnWasm,
 
     /// Error returned when the TRACE producer id would be rejected by Lock.
     #[error(

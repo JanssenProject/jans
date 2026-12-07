@@ -15,6 +15,9 @@ Authorization Server (AS) supports different metric data:
 - Token Issued
 - Audit Logs
 
+The raw metrics that the metric reporter stores are summarized into hourly, daily, weekly and monthly
+rows. See [Metric aggregation](metric-aggregation.md).
+
 ## Statistic Endpoint
 
 Statistic data (MAU, Token Issued) is returned from `/jans-auth/restv1/internal/stat` protected endpoint.
@@ -256,7 +259,7 @@ It can help answer on questions like:
 - successful (`USER_AUTHORIZATION` with `isSuccess=true`) vs failed authentication (`USER_AUTHORIZATION` with `isSuccess=false`) 
 - client registration and update, etc. 
 
-which can help track successful vs failed authenticatio
+which can help track successful vs failed authentication
 Success vs Failed authentications
 
 ### Have questions in the meantime?

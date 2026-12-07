@@ -1,3 +1,4 @@
+import hashlib
 import json
 import logging.config
 import os
@@ -8,9 +9,8 @@ import time
 from collections import Counter
 from collections import deque
 from contextlib import suppress
-from datetime import datetime
 from datetime import timedelta
-from datetime import UTC
+from typing import Any
 
 import click
 
@@ -24,6 +24,7 @@ from jans.pycloudlib.utils import encode_text
 from jans.pycloudlib.utils import generate_base64_contents
 from jans.pycloudlib.utils import generate_ssl_ca_certkey
 from jans.pycloudlib.utils import generate_signed_ssl_certkey
+from jans.pycloudlib.utils import utcnow
 
 from settings import LOGGING_CONFIG
 
@@ -36,6 +37,40 @@ KEY_STRATEGIES = ("OLDER", "NEWER", "FIRST")
 
 # default archived JWK lifetime is 31536000 seconds (1 year)
 DEFAULT_ARCHIVED_JWK_LIFETIME = 60 * 60 * 24 * 365
+
+# defaults of the `privkey-push-retries` (extra push rounds) and `privkey-push-retry-interval` (seconds) options
+DEFAULT_PRIVKEY_PUSH_RETRIES = 3
+DEFAULT_PRIVKEY_PUSH_RETRY_INTERVAL = 10
+# upper bounds of `privkey-push-retries` and `privkey-push-retry-interval` (seconds); the key rotation CronJob
+# forbids concurrent runs, so together they keep the wait between push rounds at 5 minutes or less, far below the
+# shortest rotation interval (`interval` is in whole hours)
+MAX_PRIVKEY_PUSH_RETRIES = 5
+MAX_PRIVKEY_PUSH_RETRY_INTERVAL = 60
+
+# length of a SHA-256 digest in hex characters
+SHA256_HEX_LENGTH = 64
+
+
+def to_non_negative_int(value: int) -> int:
+    """Return ``value`` as an integer; a negative value, or one that is not an integer, counts as 0."""
+    try:
+        return max(int(value), 0)
+    except (TypeError, ValueError):
+        return 0
+
+
+def is_integer(value: object) -> bool:
+    """Return True if ``int(value)`` accepts ``value``, for example ``"3"`` or ``"-1"``, but not ``"three"``."""
+    try:
+        int(value)
+    except (TypeError, ValueError):
+        return False
+    return True
+
+
+def single_line_reason(exc: Exception) -> str:
+    """Return the text of ``exc`` on one line: every run of whitespace, line breaks included, becomes one space."""
+    return " ".join(str(exc).split())
 
 
 # TODO: replace with jans.pycloudlib.utils.exec_cmd once the image ships a jans-pycloudlib that has the env parameter
@@ -207,14 +242,14 @@ class SqlPersistence(BasePersistence):
 
     def create_archived_jwk(self, jwk, lifetime):
         table_name = "jansArchJwk"
-        utc_now = datetime.now(UTC)
+        now = utcnow()
         column_mapping = {
             "doc_id": jwk["kid"],
             "objectClass": table_name,
             "dn": f"jansId={jwk['kid']},ou=archived_jwks,o=jans",
             "jansId": jwk["kid"],
-            "creationDate": utc_now,
-            "exp": utc_now + timedelta(seconds=lifetime),
+            "creationDate": now,
+            "exp": now + timedelta(seconds=lifetime),
             "del": True,
             "jansData": json.dumps(jwk),
             "attr": json.dumps({"attributes": {}}),
@@ -247,6 +282,16 @@ class AuthHandler:
         self.push_keys = as_boolean(opts.get("push-to-container", True))
         self.key_strategy = opts.get("key-strategy", "NEWER")
         self.privkey_push_delay = int(opts.get("privkey-push-delay", 0))
+        # how many extra rounds are made for containers whose JKS push failed, and the wait between rounds (seconds);
+        # a value that is not an integer is stored as 0; when privkey-push-delay is used, patch() rejects it by
+        # checking the raw option values in _retry_options_are_valid()
+        self.privkey_push_retries = to_non_negative_int(opts.get("privkey-push-retries", DEFAULT_PRIVKEY_PUSH_RETRIES))
+        self.privkey_push_retry_interval = to_non_negative_int(
+            opts.get("privkey-push-retry-interval", DEFAULT_PRIVKEY_PUSH_RETRY_INTERVAL),
+        )
+        # container name -> SHA-256 of the JKS the container had before this run, recorded when its backup was first
+        # verified; kept for the whole run, so that a later round reuses that backup instead of making a new one
+        self._original_backups = {}
         self.privkey_push_strategy = opts.get("privkey-push-strategy", "NEWER")
         self.sig_keys = resolve_sig_keys(opts.get("sig-keys", SIG_KEYS))
         self.enc_keys = resolve_enc_keys(opts.get("enc-keys", ENC_KEYS))
@@ -260,6 +305,307 @@ class AuthHandler:
     @property
     def allowed_key_algs(self):
         return self.sig_keys.split() + self.enc_keys.split()
+
+    # `container` below is a pod (Kubernetes) or a Docker container object returned by the meta client
+    def _remote_sha256(self, container: Any, file_path: str) -> str:
+        """Return SHA-256 of a file inside container, or empty string if it cannot be determined.
+
+        Handles the different shapes returned by the meta clients: plain string (Kubernetes) and
+        ``ExecResult(exit_code, output)`` with bytes output (Docker).
+        """
+        result = self.meta_client.exec_cmd(container, f"sha256sum {file_path}")
+
+        if hasattr(result, "exit_code") and hasattr(result, "output"):
+            if result.exit_code not in (0, None):
+                return ""
+            output = result.output
+        else:
+            output = result
+        output_text = output.decode(errors="replace") if isinstance(output, bytes) else (output or "")
+
+        parts = output_text.split()
+        token = parts[0] if parts else ""
+        # a failed sha256sum returns its error text (e.g. "sha256sum: ...: No such file"); two such errors
+        # must never compare equal, so only a real SHA-256 hex digest is accepted
+        is_digest = len(token) == SHA256_HEX_LENGTH and set(token.lower()) <= set("0123456789abcdef")
+        return token if is_digest else ""
+
+    def push_jks_verified(self, container: Any, jks_fn: str) -> bool:
+        """Push JKS to a container and verify it arrived intact.
+
+        ``copy_to_container`` does not report the exit status of the remote ``tar``, so a failed or partial
+        extraction is not raised. The checksum of the remote file is compared with the local one instead.
+        On a failed push after the backup was verified, the previous JKS (``<jks_fn>.backup``) is restored so the
+        container keeps a loadable keystore.
+
+        A container whose JKS already equals the local one (for example one restarted after the secret was updated)
+        is counted as verified without a backup or a copy.
+
+        Returns True only if the remote file matches the local one.
+        """
+        name = self.meta_client.get_container_name(container)
+        backup_ok = False
+
+        try:
+            with open(jks_fn, "rb") as jks_file:
+                local_sum = hashlib.sha256(jks_file.read()).hexdigest()
+
+            # a container (re)started after the secret was updated loaded the new JKS already; its backup from an
+            # earlier round is gone with its old file system, so the backup check below would fail on every round
+            if self._remote_sha256(container, jks_fn) == local_sum:
+                logger.info("%s:%s already holds the new JKS", name, jks_fn)
+                return True
+
+            self._ensure_verified_backup(container, jks_fn)
+            backup_ok = True
+
+            logger.info("creating new %s:%s", name, jks_fn)
+            self.meta_client.copy_to_container(container, jks_fn)
+
+            remote_sum = self._remote_sha256(container, jks_fn)
+
+            if remote_sum == local_sum:
+                return True
+            reason = f"checksum mismatch (local={local_sum}, remote={remote_sum or 'n/a'})"
+        except Exception as exc:  # noqa: BLE001
+            reason = single_line_reason(exc)
+
+        # a single bad container must not abort the push to the remaining ones; a container that is restarted later
+        # loads the JKS from the updated secret
+        logger.warning("unable to push %s to %s; reason=%s", jks_fn, name, reason)
+
+        if backup_ok:
+            self._restore_jks_backup(container, jks_fn)
+        return False
+
+    def _ensure_verified_backup(self, container: Any, jks_fn: str) -> None:
+        """Make sure ``<jks_fn>.backup`` on the container holds the JKS the container had before this push.
+
+        The first attempt for a container creates the backup and records its checksum; a retry only checks that the
+        recorded backup is still intact. Raises RuntimeError when the backup cannot be verified.
+        """
+        name = self.meta_client.get_container_name(container)
+        original_sum = self._original_backups.get(name)
+
+        if original_sum:
+            # retry of a container whose earlier attempt failed: its JKS may now be partial, so it must not be
+            # backed up again (that would replace the original with the partial file); keep using the
+            # original backup, but only while it is still intact
+            if self._remote_sha256(container, f"{jks_fn}.backup") != original_sum:
+                raise RuntimeError("original backup of JKS is missing or changed; leaving JKS unchanged")
+            return
+
+        logger.info("creating backup of %s:%s", name, jks_fn)
+        self.meta_client.exec_cmd(container, f"cp -p {jks_fn} {jks_fn}.backup")
+
+        # only a backup created and verified by this attempt may be used for restore; an old
+        # `.backup` left by an earlier rotation must never overwrite the current JKS
+        current_sum = self._remote_sha256(container, jks_fn)
+        backup_sum = self._remote_sha256(container, f"{jks_fn}.backup")
+        if not current_sum or current_sum != backup_sum:
+            raise RuntimeError("unable to verify backup of current JKS; leaving it unchanged")
+        self._original_backups[name] = current_sum
+
+    def _restore_jks_backup(self, container: Any, jks_fn: str) -> None:
+        """Restore the previous JKS after a failed push and log whether it equals the backup verified before the push.
+
+        The restored file is compared with the checksum recorded in ``_original_backups`` when the backup was verified,
+        so a restore is reported only when the JKS is again the one the container had before the push.
+        """
+        name = self.meta_client.get_container_name(container)
+        try:
+            # -p keeps the pre-rotation modification time, so jks_sync.py (CN_SYNC_JKS_ENABLED) pulls the new JKS later
+            self.meta_client.exec_cmd(container, f"cp -p {jks_fn}.backup {jks_fn}")
+            # make sure the restore really happened, otherwise a partial JKS may remain on the container
+            restored_sum = self._remote_sha256(container, jks_fn)
+            original_sum = self._original_backups.get(name)
+            # an empty checksum means "could not be read" and must never count as a match
+            if restored_sum and restored_sum == original_sum:
+                logger.warning("restored previous %s on %s", jks_fn, name)
+            else:
+                logger.error(
+                    "unable to verify restore of previous %s on %s; the container may have an incomplete or unexpected "
+                    "keystore and should be restarted",
+                    jks_fn, name,
+                )
+        except Exception as exc:  # noqa: BLE001
+            logger.error(
+                "unable to restore previous %s on %s; reason=%s; the container may have an incomplete keystore "
+                "and should be restarted",
+                jks_fn, name, single_line_reason(exc),
+            )
+
+    def _list_auth_containers(self) -> dict[str, Any]:
+        """Return the auth-server containers the meta client lists now, keyed by container name (in list order).
+
+        Called only after the delay, when the new keys are already in persistence and secrets, so a failed listing
+        must not stop the job: it is logged and an empty dict is returned, as for a listing without containers.
+        """
+        try:
+            containers = self.meta_client.get_containers("APP_NAME=auth-server")
+        except Exception as exc:  # noqa: BLE001 - the meta client may be Kubernetes or Docker
+            logger.warning("unable to list auth-server containers; reason=%s", single_line_reason(exc))
+            return {}
+        return {self.meta_client.get_container_name(container): container for container in containers}
+
+    def _push_jks_to_pending(
+        self, jks_fn: str, containers: dict[str, Any], updated_names: set[str],
+    ) -> tuple[list[str], list[str]]:
+        """Push the JKS to each of ``containers`` (name -> container) whose name is not in ``updated_names``.
+
+        Returns the names of the containers that failed and the names of those that verified the new JKS, each in
+        order. ``updated_names`` is not changed.
+        """
+        failed_names: list[str] = []
+        verified_names: list[str] = []
+        for name, container in containers.items():
+            if name in updated_names:
+                continue
+            if self.push_jks_verified(container, jks_fn):
+                verified_names.append(name)
+            else:
+                failed_names.append(name)
+        return failed_names, verified_names
+
+    def _push_jks_to_unlisted(
+        self, jks_fn: str, known_containers: list[Any], listed_containers: dict[str, Any], updated_names: set[str],
+        listing_failed: bool,
+    ) -> tuple[list[str], list[str]]:
+        """Make one push attempt to each of ``known_containers`` whose name is not in ``listed_containers``.
+
+        Returns the names that failed and the names that verified the new JKS; ``updated_names`` is not changed.
+        Called in round 1 only: a failure here does not start another round, and a container that is not listed in
+        any round is not tried again.
+
+        On Kubernetes only Running, Ready, not terminating pods are listed, but exec and copy also reach a pod that
+        is not Ready; an attempt on a container that is gone fails and is logged.
+        """
+        unlisted_containers = {}
+        for container in known_containers:
+            name = self.meta_client.get_container_name(container)
+            if name not in listed_containers:
+                unlisted_containers[name] = container
+
+        if not unlisted_containers:
+            return [], []
+
+        reason = "listed before the delay" if listing_failed else "listed before the delay but not now"
+        for name in unlisted_containers:
+            logger.info("pushing %s once to %s (%s)", jks_fn, name, reason)
+        return self._push_jks_to_pending(jks_fn, unlisted_containers, updated_names)
+
+    def _retry_options_are_valid(self) -> bool:
+        """Log every error and return False when a retry option is not an integer or is above its upper bound."""
+        raw_retries = self.opts.get("privkey-push-retries", DEFAULT_PRIVKEY_PUSH_RETRIES)
+        raw_retry_interval = self.opts.get("privkey-push-retry-interval", DEFAULT_PRIVKEY_PUSH_RETRY_INTERVAL)
+        if not (is_integer(raw_retries) and is_integer(raw_retry_interval)):
+            logger.error(
+                "privkey-push-retries and privkey-push-retry-interval must be integers; got %r and %r",
+                raw_retries, raw_retry_interval,
+            )
+            return False
+        is_valid = True
+        if self.privkey_push_retries > MAX_PRIVKEY_PUSH_RETRIES:
+            logger.error(
+                "privkey-push-retries must be at most %s; got %s",
+                MAX_PRIVKEY_PUSH_RETRIES, self.privkey_push_retries,
+            )
+            is_valid = False
+        if self.privkey_push_retry_interval > MAX_PRIVKEY_PUSH_RETRY_INTERVAL:
+            logger.error(
+                "privkey-push-retry-interval must be at most %s seconds; got %s",
+                MAX_PRIVKEY_PUSH_RETRY_INTERVAL, self.privkey_push_retry_interval,
+            )
+            is_valid = False
+        return is_valid
+
+    def _log_failed_round(
+        self, round_number: int, total_rounds: int, jks_fn: str, listing_failed: bool, failed_names: list[str],
+    ) -> None:
+        """Warn that a round failed and that the next one starts after the retry interval.
+
+        A failed listing was already logged with its reason by ``_list_auth_containers``; a listing without
+        containers is logged only here, so not in the last round, which has no next round to announce. Each
+        container that failed was logged with its reason by ``push_jks_verified``, so only their number is given.
+        """
+        if listing_failed:
+            logger.warning(
+                "round %s of %s: listing failed or returned no container; next round in %s seconds",
+                round_number, total_rounds, self.privkey_push_retry_interval,
+            )
+        else:
+            logger.warning(
+                "round %s of %s: unable to push %s to %s container(s); next round in %s seconds",
+                round_number, total_rounds, jks_fn, len(failed_names), self.privkey_push_retry_interval,
+            )
+
+    def _log_not_verified(self, jks_fn: str, failed_names: set[str], updated_names: set[str]) -> None:
+        """Log a warning per container that never verified the new JKS, then one with their number and the impact.
+
+        A container is named when it had a failed attempt and is not in ``updated_names``.
+        Such a container, if it still runs, keeps its previous JKS until it is restarted (it then loads the new one
+        from the secret): it keeps signing with the previous keys, which stay published in the JWKS, but it cannot
+        sign with an algorithm added in this rotation, nor decrypt requests encrypted to the new keys. A container
+        whose restore failed or could not be verified may hold an incomplete or unexpected JKS; that is logged as an
+        error by ``_restore_jks_backup``. A container that was never listed (not before the delay, not in any round) was
+        never pushed to and is not named.
+        """
+        not_updated_names = sorted(failed_names - updated_names)
+        if not_updated_names:
+            for name in not_updated_names:
+                logger.warning("new %s not verified on %s", jks_fn, name)
+            logger.warning(
+                "new %s not verified on %s container(s); until restarted, a running container among them keeps its "
+                "previous keys (unless its restore failed, which is logged as an error) and cannot sign with an "
+                "algorithm added in this rotation or decrypt with the new keys",
+                jks_fn, len(not_updated_names),
+            )
+
+    def push_jks_with_retry(self, jks_fn: str, known_containers: list[Any]) -> int:
+        """Push the new JKS to the auth-server containers after the delay; return how many verified it.
+
+        Round 1 pushes to every container listed now, then once to each of ``known_containers`` (the list taken
+        before the delay) that is not listed now; a failure of that one push does not start another round. After a round
+        in which a push to a listed container failed, or the listing failed or returned no container, up to
+        ``privkey_push_retries`` more rounds follow, each ``privkey_push_retry_interval`` seconds after the previous
+        one. A round lists again and pushes to every listed container that has not verified the new JKS yet,
+        including ones listed for the first time; a round whose listing fails or returns no container pushes to no
+        listed container.
+
+        Returns the number of containers that verified the new JKS, listed or not: a container that is gone needs
+        no reload, and one that kept its previous JKS keeps signing with the previous keys. Never raises because of
+        a single container or a failed listing.
+        """
+        updated_names: set[str] = set()
+        failed_names: set[str] = set()
+        total_rounds = self.privkey_push_retries + 1
+
+        for round_number in range(1, total_rounds + 1):
+            listed_containers = self._list_auth_containers()
+            # an empty listing counts like a failed one: the pods may not be Ready yet, so another round lists again
+            listing_failed = not listed_containers
+
+            round_failed_names, round_verified_names = self._push_jks_to_pending(
+                jks_fn, listed_containers, updated_names,
+            )
+            failed_names.update(round_failed_names)
+            updated_names.update(round_verified_names)
+
+            if round_number == 1:
+                unlisted_failed_names, unlisted_verified_names = self._push_jks_to_unlisted(
+                    jks_fn, known_containers, listed_containers, updated_names, listing_failed,
+                )
+                failed_names.update(unlisted_failed_names)
+                updated_names.update(unlisted_verified_names)
+
+            if round_number == total_rounds or not (listing_failed or round_failed_names):
+                break
+
+            self._log_failed_round(round_number, total_rounds, jks_fn, listing_failed, round_failed_names)
+            time.sleep(self.privkey_push_retry_interval)
+
+        self._log_not_verified(jks_fn, failed_names, updated_names)
+        return len(updated_names)
 
     def get_merged_keys(self, exp_hours):
         # get previous JWKS
@@ -379,6 +725,9 @@ class AuthHandler:
 
         if push_delay_invalid:
             logger.error("Invalid integer value for private key push delay")
+            sys.exit(1)
+
+        if self.privkey_push_delay > 0 and not self._retry_options_are_valid():
             sys.exit(1)
 
         config = self.backend.get_auth_config()
@@ -515,12 +864,12 @@ class AuthHandler:
                     logger.info("Waiting for private key push delay (%s seconds) ...", self.privkey_push_delay)
                     time.sleep(self.privkey_push_delay)
 
-                    for container in auth_containers:
-                        name = self.meta_client.get_container_name(container)
-                        logger.info("creating backup of %s:%s", name, jks_fn)
-                        self.meta_client.exec_cmd(container, f"cp {jks_fn} {jks_fn}.backup")
-                        logger.info("creating new %s:%s", name, jks_fn)
-                        self.meta_client.copy_to_container(container, jks_fn)
+                    # containers may have been evicted, replaced or become not Ready during the delay
+                    verified_count = self.push_jks_with_retry(jks_fn, auth_containers)
+
+                    if not verified_count:
+                        logger.warning("no auth-server container verified the new %s; skipping reload", jks_fn)
+                        return
 
                     # as new JKS pushed to container, we need to tell auth-server to reload the private keys
                     # by increasing jansRevision again; note that as jansRevision may have been modified externally

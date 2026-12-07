@@ -8,13 +8,17 @@
 //! one, the REST error body being the status description.
 
 use bytes::Bytes;
+#[cfg(not(target_arch = "wasm32"))]
 use tonic::codegen::http::uri::InvalidUri;
-use tonic::metadata::MetadataValue;
+#[cfg(not(target_arch = "wasm32"))]
 use tonic::transport::{Channel, ClientTlsConfig};
 use tonic::{Code, Request};
+#[cfg(target_arch = "wasm32")]
+use tonic_web_wasm_client::{Client as Channel, options::FetchOptions};
 
 use super::{Attempt, BulkItemResult, ErrorBody, PostBulkError, ProblemFlag, RejectedStatus};
 use crate::HttpClientConfig;
+use crate::lock::LockAccessToken;
 use crate::lock::grpc_failure::{GrpcFailure, GrpcRefusal};
 use crate::lock::trace_proto::trace_service_client::TraceServiceClient;
 use crate::lock::trace_proto::{
@@ -26,15 +30,19 @@ pub(in crate::lock) struct GrpcTraceClient {
     client: TraceServiceClient<Channel>,
 }
 
-/// Why no gRPC client could be built for the TRACE endpoint.
+/// Why no gRPC client could be built for the TRACE endpoint. On WASM the
+/// browser builds the connection when the first request goes, so building the
+/// client cannot fail there.
 #[derive(Debug, thiserror::Error)]
 pub(in crate::lock) enum GrpcTraceClientError {
+    #[cfg(not(target_arch = "wasm32"))]
     #[error("the TRACE endpoint origin {origin} is not a valid gRPC address")]
     InvalidUri {
         origin: String,
         #[source]
         source: InvalidUri,
     },
+    #[cfg(not(target_arch = "wasm32"))]
     #[error("the gRPC TLS configuration for {origin} could not be built")]
     Tls {
         origin: String,
@@ -46,12 +54,27 @@ pub(in crate::lock) enum GrpcTraceClientError {
 impl GrpcTraceClient {
     /// TLS uses the native roots only: `CEDARLING_LOCK_ACCEPT_INVALID_CERTS` is not
     /// honoured, as for the audit gRPC transport. The response cap and timeout are
-    /// the ones REST requests get.
+    /// the ones REST requests get. On WASM requests go over gRPC-Web through the
+    /// browser, which does TLS, as for the audit gRPC transport; the timeout is
+    /// set there too, as `fetch` has none of its own.
+    #[cfg_attr(
+        target_arch = "wasm32",
+        expect(
+            clippy::unnecessary_wraps,
+            reason = "only the native channel can fail to build"
+        )
+    )]
     pub(in crate::lock) fn new(
         endpoint: &url::Url,
         http_conf: &HttpClientConfig,
     ) -> Result<Self, GrpcTraceClientError> {
         let origin = endpoint.origin().ascii_serialization();
+        #[cfg(target_arch = "wasm32")]
+        let channel = Channel::new_with_options(
+            origin,
+            FetchOptions::new().timeout(http_conf.request_timeout),
+        );
+        #[cfg(not(target_arch = "wasm32"))]
         let channel = Channel::from_shared(origin.clone())
             .map_err(|source| GrpcTraceClientError::InvalidUri {
                 origin: origin.clone(),
@@ -73,8 +96,12 @@ impl GrpcTraceClient {
         })
     }
 
-    pub(super) async fn submit(&self, token: &str, body: &Bytes) -> Result<Attempt, PostBulkError> {
-        let request = bulk_request(token, body)?;
+    pub(super) async fn submit(
+        &self,
+        token: &LockAccessToken,
+        body: &Bytes,
+    ) -> Result<Attempt, PostBulkError> {
+        let request = bulk_request(token, body);
         match self.client.clone().submit_bulk_records(request).await {
             Ok(response) => results(response.into_inner()).map(Attempt::Results),
             Err(status) if status.code() == Code::Unauthenticated => Ok(Attempt::Unauthorized),
@@ -85,21 +112,14 @@ impl GrpcTraceClient {
 
 /// `records` shares the batch's buffer, so a retry or a resend after
 /// `UNAUTHENTICATED` neither copies nor re-encodes the bytes Lock verifies.
-fn bulk_request(
-    token: &str,
-    body: &Bytes,
-) -> Result<Request<SubmitBulkRecordsRequest>, PostBulkError> {
-    let mut bearer = MetadataValue::try_from(format!("Bearer {token}")).map_err(|err| {
-        super::retryable(format!(
-            "the Lock access token is not a valid gRPC metadata value: {err}"
-        ))
-    })?;
-    bearer.set_sensitive(true);
+fn bulk_request(token: &LockAccessToken, body: &Bytes) -> Request<SubmitBulkRecordsRequest> {
     let mut request = Request::new(SubmitBulkRecordsRequest {
         records: body.clone(),
     });
-    request.metadata_mut().insert("authorization", bearer);
-    Ok(request)
+    request
+        .metadata_mut()
+        .insert("authorization", token.grpc_metadata());
+    request
 }
 
 /// TRACE's outcome for a sorted failure.
@@ -182,13 +202,16 @@ mod tests {
     use tonic::{Response, Status};
 
     use super::*;
+    use crate::lock::InvalidAccessToken;
     use crate::lock::register_client::TokenSource;
     use crate::lock::trace_proto::trace_service_server::{TraceService, TraceServiceServer};
     use crate::lock::trace_proto::{
         ExecutionResult, GetExecutionRequest, GetRecordRequest, RecordAcceptance, RecordEnvelope,
         RecordSearchResult, SearchRecordsRequest, SubmitRecordRequest,
     };
-    use crate::lock::trace_sink::test_support::{self, source, token_endpoint};
+    use crate::lock::trace_sink::test_support::{
+        self, source, token_endpoint, token_endpoint_issuing,
+    };
     use crate::lock::trace_sink::{BulkSink, RequestRefusal, TraceChannel, TraceSink};
 
     /// Member order, spacing, escapes and non-ASCII text Lock signs over as sent.
@@ -458,7 +481,7 @@ mod tests {
     fn every_attempt_sends_the_body_without_copying_it() {
         let body = bulk_body();
         for attempt in ["first", "repeated"] {
-            let request = bulk_request("token", &body).expect("the bulk request builds");
+            let request = bulk_request(&test_support::token("token"), &body);
             assert_eq!(
                 request.get_ref().records.as_ptr(),
                 body.as_ptr(),
@@ -877,6 +900,35 @@ mod tests {
             tokens_seen(&mut lock).len(),
             2,
             "one attempt per token, no loop"
+        );
+    }
+
+    #[tokio::test]
+    async fn unsendable_reissued_token_is_final_and_not_stored() {
+        let mut lock = mock_lock(only_token("never")).await;
+        let mut idp = HttpServer::new_async().await;
+        let token = token_endpoint_issuing(&mut idp, "new\ntoken", 1);
+        let sink = sink(&lock.endpoint, Some(source(&idp)));
+
+        let err = sink
+            .post_bulk(&bulk_body())
+            .await
+            .expect_err("a reissued token that cannot be sent should end the call");
+
+        assert!(
+            matches!(err, PostBulkError::UnusableToken(InvalidAccessToken)),
+            "expected UnusableToken, got {err:?}"
+        );
+        token.assert_async().await;
+        assert_eq!(
+            tokens_seen(&mut lock),
+            vec!["Bearer old-token"],
+            "only the old token reaches Lock"
+        );
+        assert_eq!(
+            sink.token.read().await.bearer(),
+            "Bearer old-token",
+            "the unusable token is not stored, so the next UNAUTHENTICATED reissues again"
         );
     }
 

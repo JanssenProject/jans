@@ -8,7 +8,7 @@ tags:
 
 # Benchmark
 
-The Janssen Server has been optimized with several container strategies that allow scaling microservices and orchestrating them using Kubernetes. In this tutorial we will be running a load test from three different regions on a janssen setup on three different regions. For simplicity, we will be using [microk8s](https://github.com/canonical/microk8s/tree/master#quickstart). However we do recommend users to use the kubernetes cluster providers that they will be using in production. For instance, we run our loadtests across EKS, GKE, AKS and DOKS.
+The Janssen Server has been optimized with several container strategies that allow scaling microservices and orchestrating them using Kubernetes. In this tutorial we will be running a load test from three different regions on a Janssen setup on three different regions. For simplicity, we will be using [microk8s](https://github.com/canonical/microk8s/tree/master#quickstart). However we do recommend users to use the kubernetes cluster providers that they will be using in production. For instance, we run our loadtests across EKS, GKE, AKS and DOKS.
 
 With this procedure the [following](#results) with a `10` million user database is expected:
 
@@ -68,7 +68,7 @@ A Kubernetes cluster can be created with three nodes or more in one region and t
       microk8s.enable ingress dashboard observability dns metrics-server hostpath-storage registry
       ```
 
-   2. All the other microk8s nodes must be resolvable from within the master. If fqdns are not globally resolved (registered) open the `/etc/hosts` file in the master node and map each hostname of the other nodes. YThe hostname of the other nodes can be obtained by executing the command `hostname`.
+   2. All the other microk8s nodes must be resolvable from within the master. If FQDNs are not globally resolved (registered) open the `/etc/hosts` file in the master node and map each hostname of the other nodes. The hostname of the other nodes can be obtained by executing the command `hostname`.
 
       ```bash
       # If the hostnames are not globally resolvable on master
@@ -167,7 +167,7 @@ A Kubernetes cluster can be created with three nodes or more in one region and t
 
 ## Load-test
 
-Our tests used 10 million users that were loaded. We have created a docker image to load users. That same image is also used to load test Janssen using jmeter tests for the `Authorization code` flow. More tests will come!. This image will load users and use a unique password for each user.
+Our tests used 10 million users that were loaded. We have created a docker image to load users. That same image is also used to load test Janssen Server using jmeter tests for the `Authorization code` flow. More tests will come!. This image will load users and use a unique password for each user.
 
 ### Loading users
 
@@ -186,7 +186,7 @@ Loading users requires a hefty but temporary amount of resources. By default, th
     | ENV                              | Description                                                                                                   | Default                |
     |----------------------------------|---------------------------------------------------------------------------------------------------------------|------------------------|
     | `TEST_USERS_PREFIX_STRING`       | The user prefix string attached to the test users loaded                                                      | `test_user`            |
-    | `USER_NUMBER_STARTING_POINT`     | The user number to start from . This is appended to the username i.e test_user0                               | `0`                    |
+    | `USER_NUMBER_STARTING_POINT`     | The user number to start from . This is appended to the username i.e. test_user0                               | `0`                    |
     | `USER_NUMBER_ENDING_POINT`       | The user number to end at.                                                                                    | `50000000`             |
     | `LOAD_USERS_TO_RDBMS`            | Enable loading users to RDBMS persistence. `true` or `false` == ``                                            | `false`                |
     | `USER_SPLIT_PARALLEL_THREADS`    | The number of parallel threads to break the total number users across. This number heavily effects vCPU usage. | `20`                   |
@@ -293,7 +293,7 @@ Create the client needed to run the test by executing the following. Make sure t
     kubectl apply -f soak_test_auth_code.yaml
     ```
 
-6. The janssen setup by default installs an HPA which will automatically scale your pods if the metrics server is installed according to traffic. To load it very quickly scale the auth-server manually:
+6. The Janssen setup by default installs an HPA which will automatically scale your pods if the metrics server is installed according to traffic. To load it very quickly scale the auth-server manually:
     ```bash
     kubectl scale deploy janssen-auth-server -n jans --replicas=40
    ```
@@ -391,7 +391,7 @@ Create the client needed to run the test by executing the following. Make sure t
     kubectl apply -f load_test_ropc.yaml
     ```
 
-6. The janssen setup by default installs an HPA which will automatically scale your pods if the metrics server is installed according to traffic. To load it very quickly scale the auth-server manually:
+6. The Janssen setup by default installs an HPA which will automatically scale your pods if the metrics server is installed according to traffic. To load it very quickly scale the auth-server manually:
     ```bash
     kubectl scale deploy janssen-auth-server -n jans --replicas=40
    ```
@@ -493,7 +493,7 @@ Create the client needed to run the test by executing the following. Make sure t
     kubectl apply -f load_test_dcr.yaml
     ```
 
-7. The janssen setup by default installs an HPA which will automatically scale your pods if the metrics server is installed according to traffic. To load it very quickly scale the auth-server manually:
+7. The Janssen setup by default installs an HPA which will automatically scale your pods if the metrics server is installed according to traffic. To load it very quickly scale the auth-server manually:
     ```bash
     kubectl scale deploy janssen-auth-server -n jans --replicas=40
    ```

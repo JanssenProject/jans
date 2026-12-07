@@ -63,8 +63,12 @@ class TraceEntityMapperTest {
 	}
 
 	private static StoredTraceRecord newRecord(String assertion, VerificationResult verification) {
+		return newRecord(assertion, verification, new ExecutionIdentity(DOMAIN, "authority-1", "exec-1"));
+	}
+
+	private static StoredTraceRecord newRecord(String assertion, VerificationResult verification,
+			ExecutionIdentity execution) {
 		RecordIdentity identity = new RecordIdentity(DOMAIN, "producer-1", "record-1");
-		ExecutionIdentity execution = new ExecutionIdentity(DOMAIN, "authority-1", "exec-1");
 		ChainIdentity chainIdentity = new ChainIdentity(DOMAIN, "producer-1", "instance-1", "chain-1");
 		ChainPosition chainPosition = new ChainPosition(chainIdentity, 7L);
 		ReceiptEntry receipt = new ReceiptEntry(42L, 5000L, TraceConstants.ZERO_HASH, "sha256:" + "1".repeat(64));
@@ -73,6 +77,40 @@ class TraceEntityMapperTest {
 				execution, chainPosition, TraceConstants.ZERO_HASH,
 				Collections.singletonList(new TokenRef("https://issuer.example.org", "access_token", "jti-1", null)),
 				TraceConstants.EVENT_KIND_CAPABILITY_INVOKED, 500L, "node-1", 9000L, 7L);
+	}
+
+	@Test
+	void testToEntity_tokenKeysAndIndexKeysInSeparateColumns_bothReadBack() {
+		StoredTraceRecord base = newRecord(ASSERTION);
+		String sessionKey = TRACE_KEYS.sessionKey(DOMAIN, "https://idp.example.org", "s-1");
+		String resourceKey = TRACE_KEYS.resourceKey(DOMAIN, "Report", "r-1");
+		StoredTraceRecord stored = new StoredTraceRecord(base.getIdentity(), base.getAssertionRaw(),
+				base.getContentDigest(), base.getVerification(), base.getReceipt(), base.getFlags(),
+				base.getExecution(), base.getChainPosition(), base.getPrevRecordHash(), base.getTokenRefs(),
+				base.getEventKind(), base.getSignedAt(), base.getNodeId(), base.getCreatedAtMs(), base.getVersion(),
+				null, Arrays.asList(sessionKey, resourceKey, sessionKey));
+		String tokenKey = TRACE_KEYS.tokenKey(DOMAIN, base.getTokenRefs().get(0));
+
+		TraceRecordEntry entity = TraceEntityMapper.toEntity(stored, "jansId=x,ou=records,ou=trace,ou=lock,o=jans", TRACE_KEYS);
+		StoredTraceRecord roundTripped = TraceEntityMapper.toStoredTraceRecord(entity);
+
+		assertEquals(Arrays.asList(tokenKey), entity.getTokenKeys());
+		assertEquals(Arrays.asList(sessionKey, resourceKey), entity.getIndexKeys());
+		assertEquals(base.getTokenRefs(), roundTripped.getTokenRefs());
+		assertEquals(Arrays.asList(sessionKey, resourceKey), roundTripped.getIndexKeys());
+	}
+
+	@Test
+	void testToEntity_setsRetentionKeyAndProducerChainIdentity_leavesRemovedAtUnset() {
+		StoredTraceRecord stored = newRecord(ASSERTION);
+
+		TraceRecordEntry entity = TraceEntityMapper.toEntity(stored, "jansId=x,ou=records,ou=trace,ou=lock,o=jans", TRACE_KEYS);
+
+		assertEquals(5000L, entity.getReceivedAtMs());
+		assertEquals(entity.getReceivedAtMs(), entity.getRetentionKeyMs());
+		assertEquals("instance-1", entity.getProducerInstanceId());
+		assertEquals("chain-1", entity.getProducerChainId());
+		assertNull(entity.getRemovedAtMs());
 	}
 
 	@Test
@@ -96,6 +134,22 @@ class TraceEntityMapperTest {
 		assertEquals(stored.getVerification(), roundTripped.getVerification());
 		assertEquals(stored.getFlags(), roundTripped.getFlags());
 		assertEquals(stored.getVersion(), roundTripped.getVersion());
+	}
+
+	@Test
+	void testToEntity_thenToStoredTraceRecord_withoutExecution_leavesExecutionColumnsNullAndMapsBackToNull() {
+		StoredTraceRecord stored = newRecord(ASSERTION, new VerificationResult(true, "kid-1", 1000L, "Ed25519"),
+				null);
+
+		TraceRecordEntry entity = TraceEntityMapper.toEntity(stored, "jansId=x,ou=records,ou=trace,ou=lock,o=jans", TRACE_KEYS);
+
+		assertNull(entity.getExecKey());
+		assertNull(entity.getExecId());
+		assertNull(entity.getExecAuthority());
+		StoredTraceRecord roundTripped = TraceEntityMapper.toStoredTraceRecord(entity);
+		assertNull(roundTripped.getExecution());
+		assertEquals(stored.getIdentity(), roundTripped.getIdentity());
+		assertEquals(stored.getAssertionRaw(), roundTripped.getAssertionRaw());
 	}
 
 	@Test
@@ -190,6 +244,7 @@ class TraceEntityMapperTest {
 		assertEquals(TRACE_KEYS.chainKey(stored.getChainPosition().getChainIdentity()), entity.getChainKey());
 		assertEquals(TRACE_KEYS.chainPositionKey(stored.getChainPosition()), entity.getChainPosKey());
 		assertEquals(Arrays.asList(TRACE_KEYS.tokenKey(DOMAIN, stored.getTokenRefs().get(0))), entity.getTokenKeys());
+		assertTrue(entity.getIndexKeys().isEmpty());
 	}
 
 	@Test

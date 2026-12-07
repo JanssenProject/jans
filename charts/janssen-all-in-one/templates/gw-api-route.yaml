@@ -31,9 +31,10 @@
 {{- $authzenConfigEnabled := $routes.authzenConfigEnabled -}}
 {{- $oauthServerConfigEnabled := $routes.oauthServerConfigEnabled -}}
 {{- $lockConfigEnabled := or $routes.lockConfigEnabled (index .Values "auth-server" "ingress" "lockConfigEnabled") -}}
-{{- $lockAuditEnabled := or $routes.lockAuditEnabled (index .Values "auth-server" "ingress" "lockAuditEnabled") -}}
-{{- $lockTraceEnabled := or $routes.lockTraceEnabled (index .Values "auth-server" "ingress" "lockTraceEnabled") -}}
-{{- $lockTraceAdminEnabled := or $routes.lockTraceAdminEnabled (index .Values "auth-server" "ingress" "lockTraceAdminEnabled") -}}
+{{- $govopsTraceConfigEnabled := or $routes.govopsTraceConfigEnabled (index .Values "auth-server" "ingress" "govopsTraceConfigEnabled") -}}
+{{- $lockAuditEnabled := $routes.lockAuditEnabled -}}
+{{- $lockTraceEnabled := $routes.lockTraceEnabled -}}
+{{- $lockTraceAdminEnabled := $routes.lockTraceAdminEnabled -}}
 {{- $casaEnabled := or $routes.casaEnabled .Values.casa.ingress.casaEnabled -}}
 {{- $configApiEnabled := $routes.configApiEnabled -}}
 {{- $fido2Enabled := or $routes.fido2Enabled .Values.fido2.ingress.fido2Enabled -}}
@@ -151,6 +152,21 @@ spec:
         path:
           type: ReplaceFullPath
           replaceFullPath: /jans-auth/api/v1/configuration
+    backendRefs:
+    - name: {{ $svcName }}
+      port: {{ $svcPort }}
+  {{- end }}
+  {{- if and (index .Values "auth-server" "lockEnabled") ($govopsTraceConfigEnabled) }}
+  - matches:
+    - path:
+        type: Exact
+        value: /.well-known/govops-trace-configuration
+    filters:
+    - type: URLRewrite
+      urlRewrite:
+        path:
+          type: ReplaceFullPath
+          replaceFullPath: /jans-auth/api/v1/govops-trace-configuration
     backendRefs:
     - name: {{ $svcName }}
       port: {{ $svcPort }}

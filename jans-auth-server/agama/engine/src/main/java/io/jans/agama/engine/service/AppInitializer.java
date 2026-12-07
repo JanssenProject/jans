@@ -1,8 +1,7 @@
 package io.jans.agama.engine.service;
 
 import io.jans.ads.timer.DeployerTimer;
-import io.jans.agama.timer.FlowRunsCleaner;
-import io.jans.agama.timer.Transpilation;
+import io.jans.agama.timer.*;
 import io.jans.service.cdi.event.ApplicationInitialized;
 import io.jans.service.cdi.event.ApplicationInitializedEvent;
 import io.jans.service.document.store.manager.DocumentStoreManager;
@@ -23,6 +22,9 @@ public class AppInitializer {
     
     @Inject
     private DeployerTimer deployerTimer;
+    
+    @Inject
+    private MetricsAggregation metTimer;
 
     @Inject
     private DocumentStoreManager documentStoreManager;
@@ -36,6 +38,7 @@ public class AppInitializer {
         trTimer.initTimer();
         fcleaner.initTimer();
         deployerTimer.initTimer();
+        metTimer.initTimer();
         
     }
 

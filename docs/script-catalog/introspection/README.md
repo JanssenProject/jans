@@ -21,7 +21,7 @@ The introspection interception script extends the base script type with the meth
 
 | Method | Method description |
 |:-----|:------|
-| `def init(self, customScript, configurationAttributes)` | **Inherited Method** This method is only called once during the script initialization. It can be used for global script initialization, initiate objects etc |
+| `def init(self, customScript, configurationAttributes)` | **Inherited Method** This method is only called once during the script initialization. It can be used for global script initialization, initiate objects etc. |
 | `def destroy(self, configurationAttributes)` | **Inherited Method** This method is called once to destroy events. It can be used to free resource and objects created in the `init()` method |
 | `def getApiVersion(self, configurationAttributes, customScript)` | **Inherited Method** The `getApiVersion` method allows API changes in order to do transparent migration from an old script to a new API. **NOTE**: - Only include the customScript variable if the value for `getApiVersion` is greater than 10 |
 | `def modifyResponse(self, responseAsJsonObject, context)` | This method is called after the introspection response is ready. This method can modify the introspection response.<br/>`responseAsJsonObject` is `org.codehaus.jettison.json.JSONObject`<br/> `context` is `io.jans.as.service.external.context.ExternalIntrospectionContext` |
@@ -46,7 +46,7 @@ The `configurationAttributes` parameter is `java.util.Map<String, SimpleCustomPr
 
 It is also possible to run an introspection script during `access_token` creation as JWT. It can be controlled by `run_introspection_script_before_jwt_creation` OpenID Client property which is set to false by default.
 
-If OpenID Client properties `run_introspection_script_before_jwt_creation` and `access_token_as_jwt` are set to true then an introspection script will be run before JWT (`access_token`) is created and all JSON values will be transfered to JWT. Also `context` inside the script has additional method which allows you to cancel transfering of claims if needed `context.setTranferIntrospectionPropertiesIntoJwtClaims(false)`
+If OpenID Client properties `run_introspection_script_before_jwt_creation` and `access_token_as_jwt` are set to true then an introspection script will be run before JWT (`access_token`) is created and all JSON values will be transferred to JWT. Also `context` inside the script has additional method which allows you to cancel transferring of claims if needed `context.setTranferIntrospectionPropertiesIntoJwtClaims(false)`
 
 ## Common Use Cases
 

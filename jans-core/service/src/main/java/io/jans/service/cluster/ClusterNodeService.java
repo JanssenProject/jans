@@ -42,21 +42,18 @@ public abstract class ClusterNodeService {
     private PersistenceEntryManager entryManager;
 
     /**
-     * returns ClusterNode by Dn
-     *
-     * @return ClusterNode
+     * @return the node at the given DN if it belongs to this application type, or null for another type
      */
     public ClusterNode getClusterNodeByDn(String dn) {
-        return entryManager.find(ClusterNode.class, dn);
+        ClusterNode node = entryManager.find(ClusterNode.class, dn);
+        return node != null && StringUtils.equals(getClusterNodeType(), node.getType()) ? node : null;
     }
 
     /**
-     * returns ClusterNode by Id
-     *
-     * @return ClusterNode
+     * @return the node with the given ID if it belongs to this application type, or null for another type
      */
     public ClusterNode getClusterNodeById(Integer id) {
-        return entryManager.find(ClusterNode.class, getDnForClusterNode(id));
+        return getClusterNodeByDn(getDnForClusterNode(id));
     }
 
     /**
@@ -84,11 +81,25 @@ public abstract class ClusterNodeService {
     }
 
     /**
-     * returns last TokenPool or null if none
+     * returns the ClusterNode of this type with the highest id or null if none
      *
-     * @return TokenPool
+     * @return ClusterNode
      */
     public ClusterNode getClusterNodeLast() {
+        return findClusterNodeLast(getTypeFilter());
+    }
+
+    /**
+     * returns the ClusterNode of any type with the highest id or null if none. Node DNs do not contain
+     * the type, so all types share one id space.
+     *
+     * @return ClusterNode
+     */
+    public ClusterNode getClusterNodeLastOfAllTypes() {
+        return findClusterNodeLast(Filter.createPresenceFilter("jansNum"));
+    }
+
+    private ClusterNode findClusterNodeLast(Filter filter) {
         String clusterNodesBaseDn = getBaseClusterNodeDn();
 
         int count = 1;
@@ -97,8 +108,7 @@ public abstract class ClusterNodeService {
         }
 
         PagedResult<ClusterNode> pagedResult = entryManager.findPagedEntries(clusterNodesBaseDn, ClusterNode.class,
-                Filter.createEqualityFilter(JANS_TYPE_ATTR_NAME, getClusterNodeType()), null, "jansNum", SortOrder.DESCENDING,
-                0, count, count);
+                filter, null, "jansNum", SortOrder.DESCENDING, 0, count, count);
         if (pagedResult.getEntriesCount() >= 1) {
             return pagedResult.getEntries().get(0);
         }
@@ -161,6 +171,13 @@ public abstract class ClusterNodeService {
     // all logs must be INFO here, because allocate method is called during initialization before
     // LoggerService set loggingLevel from config.
     public ClusterNode allocate() {
+        String persistenceType = entryManager.getPersistenceType(getBaseClusterNodeDn());
+        if (!PersistenceEntryManager.PERSITENCE_TYPES.sql.name().equals(persistenceType)
+                && !PersistenceEntryManager.PERSITENCE_TYPES.ldap.name().equals(persistenceType)) {
+            log.warn("Cluster node allocation requires insert-only persistence, unavailable for {}", persistenceType);
+            return null;
+        }
+
         log.info("Allocating node, getLockKey() {}... ", getLockKey());
 
         // Try to use existing expired entry (node is expired if not used for 3 minutes)
@@ -182,23 +199,24 @@ public abstract class ClusterNodeService {
                 ClusterNode lockedNode = getClusterNodeByDn(expiredNode.getDn());
 
                 // If lock is ours reset entry and return it
-                if (getLockKey().equals(lockedNode.getLockKey())) {
+                if (lockedNode != null && getLockKey().equals(lockedNode.getLockKey())) {
                     log.info("Re-using existing node {}, getLockKey() {}", lockedNode.getId(), getLockKey());
                     return lockedNode;
                 }
 
-                log.info("Failed to lock node {}, getLockKey() {}", lockedNode.getId(), getLockKey());
+                log.info("Failed to lock node {}, getLockKey() {}", expiredNode.getId(), getLockKey());
             } catch (EntryPersistenceException ex) {
                 log.debug("Unexpected error happened during entry lock", ex);
             }
         }
 
-        // There are no free entries. server need to add new one with next index
+        // There are no free entries. server need to add new one with next index. The index must be above
+        // the nodes of all types, because the DN of a node does not contain its type
         int attempt = 1;
         do {
             log.info("Attempting to persist new node. Attempt {} out of {} ...", attempt, ATTEMPT_LIMIT);
 
-            ClusterNode lastClusterNode = getClusterNodeLast();
+            ClusterNode lastClusterNode = getClusterNodeLastOfAllTypes();
             log.info("lastClusterNode - {}, getLockKey() {}", lastClusterNode != null ? lastClusterNode.getId() : -1, getLockKey());
 
             Integer lastClusterNodeIndex = lastClusterNode == null ? 0 : lastClusterNode.getId() + 1;
@@ -221,12 +239,11 @@ public abstract class ClusterNodeService {
                 ClusterNode lockedNode = getClusterNodeByDn(node.getDn());
 
                 // if lock is ours return it
-                if (getLockKey().equals(lockedNode.getLockKey())) {
+                if (lockedNode != null && getLockKey().equals(lockedNode.getLockKey())) {
                     log.info("Successfully created new cluster node {}", node);
                     return lockedNode;
-                } else {
-                    log.info("Locked key does not match. nodeLockKey {} of node {}", lockedNode.getLockKey(), lockedNode.getId());
                 }
+                log.info("Failed to confirm ownership of node {}, getLockKey() {}", node.getId(), getLockKey());
             } catch (EntryPersistenceException ex) {
                 log.debug("Unexpected error happened during entry lock, getLockKey() " + getLockKey(), ex);
             }

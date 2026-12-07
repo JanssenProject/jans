@@ -8,7 +8,7 @@ tags:
 # Managing Key Rotation
 
 
-"Key-rotation" is a standard procedure for all OpenID Connect deployment. "Key-rotation" means replacing existing signing key with newer cryptographic key. For Janssen server, that specific cryptographic key is `jans-auth-keys.pkcs12`.
+"Key-rotation" is a standard procedure for all OpenID Connect deployment. "Key-rotation" means replacing existing signing key with newer cryptographic key. For Janssen Server, that specific cryptographic key is `jans-auth-keys.pkcs12`.
 
 There are two possible ways to manage key rotation:
 - built-in key rotation
@@ -25,7 +25,7 @@ Key alias or `kid` has following format (example `connect_76297462-a3f8-498e-afc
 - operation_type - specifies operation type of the key, possible values:
   - connect - used for OpenID Connect - usually expirable key
   - ssa - used for SSA - usually with very big expiration date (almost non-expirable)
-  - all - key can be use for both `connect` and `ssa` 
+  - all - key can be used for both `connect` and `ssa` 
 - guid - unique identifier
 - use - use purpose, possible values are `sig` for signature and `enc` for encryption  
 - algorithm - algorithm use with given key
@@ -48,7 +48,7 @@ Configuration properties related to key store file:
 ## Built-in key rotation
 
 `jans-auth-server` has [KeyGeneratorTimer](https://github.com/JanssenProject/jans/blob/70a566b67f660750bf742f19ee127f79b2db8930/jans-auth-server/client/src/main/java/io/jans/as/client/util/KeyGenerator.java)
-which is responsible for key rotation. Built-in rotation can be switch on/off via `keyRegenerationEnabled` AS configuration property (by setting `true` or `false` value).
+which is responsible for key rotation. Built-in rotation can be switched on/off via `keyRegenerationEnabled` AS configuration property (by setting `true` or `false` value).
 
 ```mermaid
 graph LR

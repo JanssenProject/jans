@@ -17,6 +17,7 @@ use serde::{Deserialize, Deserializer};
 use tokio::sync::RwLock;
 
 use super::LockAccessToken;
+use super::access_token::InvalidAccessToken;
 use super::register_client::{TokenSource, request_access_token};
 use crate::TraceEndpoint;
 use crate::http::{FinalFailure, HttpClient};
@@ -55,7 +56,8 @@ impl ProblemFlag {
 }
 
 /// Sends one bulk body to Lock. A trait so the emitter is tested without HTTP.
-#[async_trait]
+#[cfg_attr(not(any(target_arch = "wasm32", target_arch = "wasm64")), async_trait)]
+#[cfg_attr(any(target_arch = "wasm32", target_arch = "wasm64"), async_trait(?Send))]
 pub(crate) trait BulkSink: Send + Sync {
     /// Results of a processed request, in request order.
     async fn post_bulk(&self, body: &Bytes) -> Result<Vec<BulkItemResult>, PostBulkError>;
@@ -100,6 +102,10 @@ pub(crate) enum PostBulkError {
     /// sending the same bytes again fails the same way. Lock never saw it.
     #[error("TRACE bulk request could not be sent: {0}")]
     NotSent(FinalFailure),
+    /// Lock Server reissued a token that cannot be sent, so the request was not
+    /// sent. Resending would reissue the same kind of token, so it is final.
+    #[error("TRACE bulk request could not be sent with the reissued Lock Server token: {0}")]
+    UnusableToken(InvalidAccessToken),
     /// Lock answered that it processed the request, but the per-record results
     /// cannot be read. Lock may have kept the records, so they are not sent again.
     #[error("Lock Server's answer to the TRACE bulk request cannot be read: {reason}")]
@@ -272,14 +278,16 @@ enum Attempt {
     Unauthorized,
 }
 
-#[async_trait]
+#[cfg_attr(not(any(target_arch = "wasm32", target_arch = "wasm64")), async_trait)]
+#[cfg_attr(any(target_arch = "wasm32", target_arch = "wasm64"), async_trait(?Send))]
 impl BulkSink for TraceSink {
     /// The token is not requested per call: the stored one is used, and a new one
     /// is requested only when Lock answers `401`, i.e. about once per token
     /// lifetime. Then the same bytes go again, once; a second `401` is final, so
     /// a token Lock never accepts (e.g. without `trace.write`) costs one extra
     /// token request per call, not a loop. A pre-issued token cannot be
-    /// reissued, so its `401` is final at once.
+    /// reissued, so its `401` is final at once. A reissued token that cannot be
+    /// sent is not stored, so the next call's `401` reissues again.
     async fn post_bulk(&self, body: &Bytes) -> Result<Vec<BulkItemResult>, PostBulkError> {
         if let Attempt::Results(results) = self.post_once(body).await? {
             return Ok(results);
@@ -294,7 +302,8 @@ impl BulkSink for TraceSink {
                 reason: format!("reissuing the Lock Server token failed: {err}"),
                 retry_after: None,
             })?;
-        *self.token.write().await = LockAccessToken(token);
+        let token = LockAccessToken::new(&token).map_err(PostBulkError::UnusableToken)?;
+        *self.token.write().await = token;
         match self.post_once(body).await? {
             Attempt::Results(results) => Ok(results),
             Attempt::Unauthorized => Err(self.channel.unauthorized()),
@@ -304,7 +313,7 @@ impl BulkSink for TraceSink {
 
 impl TraceSink {
     async fn post_once(&self, body: &Bytes) -> Result<Attempt, PostBulkError> {
-        let token = self.token.read().await.0.clone();
+        let token = self.token.read().await.clone();
         match &self.channel {
             TraceChannel::Rest(client) => client.submit(&token, body).await,
             #[cfg(feature = "grpc")]
@@ -402,12 +411,16 @@ mod test_support {
         HttpClient::new(HttpClientConfig::default()).expect("HTTP client")
     }
 
+    pub(super) fn token(raw: &str) -> LockAccessToken {
+        LockAccessToken::new(raw).expect("a plain token is a valid header value")
+    }
+
     /// A sink holding `old-token`, which a test's Lock may refuse.
     pub(super) fn sink(channel: TraceChannel, source: Option<TokenSource>) -> TraceSink {
         TraceSink {
             channel,
             http: http(),
-            token: RwLock::new(LockAccessToken("old-token".to_string())),
+            token: RwLock::new(token("old-token")),
             source,
         }
     }
@@ -429,9 +442,18 @@ mod test_support {
     }
 
     pub(super) fn token_endpoint(server: &mut ServerGuard, expected_calls: usize) -> Mock {
+        token_endpoint_issuing(server, "new-token", expected_calls)
+    }
+
+    /// Reissues `token` from `server`'s `/token`.
+    pub(super) fn token_endpoint_issuing(
+        server: &mut ServerGuard,
+        token: &str,
+        expected_calls: usize,
+    ) -> Mock {
         server
             .mock("POST", "/token")
-            .with_body(json!({"access_token": "new-token"}).to_string())
+            .with_body(json!({"access_token": token}).to_string())
             .expect(expected_calls)
             .create()
     }

@@ -22,7 +22,7 @@ customizing the login page to show the organization's logo and align styling to
 meet the branding of the organization.
 
 All of the above need some amount of custom assets, like custom CSS stylesheets,
-logo images, etc to be available on the Janssen Server. All these are called
+logo images, etc. to be available on the Janssen Server. All these are called
 `Custom Assets`.
 
 ## Custom Assets Accepted by Module
@@ -68,7 +68,7 @@ Listing of custom asset types that each Janssen Server module accepts:
 | /opt/jans/jetty/jans-auth/agama/ftl | *.ftl, *.ftlh
 | /opt/jans/jetty/jans-auth/agama/scripts | *.java *.groovy, *.gvy, *.gy, *.gsh
 
-### Fido2
+### FIDO2
 
 | Path | Asset Type |
 |----------------|-------------|

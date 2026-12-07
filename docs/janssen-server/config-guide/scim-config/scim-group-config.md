@@ -145,7 +145,7 @@ Using `create-group` operation, we can create groups into Janssen Server. As we 
 jans cli -scim --schema GroupResource
 ```
 
-The Janssen server also provides sample schema. To get the sample schema of `GroupResource`:
+The Janssen Server also provides sample schema. To get the sample schema of `GroupResource`:
 
 ```bash title="Command"
 jans cli -scim --schema-sample GroupResource
@@ -255,7 +255,7 @@ jans cli -scim --operation-id update-group-by-id \
 }
 ```
 
-> **Please remember one thing, this update method just replace the data. If you want to add members instead of replacing then you must try [patch-group-by-id](#patch-group).**
+> **Please remember one thing, this update method just replaces the data. If you want to add members instead of replacing then you must try [patch-group-by-id](#patch-group).**
 
 ### Delete Group by ID
 

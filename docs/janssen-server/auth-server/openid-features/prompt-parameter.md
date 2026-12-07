@@ -15,7 +15,7 @@ tags:
 It is enabled by default. However `prompt=create` can be entirely disabled if set
 AS configuration property `disablePromptCreate` to `true`.
 
-By default for `prompt=create` `createUser` page is shown which allows to enter basic information:
+By default for `prompt=create` `createUser` page is shown which allows entering basic information:
 - display name
 - email
 - login
@@ -39,7 +39,7 @@ public String getCreateUserPage(Object context) {
 
 # Prompt NONE
 
-The OpenID Connect protocol supports a prompt=none parameter on the authentication request that allows applications to indicate that the authorization server must not display any user interaction (such as authentication, consent, or MFA). Janssen will either return the requested response back to the application, or return an error if the user is not already authenticated or if some type of consent or prompt is required before proceeding.
+The OpenID Connect protocol supports a prompt=none parameter on the authentication request that allows applications to indicate that the authorization server must not display any user interaction (such as authentication, consent, or MFA). Janssen Server will either return the requested response back to the application, or return an error if the user is not already authenticated or if some type of consent or prompt is required before proceeding.
 
 Initiate Silent Authentication requests
 To initiate a silent authentication request, add the **prompt=none** parameter when you
@@ -71,14 +71,14 @@ interaction. If authentication or consent requires user interaction,
 the authorization server returns an appropriate error, such as
 `login_required` or `consent_required`.
 
-The **prompt=none** parameter causes Janssen to immediately send a result to the specified
+The **prompt=none** parameter causes Janssen Server to immediately send a result to the specified
 **redirect_uri** (callback URL) using the specified **response_mode** with one of two possible
 responses: success or error.
 
 Note: Any applicable rules will be executed as part of the silent authentication process.
 
 Successful authentication responses
-If the user was already logged in to Janssen and no other interactive prompts are required, Janssen
+If the user was already logged in to Janssen Server and no other interactive prompts are required, Janssen Server
 will respond exactly as if the user had authenticated manually through the login page.
 
 This response is indistinguishable from a login performed directly without the **prompt=none** parameter.

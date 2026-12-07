@@ -16,7 +16,7 @@ tags:
 
 **Fast:** with a single command, you can have all your configuration provisioned.
 
-**Observability:** the configuration are made `as code`, you now have one place to review all the configuration and who changed what.
+**Observability:** the configuration is made `as code`, you now have one place to review all the configuration and who changed what.
 
 
 ## Janssen Terraform provider
@@ -41,7 +41,7 @@ The directory holding Terraform configuration files may look like the following:
 
 ```
 
-## Example - Configure Janssen
+## Example - Configure Janssen Server
 
 Let's have an example on `importing` the current `logging level` of a deployment and `changing` it using Terraform.
 
@@ -159,7 +159,7 @@ Let's have an example on `importing` the current `logging level` of a deployment
 
 11.  You can validate your Terraform syntax using `terraform validate`
 
-12.  Plan and then apply changes using `terraform plan` and `terraform apply` respectivley.
+12.  Plan and then apply changes using `terraform plan` and `terraform apply` respectively.
 
 13.  Review the changes now using `terraform state show jans_logging_configuration.global`. 
     Now it should show `logging_level               = "TRACE"`.
