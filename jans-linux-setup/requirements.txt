@@ -1,4 +1,4 @@
-setuptools>=84.1.0
+setuptools>=84.2.1
 pyasn1==0.6.5
 ruamel.yaml>=0.16.5
 sqlalchemy==2.0.49
