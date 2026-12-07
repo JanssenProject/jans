@@ -1,11 +1,11 @@
-This is person authentication modules for oxAuth which allows to use several attributes as user name.
+This is person authentication modules for oxAuth which allows using several attributes as user name.
 
 ## Install
 
 This list of steps needed to do to enable Basic Multi Login person authentication module.
 
 1. This module depends on python libraries. In order to use it we need to install Jython. Please use next articles to proper Jython installation:
-    - Installation notest: http://ox.gluu.org/doku.php?id=oxtauth:customauthscript#jython_installation_optional
+    - Installation notes: http://ox.gluu.org/doku.php?id=oxtauth:customauthscript#jython_installation_optional
     - Jython integration: http://ox.gluu.org/doku.php?id=oxtauth:customauthscript#jython_python_integration
 
 2. Copy shared required python libraries from ../shared_libs folder to $CATALINA_HOME/conf/python folder.

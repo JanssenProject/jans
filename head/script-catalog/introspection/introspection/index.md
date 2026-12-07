@@ -1,7 +1,7 @@
 # Introspection Script Guide
 
 
-In OAuth 2.0 [RFC6749], the contents of tokens are opaque to clients. However, there is still a large amount of metadata that may be attached to a token, such as its current validity, approved scopes, and information about the context in which the token was issued. These pieces of information are often vital to protected resources making authorization decisions based on the tokens being presented. Token introspection allows a protected resource to query this information. Introspection scripts allows to modify response of Introspection Endpoint [spec](https://datatracker.ietf.org/doc/html/rfc7662) and present additional meta information surrounding the token.
+In OAuth 2.0 [RFC6749], the contents of tokens are opaque to clients. However, there is still a large amount of metadata that may be attached to a token, such as its current validity, approved scopes, and information about the context in which the token was issued. These pieces of information are often vital to protected resources making authorization decisions based on the tokens being presented. Token introspection allows a protected resource to query this information. Introspection scripts allow modifying response of Introspection Endpoint [spec](https://datatracker.ietf.org/doc/html/rfc7662) and present additional meta information surrounding the token.
 
 ## Interface
 
@@ -13,7 +13,7 @@ The introspection interception script extends the base script type with the `ini
 
 | Inherited Methods | Method description |
 |:-----|:------|
-| `def init(self, customScript, configurationAttributes)` | This method is only called once during the script initialization. It can be used for global script initialization, initiate objects etc |
+| `def init(self, customScript, configurationAttributes)` | This method is only called once during the script initialization. It can be used for global script initialization, initiate objects etc. |
 | `def destroy(self, configurationAttributes)` | This method is called once to destroy events. It can be used to free resource and objects created in the `init()` method |
 | `def getApiVersion(self, configurationAttributes, customScript)` | The getApiVersion method allows API changes in order to do transparent migration from an old script to a new API. Only include the customScript variable if the value for getApiVersion is greater than 10 |
 
@@ -40,7 +40,7 @@ The introspection interception script also adds the following method(s):
 
 It is also possible to run introspection script during `access_token` creation as JWT. It can be controlled by `run_introspection_script_before_jwt_creation` client property which is set to false by default.
 
-If `run_introspection_script_before_jwt_creation` set to true and `access_token_as_jwt` set to true then introspection script will be run before JWT (`access_token`) is created and all JSON values will be transfered to JWT. Also `context` inside script has additional method which allows to cancel transfering of claims if needed `context.setTranferIntrospectionPropertiesIntoJwtClaims(false)`
+If `run_introspection_script_before_jwt_creation` set to true and `access_token_as_jwt` set to true then introspection script will be run before JWT (`access_token`) is created and all JSON values will be transferred to JWT. Also `context` inside script has additional method which allows you to cancel transferring of claims if needed `context.setTranferIntrospectionPropertiesIntoJwtClaims(false)`
 
 `context.getTokenAttribute(key)` returns a value that an UpdateToken script stored with `context.putTokenAttribute(key, value)` when the introspected access token was created. It returns `null` if the value is absent. Values are stored for access tokens only. It always returns `null` only when the script runs before JWT creation (`run_introspection_script_before_jwt_creation` is `true`), because the token is not stored yet and no introspected token grant is set. When the script runs from a call to the introspection endpoint, the introspected grant is set and the stored attributes are returned.
 

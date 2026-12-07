@@ -746,7 +746,7 @@ Also it's mandatory to enable Google+ API:
 <p>2) gplus_deployment_type - Specify deployment mode. It's optional property. If this property isn't specified script
    tries to find user in local LDAP by 'subject_identifier' claim specified in id_token. If this property has 'map' value script
    allow to map 'subject_identifier' to local user account. If this property has 'enroll' value script should add new user to local LDAP
-   with status 'acrtive'. In order to map IDP attributes to local attributes it uses properties gplus_remote_attributes_list and
+   with status 'active'. In order to map IDP attributes to local attributes it uses properties gplus_remote_attributes_list and
    gplus_local_attributes_list.
    Allowed values: map/enroll
    Example: enroll</p>
@@ -757,9 +757,9 @@ Also it's mandatory to enable Google+ API:
 <p>4) gplus_local_attributes_list - Comma separated list of attribute names. Specify list of local attributes mapped from Google+ userInfo OpenID response.
     It's optional property. It's mandatory only if gplus_deployment_type has value 'enroll'.
     The count of attributes in this property should be equal to count attributes in gplus_remote_attributes_list property.
-    Local attributes list should contains next mandatory attributes: uid, mail, givenName, sn, cn.
+    Local attributes list should contain next mandatory attributes: uid, mail, givenName, sn, cn.
     Example: uid, mail, givenName, sn, cn, preferredLanguage</p>
-<p>5) extension_module - Specify external module name. It's optional property. External module should implements 2 methods:
+<p>5) extension_module - Specify external module name. It's optional property. External module should implement 2 methods:
     def init(conf_attr):
     ...
     return True/False</p>
@@ -796,7 +796,7 @@ Scripts calls init method at initialization. And calls postLogin after user log 
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    December 02, 2026
+    December 07, 2026
   </span>
 
     

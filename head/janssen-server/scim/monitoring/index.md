@@ -4,7 +4,7 @@
 
 SCIM [schema spec](https://datatracker.ietf.org/doc/html/rfc7643) does not use LDAP attribute names but a different naming convention for resource attributes (note this is not the case of custom attributes where the SCIM name used is that of the LDAP attribute).
 
-It is possible to determine if a given LDAP attribute is being mapped to a SCIM attribute. For that you need to check in Jans TUI `Auth-Server >> Attributes` and click on any attributes. Check `Include in SCIM Extension:` is `true` or `false`. Whenever you try to map any LDAP attribute to a SCIM attribute keep it's value `true`.
+It is possible to determine if a given LDAP attribute is being mapped to a SCIM attribute. For that you need to check in Jans TUI `Auth-Server >> Attributes` and click on any attributes. Check `Include in SCIM Extension:` is `true` or `false`. Whenever you try to map any LDAP attribute to a SCIM attribute keep its value `true`.
 
 ## FIDO Devices
 
@@ -16,7 +16,7 @@ FIDO devices were superseded by [FIDO2](#fido2-devices) devices in Jans Server.
 
 FIDO2 devices are credentials that adhere to the more current Fido 2.0 initiative (WebAuthn + CTAP). Examples of FIDO2 devices are USB security keys and Super Gluu devices.
 
-The SCIM endpoints for FIDO2 allow application developers to query, update and delete already existing devices. Addition of devices does not take place through the service since this process requires direct end-user interaction, ie. device enrolling.
+The SCIM endpoints for FIDO2 allow application developers to query, update and delete already existing devices. Addition of devices does not take place through the service since this process requires direct end-user interaction, i.e. device enrolling.
 
 The schema attributes for a device of this kind can be found by hitting the URL  `https://<jans-server>/jans-scim/restv1/v2/Schemas/urn:ietf:params:scim:schemas:core:2.0:Fido2Device`
 

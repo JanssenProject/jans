@@ -23,7 +23,7 @@ Basic development skills are assumed. Some grasp of Java and Python are required
 
 **API Overview**
 
-Custom scripts adhere to a simple API (ie. a well-defined collection of methods/routines) that is described in the following. It is advised to check the dummy script provided [here](https://github.com/IdentityMethods-UwarajWaman/jans/blob/docs-interception-script-updates/docs/script-catalog/scim/sample-script/SampleScript.py) as you read this section.
+Custom scripts adhere to a simple API (i.e. a well-defined collection of methods/routines) that is described in the following. It is advised to check the dummy script provided [here](https://github.com/IdentityMethods-UwarajWaman/jans/blob/docs-interception-script-updates/docs/script-catalog/scim/sample-script/SampleScript.py) as you read this section.
 
 **Scripts' config properties**
 
@@ -72,7 +72,7 @@ Note that `postUpdate*` methods are called for both SCIM PUT and PATCH operation
 
 **Single Resource Retrieval**
 
-These apply for SCIM operations that retrieve a resource by ID. They are called after the resource has been obtained from the database. The second parameter in these methods hold a reference to such object.
+These apply for SCIM operations that retrieve a resource by ID. They are called after the resource has been obtained from the database. The second parameter in these methods holds a reference to such object.
 
 Any change or manipulation upon the object will not be reflected in the underlying database, but may still modify the service response.
 
@@ -87,7 +87,7 @@ Single resource retrieval methods return a boolean. A `False` value aborts the w
 
 **Multiple Resources Retrieval**
 
-These apply for SCIM search operations. They are called after the results have been obtained from the database. The second parameter in these methods hold a reference to such result set.
+These apply for SCIM search operations. They are called after the results have been obtained from the database. The second parameter in these methods holds a reference to such result set.
 
 Any change or manipulation upon the object will not be reflected in the underlying database, but may still modify the service response.
 
@@ -131,7 +131,7 @@ Scripts work with entities that are about to be persisted or have already been s
 
 While it is easy to know the SCIM name of a database attribute, the converse requires checking the code, however since you already have the skill this shouldn't be a problem: in [this](https://github.com/JanssenProject/jans/blob/1753d430037f623cfc11b99ceaa5d172676d9ecb/jans-scim/model/src/main/java/io/jans/scim/model/scim2/user/UserResource.java) Java class you'll find the representation of a user resource in SCIM spec terms. Pay attention to the `addresses` field and its associated `StoreReference` annotation that contains the attribute where addresses are actually stored.
 
-With that said, save your modifications. You may like the idea of adding some prints for enlightment like:
+With that said, save your modifications. You may like the idea of adding some prints for enlightenment like:
 
     print "%d entries returned of %d" % (results.getEntriesCount(), results.getTotalEntriesCount())
     for user in results.getEntries():
@@ -214,7 +214,7 @@ Using Jans Config CLI update the SCIM script and add properties:
 
 Save the changes.
 
-In the `init` method this properties should be parsed. To start, let's add some imports:
+In the `init` method these properties should be parsed. To start, let's add some imports:
 
     from io.jans.scim.ws.rs.scim2 import BaseScimWebService
     import json

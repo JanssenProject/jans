@@ -45,7 +45,7 @@ SELECT * FROM "jansPerson" WHERE uid= '<uid>';
 
 ## Modify column size of Jans postgresql
 
-The psql command-line tool, you can use the `\d+` command to display detailed information about a table, including its columns. Lets see the details of `jansPerson` table:
+The psql command-line tool, you can use the `\d+` command to display detailed information about a table, including its columns. Let's see the details of `jansPerson` table:
 
 ```
 \d+ "jansPerson";
@@ -102,7 +102,7 @@ PostgreSQL is a popular open-source relational database management system used f
 
 ### Back-up
 To `dump` the PostgreSQL database, you can use the `pg_dump` command-line utility.
-To back-up your database
+To back up your database
 
 ```
 pg_dump -h localhost -U "<user>" "<dbName>" -Fc > /tmp/back-up.sql

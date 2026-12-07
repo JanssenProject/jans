@@ -2459,7 +2459,7 @@
 
 <h1 id="acrouter-script-for-2fa">ACRouter Script for 2FA<a class="headerlink" href="#acrouter-script-for-2fa" title="Permanent link">#</a></h1>
 <h2 id="user-journey">User Journey<a class="headerlink" href="#user-journey" title="Permanent link">#</a></h2>
-<p>Janssen's authentication server can integrate with any number of authentication mechanisms from different vendors. Factoring the pros and cons of each method, organizations can offer a diverse set of options. A users can register multiple types of credentials and use any preferred credential to perform a login.</p>
+<p>Janssen's authentication server can integrate with any number of authentication mechanisms from different vendors. Factoring the pros and cons of each method, organizations can offer a diverse set of options. A user can register multiple types of credentials and use any preferred credential to perform a login.</p>
 <p>An ACRouter Script is a <code>PersonAuthenticationType</code> script orchestrates a 2FA flow by delegating specific implementation details of authentication methods to other scripts. This allows the flow to present users with alternatives in case some credential is not working as expected or is lost.</p>
 <p><img alt="image" src="https://user-images.githubusercontent.com/12072533/210232644-5fa4526a-2804-4b5f-85fe-1a01895a7238.png" /></p>
 <h3 id="authentication-flow">Authentication flow<a class="headerlink" href="#authentication-flow" title="Permanent link">#</a></h3>
@@ -2501,7 +2501,7 @@ The <code>passwordless</code> script offers a 2 steps authentication flow with u
 1. Turn 2FA on and off</p>
 <h3 id="adding-a-new-authentication-method-as-an-alternative-authentication-method">Adding a new authentication method as an "alternative authentication method":<a class="headerlink" href="#adding-a-new-authentication-method-as-an-alternative-authentication-method" title="Permanent link">#</a></h3>
 <h4 id="step-1-write-a-custom-script">Step 1: Write a custom script:<a class="headerlink" href="#step-1-write-a-custom-script" title="Permanent link">#</a></h4>
-<p>Ensure the following preconditions are met so that the authentication mehtod integrates seamlessly within flow:
+<p>Ensure the following preconditions are met so that the authentication method integrates seamlessly within flow:
 1. The orchestrator script looks for authentication method scripts under <code>/opt/jans/python/libs</code>.  Write a custom script that focuses only on authentication. The script file name should follow naming convention like <code>orchestratorName-external_acrName</code> e.g. <code>casa-external_fido2</code> or <code>pwdless-external_fido2</code>
 1. For step 1, <code>prepareForStep</code> must only return <code>True</code><br />
 1. For step 1, <code>getExtraParametersForStep</code> must only return <code>None</code><br />
@@ -2600,7 +2600,7 @@ Here <code>ELEMENT_ID</code> is the identifier for the HTML node that wraps all 
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    December 17, 2025
+    December 07, 2026
   </span>
 
     

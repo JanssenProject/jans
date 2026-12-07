@@ -2952,7 +2952,7 @@ is issued and that is the one they complete — the first is simply left untouch
 sign-in, attributed to no user at all. They are skipped rather than recorded under a different
 label because the server cannot tell the two cases apart: a usernameless ceremony nobody looked at
 and one the user engaged with and gave up on are both just <code>pending</code> when the window elapses.</p>
-<p>They keep the behaviour they had before abandonment recording existed — they stay <code>pending</code> and the
+<p>They keep the behavior they had before abandonment recording existed — they stay <code>pending</code> and the
 cleaner removes them. <code>abandonmentRate</code> therefore covers ceremonies issued for a named user.</p>
 <p><code>abandonmentRate</code> and <code>dropOffRate</code> answer different questions and are reported side by side.
 <code>dropOffRate</code> is inferred as the residual of attempts minus completions, so it also absorbs
@@ -3268,7 +3268,7 @@ parameters, and response schemas, use the Swagger spec:</p>
 <code>REGISTRATION</code> or <code>AUTHENTICATION</code>.</p>
 <p><code>analytics/errors</code> also accepts an optional <code>operationType</code> query parameter. Without it the rates
 cover registration and authentication together, which cannot tell a deployment with healthy sign-in
-and poor enrolment apart from the reverse — pass it to read one ceremony at a time:</p>
+and poor enrollment apart from the reverse — pass it to read one ceremony at a time:</p>
 <div class="highlight"><pre><span></span><code>curl<span class="w"> </span>-s<span class="w"> </span><span class="s2">&quot;</span><span class="nv">$BASE</span><span class="s2">/analytics/errors?</span><span class="nv">$RANGE</span><span class="s2">&amp;operationType=AUTHENTICATION&quot;</span>
 </code></pre></div>
 <h2 id="sample-dashboard">Sample dashboard<a class="headerlink" href="#sample-dashboard" title="Permanent link">#</a></h2>
@@ -3342,7 +3342,7 @@ is given below.</p>
 <p>Deployments created before the column widths were corrected store the metrics tables with
 64-character columns, which is too small for a browser user agent. Every write is then
 rejected and the tables stay empty — with the aggregation job still running normally and
-reporting success, since it has nothing to summarise.</p>
+reporting success, since it has nothing to summarize.</p>
 <p>New VM installs and container/Kubernetes deployments are handled automatically: the
 persistence loader compares the declared schema against the live one and widens the columns
 on its next run. An existing VM install needs the change applied once, by hand.</p>
@@ -3471,9 +3471,9 @@ over from earlier traffic reading as a successful migration.</p>
   <code>NoClassDefFoundError: Could not initialize class ...Fido2UserMetricsService</code>, which
   indicates the configuration keys are missing.</li>
 <li><strong>Query 3</strong> must return exactly one row, and only after the scheduler has run for the hour
-  <em>following</em> the one containing your attempt: it summarises the previous completed hour, a few
+  <em>following</em> the one containing your attempt: it summarizes the previous completed hour, a few
   minutes past each hour, in UTC. This table is the only proof that the aggregation ran — the
-  job logs <code>Hourly aggregation completed</code> even when it finds nothing to summarise.</li>
+  job logs <code>Hourly aggregation completed</code> even when it finds nothing to summarize.</li>
 </ul>
 <p>If you cannot reach the database directly, the raw entries are also available over the API.
 This substitutes for query 1 only; it reads raw entries and cannot confirm that the aggregation
@@ -3549,7 +3549,7 @@ ran:</p>
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    October 27, 2026
+    December 07, 2026
   </span>
 
     

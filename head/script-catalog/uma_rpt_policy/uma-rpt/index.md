@@ -1,5 +1,5 @@
 # UMA RPT Policy
-This is a special script for UMA. It allows an admin to protect UMA scopes with policies. It is possible to add more than one UMA policy to an UMA scope. On requesting access to a specified resource, the application should call specified UMA policies in order to grant or deny access.
+This is a special script for UMA. It allows an admin to protect UMA scopes with policies. It is possible to add more than one UMA policy to a UMA scope. On requesting access to a specified resource, the application should call specified UMA policies in order to grant or deny access.
 
 ## Interface
 The UMA RPT Authorization Policy script implements the [UmaRptPolicyType](https://github.com/JanssenProject/jans/blob/main/jans-core/script/src/main/java/io/jans/model/custom/script/type/uma/UmaRptPolicyType.java) interface. This extends methods from the base script type in addition to adding new method:
@@ -7,7 +7,7 @@ The UMA RPT Authorization Policy script implements the [UmaRptPolicyType](https:
 ### Inherited Methods
 | Method header | Method description |
 |:-----|:------|
-| `def init(self, customScript, configurationAttributes)` | This method is only called once during the script initialization. It can be used for global script initialization, initiate objects etc |
+| `def init(self, customScript, configurationAttributes)` | This method is only called once during the script initialization. It can be used for global script initialization, initiate objects etc. |
 | `def destroy(self, configurationAttributes)` | This method is called once to destroy events. It can be used to free resource and objects created in the `init()` method |
 | `def getApiVersion(self, configurationAttributes, customScript)` | The getApiVersion method allows API changes in order to do transparent migration from an old script to a new API. Only include the customScript variable if the value for getApiVersion is greater than 10 |
 

@@ -1,6 +1,6 @@
 # MySQL Operation
 
-Below operations require to log into MySQL workspace first with command: `mysql`
+Below operations require logging into MySQL workspace first with command: `mysql`
 
 ### **Change password for user `jans`** :
 

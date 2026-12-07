@@ -26,4 +26,4 @@ OpenID authentication, using the `prompt` and `acr_values` parameters mentioned
 above.
 
 If you want to see an example of how a client implements stepped-up
-authentication, you should checkout this [mod_auth_openidc wiki page](https://github.com/zmartzone/mod_auth_openidc/wiki/Step-up-Authentication).
+authentication, you should check out this [mod_auth_openidc wiki page](https://github.com/zmartzone/mod_auth_openidc/wiki/Step-up-Authentication).

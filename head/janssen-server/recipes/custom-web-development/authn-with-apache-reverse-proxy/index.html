@@ -877,7 +877,7 @@
 <p><img alt="Component Diagram" src="../../../../assets/image-howto-mod-auth-comp-04222022.png" /></p>
 <p>In this setup, we have four important components.
 - <strong>Protected resource</strong> is a resource that we need to protect using authentication. A web application for example. 
-- <strong>User workstation</strong> is from where the user will use a browser(i.e user agent) to access the protected resource
+- <strong>User workstation</strong> is from where the user will use a browser(i.e. user agent) to access the protected resource
 - <strong>Apache reverse proxy with mod_auth_openidc</strong> is our reverse proxy server and relying party.
   - <em>Reverse Proxy</em>: In our setup protected resources will be accessible through the proxy's FQDN <code>https://test.apache.rp.io</code>. For simplicity, we will use a CGI script as a protected resource and host it on the Apache proxy itself. In a typical production setup, protected resources are usually hosted on a separate server. 
   - <em>Relying Party</em>: We will use Apache module <a href="https://github.com/zmartzone/mod_auth_openidc">mod_auth_openidc</a> to provide relying party(RP) functionality. RP implements authentication flows from OpenID Connect specification. For each incoming request, RP ensures that the request is authenticated. If the request is not pre-authenticated, then RP will coordinate with Janssen Server to integrate authentication.
@@ -923,7 +923,7 @@ grantTypes: authorization_code
 </li>
 <li>Now next step is for <code>jans-cli</code> to post this JSON schema to Janssen Server to actually register new client. To do this, input <code>y</code> on the prompt.</li>
 <li>
-<p>If the client is successfully registered then we will receive JSON data back. This data describes newly registered client. Some of these values from this JSON response, like <code>inum</code> and <code>clientSecret</code>, will be required when we configure <code>mod_auth_openidc</code> as a client. So keep this reponse JSON handy. See a sample of JSON response below:</p>
+<p>If the client is successfully registered then we will receive JSON data back. This data describes newly registered client. Some of these values from this JSON response, like <code>inum</code> and <code>clientSecret</code>, will be required when we configure <code>mod_auth_openidc</code> as a client. So keep this response JSON handy. See a sample of JSON response below:</p>
 <div class="highlight"><pre><span></span><code>{
   &quot;dn&quot;: &quot;inum=165bdf95-f15e-44f0-bdd7-cdac71fda8e0,ou=clients,o=jans&quot;,
   &quot;inum&quot;: &quot;165bdf95-f15e-44f0-bdd7-cdac71fda8e0&quot;,
@@ -1078,7 +1078,7 @@ OIDCCryptoPassphrase &lt;crypto-passphrase-of-choice&gt;
 <ul>
 <li>Accessing <code>https://test.apache.rp.io/cgi-bin/printHeaders.py</code> should redirect to the Janssen authentication screen.</li>
 <li>Upon valid authentication, Janssen Server will present the user with a consent screen where the user will be able to allow user attributes that can be provided to the app</li>
-<li>If allowed, the user will be successfully taken to the <code>printHeaders.py</code> page. In the process, <code>mod_auth_openidc</code> also requests user claims (i.e attributes) from the <code>/userinfo</code> endpoint of the Janssen Server. And makes these claims available as environment variables to the application.</li>
+<li>If allowed, the user will be successfully taken to the <code>printHeaders.py</code> page. In the process, <code>mod_auth_openidc</code> also requests user claims (i.e. attributes) from the <code>/userinfo</code> endpoint of the Janssen Server. And makes these claims available as environment variables to the application.</li>
 <li><code>printHeaders.py</code> prints all the environment variables, along with user claims received from the Janssen Server. The application can use this information to identify the user and also enforce access policies. Sample output below shows some of this user information and token information printed as part of environment variables:</li>
 </ul>
 <div class="highlight"><pre><span></span><code>Environment Variables
@@ -1177,7 +1177,7 @@ SSL_TLS_SNI: test.apache.rp.io
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    December 04, 2026
+    December 07, 2026
   </span>
 
     

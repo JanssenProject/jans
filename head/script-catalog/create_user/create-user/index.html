@@ -3567,9 +3567,9 @@
 <h1 id="create-user-custom-script">Create User Custom Script<a class="headerlink" href="#create-user-custom-script" title="Permanent link">#</a></h1>
 <p>"CreateUser" custom script is used when Authorization Endpoint is called with <code>prompt=create</code> parameter.
 In this case AS shows user registration form instead of authn/authz UI.
-"CreateUser" custom script allows inject/modify user registration process.</p>
+"CreateUser" custom script allows you to inject/modify user registration process.</p>
 <h2 id="behavior">Behavior<a class="headerlink" href="#behavior" title="Permanent link">#</a></h2>
-<p>When AS receives request on Authorization Endpoint with <code>prompt=create</code> it redirect to user creation page.</p>
+<p>When AS receives request on Authorization Endpoint with <code>prompt=create</code> it redirects to user creation page.</p>
 <p>Example of initial request (line breaks are for display purpose only)
 <div class="highlight"><pre><span></span><code>https://sample.as.com/jans-auth/restv1/authorize?
     response_type=code+token&amp;
@@ -3598,7 +3598,7 @@ use <code>getCreateUserPage</code> method.</p>
 <span class="w">    </span><span class="p">}</span>
 </code></pre></div>
 <p>Once user is redirected, it enters all details and hits action button.
-At this point <code>prepare</code> method is called. It can be used to make preparetions needed for business logic.
+At this point <code>prepare</code> method is called. It can be used to make preparations needed for business logic.
 <code>prepare</code> method must return <code>true</code>. If <code>false</code> is returned, AS will show error and user registration will be interrupted.</p>
 <div class="highlight"><pre><span></span><code><span class="w">    </span><span class="kd">public</span><span class="w"> </span><span class="kt">boolean</span><span class="w"> </span><span class="nf">prepare</span><span class="p">(</span><span class="n">Object</span><span class="w"> </span><span class="n">context</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
 <span class="w">        </span><span class="c1">// make some preparations</span>
@@ -3647,7 +3647,7 @@ At this point <code>prepare</code> method is called. It can be used to make prep
 <tbody>
 <tr>
 <td style="text-align: left;"><code>def init(self, customScript, configurationAttributes)</code></td>
-<td style="text-align: left;">This method is only called once during the script initialization. It can be used for global script initialization, initiate objects etc</td>
+<td style="text-align: left;">This method is only called once during the script initialization. It can be used for global script initialization, initiate objects etc.</td>
 </tr>
 <tr>
 <td style="text-align: left;"><code>def destroy(self, configurationAttributes)</code></td>
@@ -3670,7 +3670,7 @@ At this point <code>prepare</code> method is called. It can be used to make prep
 <tbody>
 <tr>
 <td style="text-align: left;"><code>def getCreateUserPage(self, context)</code></td>
-<td style="text-align: left;">Called when the prompt=create authorization request is send and AS figuring out the right page to land the end-user</td>
+<td style="text-align: left;">Called when the prompt=create authorization request is sent and AS figuring out the right page to land the end-user</td>
 </tr>
 <tr>
 <td style="text-align: left;"><code>def prepare(self, context)</code></td>
@@ -3678,7 +3678,7 @@ At this point <code>prepare</code> method is called. It can be used to make prep
 </tr>
 <tr>
 <td style="text-align: left;"><code>def createUser(self, context)</code></td>
-<td style="text-align: left;">Called right before user object persistence which allows to modify user object</td>
+<td style="text-align: left;">Called right before user object persistence which allows you to modify user object</td>
 </tr>
 <tr>
 <td style="text-align: left;"><code>def buildPostAuthorizeUrl(self, context)</code></td>
@@ -3868,7 +3868,7 @@ At this point <code>prepare</code> method is called. It can be used to make prep
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    February 04, 2026
+    December 07, 2026
   </span>
 
     

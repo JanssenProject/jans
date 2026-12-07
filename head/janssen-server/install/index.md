@@ -28,7 +28,7 @@ configuration tool to perform any other last mile configuration.
 The Janssen Project gives you a few options to store data: MySQL, Postgres.
 You can also configure an in-memory cache
 server like Redis. Sometimes installation and configuration of this database
-is included in the setup process. Sometimes, you need to setup the database
+is included in the setup process. Sometimes, you need to set up the database
 ahead of time. Please refer to the database instructions specific for your
 choice. And of course, you may need to refer to the database documentation
 itself--we don't want to duplicate any of that third party content.

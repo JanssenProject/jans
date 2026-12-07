@@ -102,7 +102,7 @@ sign-in, attributed to no user at all. They are skipped rather than recorded und
 label because the server cannot tell the two cases apart: a usernameless ceremony nobody looked at
 and one the user engaged with and gave up on are both just `pending` when the window elapses.
 
-They keep the behaviour they had before abandonment recording existed — they stay `pending` and the
+They keep the behavior they had before abandonment recording existed — they stay `pending` and the
 cleaner removes them. `abandonmentRate` therefore covers ceremonies issued for a named user.
 
 `abandonmentRate` and `dropOffRate` answer different questions and are reported side by side.
@@ -365,7 +365,7 @@ parameters, and response schemas, use the Swagger spec:
 
 `analytics/errors` also accepts an optional `operationType` query parameter. Without it the rates
 cover registration and authentication together, which cannot tell a deployment with healthy sign-in
-and poor enrolment apart from the reverse — pass it to read one ceremony at a time:
+and poor enrollment apart from the reverse — pass it to read one ceremony at a time:
 
 ```bash
 curl -s "$BASE/analytics/errors?$RANGE&operationType=AUTHENTICATION"
@@ -428,7 +428,7 @@ is given below.
 Deployments created before the column widths were corrected store the metrics tables with
 64-character columns, which is too small for a browser user agent. Every write is then
 rejected and the tables stay empty — with the aggregation job still running normally and
-reporting success, since it has nothing to summarise.
+reporting success, since it has nothing to summarize.
 
 New VM installs and container/Kubernetes deployments are handled automatically: the
 persistence loader compares the declared schema against the live one and widens the columns
@@ -566,9 +566,9 @@ Reading the results:
   `NoClassDefFoundError: Could not initialize class ...Fido2UserMetricsService`, which
   indicates the configuration keys are missing.
 - **Query 3** must return exactly one row, and only after the scheduler has run for the hour
-  *following* the one containing your attempt: it summarises the previous completed hour, a few
+  *following* the one containing your attempt: it summarizes the previous completed hour, a few
   minutes past each hour, in UTC. This table is the only proof that the aggregation ran — the
-  job logs `Hourly aggregation completed` even when it finds nothing to summarise.
+  job logs `Hourly aggregation completed` even when it finds nothing to summarize.
 
 If you cannot reach the database directly, the raw entries are also available over the API.
 This substitutes for query 1 only; it reads raw entries and cannot confirm that the aggregation

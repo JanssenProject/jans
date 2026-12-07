@@ -2010,13 +2010,13 @@
 <h1 id="monitoring-user-configuration-with-scim">Monitoring User configuration with SCIM<a class="headerlink" href="#monitoring-user-configuration-with-scim" title="Permanent link">#</a></h1>
 <h2 id="how-is-scim-data-stored">How is SCIM data stored?<a class="headerlink" href="#how-is-scim-data-stored" title="Permanent link">#</a></h2>
 <p>SCIM <a href="https://datatracker.ietf.org/doc/html/rfc7643">schema spec</a> does not use LDAP attribute names but a different naming convention for resource attributes (note this is not the case of custom attributes where the SCIM name used is that of the LDAP attribute).</p>
-<p>It is possible to determine if a given LDAP attribute is being mapped to a SCIM attribute. For that you need to check in Jans TUI <code>Auth-Server &gt;&gt; Attributes</code> and click on any attributes. Check <code>Include in SCIM Extension:</code> is <code>true</code> or <code>false</code>. Whenever you try to map any LDAP attribute to a SCIM attribute keep it's value <code>true</code>.</p>
+<p>It is possible to determine if a given LDAP attribute is being mapped to a SCIM attribute. For that you need to check in Jans TUI <code>Auth-Server &gt;&gt; Attributes</code> and click on any attributes. Check <code>Include in SCIM Extension:</code> is <code>true</code> or <code>false</code>. Whenever you try to map any LDAP attribute to a SCIM attribute keep its value <code>true</code>.</p>
 <h2 id="fido-devices">FIDO Devices<a class="headerlink" href="#fido-devices" title="Permanent link">#</a></h2>
 <p>A FIDO device represents a user credential stored in the Jans Server database that is compliant with the <a href="https://fidoalliance.org/">FIDO</a> standard. These devices are used as a second factor in a setting of strong authentication.</p>
 <p>FIDO devices were superseded by <a href="#fido2-devices">FIDO2</a> devices in Jans Server.</p>
 <h2 id="fido2-devices">FIDO2 devices<a class="headerlink" href="#fido2-devices" title="Permanent link">#</a></h2>
 <p>FIDO2 devices are credentials that adhere to the more current Fido 2.0 initiative (WebAuthn + CTAP). Examples of FIDO2 devices are USB security keys and Super Gluu devices.</p>
-<p>The SCIM endpoints for FIDO2 allow application developers to query, update and delete already existing devices. Addition of devices does not take place through the service since this process requires direct end-user interaction, ie. device enrolling.</p>
+<p>The SCIM endpoints for FIDO2 allow application developers to query, update and delete already existing devices. Addition of devices does not take place through the service since this process requires direct end-user interaction, i.e. device enrolling.</p>
 <p>The schema attributes for a device of this kind can be found by hitting the URL  <code>https://&lt;jans-server&gt;/jans-scim/restv1/v2/Schemas/urn:ietf:params:scim:schemas:core:2.0:Fido2Device</code></p>
 <p>To distinguish between regular FIDO2 and SuperGluu devices, note only SuperGluu entries have the attribute <code>deviceData</code> populated (i.e. not null)</p>
 <h3 id="example-querying-enrolled-devices">Example: Querying Enrolled Devices<a class="headerlink" href="#example-querying-enrolled-devices" title="Permanent link">#</a></h3>
@@ -2090,7 +2090,7 @@
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    April 28, 2026
+    December 07, 2026
   </span>
 
     

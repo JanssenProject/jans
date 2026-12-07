@@ -30377,7 +30377,7 @@ The following properties represent the dynamic configuration for the Janssen FID
 | `fido2DeviceInfoCollection` | `true` | Whether device info (browser, OS, device type) is collected and stored with passkey metrics. |
 | `fido2ErrorCategorization` | `true` | Whether passkey operation failures are categorized for the error-analysis endpoint. |
 | `fido2PerformanceMetrics` | `true` | Whether passkey operation durations are tracked for performance analytics. |
-| `trustedProxyEnabled` | `true`, `false`, or unset | Whether forwarded proxy headers may be trusted when recording the client IP on a metrics entry. Unset keeps the legacy behaviour of trusting them unconditionally; `false` never reads them; `true` trusts them only from the addresses in `trustedProxyIpRanges`. See [Client IP in metrics](#client-ip-in-metrics). |
+| `trustedProxyEnabled` | `true`, `false`, or unset | Whether forwarded proxy headers may be trusted when recording the client IP on a metrics entry. Unset keeps the legacy behavior of trusting them unconditionally; `false` never reads them; `true` trusts them only from the addresses in `trustedProxyIpRanges`. See [Client IP in metrics](#client-ip-in-metrics). |
 | `trustedProxyIpRanges` | `["10.0.0.0/8", "192.168.1.0/24"]` | Reverse-proxy source addresses whose forwarded headers are trusted, in CIDR notation. Only consulted when `trustedProxyEnabled` is `true`; an empty list trusts nothing. |
 | `fido2Configuration` | Object | Nested object containing FIDO2 protocol-specific details (see structure below). |
 
@@ -30388,7 +30388,7 @@ The `ipAddress` recorded on a passkey metrics entry is taken from forwarded prox
 came from. Those headers are set by whoever sends the request, so `trustedProxyEnabled` controls whether
 they are believed:
 
-| Value | Behaviour |
+| Value | Behavior |
 | :--- | :--- |
 | unset (default) | Headers are trusted unconditionally. Any caller able to reach a FIDO2 endpoint can choose the address recorded against its own ceremony. |
 | `false` | Headers are ignored; the connecting address is recorded. |
@@ -30450,7 +30450,7 @@ This nested block defines WebAuthn and FIDO2 attestation and assertion policy be
 | `unfinishedRequestExpiration` | Integer | `120` | Expiration time in seconds for incomplete registration/authentication requests. |
 | `metadataRefreshInterval` | Integer | `1296000` | Expiration time in seconds (e.g., 15 days) before checking and reloading the FIDO Alliance MDS TOC. |
 | <span id="servermetadatafolder">`serverMetadataFolder`</span> | String | `"/etc/jans/conf/fido2/server_metadata"` | Folder where local vendor metadata statement JSON files are placed manually. |
-| `enabledFidoAlgorithms` | Array of Strings | `["RS256", "ES256"]` | Enabled cryptographic signing algorithms allowed for credentials. Accepted names: `RS256`, `RS384`, `RS512`, `RS65535`, `PS256`, `PS384`, `PS512`, `ES256`, `ES384`, `ES512`, `ESP256`, `ESP384`, `EdDSA`, `Ed25519`, `Ed448`, `ML-DSA-44`, `ML-DSA-65`, `ML-DSA-87` — the algorithms the server can both advertise and complete a registration with. When unset, the server advertises `RS256`, `ES256` and `EdDSA`. An unrecognised name is ignored. A recognised name the deployment cannot actually complete a registration with is logged at `ERROR` and left out of `pubKeyCredParams` — see [Advertised algorithms](#advertised-algorithms). |
+| `enabledFidoAlgorithms` | Array of Strings | `["RS256", "ES256"]` | Enabled cryptographic signing algorithms allowed for credentials. Accepted names: `RS256`, `RS384`, `RS512`, `RS65535`, `PS256`, `PS384`, `PS512`, `ES256`, `ES384`, `ES512`, `ESP256`, `ESP384`, `EdDSA`, `Ed25519`, `Ed448`, `ML-DSA-44`, `ML-DSA-65`, `ML-DSA-87` — the algorithms the server can both advertise and complete a registration with. When unset, the server advertises `RS256`, `ES256` and `EdDSA`. An unrecognized name is ignored. A recognized name the deployment cannot actually complete a registration with is logged at `ERROR` and left out of `pubKeyCredParams` — see [Advertised algorithms](#advertised-algorithms). |
 | `rp` | Array of Objects | `[ { "id": "https://jans.io", "origins": ["jans.io"] } ]` | Relying Party (RP) configuration mapping expected IDs to valid origins. Each entry may also carry a `policy` object — see [Per-relying-party policy](#per-relying-party-policy). It may also list `androidApps` and `iosApps` — see [Native applications of a relying party](#native-applications-of-a-relying-party). |
 | `metadataServers` | Array of Objects | `[ { "url": "https://mds.fidoalliance.org/" } ]` | External FIDO Metadata Service endpoints to download statement catalogs. |
 | `disableMetadataService` | Boolean | `false` | If set to `true`, the FIDO2 server skips validating authenticators against the MDS3 service. |
@@ -30664,7 +30664,7 @@ Ed25519 and Ed448 keys are accepted under it. `Ed25519` and `Ed448` are separate
 points that name their curve: a credential pairing `Ed25519` with an Ed448 key, or the reverse, is rejected
 during registration.
 
-Existing credentials are unaffected — they were registered under `EdDSA`, whose behaviour is unchanged.
+Existing credentials are unaffected — they were registered under `EdDSA`, whose behavior is unchanged.
 
 ### Post-quantum algorithms (ML-DSA)
 
@@ -31104,7 +31104,7 @@ sign-in, attributed to no user at all. They are skipped rather than recorded und
 label because the server cannot tell the two cases apart: a usernameless ceremony nobody looked at
 and one the user engaged with and gave up on are both just `pending` when the window elapses.
 
-They keep the behaviour they had before abandonment recording existed — they stay `pending` and the
+They keep the behavior they had before abandonment recording existed — they stay `pending` and the
 cleaner removes them. `abandonmentRate` therefore covers ceremonies issued for a named user.
 
 `abandonmentRate` and `dropOffRate` answer different questions and are reported side by side.
@@ -31367,7 +31367,7 @@ parameters, and response schemas, use the Swagger spec:
 
 `analytics/errors` also accepts an optional `operationType` query parameter. Without it the rates
 cover registration and authentication together, which cannot tell a deployment with healthy sign-in
-and poor enrolment apart from the reverse — pass it to read one ceremony at a time:
+and poor enrollment apart from the reverse — pass it to read one ceremony at a time:
 
 ```bash
 curl -s "$BASE/analytics/errors?$RANGE&operationType=AUTHENTICATION"
@@ -31430,7 +31430,7 @@ is given below.
 Deployments created before the column widths were corrected store the metrics tables with
 64-character columns, which is too small for a browser user agent. Every write is then
 rejected and the tables stay empty — with the aggregation job still running normally and
-reporting success, since it has nothing to summarise.
+reporting success, since it has nothing to summarize.
 
 New VM installs and container/Kubernetes deployments are handled automatically: the
 persistence loader compares the declared schema against the live one and widens the columns
@@ -31568,9 +31568,9 @@ Reading the results:
   `NoClassDefFoundError: Could not initialize class ...Fido2UserMetricsService`, which
   indicates the configuration keys are missing.
 - **Query 3** must return exactly one row, and only after the scheduler has run for the hour
-  *following* the one containing your attempt: it summarises the previous completed hour, a few
+  *following* the one containing your attempt: it summarizes the previous completed hour, a few
   minutes past each hour, in UTC. This table is the only proof that the aggregation ran — the
-  job logs `Hourly aggregation completed` even when it finds nothing to summarise.
+  job logs `Hourly aggregation completed` even when it finds nothing to summarize.
 
 If you cannot reach the database directly, the raw entries are also available over the API.
 This substitutes for query 1 only; it reads raw entries and cannot confirm that the aggregation
@@ -31755,7 +31755,7 @@ as a generic registration failure. An authenticator that was working yesterday s
 and nothing in the response says why.
 
 The FIDO2 server exposes read-only endpoints that make the trust state visible. They are diagnostics
-only — they never change attestation behaviour.
+only — they never change attestation behavior.
 
 ## Attestation configuration
 
@@ -31792,7 +31792,7 @@ only — they never change attestation behaviour.
 `attestationMode` is set in the [FIDO2 configuration](./fido2-server-properties-config.md) and defaults
 to `monitor`.
 
-| Mode | Behaviour |
+| Mode | Behavior |
 | --- | --- |
 | `disabled` | Attestation is not validated. |
 | `monitor` | Attestation is validated and logged, but a failure does **not** reject the registration. |
@@ -31812,7 +31812,7 @@ to `monitor`.
     `enforced`.
 
 `attestationModeRecognized` is `false` when the configured value is not one of the three modes above —
-for example a typo such as `Enforce`. An unrecognised value leaves the server in lenient behaviour, so
+for example a typo such as `Enforce`. An unrecognized value leaves the server in lenient behavior, so
 this flag is worth checking when enforcement appears not to be taking effect.
 
 `metadataServiceDisabled` reflects the `disableMetadataService` setting. When it is `true`, attestation
@@ -31985,7 +31985,7 @@ attestation format the mode does not permit, for instance — appear in `reasonC
 ## Troubleshooting
 
 **Enforcement does not seem to apply.** Check `attestationMode` and `attestationModeRecognized`. An
-unrecognised mode value silently leaves the server lenient.
+unrecognized mode value silently leaves the server lenient.
 
 **Unapproved authenticators are being registered.** The default `monitor` mode does not reject them.
 Check `unattestedAuthenticatorsAllowed`; only `enforced` will keep them out.
@@ -32287,7 +32287,7 @@ configuration tool to perform any other last mile configuration.
 The Janssen Project gives you a few options to store data: MySQL, Postgres.
 You can also configure an in-memory cache
 server like Redis. Sometimes installation and configuration of this database
-is included in the setup process. Sometimes, you need to setup the database
+is included in the setup process. Sometimes, you need to set up the database
 ahead of time. Please refer to the database instructions specific for your
 choice. And of course, you may need to refer to the database documentation
 itself--we don't want to duplicate any of that third party content.
@@ -33565,7 +33565,6 @@ Installing the Janssen software on a VM is a three step process:
 
 After this process, you should have the Janssen Project software running,
 and you'll be ready to start registering OAuth clients, customizing
-
 your login pages, and doing all the other stuff that Janssen Server enables.
 
 You can check GitHub for the latest [Releases](https://github.com/JanssenProject/jans/releases/latest). The instructions for the various packages also give you a shortcut
@@ -33808,7 +33807,7 @@ curl https://raw.githubusercontent.com/JanssenProject/jans/vreplace-janssen-vers
    ```
 
    Installer can be run with all the arguments provided via command-line
-   at the time of invocking the install script. This enables prompt-less
+   at the time of invoking the install script. This enables prompt-less
    installation. For example, see the command below:
 
    ```bash
@@ -33994,7 +33993,7 @@ If you have selected Casa during installation you can access Casa using url``` h
 
 To enable communication with Janssen Server over TLS (https) in a production
 environment, Janssen Server needs details about CA certificate. Update the
-HTTPS cofiguration file `https_jans.conf` as shown below:
+HTTPS configuration file `https_jans.conf` as shown below:
 
 !!! Note
     Want to use `Let's Encrypt` to get a certificate? Follow [this guide](../../../contribute/developer-faq.md#how-to-get-certificate-from-lets-encrypt).
@@ -34205,7 +34204,7 @@ If you have selected Casa during installation you can access Casa using url ```h
 
 To enable communication with Janssen Server over TLS (https) in a production
 environment, Janssen Server needs details about CA certificate. Update the
-HTTPS cofiguration file `https_jans.conf` as shown below:
+HTTPS configuration file `https_jans.conf` as shown below:
 
 !!! Note
     Want to use `Let's Encrypt` to get a certificate? Follow [this guide](../../../contribute/developer-faq.md#how-to-get-certificate-from-lets-encrypt).
@@ -34591,7 +34590,7 @@ Janssen Server requires the following ports to be open for incoming connections.
 | 443  | TCP      | TLS/HTTP        |
 
 You may want to use a redirect on port 80 to 443, although it is not required.
-Of course you will also need some way to login to your server, but that is
+Of course you will also need some way to log in to your server, but that is
 out of scope of these docs.
 
 Check your server firewall documentation to configure your firewall to
@@ -34733,7 +34732,7 @@ helm install <release-name> janssen/janssen -f values.yaml --version=<replace-ja
 
 ## Automatic Backup and Restore
 
-There are several tools that helps in automatic backups and restore, like [Kasten K10](https://www.kasten.io/kubernetes/use-cases/backup-restore).
+There are several tools that help in automatic backups and restore, like [Kasten K10](https://www.kasten.io/kubernetes/use-cases/backup-restore).
 
 You can follow online [guides](https://medium.com/geekculture/kubernetes-backup-restore-is-now-effortless-e788fccd8cde) to deploy it and use it to configure automatic backups.
 
@@ -35532,7 +35531,7 @@ Here's a screenshot of the customized error page.
    This guide shows how to store and retrieve jans `configmaps` and `secrets` externally in `AWS Secrets Manager`, `GCP Secret Manager` and `Vault`.
 
 !!! Note
-    Configmaps and Secrets are stored as a collection of key-value pairs. A secret in AWS/GCP Secret Manager has a max size of 65536 bytes. So the collection of key-value pairs is splitted between secrets, and thus note that during secrets [retrieval](#retrieve-secrets) it's possible that a single key-value pair is to be splitted between 2 AWS/GCP secrets.
+    Configmaps and Secrets are stored as a collection of key-value pairs. A secret in AWS/GCP Secret Manager has a max size of 65536 bytes. So the collection of key-value pairs is split between secrets, and thus note that during secrets [retrieval](#retrieve-secrets) it's possible that a single key-value pair is to be split between 2 AWS/GCP secrets.
 
 ##  Create Secrets
 
@@ -35546,7 +35545,7 @@ There are 2 types of Secrets in AWS:
 
 `Configmaps` are stored in a single `String Secret`. It follows the naming convention of `janssen_configs`
 
-`Secrets` are splitted and stored in multiple `Binary Secrets` due to the max size limitation.
+`Secrets` are split and stored in multiple `Binary Secrets` due to the max size limitation.
 
  - `Secrets` follows the naming convention of `janssen_secrets`, `janssen_secrets_1`, `janssen_secrets_2`..etc
 
@@ -35604,7 +35603,7 @@ helm upgrade <helm-release-name> janssen/janssen -f override.yaml -n <namespace>
   kubectl get secret -n <namespace> cn -o json 
   ```
 
-- Secrets in AWS are **splitted** across multiple `BinarySecrets` which is created and retrieved using the CLI/SDK
+- Secrets in AWS are **split** across multiple `BinarySecrets` which is created and retrieved using the CLI/SDK
 
 - Assuming the json is stored in a file named `binary-secrets.json`:
   ```bash
@@ -35766,7 +35765,7 @@ Here is a list of the liveness and readiness probes of the deployed jans compone
 ### auth-server
 
 Auth-sever executes the python3 [healthcheck.py](https://github.com/JanssenProject/jans/blob/main/docker-jans-auth-server/scripts/healthcheck.py) in liveness and readiness probes.
-This python scripts parses the healthcheck endpoint to make sure the status is up.
+This Python script parses the healthcheck endpoint to make sure the status is up.
 
 ```yaml
   livenessProbe:
@@ -35792,7 +35791,7 @@ This python scripts parses the healthcheck endpoint to make sure the status is u
 ```
 ### config-api
 
-The health check of liveness and readiness probes is a HTTP GET request against a config-api endpoint
+The health check of liveness and readiness probes is an HTTP GET request against a config-api endpoint
 
 ```yaml
   livenessProbe:
@@ -35816,7 +35815,7 @@ The health check of liveness and readiness probes is a HTTP GET request against 
 ```
 ### fido2
 
-The health check of liveness and readiness probes is a HTTP GET request against a fido2 endpoint
+The health check of liveness and readiness probes is an HTTP GET request against a fido2 endpoint
 
 ```yaml
   livenessProbe:
@@ -35841,7 +35840,7 @@ The health check of liveness and readiness probes is a HTTP GET request against 
 
 ### scim
 
-The health check of liveness and readiness probes is a HTTP GET request against a scim endpoint
+The health check of liveness and readiness probes is an HTTP GET request against a scim endpoint
 
 ```yaml
   livenessProbe:
@@ -38938,7 +38937,7 @@ in an OAuth access token (using the Update Token script), and then use the
 SCIM interception script to add the respective filters.
 
 In a federated identity topology, you can authenticate a person by redirecting
-their browser to the correct IDP. But what happens when there is more then
+their browser to the correct IDP. But what happens when there is more than
 one IDP? Before the person authenticates, how do you know to which IDP to send
 them? This challenge is called "discovery", "where are you from", or "WAYF".
 
@@ -39074,7 +39073,7 @@ has only two silos of identity data: Jans Auth Server and a MongoDB database
 record. In a case like this, when a person registers through a Person
 Authn Interception Script or Agama flow, you could call an API which updates
 the MongoDB database. It's also possible to implement approval workflows using
-UMA. For example, an API might require an UMA access token (i.e. an RPT token),
+UMA. For example, an API might require a UMA access token (i.e. an RPT token),
 and obtaining this token may require the consent of two different individuals.
 
 But it is worth remembering that the Janssen Platform was not purpose-built for
@@ -39093,7 +39092,7 @@ This planning guide helps you learn about when to use Janssen Server with Kubern
 Whether to use Kubernetes , VM or a cluster of VMs depends on answering several key questions some of which are:
 
 #### What's the size of my organization/customer serving base?
-Answering this question gives the load of authentications per second expected which determines if you are in the threshold of operating a VM for Janssen Server. Anything past 50 auths per second points to a cluster setup which is curerntly Kuberentes. We do plan to support more cloud-native setups soon.
+Answering this question gives the load of authentications per second expected which determines if you are in the threshold of operating a VM for Janssen Server. Anything past 50 auths per second points to a cluster setup which is currently Kubernetes. We do plan to support more cloud-native setups soon.
 
 #### Can my organization handle  min-hrs of downtime?
 This ties to question 1 but even with the best operational automation VM setups restoring/patching a VM will result in downtime.
@@ -39105,7 +39104,7 @@ If your organization works in several regions a VM setup is almost immediately r
 If your organization or your customer base is growing fast rule out a VM setup.
 
 #### Is this an on-premise vs hybrid vs cloud deployment?
-This question weighs on the current infrastructure of your organization. Operating on-premise Kubernetes setups needs generally more technical resources than operating a cloud setup. Comparing that to a VM setup, operating a VM setup is much easier in on-premise setups. The more the momentum of your org pulls to cloud vs onpremise the more it pulls to Kuberetnes vs a VM setup respectively.
+This question weighs on the current infrastructure of your organization. Operating on-premise Kubernetes setups needs generally more technical resources than operating a cloud setup. Comparing that to a VM setup, operating a VM setup is much easier in on-premise setups. The more the momentum of your org pulls to cloud vs on-premise the more it pulls to Kubernetes vs a VM setup respectively.
 
 #### What's my organizations technical expertise level on Kubernetes vs VMs?
 This determines the amount of investment needed to overcome the learning curve to operate a Kubernetes cluster. If your Kubernetes technical resources are low and the above questions point to a VM setup you should think about going with a vm setup. If you got conflicting answers above, for example if the customer size dedicated that you should operate a Kubernetes cluster you need to invest in your technical staff. If you are on the borderline invest in your Kubernetes technical staff while operating a vm setup and prepare to move in the near future.
@@ -39369,7 +39368,7 @@ persistence for VM based non-production deployments**.
 and feeding? Aurora enables you to consume database as a cloud service.
 Scalability is excellent and multi-region deployments are [possible](https://aws.amazon.com/blogs/database/deploy-multi-region-amazon-aurora-applications-with-a-failover-blueprint/).
 The main catch is that write operations are limited to one region, with the
-ability to failover to another region. But to accomplish this, you need a cloud
+ability to fail over to another region. But to accomplish this, you need a cloud
 engineer to implement it.
 
 # Mission
@@ -39411,7 +39410,7 @@ with regard to scaling identity infrastructure.
 
 Janssen Project tackles the most challenging security requirements. This means
 keeping current with OpenID and FIDO self-certifications, creating distributions
-that enables conformance with FIPS 140-2, and implementing best practices for
+that enable conformance with FIPS 140-2, and implementing best practices for
 software development.
 
 Janssen Project is unapologetically Java. The reason is simple: Java has the
@@ -39621,7 +39620,7 @@ are defined for the related scopes; though it simplifies initial testing, we
 recommend disabling this feature in production setups
 
 * `umaRestrictResourceToAssociatedClient` won't allow any other client except
-the one that registered the resource initially to acquire a RPT for it; it's
+the one that registered the resource initially to acquire an RPT for it; it's
 recommended to have it enabled for production setups
 
 If your domain offers two-factor authentication, it's a good idea to enable end
@@ -39662,7 +39661,7 @@ OpenID authentication, using the `prompt` and `acr_values` parameters mentioned
 above.
 
 If you want to see an example of how a client implements stepped-up
-authentication, you should checkout this [mod_auth_openidc wiki page](https://github.com/zmartzone/mod_auth_openidc/wiki/Step-up-Authentication).
+authentication, you should check out this [mod_auth_openidc wiki page](https://github.com/zmartzone/mod_auth_openidc/wiki/Step-up-Authentication).
 
 Warning: business expectations regarding timeouts may drive you crazy. There
 are several timeout values in Janssen Auth Server. Also, web apps and
@@ -39739,7 +39738,7 @@ square-peg situation. But with that said, Auth Server supports it.
 ## API Access Management
 
 Janssen Auth Server is frequently used to issue access tokens to authenticate
-software clients that needs to call an API. The [OAuth WG](https://datatracker.ietf.org/group/oauth/documents/) has published many useful
+software clients that need to call an API. The [OAuth WG](https://datatracker.ietf.org/group/oauth/documents/) has published many useful
 specifications about how to do this securely, and Janssen Server implements [many](../auth-server/README.md#supported-standards) of
 these RFCs and drafts. In OAuth parlance, Jans Auth Server is the Authorization
 Server; and Jans Client API is a service that helps clients with advanced
@@ -39811,7 +39810,7 @@ what's happening: [prompt=create](https://github.com/JanssenProject/jans/issues/
 As we're just displaying a series of web pages, we can display a registration
 form, process the form (with some kind of remote identity proofing?), send an email,
 SMS, Telegram messages, or whatever. Also, frequently social login is tied to
-registration--the first time you login with an external IDP, Auth Server creates
+registration--the first time you log in with an external IDP, Auth Server creates
 an account on the fly with the user claims sent by the remote IDP.
 
 ## Authorization
@@ -39927,7 +39926,7 @@ to your business, the expense of deploying and operating a cluster may not be ju
 
 ## User Journey
 
-Janssen's authentication server can integrate with any number of authentication mechanisms from different vendors. Factoring the pros and cons of each method, organizations can offer a diverse set of options. A users can register multiple types of credentials and use any preferred credential to perform a login.
+Janssen's authentication server can integrate with any number of authentication mechanisms from different vendors. Factoring the pros and cons of each method, organizations can offer a diverse set of options. A user can register multiple types of credentials and use any preferred credential to perform a login.
 
 An ACRouter Script is a `PersonAuthenticationType` script orchestrates a 2FA flow by delegating specific implementation details of authentication methods to other scripts. This allows the flow to present users with alternatives in case some credential is not working as expected or is lost.
 
@@ -39975,7 +39974,7 @@ The `passwordless` script offers a 2 steps authentication flow with username pro
 ### Adding a new authentication method as an "alternative authentication method":
 
 #### Step 1: Write a custom script:
-Ensure the following preconditions are met so that the authentication mehtod integrates seamlessly within flow:
+Ensure the following preconditions are met so that the authentication method integrates seamlessly within flow:
 1. The orchestrator script looks for authentication method scripts under `/opt/jans/python/libs`.  Write a custom script that focuses only on authentication. The script file name should follow naming convention like `orchestratorName-external_acrName` e.g. `casa-external_fido2` or `pwdless-external_fido2`
 1. For step 1, `prepareForStep` must only return `True`  
 1. For step 1, `getExtraParametersForStep` must only return `None`  
@@ -40077,7 +40076,7 @@ A Kubernetes cluster can be created with three nodes or more in one region and t
       microk8s.enable ingress dashboard observability dns metrics-server hostpath-storage registry
       ```
 
-   2. All the other microk8s nodes must be resolvable from within the master. If fqdns are not globally resolved (registered) open the `/etc/hosts` file in the master node and map each hostname of the other nodes. YThe hostname of the other nodes can be obtained by executing the command `hostname`.
+   2. All the other microk8s nodes must be resolvable from within the master. If FQDNs are not globally resolved (registered) open the `/etc/hosts` file in the master node and map each hostname of the other nodes. The hostname of the other nodes can be obtained by executing the command `hostname`.
 
       ```bash
       # If the hostnames are not globally resolvable on master
@@ -40195,7 +40194,7 @@ Loading users requires a hefty but temporary amount of resources. By default, th
     | ENV                              | Description                                                                                                   | Default                |
     |----------------------------------|---------------------------------------------------------------------------------------------------------------|------------------------|
     | `TEST_USERS_PREFIX_STRING`       | The user prefix string attached to the test users loaded                                                      | `test_user`            |
-    | `USER_NUMBER_STARTING_POINT`     | The user number to start from . This is appended to the username i.e test_user0                               | `0`                    |
+    | `USER_NUMBER_STARTING_POINT`     | The user number to start from . This is appended to the username i.e. test_user0                               | `0`                    |
     | `USER_NUMBER_ENDING_POINT`       | The user number to end at.                                                                                    | `50000000`             |
     | `LOAD_USERS_TO_RDBMS`            | Enable loading users to RDBMS persistence. `true` or `false` == ``                                            | `false`                |
     | `USER_SPLIT_PARALLEL_THREADS`    | The number of parallel threads to break the total number users across. This number heavily effects vCPU usage. | `20`                   |
@@ -40637,7 +40636,7 @@ For development and POC purposes, 4GB RAM and 10 GB HDD should be available for 
 
 In this setup, we have four important components.
 - **Protected resource** is a resource that we need to protect using authentication. A web application for example. 
-- **User workstation** is from where the user will use a browser(i.e user agent) to access the protected resource
+- **User workstation** is from where the user will use a browser(i.e. user agent) to access the protected resource
 - **Apache reverse proxy with mod_auth_openidc** is our reverse proxy server and relying party.
   - _Reverse Proxy_: In our setup protected resources will be accessible through the proxy's FQDN `https://test.apache.rp.io`. For simplicity, we will use a CGI script as a protected resource and host it on the Apache proxy itself. In a typical production setup, protected resources are usually hosted on a separate server. 
   - _Relying Party_: We will use Apache module [mod_auth_openidc](https://github.com/zmartzone/mod_auth_openidc) to provide relying party(RP) functionality. RP implements authentication flows from OpenID Connect specification. For each incoming request, RP ensures that the request is authenticated. If the request is not pre-authenticated, then RP will coordinate with Janssen Server to integrate authentication.
@@ -40688,7 +40687,7 @@ To register a new OpenID connect client on the Janssen Server, we will use `jans
 
    - Once values for all the above properties are provided, input `c` at the prompt to instruct `jans-cli` to create schema using inputs provided till now. At this time, `jans-cli` will show the schema(JSON) that will be used to create a new OpenID Connect client on Janssen Server. Verify that schema has captured all the provided inputs correctly.
    - Now next step is for `jans-cli` to post this JSON schema to Janssen Server to actually register new client. To do this, input `y` on the prompt.
-   - If the client is successfully registered then we will receive JSON data back. This data describes newly registered client. Some of these values from this JSON response, like `inum` and `clientSecret`, will be required when we configure `mod_auth_openidc` as a client. So keep this reponse JSON handy. See a sample of JSON response below:
+   - If the client is successfully registered then we will receive JSON data back. This data describes newly registered client. Some of these values from this JSON response, like `inum` and `clientSecret`, will be required when we configure `mod_auth_openidc` as a client. So keep this response JSON handy. See a sample of JSON response below:
    
 
       ```
@@ -40858,7 +40857,7 @@ service apache2 restart
 
 - Accessing `https://test.apache.rp.io/cgi-bin/printHeaders.py` should redirect to the Janssen authentication screen.
 - Upon valid authentication, Janssen Server will present the user with a consent screen where the user will be able to allow user attributes that can be provided to the app
-- If allowed, the user will be successfully taken to the `printHeaders.py` page. In the process, `mod_auth_openidc` also requests user claims (i.e attributes) from the `/userinfo` endpoint of the Janssen Server. And makes these claims available as environment variables to the application.
+- If allowed, the user will be successfully taken to the `printHeaders.py` page. In the process, `mod_auth_openidc` also requests user claims (i.e. attributes) from the `/userinfo` endpoint of the Janssen Server. And makes these claims available as environment variables to the application.
 - `printHeaders.py` prints all the environment variables, along with user claims received from the Janssen Server. The application can use this information to identify the user and also enforce access policies. Sample output below shows some of this user information and token information printed as part of environment variables:
 
 ```
@@ -41454,7 +41453,7 @@ For API specification mappings, refer to the [Config-API OpenAPI Document](../re
 
 
 
-This is a guide for user authentication at any external Social Providers(Google, Apple, Facebook, etc) using Passport-JS(a.k.a "inbound identity").
+This is a guide for user authentication at any external Social Providers(Google, Apple, Facebook, etc.) using Passport-JS(a.k.a. "inbound identity").
 
 ## Components
 
@@ -41483,11 +41482,11 @@ Check [Script](../../script-catalog/person_authentication/passport/passport-soci
 
 ### Setup Passport JS Project
 
-[Passport JS](https://www.passportjs.org/) is very good library in Node JS which helps to add many social provider authentication in project. For this Inbound Jans Flow, You have to make a Passport Node JS project which help to generates auth request for your external social providers, get the user information, and send it to the Janssen Server.
+[Passport JS](https://www.passportjs.org/) is very good library in Node.js which helps to add many social provider authentication in project. For this Inbound Jans Flow, You have to make a Passport Node.js project which helps to generate auth request for your external social providers, get the user information, and send it to the Janssen Server.
 
-Below things need to add in Passport JS Project to setup complete auth flow with Janssen Server.
+Below things need to add in Passport JS Project to set up complete auth flow with Janssen Server.
 
-1. Make a token endpoint which expose token with unique id. Janssen Server will use this endpoint to get token and use this token for secur auth request. Passport Project has to validate this token in Janssen Server request. This is just a simple strategy to protect passport endpoint from spam requests and only allow jans to request it. Code sample:
+1. Make a token endpoint which expose token with unique id. Janssen Server will use this endpoint to get token and use this token for secure auth request. Passport Project has to validate this token in Janssen Server request. This is just a simple strategy to protect passport endpoint from spam requests and only allow jans to request it. Code sample:
 
    ```js
    // Encryption compatible with Jans EncryptionService
@@ -41502,11 +41501,11 @@ Below things need to add in Passport JS Project to setup complete auth flow with
    )
    ```
 
-   You need to use Salt File `/etc/jans/conf/salt` as a secret key. You will get this salt file after Jans intallation. Janssen Server [interception script](../../script-catalog/person_authentication/passport/passport-social-jans-script.py) uses this same file for decryption.
+   You need to use Salt File `/etc/jans/conf/salt` as a secret key. You will get this salt file after Jans installation. Janssen Server [interception script](../../script-catalog/person_authentication/passport/passport-social-jans-script.py) uses this same file for decryption.
 
-1. Create auth request endpoints which will be request by User on Jans auth login page. For Example: Suppose you have added Google strategy in your passport project. In that case you can make a endpoint like `/google/:token`. `google` is provider id in [providers_json_file](#add-passport-social-script). `token` is the same token which we created in above step. Verify it and store its `jwt` claim in `req.session.passportRequestId` for the `request_id` claim below.
+1. Create auth request endpoints which will be request by User on Jans auth login page. For Example: Suppose you have added Google strategy in your passport project. In that case you can make an endpoint like `/google/:token`. `google` is provider id in [providers_json_file](#add-passport-social-script). `token` is the same token which we created in above step. Verify it and store its `jwt` claim in `req.session.passportRequestId` for the `request_id` claim below.
 
-1. After authentication Passport Project has to send encoded userinfo data to Janssen Server `https://<your.jans.server.com>/jans-auth/postlogin.htm`. Below is the Node JS code sample to send POST request with data to Jans Post Login Endpoint.
+1. After authentication Passport Project has to send encoded userinfo data to Janssen Server `https://<your.jans.server.com>/jans-auth/postlogin.htm`. Below is the Node.js code sample to send POST request with data to Jans Post Login Endpoint.
 
    ```js
    const postUrl = "https://<your.jans.server.com>/jans-auth/postlogin.htm"
@@ -41927,7 +41926,7 @@ Auth Server->> Website: Return Access Token with scope containing OTP
 
 ## Implementation details
 
-This implementation has been broken down to 5 parts highlighted in different colours. The details contain sample code that can be used to be build the flow using `Person Authentication Scripts` and `Update Token Scripts`
+This implementation has been broken down to 5 parts highlighted in different colors. The details contain sample code that can be used to be build the flow using `Person Authentication Scripts` and `Update Token Scripts`
 ```mermaid
 
 sequenceDiagram
@@ -42424,7 +42423,7 @@ Use the left navigation bar to traverse through sub-sections of the reference gu
 
 # Database Guide
 
-Modern systems can work with different DB. Janssen Server is also not exception from this rule. Currently it can work with different DB types and also can work in hybrid environment where application can use the strong power of each DB. This part is based on [jans-orm](https://github.com/JanssenProject/jans/tree/main/jans-orm) layer. It has pluggable architecture which allows to add support for more DB in future.
+Modern systems can work with different DB. Janssen Server is also not exception to this rule. Currently it can work with different DB types and also can work in hybrid environment where application can use the strong power of each DB. This part is based on [jans-orm](https://github.com/JanssenProject/jans/tree/main/jans-orm) layer. It has pluggable architecture which allows adding support for more DB in future.
 
 One of the main target of ORM module is to provide simple lightweight layer to access DB. Also it provides abstractions which hide dependency to specific DB.
 
@@ -42434,7 +42433,7 @@ Janssen Server has next persistence modules out-of-the-box:
 
 -  [MySQL](./mysql-config.md)
 -  [PostgreSQL](./pgsql-config.md)
--  [Hybrid](./pgsql-config.md). This is virtual DB layer which allows to combine few DB types based on record type.
+-  [Hybrid](./pgsql-config.md). This is virtual DB layer which allows combining few DB types based on record type.
 
 ## Configuration
 
@@ -42557,7 +42556,7 @@ directory which contains config files for Janssen modules. For example
 
 ## Architecture
 
-Jans ORM has modular architecture. The are few layers in this implementation
+Jans ORM has modular architecture. There are few layers in this implementation
 
 1. **jans-orm-core**: This is base layer with next functionality:
 
@@ -42688,9 +42687,9 @@ The ORM developed with perspective to simplify to add new DB support. New ORM im
 
 1. Extend `public interface DbOperationService extends PersistenceOperationService` interface to define list of CRUD method which `DbEntryManager` can use.
 
-1. Implement abstract methods `DbEntryManager extends BaseEntryManager<DbOperationService>`. This define DB specific methods to work with DB low layer.
+1. Implement abstract methods `DbEntryManager extends BaseEntryManager<DbOperationService>`. This defines DB specific methods to work with DB low layer.
 
-1. Implement `public class DbEntryManagerFactory implements PersistenceEntryManagerFactory`. This CDI `@ApplicationScoped` needed to allow integrate new DB module into application.
+1. Implement `public class DbEntryManagerFactory implements PersistenceEntryManagerFactory`. This CDI `@ApplicationScoped` needed to allow integrating new DB module into application.
 
 1. Put into final jar file `/META-INF/beans.xml` to allow CDI framework automatically find *DbEntryManagerFactory* from previous point.
 
@@ -42808,7 +42807,7 @@ ORM add `v` key on top level due to MySQL limitations of indexing JSON array if 
   KEY `jansExtUid_json_3` ((cast(json_extract(`jansExtUid`,_utf8mb4'$.v[1]') as char(128) charset utf8mb4))),
   KEY `jansExtUid_json_4` ((cast(json_extract(`jansExtUid`,_utf8mb4'$.v[2]') as char(128) charset utf8mb4))),
 ```
-By default it creates indexes for first 3 values. Administrator should add more indexes to confrom maximum count of values.
+By default it creates indexes for first 3 values. Administrator should add more indexes to conform maximum count of values.
 
 >> In future versions if top level JSON array indexing will work well we can review format to use simple JSON array.
 
@@ -42889,7 +42888,7 @@ More MySQL ORM examples is in [this](https://github.com/JanssenProject/jans/tree
 
 # MySQL Operation
 
-Below operations require to log into MySQL workspace first with command: `mysql`
+Below operations require logging into MySQL workspace first with command: `mysql`
 
 ### **Change password for user `jans`** :
 
@@ -44725,7 +44724,7 @@ SELECT * FROM "jansPerson" WHERE uid= '<uid>';
 
 ## Modify column size of Jans postgresql
 
-The psql command-line tool, you can use the `\d+` command to display detailed information about a table, including its columns. Lets see the details of `jansPerson` table:
+The psql command-line tool, you can use the `\d+` command to display detailed information about a table, including its columns. Let's see the details of `jansPerson` table:
 
 ```
 \d+ "jansPerson";
@@ -44782,7 +44781,7 @@ PostgreSQL is a popular open-source relational database management system used f
 
 ### Back-up
 To `dump` the PostgreSQL database, you can use the `pg_dump` command-line utility.
-To back-up your database
+To back up your database
 
 ```
 pg_dump -h localhost -U "<user>" "<dbName>" -Fc > /tmp/back-up.sql
@@ -45758,7 +45757,7 @@ If you have content you'd like to contribute to this page in the meantime, you c
 
 # Properties And Feature Flags
 
-Janssen Server configuration is driven by [properties](./properties/README.md) and [feature flags](./feature-flags/README.md). While properties drive behaviour of Janssen Server at more granular level, the feature flags are used to enable/disable functionalities at the server level.
+Janssen Server configuration is driven by [properties](./properties/README.md) and [feature flags](./feature-flags/README.md). While properties drive behavior of Janssen Server at more granular level, the feature flags are used to enable/disable functionalities at the server level.
 
 Janssen Server uses JSON format to store properties and feature flag configuration for any deployment. Administrators can use [CLI](../../config-guide/config-tools/jans-cli/README.md) or [TUI](../../config-guide/config-tools/jans-tui/README.md) to configure available properties and feature flags.
 
@@ -51938,7 +51937,7 @@ Here, you have some useful tips before you start:
 
       * You can send headers in your requests as well as reading them from the service response
 
-2. If not supported natively, choose a library to facilitate JSON content manipulation. As you have already noticed we have been dealing with JSON for requests as well as for responses. Experience shows that being able to map from objects (or data structures) of your language to JSON and viceversa helps saving hours of coding.
+2. If not supported natively, choose a library to facilitate JSON content manipulation. As you have already noticed we have been dealing with JSON for requests as well as for responses. Experience shows that being able to map from objects (or data structures) of your language to JSON and vice versa helps save hours of coding.
 
 3. Shape your data model early. List the attributes your application will operate upon and correlate with those found in the SCIM user schema. You can learn about the schema in [RFC 7644](https://datatracker.ietf.org/doc/html/rfc7644). At least, take a look at the JSON-formatted schema that your Jans Server shows: visit `https://<host-name>/jans-scim/restv1/v2/Schemas/urn:ietf:params:scim:schemas:core:2.0:User`
 
@@ -52129,7 +52128,7 @@ You can modify the configuration in place by editing the fields of your interest
 
 ## SCIM Operations Guide using CLI, TUI and API
 
-SCIM operations support mutiple options. Please check out this [documentation](../config-guide/scim-config/user-config.md) for guidelines of scim operations.
+SCIM operations support multiple options. Please check out this [documentation](../config-guide/scim-config/user-config.md) for guidelines of scim operations.
 
 ## When will changes take effect?
 
@@ -52184,7 +52183,7 @@ To do so launch TUI, e.g. `jans tui`, and navigate to SCIM tab. Then in "Logging
 
 SCIM [schema spec](https://datatracker.ietf.org/doc/html/rfc7643) does not use LDAP attribute names but a different naming convention for resource attributes (note this is not the case of custom attributes where the SCIM name used is that of the LDAP attribute).
 
-It is possible to determine if a given LDAP attribute is being mapped to a SCIM attribute. For that you need to check in Jans TUI `Auth-Server >> Attributes` and click on any attributes. Check `Include in SCIM Extension:` is `true` or `false`. Whenever you try to map any LDAP attribute to a SCIM attribute keep it's value `true`.
+It is possible to determine if a given LDAP attribute is being mapped to a SCIM attribute. For that you need to check in Jans TUI `Auth-Server >> Attributes` and click on any attributes. Check `Include in SCIM Extension:` is `true` or `false`. Whenever you try to map any LDAP attribute to a SCIM attribute keep its value `true`.
 
 ## FIDO Devices
 
@@ -52196,7 +52195,7 @@ FIDO devices were superseded by [FIDO2](#fido2-devices) devices in Jans Server.
 
 FIDO2 devices are credentials that adhere to the more current Fido 2.0 initiative (WebAuthn + CTAP). Examples of FIDO2 devices are USB security keys and Super Gluu devices.
 
-The SCIM endpoints for FIDO2 allow application developers to query, update and delete already existing devices. Addition of devices does not take place through the service since this process requires direct end-user interaction, ie. device enrolling.
+The SCIM endpoints for FIDO2 allow application developers to query, update and delete already existing devices. Addition of devices does not take place through the service since this process requires direct end-user interaction, i.e. device enrolling.
 
 The schema attributes for a device of this kind can be found by hitting the URL  `https://<jans-server>/jans-scim/restv1/v2/Schemas/urn:ietf:params:scim:schemas:core:2.0:Fido2Device`
 
@@ -53885,7 +53884,7 @@ docker run -e IDP_LOG_LEVEL=DEBUG janssenproject/shibboleth:5.1.6_dev
 
 **Fast:** with a single command, you can have all your configuration provisioned.
 
-**Observability:** the configuration are made `as code`, you now have one place to review all the configuration and who changed what.
+**Observability:** the configuration is made `as code`, you now have one place to review all the configuration and who changed what.
 
 
 ## Janssen Terraform provider
@@ -54028,7 +54027,7 @@ Let's have an example on `importing` the current `logging level` of a deployment
 
 11.  You can validate your Terraform syntax using `terraform validate`
 
-12.  Plan and then apply changes using `terraform plan` and `terraform apply` respectivley.
+12.  Plan and then apply changes using `terraform plan` and `terraform apply` respectively.
 
 13.  Review the changes now using `terraform state show jans_logging_configuration.global`. 
     Now it should show `logging_level               = "TRACE"`.
@@ -54117,7 +54116,7 @@ If you are using Kubernetes please follow this section. You may create several l
   urn: urn:mace:dir:attribute-def:maidenName
   ```
 
-2. Create a configmap or secret depending on the if the ldif holds and secret data such as a client secret. Here, we will be creating a configmap. 
+2. Create a configmap or secret depending on whether the ldif holds any secret data such as a client secret. Here, we will be creating a configmap. 
 
 ```bash
 kubectl create cm custom-attributes -n <namespace-of-jans> -f custom_attributes.ldif
@@ -54253,7 +54252,7 @@ During the Janssen Server installation, you can choose any of the supported RDBM
 
 ### Get PostgreSQL DB Information
 
-Let's get the PostgreSQL databse information from the Janssen Server properties which is located in `/opt/jans/jans-setup/setup.properties.last`. Run the following command:
+Let's get the PostgreSQL database information from the Janssen Server properties which is located in `/opt/jans/jans-setup/setup.properties.last`. Run the following command:
 
 ```bash title="Command"
 cat /opt/jans/jans-setup/setup.properties.last | grep 'rdbm_'
@@ -54276,7 +54275,7 @@ static_rdbm_dir=/opt/jans/jans-setup/static/rdbm
 
 ### Create SSH Tunnel
 
-You can create a SSH tunnel with the Janssen Server's database using the following command:
+You can create an SSH tunnel with the Janssen Server's database using the following command:
 
 ```
 ssh -fNL 5432:localhost:5432 [user]@[janssen-server-host]
@@ -55267,7 +55266,7 @@ Apache2 logs are as follows:
 
 1. `access_log`: This log contains information about requests coming into the Janssen Server, success status or requests, execution time for any request etc.     
 
-1. `error_log`: This log shows error messages if the web server encounter any issue while processing incoming requests.    
+1. `error_log`: This log shows error messages if the web server encounters any issue while processing incoming requests.    
 
 1. `other_vhosts_access.log`: This log is specific to the Janssen Server setup and those links which are being requested by a user from a web browser.
 
@@ -55291,7 +55290,7 @@ Key alias or `kid` has following format (example `connect_76297462-a3f8-498e-afc
 - operation_type - specifies operation type of the key, possible values:
   - connect - used for OpenID Connect - usually expirable key
   - ssa - used for SSA - usually with very big expiration date (almost non-expirable)
-  - all - key can be use for both `connect` and `ssa` 
+  - all - key can be used for both `connect` and `ssa` 
 - guid - unique identifier
 - use - use purpose, possible values are `sig` for signature and `enc` for encryption  
 - algorithm - algorithm use with given key
@@ -55314,7 +55313,7 @@ Configuration properties related to key store file:
 ## Built-in key rotation
 
 `jans-auth-server` has [KeyGeneratorTimer](https://github.com/JanssenProject/jans/blob/70a566b67f660750bf742f19ee127f79b2db8930/jans-auth-server/client/src/main/java/io/jans/as/client/util/KeyGenerator.java)
-which is responsible for key rotation. Built-in rotation can be switch on/off via `keyRegenerationEnabled` AS configuration property (by setting `true` or `false` value).
+which is responsible for key rotation. Built-in rotation can be switched on/off via `keyRegenerationEnabled` AS configuration property (by setting `true` or `false` value).
 
 ```mermaid
 graph LR
@@ -75696,7 +75695,7 @@ This extends methods from the base script type in addition to adding new methods
 
 | Method header | Method description |
 |:-----|:------|
-| `def init(self, customScript, configurationAttributes)` | This method is only called once during the script initialization. It can be used for global script initialization, initiate objects etc |
+| `def init(self, customScript, configurationAttributes)` | This method is only called once during the script initialization. It can be used for global script initialization, initiate objects etc. |
 | `def destroy(self, configurationAttributes)` | This method is called once to destroy events. It can be used to free resource and objects created in the `init()` method |
 | `def getApiVersion(self, configurationAttributes, customScript)` | The getApiVersion method allows API changes in order to do transparent migration from an old script to a new API. Only include the customScript variable if the value for getApiVersion is greater than 10 |
 
@@ -75909,7 +75908,7 @@ This extends methods from the base script type in addition to adding new methods
 
 | Method header | Method description |
 |:-----|:------|
-| `def init(self, customScript, configurationAttributes)` | This method is only called once during the script initialization. It can be used for global script initialization, initiate objects etc |
+| `def init(self, customScript, configurationAttributes)` | This method is only called once during the script initialization. It can be used for global script initialization, initiate objects etc. |
 | `def destroy(self, configurationAttributes)` | This method is called once to destroy events. It can be used to free resource and objects created in the `init()` method |
 | `def getApiVersion(self, configurationAttributes, customScript)` | The getApiVersion method allows API changes in order to do transparent migration from an old script to a new API. Only include the customScript variable if the value for getApiVersion is greater than 10 |
 
@@ -76175,15 +76174,15 @@ The **Jans-Auth** server allows you to modify the session flow through this scri
 
 ## Interface
 
-The Application Session script implement
+The Application Session script implements
 the [ApplicationSessionType](https://github.com/JanssenProject/jans/blob/main/jans-core/script/src/main/java/io/jans/model/custom/script/type/session/ApplicationSessionType.java)
-interface. This extends methods form the base script type in addition to adding new methods:
+interface. This extends methods from the base script type in addition to adding new methods:
 
 ### Inherited Methods
 
 | Method header                                                    | Method description                                                                                                                                                                                         |
 |:-----------------------------------------------------------------|:-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| `def init(self, customScript, configurationAttributes)`          | This method is only called once during the script initialization. It can be used for global script initialization, initiate objects etc                                                                    |
+| `def init(self, customScript, configurationAttributes)`          | This method is only called once during the script initialization. It can be used for global script initialization, initiate objects etc.                                                                   |
 | `def destroy(self, configurationAttributes)`                     | This method is called once to destroy events. It can be used to free resource and objects created in the `init()` method                                                                                   |
 | `def getApiVersion(self, configurationAttributes, customScript)` | The getApiVersion method allows API changes in order to do transparent migration from an old script to a new API. Only include the customScript variable if the value for getApiVersion is greater than 10 |
 
@@ -76695,7 +76694,7 @@ Host: yuriyz-fond-skink.gluu.info
 client_id=999e13b8-f4a2-4fed-ad3c-6c88bd2c92ea&scope=openid+profile+address+email+phone+user_name&state=b4a41b29-51c8-4354-9c8c-fda38b4dbd43&nonce=3a56f8d0-f78e-4b15-857c-3e792801be68&acr_values=&request_session_id=false&password=secret&username=admin
 ```
 
-There is **authorizationChallengeDefaultAcr** AS configuration property which allows to change fallback script name from `default_challenge` to some other value (value must be valid script name present on AS).
+There is **authorizationChallengeDefaultAcr** AS configuration property which allows changing fallback script name from `default_challenge` to some other value (value must be valid script name present on AS).
 
 
 ## Interface
@@ -76704,7 +76703,7 @@ The Authorization Challenage script implements the [AuthorizationChallenageType]
 ### Inherited Methods
 | Method header | Method description |
 |:-----|:------|
-| `def init(self, customScript, configurationAttributes)` | This method is only called once during the script initialization. It can be used for global script initialization, initiate objects etc |
+| `def init(self, customScript, configurationAttributes)` | This method is only called once during the script initialization. It can be used for global script initialization, initiate objects etc. |
 | `def destroy(self, configurationAttributes)` | This method is called once to destroy events. It can be used to free resource and objects created in the `init()` method |
 | `def getApiVersion(self, configurationAttributes, customScript)` | The getApiVersion method allows API changes in order to do transparent migration from an old script to a new API. Only include the customScript variable if the value for getApiVersion is greater than 10 |
 
@@ -77224,7 +77223,7 @@ The Authorization Details script implements the [AuthzDetailType](https://github
 ### Inherited Methods
 | Method header | Method description |
 |:-----|:------|
-| `def init(self, customScript, configurationAttributes)` | This method is only called once during the script initialization. It can be used for global script initialization, initiate objects etc |
+| `def init(self, customScript, configurationAttributes)` | This method is only called once during the script initialization. It can be used for global script initialization, initiate objects etc. |
 | `def destroy(self, configurationAttributes)` | This method is called once to destroy events. It can be used to free resource and objects created in the `init()` method |
 | `def getApiVersion(self, configurationAttributes, customScript)` | The getApiVersion method allows API changes in order to do transparent migration from an old script to a new API. Only include the customScript variable if the value for getApiVersion is greater than 10 |
 
@@ -77368,7 +77367,7 @@ The CIBA end user script implements the [EndUserNotificationType](https://github
 ### Inherited Methods
 | Method header | Method description |
 |:-----|:------|
-| `def init(self, customScript, configurationAttributes)` | This method is only called once during the script initialization. It can be used for global script initialization, initiate objects etc |
+| `def init(self, customScript, configurationAttributes)` | This method is only called once during the script initialization. It can be used for global script initialization, initiate objects etc. |
 | `def destroy(self, configurationAttributes)` | This method is called once to destroy events. It can be used to free resource and objects created in the `init()` method |
 | `def getApiVersion(self, configurationAttributes, customScript)` | The getApiVersion method allows API changes in order to do transparent migration from an old script to a new API. Only include the customScript variable if the value for getApiVersion is greater than 10 |
 
@@ -77470,7 +77469,7 @@ The Client Authentication script implements the [ClientAuthnType](https://github
 ### Inherited Methods
 | Method header | Method description |
 |:-----|:------|
-| `def init(self, customScript, configurationAttributes)` | This method is only called once during the script initialization. It can be used for global script initialization, initiate objects etc |
+| `def init(self, customScript, configurationAttributes)` | This method is only called once during the script initialization. It can be used for global script initialization, initiate objects etc. |
 | `def destroy(self, configurationAttributes)` | This method is called once to destroy events. It can be used to free resource and objects created in the `init()` method |
 | `def getApiVersion(self, configurationAttributes, customScript)` | The getApiVersion method allows API changes in order to do transparent migration from an old script to a new API. Only include the customScript variable if the value for getApiVersion is greater than 10 |
 
@@ -77607,7 +77606,7 @@ The Janssen Authorization Server uses **interception scripts** to enable you to 
 
 ## Configuring keys, certificates and SSA validation endpoints
 
-The client registration custom script will use configuration parameters like SSA Validation endpoint, JWKS endpoints, keystores, trust stores etc which are listed in the tabular format below.
+The client registration custom script will use configuration parameters like SSA Validation endpoint, JWKS endpoints, keystores, trust stores etc. which are listed in the tabular format below.
 
 |	Property	|	Description	|	Example		|
 |-----------------------|---------------|-----------------------|
@@ -77817,7 +77816,7 @@ The client registration script implements the [ClientRegistrationType](https://g
 ### Inherited Methods
 | Method header | Method description |
 |:-----|:------|
-| `def init(self, customScript, configurationAttributes)` | This method is only called once during the script initialization. It can be used for global script initialization, initiate objects etc |
+| `def init(self, customScript, configurationAttributes)` | This method is only called once during the script initialization. It can be used for global script initialization, initiate objects etc. |
 | `def destroy(self, configurationAttributes)` | This method is called once to destroy events. It can be used to free resource and objects created in the `init()` method |
 | `def getApiVersion(self, configurationAttributes, customScript)` | The getApiVersion method allows API changes in order to do transparent migration from an old script to a new API. Only include the customScript variable if the value for getApiVersion is greater than 10 |
 
@@ -77997,14 +77996,14 @@ The Config API Interception script implements the [ConfigApiType](https://github
 ### Inherited Methods
 | Method header | Method description |
 |:-----|:------|
-| `def init(self, customScript, configurationAttributes)` | This method is only called once during the script initialization. It can be used for global script initialization, initiate objects etc |
+| `def init(self, customScript, configurationAttributes)` | This method is only called once during the script initialization. It can be used for global script initialization, initiate objects etc. |
 | `def destroy(self, configurationAttributes)` | This method is called once to destroy events. It can be used to free resource and objects created in the `init()` method |
 | `def getApiVersion(self, configurationAttributes, customScript)` | The getApiVersion method allows API changes in order to do transparent migration from an old script to a new API. Only include the customScript variable if the value for getApiVersion is greater than 10 |
 
 ### New methods
 | Method header | Method description |
 |:-----|:------|
-|`authorize(self, responseAsJsonObject, context)`| responseAsJsonObject - is `org.codehaus.jettison.json.JSONObject`, you can use any method to manipulate `json`. context is reference of `io.jans.as.service.external.context.ExternalIntrospectionContext` (in https://github.com/JanssenFederation/oxauth project,)|
+|`authorize(self, responseAsJsonObject, context)`| responseAsJsonObject - is `org.codehaus.jettison.json.JSONObject`, you can use any method to manipulate `json`. context is reference of `io.jans.as.service.external.context.ExternalIntrospectionContext` (in https://github.com/JanssenFederation/oxauth project)|
 
 ## Sample script which demonstrates basic client authentication
 
@@ -78019,7 +78018,7 @@ The Config API Interception script implements the [ConfigApiType](https://github
 [ConfigApiInterception](../../script-catalog/config_api/config-api-interception/config_api_interception.py)
 
 # Consent Gathering
-OAuth 2.0 allows providers to prompt users for consent before releasing their personal information to a client (application). The standard consent process is binary: approve or deny. Using the consent gathering interception script, the consent flow can be customized to meet unique business requirements, for instance to support payment authorization, where you need to present transactional information, or where you need to step-up authentication to add security.
+OAuth 2.0 allows providers to prompt users for consent before releasing their personal information to a client (application). The standard consent process is binary: approve or deny. Using the consent gathering interception script, the consent flow can be customized to meet unique business requirements, for instance to support payment authorization, where you need to present transactional information, or where you need to step up authentication to add security.
 
 ## Script identification during execution
 
@@ -78044,7 +78043,7 @@ The consent gathering script implements the [ConsentGathering](https://github.co
 ### Inherited Methods
 | Method header | Method description |
 |:-----|:------|
-| `def init(self, customScript, configurationAttributes)` | This method is only called once during the script initialization. It can be used for global script initialization, initiate objects etc |
+| `def init(self, customScript, configurationAttributes)` | This method is only called once during the script initialization. It can be used for global script initialization, initiate objects etc. |
 | `def destroy(self, configurationAttributes)` | This method is called once to destroy events. It can be used to free resource and objects created in the `init()` method |
 | `def getApiVersion(self, configurationAttributes, customScript)` | The getApiVersion method allows API changes in order to do transparent migration from an old script to a new API. Only include the customScript variable if the value for getApiVersion is greater than 10 |
 
@@ -78242,7 +78241,7 @@ The cookie interception script extends the base script type with the `init`, `de
 
 | Inherited Methods | Method description |
 |:-----|:------|
-| `def init(self, customScript, configurationAttributes)` | This method is only called once during the script initialization. It can be used for global script initialization, initiate objects etc |
+| `def init(self, customScript, configurationAttributes)` | This method is only called once during the script initialization. It can be used for global script initialization, initiate objects etc. |
 | `def destroy(self, configurationAttributes)` | This method is called once to destroy events. It can be used to free resource and objects created in the `init()` method |
 | `def getApiVersion(self, configurationAttributes, customScript)` | The getApiVersion method allows API changes in order to do transparent migration from an old script to a new API. Only include the customScript variable if the value for getApiVersion is greater than 10 |
 
@@ -78270,11 +78269,11 @@ The cookie interception script also adds the following method(s):
 
 "CreateUser" custom script is used when Authorization Endpoint is called with `prompt=create` parameter.
 In this case AS shows user registration form instead of authn/authz UI.
-"CreateUser" custom script allows inject/modify user registration process.
+"CreateUser" custom script allows you to inject/modify user registration process.
 
 ## Behavior
 
-When AS receives request on Authorization Endpoint with `prompt=create` it redirect to user creation page.
+When AS receives request on Authorization Endpoint with `prompt=create` it redirects to user creation page.
 
 Example of initial request (line breaks are for display purpose only)
 ```curl
@@ -78311,7 +78310,7 @@ use `getCreateUserPage` method.
 ```
 
 Once user is redirected, it enters all details and hits action button.
-At this point `prepare` method is called. It can be used to make preparetions needed for business logic.
+At this point `prepare` method is called. It can be used to make preparations needed for business logic.
 `prepare` method must return `true`. If `false` is returned, AS will show error and user registration will be interrupted.
 
 ```java
@@ -78363,16 +78362,16 @@ The CreateUser script implements the [CreateUserType](https://github.com/Janssen
 ### Inherited Methods
 | Method header | Method description |
 |:-----|:------|
-| `def init(self, customScript, configurationAttributes)` | This method is only called once during the script initialization. It can be used for global script initialization, initiate objects etc |
+| `def init(self, customScript, configurationAttributes)` | This method is only called once during the script initialization. It can be used for global script initialization, initiate objects etc. |
 | `def destroy(self, configurationAttributes)` | This method is called once to destroy events. It can be used to free resource and objects created in the `init()` method |
 | `def getApiVersion(self, configurationAttributes, customScript)` | The getApiVersion method allows API changes in order to do transparent migration from an old script to a new API. Only include the customScript variable if the value for getApiVersion is greater than 10 |
 
 ### New methods
 | Method header | Method description |
 |:-----|:------|
-|`def getCreateUserPage(self, context)`| Called when the prompt=create authorization request is send and AS figuring out the right page to land the end-user
+|`def getCreateUserPage(self, context)`| Called when the prompt=create authorization request is sent and AS figuring out the right page to land the end-user
 |`def prepare(self, context)`| Called when the form is filled and user hit submit button
-|`def createUser(self, context)`| Called right before user object persistence which allows to modify user object
+|`def createUser(self, context)`| Called right before user object persistence which allows you to modify user object
 |`def buildPostAuthorizeUrl(self, context)`| Called after user persistence and construct authorization url to redirect end-user to
 
 
@@ -78515,7 +78514,7 @@ The discovery interception script extends the base script type with the `init`, 
 
 | Inherited Methods | Method description |
 |:-----|:------|
-| `def init(self, customScript, configurationAttributes)` | This method is only called once during the script initialization. It can be used for global script initialization, initiate objects etc |
+| `def init(self, customScript, configurationAttributes)` | This method is only called once during the script initialization. It can be used for global script initialization, initiate objects etc. |
 | `def destroy(self, configurationAttributes)` | This method is called once to destroy events. It can be used to free resource and objects created in the `init()` method |
 | `def getApiVersion(self, configurationAttributes, customScript)` | The getApiVersion method allows API changes in order to do transparent migration from an old script to a new API. Only include the customScript variable if the value for getApiVersion is greater than 10 |
 
@@ -78574,7 +78573,7 @@ In the JWT case, the issuer is vouching for the validity of the data coming from
 
 **Note:** The means by which the client chooses an authorization server is out of scope.  In some cases, the issuer identifier may be manually configured into the client.  In other cases, it may be dynamically discovered, for instance, through the use of [WebFinger](https://datatracker.ietf.org/doc/html/rfc7033).
 
-Discovery script allows to modify response of OpenID Connect Discovery [RFC8414](https://datatracker.ietf.org/doc/html/rfc8414).
+Discovery script allows modifying response of OpenID Connect Discovery [RFC8414](https://datatracker.ietf.org/doc/html/rfc8414).
 
 ### Methods
 
@@ -78582,7 +78581,7 @@ The discovery interception script extends the base script type with the methods 
 
 | Method | Method description |
 |:-----|:------|
-| `def init(self, customScript, configurationAttributes)` | **Inherited Method** This method is only called once during the script initialization. It can be used for global script initialization, initiate objects etc |
+| `def init(self, customScript, configurationAttributes)` | **Inherited Method** This method is only called once during the script initialization. It can be used for global script initialization, initiate objects etc. |
 | `def destroy(self, configurationAttributes)` | **Inherited Method** This method is called once to destroy events. It can be used to free resource and objects created in the `init()` method |
 | `def getApiVersion(self, configurationAttributes, customScript)` | **Inherited Method** The getApiVersion method allows API changes in order to do transparent migration from an old script to a new API. Only include the customScript variable if the value for getApiVersion is greater than 10 |
 | `def modifyResponse(self, responseAsJsonObject, context)` | This method is called after discovery response is ready. This method can modify discovery response.<br/>`responseAsJsonObject` is `org.codehaus.jettison.json.JSONObject`<br/> `context` is `io.jans.as.server.model.common.ExecutionContext` |
@@ -78627,7 +78626,7 @@ The dynamic scope script implements the [DynamicScopeType](https://github.com/Ja
 ### Inherited Methods
 | Method header | Method description |
 |:-----|:------|
-| `def init(self, customScript, configurationAttributes)` | This method is only called once during the script initialization. It can be used for global script initialization, initiate objects etc |
+| `def init(self, customScript, configurationAttributes)` | This method is only called once during the script initialization. It can be used for global script initialization, initiate objects etc. |
 | `def destroy(self, configurationAttributes)` | This method is called once to destroy events. It can be used to free resource and objects created in the `init()` method |
 | `def getApiVersion(self, configurationAttributes, customScript)` | The getApiVersion method allows API changes in order to do transparent migration from an old script to a new API. Only include the customScript variable if the value for getApiVersion is greater than 10 |
 
@@ -78751,7 +78750,7 @@ The end session script implements the [EndSessionType](https://github.com/Jansse
 ### Inherited Methods
 | Method header | Method description |
 |:-----|:------|
-| `def init(self, customScript, configurationAttributes)` | This method is only called once during the script initialization. It can be used for global script initialization, initiate objects etc |
+| `def init(self, customScript, configurationAttributes)` | This method is only called once during the script initialization. It can be used for global script initialization, initiate objects etc. |
 | `def destroy(self, configurationAttributes)` | This method is called once to destroy events. It can be used to free resource and objects created in the `init()` method |
 | `def getApiVersion(self, configurationAttributes, customScript)` | The getApiVersion method allows API changes in order to do transparent migration from an old script to a new API. Only include the customScript variable if the value for getApiVersion is greater than 10 |
 
@@ -78856,7 +78855,7 @@ The FIDO2 extension script implements the [Fido2ExtensionType](https://github.co
 
 | Method header | Method description |
 |:-----|:------|
-| `def init(self, customScript, configurationAttributes)` | This method is only called once during the script initialization. It can be used for global script initialization, initiate objects etc |
+| `def init(self, customScript, configurationAttributes)` | This method is only called once during the script initialization. It can be used for global script initialization, initiate objects etc. |
 | `def destroy(self, configurationAttributes)` | This method is called once to destroy events. It can be used to free resource and objects created in the `init()` method |
 | `def getApiVersion(self, configurationAttributes, customScript)` | The getApiVersion method allows API changes in order to do transparent migration from an old script to a new API. Only include the customScript variable if the value for getApiVersion is greater than 10 |
 
@@ -79014,7 +79013,7 @@ public class Fido2Extension implements Fido2ExtensionType {
 
 
 "HealthCheck" custom script is used when Health Check Endpoint is called.
-Custom script allows inject/modify response from Health Check Endpoint.
+Custom script allows you to inject/modify response from Health Check Endpoint.
 
 ## Interface
 The HealthCheck script implements the [HealthCheckType](https://github.com/JanssenProject/jans/blob/main/jans-core/script/src/main/java/io/jans/model/custom/script/type/health_check/HealthCheckType.java) interface. This extends methods from the base script type in addition to adding new methods:
@@ -79022,7 +79021,7 @@ The HealthCheck script implements the [HealthCheckType](https://github.com/Janss
 ### Inherited Methods
 | Method header | Method description |
 |:-----|:------|
-| `def init(self, customScript, configurationAttributes)` | This method is only called once during the script initialization. It can be used for global script initialization, initiate objects etc |
+| `def init(self, customScript, configurationAttributes)` | This method is only called once during the script initialization. It can be used for global script initialization, initiate objects etc. |
 | `def destroy(self, configurationAttributes)` | This method is called once to destroy events. It can be used to free resource and objects created in the `init()` method |
 | `def getApiVersion(self, configurationAttributes, customScript)` | The getApiVersion method allows API changes in order to do transparent migration from an old script to a new API. Only include the customScript variable if the value for getApiVersion is greater than 10 |
 
@@ -79120,7 +79119,7 @@ The ID Generator script implements the [IdGeneratorType](https://github.com/Jans
 ### Inherited Methods
 | Method header | Method description |
 |:-----|:------|
-| `def init(self, customScript, configurationAttributes)` | This method is only called once during the script initialization. It can be used for global script initialization, initiate objects etc |
+| `def init(self, customScript, configurationAttributes)` | This method is only called once during the script initialization. It can be used for global script initialization, initiate objects etc. |
 | `def destroy(self, configurationAttributes)` | This method is called once to destroy events. It can be used to free resource and objects created in the `init()` method |
 | `def getApiVersion(self, configurationAttributes, customScript)` | The getApiVersion method allows API changes in order to do transparent migration from an old script to a new API. Only include the customScript variable if the value for getApiVersion is greater than 10 |
 
@@ -79281,7 +79280,7 @@ The IdpExtension script implements the [IdpType](https://github.com/JanssenProje
 ### Inherited Methods
 | Method header | Method description |
 |:-----|:------|
-| `def init(self, customScript, configurationAttributes)` | This method is only called once during the script initialization. It can be used for global script initialization, initiate objects etc |
+| `def init(self, customScript, configurationAttributes)` | This method is only called once during the script initialization. It can be used for global script initialization, initiate objects etc. |
 | `def destroy(self, configurationAttributes)` | This method is called once to destroy events. It can be used to free resource and objects created in the `init()` method |
 | `def getApiVersion(self, configurationAttributes, customScript)` | The getApiVersion method allows API changes in order to do transparent migration from an old script to a new API. Only include the customScript variable if the value for getApiVersion is greater than 10 |
 
@@ -79337,7 +79336,7 @@ The introspection interception script extends the base script type with the meth
 
 | Method | Method description |
 |:-----|:------|
-| `def init(self, customScript, configurationAttributes)` | **Inherited Method** This method is only called once during the script initialization. It can be used for global script initialization, initiate objects etc |
+| `def init(self, customScript, configurationAttributes)` | **Inherited Method** This method is only called once during the script initialization. It can be used for global script initialization, initiate objects etc. |
 | `def destroy(self, configurationAttributes)` | **Inherited Method** This method is called once to destroy events. It can be used to free resource and objects created in the `init()` method |
 | `def getApiVersion(self, configurationAttributes, customScript)` | **Inherited Method** The `getApiVersion` method allows API changes in order to do transparent migration from an old script to a new API. **NOTE**: - Only include the customScript variable if the value for `getApiVersion` is greater than 10 |
 | `def modifyResponse(self, responseAsJsonObject, context)` | This method is called after the introspection response is ready. This method can modify the introspection response.<br/>`responseAsJsonObject` is `org.codehaus.jettison.json.JSONObject`<br/> `context` is `io.jans.as.service.external.context.ExternalIntrospectionContext` |
@@ -79362,7 +79361,7 @@ The `configurationAttributes` parameter is `java.util.Map<String, SimpleCustomPr
 
 It is also possible to run an introspection script during `access_token` creation as JWT. It can be controlled by `run_introspection_script_before_jwt_creation` OpenID Client property which is set to false by default.
 
-If OpenID Client properties `run_introspection_script_before_jwt_creation` and `access_token_as_jwt` are set to true then an introspection script will be run before JWT (`access_token`) is created and all JSON values will be transfered to JWT. Also `context` inside the script has additional method which allows you to cancel transfering of claims if needed `context.setTranferIntrospectionPropertiesIntoJwtClaims(false)`
+If OpenID Client properties `run_introspection_script_before_jwt_creation` and `access_token_as_jwt` are set to true then an introspection script will be run before JWT (`access_token`) is created and all JSON values will be transferred to JWT. Also `context` inside the script has additional method which allows you to cancel transferring of claims if needed `context.setTranferIntrospectionPropertiesIntoJwtClaims(false)`
 
 ## Common Use Cases
 
@@ -79381,7 +79380,7 @@ The sample code snippet shows how to work backwards from an AccessToken to Grant
 # Introspection Script Guide
 
 
-In OAuth 2.0 [RFC6749], the contents of tokens are opaque to clients. However, there is still a large amount of metadata that may be attached to a token, such as its current validity, approved scopes, and information about the context in which the token was issued. These pieces of information are often vital to protected resources making authorization decisions based on the tokens being presented. Token introspection allows a protected resource to query this information. Introspection scripts allows to modify response of Introspection Endpoint [spec](https://datatracker.ietf.org/doc/html/rfc7662) and present additional meta information surrounding the token.
+In OAuth 2.0 [RFC6749], the contents of tokens are opaque to clients. However, there is still a large amount of metadata that may be attached to a token, such as its current validity, approved scopes, and information about the context in which the token was issued. These pieces of information are often vital to protected resources making authorization decisions based on the tokens being presented. Token introspection allows a protected resource to query this information. Introspection scripts allow modifying response of Introspection Endpoint [spec](https://datatracker.ietf.org/doc/html/rfc7662) and present additional meta information surrounding the token.
 
 ## Interface
 
@@ -79393,7 +79392,7 @@ The introspection interception script extends the base script type with the `ini
 
 | Inherited Methods | Method description |
 |:-----|:------|
-| `def init(self, customScript, configurationAttributes)` | This method is only called once during the script initialization. It can be used for global script initialization, initiate objects etc |
+| `def init(self, customScript, configurationAttributes)` | This method is only called once during the script initialization. It can be used for global script initialization, initiate objects etc. |
 | `def destroy(self, configurationAttributes)` | This method is called once to destroy events. It can be used to free resource and objects created in the `init()` method |
 | `def getApiVersion(self, configurationAttributes, customScript)` | The getApiVersion method allows API changes in order to do transparent migration from an old script to a new API. Only include the customScript variable if the value for getApiVersion is greater than 10 |
 
@@ -79420,7 +79419,7 @@ The introspection interception script also adds the following method(s):
 
 It is also possible to run introspection script during `access_token` creation as JWT. It can be controlled by `run_introspection_script_before_jwt_creation` client property which is set to false by default.
 
-If `run_introspection_script_before_jwt_creation` set to true and `access_token_as_jwt` set to true then introspection script will be run before JWT (`access_token`) is created and all JSON values will be transfered to JWT. Also `context` inside script has additional method which allows to cancel transfering of claims if needed `context.setTranferIntrospectionPropertiesIntoJwtClaims(false)`
+If `run_introspection_script_before_jwt_creation` set to true and `access_token_as_jwt` set to true then introspection script will be run before JWT (`access_token`) is created and all JSON values will be transferred to JWT. Also `context` inside script has additional method which allows you to cancel transferring of claims if needed `context.setTranferIntrospectionPropertiesIntoJwtClaims(false)`
 
 `context.getTokenAttribute(key)` returns a value that an UpdateToken script stored with `context.putTokenAttribute(key, value)` when the introspected access token was created. It returns `null` if the value is absent. Values are stored for access tokens only. It always returns `null` only when the script runs before JWT creation (`run_introspection_script_before_jwt_creation` is `true`), because the token is not stored yet and no introspected token grant is set. When the script runs from a call to the introspection endpoint, the introspected grant is set and the stored attributes are returned.
 
@@ -79627,7 +79626,7 @@ The LogoutStatusJwtType interception script extends the base script type with th
 
 | Inherited Methods | Method description |
 |:-----|:------|
-| `def init(self, customScript, configurationAttributes)` | This method is only called once during the script initialization. It can be used for global script initialization, initiate objects etc |
+| `def init(self, customScript, configurationAttributes)` | This method is only called once during the script initialization. It can be used for global script initialization, initiate objects etc. |
 | `def destroy(self, configurationAttributes)` | This method is called once to destroy events. It can be used to free resource and objects created in the `init()` method |
 | `def getApiVersion(self, configurationAttributes, customScript)` | The getApiVersion method allows API changes in order to do transparent migration from an old script to a new API. Only include the customScript variable if the value for getApiVersion is greater than 10 |
 
@@ -79638,7 +79637,7 @@ The LogoutStatusJwtType interception script also adds the following method(s):
 |Method |Method description|
 |:-----|:------|
 | `def modifyPayload(self, jsonWebResponse, context)`| Used to modify logout_status_jwt claims. `jsonWebResponse` is `io.jans.as.model.token.JsonWebResponse`<br/> `context` is `io.jans.as.server.service.external.context.ExternalScriptContext`|
-| `def getLifetimeInSeconds(self, context)`| Used to provide lifetime of logout_status_jwt. Value must be more then 0 or otherwise it's ignored by AS. (Lifetime will be set by `logoutStatusJwtLiftime` global AS configuration property.)<br/> `context` is `io.jans.as.server.service.external.context.ExternalScriptContext`|
+| `def getLifetimeInSeconds(self, context)`| Used to provide lifetime of logout_status_jwt. Value must be more than 0 or otherwise it's ignored by AS. (Lifetime will be set by `logoutStatusJwtLiftime` global AS configuration property.)<br/> `context` is `io.jans.as.server.service.external.context.ExternalScriptContext`|
 
 
 ## Common Use Case
@@ -79667,7 +79666,7 @@ The ParType interception script extends the base script type with the `init`, `d
 
 | Inherited Methods | Method description |
 |:-----|:------|
-| `def init(self, customScript, configurationAttributes)` | This method is only called once during the script initialization. It can be used for global script initialization, initiate objects etc |
+| `def init(self, customScript, configurationAttributes)` | This method is only called once during the script initialization. It can be used for global script initialization, initiate objects etc. |
 | `def destroy(self, configurationAttributes)` | This method is called once to destroy events. It can be used to free resource and objects created in the `init()` method |
 | `def getApiVersion(self, configurationAttributes, customScript)` | The getApiVersion method allows API changes in order to do transparent migration from an old script to a new API. Only include the customScript variable if the value for getApiVersion is greater than 10 |
 
@@ -80018,7 +80017,7 @@ Note: If you want to use both scripts, you'll need to copy it and change the **c
 
 ## Social Login with Google
 
-An out-of-the-box feature, the Google Authentication script is a `PersonAuthenticationType` script which enables a user to sign-in using Google credentials. Google's OAuth 2.0 APIs are used for this. After users authenticate using their Google credentials, their Google credentials are provisioned into the Jans-auth server.
+An out-of-the-box feature, the Google Authentication script is a `PersonAuthenticationType` script which enables a user to sign in using Google credentials. Google's OAuth 2.0 APIs are used for this. After users authenticate using their Google credentials, their Google credentials are provisioned into the Jans-auth server.
 
 ## Prerequisites
 
@@ -80108,7 +80107,7 @@ Steps:
 To make sure `google` has been enabled successfully as a default authentication method, you can check your Gluu Server's OpenID Connect configuration by navigating to the following URL: `https://<hostname>/.well-known/openid-configuration`. Find `"acr_values_supported":` and you should see `"google"`.
 
 ## Test the feature - Sign-in with Google
-To test , enter the complete URL for authorization in a browser or create a simple webmapage with a link that simulates the user sign-in attempt. If the server is configured properly, the first page for the selected authentication method will be displayed to the user.
+To test , enter the complete URL for authorization in a browser or create a simple webpage with a link that simulates the user sign-in attempt. If the server is configured properly, the first page for the selected authentication method will be displayed to the user.
 
 An example of a complete URL looks like this -
 ```
@@ -80117,11 +80116,11 @@ https://<your.jans.server>/jans-auth/authorize.htm?response_type=code&redirect_u
 
 This is a person authentication module for oxAuth that enables user to forward authorization endpoint with a different acr_values as specified in the Custom property Key.
 
-1) new_acr_value - It's mandatory property. It's the new acr_value where user will be routed. Please make sure acr_value where user will be redirected is enabled and shown avaialble in acr_values_supported /.well-known/openid-configuration.
+1) new_acr_value - It's mandatory property. It's the new acr_value where user will be routed. Please make sure acr_value where user will be redirected is enabled and shown available in acr_values_supported /.well-known/openid-configuration.
 
 This is a person authentication module for oxAuth to allow access based on the user location.
 
-1) allowed_countries = short Country codes (eg US,UK,IN) separated by comma which will be allowed to access
+1) allowed_countries = short Country codes (e.g. US,UK,IN) separated by comma which will be allowed to access
 
 ## Azure AD Authentication
 
@@ -80138,7 +80137,7 @@ Note:
 An administrator of the Azure AD portal (portal.azure.com) needs to create an application for Gluu Server in the azure portal (with necessary permissions)
 and configure the client id and client secret in the Custom properties of this Jython script.
 
-This person authentication module for oxAuth allows to restrict access to RP for specific user groups. It allows to define configuration for each client.
+This person authentication module for oxAuth allows restricting access to RP for specific user groups. It allows defining configuration for each client.
 
 This module has one mandatory property `configuration_file`. It's path to JSON configuration file
    Example: /etc/certs/client_group.json
@@ -80177,11 +80176,11 @@ It looks user account after specified number of unsuccessful login attempts.
 
 This module has 2 properties:
 
-1) invalid_login_count_attribute - Specify attribute where script stores count of invalid number of login attemps
+1) invalid_login_count_attribute - Specify attribute where script stores count of invalid number of login attempts
    Default value: jansCountInvalidLogin
 
 2) maximum_invalid_login_attemps - Specify how many times user can enter invalid password before application will lock account
-   Allowed values: integer value greater that 0
+   Allowed values: integer value greater than 0
    Example: 3
    Default value: 3
 3) lock_expiration_time - Specify the time in seconds when lock will be expired
@@ -80220,7 +80219,7 @@ This list of steps needed to do to enable Basic Multi person authentication modu
 
 <!--
 1. This module depends on python libraries. In order to use it we need to install Jython. Please use next articles to proper Jython installation:
-    - Installation notest: http://ox.gluu.org/doku.php?id=oxtauth:customauthscript#jython_installation_optional
+    - Installation notes: http://ox.gluu.org/doku.php?id=oxtauth:customauthscript#jython_installation_optional
     - Jython integration: http://ox.gluu.org/doku.php?id=oxtauth:customauthscript#jython_python_integration
 
 2. Copy shared required python libraries from ../shared_libs folder to $CATALINA_HOME/conf/python folder.
@@ -80294,16 +80293,16 @@ This list of steps needed to do to enable Basic Multi person authentication modu
 
  3. Test
 
-  Jans Tarp can be easily used to test new ACR. Here is a howto video: https://www.loom.com/share/6bfe8c5556a94abea05467e3deead8a2?sid=b65c81d9-c1a1-475c-b89b-c105887d31ad
+  Jans Tarp can be easily used to test new ACR. Here is a how-to video: https://www.loom.com/share/6bfe8c5556a94abea05467e3deead8a2?sid=b65c81d9-c1a1-475c-b89b-c105887d31ad
 
-This is person authentication modules for oxAuth which allows to use several attributes as user name.
+This is person authentication modules for oxAuth which allows using several attributes as user name.
 
 ## Install
 
 This list of steps needed to do to enable Basic Multi Login person authentication module.
 
 1. This module depends on python libraries. In order to use it we need to install Jython. Please use next articles to proper Jython installation:
-    - Installation notest: http://ox.gluu.org/doku.php?id=oxtauth:customauthscript#jython_installation_optional
+    - Installation notes: http://ox.gluu.org/doku.php?id=oxtauth:customauthscript#jython_installation_optional
     - Jython integration: http://ox.gluu.org/doku.php?id=oxtauth:customauthscript#jython_python_integration
 
 2. Copy shared required python libraries from ../shared_libs folder to $CATALINA_HOME/conf/python folder.
@@ -80353,14 +80352,14 @@ Read this blog for understanding the feature better - http://www.codestore.net/s
 
 oxAuth issue - https://github.com/GluuFederation/oxAuth/issues/1220
 
-This person authentication module for oxAuth which allows to restrict access to RP for one user session.
+This person authentication module for oxAuth which allows restricting access to RP for one user session.
 
 # Password Expiration
 The script would ask the user to update password after 90 days.
 
 This is person authentication module for oxAuth which do basic authentication.
-This is 3 steps authentication which supports rediect to previous authentication step.
-For demo purposes it asks user to pass basic authentication 3 times. After unsuccessful login attempt it forward user to previous step.
+This is 3 steps authentication which supports redirect to previous authentication step.
+For demo purposes it asks user to pass basic authentication 3 times. After unsuccessful login attempt it forwards user to previous step.
 
 This module hasn't properties.
 
@@ -80399,7 +80398,7 @@ This diagram illustrates how script join CAS2 and Duo scripts internally. Result
  - Script: 
    - Grab script and enable
 
-For testing purpouses there is archive with CA/Intermidiate/User certs in [archive](./sample/generated_certs.zip).
+For testing purposes there is archive with CA/Intermidiate/User certs in [archive](./sample/generated_certs.zip).
 
 ## 1. Create and sign Root CA
 
@@ -80499,7 +80498,7 @@ OCSP;URI.0 = http://pki.gluu.org/ocsp/
 OCSP;URI.1 = http://pki.backup.com/ocsp/
 
 ```
-### 1.4. Create a few files where the CA will store it's serials:
+### 1.4. Create a few files where the CA will store its serials:
 
 ```
 touch certindex
@@ -80890,7 +80889,7 @@ The module has a few properties:
    Example: true
 
 4) crl_max_response_size - Specify maximum allowed size of CRL response
-   Allowed values: integer value greater that 0
+   Allowed values: integer value greater than 0
    Example: 10485760
    Default value: 5242880
 
@@ -81033,7 +81032,7 @@ OCSP;URI.0 = http://pki.gluu.org/ocsp/
 OCSP;URI.1 = http://pki.backup.com/ocsp/
 
 ```
-#### 1.4. Create a few files where the CA will store it's serials:
+#### 1.4. Create a few files where the CA will store its serials:
 
 ```
 touch certindex
@@ -81381,7 +81380,7 @@ openssl pkcs12 -export -inkey user_cert.key -in user_cert.crt -out user_cert.p12
 This is a person authentication module for oxAuth to verify if user password has been compromised and allows user to change password immediately after providing answer to secret question set by admin.
 
 1) credentials_file = /etc/certs/vericloud_gluu_creds.json
-2) secret_question  = Set this parameter for the question to be disaplayed to user
+2) secret_question  = Set this parameter for the question to be displayed to user
 3) secret_answer    = Set this parameter for the answer to be provided by user to reset password
 
 Update vericloud_gluu_creds.json file with Vericloud API username and secret
@@ -81404,7 +81403,7 @@ This is a person authentication script for jans-auth-server which enables [Duo A
 
 The module has a few properties:
 
-1) duo_creds_file - It's mandatory property. It's path to file which contains contains ikey, skey, akey. These keys are required for Duo authentication.
+1) duo_creds_file - It's mandatory property. It's path to file which contains ikey, skey, akey. These keys are required for Duo authentication.
 Example: `/etc/certs/duo_creds.json`
 Example content of this file:
 `{"ikey": "ikey_value", "skey": "skey_value", "akey": "akey_value"}`
@@ -81412,10 +81411,10 @@ Example content of this file:
 2) duo_host - It's mandatory property. The URL of the Duo API server.
    Example: `api-random.duosecurity.com`
 
-3) audit_attribute - It's optional property. It allows to define an attribute which the module should check for to determine whether the user belongs to duo_group or audit_group. Person Duo authentication module uses it if there is `duo_group` or `audit_group` property.
+3) audit_attribute - It's optional property. It allows defining an attribute which the module should check for to determine whether the user belongs to duo_group or audit_group. Person Duo authentication module uses it if there is `duo_group` or `audit_group` property.
    Example: `memberOf`
 
-4) duo_group - It's optional property. It's an optional attribute that alows to specify if Duo should be used for specific users. i.e. use Duo only for users who have audit_attribute (`memberOf`) attribute value equal to `duo_group`. If there is none Duo will be enforced for all users. 
+4) duo_group - It's optional property. It's an optional attribute that allows specifying if Duo should be used for specific users. i.e. use Duo only for users who have audit_attribute (`memberOf`) attribute value equal to `duo_group`. If there is none Duo will be enforced for all users. 
 
 5) audit_group - It's optional property. Specify if module should send an e-mail to administrator upon login of a user who has audit_attribute `memberOf` attribute value equal to `audit_group`.
 
@@ -81446,7 +81445,7 @@ Also it's mandatory to enable Google+ API:
 2) gplus_deployment_type - Specify deployment mode. It's optional property. If this property isn't specified script
    tries to find user in local LDAP by 'subject_identifier' claim specified in id_token. If this property has 'map' value script
    allow to map 'subject_identifier' to local user account. If this property has 'enroll' value script should add new user to local LDAP
-   with status 'acrtive'. In order to map IDP attributes to local attributes it uses properties gplus_remote_attributes_list and
+   with status 'active'. In order to map IDP attributes to local attributes it uses properties gplus_remote_attributes_list and
    gplus_local_attributes_list.
    Allowed values: map/enroll
    Example: enroll
@@ -81459,10 +81458,10 @@ Also it's mandatory to enable Google+ API:
 4) gplus_local_attributes_list - Comma separated list of attribute names. Specify list of local attributes mapped from Google+ userInfo OpenID response.
     It's optional property. It's mandatory only if gplus_deployment_type has value 'enroll'.
     The count of attributes in this property should be equal to count attributes in gplus_remote_attributes_list property.
-    Local attributes list should contains next mandatory attributes: uid, mail, givenName, sn, cn.
+    Local attributes list should contain next mandatory attributes: uid, mail, givenName, sn, cn.
     Example: uid, mail, givenName, sn, cn, preferredLanguage
 
-5) extension_module - Specify external module name. It's optional property. External module should implements 2 methods:
+5) extension_module - Specify external module name. It's optional property. External module should implement 2 methods:
     def init(conf_attr):
     ...
     return True/False
@@ -81599,7 +81598,7 @@ The module has a few properties:
    1) generic_remote_attributes_list - It's mandatory property. Comma-separated list of attribute names. Specify list of User claims(attributes) which script should use to map to local attributes. The count of attributes in this property should be equal to count attributes in generic_local_attributes_list property.
 Example: `username, email, name, name, givenName, familyName, provider`
 
-   2) generic_local_attributes_list - It's mandatory property. Comma-separated list of attribute names. Specify list of local attributes mapped from passport userInfo response. The count of attributes in this property should be equal to count attributes in generic_remote_attributes_list property. Local attributes list should contains next mandatory attributes: uid, mail, givenName, sn, cn.
+   2) generic_local_attributes_list - It's mandatory property. Comma-separated list of attribute names. Specify list of local attributes mapped from passport userInfo response. The count of attributes in this property should be equal to count attributes in generic_remote_attributes_list property. Local attributes list should contain next mandatory attributes: uid, mail, givenName, sn, cn.
 Example: `uid, mail, cn, displayName, givenName, sn, provider`
 
 This is a person authentication module for oxAuth that allows user to register first and login to server.
@@ -81614,7 +81613,7 @@ This authentication interception script configures oxAuth to use an external SAM
 This list of steps needed to do to enable Asimba/SAML person authentication module.
 
 1. This module depends on python libraries. In order to use it we need to install Jython. Please use next articles to proper Jython installation:
-    - Installation notest: http://ox.gluu.org/doku.php?id=oxtauth:customauthscript#jython_installation_optional
+    - Installation notes: http://ox.gluu.org/doku.php?id=oxtauth:customauthscript#jython_installation_optional
     - Jython integration: http://ox.gluu.org/doku.php?id=oxtauth:customauthscript#jython_python_integration
 
 2. Prepare file with IdP public certificate /etc/certs/saml.pem  
@@ -81658,7 +81657,7 @@ This module has next properties:
 3) asimba_entity_id - Set the issuer of the authentication request. This would usually be the URL of the issuing web application
    Example: https://test.gluu.info/saml
 
-4) saml_use_authn_context - Specify if SAML request should contains samlp:RequestedAuthnContext section.
+4) saml_use_authn_context - Specify if SAML request should contain samlp:RequestedAuthnContext section.
    Allowed values: true/false
    Example: true
 
@@ -81674,36 +81673,36 @@ This module has next properties:
    Allowed values: map/enroll/enroll_all_attr
    Example: enroll
 
-7) saml_validate_response - Specify if SAML script should valide SAML response signature. The path to IdP certificate should be specified in
+7) saml_validate_response - Specify if SAML script should validate SAML response signature. The path to IdP certificate should be specified in
    asimba_saml_certificate_file property. It's optional property. Default mode specify to validate SAML response.
    Allowed values: true/false
    Example: true
 
 8) saml_client_configuration_attribute - Specify oxAuth client entry attribute name which contains SAML configuration in JSON format which
-   allow to override next properties: asimba_saml_certificate_file, asimba_entity_id, saml_use_authn_context, saml_idp_attributes_list, saml_local_attributes_list.
+   allows overriding next properties: asimba_saml_certificate_file, asimba_entity_id, saml_use_authn_context, saml_idp_attributes_list, saml_local_attributes_list.
    It's optional property.
    Property asimba_saml_certificate_file isn't mandatory. If the value is empty Smal script use global asimba_saml_certificate_file value.
    Example: oxAuthExtraConf
    Example content of client oxAuthExtraConf attribute: {"saml_certificate_file": "", "asimba_entity_id": "https://localhost/app1", "saml_use_authn_context": "false", "saml_idp_attributes_list": "http://schemas.xmlsoap.org/ws/2005/05/identity/claims/name, http://schemas.xmlsoap.org/ws/2005/05/identity/claims/emailaddress, http://schemas.xmlsoap.org/ws/2005/05/identity/claims/givenname, http://schemas.xmlsoap.org/ws/2005/05/identity/claims/surname, http://schemas.xmlsoap.org/ws/2005/05/identity/claims/surname", "saml_local_attributes_list": "uid, mail, givenName, sn, cn"}
 
-9) saml_idp_attributes_list - Comma separated list of attribute names. Specify list of IdP attributes which SAML scrpt should use to map to local attributes.
-   It's optional property. It's manadatory only if saml_deployment_type has value 'enroll'.
+9) saml_idp_attributes_list - Comma separated list of attribute names. Specify list of IdP attributes which SAML script should use to map to local attributes.
+   It's optional property. It's mandatory only if saml_deployment_type has value 'enroll'.
    The count of attributes in this property should be equal to count attributes in saml_local_attributes_list property.
    Example: http://schemas.xmlsoap.org/ws/2005/05/identity/claims/name, http://schemas.xmlsoap.org/ws/2005/05/identity/claims/emailaddress, http://schemas.xmlsoap.org/ws/2005/05/identity/claims/givenname, http://schemas.xmlsoap.org/ws/2005/05/identity/claims/surname, http://schemas.xmlsoap.org/ws/2005/05/identity/claims/surname
 
 10) saml_local_attributes_list - Comma separated list of attribute names. Specify list of local attributes mapped from SAML response.
-    It's optional property. It's manadatory only if saml_deployment_type has value 'enroll'.
+    It's optional property. It's mandatory only if saml_deployment_type has value 'enroll'.
     The count of attributes in this property should be equal to count attributes in saml_idp_attributes_list property.
-    Local attributes list should contains next mandatory attributes: uid, mail, givenName, sn, cn.
+    Local attributes list should contain next mandatory attributes: uid, mail, givenName, sn, cn.
     Example: uid, mail, givenName, sn, cn
 
 11) user_object_classes - Specify custom list of LDAP user object classes
    Example: eduPerson
 
-12) enforce_uniqueness_attr_list - Specify list of unique user attributes to validate if there is no user with simular attributes already
+12) enforce_uniqueness_attr_list - Specify list of unique user attributes to validate if there is no user with similar attributes already
    Example: uid, mail
 
-13) saml_extension_module - Specify external module name. It's optional property. External module should implements 2 methods:
+13) saml_extension_module - Specify external module name. It's optional property. External module should implement 2 methods:
     def init(conf_attr):
     ...
     return True/False
@@ -82045,9 +82044,9 @@ password, Yubico's YubiKey OTP will be taken in as password.
 
 This script uses the Yubicloud Service by Yubico for validation of the OTP.
 
-Here are the steps required to setup the Yubico OTP as password.
+Here are the steps required to set up the Yubico OTP as password.
 
-    1. Setup a custom attribute named the `yubikeyId`.  Add this attribute the
+    1. Set up a custom attribute named the `yubikeyId`.  Add this attribute the
        users who have to be authenticated via this method. Store the public part
        of the Yubikey Idendity (usually the first 12 chars of OTP) in this
        attribute against each user. This matches the user against the key.
@@ -82225,7 +82224,7 @@ The **[PersonAuthenticationType](https://github.com/JanssenProject/jans/blob/mai
 ### Inherited Methods
 | Method header | Method description |
 |:-----|:------|
-| `def init(self, customScript, configurationAttributes)` | This method is only called once during the script initialization. It can be used for global script initialization, initiate objects etc |
+| `def init(self, customScript, configurationAttributes)` | This method is only called once during the script initialization. It can be used for global script initialization, initiate objects etc. |
 | `def destroy(self, configurationAttributes)` | This method is called once to destroy events. It can be used to free resource and objects created in the `init()` method |
 | `def getApiVersion(self, configurationAttributes, customScript)` | The getApiVersion method allows API changes in order to do transparent migration from an old script to a new API. Only include the customScript variable if the value for getApiVersion is greater than 10 |
 
@@ -82379,7 +82378,7 @@ under the claim `acr_values_supported`.
 
 ## Building blocks of an authentication workflow
 
-Jans-auth server comprises of a number of beans, configuration files and
+Jans-auth server consists of a number of beans, configuration files and
 Facelets (JSF) views, packaged as a WAR module. That means custom scripts and
 custom pages (JSF facelets) can make use of business logic already encapsulated
 in the Weld managed beans.
@@ -82511,7 +82510,7 @@ the reliability represented by the script.** Though several mechanisms can be
 enabled at the same Janssen Server instance at the same time, for any specific
 user's session only one of them can be set as the current one (and will be
 returned as `acr` claim of id_token for them). If after initial session is
-created a new authorization request from a RP comes in specifying another
+created a new authorization request from an RP comes in specifying another
 authentication method, its "Level" will be compared to that of the method
 currently associated with this session. If requested method's "Level" is
 lower or equal to it, nothing is changed and the usual SSO behavior is observed.
@@ -82629,7 +82628,7 @@ It provides next API methods:
 
 All these methods update both `jansAuthenticator` and `jansExtUid` attributes
 without persisting changes to DB. After calling these methods script should
-persist user entry. It's expected behaviour because script might update other
+persist user entry. It's expected behavior because script might update other
 fields too. Hence it's better to persist all changes in one update request to DB.
 
 
@@ -83045,7 +83044,7 @@ A user's Super Gluu device(s) can be removed by a Janssen administrator by direc
 
 1. Find the `DN` of the user in MySQL
 
-1. Find the registation under `ou=fido2_register` for associated with the user
+1. Find the registration under `ou=fido2_register` for associated with the user
 
 1. Remove the `jansId DN`
 
@@ -83191,7 +83190,7 @@ To offer end-users a portal where they can manage their own account security pre
 
 # Post Authentication
 
-After the browser has a session, if a person visits the website, the requesting party can obtain a code without the user having to authenticate or authorize. In some cases, it is desirable to insert custom business logic before granting the code or tokens from the authorization endpoint. Post Authentication script allows to force re-authentication or re-authorization (even if client is "Pre-authorized" or client authorization persistence is on).
+After the browser has a session, if a person visits the website, the requesting party can obtain a code without the user having to authenticate or authorize. In some cases, it is desirable to insert custom business logic before granting the code or tokens from the authorization endpoint. Post Authentication script allows forcing re-authentication or re-authorization (even if client is "Pre-authorized" or client authorization persistence is on).
 
 ## Interface
 The post authentication script implements the [PostAuthnType](https://github.com/JanssenProject/jans/blob/main/jans-core/script/src/main/java/io/jans/model/custom/script/type/postauthn/PostAuthnType.java) interface. This extends methods from the base script type in addition to adding new methods:
@@ -83200,7 +83199,7 @@ The post authentication script implements the [PostAuthnType](https://github.com
 
 | Method header | Method description |
 |:-----|:------|
-| `def init(self, customScript, configurationAttributes)` | This method is only called once during the script initialization. It can be used for global script initialization, initiate objects etc |
+| `def init(self, customScript, configurationAttributes)` | This method is only called once during the script initialization. It can be used for global script initialization, initiate objects etc. |
 | `def destroy(self, configurationAttributes)` | This method is called once to destroy events. It can be used to free resource and objects created in the `init()` method |
 | `def getApiVersion(self, configurationAttributes, customScript)` | The getApiVersion method allows API changes in order to do transparent migration from an old script to a new API. Only include the customScript variable if the value for getApiVersion is greater than 10 |
 
@@ -83208,8 +83207,8 @@ The post authentication script implements the [PostAuthnType](https://github.com
 
 | Method header | Method description |
 |:-----|:------|
-| `def forceReAuthentication(self, context)` | This method is called during Authorization Request at Authorization Endpoint. If True is returned, session is set as unauthenticated and user is send for authentication. |
-| `def forceAuthorization(self, context)` |  This method is called during Authorization Request at Authorization Endpoint. If True is returned user is send for Authorization. By default if client is "Pre-Authorized" or "Client Persist Authorizations" is on, authorization is skipped. This script has higher priority and can cancel Pre-Authorization and persisted authorizations. |
+| `def forceReAuthentication(self, context)` | This method is called during Authorization Request at Authorization Endpoint. If True is returned, session is set as unauthenticated and user is sent for authentication. |
+| `def forceAuthorization(self, context)` |  This method is called during Authorization Request at Authorization Endpoint. If True is returned user is sent for Authorization. By default if client is "Pre-Authorized" or "Client Persist Authorizations" is on, authorization is skipped. This script has higher priority and can cancel Pre-Authorization and persisted authorizations. |
 
 ### Objects
 | Object name | Object description |
@@ -83351,7 +83350,7 @@ The ROPC script implements the [ResourceOwnerPasswordCredentialsType](https://gi
 ### Inherited Methods
 | Method header | Method description |
 |:-----|:------|
-| `def init(self, customScript, configurationAttributes)` | This method is only called once during the script initialization. It can be used for global script initialization, initiate objects etc |
+| `def init(self, customScript, configurationAttributes)` | This method is only called once during the script initialization. It can be used for global script initialization, initiate objects etc. |
 | `def destroy(self, configurationAttributes)` | This method is called once to destroy events. It can be used to free resource and objects created in the `init()` method |
 | `def getApiVersion(self, configurationAttributes, customScript)` | The getApiVersion method allows API changes in order to do transparent migration from an old script to a new API. Only include the customScript variable if the value for getApiVersion is greater than 10 |
 
@@ -83477,7 +83476,7 @@ The revoke token script implements the [RevokeTokenType](https://github.com/Jans
 ### Inherited Methods
 | Method header | Method description |
 |:-----|:------|
-| `def init(self, customScript, configurationAttributes)` | This method is only called once during the script initialization. It can be used for global script initialization, initiate objects etc |
+| `def init(self, customScript, configurationAttributes)` | This method is only called once during the script initialization. It can be used for global script initialization, initiate objects etc. |
 | `def destroy(self, configurationAttributes)` | This method is called once to destroy events. It can be used to free resource and objects created in the `init()` method |
 | `def getApiVersion(self, configurationAttributes, customScript)` | The getApiVersion method allows API changes in order to do transparent migration from an old script to a new API. Only include the customScript variable if the value for getApiVersion is greater than 10 |
 
@@ -83587,7 +83586,7 @@ Basic development skills are assumed. Some grasp of Java and Python are required
 
 **API Overview**
 
-Custom scripts adhere to a simple API (ie. a well-defined collection of methods/routines) that is described in the following. It is advised to check the dummy script provided [here](https://github.com/IdentityMethods-UwarajWaman/jans/blob/docs-interception-script-updates/docs/script-catalog/scim/sample-script/SampleScript.py) as you read this section.
+Custom scripts adhere to a simple API (i.e. a well-defined collection of methods/routines) that is described in the following. It is advised to check the dummy script provided [here](https://github.com/IdentityMethods-UwarajWaman/jans/blob/docs-interception-script-updates/docs/script-catalog/scim/sample-script/SampleScript.py) as you read this section.
 
 **Scripts' config properties**
 
@@ -83636,7 +83635,7 @@ Note that `postUpdate*` methods are called for both SCIM PUT and PATCH operation
 
 **Single Resource Retrieval**
 
-These apply for SCIM operations that retrieve a resource by ID. They are called after the resource has been obtained from the database. The second parameter in these methods hold a reference to such object.
+These apply for SCIM operations that retrieve a resource by ID. They are called after the resource has been obtained from the database. The second parameter in these methods holds a reference to such object.
 
 Any change or manipulation upon the object will not be reflected in the underlying database, but may still modify the service response.
 
@@ -83651,7 +83650,7 @@ Single resource retrieval methods return a boolean. A `False` value aborts the w
 
 **Multiple Resources Retrieval**
 
-These apply for SCIM search operations. They are called after the results have been obtained from the database. The second parameter in these methods hold a reference to such result set.
+These apply for SCIM search operations. They are called after the results have been obtained from the database. The second parameter in these methods holds a reference to such result set.
 
 Any change or manipulation upon the object will not be reflected in the underlying database, but may still modify the service response.
 
@@ -83695,7 +83694,7 @@ Scripts work with entities that are about to be persisted or have already been s
 
 While it is easy to know the SCIM name of a database attribute, the converse requires checking the code, however since you already have the skill this shouldn't be a problem: in [this](https://github.com/JanssenProject/jans/blob/1753d430037f623cfc11b99ceaa5d172676d9ecb/jans-scim/model/src/main/java/io/jans/scim/model/scim2/user/UserResource.java) Java class you'll find the representation of a user resource in SCIM spec terms. Pay attention to the `addresses` field and its associated `StoreReference` annotation that contains the attribute where addresses are actually stored.
 
-With that said, save your modifications. You may like the idea of adding some prints for enlightment like:
+With that said, save your modifications. You may like the idea of adding some prints for enlightenment like:
 
     print "%d entries returned of %d" % (results.getEntriesCount(), results.getTotalEntriesCount())
     for user in results.getEntries():
@@ -83778,7 +83777,7 @@ Using Jans Config CLI update the SCIM script and add properties:
 
 Save the changes.
 
-In the `init` method this properties should be parsed. To start, let's add some imports:
+In the `init` method these properties should be parsed. To start, let's add some imports:
 
     from io.jans.scim.ws.rs.scim2 import BaseScimWebService
     import json
@@ -83909,7 +83908,7 @@ The select account script implements the [SelectAccountType](https://github.com/
 
 | Method header | Method description |
 |:-----|:------|
-| `def init(self, customScript, configurationAttributes)` | This method is only called once during the script initialization. It can be used for global script initialization, initiate objects etc |
+| `def init(self, customScript, configurationAttributes)` | This method is only called once during the script initialization. It can be used for global script initialization, initiate objects etc. |
 | `def destroy(self, configurationAttributes)` | This method is called once to destroy events. It can be used to free resource and objects created in the `init()` method |
 | `def getApiVersion(self, configurationAttributes, customScript)` | The getApiVersion method allows API changes in order to do transparent migration from an old script to a new API. Only include the customScript variable if the value for getApiVersion is greater than 10 |
 
@@ -84005,7 +84004,7 @@ The Spontaneous scope script implements the [SpontaneousScopeType](https://githu
 
 | Method header | Method description |
 |:-----|:------|
-| `def init(self, customScript, configurationAttributes)` | This method is only called once during the script initialization. It can be used for global script initialization, initiate objects etc |
+| `def init(self, customScript, configurationAttributes)` | This method is only called once during the script initialization. It can be used for global script initialization, initiate objects etc. |
 | `def destroy(self, configurationAttributes)` | This method is called once to destroy events. It can be used to free resource and objects created in the `init()` method |
 | `def getApiVersion(self, configurationAttributes, customScript)` | The getApiVersion method allows API changes in order to do transparent migration from an old script to a new API. Only include the customScript variable if the value for getApiVersion is greater than 10 |
 
@@ -84099,7 +84098,7 @@ interface. This interface extends the base custom script type with methods speci
 
 | Method header | Method description |
 |:-----|:------|
-| `def init(self, customScript, configurationAttributes)` | This method is only called once during the script initialization. It can be used for global script initialization, initiate objects etc |
+| `def init(self, customScript, configurationAttributes)` | This method is only called once during the script initialization. It can be used for global script initialization, initiate objects etc. |
 | `def destroy(self, configurationAttributes)` | This method is called once to destroy events. It can be used to free resource and objects created in the `init()` method |
 | `def getApiVersion(self, configurationAttributes, customScript)` | The getApiVersion method allows API changes in order to do transparent migration from an old script to a new API. Only include the customScript variable if the value for getApiVersion is greater than 10 |
 
@@ -84108,7 +84107,7 @@ interface. This interface extends the base custom script type with methods speci
 | Method header | Method description |
 |:-----|:------|
 |`def validate(self, context)`| Called before built-in validation, main purpose is to perform all validations in this method. It must return `ScriptTokenExchangeControl`. |
-|`def modifyResponse(self, responseAsJsonObject, context)`| Called after validation and actual token exchange. It allows to modify response or return custom error if needed. |
+|`def modifyResponse(self, responseAsJsonObject, context)`| Called after validation and actual token exchange. It allows modifying response or return custom error if needed. |
 
 
 ### Objects
@@ -84145,7 +84144,7 @@ The TxTokenType interception script extends the base script type with the `init`
 
 | Inherited Methods | Method description |
 |:-----|:------|
-| `def init(self, customScript, configurationAttributes)` | This method is only called once during the script initialization. It can be used for global script initialization, initiate objects etc |
+| `def init(self, customScript, configurationAttributes)` | This method is only called once during the script initialization. It can be used for global script initialization, initiate objects etc. |
 | `def destroy(self, configurationAttributes)` | This method is called once to destroy events. It can be used to free resource and objects created in the `init()` method |
 | `def getApiVersion(self, configurationAttributes, customScript)` | The getApiVersion method allows API changes in order to do transparent migration from an old script to a new API. Only include the customScript variable if the value for getApiVersion is greater than 10 |
 
@@ -84174,7 +84173,7 @@ The UmaClaimsGathering script implements the [UmaClaimsGatheringType](https://gi
 
 | Method header | Method description |
 |:-----|:------|
-| `def init(self, customScript, configurationAttributes)` | This method is only called once during the script initialization. It can be used for global script initialization, initiate objects etc |
+| `def init(self, customScript, configurationAttributes)` | This method is only called once during the script initialization. It can be used for global script initialization, initiate objects etc. |
 | `def destroy(self, configurationAttributes)` | This method is called once to destroy events. It can be used to free resource and objects created in the `init()` method |
 | `def getApiVersion(self, configurationAttributes, customScript)` | The getApiVersion method allows API changes in order to do transparent migration from an old script to a new API. Only include the customScript variable if the value for getApiVersion is greater than 10 |
 
@@ -84213,7 +84212,7 @@ The UmaRptClaims script implements the [UmaRptClaimsType](https://github.com/Jan
 
 | Method header | Method description |
 |:-----|:------|
-| `def init(self, customScript, configurationAttributes)` | This method is only called once during the script initialization. It can be used for global script initialization, initiate objects etc |
+| `def init(self, customScript, configurationAttributes)` | This method is only called once during the script initialization. It can be used for global script initialization, initiate objects etc. |
 | `def destroy(self, configurationAttributes)` | This method is called once to destroy events. It can be used to free resource and objects created in the `init()` method |
 | `def getApiVersion(self, configurationAttributes, customScript)` | The getApiVersion method allows API changes in order to do transparent migration from an old script to a new API. Only include the customScript variable if the value for getApiVersion is greater than 10 |
 
@@ -84221,7 +84220,7 @@ The UmaRptClaims script implements the [UmaRptClaimsType](https://github.com/Jan
 
 | Method header | Method description |
 |:-----|:------|
-| `def modify(self, rptAsJsonObject, context)` | responseAsJsonObject - is `org.codehaus.jettison.json.JSONObject`, you can use any method to manipulate json. `context` is reference of `io.jans.as.service.external.context.ExternalUmaRptClaimsContext` (in `https://github.com/JanssenFederation/oxauth` project, )|
+| `def modify(self, rptAsJsonObject, context)` | responseAsJsonObject - is `org.codehaus.jettison.json.JSONObject`, you can use any method to manipulate json. `context` is reference of `io.jans.as.service.external.context.ExternalUmaRptClaimsContext` (in `https://github.com/JanssenFederation/oxauth` project)|
 
 ### Objects
 | Object name | Object description |
@@ -84242,7 +84241,7 @@ The UmaRptClaims script implements the [UmaRptClaimsType](https://github.com/Jan
 If you have content you'd like to contribute to this page in the meantime, you can get started with our [Contribution guide](https://docs.jans.io/head/CONTRIBUTING/).
 
 # UMA RPT Policy
-This is a special script for UMA. It allows an admin to protect UMA scopes with policies. It is possible to add more than one UMA policy to an UMA scope. On requesting access to a specified resource, the application should call specified UMA policies in order to grant or deny access.
+This is a special script for UMA. It allows an admin to protect UMA scopes with policies. It is possible to add more than one UMA policy to a UMA scope. On requesting access to a specified resource, the application should call specified UMA policies in order to grant or deny access.
 
 ## Interface
 The UMA RPT Authorization Policy script implements the [UmaRptPolicyType](https://github.com/JanssenProject/jans/blob/main/jans-core/script/src/main/java/io/jans/model/custom/script/type/uma/UmaRptPolicyType.java) interface. This extends methods from the base script type in addition to adding new method:
@@ -84250,7 +84249,7 @@ The UMA RPT Authorization Policy script implements the [UmaRptPolicyType](https:
 ### Inherited Methods
 | Method header | Method description |
 |:-----|:------|
-| `def init(self, customScript, configurationAttributes)` | This method is only called once during the script initialization. It can be used for global script initialization, initiate objects etc |
+| `def init(self, customScript, configurationAttributes)` | This method is only called once during the script initialization. It can be used for global script initialization, initiate objects etc. |
 | `def destroy(self, configurationAttributes)` | This method is called once to destroy events. It can be used to free resource and objects created in the `init()` method |
 | `def getApiVersion(self, configurationAttributes, customScript)` | The getApiVersion method allows API changes in order to do transparent migration from an old script to a new API. Only include the customScript variable if the value for getApiVersion is greater than 10 |
 
@@ -84460,7 +84459,7 @@ Jans AS->>RP: return token(s) (Access token, ID token or Refresh Token) reflecti
 
 ## Associate an Update Token script to a client (RP) [optional step]
 
-📝 Note: If the Update token script is not associated with a client, then it will not be executed. To run all scripts globally (independent from what is assigned to client) please set global AS configuration property `runAllUpdateTokenScripts` is set to `true`. Which implies that all tokens obtained using the Janssen Server will reflect modifications as per the script.
+📝 Note: If the Update token script is not associated with a client, then it will not be executed. To run all scripts globally (independent of what is assigned to client) please set global AS configuration property `runAllUpdateTokenScripts` is set to `true`. Which implies that all tokens obtained using the Janssen Server will reflect modifications as per the script.
 <br/>
 To Associate an Update Token script to a client (RP), execute the command below with appropriate values for:
  - inum of the client
@@ -84477,7 +84476,7 @@ To Associate an Update Token script to a client (RP), execute the command below 
      ]'
 ```
 
-## Writing an Update token script (Pseudo code for potential usecases)
+## Writing an Update token script (Pseudo code for potential use cases)
 
 ### Mandatory methods
 
@@ -84612,7 +84611,7 @@ Pseudocode and example - Issue Access token only if account balance is greater t
     def getAccessTokenLifetimeInSeconds(self, context):
         return 10 * 60 * 60 # 10 hours
 ```
-Access token lifetime from script has highest priority (it wins from client's access token lifetime configuration).
+Access token lifetime from script has the highest priority (it wins from client's access token lifetime configuration).
 
 
 ### modifyRefreshToken() :
