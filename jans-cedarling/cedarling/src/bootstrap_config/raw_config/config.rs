@@ -8,16 +8,15 @@ use super::super::BootstrapConfigLoadingError;
 use super::super::log_config::StdOutMode;
 use super::default_values::{
     default_enabled_feature_toggle, default_http_client_max_response_size_bytes,
-    default_http_client_max_retries, default_http_client_retry_delay_secs, default_jti,
-    default_jwks_refresh_min_interval, default_log_channel_capacity, default_log_max_retries,
-    default_policy_store_max_file_size, default_status_list_refresh_interval_max,
-    default_token_cache_capacity, default_token_cache_max_ttl, default_trace_bulk_max_bytes,
-    default_trace_bulk_max_records, default_true,
+    default_http_client_max_retries, default_http_client_request_timeout,
+    default_http_client_retry_delay_secs, default_jti, default_jwks_refresh_min_interval,
+    default_log_channel_capacity, default_log_max_retries, default_policy_store_max_file_size,
+    default_status_list_refresh_interval_max, default_token_cache_capacity,
+    default_token_cache_max_ttl, default_trace_bulk_max_bytes, default_trace_bulk_max_records,
+    default_true,
 };
 #[cfg(not(target_arch = "wasm32"))]
-use super::default_values::{
-    default_http_client_request_timeout, default_stdout_buffer_limit, default_stdout_timeout_millis,
-};
+use super::default_values::{default_stdout_buffer_limit, default_stdout_timeout_millis};
 use super::feature_types::{FeatureToggle, LoggerType, SigstoreMode};
 use super::json_util::{
     deserialize_jwks_refresh_interval, deserialize_jwks_refresh_min_interval,
@@ -432,7 +431,6 @@ pub struct BootstrapConfigRaw {
     // HTTP CLIENT CONFIGURATION
     // =========================================================================
     /// Per-request timeout in seconds.
-    #[cfg(not(target_arch = "wasm32"))]
     #[serde(
         rename = "CEDARLING_HTTP_REQUEST_TIMEOUT",
         default = "default_http_client_request_timeout",

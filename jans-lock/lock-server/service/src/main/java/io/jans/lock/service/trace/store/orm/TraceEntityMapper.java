@@ -12,7 +12,6 @@ import java.util.Collections;
 import java.util.Date;
 import java.util.List;
 import java.util.stream.Collectors;
-import java.util.stream.Stream;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -86,15 +85,19 @@ final class TraceEntityMapper {
 		entity.setChainPosKey(traceKeys.chainPositionKey(chainPosition));
 		entity.setSeqNum(chainPosition.getSequenceNumber());
 		entity.setPrevRecordHash(stored.getPrevRecordHash());
-		entity.setTokenKeys(Stream.concat(
-				stored.getTokenRefs().stream().map(tokenRef -> traceKeys.tokenKey(identity.getDomainId(), tokenRef)),
-				stored.getIndexKeys().stream()).distinct().collect(Collectors.toList()));
+		entity.setTokenKeys(stored.getTokenRefs().stream()
+				.map(tokenRef -> traceKeys.tokenKey(identity.getDomainId(), tokenRef)).distinct()
+				.collect(Collectors.toList()));
+		entity.setIndexKeys(stored.getIndexKeys().stream().distinct().collect(Collectors.toList()));
 		entity.setAssertion(stored.getAssertionRaw());
 		entity.setContentDigest(stored.getContentDigest());
 		entity.setVerification(toVerificationPojo(stored.getVerification()));
 		entity.setReceiptSeq(receipt.getReceiptSequence());
 		entity.setReceivedAt(new Date(receipt.getReceivedAtMs()));
 		entity.setReceivedAtMs(receipt.getReceivedAtMs());
+		entity.setRetentionKeyMs(receipt.getReceivedAtMs());
+		entity.setProducerInstanceId(chainPosition.getChainIdentity().getProducerInstanceId());
+		entity.setProducerChainId(chainPosition.getChainIdentity().getProducerChainId());
 		entity.setPrevReceiptHash(receipt.getPrevReceiptHash());
 		entity.setReceiptHash(receipt.getReceiptHash());
 		entity.setCoverageGap(flags.isCoverageGap());
@@ -140,7 +143,7 @@ final class TraceEntityMapper {
 		return new StoredTraceRecord(identity, entity.getAssertion(), entity.getContentDigest(), verification,
 				receipt, flags, execution, chainPosition, entity.getPrevRecordHash(), tokenRefs, entity.getEventKind(),
 				nvl(entity.getSignedAt()), entity.getNodeId(), createdAtMs, nvl(entity.getVersion()),
-				toPolicyRef(entity));
+				toPolicyRef(entity), entity.getIndexKeys());
 	}
 
 	private static PolicyRef toPolicyRef(TraceRecordEntry entity) {

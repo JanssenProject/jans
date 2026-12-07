@@ -16,6 +16,8 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import org.slf4j.Logger;
 
 import io.jans.fido2.model.conf.AppConfiguration;
+import io.jans.fido2.service.audit.trace.TraceEmitter;
+import io.jans.fido2.service.audit.trace.TraceRecordBuilder;
 import io.jans.fido2.service.persist.AuthenticationPersistenceService;
 import io.jans.fido2.service.shared.MetricService;
 import io.jans.orm.model.fido2.Fido2AuthenticationData;
@@ -75,6 +77,9 @@ public class AbandonedCeremonyTimer {
 
 	@Inject
 	private MetricService metricService;
+
+	@Inject
+	private TraceEmitter traceEmitter;
 
 	@Inject
 	private Event<TimerEvent> timerEvent;
@@ -235,6 +240,14 @@ public class AbandonedCeremonyTimer {
 		} catch (Exception e) {
 			// The row is already labelled; losing the metric must not undo or retry that.
 			log.debug("Failed to record abandonment metric: {}", e.getMessage());
+		}
+		try {
+			// Same rule as the metric: only the named ceremony reaches here, so no record is emitted for a speculative one.
+			traceEmitter.emit(TraceRecordBuilder.CeremonyType.ASSERTION, TraceRecordBuilder.Outcome.ABANDONED,
+					entry.getSessionStateId());
+		} catch (RuntimeException e) {
+			// The row is already labelled; a TRACE failure must not undo or retry that.
+			log.error("TRACE ABANDONED record not queued; the ceremony is still marked abandoned", e);
 		}
 	}
 

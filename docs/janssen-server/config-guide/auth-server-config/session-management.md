@@ -8,7 +8,7 @@ tags:
 # Session Management
 
 User sessions in database can be searched, viewed and deleted using TUI,
-command line an rest-api
+command line and rest-api
 
 
 ## Use Command-line
@@ -76,7 +76,7 @@ with searching and deleting sessions.
 
 ![Searching Sessions](../../../assets/tui-auth-server-sessions.png)
 
-After entering search criterias, navigate to **< Search >** button end press **Enter**.
+After entering search criteria, navigate to **< Search >** button end press **Enter**.
 To delete a session, select it and press **delete** key.
 
 Refer to complete documentation [here](../../config-guide/config-tools/jans-tui/README.md)

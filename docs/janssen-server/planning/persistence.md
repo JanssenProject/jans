@@ -38,6 +38,6 @@ persistence for VM based non-production deployments**.
 and feeding? Aurora enables you to consume database as a cloud service.
 Scalability is excellent and multi-region deployments are [possible](https://aws.amazon.com/blogs/database/deploy-multi-region-amazon-aurora-applications-with-a-failover-blueprint/).
 The main catch is that write operations are limited to one region, with the
-ability to failover to another region. But to accomplish this, you need a cloud
+ability to fail over to another region. But to accomplish this, you need a cloud
 engineer to implement it.
 

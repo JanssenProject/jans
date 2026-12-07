@@ -46,7 +46,7 @@ under the claim `acr_values_supported`.
 
 ## Building blocks of an authentication workflow
 
-Jans-auth server comprises of a number of beans, configuration files and
+Jans-auth server consists of a number of beans, configuration files and
 Facelets (JSF) views, packaged as a WAR module. That means custom scripts and
 custom pages (JSF facelets) can make use of business logic already encapsulated
 in the Weld managed beans.
@@ -178,7 +178,7 @@ the reliability represented by the script.** Though several mechanisms can be
 enabled at the same Janssen Server instance at the same time, for any specific
 user's session only one of them can be set as the current one (and will be
 returned as `acr` claim of id_token for them). If after initial session is
-created a new authorization request from a RP comes in specifying another
+created a new authorization request from an RP comes in specifying another
 authentication method, its "Level" will be compared to that of the method
 currently associated with this session. If requested method's "Level" is
 lower or equal to it, nothing is changed and the usual SSO behavior is observed.
@@ -296,7 +296,7 @@ It provides next API methods:
 
 All these methods update both `jansAuthenticator` and `jansExtUid` attributes
 without persisting changes to DB. After calling these methods script should
-persist user entry. It's expected behaviour because script might update other
+persist user entry. It's expected behavior because script might update other
 fields too. Hence it's better to persist all changes in one update request to DB.
 
 

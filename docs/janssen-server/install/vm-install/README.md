@@ -15,7 +15,6 @@ Installing the Janssen software on a VM is a three step process:
 
 After this process, you should have the Janssen Project software running,
 and you'll be ready to start registering OAuth clients, customizing
-
 your login pages, and doing all the other stuff that Janssen Server enables.
 
 You can check GitHub for the latest [Releases](https://github.com/JanssenProject/jans/releases/latest). The instructions for the various packages also give you a shortcut

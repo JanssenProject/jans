@@ -44,7 +44,7 @@ has only two silos of identity data: Jans Auth Server and a MongoDB database
 record. In a case like this, when a person registers through a Person
 Authn Interception Script or Agama flow, you could call an API which updates
 the MongoDB database. It's also possible to implement approval workflows using
-UMA. For example, an API might require an UMA access token (i.e. an RPT token),
+UMA. For example, an API might require a UMA access token (i.e. an RPT token),
 and obtaining this token may require the consent of two different individuals.
 
 But it is worth remembering that the Janssen Platform was not purpose-built for

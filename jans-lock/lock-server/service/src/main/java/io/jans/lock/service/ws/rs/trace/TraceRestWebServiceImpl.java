@@ -17,10 +17,11 @@ import java.nio.charset.CharacterCodingException;
 import java.nio.charset.CharsetDecoder;
 import java.nio.charset.CodingErrorAction;
 import java.nio.charset.StandardCharsets;
+import java.time.Clock;
+import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
-import java.util.Base64;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -75,12 +76,14 @@ import io.jans.lock.service.trace.ingest.BatchElement;
 import io.jans.lock.service.trace.ingest.BatchOutcome;
 import io.jans.lock.service.trace.ingest.TraceIngestionService;
 import io.jans.lock.service.trace.investigate.ExecutionItem;
+import io.jans.lock.service.trace.investigate.InvestigationPage;
 import io.jans.lock.service.trace.investigate.InvocationItem;
 import io.jans.lock.service.trace.investigate.RecordRef;
 import io.jans.lock.service.trace.investigate.TraceFinding;
 import io.jans.lock.service.trace.investigate.TraceInvestigationService;
 import io.jans.lock.service.trace.investigate.TraceLink;
 import io.jans.lock.service.trace.investigate.TraceRecordView;
+import io.jans.lock.service.trace.model.IndexPosition;
 import io.jans.lock.service.trace.model.IngestionFlags;
 import io.jans.lock.service.trace.model.PolicyRecordQuery;
 import io.jans.lock.service.trace.model.ReceiptEntry;
@@ -150,7 +153,9 @@ public class TraceRestWebServiceImpl extends BaseResource implements TraceRestWe
 
 	private static final int MAX_COUNT = 1000;
 
-	private static final int MAX_CURSOR_OFFSET = Integer.MAX_VALUE - MAX_COUNT - 2;
+	private static final int DEFAULT_COUNT = 100;
+
+	private static final long SECONDS_PER_DAY = 86400L;
 
 	private static final ObjectMapper ASSERTION_MAPPER = new ObjectMapper();
 
@@ -180,6 +185,12 @@ public class TraceRestWebServiceImpl extends BaseResource implements TraceRestWe
 
 	@Inject
 	private ApplicationAuditLogger applicationAuditLogger;
+
+	private Clock clock = Clock.systemUTC();
+
+	void setClock(Clock clock) {
+		this.clock = clock;
+	}
 
 	@Override
 	public Response submitRecord(InputStream body, HttpServletRequest request, SecurityContext sec) {
@@ -327,8 +338,12 @@ public class TraceRestWebServiceImpl extends BaseResource implements TraceRestWe
 		if (StringUtils.isBlank(value)) {
 			return null;
 		}
+		return parseInstant(value, fieldName).toEpochMilli();
+	}
+
+	private static Instant parseInstant(String value, String fieldName) {
 		try {
-			return OffsetDateTime.parse(value.trim()).toInstant().toEpochMilli();
+			return OffsetDateTime.parse(value.trim()).toInstant();
 		} catch (DateTimeParseException ex) {
 			throw new TraceValidationException(TraceErrorResponseType.INVALID_REQUEST, "invalid:" + fieldName, ex);
 		}
@@ -369,25 +384,30 @@ public class TraceRestWebServiceImpl extends BaseResource implements TraceRestWe
 	@Override
 	public Response investigateExecutions(String personIssuer, String personSub, String from, String to,
 			String cursor, int count) {
-		AuditLogEntry auditLogEntry = newAuditLogEntry(AuditActionType.TRACE_EXECUTION_READ);
+		AuditLogEntry auditLogEntry = newAuditLogEntry(AuditActionType.TRACE_INVESTIGATE);
 
 		Response response = null;
 		String clientId = null;
 		int resultCount = -1;
 		try {
 			checkEnabled();
+			clientId = readClientIdQuietly();
 			String issuer = requireText(personIssuer, "person_issuer");
 			String sub = requireText(personSub, "person_sub");
 			InvestigationWindow window = parseWindow(from, to, cursor, count);
 
 			TraceRequestContext context = resolveContext();
 			clientId = context.getClientId();
-			List<ExecutionItem> found = investigationService.findExecutionsByInitiator(context.getEvidenceDomainId(),
-					issuer, sub, window.fromSec, window.toSecExclusive, window.limit());
-
 			TraceExecutionPageResponse dto = new TraceExecutionPageResponse();
-			dto.setItems(window.page(found).stream().map(this::toExecutionItem).collect(Collectors.toList()));
-			dto.setNextCursor(window.nextCursor(found.size()));
+			if (window.isEmpty()) {
+				dto.setItems(new ArrayList<>());
+			} else {
+				InvestigationPage<ExecutionItem> found = investigationService.findExecutionsByInitiator(
+						context.getEvidenceDomainId(), issuer, sub, window.fromSec, window.toSecExclusive,
+						window.after, window.count);
+				dto.setItems(found.getItems().stream().map(this::toExecutionItem).collect(Collectors.toList()));
+				dto.setNextCursor(nextCursor(found));
+			}
 			resultCount = dto.getItems().size();
 			response = Response.ok(dto).cacheControl(ServerUtil.cacheControl(true))
 					.header(ServerUtil.PRAGMA, ServerUtil.NO_CACHE).build();
@@ -405,25 +425,30 @@ public class TraceRestWebServiceImpl extends BaseResource implements TraceRestWe
 	@Override
 	public Response investigateInvocations(String resourceType, String resourceId, String from, String to,
 			String cursor, int count) {
-		AuditLogEntry auditLogEntry = newAuditLogEntry(AuditActionType.TRACE_EXECUTION_READ);
+		AuditLogEntry auditLogEntry = newAuditLogEntry(AuditActionType.TRACE_INVESTIGATE);
 
 		Response response = null;
 		String clientId = null;
 		int resultCount = -1;
 		try {
 			checkEnabled();
+			clientId = readClientIdQuietly();
 			String type = requireText(resourceType, "resource_type");
 			String id = requireText(resourceId, "resource_id");
 			InvestigationWindow window = parseWindow(from, to, cursor, count);
 
 			TraceRequestContext context = resolveContext();
 			clientId = context.getClientId();
-			List<InvocationItem> found = investigationService.findInvocationsByResource(context.getEvidenceDomainId(),
-					type, id, window.fromSec, window.toSecExclusive, window.limit());
-
 			TraceInvocationPageResponse dto = new TraceInvocationPageResponse();
-			dto.setItems(window.page(found).stream().map(this::toInvocationItem).collect(Collectors.toList()));
-			dto.setNextCursor(window.nextCursor(found.size()));
+			if (window.isEmpty()) {
+				dto.setItems(new ArrayList<>());
+			} else {
+				InvestigationPage<InvocationItem> found = investigationService.findInvocationsByResource(
+						context.getEvidenceDomainId(), type, id, window.fromSec, window.toSecExclusive, window.after,
+						window.count);
+				dto.setItems(found.getItems().stream().map(this::toInvocationItem).collect(Collectors.toList()));
+				dto.setNextCursor(nextCursor(found));
+			}
 			resultCount = dto.getItems().size();
 			response = Response.ok(dto).cacheControl(ServerUtil.cacheControl(true))
 					.header(ServerUtil.PRAGMA, ServerUtil.NO_CACHE).build();
@@ -445,37 +470,35 @@ public class TraceRestWebServiceImpl extends BaseResource implements TraceRestWe
 		return value;
 	}
 
+	/**
+	 * Builds the search window. The lower bound is raised to the search retention horizon
+	 * ({@code now - investigationSearchRetentionDays}); linked records are not limited by it. When the
+	 * configured maximum page size is below the JAX-RS default of 100, an incoming count of 100 cannot be
+	 * told from an omitted count and is lowered to the maximum.
+	 */
 	private InvestigationWindow parseWindow(String from, String to, String cursor, int count) {
-		requireCountInRange(count);
-		Long fromMs = parseTimestamp(requireText(from, "from"), "from");
-		Long toMs = parseTimestamp(requireText(to, "to"), "to");
-		if (fromMs >= toMs) {
+		TraceConfiguration config = appConfiguration.getTraceConfiguration();
+		int maxPageSize = config.getInvestigationMaxPageSize();
+		int effectiveCount = count == DEFAULT_COUNT && maxPageSize < DEFAULT_COUNT ? maxPageSize : count;
+		requireCountInRange(effectiveCount, maxPageSize);
+		Instant fromAt = parseInstant(requireText(from, "from"), "from");
+		Instant toAt = parseInstant(requireText(to, "to"), "to");
+		if (!fromAt.isBefore(toAt)) {
 			throw new TraceValidationException(TraceErrorResponseType.INVALID_REQUEST, "invalid:interval");
 		}
-		return new InvestigationWindow(ceilSeconds(fromMs), ceilSeconds(toMs), decodeCursor(cursor), count);
+		IndexPosition after = InvestigationCursor.decode(cursor);
+		long horizonSec = Instant.now(clock).getEpochSecond()
+				- config.getInvestigationSearchRetentionDays() * SECONDS_PER_DAY;
+		long fromSec = Math.max(ceilSeconds(fromAt), horizonSec);
+		return new InvestigationWindow(fromSec, ceilSeconds(toAt), after, effectiveCount);
 	}
 
-	private static long ceilSeconds(long epochMs) {
-		return -Math.floorDiv(-epochMs, 1000L);
+	private static long ceilSeconds(Instant instant) {
+		return instant.getNano() == 0 ? instant.getEpochSecond() : instant.getEpochSecond() + 1;
 	}
 
-	private static String encodeCursor(int offset) {
-		return Base64.getUrlEncoder().withoutPadding().encodeToString(Integer.toString(offset).getBytes(StandardCharsets.UTF_8));
-	}
-
-	private static int decodeCursor(String cursor) {
-		if (StringUtils.isBlank(cursor)) {
-			return 0;
-		}
-		try {
-			int offset = Integer.parseInt(new String(Base64.getUrlDecoder().decode(cursor.trim()), StandardCharsets.UTF_8));
-			if (offset < 0 || offset > MAX_CURSOR_OFFSET) {
-				throw new IllegalArgumentException("offset out of range");
-			}
-			return offset;
-		} catch (IllegalArgumentException ex) {
-			throw new TraceValidationException(TraceErrorResponseType.INVALID_REQUEST, "invalid:cursor", ex);
-		}
+	private static String nextCursor(InvestigationPage<?> page) {
+		return page.hasMore() ? InvestigationCursor.encode(page.getLast()) : null;
 	}
 
 	private static final class InvestigationWindow {
@@ -484,28 +507,19 @@ public class TraceRestWebServiceImpl extends BaseResource implements TraceRestWe
 
 		private final long toSecExclusive;
 
-		private final int offset;
+		private final IndexPosition after;
 
 		private final int count;
 
-		private InvestigationWindow(long fromSec, long toSecExclusive, int offset, int count) {
+		private InvestigationWindow(long fromSec, long toSecExclusive, IndexPosition after, int count) {
 			this.fromSec = fromSec;
 			this.toSecExclusive = toSecExclusive;
-			this.offset = offset;
+			this.after = after;
 			this.count = count;
 		}
 
-		private int limit() {
-			return offset + count + 1;
-		}
-
-		private <T> List<T> page(List<T> found) {
-			int start = Math.min(offset, found.size());
-			return found.subList(start, Math.min(offset + count, found.size()));
-		}
-
-		private String nextCursor(int foundSize) {
-			return foundSize > offset + count ? encodeCursor(offset + count) : null;
+		private boolean isEmpty() {
+			return fromSec >= toSecExclusive;
 		}
 
 	}
@@ -528,6 +542,19 @@ public class TraceRestWebServiceImpl extends BaseResource implements TraceRestWe
 		return config.isBatchIngestEnabled() && ingestionService.isBatchIngestAvailable();
 	}
 
+	/**
+	 * Reads the client ID of the caller for the investigation log line. A failure is swallowed here: the
+	 * same lookup runs again in {@link #resolveContext()} at its original position and raises the error
+	 * there, so the order of errors is unchanged.
+	 */
+	private String readClientIdQuietly() {
+		try {
+			return submitterIdentityService.resolve(currentRequest()).getClientId();
+		} catch (RuntimeException ex) {
+			return null;
+		}
+	}
+
 	private TraceRequestContext resolveContext() {
 		SubmitterIdentity identity = submitterIdentityService.resolve(currentRequest());
 		return evidenceDomainResolver.resolve(identity);
@@ -540,7 +567,11 @@ public class TraceRestWebServiceImpl extends BaseResource implements TraceRestWe
 	}
 
 	private void requireCountInRange(int count) {
-		if (count < MIN_COUNT || count > MAX_COUNT) {
+		requireCountInRange(count, MAX_COUNT);
+	}
+
+	private void requireCountInRange(int count, int maxCount) {
+		if (count < MIN_COUNT || count > maxCount) {
 			throw new TraceValidationException(TraceErrorResponseType.INVALID_REQUEST, "count_out_of_range");
 		}
 	}

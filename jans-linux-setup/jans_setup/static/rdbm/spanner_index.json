@@ -276,7 +276,10 @@
       "jansTraceExecId",
       "jansTraceChainPosKey",
       "jansTraceReceiptSeq",
+      "jansTraceSignedAt",
+      "jansTraceRetentionKeyMs",
       "jansTraceTokenKeys",
+      "jansTraceIdxKeys",
       "jansTracePolicyStoreId",
       "jansTracePolicyStoreVersion",
       "jansTraceBundleHash"

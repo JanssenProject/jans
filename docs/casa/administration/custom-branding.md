@@ -49,7 +49,7 @@ Particularly, ZK's default theme CSS file was disabled to offer a higher degree 
 
 ### External assets directory
 
-In the `/opt/jans/jetty/casa/static` folder, you can place your own version of the main stylesheet and images Casa uses. No other stylesheet should be overriden.
+In the `/opt/jans/jetty/casa/static` folder, you can place your own version of the main stylesheet and images Casa uses. No other stylesheet should be overridden.
 
 To start, log in to the Janssen Server and do the following:
 
