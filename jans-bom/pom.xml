@@ -51,7 +51,7 @@
 		<postgresql.version>42.7.13</postgresql.version>
 		<postgresql-socket.version>1.27.1</postgresql-socket.version>
 
-		<jackson.bom.version>2.22.3</jackson.bom.version>
+		<jackson.bom.version>2.23.0</jackson.bom.version>
 		<jackson.version>2.22.3</jackson.version>
 		<jackson.databind.version>2.22.3</jackson.databind.version>
 		<!-- Jackson 2.20+ dropped the patch segment from jackson-annotations (it ships as 2.22, not 2.22.3). -->
