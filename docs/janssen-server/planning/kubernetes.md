@@ -15,7 +15,7 @@ This planning guide helps you learn about when to use Janssen Server with Kubern
 Whether to use Kubernetes , VM or a cluster of VMs depends on answering several key questions some of which are:
 
 #### What's the size of my organization/customer serving base?
-Answering this question gives the load of authentications per second expected which determines if you are in the threshold of operating a VM for Janssen Server. Anything past 50 auths per second points to a cluster setup which is curerntly Kuberentes. We do plan to support more cloud-native setups soon.
+Answering this question gives the load of authentications per second expected which determines if you are in the threshold of operating a VM for Janssen Server. Anything past 50 auths per second points to a cluster setup which is currently Kubernetes. We do plan to support more cloud-native setups soon.
 
 #### Can my organization handle  min-hrs of downtime?
 This ties to question 1 but even with the best operational automation VM setups restoring/patching a VM will result in downtime.
@@ -27,7 +27,7 @@ If your organization works in several regions a VM setup is almost immediately r
 If your organization or your customer base is growing fast rule out a VM setup.
 
 #### Is this an on-premise vs hybrid vs cloud deployment?
-This question weighs on the current infrastructure of your organization. Operating on-premise Kubernetes setups needs generally more technical resources than operating a cloud setup. Comparing that to a VM setup, operating a VM setup is much easier in on-premise setups. The more the momentum of your org pulls to cloud vs onpremise the more it pulls to Kuberetnes vs a VM setup respectively.
+This question weighs on the current infrastructure of your organization. Operating on-premise Kubernetes setups needs generally more technical resources than operating a cloud setup. Comparing that to a VM setup, operating a VM setup is much easier in on-premise setups. The more the momentum of your org pulls to cloud vs on-premise the more it pulls to Kubernetes vs a VM setup respectively.
 
 #### What's my organizations technical expertise level on Kubernetes vs VMs?
 This determines the amount of investment needed to overcome the learning curve to operate a Kubernetes cluster. If your Kubernetes technical resources are low and the above questions point to a VM setup you should think about going with a vm setup. If you got conflicting answers above, for example if the customer size dedicated that you should operate a Kubernetes cluster you need to invest in your technical staff. If you are on the borderline invest in your Kubernetes technical staff while operating a vm setup and prepare to move in the near future.

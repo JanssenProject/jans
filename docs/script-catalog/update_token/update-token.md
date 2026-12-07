@@ -104,7 +104,7 @@ Jans AS->>RP: return token(s) (Access token, ID token or Refresh Token) reflecti
 
 ## Associate an Update Token script to a client (RP) [optional step]
 
-📝 Note: If the Update token script is not associated with a client, then it will not be executed. To run all scripts globally (independent from what is assigned to client) please set global AS configuration property `runAllUpdateTokenScripts` is set to `true`. Which implies that all tokens obtained using the Janssen Server will reflect modifications as per the script.
+📝 Note: If the Update token script is not associated with a client, then it will not be executed. To run all scripts globally (independent of what is assigned to client) please set global AS configuration property `runAllUpdateTokenScripts` is set to `true`. Which implies that all tokens obtained using the Janssen Server will reflect modifications as per the script.
 <br/>
 To Associate an Update Token script to a client (RP), execute the command below with appropriate values for:
  - inum of the client
@@ -121,7 +121,7 @@ To Associate an Update Token script to a client (RP), execute the command below 
      ]'
 ```
 
-## Writing an Update token script (Pseudo code for potential usecases)
+## Writing an Update token script (Pseudo code for potential use cases)
 
 ### Mandatory methods
 
@@ -256,7 +256,7 @@ Pseudocode and example - Issue Access token only if account balance is greater t
     def getAccessTokenLifetimeInSeconds(self, context):
         return 10 * 60 * 60 # 10 hours
 ```
-Access token lifetime from script has highest priority (it wins from client's access token lifetime configuration).
+Access token lifetime from script has the highest priority (it wins from client's access token lifetime configuration).
 
 
 ### modifyRefreshToken() :
