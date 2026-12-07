@@ -9,7 +9,7 @@ FROM bellsoft/liberica-openjre-alpine-musl:17.0.21@sha256:c2690741367a3b2a405a18
 
 RUN apk update \
     && apk upgrade --available \
-    && apk add --no-cache openssl python3 tini curl py3-psycopg2 \
+    && apk add --no-cache openssl python3 tini curl py3-psycopg2 gcompat \
     && apk add --no-cache --virtual .build-deps wget git zip
 
 # =====
@@ -72,6 +72,12 @@ RUN set -e \
 # agama projects required by plugins
 RUN mkdir -p /usr/share/java \
     && wget -nv "${CN_RELEASE_DOWNLOAD_URL}/admin-ui-plugin-${CN_VERSION}-agama-pw.gama" -O "/usr/share/java/admin-ui-plugin-agama-pw.gama"
+
+# musl builds of the UniFFI native libs; JNA loads these before the glibc copies bundled in the jars
+RUN for lib in cedarling_uniffi jans_trace_uniffi; \
+    do \
+        wget -nv "https://github.com/JanssenProject/jans/releases/download/${CN_RELEASE_TAG}/lib${lib}-musl-$(uname -m)-${CN_VERSION%-nightly}.so" -O "/usr/lib/lib${lib}.so" || exit 1; \
+    done
 
 # ===========
 # Assets sync
