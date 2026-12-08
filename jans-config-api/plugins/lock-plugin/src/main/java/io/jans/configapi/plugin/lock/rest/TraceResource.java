@@ -52,7 +52,7 @@ public class TraceResource {
             @ApiResponse(responseCode = "403", description = "Access token lacks a required scope (WWW-Authenticate: Bearer error=\"insufficient_scope\"), or the request is not allowed for the client", headers = @Header(name = HttpHeaders.WWW_AUTHENTICATE, description = "Bearer challenge with error=\"insufficient_scope\"", schema = @Schema(type = "string")), content = @Content(mediaType = MediaType.APPLICATION_JSON, schema = @Schema(implementation = TraceErrorResponse.class))),
             @ApiResponse(responseCode = "404", description = "Not Found", content = @Content(mediaType = MediaType.APPLICATION_JSON, schema = @Schema(implementation = TraceErrorResponse.class))),
             @ApiResponse(responseCode = "409", description = "Conflict", content = @Content(mediaType = MediaType.APPLICATION_JSON, schema = @Schema(implementation = TraceErrorResponse.class))),
-            @ApiResponse(responseCode = "502", description = "Lock is unavailable or its response could not be read"),
+            @ApiResponse(responseCode = "502", description = "Lock is unavailable, its response could not be read, or its response exceeded the proxy size limit"),
             @ApiResponse(responseCode = "500", description = "InternalServerError", content = @Content(mediaType = MediaType.APPLICATION_JSON, schema = @Schema(implementation = TraceErrorResponse.class))), })
     @GET
     @Path("/records/{record_id}")
@@ -66,7 +66,7 @@ public class TraceResource {
         return proxy("records", recordId, authorization, parameters);
     }
 
-    @Operation(summary = "Search TRACE records by policy store release", description = "Records whose trace.policy names the given policy store id, version or bundle hash, optionally within a receipt time range, ordered by receipt sequence", tags = {
+    @Operation(summary = "Search TRACE records by policy store release", description = "Requires a nonblank policy_store_id or bundle_hash. Optionally filter by policy_store_version and receipt time range. Results are ordered by receipt sequence.", tags = {
             "Lock - Audit Trace" }, security = @SecurityRequirement(name = "oauth2", scopes = {
                     Constants.LOCK_TRACE_READ_ACCESS }))
     @ApiResponses(value = {
@@ -74,7 +74,7 @@ public class TraceResource {
             @ApiResponse(responseCode = "400", description = "Bad Request", content = @Content(mediaType = MediaType.APPLICATION_JSON, schema = @Schema(implementation = TraceErrorResponse.class))),
             @ApiResponse(responseCode = "401", description = "Missing, expired, revoked or invalid access token", headers = @Header(name = HttpHeaders.WWW_AUTHENTICATE, description = "Bearer challenge; error=\"invalid_token\" when a token was sent", schema = @Schema(type = "string"))),
             @ApiResponse(responseCode = "403", description = "Access token lacks a required scope (WWW-Authenticate: Bearer error=\"insufficient_scope\"), or the request is not allowed for the client", headers = @Header(name = HttpHeaders.WWW_AUTHENTICATE, description = "Bearer challenge with error=\"insufficient_scope\"", schema = @Schema(type = "string")), content = @Content(mediaType = MediaType.APPLICATION_JSON, schema = @Schema(implementation = TraceErrorResponse.class))),
-            @ApiResponse(responseCode = "502", description = "Lock is unavailable or its response could not be read"),
+            @ApiResponse(responseCode = "502", description = "Lock is unavailable, its response could not be read, or its response exceeded the proxy size limit"),
             @ApiResponse(responseCode = "500", description = "InternalServerError", content = @Content(mediaType = MediaType.APPLICATION_JSON, schema = @Schema(implementation = TraceErrorResponse.class))), })
     @GET
     @Path("/records")
@@ -82,7 +82,7 @@ public class TraceResource {
     @ProtectedApi(scopes = { Constants.LOCK_TRACE_READ_ACCESS })
     public Response searchRecords(@Parameter(description = "Authorization header forwarded to Lock") @HeaderParam("Authorization") String authorization,
             @Parameter(description = "trace.policy.policy_store_id to match") @QueryParam("policy_store_id") String policyStoreId,
-            @Parameter(description = "trace.policy.policy_store_version to match") @QueryParam("policy_store_version") String policyStoreVersion,
+            @Parameter(description = "Additional filter on trace.policy.policy_store_version") @QueryParam("policy_store_version") String policyStoreVersion,
             @Parameter(description = "trace.policy.bundle_hash to match") @QueryParam("bundle_hash") String bundleHash,
             @Parameter(description = "Earliest received_at, RFC 3339, inclusive") @QueryParam("received_from") String receivedFrom,
             @Parameter(description = "Latest received_at, RFC 3339, inclusive") @QueryParam("received_to") String receivedTo,
@@ -109,7 +109,7 @@ public class TraceResource {
             @ApiResponse(responseCode = "403", description = "Access token lacks a required scope (WWW-Authenticate: Bearer error=\"insufficient_scope\"), or the request is not allowed for the client", headers = @Header(name = HttpHeaders.WWW_AUTHENTICATE, description = "Bearer challenge with error=\"insufficient_scope\"", schema = @Schema(type = "string")), content = @Content(mediaType = MediaType.APPLICATION_JSON, schema = @Schema(implementation = TraceErrorResponse.class))),
             @ApiResponse(responseCode = "404", description = "Not Found", content = @Content(mediaType = MediaType.APPLICATION_JSON, schema = @Schema(implementation = TraceErrorResponse.class))),
             @ApiResponse(responseCode = "409", description = "Conflict", content = @Content(mediaType = MediaType.APPLICATION_JSON, schema = @Schema(implementation = TraceErrorResponse.class))),
-            @ApiResponse(responseCode = "502", description = "Lock is unavailable or its response could not be read"),
+            @ApiResponse(responseCode = "502", description = "Lock is unavailable, its response could not be read, or its response exceeded the proxy size limit"),
             @ApiResponse(responseCode = "500", description = "InternalServerError", content = @Content(mediaType = MediaType.APPLICATION_JSON, schema = @Schema(implementation = TraceErrorResponse.class))), })
     @GET
     @Path("/executions/{trace_execution_id}")

@@ -817,7 +817,8 @@ paths:
               schema:
                 $ref: "#/components/schemas/TraceErrorResponse"
         "502":
-          description: Lock is unavailable or its response could not be read
+          description: "Lock is unavailable, its response could not be read, or its\
+            \ response exceeded the proxy size limit"
         "500":
           description: InternalServerError
           content:
@@ -899,7 +900,8 @@ paths:
               schema:
                 $ref: "#/components/schemas/TraceErrorResponse"
         "502":
-          description: Lock is unavailable or its response could not be read
+          description: "Lock is unavailable, its response could not be read, or its\
+            \ response exceeded the proxy size limit"
         "500":
           description: InternalServerError
           content:
@@ -998,7 +1000,8 @@ paths:
               schema:
                 $ref: "#/components/schemas/TraceErrorResponse"
         "502":
-          description: Lock is unavailable or its response could not be read
+          description: "Lock is unavailable, its response could not be read, or its\
+            \ response exceeded the proxy size limit"
         "500":
           description: InternalServerError
           content:
@@ -1098,7 +1101,8 @@ paths:
               schema:
                 $ref: "#/components/schemas/TraceErrorResponse"
         "502":
-          description: Lock is unavailable or its response could not be read
+          description: "Lock is unavailable, its response could not be read, or its\
+            \ response exceeded the proxy size limit"
         "500":
           description: InternalServerError
           content:
@@ -1113,9 +1117,9 @@ paths:
       tags:
       - Lock - Audit Trace
       summary: Search TRACE records by policy store release
-      description: "Records whose trace.policy names the given policy store id, version\
-        \ or bundle hash, optionally within a receipt time range, ordered by receipt\
-        \ sequence"
+      description: Requires a nonblank policy_store_id or bundle_hash. Optionally
+        filter by policy_store_version and receipt time range. Results are ordered
+        by receipt sequence.
       operationId: searchRecords
       parameters:
       - name: Authorization
@@ -1130,7 +1134,7 @@ paths:
           type: string
       - name: policy_store_version
         in: query
-        description: trace.policy.policy_store_version to match
+        description: Additional filter on trace.policy.policy_store_version
         schema:
           type: string
       - name: bundle_hash
@@ -1199,7 +1203,8 @@ paths:
               schema:
                 $ref: "#/components/schemas/TraceErrorResponse"
         "502":
-          description: Lock is unavailable or its response could not be read
+          description: "Lock is unavailable, its response could not be read, or its\
+            \ response exceeded the proxy size limit"
         "500":
           description: InternalServerError
           content:

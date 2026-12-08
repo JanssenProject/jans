@@ -2,6 +2,7 @@ package io.jans.configapi.plugin.lock.service;
 
 import static org.testng.Assert.*;
 
+import java.io.ByteArrayInputStream;
 import java.lang.reflect.Field;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
@@ -11,6 +12,7 @@ import org.apache.http.HttpResponse;
 import org.apache.http.HttpVersion;
 import org.apache.http.client.methods.HttpGet;
 import org.apache.http.entity.ByteArrayEntity;
+import org.apache.http.entity.BasicHttpEntity;
 import org.apache.http.message.BasicHttpResponse;
 import org.testng.annotations.Test;
 
@@ -32,6 +34,8 @@ public class TraceProxyTest {
             upstream.addHeader("Content-Type", "application/json");
             upstream.addHeader("WWW-Authenticate", "Bearer error=\"insufficient_scope\"");
             upstream.addHeader("Connection", "close");
+            upstream.addHeader("Cache-Control", "no-store, no-cache");
+            upstream.addHeader("Pragma", "no-cache");
             StubHttp http = new StubHttp(upstream);
             TraceProxyService service = new TraceProxyService();
             service.configHttpService = http;
@@ -40,7 +44,41 @@ public class TraceProxyTest {
                 assertEquals((byte[]) response.getEntity(), body);
                 assertEquals(response.getHeaderString("WWW-Authenticate"), "Bearer error=\"insufficient_scope\"");
                 assertNull(response.getHeaderString("Connection"));
+                assertEquals(response.getHeaderString("Cache-Control"), "no-store, no-cache");
+                assertEquals(response.getHeaderString("Pragma"), "no-cache");
                 assertEquals(http.headers.get("Authorization"), "Bearer caller");
+            }
+        }
+    }
+
+    @Test
+    public void enforcesResponseSizeWithAndWithoutContentLength() {
+        int limit = 8;
+        for (boolean knownLength : new boolean[] { true, false }) {
+            for (int size : new int[] { limit, limit + 10 }) {
+                byte[] body = new byte[size];
+                ByteArrayInputStream content = new ByteArrayInputStream(body);
+                BasicHttpEntity entity = new BasicHttpEntity();
+                entity.setContent(content);
+                entity.setContentLength(knownLength ? size : -1);
+                BasicHttpResponse upstream = new BasicHttpResponse(HttpVersion.HTTP_1_1, 200, "Lock");
+                upstream.setEntity(entity);
+                StubHttp http = new StubHttp(upstream);
+                TraceProxyService service = new TraceProxyService();
+                service.configHttpService = http;
+                service.maxResponseBytes = limit;
+                try (Response response = service.get(URI.create("https://example.org"), null)) {
+                    if (size == limit) {
+                        assertEquals(response.getStatus(), 200);
+                        assertEquals((byte[]) response.getEntity(), body);
+                        assertFalse(http.request.isAborted());
+                    } else {
+                        assertEquals(response.getStatus(), 502);
+                        assertNull(response.getEntity());
+                        assertTrue(http.request.isAborted());
+                        assertEquals(content.available(), knownLength ? size : size - limit - 1);
+                    }
+                }
             }
         }
     }
@@ -116,6 +154,7 @@ public class TraceProxyTest {
     private static class StubHttp extends ConfigHttpService {
         private final HttpResponse upstream;
         Map<String, String> headers;
+        HttpGet request;
 
         StubHttp(HttpResponse upstream) {
             this.upstream = upstream;
@@ -124,7 +163,8 @@ public class TraceProxyTest {
         @Override
         public HttpServiceResponse executeGetWithoutRedirects(String uri, Map<String, String> headers) {
             this.headers = headers;
-            return upstream == null ? null : new HttpServiceResponse(new HttpGet(uri), upstream);
+            request = new HttpGet(uri);
+            return upstream == null ? null : new HttpServiceResponse(request, upstream);
         }
     }
 }
