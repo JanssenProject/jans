@@ -1448,6 +1448,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#tone-and-ai-assisted-writing" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Tone and AI-Assisted Writing
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#page-setup" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -2333,6 +2344,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#tone-and-ai-assisted-writing" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Tone and AI-Assisted Writing
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#page-setup" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -2978,6 +3000,19 @@ for previous releases.</p>
 <li>Avoid passive voice as much as possible. It's clearer to say that a subject does something than to say a result was done</li>
 <li>Avoid using <code>you</code> in statements as much as possible. For example, instead of saying <code>You can navigate to...</code> simply say <code>Navigate to...</code></li>
 </ul>
+<h4 id="tone-and-ai-assisted-writing">Tone and AI-Assisted Writing<a class="headerlink" href="#tone-and-ai-assisted-writing" title="Permanent link">#</a></h4>
+<p>AI tools are welcome, but the contributor owns every line they submit. Generated text tends to be long, vague and repetitive, and it often invents commands or property names that do not exist. Edit drafts until they read like a person who knows the Janssen Server wrote them.</p>
+<ul>
+<li>Verify every command, flag, property name, endpoint and default value against the source code or a running server. A wrong config key is worse than a missing one</li>
+<li>Write only what the reader needs to do the task. No intro that restates the title, no closing summary or "Conclusion" section</li>
+<li>State facts directly. Replace <code>It's important to note that the token expires</code> with <code>The token expires after 3600 seconds</code></li>
+<li>Avoid filler words and phrases such as <code>delve</code>, <code>leverage</code>, <code>seamless</code>, <code>robust</code>, <code>comprehensive</code>, <code>in today's world</code>, <code>when it comes to</code>, <code>plays a crucial role</code></li>
+<li>Avoid hedging such as <code>may potentially</code> or <code>can help to</code>. Say what happens</li>
+<li>Use em dashes (<code>—</code>) rarely. A comma, colon, period or parentheses usually works better</li>
+<li>Do not start every bullet with a bolded label, and do not put emoji in headings</li>
+<li>Prefer numbered steps and short paragraphs over nested bullet lists</li>
+</ul>
+<p><a href="https://vale.sh">Vale</a> checks Markdown files under <code>docs/</code> using the rules in <code>.github/vale/styles/Jans</code>. In CI it runs only on PRs that target <code>main</code>, and it reports only on lines the PR adds. Other files, such as <code>docker-jans-*/README.md</code>, and PRs to other branches are not checked. To check locally, install Vale and run <code>vale path/to/file.md</code> from the repository root. This checks the whole file, so fix alerts on the lines you changed and leave existing text alone unless you are editing it.</p>
 <h4 id="page-setup">Page Setup<a class="headerlink" href="#page-setup" title="Permanent link">#</a></h4>
 <ul>
 <li>Start your page with a title on the first line</li>
@@ -3234,7 +3269,7 @@ docs: no docs modification
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    December 04, 2026
+    December 08, 2026
   </span>
 
     
