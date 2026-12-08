@@ -88,8 +88,8 @@ impl fmt::Debug for TraceSigningKey {
 /// Source of the TRACE bulk endpoint.
 #[derive(Debug, Clone, PartialEq)]
 pub enum TraceEndpoint {
-    /// `trace_bulk_endpoint` from Lock's `govops-trace-configuration`, which Lock
-    /// serves next to `lock-server-configuration`.
+    /// `trace_bulk_endpoint` from Lock's `govops-trace-configuration`, or from
+    /// `lock-server-configuration`, where older Lock Servers publish it.
     Discovered,
     /// Explicit URL that overrides discovery.
     Url(Url),

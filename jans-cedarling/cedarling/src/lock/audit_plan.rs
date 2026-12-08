@@ -103,6 +103,7 @@ mod tests {
             log: Some(endpoint("log")),
             health: Some(endpoint("health")),
             telemetry: Some(endpoint("telemetry")),
+            trace_bulk: None,
         }
     }
 

@@ -43,6 +43,10 @@ pub(super) struct AuditEndpoints {
         default
     )]
     pub telemetry: Option<Url>,
+    /// Already the bulk path. Lock Server releases before `govops-trace-configuration`
+    /// publish it only here, so discovery falls back to it.
+    #[serde(rename = "trace_bulk_endpoint", default)]
+    pub trace_bulk: Option<Url>,
 }
 
 #[derive(Debug, Deserialize, PartialEq, Clone, Default)]
@@ -201,6 +205,7 @@ mod test {
                     log: Some("https://test.com/audit/log/bulk".parse().unwrap()),
                     health: None,
                     telemetry: None,
+                    trace_bulk: None,
                 },
                 config_endpoints: ConfigEndpoints::default(),
             }

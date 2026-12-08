@@ -349,8 +349,9 @@ fn non_empty<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Option<String
 #[derive(Debug, thiserror::Error)]
 pub(super) enum NoTraceEndpoint {
     #[error(
-        "Lock Server does not publish trace_bulk_endpoint in govops-trace-configuration and \
-         CEDARLING_TRACE_ENDPOINT is not set: TRACE records will not be sent"
+        "Lock Server publishes trace_bulk_endpoint neither in govops-trace-configuration nor in \
+         lock-server-configuration, and CEDARLING_TRACE_ENDPOINT is not set: TRACE records will \
+         not be sent"
     )]
     NotPublished,
     #[error(
@@ -377,28 +378,81 @@ pub(super) enum NoTraceEndpoint {
     InsecureDiscovered { origin: String },
 }
 
-/// Discovery runs only for [`TraceEndpoint::Discovered`], so an explicit endpoint
-/// starts without the govops document, which Lock may not serve.
+/// The endpoint came from `lock-server-configuration`: it works, but only until
+/// Lock Server is upgraded, so it is a startup warning.
+#[derive(Debug, thiserror::Error)]
+pub(super) enum LegacyTraceEndpoint {
+    #[error(
+        "using trace_bulk_endpoint from lock-server-configuration, where Lock Server releases \
+         before govops-trace-configuration publish it (upgrade Lock Server or set \
+         CEDARLING_TRACE_ENDPOINT): govops-trace-configuration publishes no trace_bulk_endpoint"
+    )]
+    NotPublished,
+    #[error(
+        "using trace_bulk_endpoint from lock-server-configuration, where Lock Server releases \
+         before govops-trace-configuration publish it (upgrade Lock Server or set \
+         CEDARLING_TRACE_ENDPOINT): govops-trace-configuration could not be read from Lock \
+         Server on {origin}"
+    )]
+    Undiscoverable {
+        origin: String,
+        #[source]
+        source: GetGovOpsTraceConfigError,
+    },
+}
+
+/// What discovery reads; used only for [`TraceEndpoint::Discovered`].
+pub(super) struct TraceDiscovery<'a> {
+    pub(super) lock_config_uri: &'a url::Url,
+    /// `trace_bulk_endpoint` of `lock-server-configuration`, the fallback.
+    pub(super) legacy: Option<&'a url::Url>,
+    pub(super) http_client: &'a HttpClient,
+}
+
+/// The endpoint TRACE records go to, and why it needs a warning if it does.
+#[derive(Debug)]
+pub(super) struct TraceTarget {
+    pub(super) url: url::Url,
+    pub(super) legacy: Option<LegacyTraceEndpoint>,
+}
+
+/// An explicit endpoint starts without the govops document, which Lock may not
+/// serve. Otherwise govops wins, and `lock-server-configuration` is the fallback.
 pub(super) async fn trace_endpoint(
     endpoint: &TraceEndpoint,
-    lock_config_uri: &url::Url,
-    http_client: &HttpClient,
-) -> Result<url::Url, NoTraceEndpoint> {
-    let discovered = match endpoint {
-        TraceEndpoint::Url(_) => None,
-        TraceEndpoint::Discovered => Some(
-            GovOpsTraceConfig::get(lock_config_uri, http_client)
-                .await
-                .map_err(|source| NoTraceEndpoint::Undiscoverable {
-                    origin: lock_config_uri.origin().ascii_serialization(),
-                    source,
-                })?,
-        ),
+    discovery: TraceDiscovery<'_>,
+) -> Result<TraceTarget, NoTraceEndpoint> {
+    if let TraceEndpoint::Url(_) = endpoint {
+        let url = resolve_trace_endpoint(endpoint, None)?;
+        return Ok(TraceTarget { url, legacy: None });
+    }
+    let lock_config_uri = discovery.lock_config_uri;
+    let missing = match GovOpsTraceConfig::get(lock_config_uri, discovery.http_client).await {
+        Ok(config) => match config.trace_bulk() {
+            Some(url) => {
+                let url = resolve_trace_endpoint(endpoint, Some(url))?;
+                return Ok(TraceTarget { url, legacy: None });
+            },
+            None => LegacyTraceEndpoint::NotPublished,
+        },
+        Err(source) => LegacyTraceEndpoint::Undiscoverable {
+            origin: lock_config_uri.origin().ascii_serialization(),
+            source,
+        },
     };
-    resolve_trace_endpoint(
-        endpoint,
-        discovered.as_ref().and_then(GovOpsTraceConfig::trace_bulk),
-    )
+    let Some(legacy_url) = discovery.legacy else {
+        return Err(match missing {
+            LegacyTraceEndpoint::NotPublished => NoTraceEndpoint::NotPublished,
+            LegacyTraceEndpoint::Undiscoverable { origin, source } => {
+                NoTraceEndpoint::Undiscoverable { origin, source }
+            },
+        });
+    };
+    let url = resolve_trace_endpoint(endpoint, Some(legacy_url))?;
+    Ok(TraceTarget {
+        url,
+        legacy: Some(missing),
+    })
 }
 
 /// The explicit endpoint wins over discovery. The bulk request carries the Lock
