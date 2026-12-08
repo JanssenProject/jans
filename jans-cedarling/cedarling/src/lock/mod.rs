@@ -814,9 +814,10 @@ async fn create_trace_sink(
             match trace_sink::grpc::GrpcTraceClient::new(&endpoint, &http_conf) {
                 Ok(client) => trace_sink::TraceChannel::Grpc(client),
                 Err(err) => {
-                    let cause = std::error::Error::source(&err)
-                        .map_or_else(String::new, |source| format!(": {source}"));
-                    warn(format!("{err}{cause}: TRACE records will not be sent"));
+                    warn(format!(
+                        "{}: TRACE records will not be sent",
+                        ErrorChain(&err)
+                    ));
                     return Ok(None);
                 },
             }
