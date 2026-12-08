@@ -1,0 +1,10 @@
+extends: existence
+message: "Avoid recap or emoji headings. End the document when the task is done."
+link: https://docs.jans.io/head/CONTRIBUTING/#tone-and-ai-assisted-writing
+level: warning
+scope: heading
+ignorecase: true
+nonword: true
+tokens:
+  - '^(?:conclusion|in conclusion|final thoughts|key takeaways|wrapping up|summary and next steps)$'
+  - '[\x{1F300}-\x{1FAFF}\x{2600}-\x{27BF}\x{2B50}\x{2705}]'

@@ -1,0 +1,21 @@
+extends: existence
+message: "'%s' adds length, not meaning. State the fact directly."
+link: https://docs.jans.io/head/CONTRIBUTING/#tone-and-ai-assisted-writing
+level: warning
+ignorecase: true
+tokens:
+  - it(?:'s| is) (?:important|worth|crucial) (?:to note|noting|to mention|to remember)
+  - in today's
+  - when it comes to
+  - in conclusion
+  - in summary
+  - to summarize
+  - let's dive
+  - dive (?:deep )?into
+  - rest assured
+  - look no further
+  - whether you're a
+  - plays? an? (?:crucial|pivotal|vital|key|critical) role
+  - a wide (?:range|array|variety) of
+  - in this (?:guide|document|article), we will
+  - happy coding
