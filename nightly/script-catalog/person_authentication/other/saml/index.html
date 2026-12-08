@@ -762,7 +762,7 @@
 <li>
 <p>This module depends on python libraries. In order to use it we need to install Jython. Please use next articles to proper Jython installation:</p>
 <ul>
-<li>Installation notest: http://ox.gluu.org/doku.php?id=oxtauth:customauthscript#jython_installation_optional</li>
+<li>Installation notes: http://ox.gluu.org/doku.php?id=oxtauth:customauthscript#jython_installation_optional</li>
 <li>Jython integration: http://ox.gluu.org/doku.php?id=oxtauth:customauthscript#jython_python_integration</li>
 </ul>
 </li>
@@ -812,7 +812,7 @@ tail -f /opt/tomcat/logs/wrapper.log | grep "Saml"</p>
    Example: https://test.gluu.org/asimba/profiles/saml2/sso/web</p>
 <p>3) asimba_entity_id - Set the issuer of the authentication request. This would usually be the URL of the issuing web application
    Example: https://test.gluu.info/saml</p>
-<p>4) saml_use_authn_context - Specify if SAML request should contains samlp:RequestedAuthnContext section.
+<p>4) saml_use_authn_context - Specify if SAML request should contain samlp:RequestedAuthnContext section.
    Allowed values: true/false
    Example: true</p>
 <p>5) saml_name_identifier_format - Specify in which format IdP should return a name identifier for the user.
@@ -825,30 +825,30 @@ tail -f /opt/tomcat/logs/wrapper.log | grep "Saml"</p>
    saml_local_attributes_list.
    Allowed values: map/enroll/enroll_all_attr
    Example: enroll</p>
-<p>7) saml_validate_response - Specify if SAML script should valide SAML response signature. The path to IdP certificate should be specified in
+<p>7) saml_validate_response - Specify if SAML script should validate SAML response signature. The path to IdP certificate should be specified in
    asimba_saml_certificate_file property. It's optional property. Default mode specify to validate SAML response.
    Allowed values: true/false
    Example: true</p>
 <p>8) saml_client_configuration_attribute - Specify oxAuth client entry attribute name which contains SAML configuration in JSON format which
-   allow to override next properties: asimba_saml_certificate_file, asimba_entity_id, saml_use_authn_context, saml_idp_attributes_list, saml_local_attributes_list.
+   allows overriding next properties: asimba_saml_certificate_file, asimba_entity_id, saml_use_authn_context, saml_idp_attributes_list, saml_local_attributes_list.
    It's optional property.
    Property asimba_saml_certificate_file isn't mandatory. If the value is empty Smal script use global asimba_saml_certificate_file value.
    Example: oxAuthExtraConf
    Example content of client oxAuthExtraConf attribute: {"saml_certificate_file": "", "asimba_entity_id": "https://localhost/app1", "saml_use_authn_context": "false", "saml_idp_attributes_list": "http://schemas.xmlsoap.org/ws/2005/05/identity/claims/name, http://schemas.xmlsoap.org/ws/2005/05/identity/claims/emailaddress, http://schemas.xmlsoap.org/ws/2005/05/identity/claims/givenname, http://schemas.xmlsoap.org/ws/2005/05/identity/claims/surname, http://schemas.xmlsoap.org/ws/2005/05/identity/claims/surname", "saml_local_attributes_list": "uid, mail, givenName, sn, cn"}</p>
-<p>9) saml_idp_attributes_list - Comma separated list of attribute names. Specify list of IdP attributes which SAML scrpt should use to map to local attributes.
-   It's optional property. It's manadatory only if saml_deployment_type has value 'enroll'.
+<p>9) saml_idp_attributes_list - Comma separated list of attribute names. Specify list of IdP attributes which SAML script should use to map to local attributes.
+   It's optional property. It's mandatory only if saml_deployment_type has value 'enroll'.
    The count of attributes in this property should be equal to count attributes in saml_local_attributes_list property.
    Example: http://schemas.xmlsoap.org/ws/2005/05/identity/claims/name, http://schemas.xmlsoap.org/ws/2005/05/identity/claims/emailaddress, http://schemas.xmlsoap.org/ws/2005/05/identity/claims/givenname, http://schemas.xmlsoap.org/ws/2005/05/identity/claims/surname, http://schemas.xmlsoap.org/ws/2005/05/identity/claims/surname</p>
 <p>10) saml_local_attributes_list - Comma separated list of attribute names. Specify list of local attributes mapped from SAML response.
-    It's optional property. It's manadatory only if saml_deployment_type has value 'enroll'.
+    It's optional property. It's mandatory only if saml_deployment_type has value 'enroll'.
     The count of attributes in this property should be equal to count attributes in saml_idp_attributes_list property.
-    Local attributes list should contains next mandatory attributes: uid, mail, givenName, sn, cn.
+    Local attributes list should contain next mandatory attributes: uid, mail, givenName, sn, cn.
     Example: uid, mail, givenName, sn, cn</p>
 <p>11) user_object_classes - Specify custom list of LDAP user object classes
    Example: eduPerson</p>
-<p>12) enforce_uniqueness_attr_list - Specify list of unique user attributes to validate if there is no user with simular attributes already
+<p>12) enforce_uniqueness_attr_list - Specify list of unique user attributes to validate if there is no user with similar attributes already
    Example: uid, mail</p>
-<p>13) saml_extension_module - Specify external module name. It's optional property. External module should implements 2 methods:
+<p>13) saml_extension_module - Specify external module name. It's optional property. External module should implement 2 methods:
     def init(conf_attr):
     ...
     return True/False</p>
@@ -885,7 +885,7 @@ SAML scripts calls init method at initialization, and calls postLogin after to e
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    December 02, 2026
+    December 07, 2026
   </span>
 
     

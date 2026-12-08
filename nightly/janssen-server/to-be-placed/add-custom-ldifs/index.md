@@ -44,7 +44,7 @@ If you are using Kubernetes please follow this section. You may create several l
   urn: urn:mace:dir:attribute-def:maidenName
   ```
 
-2. Create a configmap or secret depending on the if the ldif holds and secret data such as a client secret. Here, we will be creating a configmap. 
+2. Create a configmap or secret depending on whether the ldif holds any secret data such as a client secret. Here, we will be creating a configmap. 
 
 ```bash
 kubectl create cm custom-attributes -n <namespace-of-jans> -f custom_attributes.ldif

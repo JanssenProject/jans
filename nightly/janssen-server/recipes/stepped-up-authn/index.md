@@ -40,7 +40,7 @@ Auth Server->> Website: Return Access Token with scope containing OTP
 
 ## Implementation details
 
-This implementation has been broken down to 5 parts highlighted in different colours. The details contain sample code that can be used to be build the flow using `Person Authentication Scripts` and `Update Token Scripts`
+This implementation has been broken down to 5 parts highlighted in different colors. The details contain sample code that can be used to be build the flow using `Person Authentication Scripts` and `Update Token Scripts`
 ```mermaid
 
 sequenceDiagram

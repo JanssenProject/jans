@@ -3,11 +3,11 @@
 
 "CreateUser" custom script is used when Authorization Endpoint is called with `prompt=create` parameter.
 In this case AS shows user registration form instead of authn/authz UI.
-"CreateUser" custom script allows inject/modify user registration process.
+"CreateUser" custom script allows you to inject/modify user registration process.
 
 ## Behavior
 
-When AS receives request on Authorization Endpoint with `prompt=create` it redirect to user creation page.
+When AS receives request on Authorization Endpoint with `prompt=create` it redirects to user creation page.
 
 Example of initial request (line breaks are for display purpose only)
 ```curl
@@ -44,7 +44,7 @@ use `getCreateUserPage` method.
 ```
 
 Once user is redirected, it enters all details and hits action button.
-At this point `prepare` method is called. It can be used to make preparetions needed for business logic.
+At this point `prepare` method is called. It can be used to make preparations needed for business logic.
 `prepare` method must return `true`. If `false` is returned, AS will show error and user registration will be interrupted.
 
 ```java
@@ -96,16 +96,16 @@ The CreateUser script implements the [CreateUserType](https://github.com/Janssen
 ### Inherited Methods
 | Method header | Method description |
 |:-----|:------|
-| `def init(self, customScript, configurationAttributes)` | This method is only called once during the script initialization. It can be used for global script initialization, initiate objects etc |
+| `def init(self, customScript, configurationAttributes)` | This method is only called once during the script initialization. It can be used for global script initialization, initiate objects etc. |
 | `def destroy(self, configurationAttributes)` | This method is called once to destroy events. It can be used to free resource and objects created in the `init()` method |
 | `def getApiVersion(self, configurationAttributes, customScript)` | The getApiVersion method allows API changes in order to do transparent migration from an old script to a new API. Only include the customScript variable if the value for getApiVersion is greater than 10 |
 
 ### New methods
 | Method header | Method description |
 |:-----|:------|
-|`def getCreateUserPage(self, context)`| Called when the prompt=create authorization request is send and AS figuring out the right page to land the end-user
+|`def getCreateUserPage(self, context)`| Called when the prompt=create authorization request is sent and AS figuring out the right page to land the end-user
 |`def prepare(self, context)`| Called when the form is filled and user hit submit button
-|`def createUser(self, context)`| Called right before user object persistence which allows to modify user object
+|`def createUser(self, context)`| Called right before user object persistence which allows you to modify user object
 |`def buildPostAuthorizeUrl(self, context)`| Called after user persistence and construct authorization url to redirect end-user to
 
 

@@ -43,7 +43,7 @@ interface. This interface extends the base custom script type with methods speci
 
 | Method header | Method description |
 |:-----|:------|
-| `def init(self, customScript, configurationAttributes)` | This method is only called once during the script initialization. It can be used for global script initialization, initiate objects etc |
+| `def init(self, customScript, configurationAttributes)` | This method is only called once during the script initialization. It can be used for global script initialization, initiate objects etc. |
 | `def destroy(self, configurationAttributes)` | This method is called once to destroy events. It can be used to free resource and objects created in the `init()` method |
 | `def getApiVersion(self, configurationAttributes, customScript)` | The getApiVersion method allows API changes in order to do transparent migration from an old script to a new API. Only include the customScript variable if the value for getApiVersion is greater than 10 |
 
@@ -52,7 +52,7 @@ interface. This interface extends the base custom script type with methods speci
 | Method header | Method description |
 |:-----|:------|
 |`def validate(self, context)`| Called before built-in validation, main purpose is to perform all validations in this method. It must return `ScriptTokenExchangeControl`. |
-|`def modifyResponse(self, responseAsJsonObject, context)`| Called after validation and actual token exchange. It allows to modify response or return custom error if needed. |
+|`def modifyResponse(self, responseAsJsonObject, context)`| Called after validation and actual token exchange. It allows modifying response or return custom error if needed. |
 
 
 ### Objects

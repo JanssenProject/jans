@@ -18,7 +18,7 @@ System should meet [minimum VM system requirements](vm-requirements.md)
 
 1. Download the installer
 ```
-curl https://raw.githubusercontent.com/JanssenProject/jans/nightly/jans-linux-setup/jans_setup/install.py > install.py
+curl https://raw.githubusercontent.com/JanssenProject/jans/vreplace-janssen-version/jans-linux-setup/jans_setup/install.py > install.py
 ```
 
 1. Execute Installer
@@ -45,7 +45,7 @@ curl https://raw.githubusercontent.com/JanssenProject/jans/nightly/jans-linux-se
    ```
 
    Installer can be run with all the arguments provided via command-line
-   at the time of invocking the install script. This enables prompt-less
+   at the time of invoking the install script. This enables prompt-less
    installation. For example, see the command below:
 
    ```bash

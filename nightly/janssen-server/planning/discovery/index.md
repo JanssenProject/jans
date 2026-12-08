@@ -1,5 +1,5 @@
 In a federated identity topology, you can authenticate a person by redirecting
-their browser to the correct IDP. But what happens when there is more then
+their browser to the correct IDP. But what happens when there is more than
 one IDP? Before the person authenticates, how do you know to which IDP to send
 them? This challenge is called "discovery", "where are you from", or "WAYF".
 

@@ -2557,7 +2557,7 @@
 <tr>
 <td style="text-align: left;"><code>trustedProxyEnabled</code></td>
 <td style="text-align: left;"><code>true</code>, <code>false</code>, or unset</td>
-<td style="text-align: left;">Whether forwarded proxy headers may be trusted when recording the client IP on a metrics entry. Unset keeps the legacy behaviour of trusting them unconditionally; <code>false</code> never reads them; <code>true</code> trusts them only from the addresses in <code>trustedProxyIpRanges</code>. See <a href="#client-ip-in-metrics">Client IP in metrics</a>.</td>
+<td style="text-align: left;">Whether forwarded proxy headers may be trusted when recording the client IP on a metrics entry. Unset keeps the legacy behavior of trusting them unconditionally; <code>false</code> never reads them; <code>true</code> trusts them only from the addresses in <code>trustedProxyIpRanges</code>. See <a href="#client-ip-in-metrics">Client IP in metrics</a>.</td>
 </tr>
 <tr>
 <td style="text-align: left;"><code>trustedProxyIpRanges</code></td>
@@ -2580,7 +2580,7 @@ they are believed:</p>
 <thead>
 <tr>
 <th style="text-align: left;">Value</th>
-<th style="text-align: left;">Behaviour</th>
+<th style="text-align: left;">Behavior</th>
 </tr>
 </thead>
 <tbody>
@@ -2708,7 +2708,7 @@ address.</p>
 <td style="text-align: left;"><code>enabledFidoAlgorithms</code></td>
 <td style="text-align: left;">Array of Strings</td>
 <td style="text-align: left;"><code>["RS256", "ES256"]</code></td>
-<td style="text-align: left;">Enabled cryptographic signing algorithms allowed for credentials. Accepted names: <code>RS256</code>, <code>RS384</code>, <code>RS512</code>, <code>RS65535</code>, <code>PS256</code>, <code>PS384</code>, <code>PS512</code>, <code>ES256</code>, <code>ES384</code>, <code>ES512</code>, <code>ESP256</code>, <code>ESP384</code>, <code>EdDSA</code>, <code>Ed25519</code>, <code>Ed448</code>, <code>ML-DSA-44</code>, <code>ML-DSA-65</code>, <code>ML-DSA-87</code> — the algorithms the server can both advertise and complete a registration with. When unset, the server advertises <code>RS256</code>, <code>ES256</code> and <code>EdDSA</code>. An unrecognised name is ignored. A recognised name the deployment cannot actually complete a registration with is logged at <code>ERROR</code> and left out of <code>pubKeyCredParams</code> — see <a href="#advertised-algorithms">Advertised algorithms</a>.</td>
+<td style="text-align: left;">Enabled cryptographic signing algorithms allowed for credentials. Accepted names: <code>RS256</code>, <code>RS384</code>, <code>RS512</code>, <code>RS65535</code>, <code>PS256</code>, <code>PS384</code>, <code>PS512</code>, <code>ES256</code>, <code>ES384</code>, <code>ES512</code>, <code>ESP256</code>, <code>ESP384</code>, <code>EdDSA</code>, <code>Ed25519</code>, <code>Ed448</code>, <code>ML-DSA-44</code>, <code>ML-DSA-65</code>, <code>ML-DSA-87</code> — the algorithms the server can both advertise and complete a registration with. When unset, the server advertises <code>RS256</code>, <code>ES256</code> and <code>EdDSA</code>. An unrecognized name is ignored. A recognized name the deployment cannot actually complete a registration with is logged at <code>ERROR</code> and left out of <code>pubKeyCredParams</code> — see <a href="#advertised-algorithms">Advertised algorithms</a>.</td>
 </tr>
 <tr>
 <td style="text-align: left;"><code>rp</code></td>
@@ -3074,7 +3074,7 @@ whichever curve the key carries.</p>
 Ed25519 and Ed448 keys are accepted under it. <code>Ed25519</code> and <code>Ed448</code> are separate, fully-specified code
 points that name their curve: a credential pairing <code>Ed25519</code> with an Ed448 key, or the reverse, is rejected
 during registration.</p>
-<p>Existing credentials are unaffected — they were registered under <code>EdDSA</code>, whose behaviour is unchanged.</p>
+<p>Existing credentials are unaffected — they were registered under <code>EdDSA</code>, whose behavior is unchanged.</p>
 <h3 id="post-quantum-algorithms-ml-dsa">Post-quantum algorithms (ML-DSA)<a class="headerlink" href="#post-quantum-algorithms-ml-dsa" title="Permanent link">#</a></h3>
 <p><code>ML-DSA-44</code>, <code>ML-DSA-65</code> and <code>ML-DSA-87</code> are supported on the standard build. They are <strong>not</strong> available on
 the FIPS build, because no released <code>bc-fips</code> provider implements them yet.</p>
@@ -3141,7 +3141,7 @@ framing policy of every existing deployment.</p>
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    December 04, 2026
+    December 07, 2026
   </span>
 
     

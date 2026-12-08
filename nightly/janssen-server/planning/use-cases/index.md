@@ -38,7 +38,7 @@ square-peg situation. But with that said, Auth Server supports it.
 ## API Access Management
 
 Janssen Auth Server is frequently used to issue access tokens to authenticate
-software clients that needs to call an API. The [OAuth WG](https://datatracker.ietf.org/group/oauth/documents/) has published many useful
+software clients that need to call an API. The [OAuth WG](https://datatracker.ietf.org/group/oauth/documents/) has published many useful
 specifications about how to do this securely, and Janssen Server implements [many](../auth-server/README.md#supported-standards) of
 these RFCs and drafts. In OAuth parlance, Jans Auth Server is the Authorization
 Server; and Jans Client API is a service that helps clients with advanced
@@ -110,7 +110,7 @@ what's happening: [prompt=create](https://github.com/JanssenProject/jans/issues/
 As we're just displaying a series of web pages, we can display a registration
 form, process the form (with some kind of remote identity proofing?), send an email,
 SMS, Telegram messages, or whatever. Also, frequently social login is tied to
-registration--the first time you login with an external IDP, Auth Server creates
+registration--the first time you log in with an external IDP, Auth Server creates
 an account on the fly with the user claims sent by the remote IDP.
 
 ## Authorization

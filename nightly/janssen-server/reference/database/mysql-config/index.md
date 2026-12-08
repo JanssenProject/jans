@@ -100,7 +100,7 @@ ORM add `v` key on top level due to MySQL limitations of indexing JSON array if 
   KEY `jansExtUid_json_3` ((cast(json_extract(`jansExtUid`,_utf8mb4'$.v[1]') as char(128) charset utf8mb4))),
   KEY `jansExtUid_json_4` ((cast(json_extract(`jansExtUid`,_utf8mb4'$.v[2]') as char(128) charset utf8mb4))),
 ```
-By default it creates indexes for first 3 values. Administrator should add more indexes to confrom maximum count of values.
+By default it creates indexes for first 3 values. Administrator should add more indexes to conform maximum count of values.
 
 >> In future versions if top level JSON array indexing will work well we can review format to use simple JSON array.
 

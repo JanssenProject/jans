@@ -1,4 +1,4 @@
-For testing purpouses there is archive with CA/Intermidiate/User certs in [archive](./sample/generated_certs.zip).
+For testing purposes there is archive with CA/Intermidiate/User certs in [archive](./sample/generated_certs.zip).
 
 ## 1. Create and sign Root CA
 
@@ -98,7 +98,7 @@ OCSP;URI.0 = http://pki.gluu.org/ocsp/
 OCSP;URI.1 = http://pki.backup.com/ocsp/
 
 ```
-### 1.4. Create a few files where the CA will store it's serials:
+### 1.4. Create a few files where the CA will store its serials:
 
 ```
 touch certindex

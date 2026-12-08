@@ -2459,15 +2459,15 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#writing-an-update-token-script-pseudo-code-for-potential-usecases" class="md-nav__link">
+  <a href="#writing-an-update-token-script-pseudo-code-for-potential-use-cases" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Writing an Update token script (Pseudo code for potential usecases)
+        Writing an Update token script (Pseudo code for potential use cases)
       </span>
     </span>
   </a>
   
-    <nav class="md-nav" aria-label="Writing an Update token script (Pseudo code for potential usecases)">
+    <nav class="md-nav" aria-label="Writing an Update token script (Pseudo code for potential use cases)">
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
@@ -3365,15 +3365,15 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#writing-an-update-token-script-pseudo-code-for-potential-usecases" class="md-nav__link">
+  <a href="#writing-an-update-token-script-pseudo-code-for-potential-use-cases" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Writing an Update token script (Pseudo code for potential usecases)
+        Writing an Update token script (Pseudo code for potential use cases)
       </span>
     </span>
   </a>
   
-    <nav class="md-nav" aria-label="Writing an Update token script (Pseudo code for potential usecases)">
+    <nav class="md-nav" aria-label="Writing an Update token script (Pseudo code for potential use cases)">
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
@@ -3892,7 +3892,7 @@ Jans AS-&gt;&gt;RP: return token(s) (Access token, ID token or Refresh Token) re
 </code></pre></div></li>
 </ul>
 <h2 id="associate-an-update-token-script-to-a-client-rp-optional-step">Associate an Update Token script to a client (RP) [optional step]<a class="headerlink" href="#associate-an-update-token-script-to-a-client-rp-optional-step" title="Permanent link">#</a></h2>
-<p>📝 Note: If the Update token script is not associated with a client, then it will not be executed. To run all scripts globally (independent from what is assigned to client) please set global AS configuration property <code>runAllUpdateTokenScripts</code> is set to <code>true</code>. Which implies that all tokens obtained using the Janssen Server will reflect modifications as per the script.
+<p>📝 Note: If the Update token script is not associated with a client, then it will not be executed. To run all scripts globally (independent of what is assigned to client) please set global AS configuration property <code>runAllUpdateTokenScripts</code> is set to <code>true</code>. Which implies that all tokens obtained using the Janssen Server will reflect modifications as per the script.
 <br/>
 To Associate an Update Token script to a client (RP), execute the command below with appropriate values for:
  - inum of the client
@@ -3905,7 +3905,7 @@ To Associate an Update Token script to a client (RP), execute the command below 
         "value":  ["inum={SCRIPT_ID},ou=scripts,o=jans"]
      }
      ]'</code></p>
-<h2 id="writing-an-update-token-script-pseudo-code-for-potential-usecases">Writing an Update token script (Pseudo code for potential usecases)<a class="headerlink" href="#writing-an-update-token-script-pseudo-code-for-potential-usecases" title="Permanent link">#</a></h2>
+<h2 id="writing-an-update-token-script-pseudo-code-for-potential-use-cases">Writing an Update token script (Pseudo code for potential use cases)<a class="headerlink" href="#writing-an-update-token-script-pseudo-code-for-potential-use-cases" title="Permanent link">#</a></h2>
 <h3 id="mandatory-methods">Mandatory methods<a class="headerlink" href="#mandatory-methods" title="Permanent link">#</a></h3>
 <div class="highlight"><pre><span></span><code>class UpdateToken(UpdateTokenType):
 
@@ -4009,7 +4009,7 @@ To Associate an Update Token script to a client (RP), execute the command below 
 <p><div class="highlight"><pre><span></span><code>    <span class="k">def</span><span class="w"> </span><span class="nf">getAccessTokenLifetimeInSeconds</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">context</span><span class="p">):</span>
         <span class="k">return</span> <span class="mi">10</span> <span class="o">*</span> <span class="mi">60</span> <span class="o">*</span> <span class="mi">60</span> <span class="c1"># 10 hours</span>
 </code></pre></div>
-Access token lifetime from script has highest priority (it wins from client's access token lifetime configuration).</p>
+Access token lifetime from script has the highest priority (it wins from client's access token lifetime configuration).</p>
 <h3 id="modifyrefreshtoken">modifyRefreshToken() :<a class="headerlink" href="#modifyrefreshtoken" title="Permanent link">#</a></h3>
 <p>Used to modify claims in a Refresh Token</p>
 <div class="highlight"><pre><span></span><code>    <span class="c1"># Returns boolean, true - indicates that script applied changes. If false is returned token will not be created.</span>
@@ -4132,7 +4132,7 @@ Access token lifetime from script has highest priority (it wins from client's ac
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    December 04, 2026
+    December 07, 2026
   </span>
 
     
