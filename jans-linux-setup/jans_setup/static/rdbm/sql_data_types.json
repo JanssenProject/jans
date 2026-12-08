@@ -4,6 +4,14 @@
       "type": "TEXT"
     }
   },
+  "datBin": {
+    "mysql": {
+      "type": "BLOB"
+    },
+    "pgsql": {
+      "type": "BYTEA"
+    }
+  },
   "clntDat": {
     "mysql": {
       "type": "TEXT"

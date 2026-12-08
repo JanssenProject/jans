@@ -9,12 +9,10 @@ package io.jans.service.cache;
 import io.jans.orm.PersistenceEntryManager;
 import io.jans.orm.exception.EntryPersistenceException;
 import io.jans.orm.exception.operation.DuplicateEntryException;
-import io.jans.orm.exception.operation.SearchException;
 import io.jans.orm.model.base.SimpleBranch;
 import io.jans.orm.search.filter.Filter;
-import org.apache.commons.codec.binary.Base64;
 import org.apache.commons.codec.digest.DigestUtils;
-import org.apache.commons.io.IOUtils;
+import org.apache.commons.lang3.SerializationUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -22,10 +20,7 @@ import org.slf4j.LoggerFactory;
 import jakarta.annotation.PostConstruct;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
-import java.io.ByteArrayInputStream;
-import java.io.ByteArrayOutputStream;
-import java.io.ObjectInputStream;
-import java.io.ObjectOutputStream;
+import java.io.Serializable;
 import java.util.Calendar;
 import java.util.Date;
 
@@ -130,7 +125,7 @@ public class NativePersistenceCacheProvider extends AbstractCacheProvider<Persis
         try {
             key = hashKey(key);
             NativePersistenceCacheEntity entity = entryManager.find(NativePersistenceCacheEntity.class, createDn(key));
-            if (entity != null && entity.getData() != null) {
+            if (entity != null) {
                 if (isExpired(entity.getExpirationDate()) && entity.isDeletable()) {
                     log.trace("Cache entity exists but expired, return null, expirationDate:" + entity.getExpirationDate() + ", key: " + key);
                     if (deleteExpiredOnGetRequest && !skipRemoveBeforePut) {
@@ -138,9 +133,9 @@ public class NativePersistenceCacheProvider extends AbstractCacheProvider<Persis
                     }
                     return null;
                 }
-                Object o = fromString(entity.getData());
-//                log.trace("Returned object from cache, key: " + key + ", dn: " + entity.getDn());
-                return o;
+                // An older node can write dat after a newer node has written datBin.
+                byte[] data = entity.getLegacyData() != null ? entity.getLegacyData() : entity.getData();
+                return data == null ? null : deserialize(data);
             }
         } catch (Exception e) {
             // ignore, we call cache first which is empty and then fill it in
@@ -178,7 +173,7 @@ public class NativePersistenceCacheProvider extends AbstractCacheProvider<Persis
 
         NativePersistenceCacheEntity entity = new NativePersistenceCacheEntity();
         entity.setTtl(expirationInSeconds);
-        entity.setData(asString(object));
+        entity.setData(serialize(object));
         entity.setId(key);
         entity.setDn(createDn(key));
         entity.setCreationDate(creationDate);
@@ -248,36 +243,21 @@ public class NativePersistenceCacheProvider extends AbstractCacheProvider<Persis
         // TODO: Implement all specific application objects removal
     }
 
-    private Object fromString(String s) {
+    private Object deserialize(byte[] data) {
         try {
-            byte[] data = Base64.decodeBase64(s);
-            ObjectInputStream ois = new ObjectInputStream(new ByteArrayInputStream(data));
-            try {
-                Object o = ois.readObject();
-                ois.close();
-                return o;
-            } finally {
-                IOUtils.closeQuietly(ois);
-            }
+            return SerializationUtils.deserialize(data);
         } catch (Exception e) {
-            log.error("Failed to deserizalize cache entity, data: " + s, e);
+            log.error("Failed to deserialize cache entity", e);
             return null;
         }
     }
 
-    private String asString(Object o) {
-        ObjectOutputStream oos = null;
+    private byte[] serialize(Object object) {
         try {
-            ByteArrayOutputStream baos = new ByteArrayOutputStream();
-            oos = new ObjectOutputStream(baos);
-            oos.writeObject(o);
-            oos.close();
-            return Base64.encodeBase64String(baos.toByteArray());
+            return SerializationUtils.serialize((Serializable) object);
         } catch (Exception e) {
-            log.error("Failed to serizalize cache entity to string, object: " + 0, e);
+            log.error("Failed to serialize cache entity", e);
             return null;
-        } finally {
-            IOUtils.closeQuietly(oos);
         }
     }
 
@@ -328,11 +308,4 @@ public class NativePersistenceCacheProvider extends AbstractCacheProvider<Persis
     public CacheConfiguration getCacheConfiguration() {
         return cacheConfiguration;
     }
-
-    public static void main(String[] args) {
-		NativePersistenceCacheProvider cp = new NativePersistenceCacheProvider();
-		Object obj = cp.fromString("rO0ABXNyAClvcmcuZ2x1dS5veGF1dGgubW9kZWwuY29tbW9uLkNsaWVudFRva2Vuc/Aib54fThHVAgACTAAIY2xpZW50SWR0ABJMamF2YS9sYW5nL1N0cmluZztMAAt0b2tlbkhhc2hlc3QAD0xqYXZhL3V0aWwvU2V0O3hwdAApMTAwMS45MGQ0MGI2OS02ZDFmLTQxMmYtOTg5ZS00MThmN2E2Y2M1MTNzcgARamF2YS51dGlsLkhhc2hTZXS6RIWVlri3NAMAAHhwdwwAAAAQP0AAAAAAAAF0AEA3M2M1NDBhYjRlNzU2ZTk2ZjQ2NzU2ODZjNzU0ZDg1ZjZiOWExYmI0ZjI1ZWY5NTZjYmRkZTQ0NjlmZTA2OGVjeA==");
-		
-		System.out.println(obj);
-	}
 }
