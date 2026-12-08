@@ -35,7 +35,7 @@ class HttpdInstaller(BaseInstaller, SetupUtils):
         self.apache2_ssl_conf = os.path.join(self.output_folder, 'https_jans.conf.mako')
         self.apache2_24_conf = os.path.join(self.output_folder, 'httpd_2.4.conf')
         self.apache2_ssl_24_conf = os.path.join(self.output_folder, 'https_jans.conf.mako')
-        self.enabled_modules = ['env', 'log_config', 'proxy', 'proxy_http', 'access_compat', 'alias', 'authn_core', 'authz_core', 'authz_host', 'headers', 'mime', 'mpm_event', 'proxy_ajp', 'security2', 'reqtimeout', 'setenvif', 'socache_shmcb', 'ssl', 'unique_id', 'rewrite', 'dir', 'auth_openidc']
+        self.enabled_modules = ['env', 'log_config', 'proxy', 'proxy_http', 'alias', 'authn_core', 'authz_core', 'authz_host', 'headers', 'mime', 'mpm_event', 'proxy_ajp', 'security2', 'reqtimeout', 'setenvif', 'deflate', 'filter', 'socache_shmcb', 'ssl', 'unique_id', 'rewrite', 'dir', 'auth_openidc']
 
         self.server_root = '/var/www/html'
 
@@ -111,11 +111,10 @@ class HttpdInstaller(BaseInstaller, SetupUtils):
         cmd_a2dismod = shutil.which('a2dismod')
 
         if base.clone_type == 'deb':
-            for mod_load_fn in glob.glob('/etc/apache2/mods-enabled/*'):
-                mod_load_base_name = os.path.basename(mod_load_fn)
-                f_name, _f_ext = os.path.splitext(mod_load_base_name)
-                if not f_name in mods_enabled:
-                    self.run([cmd_a2dismod, mod_load_fn])
+            current_modules = {os.path.splitext(os.path.basename(mod_load_fn))[0] for mod_load_fn in glob.glob('/etc/apache2/mods-enabled/*.load')}
+            # a2dismod takes module names, not file paths
+            for amod in sorted(current_modules.difference(mods_enabled)):
+                self.run([cmd_a2dismod, amod])
             for amod in mods_enabled:
                 if os.path.exists('/etc/apache2/mods-available/{}.load'.format(amod)):
                     self.run([cmd_a2enmod, amod])
@@ -170,7 +169,8 @@ class HttpdInstaller(BaseInstaller, SetupUtils):
         if base.os_type == 'suse':
             self.copyFile(self.un_mako_fn(self.apache2_ssl_conf), self.https_jans_fn)
 
-        elif base.clone_type == 'rpm' and base.os_initdaemon == 'init':
+        # httpd.conf is an Apache 2.2 template; never write it over the 2.4 one
+        elif base.clone_type == 'rpm' and base.os_initdaemon == 'init' and self.apache_version != "2.4":
             self.copyFile(self.un_mako_fn(self.apache2_conf), '/etc/httpd/conf/httpd.conf')
             self.copyFile(self.un_mako_fn(self.apache2_ssl_conf), self.https_jans_fn)
 
