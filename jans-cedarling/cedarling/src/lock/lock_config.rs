@@ -113,7 +113,8 @@ impl<'de> Deserialize<'de> for Url {
         let src: String = String::deserialize(deserializer)?;
         let url = src
             .parse()
-            .map_err(|e| de::Error::custom(format!("error while parsing `{src}` as a URL: {e}")))?;
+            // The input is not shown: an unparsed URL escapes redaction, and may carry credentials.
+            .map_err(|e| de::Error::custom(format!("not a valid URL: {e}")))?;
 
         Ok(url)
     }

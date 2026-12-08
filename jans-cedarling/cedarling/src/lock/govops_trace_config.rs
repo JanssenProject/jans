@@ -117,6 +117,27 @@ mod tests {
     }
 
     #[test]
+    fn invalid_endpoint_error_keeps_the_reason_without_the_input() {
+        let err = serde_json::from_value::<GovOpsTraceConfig>(json!({
+            "audit": {
+                "trace_bulk_endpoint": "https://user:s3cret@lock.example.com:99999/bulk?token=abc",
+            },
+        }))
+        .expect_err("a port over 65535 is not a valid URL");
+        let message = err.to_string();
+        assert!(
+            !message.contains("s3cret")
+                && !message.contains("token=abc")
+                && !message.contains("user"),
+            "the error must not echo the published value, got {message}"
+        );
+        assert!(
+            message.contains("invalid port number"),
+            "the error should keep the parse reason, got {message}"
+        );
+    }
+
+    #[test]
     fn lock_with_trace_disabled_publishes_no_endpoint() {
         for src in [
             json!({"version": "1.0", "issuer": "lock.example.com", "audit": {}}),
