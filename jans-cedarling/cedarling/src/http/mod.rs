@@ -241,6 +241,16 @@ impl HttpClient {
         read_json(response, self.conf.max_response_size_bytes).await
     }
 
+    /// GETs `uri` once and parses the response as JSON. For an optional document:
+    /// retrying its absence (a CORS failure is a network error) would only hold startup.
+    pub(crate) async fn get_json_once<T>(&self, uri: &str) -> Result<T, HttpClientError>
+    where
+        T: serde::de::DeserializeOwned,
+    {
+        let response = AttemptFailure::check(self.request(Method::GET, uri).send().await)?;
+        read_json(response, self.conf.max_response_size_bytes).await
+    }
+
     /// POSTs to `url`, the request completed by `builder_fn`, and parses the
     /// response as JSON. Not retried: POST is not idempotent, so a replay could
     /// repeat its side effects.

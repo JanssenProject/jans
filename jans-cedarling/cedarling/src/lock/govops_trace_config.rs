@@ -42,13 +42,14 @@ impl GovOpsTraceConfig {
         lock_config_uri.join(DOCUMENT)
     }
 
+    /// Tried once: TRACE is optional, so a missing document must not hold startup.
     pub(super) async fn get(
         lock_config_uri: &url::Url,
         http_client: &HttpClient,
     ) -> Result<Self, GetGovOpsTraceConfigError> {
         let uri = Self::uri(lock_config_uri).map_err(GetGovOpsTraceConfigError::Uri)?;
         http_client
-            .get_json(uri.as_str())
+            .get_json_once(uri.as_str())
             .await
             .map_err(GetGovOpsTraceConfigError::Request)
     }

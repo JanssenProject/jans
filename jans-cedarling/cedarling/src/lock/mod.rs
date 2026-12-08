@@ -1673,6 +1673,41 @@ mod test {
 
     #[cfg(not(target_arch = "wasm32"))]
     #[tokio::test]
+    async fn failing_govops_document_is_tried_once() {
+        let mock_idp_server = Server::new_async().await;
+        let mut mock_lock_server = Server::new_async().await;
+        let MockedLockConfig {
+            uri: config_uri,
+            mock: _config_endpoint,
+        } = mock_lock_config_endpoint(&mut mock_lock_server, &mock_idp_server);
+        // A `5xx` is what `get_json` retries, as it does a browser's CORS failure.
+        let govops = mock_lock_server
+            .mock("GET", GOVOPS_TRACE_CONFIG_PATH)
+            .with_status(503)
+            .expect(1)
+            .create();
+
+        let service = LockService::new(
+            PdpID::new(),
+            &direct_token_config(config_uri),
+            None,
+            Arc::new(MetricsCollector::new(MetricsMode::Local)),
+            None,
+            HttpClientConfig::default(),
+            Some(rest(&TraceEndpoint::Discovered)),
+        )
+        .await
+        .expect("a failing govops document should not stop Cedarling");
+
+        govops.assert_async().await;
+        assert!(
+            service.trace_sink().is_none(),
+            "without the govops document there is nowhere to send records"
+        );
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    #[tokio::test]
     async fn missing_govops_document_warns_and_starts_without_sink() {
         use crate::LogStorage;
 
