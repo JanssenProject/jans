@@ -293,30 +293,80 @@ public class AccessEvaluationServiceTest {
         }
     }
 
-    // ==================== addShortCircuitReason Tests ====================
+    // ==================== withShortCircuitReason Tests ====================
 
     @Test
-    public void addShortCircuitReason_contextIsNull_createsContextWithReason() {
+    public void withShortCircuitReason_contextIsNull_createsContextWithReason() {
         AccessEvaluationResponse response = new AccessEvaluationResponse(false, null);
+
+        AccessEvaluationResponse result = accessEvaluationService.withShortCircuitReason(response, EvaluationOptions.DENY_ON_FIRST_DENY);
+
+        assertFalse(result.isDecision());
+        assertNotNull(result.getContext());
+        assertEquals(result.getContext().getReason(), EvaluationOptions.DENY_ON_FIRST_DENY);
         assertNull(response.getContext());
-
-        accessEvaluationService.addShortCircuitReason(response, EvaluationOptions.DENY_ON_FIRST_DENY);
-
-        assertNotNull(response.getContext());
-        assertEquals(response.getContext().getReason(), EvaluationOptions.DENY_ON_FIRST_DENY);
     }
 
     @Test
-    public void addShortCircuitReason_contextExists_preservesExistingDataAndAddsReason() {
+    public void withShortCircuitReason_contextExists_preservesExistingDataAndAddsReason() {
         AccessEvaluationResponseContext existingContext = new AccessEvaluationResponseContext();
         existingContext.setId("existing-id");
+        existingContext.putExtra("custom", "value");
         AccessEvaluationResponse response = new AccessEvaluationResponse(true, existingContext);
 
-        accessEvaluationService.addShortCircuitReason(response, EvaluationOptions.PERMIT_ON_FIRST_PERMIT);
+        AccessEvaluationResponse result = accessEvaluationService.withShortCircuitReason(response, EvaluationOptions.PERMIT_ON_FIRST_PERMIT);
 
-        assertNotNull(response.getContext());
-        assertEquals(response.getContext().getId(), "existing-id");
-        assertEquals(response.getContext().getReason(), EvaluationOptions.PERMIT_ON_FIRST_PERMIT);
+        assertTrue(result.isDecision());
+        assertNotNull(result.getContext());
+        assertEquals(result.getContext().getId(), "existing-id");
+        assertEquals(result.getContext().getExtra().get("custom"), "value");
+        assertEquals(result.getContext().getReason(), EvaluationOptions.PERMIT_ON_FIRST_PERMIT);
+        assertSame(response.getContext(), existingContext);
+        assertNull(existingContext.getReason());
+    }
+
+    @Test
+    public void denyOnFirstDeny_sharedFalseResponse_isNotModified() {
+        AccessEvaluationRequest batchRequest = createBatchRequest(EvaluationOptions.DENY_ON_FIRST_DENY);
+
+        when(externalAccessEvaluationService.externalEvaluate(any(), any()))
+                .thenReturn(AccessEvaluationResponse.FALSE);
+
+        AccessEvaluationsResponse response = accessEvaluationService.evaluations(batchRequest, new ExecutionContext(null, null));
+
+        assertEquals(response.getEvaluations().get(0).getContext().getReason(), EvaluationOptions.DENY_ON_FIRST_DENY);
+        assertNull(AccessEvaluationResponse.FALSE.getContext());
+    }
+
+    @Test
+    public void permitOnFirstPermit_sharedTrueResponse_isNotModified() {
+        AccessEvaluationRequest batchRequest = createBatchRequest(EvaluationOptions.PERMIT_ON_FIRST_PERMIT);
+
+        when(externalAccessEvaluationService.externalEvaluate(any(), any()))
+                .thenReturn(AccessEvaluationResponse.TRUE);
+
+        AccessEvaluationsResponse response = accessEvaluationService.evaluations(batchRequest, new ExecutionContext(null, null));
+
+        assertEquals(response.getEvaluations().get(0).getContext().getReason(), EvaluationOptions.PERMIT_ON_FIRST_PERMIT);
+        assertNull(AccessEvaluationResponse.TRUE.getContext());
+    }
+
+    @Test
+    public void denyOnFirstDeny_sameResponseReturnedTwice_reasonOnlyOnLastResult() {
+        AccessEvaluationRequest batchRequest = createBatchRequest(EvaluationOptions.DENY_ON_FIRST_DENY);
+        AccessEvaluationResponseContext sharedContext = new AccessEvaluationResponseContext().setId("shared");
+
+        when(externalAccessEvaluationService.externalEvaluate(any(), any()))
+                .thenReturn(new AccessEvaluationResponse(true, sharedContext))
+                .thenReturn(new AccessEvaluationResponse(false, sharedContext));
+
+        AccessEvaluationsResponse response = accessEvaluationService.evaluations(batchRequest, new ExecutionContext(null, null));
+
+        assertEquals(response.getEvaluations().size(), 2);
+        assertNull(response.getEvaluations().get(0).getContext().getReason());
+        assertEquals(response.getEvaluations().get(1).getContext().getReason(), EvaluationOptions.DENY_ON_FIRST_DENY);
+        assertEquals(response.getEvaluations().get(1).getContext().getId(), "shared");
+        assertNull(sharedContext.getReason());
     }
 
     // ==================== Helper Methods ====================

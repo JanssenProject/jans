@@ -121,7 +121,7 @@ public class AuthorizationChallengeService {
         if (StringUtils.isNotBlank(authzRequest.getAuthorizationChallengeSession())) {
             final AuthorizationChallengeSession session = authorizationChallengeSessionService.getAuthorizationChallengeSession(authzRequest.getAuthorizationChallengeSession());
 
-            authorizationChallengeValidator.validateDpopJkt(session, authzRequest.getDpop());
+            authorizationChallengeValidator.validateDpopJkt(session, authzRequest.getDpop(), authzRequest.getHttpRequest());
 
             authzRequest.setAuthorizationChallengeSessionObject(session);
             if (session != null) {
