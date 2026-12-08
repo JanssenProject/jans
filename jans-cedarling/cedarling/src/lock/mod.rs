@@ -38,7 +38,8 @@
 //!
 //! The transport is selected via [`LockServiceConfig.transport`](crate::LockServiceConfig::transport).
 //! TRACE bulk requests have their own, [`TraceConfig.transport`](crate::TraceConfig::transport),
-//! so moving audit data to gRPC does not move TRACE with it.
+//! so moving audit data to gRPC does not move TRACE with it. Their discovered endpoint
+//! comes from `govops-trace-configuration`, next to the Lock config URI.
 //!
 //! ### Flow
 //!
@@ -130,6 +131,7 @@
 
 mod access_token;
 mod audit_plan;
+mod govops_trace_config;
 #[cfg(feature = "grpc")]
 mod grpc_failure;
 pub(crate) mod health_registry;
@@ -165,7 +167,7 @@ mod trace_proto {
 use crate::app_types::{ApplicationName, PdpID};
 use crate::authz::metrics::MetricsCollector;
 use crate::common::issuer_utils::IssClaim;
-use crate::http::{HttpClient, InitializeHttpClientError, is_secure_transport};
+use crate::http::{ErrorChain, HttpClient, InitializeHttpClientError, is_secure_transport};
 use crate::lock::health_registry::HealthRegistry;
 use crate::lock::health_ticker::{HealthTicker, HealthTickerParams};
 use crate::lock::lock_config::GetLockConfigError;
@@ -369,13 +371,14 @@ impl LockService {
 
         let trace_sink = create_trace_sink(
             trace,
-            &lock_config,
+            bootstrap_conf,
             access.token(),
             token.source,
-            bootstrap_conf.accept_invalid_certs,
+            &http_client,
             http_conf,
             logger.as_ref(),
-        )?;
+        )
+        .await?;
 
         let cancel_tkn = CancellationToken::new();
         let (access_token, audit) = match access {
@@ -756,12 +759,12 @@ pub enum InitLockServiceError {
 /// (`LockService::new` already warned), or with a warning when there is no
 /// endpoint the Lock token may go to: Cedarling still decides, and each decision
 /// reports that no record was sent.
-fn create_trace_sink(
+async fn create_trace_sink(
     trace: Option<TraceRoute<'_>>,
-    lock_config: &LockConfig,
+    bootstrap_conf: &LockServiceConfig,
     access_token: Option<&LockAccessToken>,
     source: Option<TokenSource>,
-    accept_invalid_certs: bool,
+    discovery_http: &HttpClient,
     http_conf: HttpClientConfig,
     logger: Option<&LoggerWeak>,
 ) -> Result<Option<Arc<TraceSink>>, InitLockServiceError> {
@@ -776,20 +779,22 @@ fn create_trace_sink(
     let Some(token) = access_token.cloned() else {
         return Ok(None);
     };
-    let discovered = lock_config
-        .audit_endpoints
-        .trace_bulk
-        .as_ref()
-        .map(|url| &url.0);
-    let endpoint = match trace_sink::resolve_trace_endpoint(endpoint, discovered) {
+    let endpoint = match trace_sink::trace_endpoint(
+        endpoint,
+        &bootstrap_conf.config_uri,
+        discovery_http,
+    )
+    .await
+    {
         Ok(endpoint) => endpoint,
         Err(reason) => {
             logger
                 .cloned()
-                .log_any(LockLogEntry::warn(reason.to_string()));
+                .log_any(LockLogEntry::warn(ErrorChain(&reason).to_string()));
             return Ok(None);
         },
     };
+    let accept_invalid_certs = bootstrap_conf.accept_invalid_certs;
     // One client, so REST bulk requests and token reissues share a pool.
     let http = init_http_client(None, accept_invalid_certs, http_conf)?;
     let channel = match transport {
@@ -1321,20 +1326,11 @@ mod test {
         mock: Mock,
     }
 
-    /// Mocks the `.well-known/lock-server-configuration` endpoint
+    /// Mocks the `.well-known/lock-server-configuration` endpoint, which has no
+    /// TRACE endpoints since Lock moved them to govops-trace-configuration.
     fn mock_lock_config_endpoint(
         lock_server: &mut ServerGuard,
         idp_server: &ServerGuard,
-    ) -> MockedLockConfig {
-        mock_lock_config_endpoint_with(lock_server, idp_server, false)
-    }
-
-    /// Mocks the `.well-known/lock-server-configuration` endpoint; `trace_bulk`
-    /// adds `trace_bulk_endpoint`, as Lock does when its TRACE is enabled.
-    fn mock_lock_config_endpoint_with(
-        lock_server: &mut ServerGuard,
-        idp_server: &ServerGuard,
-        trace_bulk: bool,
     ) -> MockedLockConfig {
         let lock_config_path = "/.well-known/lock-server-configuration";
         let lock_config_uri: url::Url = format!("{}{}", lock_server.url(), lock_config_path)
@@ -1369,7 +1365,6 @@ mod test {
                     "log_endpoint": log_endpoint,
                     "health_endpoint": health_endpoint,
                     "telemetry_endpoint": telemetry_endpoint,
-                    "trace_bulk_endpoint": trace_bulk.then(|| trace_bulk_url(lock_server)),
                 },
                 "config": {
                     "config_endpoint": config_endpoint,
@@ -1392,6 +1387,27 @@ mod test {
 
     fn trace_bulk_url(lock_server: &ServerGuard) -> String {
         format!("{}/jans-auth/v1/audit/trace/bulk", lock_server.url())
+    }
+
+    const GOVOPS_TRACE_CONFIG_PATH: &str = "/.well-known/govops-trace-configuration";
+
+    /// Mocks `.well-known/govops-trace-configuration`; `published` adds
+    /// `trace_bulk_endpoint`, as Lock does when its TRACE is enabled.
+    fn mock_govops_trace_config(lock_server: &mut ServerGuard, published: bool) -> Mock {
+        let audit = if published {
+            json!({ "trace_bulk_endpoint": trace_bulk_url(lock_server) })
+        } else {
+            json!({})
+        };
+        let body = json!({
+            "version": "1.0",
+            "issuer": lock_server.host_with_port(),
+            "audit": audit,
+        });
+        lock_server
+            .mock("GET", GOVOPS_TRACE_CONFIG_PATH)
+            .with_body(body.to_string())
+            .create()
     }
 
     /// Lock configuration with the direct access token, so no IDP is needed.
@@ -1440,7 +1456,8 @@ mod test {
         let MockedLockConfig {
             uri: config_uri,
             mock: _config_endpoint,
-        } = mock_lock_config_endpoint_with(&mut mock_lock_server, &mock_idp_server, true);
+        } = mock_lock_config_endpoint(&mut mock_lock_server, &mock_idp_server);
+        let _govops = mock_govops_trace_config(&mut mock_lock_server, true);
         let _oidc = mock_oidc_endpoint(&mut mock_idp_server);
         let _dcr = mock_dcr_endpoint_without_ssa(&mut mock_idp_server, pdp_id);
         let token_endpoint = mock_token_endpoint_with_scope(&mut mock_idp_server, scope);
@@ -1533,7 +1550,8 @@ mod test {
         let MockedLockConfig {
             uri: config_uri,
             mock: _config_endpoint,
-        } = mock_lock_config_endpoint_with(&mut mock_lock_server, &mock_idp_server, true);
+        } = mock_lock_config_endpoint(&mut mock_lock_server, &mock_idp_server);
+        let _govops = mock_govops_trace_config(&mut mock_lock_server, true);
         let log = memory_log();
         let endpoint = TraceEndpoint::Url(
             "http://lock.example.com/audit/trace/bulk"
@@ -1577,7 +1595,11 @@ mod test {
         let MockedLockConfig {
             uri: config_uri,
             mock: _config_endpoint,
-        } = mock_lock_config_endpoint_with(&mut mock_lock_server, &mock_idp_server, true);
+        } = mock_lock_config_endpoint(&mut mock_lock_server, &mock_idp_server);
+        let govops = mock_lock_server
+            .mock("GET", GOVOPS_TRACE_CONFIG_PATH)
+            .expect(0)
+            .create();
         let url: url::Url = "https://proxy.example.com/trace/bulk"
             .parse()
             .expect("valid URL");
@@ -1601,6 +1623,7 @@ mod test {
             "CEDARLING_TRACE_ENDPOINT should override the discovered endpoint, got {:?}",
             sink.channel
         );
+        govops.assert_async().await;
     }
 
     #[cfg(not(target_arch = "wasm32"))]
@@ -1613,7 +1636,8 @@ mod test {
         let MockedLockConfig {
             uri: config_uri,
             mock: _config_endpoint,
-        } = mock_lock_config_endpoint_with(&mut mock_lock_server, &mock_idp_server, false);
+        } = mock_lock_config_endpoint(&mut mock_lock_server, &mock_idp_server);
+        let _govops = mock_govops_trace_config(&mut mock_lock_server, false);
         let log = memory_log();
 
         let service = LockService::new(
@@ -1634,13 +1658,67 @@ mod test {
         );
         let warned = log.pop_logs().iter().any(|entry| {
             entry["level"] == "WARN"
-                && entry["message"]
-                    .as_str()
-                    .is_some_and(|msg| msg.contains("trace_bulk_endpoint"))
+                && entry["message"].as_str().is_some_and(|msg| {
+                    msg.contains(
+                        "does not publish trace_bulk_endpoint in govops-trace-configuration",
+                    )
+                })
         });
         assert!(
             warned,
-            "startup should warn that Lock publishes no trace_bulk_endpoint"
+            "startup should warn that govops-trace-configuration publishes no trace_bulk_endpoint"
+        );
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    #[tokio::test]
+    async fn missing_govops_document_warns_and_starts_without_sink() {
+        use crate::LogStorage;
+
+        let mock_idp_server = Server::new_async().await;
+        let mut mock_lock_server = Server::new_async().await;
+        let MockedLockConfig {
+            uri: config_uri,
+            mock: _config_endpoint,
+        } = mock_lock_config_endpoint(&mut mock_lock_server, &mock_idp_server);
+        // Helm serves the govops document only when `govopsTraceConfigEnabled` is set.
+        let govops = mock_lock_server
+            .mock("GET", GOVOPS_TRACE_CONFIG_PATH)
+            .with_status(404)
+            .expect(1)
+            .create();
+        let log = memory_log();
+
+        let service = LockService::new(
+            PdpID::new(),
+            &direct_token_config(config_uri),
+            Some(Arc::downgrade(&log)),
+            Arc::new(MetricsCollector::new(MetricsMode::Local)),
+            None,
+            HttpClientConfig::default(),
+            Some(rest(&TraceEndpoint::Discovered)),
+        )
+        .await
+        .expect("a Lock without the govops document should not stop Cedarling");
+
+        govops.assert_async().await;
+        assert!(
+            service.trace_sink().is_none(),
+            "without the govops document there is nowhere to send records"
+        );
+        let warnings: Vec<String> = log
+            .pop_logs()
+            .iter()
+            .filter(|entry| entry["level"] == "WARN")
+            .filter_map(|entry| entry["message"].as_str().map(str::to_string))
+            .collect();
+        assert!(
+            warnings.iter().any(|msg| {
+                msg.contains("govops-trace-configuration could not be read from Lock Server on")
+                    && msg.contains("404")
+            }),
+            "startup should warn that the govops document could not be read, with the cause, \
+             got {warnings:?}"
         );
     }
 
@@ -1652,7 +1730,8 @@ mod test {
         let MockedLockConfig {
             uri: config_uri,
             mock: _config_endpoint,
-        } = mock_lock_config_endpoint_with(&mut mock_lock_server, &mock_idp_server, true);
+        } = mock_lock_config_endpoint(&mut mock_lock_server, &mock_idp_server);
+        let _govops = mock_govops_trace_config(&mut mock_lock_server, true);
 
         let service = LockService::new(
             PdpID::new(),
@@ -1723,7 +1802,8 @@ mod test {
                 let MockedLockConfig {
                     uri: config_uri,
                     mock: _config_endpoint,
-                } = mock_lock_config_endpoint_with(&mut mock_lock_server, &mock_idp_server, false);
+                } = mock_lock_config_endpoint(&mut mock_lock_server, &mock_idp_server);
+                let _govops = mock_govops_trace_config(&mut mock_lock_server, false);
                 let mut config = LockServiceConfig {
                     access_token_jwt: Some(UNSENDABLE_TOKEN.to_string()),
                     transport,
@@ -1794,7 +1874,8 @@ mod test {
             let MockedLockConfig {
                 uri: config_uri,
                 mock: _config_endpoint,
-            } = mock_lock_config_endpoint_with(&mut mock_lock_server, &mock_idp_server, true);
+            } = mock_lock_config_endpoint(&mut mock_lock_server, &mock_idp_server);
+            let _govops = mock_govops_trace_config(&mut mock_lock_server, true);
             let lock_url = mock_lock_server.url();
             let config = LockServiceConfig {
                 access_token_jwt: Some(UNSENDABLE_TOKEN.to_string()),
@@ -1871,7 +1952,8 @@ mod test {
         let MockedLockConfig {
             uri: config_uri,
             mock: _config_endpoint,
-        } = mock_lock_config_endpoint_with(&mut mock_lock_server, &mock_idp_server, true);
+        } = mock_lock_config_endpoint(&mut mock_lock_server, &mock_idp_server);
+        let _govops = mock_govops_trace_config(&mut mock_lock_server, true);
         let config = direct_token_config(config_uri);
         let explicit = TraceEndpoint::Url(
             "https://proxy.example.com:8443/trace/bulk?key=1"
@@ -1899,7 +1981,8 @@ mod test {
         let MockedLockConfig {
             uri: config_uri,
             mock: _config_endpoint,
-        } = mock_lock_config_endpoint_with(&mut mock_lock_server, &mock_idp_server, true);
+        } = mock_lock_config_endpoint(&mut mock_lock_server, &mock_idp_server);
+        let _govops = mock_govops_trace_config(&mut mock_lock_server, true);
         let endpoint = TraceEndpoint::Url(
             "http://lock.example.com/audit/trace/bulk"
                 .parse()
@@ -1924,7 +2007,8 @@ mod test {
         let MockedLockConfig {
             uri: config_uri,
             mock: _config_endpoint,
-        } = mock_lock_config_endpoint_with(&mut mock_lock_server, &mock_idp_server, true);
+        } = mock_lock_config_endpoint(&mut mock_lock_server, &mock_idp_server);
+        let _govops = mock_govops_trace_config(&mut mock_lock_server, true);
         let log = memory_log();
         let config = LockServiceConfig {
             accept_invalid_certs: true,

@@ -18,6 +18,7 @@ use tokio::sync::RwLock;
 
 use super::LockAccessToken;
 use super::access_token::InvalidAccessToken;
+use super::govops_trace_config::{GetGovOpsTraceConfigError, GovOpsTraceConfig};
 use super::register_client::{TokenSource, request_access_token};
 use crate::TraceEndpoint;
 use crate::http::{FinalFailure, HttpClient};
@@ -348,10 +349,19 @@ fn non_empty<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Option<String
 #[derive(Debug, thiserror::Error)]
 pub(super) enum NoTraceEndpoint {
     #[error(
-        "Lock Server does not publish trace_bulk_endpoint and CEDARLING_TRACE_ENDPOINT is not \
-         set: TRACE records will not be sent"
+        "Lock Server does not publish trace_bulk_endpoint in govops-trace-configuration and \
+         CEDARLING_TRACE_ENDPOINT is not set: TRACE records will not be sent"
     )]
     NotPublished,
+    #[error(
+        "TRACE records will not be sent: CEDARLING_TRACE_ENDPOINT is not set and \
+         govops-trace-configuration could not be read from Lock Server on {origin}"
+    )]
+    Undiscoverable {
+        origin: String,
+        #[source]
+        source: GetGovOpsTraceConfigError,
+    },
     #[error(
         "CEDARLING_TRACE_ENDPOINT on {origin} (path, query and credentials are not logged) \
          must use https, or http only to a loopback host, because the Lock access token goes \
@@ -365,6 +375,30 @@ pub(super) enum NoTraceEndpoint {
          to https, or set CEDARLING_TRACE_ENDPOINT to an https endpoint"
     )]
     InsecureDiscovered { origin: String },
+}
+
+/// Discovery runs only for [`TraceEndpoint::Discovered`], so an explicit endpoint
+/// starts without the govops document, which Lock may not serve.
+pub(super) async fn trace_endpoint(
+    endpoint: &TraceEndpoint,
+    lock_config_uri: &url::Url,
+    http_client: &HttpClient,
+) -> Result<url::Url, NoTraceEndpoint> {
+    let discovered = match endpoint {
+        TraceEndpoint::Url(_) => None,
+        TraceEndpoint::Discovered => Some(
+            GovOpsTraceConfig::get(lock_config_uri, http_client)
+                .await
+                .map_err(|source| NoTraceEndpoint::Undiscoverable {
+                    origin: lock_config_uri.origin().ascii_serialization(),
+                    source,
+                })?,
+        ),
+    };
+    resolve_trace_endpoint(
+        endpoint,
+        discovered.as_ref().and_then(GovOpsTraceConfig::trace_bulk),
+    )
 }
 
 /// The explicit endpoint wins over discovery. The bulk request carries the Lock

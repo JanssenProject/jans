@@ -19,7 +19,8 @@ pub use failure::HttpRequestError;
 pub(crate) use failure::RedactedUrl;
 use failure::attempt;
 pub(crate) use failure::{
-    AttemptFailure, FinalFailure, HttpClientError, ReadBodyError, RetryableFailure, SendError,
+    AttemptFailure, ErrorChain, FinalFailure, HttpClientError, ReadBodyError, RetryableFailure,
+    SendError,
 };
 pub(crate) use reqwest::RequestBuilder;
 use reqwest::{Client, ClientBuilder, IntoUrl, Method};
