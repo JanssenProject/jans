@@ -33,19 +33,21 @@ tasks.
 
 ## Native persistence cache storage
 
-The `NATIVE_PERSISTENCE` provider stores new cache entries in the binary
-`jansCache.datBin` column. Existing entries in `jansCache.dat` remain readable
-until they expire or are overwritten.
+The `NATIVE_PERSISTENCE` provider stores raw bytes in SQL when the
+`jansCache.datBin` column is a `BLOB` (MySQL or MariaDB) or `BYTEA` (PostgreSQL).
+The LDAP and Couchbase ORM backends Base64-encode cache payloads and store them
+in `dat`. Existing entries in `jansCache.dat` remain readable until they expire
+or are overwritten.
 
-For an existing database whose schema is managed manually, add the nullable
+For an existing SQL database whose schema is managed manually, add the nullable
 column before starting the updated server. Use the schema that contains
 `jansCache`.
 
 - MySQL and MariaDB use `ALTER TABLE jansCache ADD COLUMN datBin BLOB;`
 - PostgreSQL uses `ALTER TABLE "jansCache" ADD COLUMN "datBin" BYTEA;`
 
-Older server versions can only read entries written to `dat`. Upgrade all
-servers sharing this cache together if they need to read each other's entries.
+Older server versions can only read SQL cache entries written to `dat`. Upgrade
+all servers sharing this SQL cache together if they need to read each other's entries.
 
 ## Using Command Line
 

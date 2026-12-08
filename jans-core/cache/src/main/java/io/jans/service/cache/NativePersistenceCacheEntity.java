@@ -27,7 +27,7 @@ public class NativePersistenceCacheEntity extends DeletableEntity implements Ser
     @AttributeName(name = "datBin")
     private byte[] data;
 
-    // ORM decodes the payload from the legacy text column when loading older entries.
+    // Text storage used by non-SQL backends and older SQL entries. ORM handles Base64.
     @BinaryData
     @AttributeName(name = "dat")
     private byte[] legacyData;

@@ -7,6 +7,7 @@
 package io.jans.service.cache;
 
 import io.jans.orm.PersistenceEntryManager;
+import io.jans.orm.PersistenceEntryManager.PERSITENCE_TYPES;
 import io.jans.orm.exception.EntryPersistenceException;
 import io.jans.orm.exception.operation.DuplicateEntryException;
 import io.jans.orm.model.base.SimpleBranch;
@@ -37,6 +38,8 @@ public class NativePersistenceCacheProvider extends AbstractCacheProvider<Persis
     private PersistenceEntryManager entryManager;
 
     private String baseDn;
+
+    private boolean sqlPersistence;
 
 	private boolean deleteExpiredOnGetRequest;
 
@@ -74,12 +77,10 @@ public class NativePersistenceCacheProvider extends AbstractCacheProvider<Persis
             cacheConfiguration.getNativePersistenceConfiguration().setBaseDn(baseDn);
 
             String persistenceType = entryManager.getPersistenceType(baseDn);
-            // CouchbaseEntryManagerFactory.PERSISTENCE_TYPE
-            skipRemoveBeforePut = "couchbase".equals(persistenceType);
-            attemptUpdateBeforeInsert = "sql".equals(persistenceType);
-            if (cacheConfiguration.getNativePersistenceConfiguration().isDisableAttemptUpdateBeforeInsert()) {
-                attemptUpdateBeforeInsert = false;
-            }
+            sqlPersistence = PERSITENCE_TYPES.sql.name().equals(persistenceType);
+            skipRemoveBeforePut = PERSITENCE_TYPES.couchbase.name().equals(persistenceType);
+            attemptUpdateBeforeInsert = sqlPersistence
+                    && !cacheConfiguration.getNativePersistenceConfiguration().isDisableAttemptUpdateBeforeInsert();
 
             log.info("Created NATIVE_PERSISTENCE cache provider. `baseDn`: " + baseDn);
         } catch (Exception e) {
@@ -173,7 +174,12 @@ public class NativePersistenceCacheProvider extends AbstractCacheProvider<Persis
 
         NativePersistenceCacheEntity entity = new NativePersistenceCacheEntity();
         entity.setTtl(expirationInSeconds);
-        entity.setData(serialize(object));
+        byte[] data = serialize(object);
+        if (sqlPersistence) {
+            entity.setData(data);
+        } else {
+            entity.setLegacyData(data);
+        }
         entity.setId(key);
         entity.setDn(createDn(key));
         entity.setCreationDate(creationDate);
