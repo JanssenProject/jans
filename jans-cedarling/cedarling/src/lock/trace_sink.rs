@@ -401,46 +401,37 @@ pub(super) enum LegacyTraceEndpoint {
     },
 }
 
-/// What discovery reads; used only for [`TraceEndpoint::Discovered`].
-pub(super) struct TraceDiscovery<'a> {
-    pub(super) lock_config_uri: &'a url::Url,
-    /// `trace_bulk_endpoint` of `lock-server-configuration`, the fallback.
-    pub(super) legacy: Option<&'a url::Url>,
-    pub(super) http_client: &'a HttpClient,
-}
-
-/// The endpoint TRACE records go to, and why it needs a warning if it does.
+/// The endpoint TRACE records go to, and the warning to log when it is the fallback.
 #[derive(Debug)]
 pub(super) struct TraceTarget {
     pub(super) url: url::Url,
-    pub(super) legacy: Option<LegacyTraceEndpoint>,
+    pub(super) fallback_warning: Option<LegacyTraceEndpoint>,
 }
 
-/// An explicit endpoint starts without the govops document, which Lock may not
-/// serve. Otherwise govops wins, and `lock-server-configuration` is the fallback.
-pub(super) async fn trace_endpoint(
-    endpoint: &TraceEndpoint,
-    discovery: TraceDiscovery<'_>,
+/// Picks the discovered endpoint from what Lock answered: `govops-trace-configuration`
+/// wins, and the `trace_bulk_endpoint` of `lock-server-configuration` is the fallback.
+/// `lock_origin` names Lock in the warnings.
+pub(super) fn discovered_trace_endpoint(
+    govops: Result<GovOpsTraceConfig, GetGovOpsTraceConfigError>,
+    lock_config_endpoint: Option<&url::Url>,
+    lock_origin: &url::Origin,
 ) -> Result<TraceTarget, NoTraceEndpoint> {
-    if let TraceEndpoint::Url(_) = endpoint {
-        let url = resolve_trace_endpoint(endpoint, None)?;
-        return Ok(TraceTarget { url, legacy: None });
-    }
-    let lock_config_uri = discovery.lock_config_uri;
-    let missing = match GovOpsTraceConfig::get(lock_config_uri, discovery.http_client).await {
+    let missing = match govops {
         Ok(config) => match config.trace_bulk() {
             Some(url) => {
-                let url = resolve_trace_endpoint(endpoint, Some(url))?;
-                return Ok(TraceTarget { url, legacy: None });
+                return Ok(TraceTarget {
+                    url: resolve_trace_endpoint(&TraceEndpoint::Discovered, Some(url))?,
+                    fallback_warning: None,
+                });
             },
             None => LegacyTraceEndpoint::NotPublished,
         },
         Err(source) => LegacyTraceEndpoint::Undiscoverable {
-            origin: lock_config_uri.origin().ascii_serialization(),
+            origin: lock_origin.ascii_serialization(),
             source,
         },
     };
-    let Some(legacy_url) = discovery.legacy else {
+    let Some(fallback) = lock_config_endpoint else {
         return Err(match missing {
             LegacyTraceEndpoint::NotPublished => NoTraceEndpoint::NotPublished,
             LegacyTraceEndpoint::Undiscoverable { origin, source } => {
@@ -448,10 +439,9 @@ pub(super) async fn trace_endpoint(
             },
         });
     };
-    let url = resolve_trace_endpoint(endpoint, Some(legacy_url))?;
     Ok(TraceTarget {
-        url,
-        legacy: Some(missing),
+        url: resolve_trace_endpoint(&TraceEndpoint::Discovered, Some(fallback))?,
+        fallback_warning: Some(missing),
     })
 }
 
@@ -633,6 +623,134 @@ mod tests {
         assert!(
             matches!(err, NoTraceEndpoint::NotPublished),
             "expected NotPublished, got {err:?}"
+        );
+    }
+
+    /// The govops document as Lock answers it, publishing `bulk` when set.
+    fn govops(bulk: Option<&str>) -> GovOpsTraceConfig {
+        let audit = bulk.map_or_else(
+            || serde_json::json!({}),
+            |bulk| serde_json::json!({ "trace_bulk_endpoint": bulk }),
+        );
+        serde_json::from_value(serde_json::json!({ "version": "1.0", "audit": audit }))
+            .expect("a govops-trace-configuration document")
+    }
+
+    fn unreadable() -> Result<GovOpsTraceConfig, GetGovOpsTraceConfigError> {
+        Err(GetGovOpsTraceConfigError::Uri(url::ParseError::EmptyHost))
+    }
+
+    fn lock_origin() -> url::Origin {
+        url("https://lock.example.com/.well-known/lock-server-configuration").origin()
+    }
+
+    const GOVOPS_BULK: &str = "https://lock.example.com/jans-auth/api/v1/audit/trace/bulk";
+    const LOCK_CONFIG_BULK: &str = "https://lock.example.com/jans-lock/api/v1/audit/trace/bulk";
+
+    #[test]
+    fn govops_endpoint_wins_over_lock_config() {
+        let target = discovered_trace_endpoint(
+            Ok(govops(Some(GOVOPS_BULK))),
+            Some(&url(LOCK_CONFIG_BULK)),
+            &lock_origin(),
+        )
+        .expect("govops publishes the endpoint");
+        assert_eq!(
+            target.url,
+            url(GOVOPS_BULK),
+            "the govops endpoint should win"
+        );
+        assert!(
+            target.fallback_warning.is_none(),
+            "the current source needs no warning, got {:?}",
+            target.fallback_warning
+        );
+    }
+
+    #[test]
+    fn lock_config_endpoint_is_the_fallback() {
+        let target = discovered_trace_endpoint(
+            Ok(govops(None)),
+            Some(&url(LOCK_CONFIG_BULK)),
+            &lock_origin(),
+        )
+        .expect("lock-server-configuration publishes the endpoint");
+        assert_eq!(
+            target.url,
+            url(LOCK_CONFIG_BULK),
+            "the fallback should be used"
+        );
+        assert!(
+            matches!(
+                target.fallback_warning,
+                Some(LegacyTraceEndpoint::NotPublished)
+            ),
+            "expected the NotPublished fallback warning, got {:?}",
+            target.fallback_warning
+        );
+
+        let target =
+            discovered_trace_endpoint(unreadable(), Some(&url(LOCK_CONFIG_BULK)), &lock_origin())
+                .expect("lock-server-configuration publishes the endpoint");
+        assert_eq!(
+            target.url,
+            url(LOCK_CONFIG_BULK),
+            "the fallback should be used"
+        );
+        assert!(
+            matches!(
+                target.fallback_warning,
+                Some(LegacyTraceEndpoint::Undiscoverable { ref origin, .. })
+                    if origin == "https://lock.example.com"
+            ),
+            "expected the Undiscoverable fallback warning naming Lock, got {:?}",
+            target.fallback_warning
+        );
+    }
+
+    #[test]
+    fn no_endpoint_in_either_document_is_reported_by_cause() {
+        let err = discovered_trace_endpoint(Ok(govops(None)), None, &lock_origin())
+            .expect_err("neither document publishes the endpoint");
+        assert!(
+            matches!(err, NoTraceEndpoint::NotPublished),
+            "expected NotPublished, got {err:?}"
+        );
+
+        let err = discovered_trace_endpoint(unreadable(), None, &lock_origin())
+            .expect_err("govops is unreadable and there is no fallback");
+        assert!(
+            matches!(
+                err,
+                NoTraceEndpoint::Undiscoverable { ref origin, source: GetGovOpsTraceConfigError::Uri(_) }
+                    if origin == "https://lock.example.com"
+            ),
+            "expected Undiscoverable naming Lock and keeping the cause, got {err:?}"
+        );
+    }
+
+    #[test]
+    fn insecure_discovered_endpoint_is_refused_without_falling_back() {
+        let err = discovered_trace_endpoint(
+            Ok(govops(Some("http://lock.example.com/audit/trace/bulk"))),
+            Some(&url(LOCK_CONFIG_BULK)),
+            &lock_origin(),
+        )
+        .expect_err("the token must not go to a remote host without TLS");
+        assert!(
+            matches!(err, NoTraceEndpoint::InsecureDiscovered { ref origin } if origin == "http://lock.example.com"),
+            "an insecure govops endpoint must not fall back to another source, got {err:?}"
+        );
+
+        let err = discovered_trace_endpoint(
+            Ok(govops(None)),
+            Some(&url("http://lock.example.com/audit/trace/bulk")),
+            &lock_origin(),
+        )
+        .expect_err("the token must not go to a remote host without TLS");
+        assert!(
+            matches!(err, NoTraceEndpoint::InsecureDiscovered { ref origin } if origin == "http://lock.example.com"),
+            "an insecure fallback endpoint must be refused, got {err:?}"
         );
     }
 
