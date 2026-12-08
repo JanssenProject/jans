@@ -314,6 +314,11 @@ jobs:
                   echo "[warn] $region: $SIZE unavailable here, trying next region"
                   continue 2
                 fi
+                # Snapshot outgrew this size's disk; the same holds in every region.
+                if [ "$status" -eq 422 ] && printf '%s' "$msg" | grep -qi "smaller disk than the image"; then
+                  echo "[warn] $SIZE disk too small for image $image, trying the next size"
+                  continue 3
+                fi
                 echo "::error::DO droplet create -> HTTP $status: $msg"; exit 1
               done
               if [ -n "$droplet_id" ]; then break; fi
