@@ -608,8 +608,8 @@ pub struct BootstrapConfigRaw {
     )]
     pub trace_signing_kid: Option<String>,
 
-    /// TRACE bulk endpoint. `discovered` or unset takes `trace_bulk_endpoint`
-    /// from the Lock Server well-known configuration.
+    /// TRACE bulk endpoint. `discovered` or unset takes `trace_bulk_endpoint` from Lock's
+    /// `govops-trace-configuration`, else from `lock-server-configuration` (older Lock).
     #[serde(
         rename = "CEDARLING_TRACE_ENDPOINT",
         default,

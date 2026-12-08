@@ -178,6 +178,9 @@ export function install_fake_lock(origin, jwks) {
         const answer = (response) =>
             Object.defineProperty(response, "url", { value: request.url });
         if (url.pathname === "/.well-known/lock-server-configuration") {
+            return answer(Response.json({ version: "1.0", issuer: url.host }));
+        }
+        if (url.pathname === "/.well-known/govops-trace-configuration") {
             return answer(Response.json({
                 version: "1.0",
                 issuer: url.host,
@@ -216,9 +219,9 @@ export function install_fake_lock(origin, jwks) {
 "#)]
 extern "C" {
     /// Answers `fetch` for the host of `origin` as Lock Server and its Auth Server
-    /// would: Lock's configuration with a TRACE bulk endpoint, `jwks` for the SSA,
-    /// client registration and a token, and `207` accepting every record, keeping
-    /// each body.
+    /// would: Lock's two well-known documents (the TRACE bulk endpoint is in
+    /// govops-trace-configuration), `jwks` for the SSA, client registration and a
+    /// token, and `207` accepting every record, keeping each body.
     fn install_fake_lock(origin: &str, jwks: &str) -> JsValue;
 }
 
