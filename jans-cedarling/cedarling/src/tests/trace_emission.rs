@@ -45,19 +45,28 @@ struct MockLock {
 }
 
 impl MockLock {
-    /// `trace_bulk` says whether the well-known configuration publishes
+    /// `trace_bulk` says whether govops-trace-configuration publishes
     /// `trace_bulk_endpoint`, as Lock does when its TRACE is enabled.
     async fn start(trace_bulk: bool) -> Self {
         let mut server = Server::new_async().await;
         let base = server.url();
-        let mut audit = json!({
+        let audit = json!({
             "log_endpoint": format!("{base}/audit/log"),
             "health_endpoint": format!("{base}/audit/health"),
             "telemetry_endpoint": format!("{base}/audit/telemetry"),
         });
-        if trace_bulk {
-            audit["trace_bulk_endpoint"] = json!(format!("{base}{BULK_PATH}"));
-        }
+        let trace_audit = if trace_bulk {
+            json!({ "trace_bulk_endpoint": format!("{base}{BULK_PATH}") })
+        } else {
+            json!({})
+        };
+        server
+            .mock("GET", "/.well-known/govops-trace-configuration")
+            .with_body(
+                json!({ "version": "1.0", "issuer": base, "audit": trace_audit }).to_string(),
+            )
+            .create_async()
+            .await;
         server
             .mock("GET", "/.well-known/lock-server-configuration")
             .with_body(

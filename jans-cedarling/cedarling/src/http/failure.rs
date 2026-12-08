@@ -17,7 +17,7 @@ use crate::common::retry::{Attempt, RetryError};
 /// Shows an error with its causes: `reqwest`'s own message leaves them out, so an
 /// invalid URL would read only "builder error". Every URL in it is redacted: in
 /// the browser, the cause can be fetch's own message quoting the requested URL.
-pub(super) struct ErrorChain<'a>(&'a (dyn StdError + 'static));
+pub(crate) struct ErrorChain<'a>(pub(crate) &'a (dyn StdError + 'static));
 
 impl Display for ErrorChain<'_> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {

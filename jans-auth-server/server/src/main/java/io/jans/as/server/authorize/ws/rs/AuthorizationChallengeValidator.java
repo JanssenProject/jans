@@ -12,6 +12,7 @@ import io.jans.as.server.model.config.Constants;
 import io.jans.as.server.service.ScopeService;
 import jakarta.enterprise.context.RequestScoped;
 import jakarta.inject.Inject;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.ws.rs.WebApplicationException;
 import jakarta.ws.rs.core.Response;
 import org.apache.commons.lang3.ArrayUtils;
@@ -42,7 +43,7 @@ public class AuthorizationChallengeValidator {
     @Inject
     private DpopService dpopService;
 
-    public void validateDpopJkt(AuthorizationChallengeSession session, String dpop) {
+    public void validateDpopJkt(AuthorizationChallengeSession session, String dpop, HttpServletRequest request) {
         if (session == null) {
             return;
         }
@@ -52,7 +53,7 @@ public class AuthorizationChallengeValidator {
         }
 
         try {
-            if (StringUtils.isBlank(dpop) || !dpopService.validateDpop(dpop)) {
+            if (StringUtils.isBlank(dpop) || !dpopService.validateDpop(dpop, request)) {
                 throw new IllegalArgumentException("DPoP proof is missing or invalid.");
             }
             final String dpopJwkThumbprint = DpopService.getDpopJwkThumbprint(dpop);
