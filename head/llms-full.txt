@@ -68342,7 +68342,7 @@ TRACE also uses two Lock properties: `CEDARLING_LOCK_LOG_CHANNEL_CAPACITY` is th
 - **`CEDARLING_TRACE_SIGNING_KEY`** : Path to the Ed25519 private key, an unencrypted PKCS#8 PEM file, for example from `openssl genpkey -algorithm ed25519 -out trace-key.pem`. With TRACE enabled, this property or `CEDARLING_TRACE_SIGNING_KEY_PEM` is required; when both are set, this one is used. Prefer it to the PEM property: a file, such as a mounted secret, keeps the key out of the configuration. Not available on WASM builds, which have no file system: Cedarling does not start, and the error names `CEDARLING_TRACE_SIGNING_KEY_PEM`.
 - **`CEDARLING_TRACE_SIGNING_KEY_PEM`** : The same key as PEM text, for hosts that pass secrets only as values. Used only when `CEDARLING_TRACE_SIGNING_KEY` is not set. Treat a configuration that contains it as a secret: it can leak through environment dumps, process listings or version control. The only key property on WASM builds. In a browser, whoever uses the page can read the key and sign records with it.
 - **`CEDARLING_TRACE_SIGNING_KID`** : `kid` the key is registered under in Lock Server, at most 255 characters. Default is the key thumbprint, `sha256:<hex>`. Cedarling logs the producer id, `kid` and thumbprint at startup, for registering the key.
-- **`CEDARLING_TRACE_ENDPOINT`** : `discovered` or the URL of the TRACE bulk endpoint. Default is `discovered`: the `trace_bulk_endpoint` of the Lock Server configuration. A blank value also means `discovered`. The endpoint must use `https`, or `http` only to `localhost`, `127.0.0.1` or `[::1]`, because requests carry the Lock access token; otherwise Cedarling logs a `WARN` and sends no records.
+- **`CEDARLING_TRACE_ENDPOINT`** : `discovered` or the URL of the TRACE bulk endpoint. Default is `discovered`: the `trace_bulk_endpoint` of the Lock Server `govops-trace-configuration` document, which Cedarling reads next to `CEDARLING_LOCK_SERVER_CONFIGURATION_URI` (for example `https://lock.example.com/.well-known/govops-trace-configuration`). Cedarling tries that document once. If it cannot be read or has no `trace_bulk_endpoint`, Cedarling uses the `trace_bulk_endpoint` of `lock-server-configuration`, where Lock Server releases before `govops-trace-configuration` (2.6.1 and earlier) publish it, and logs a `WARN` that it does. If neither document publishes the endpoint, Cedarling logs a `WARN` and sends no records. A Lock Server that publishes the endpoint elsewhere needs this property set. A blank value also means `discovered`. The endpoint must use `https`, or `http` only to `localhost`, `127.0.0.1` or `[::1]`, because requests carry the Lock access token; otherwise Cedarling logs a `WARN` and sends no records.
 - **`CEDARLING_TRACE_TRANSPORT`** : `rest` | `grpc`. Protocol for sending records. Default is `rest`.
     - `grpc` uses only the scheme, host and port of `CEDARLING_TRACE_ENDPOINT`. Lock Server and its proxy must serve TRACE over gRPC, see [Lock Server gRPC transport](../../janssen-server/lock/trace.md#grpc-transport). To reach a Lock Server gRPC port directly, set `CEDARLING_TRACE_ENDPOINT` to it, for example `https://lock.example.com:50051`.
     - `grpc` requires a build with the `grpc` feature.
@@ -68410,7 +68410,7 @@ If a requirement is not met or a TRACE property is invalid, Cedarling does not s
 
 | Setting | Set it to | Without it |
 |---|---|---|
-| `enabled` | `true` | no `trace_bulk_endpoint` is published, so no records are sent |
+| `enabled` | `true` | `govops-trace-configuration` publishes no `trace_bulk_endpoint`, so no records are sent |
 | `chainRegistrationMode` | `FIRST_OBSERVED` | every record is refused with `chain_not_registered` |
 | `defaultEvidenceDomainId` | a domain id, for example `default` | every request is refused with HTTP `403` `client_not_bound` |
 | `defaultAllowedProducerIds` | a list that contains `CEDARLING_TRACE_PRODUCER_ID` | every record is refused with `producer_not_allowed` |
@@ -68432,7 +68432,9 @@ To see why Lock Server refused a record, set `errorReasonEnabled: true` in Lock 
 
 | Symptom | Cause | What to change |
 |---|---|---|
-| `WARN` "Lock Server does not publish trace_bulk_endpoint", status `not_emitted_no_endpoint` | TRACE is disabled in Lock Server | enable `traceConfiguration.enabled`, or set `CEDARLING_TRACE_ENDPOINT` |
+| `WARN` "Lock Server publishes trace_bulk_endpoint neither in govops-trace-configuration nor in lock-server-configuration", status `not_emitted_no_endpoint` | TRACE is disabled in Lock Server | enable `traceConfiguration.enabled`, or set `CEDARLING_TRACE_ENDPOINT` |
+| `WARN` "govops-trace-configuration could not be read from Lock Server", status `not_emitted_no_endpoint` | Lock Server does not serve `/.well-known/govops-trace-configuration` next to the Lock configuration URI (in Helm, `govopsTraceConfigEnabled` is off), and `lock-server-configuration` publishes no `trace_bulk_endpoint` | expose the document, or set `CEDARLING_TRACE_ENDPOINT` |
+| `WARN` "using trace_bulk_endpoint from lock-server-configuration", records are sent | Lock Server is a release before `govops-trace-configuration` (2.6.1 or earlier), or the document is not exposed | upgrade Lock Server and expose the document, or set `CEDARLING_TRACE_ENDPOINT` |
 | `WARN` that the endpoint "must use https", status `not_emitted_no_endpoint` | the endpoint is plain `http` to a host other than `localhost` | use `https` in `CEDARLING_TRACE_ENDPOINT` or in the Lock Server `baseEndpoint` |
 | `WARN` "the Lock access token cannot be sent as an HTTP Bearer header", status `not_emitted_no_endpoint` | the token has a character no header can carry, such as a line break; requests to Lock Server, such as for the policy store, also go without a token; with Lock log, telemetry or health sending (its interval set and Lock Server publishing its endpoint), Cedarling does not start | check the token, for example `CEDARLING_LOCK_ACCESS_TOKEN_JWT` |
 | HTTP `403` `client_not_bound` | no evidence domain for the Cedarling client | `defaultEvidenceDomainId` |
@@ -71204,8 +71206,9 @@ Cedarling then does not start: it fails to get the Lock Server configuration,
 and the browser console shows a CORS error.
 
 In the proxy in front of Lock Server, add CORS to the Lock Server configuration
-endpoint (`/.well-known/lock-server-configuration`) and to the endpoints it
-lists (audit, TRACE and policy store endpoints):
+endpoint (`/.well-known/lock-server-configuration`), to the TRACE configuration
+endpoint (`/.well-known/govops-trace-configuration`) and to the endpoints they
+list (audit, TRACE and policy store endpoints):
 
 - allow the application's origin and the methods `GET`, `POST` and `OPTIONS`
 - allow the request headers `Authorization` and `Content-Type`
