@@ -753,7 +753,7 @@ dependencies = [
 
 [[package]]
 name = "cedarling"
-version = "0.0.0"
+version = "2.7.1"
 dependencies = [
  "ahash",
  "arc-swap",
@@ -816,7 +816,7 @@ dependencies = [
 
 [[package]]
 name = "cedarling-cli"
-version = "0.0.0"
+version = "2.7.1"
 dependencies = [
  "anyhow",
  "assert_cmd",
@@ -842,7 +842,7 @@ dependencies = [
 
 [[package]]
 name = "cedarling_go"
-version = "0.0.0"
+version = "2.7.1"
 dependencies = [
  "cedarling",
  "rust2go",
@@ -853,7 +853,7 @@ dependencies = [
 
 [[package]]
 name = "cedarling_python"
-version = "0.0.0"
+version = "2.7.1"
 dependencies = [
  "cedarling",
  "pyo3",
@@ -878,7 +878,7 @@ dependencies = [
 
 [[package]]
 name = "cedarling_wasm"
-version = "0.0.0"
+version = "2.7.1"
 dependencies = [
  "cedarling",
  "jans-trace-core",
@@ -2588,7 +2588,7 @@ checksum = "3bd1574e617a9a6c1f8f8181bd7e841e1f20e4277607ef28945765188d6284d4"
 
 [[package]]
 name = "jans-trace-core"
-version = "0.0.0"
+version = "2.7.1"
 dependencies = [
  "base64 0.23.1",
  "ed25519-dalek",
@@ -2602,7 +2602,7 @@ dependencies = [
 
 [[package]]
 name = "jans_trace_uniffi"
-version = "0.0.0"
+version = "2.7.1"
 dependencies = [
  "jans-trace-core",
  "thiserror",
@@ -4875,7 +4875,7 @@ dependencies = [
 
 [[package]]
 name = "sigstore-verifier"
-version = "0.0.0"
+version = "2.7.1"
 dependencies = [
  "base64 0.23.1",
  "chrono",
@@ -5210,7 +5210,7 @@ checksum = "8f50febec83f5ee1df3015341d8bd429f2d1cc62bcba7ea2076759d315084683"
 
 [[package]]
 name = "test_utils"
-version = "0.0.0"
+version = "2.7.1"
 dependencies = [
  "jsonwebtoken",
  "mockito",

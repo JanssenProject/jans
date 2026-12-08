@@ -21,7 +21,7 @@ on:
       image_tag:
         description: 'Image tag to scan'
         type: string
-        default: '0.0.0-nightly'
+        default: '2.7.1'
 
 permissions:
   contents: read
@@ -56,7 +56,7 @@ jobs:
         egress-policy: audit
 
     # A newer publish of this tag moves the tag before it deletes and redeploys
-    # 0.0.0-nightly (incl. cedarling-java). If the tag still points at the
+    # 2.7.1 (incl. cedarling-java). If the tag still points at the
     # scanned commit before and after Maven resolves dependencies, no such
     # publish overlapped the build. On a move, that publish triggers its own scan.
     - name: Check tag before build
@@ -82,7 +82,7 @@ jobs:
         java-version: '17'
 
     # Same rewrite "Build: Publish" applies, so a release build resolves that
-    # release's io.jans jars (incl. cedarling-java), not 0.0.0-nightly.
+    # release's io.jans jars (incl. cedarling-java), not 2.7.1.
     - name: Set release version in poms
       if: steps.before.outputs.current == 'true' && github.event_name == 'workflow_run' && github.event.workflow_run.head_branch != 'nightly'
       env:
@@ -129,7 +129,7 @@ jobs:
           done
         }
         if ! build; then
-          # A newer publish deleting 0.0.0-nightly mid-build fails resolution;
+          # A newer publish deleting 2.7.1 mid-build fails resolution;
           # that is a superseded scan, not a build failure.
           if [[ "${GITHUB_EVENT_NAME}" == "workflow_run" ]] && \
              LOOKUP_SHA="$(gh api "repos/${GITHUB_REPOSITORY}/commits/${RELEASE_TAG}" --jq .sha)" && \
@@ -403,7 +403,7 @@ jobs:
         if [[ "${GITHUB_EVENT_NAME}" == "workflow_run" && "${RELEASE_TAG}" != "nightly" ]]; then
           echo "version=${RELEASE_TAG#v}" >> "$GITHUB_OUTPUT"
         else
-          echo "version=0.0.0-nightly" >> "$GITHUB_OUTPUT"
+          echo "version=2.7.1" >> "$GITHUB_OUTPUT"
         fi
 
     - name: Build jans-cbom.json
