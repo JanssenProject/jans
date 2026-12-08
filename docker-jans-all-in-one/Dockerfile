@@ -49,7 +49,10 @@ FROM ${JANS_CASA_IMAGE} AS jans-casa-src
 
 # glibc zlib for the glibc JDK, which otherwise loads Alpine's musl libz (crashes on arm64)
 FROM debian:bookworm-slim@sha256:e67eeead736ff7bbe258ef088bff683635c561b1fcfefad0806c1df4ab49ce0e AS glibc-zlib
-RUN cp -L "/usr/lib/$(uname -m)-linux-gnu/libz.so.1" /libz.so.1
+# hadolint ignore=DL3008,DL3009
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends --only-upgrade zlib1g \
+    && cp -L "/usr/lib/$(uname -m)-linux-gnu/libz.so.1" /libz.so.1
 
 FROM bellsoft/liberica-openjdk-alpine:17.0.21@sha256:d2a7df63eacdba722b47e628cafb3b433c4a2f7369d73db6f3925fa8b2b49d03
 
