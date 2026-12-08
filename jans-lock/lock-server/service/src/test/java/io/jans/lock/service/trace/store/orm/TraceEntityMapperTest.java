@@ -80,7 +80,7 @@ class TraceEntityMapperTest {
 	}
 
 	@Test
-	void testToEntity_columnHoldsTokenKeysPlusIndexKeys_tokenRefsStayReal() {
+	void testToEntity_tokenKeysAndIndexKeysInSeparateColumns_bothReadBack() {
 		StoredTraceRecord base = newRecord(ASSERTION);
 		String sessionKey = TRACE_KEYS.sessionKey(DOMAIN, "https://idp.example.org", "s-1");
 		String resourceKey = TRACE_KEYS.resourceKey(DOMAIN, "Report", "r-1");
@@ -94,9 +94,23 @@ class TraceEntityMapperTest {
 		TraceRecordEntry entity = TraceEntityMapper.toEntity(stored, "jansId=x,ou=records,ou=trace,ou=lock,o=jans", TRACE_KEYS);
 		StoredTraceRecord roundTripped = TraceEntityMapper.toStoredTraceRecord(entity);
 
-		assertEquals(Arrays.asList(tokenKey, sessionKey, resourceKey), entity.getTokenKeys());
+		assertEquals(Arrays.asList(tokenKey), entity.getTokenKeys());
+		assertEquals(Arrays.asList(sessionKey, resourceKey), entity.getIndexKeys());
 		assertEquals(base.getTokenRefs(), roundTripped.getTokenRefs());
-		assertTrue(roundTripped.getIndexKeys().isEmpty());
+		assertEquals(Arrays.asList(sessionKey, resourceKey), roundTripped.getIndexKeys());
+	}
+
+	@Test
+	void testToEntity_setsRetentionKeyAndProducerChainIdentity_leavesRemovedAtUnset() {
+		StoredTraceRecord stored = newRecord(ASSERTION);
+
+		TraceRecordEntry entity = TraceEntityMapper.toEntity(stored, "jansId=x,ou=records,ou=trace,ou=lock,o=jans", TRACE_KEYS);
+
+		assertEquals(5000L, entity.getReceivedAtMs());
+		assertEquals(entity.getReceivedAtMs(), entity.getRetentionKeyMs());
+		assertEquals("instance-1", entity.getProducerInstanceId());
+		assertEquals("chain-1", entity.getProducerChainId());
+		assertNull(entity.getRemovedAtMs());
 	}
 
 	@Test
@@ -230,6 +244,7 @@ class TraceEntityMapperTest {
 		assertEquals(TRACE_KEYS.chainKey(stored.getChainPosition().getChainIdentity()), entity.getChainKey());
 		assertEquals(TRACE_KEYS.chainPositionKey(stored.getChainPosition()), entity.getChainPosKey());
 		assertEquals(Arrays.asList(TRACE_KEYS.tokenKey(DOMAIN, stored.getTokenRefs().get(0))), entity.getTokenKeys());
+		assertTrue(entity.getIndexKeys().isEmpty());
 	}
 
 	@Test

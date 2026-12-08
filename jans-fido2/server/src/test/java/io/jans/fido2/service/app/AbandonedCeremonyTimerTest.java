@@ -36,10 +36,10 @@ import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
-import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -318,19 +318,6 @@ class AbandonedCeremonyTimerTest {
         verifyNoInteractions(traceEmitter);
     }
 
-    /** A named ceremony without a session cannot carry session_id, so no TRACE record is emitted for it. */
-    @Test
-    void processImpl_ifCeremonyHasNoSession_emitsNoTraceRecord() {
-        fido2Configuration.setFido2TraceEnabled(true);
-        Fido2AuthenticationData authData = pendingCeremony("alice");
-        Fido2AuthenticationEntry entry = ceremonyEntry(authData);
-        when(authenticationPersistenceService.findLapsedPendingCeremonies(eq(PEOPLE_DN), any(), anyInt()))
-                .thenReturn(List.of(entry));
-
-        timer.processImpl();
-
-        verifyNoInteractions(traceEmitter);
-    }
 
     /** A ceremony that was already resolved is not marked abandoned by this pass, so it emits nothing. */
     @Test
@@ -348,21 +335,6 @@ class AbandonedCeremonyTimerTest {
         verifyNoInteractions(traceEmitter);
     }
 
-    /** With fido2TraceEnabled false the sweep still abandons the ceremony and emits nothing. */
-    @Test
-    void processImpl_ifTraceDisabled_emitsNoTraceRecordButStillAbandons() {
-        fido2Configuration.setFido2TraceEnabled(false);
-        Fido2AuthenticationData authData = pendingCeremony("alice");
-        Fido2AuthenticationEntry entry = ceremonyEntry(authData);
-        entry.setSessionStateId("sess-off");
-        when(authenticationPersistenceService.findLapsedPendingCeremonies(eq(PEOPLE_DN), any(), anyInt()))
-                .thenReturn(List.of(entry));
-
-        timer.processImpl();
-
-        assertEquals(Fido2AuthenticationStatus.abandoned, authData.getStatus());
-        verifyNoInteractions(traceEmitter);
-    }
 
     /** A failing TRACE emission must not abort the sweep: the ceremony is still abandoned and the next one is still processed. */
     @Test

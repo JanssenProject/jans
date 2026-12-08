@@ -112,6 +112,300 @@ async fn test_http_retry_waits_in_browser() {
     );
 }
 
+/// TRACE producer key, the same test key the native TRACE tests sign with.
+static TRACE_KEY_PEM: &str = include_str!("../../../test_files/trace/producer_ed25519.pem");
+
+/// Smallest configuration with TRACE enabled: Lock and the `.cjar` policy store
+/// are on port 1, which never listens, so startup fails at the first request.
+fn trace_config(key_property: &str, key: &str) -> JsValue {
+    let mut config = json!({
+        "CEDARLING_APPLICATION_NAME": "cedarling-browser",
+        "CEDARLING_POLICY_STORE_URI": "http://127.0.0.1:1/policy-store.cjar",
+        "CEDARLING_LOCK": "enabled",
+        "CEDARLING_LOCK_SERVER_CONFIGURATION_URI":
+            "http://127.0.0.1:1/.well-known/lock-server-configuration",
+        "CEDARLING_TRACE": "enabled",
+        "CEDARLING_HTTP_REQUEST_MAX_RETRIES": 0,
+        "CEDARLING_LOG_TYPE": "std_out",
+        "CEDARLING_JWT_SIG_VALIDATION": "disabled",
+        "CEDARLING_JWT_STATUS_VALIDATION": "disabled",
+    });
+    config[key_property] = json!(key);
+    serde_wasm_bindgen::to_value(&config).expect("the config converts to JsValue")
+}
+
+/// A configuration with an inline key passes the TRACE checks, and startup goes
+/// on to Lock Server. Lock is unreachable here, so startup stops before the key
+/// is read: that it parses and signs is covered by
+/// `test_trace_signs_with_inline_key_in_browser`.
+#[wasm_bindgen_test]
+async fn test_trace_inline_key_passes_config_checks_in_browser() {
+    let err = init(trace_config(
+        "CEDARLING_TRACE_SIGNING_KEY_PEM",
+        TRACE_KEY_PEM,
+    ))
+    .await
+    .err()
+    .expect("an unreachable Lock Server must fail startup");
+
+    let message = format!("{err:?}");
+    assert!(
+        message.contains("lock-server-configuration"),
+        "startup must get past the TRACE checks and fail on Lock Server: {message}"
+    );
+}
+
+/// Policy store archive TRACE needs: its hash goes into every record.
+static TRACE_ARCHIVE: &[u8] =
+    include_bytes!("../../cedarling_uniffi/androidApp/app/src/main/assets/MyStore.cjar");
+
+/// Origin of the fake Lock Server: never contacted, `fetch` answers for it. Not
+/// the `127.0.0.1:1` of the unreachable-Lock tests, which run at the same time.
+const FAKE_LOCK: &str = "http://localhost:1";
+
+#[wasm_bindgen(inline_js = r#"
+export function install_fake_lock(origin, jwks) {
+    const realFetch = globalThis.fetch;
+    const bodies = [];
+    globalThis.fetch = async (input, init) => {
+        const request = input instanceof Request ? input : new Request(input, init);
+        const url = new URL(request.url);
+        // By host: Cedarling asks for the OpenID configuration over https.
+        if (url.host !== new URL(origin).host) {
+            return realFetch(input, init);
+        }
+        // A built response has no URL, which reqwest reads.
+        const answer = (response) =>
+            Object.defineProperty(response, "url", { value: request.url });
+        if (url.pathname === "/.well-known/lock-server-configuration") {
+            return answer(Response.json({
+                version: "1.0",
+                issuer: url.host,
+                audit: { trace_bulk_endpoint: origin + "/audit/trace/bulk" },
+            }));
+        }
+        if (url.pathname === "/.well-known/openid-configuration") {
+            return answer(Response.json({
+                issuer: origin,
+                registration_endpoint: origin + "/register",
+                token_endpoint: origin + "/token",
+            }));
+        }
+        if (url.pathname === "/jans-auth/restv1/jwks") {
+            return answer(new Response(jwks, { headers: { "content-type": "application/json" } }));
+        }
+        if (url.pathname === "/register") {
+            return answer(Response.json({ client_id: "browser-client", client_secret: "secret" }));
+        }
+        if (url.pathname === "/token") {
+            return answer(Response.json({ access_token: "browser-access-token" }));
+        }
+        if (url.pathname === "/audit/trace/bulk") {
+            const body = await request.text();
+            bodies.push(body);
+            const results = JSON.parse(body).map((_, index) => ({ index, accepted: true }));
+            return answer(Response.json({ results }, { status: 207 }));
+        }
+        return answer(new Response("", { status: 404 }));
+    };
+    return {
+        bodies: () => bodies.slice(),
+        restore: () => { globalThis.fetch = realFetch; },
+    };
+}
+"#)]
+extern "C" {
+    /// Answers `fetch` for the host of `origin` as Lock Server and its Auth Server
+    /// would: Lock's configuration with a TRACE bulk endpoint, `jwks` for the SSA,
+    /// client registration and a token, and `207` accepting every record, keeping
+    /// each body.
+    fn install_fake_lock(origin: &str, jwks: &str) -> JsValue;
+}
+
+/// The fake Lock Server of [`install_fake_lock`], restored to the real `fetch` on
+/// drop, with the SSA its Auth Server accepts.
+struct FakeLock {
+    js: JsValue,
+    ssa: String,
+}
+
+impl FakeLock {
+    fn install() -> Self {
+        use test_utils::token_claims::{
+            generate_jwks, generate_keypair_hs256, generate_token_using_claims_and_keypair,
+        };
+
+        let key = generate_keypair_hs256(Some("ssa-kid"));
+        let ssa = generate_token_using_claims_and_keypair(
+            &json!({
+                "software_id": "browser-test",
+                "grant_types": ["client_credentials"],
+                "org_id": "test-org",
+                "iss": FAKE_LOCK,
+                "software_roles": ["cedarling"],
+                "exp": 9_999_999_999_u64,
+                "iat": 1_111_111_111_u64,
+                "jti": "browser-test-jti",
+            }),
+            &key,
+        );
+        let jwks = serde_json::to_string(&generate_jwks(&[key])).expect("the JWKS serializes");
+        Self {
+            js: install_fake_lock(FAKE_LOCK, &jwks),
+            ssa,
+        }
+    }
+
+    /// The bulk request bodies Lock received, in order.
+    fn bodies(&self) -> Vec<String> {
+        let bodies = self.call("bodies");
+        js_sys::Array::from(&bodies)
+            .iter()
+            .map(|body| body.as_string().expect("a bulk body is text"))
+            .collect()
+    }
+
+    fn call(&self, method: &str) -> JsValue {
+        Reflect::get(&self.js, &method.into())
+            .expect("the fake Lock has the method")
+            .dyn_into::<js_sys::Function>()
+            .expect("the member is a function")
+            .call0(&self.js)
+            .expect("the fake Lock method does not throw")
+    }
+}
+
+impl Drop for FakeLock {
+    fn drop(&mut self) {
+        self.call("restore");
+    }
+}
+
+/// Cedarling signs TRACE records in the browser with the inline key. The records
+/// are signed by `rt::run_steps`, whose WASM branch hands the thread back to the
+/// browser every 16 ms: enough records go in one batch to cross that, and the
+/// chain it threads through the steps must still come out whole, every record
+/// verifying with the key, in one chain, numbered and linked in decision order.
+#[wasm_bindgen_test]
+async fn test_trace_signs_with_inline_key_in_browser() {
+    use jans_trace_core::assertion::{parse_batch, VerificationContext};
+    use jans_trace_core::signature::Ed25519Signer;
+    use jans_trace_core::Limits;
+
+    const DECISIONS: usize = 500;
+    const KID: &str = "browser-test-kid";
+    let fake_lock = FakeLock::install();
+    let config = json!({
+        "CEDARLING_APPLICATION_NAME": "cedarling-browser",
+        "CEDARLING_LOG_TYPE": "off",
+        "CEDARLING_JWT_SIG_VALIDATION": "disabled",
+        "CEDARLING_JWT_STATUS_VALIDATION": "disabled",
+        "CEDARLING_LOCK": "enabled",
+        "CEDARLING_LOCK_SERVER_CONFIGURATION_URI":
+            format!("{FAKE_LOCK}/.well-known/lock-server-configuration"),
+        "CEDARLING_LOCK_SSA_JWT": fake_lock.ssa,
+        "CEDARLING_LOCK_LOG_CHANNEL_CAPACITY": DECISIONS,
+        "CEDARLING_TRACE": "enabled",
+        "CEDARLING_TRACE_SIGNING_KEY_PEM": TRACE_KEY_PEM,
+        "CEDARLING_TRACE_SIGNING_KID": KID,
+        "CEDARLING_TRACE_BULK_MAX_RECORDS": DECISIONS,
+    });
+    let config = serde_wasm_bindgen::to_value(&config).expect("the config converts to JsValue");
+    let cedarling = init_from_archive_bytes(config, js_sys::Uint8Array::from(TRACE_ARCHIVE))
+        .await
+        .expect("Cedarling starts with TRACE against the fake Lock");
+
+    for index in 0..DECISIONS {
+        let request = json!({
+            "principal": {"cedar_entity_mapping": {"entity_type": "Jans::Any", "id": "browser"}},
+            "action": "Jans::Action::\"Read\"",
+            "resource": {"cedar_entity_mapping": {"entity_type": "Jans::Application", "id": "app"}},
+            "context": {},
+            "options": {"trace": {
+                "execution_id": "browser-execution",
+                "execution_authority": "https://test.example.com",
+                "workload_id": "browser-test"
+            }},
+        });
+        if let Err(err) = cedarling.authorize_unsigned(&request.to_string()).await {
+            panic!("decision {index} must succeed: {err:?}");
+        }
+    }
+    cedarling.shut_down().await;
+
+    let signer = Ed25519Signer::from_pkcs8_pem(KID, TRACE_KEY_PEM).expect("the test key parses");
+    let verification = VerificationContext {
+        expected_producer: "cedarling-browser".to_string(),
+        expected_kid: KID.to_string(),
+        public_key: signer.public_key(),
+    };
+    let records: Vec<_> = fake_lock
+        .bodies()
+        .iter()
+        .flat_map(|body| {
+            parse_batch(body, &Limits::default())
+                .expect("a bulk body is a record array")
+                .into_iter()
+                .map(|record| record.expect("each record parses"))
+        })
+        .collect();
+    assert_eq!(
+        records.len(),
+        DECISIONS,
+        "Lock must receive one record per decision"
+    );
+    let mut chain_id = None;
+    let mut prev = jans_trace_core::Digest::GENESIS.to_string();
+    for (expected, record) in (1_u64..).zip(&records) {
+        record
+            .verify(&verification)
+            .expect("each record must verify with the inline key");
+        let json: serde_json::Value =
+            serde_json::from_str(record.as_str()).expect("a record is JSON");
+        let chain = &json["producer_chain"];
+        let id = chain["producer_chain_id"]
+            .as_str()
+            .expect("chain id")
+            .to_string();
+        assert_eq!(
+            chain_id.get_or_insert_with(|| id.clone()),
+            &id,
+            "all records must be in one chain"
+        );
+        assert_eq!(
+            chain["sequence_number"].as_u64(),
+            Some(expected),
+            "sequence numbers must follow the decision order"
+        );
+        assert_eq!(
+            chain["prev_record_hash"].as_str(),
+            Some(prev.as_str()),
+            "record {expected} must link to the one before"
+        );
+        prev = record.content_digest().to_string();
+    }
+}
+
+/// The browser has no file system, so a key file is refused when the
+/// configuration is read, naming the property to use instead.
+#[wasm_bindgen_test]
+async fn test_trace_key_file_is_refused_in_browser() {
+    let err = init(trace_config(
+        "CEDARLING_TRACE_SIGNING_KEY",
+        "/etc/cedarling/trace-key.pem",
+    ))
+    .await
+    .err()
+    .expect("a TRACE key file must fail startup in the browser");
+
+    let message = format!("{err:?}");
+    assert!(
+        message.contains("is not supported on WASM")
+            && message.contains("CEDARLING_TRACE_SIGNING_KEY_PEM"),
+        "the error must refuse the key file and name the inline key property: {message}"
+    );
+}
+
 /// The browser refuses a URL with credentials and quotes it in its error, which
 /// reqwest keeps as the cause: the startup error must not show them.
 #[wasm_bindgen_test]

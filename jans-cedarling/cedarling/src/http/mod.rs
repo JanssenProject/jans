@@ -22,7 +22,7 @@ pub(crate) use failure::{
     AttemptFailure, FinalFailure, HttpClientError, ReadBodyError, RetryableFailure, SendError,
 };
 pub(crate) use reqwest::RequestBuilder;
-use reqwest::{Client, ClientBuilder};
+use reqwest::{Client, ClientBuilder, IntoUrl, Method};
 use std::time::Duration;
 use thiserror::Error;
 
@@ -35,7 +35,9 @@ use thiserror::Error;
 /// Structure is thread safe, feel free to clone.
 #[derive(Debug, Clone)]
 pub(crate) struct HttpClient {
-    pub(crate) raw_client: Client,
+    /// Private, so every request is built by [`HttpClient::request`] and gets the
+    /// configured timeout.
+    raw_client: Client,
     conf: HttpClientConfig,
     /// Whether a retried request repeats a `401`, see [`HttpClient::retrying_unauthorized`].
     retry_unauthorized: bool,
@@ -49,11 +51,9 @@ pub struct HttpClientConfig {
     pub max_retries: u32,
     /// Base delay between retries; actual delay grows exponentially with each attempt.
     pub retry_delay: Duration,
-    // WASM's reqwest backend (browser fetch) doesn't expose `.timeout(...)`;
-    // request timing is handled by the browser. `request_timeout` is
-    // intentionally consumed as a no-op on that target.
-    /// Maximum time to wait for a single HTTP request to complete.
-    #[cfg(not(target_arch = "wasm32"))]
+    /// Maximum time to wait for a single HTTP request to complete. On WASM the
+    /// browser's `fetch` has no timeout of its own, so without this a server that
+    /// never answers holds the request forever.
     pub request_timeout: Duration,
     /// Upper bound on response body size in bytes. `None` disables the cap.
     /// Applied to every HTTP fetch (JWKS, OIDC config, status list, policy
@@ -62,13 +62,15 @@ pub struct HttpClientConfig {
     pub max_response_size_bytes: Option<u64>,
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 impl HttpClientConfig {
     /// Default per-request timeout for production callers of [`HttpClient`].
     /// Without this, a slow or unresponsive upstream can stall a Cedarling task
     /// indefinitely.
     pub const DEFAULT_REQUEST_TIMEOUT: Duration = Duration::from_secs(10);
+}
 
+#[cfg(not(target_arch = "wasm32"))]
+impl HttpClientConfig {
     /// Time budget for the TCP connect step alone. Most healthy issuers respond well
     /// inside this window; a longer wait usually means the host is unreachable.
     const DEFAULT_HTTP_CONNECT_TIMEOUT: Duration = Duration::from_secs(5);
@@ -101,7 +103,6 @@ impl Default for HttpClientConfig {
         Self {
             max_retries: Self::DEFAULT_MAX_RETRIES,
             retry_delay: Self::DEFAULT_RETRY_DELAY,
-            #[cfg(not(target_arch = "wasm32"))]
             request_timeout: Self::DEFAULT_REQUEST_TIMEOUT,
             max_response_size_bytes: Some(Self::DEFAULT_MAX_RESPONSE_SIZE_BYTES),
         }
@@ -184,7 +185,6 @@ impl HttpClient {
         // redirect to plain http.
         #[cfg(not(target_arch = "wasm32"))]
         let builder = builder
-            .timeout(conf.request_timeout)
             .connect_timeout(HttpClientConfig::DEFAULT_HTTP_CONNECT_TIMEOUT)
             .redirect(no_downgrade_redirect_policy());
 
@@ -218,6 +218,20 @@ impl HttpClient {
         Self::new(self.conf)
     }
 
+    /// A `method` request to `url` with the configured timeout. Set per request,
+    /// not on the [`Client`], because the WASM client has no timeout of its own.
+    fn request(&self, method: Method, url: impl IntoUrl) -> RequestBuilder {
+        self.raw_client
+            .request(method, url)
+            .timeout(self.conf.request_timeout)
+    }
+
+    /// A POST request to `url` with the configured timeout, for callers that send
+    /// it and read the response themselves.
+    pub(crate) fn post(&self, url: impl IntoUrl) -> RequestBuilder {
+        self.request(Method::POST, url)
+    }
+
     pub(crate) async fn get_json<T>(&self, uri: &str) -> Result<T, HttpClientError>
     where
         T: serde::de::DeserializeOwned,
@@ -226,15 +240,19 @@ impl HttpClient {
         read_json(response, self.conf.max_response_size_bytes).await
     }
 
-    // Execute POST request
-    // prepare request build in `builder_fn` and return value as parsed json
-    // NOTE: no retries — POST is non-idempotent; replay can cause duplicate side effects.
-    pub(crate) async fn post_json<T, F>(&self, builder_fn: F) -> Result<T, HttpClientError>
+    /// POSTs to `url`, the request completed by `builder_fn`, and parses the
+    /// response as JSON. Not retried: POST is not idempotent, so a replay could
+    /// repeat its side effects.
+    pub(crate) async fn post_json<T, F>(
+        &self,
+        url: impl IntoUrl,
+        builder_fn: F,
+    ) -> Result<T, HttpClientError>
     where
         T: serde::de::DeserializeOwned,
-        F: FnOnce(&Client) -> RequestBuilder,
+        F: FnOnce(RequestBuilder) -> RequestBuilder,
     {
-        let response = AttemptFailure::check(builder_fn(&self.raw_client).send().await)?;
+        let response = AttemptFailure::check(builder_fn(self.post(url)).send().await)?;
         read_json(response, self.conf.max_response_size_bytes).await
     }
 
@@ -265,7 +283,7 @@ impl HttpClient {
         F: Fn(RequestBuilder) -> RequestBuilder,
     {
         let response = retry(self.conf.retry_policy(), || {
-            let request = f(self.raw_client.get(uri));
+            let request = f(self.request(Method::GET, uri));
             async move { attempt(request.send().await, self.retry_unauthorized) }
         })
         .await?;
@@ -350,7 +368,7 @@ impl HttpClient {
     /// same tick or simply runs again on the next interval. Burning the retry
     /// budget on a probe would only delay the downgrade.
     pub(crate) async fn head_validators(&self, uri: &str) -> Result<HeadOutcome, HttpClientError> {
-        let result = self.raw_client.head(uri).send().await;
+        let result = self.request(Method::HEAD, uri).send().await;
         // Checked before the failure is sorted: whether a status is retried has no
         // bearing on whether it means "no HEAD here".
         if let Ok(response) = &result
@@ -883,7 +901,7 @@ mod test {
             let url = format!("{}/token", server.url());
 
             let err = client
-                .post_json::<serde_json::Value, _>(|c| c.post(&url))
+                .post_json::<serde_json::Value, _>(&url, |request| request)
                 .await
                 .expect_err("a failure status must fail");
 
@@ -959,35 +977,38 @@ mod test {
         mock_result.assert();
     }
 
-    /// A server that accepts TCP connections but never sends a response would
-    /// previously stall an `HttpClient::get` call indefinitely. With a request
-    /// timeout configured the call must error promptly.
-    #[tokio::test]
-    async fn get_times_out_when_server_never_responds() {
+    /// The address of a server that accepts TCP connections but never answers.
+    async fn never_answering_server() -> std::net::SocketAddr {
         use tokio::net::{TcpListener, TcpStream};
 
         let listener = TcpListener::bind("127.0.0.1:0")
             .await
             .expect("Should bind a local TCP listener");
         let addr = listener.local_addr().expect("Should read local addr");
-
-        // Accept connections and hold them open without writing any response.
-        let _accept_task = tokio::spawn(async move {
+        tokio::spawn(async move {
             let mut held: Vec<TcpStream> = Vec::new();
             while let Ok((sock, _)) = listener.accept().await {
                 held.push(sock);
             }
         });
+        addr
+    }
 
-        // 0 retries so the timeout fires once and we don't measure backoff.
-        let request_timeout = Duration::from_millis(200);
-        let client = HttpClient::new(HttpClientConfig {
-            max_retries: 0,
-            retry_delay: Duration::from_millis(1),
-            request_timeout,
-            max_response_size_bytes: None,
-        })
-        .expect("Should create HttpClient");
+    /// 0 retries, so the timeout fires once and the backoff is not measured.
+    const TIMEOUT_CONF: HttpClientConfig = HttpClientConfig {
+        max_retries: 0,
+        retry_delay: Duration::from_millis(1),
+        request_timeout: Duration::from_millis(200),
+        max_response_size_bytes: None,
+    };
+
+    /// A server that accepts TCP connections but never sends a response would
+    /// previously stall an `HttpClient::get` call indefinitely. With a request
+    /// timeout configured the call must error promptly.
+    #[tokio::test]
+    async fn get_times_out_when_server_never_responds() {
+        let addr = never_answering_server().await;
+        let client = HttpClient::new(TIMEOUT_CONF).expect("Should create HttpClient");
 
         let start = std::time::Instant::now();
         let response = client.get(&format!("http://{addr}/")).await;
@@ -997,7 +1018,36 @@ mod test {
         // Timeout fires at ~200ms; allow generous slack for CI variance.
         assert!(
             elapsed < Duration::from_secs(2),
-            "Expected to time out near {request_timeout:?}, took {elapsed:?}",
+            "Expected to time out near {:?}, took {elapsed:?}",
+            TIMEOUT_CONF.request_timeout,
+        );
+    }
+
+    /// A request its caller sends itself, as the Lock audit and TRACE bulk POSTs
+    /// are, carries the timeout too: the timeout is set on each request, as the
+    /// WASM client has none of its own.
+    #[tokio::test]
+    async fn post_request_times_out_when_server_never_responds() {
+        let addr = never_answering_server().await;
+        let client = HttpClient::new(TIMEOUT_CONF).expect("Should create HttpClient");
+
+        let start = std::time::Instant::now();
+        let err = client
+            .post(format!("http://{addr}/bulk"))
+            .body("[]")
+            .send()
+            .await
+            .expect_err("a server that never answers must fail the POST");
+        let elapsed = start.elapsed();
+
+        assert!(
+            err.is_timeout(),
+            "the POST must fail by timing out: {err:?}"
+        );
+        assert!(
+            elapsed < Duration::from_secs(2),
+            "Expected to time out near {:?}, took {elapsed:?}",
+            TIMEOUT_CONF.request_timeout,
         );
     }
 

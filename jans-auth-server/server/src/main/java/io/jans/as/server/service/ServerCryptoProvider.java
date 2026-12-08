@@ -92,7 +92,7 @@ public class ServerCryptoProvider extends AbstractCryptoProvider {
 
     @Override
     public JSONObject generateKey(Algorithm algorithm, Long expirationTime) throws CryptoProviderException {
-        return generateKey(algorithm, expirationTime, 2048);
+        return generateKey(algorithm, expirationTime, DEFAULT_RSA_KEY_LENGTH);
     }
 
     @Override

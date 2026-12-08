@@ -16,7 +16,6 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import org.slf4j.Logger;
 
 import io.jans.fido2.model.conf.AppConfiguration;
-import io.jans.fido2.model.conf.Fido2Configuration;
 import io.jans.fido2.service.audit.trace.TraceEmitter;
 import io.jans.fido2.service.audit.trace.TraceRecordBuilder;
 import io.jans.fido2.service.persist.AuthenticationPersistenceService;
@@ -242,27 +241,14 @@ public class AbandonedCeremonyTimer {
 			// The row is already labelled; losing the metric must not undo or retry that.
 			log.debug("Failed to record abandonment metric: {}", e.getMessage());
 		}
-		emitAbandonedTrace(entry);
-	}
-
-	/**
-	 * Emits one ABANDONED TRACE record for a named assertion ceremony that this pass marked abandoned.
-	 * Gated on fido2TraceEnabled and on the ceremony having a session, since the record needs session_id.
-	 * Nodes sweep independently, so the same ceremony may be recorded once per node; this is accepted.
-	 * A failure here is logged and never stops the sweep or undoes the abandonment.
-	 */
-	private void emitAbandonedTrace(Fido2AuthenticationEntry entry) {
+		// Same rule as the metric: only the named ceremony reaches here, so no record is emitted for a speculative one.
+		// TraceEmitter.emit() owns the fido2TraceEnabled and missing-session gates. Nodes sweep independently,
+		// so the same ceremony may be recorded once per node; this is accepted.
 		try {
-			Fido2Configuration configuration = appConfiguration.getFido2Configuration();
-			if (configuration == null || !configuration.isFido2TraceEnabled()) {
-				return;
-			}
-			String sessionId = entry.getSessionStateId();
-			if (StringHelper.isEmpty(sessionId)) {
-				return;
-			}
-			traceEmitter.emit(TraceRecordBuilder.CeremonyType.ASSERTION, TraceRecordBuilder.Outcome.ABANDONED, sessionId);
+			traceEmitter.emit(TraceRecordBuilder.CeremonyType.ASSERTION, TraceRecordBuilder.Outcome.ABANDONED,
+					entry.getSessionStateId());
 		} catch (RuntimeException e) {
+			// The row is already labelled; a TRACE failure must not undo or retry that.
 			log.error("TRACE ABANDONED record not queued; the ceremony is still marked abandoned", e);
 		}
 	}

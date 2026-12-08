@@ -108,7 +108,7 @@ public class TraceMvp1IndexKeysTest {
 	}
 
 	private List<String> recordIds(String indexKey) {
-		return harness.traceStore().findRecordsByIndexKey(DOMAIN, indexKey, SIGNED_AT, SIGNED_AT + 1, 100).stream()
+		return harness.traceStore().findRecordsByIndexKey(DOMAIN, indexKey, SIGNED_AT, SIGNED_AT + 1, null, 100).stream()
 				.map(r -> r.getIdentity().getRecordId()).collect(Collectors.toList());
 	}
 
@@ -166,9 +166,9 @@ public class TraceMvp1IndexKeysTest {
 
 		String sessionKey = traceKeys.sessionKey(DOMAIN, SESSION_ISSUER, SESSION_ID);
 
-		assertTrue(harness.traceStore().findRecordsByIndexKey(DOMAIN, sessionKey, SIGNED_AT + 1, SIGNED_AT + 100, 10)
+		assertTrue(harness.traceStore().findRecordsByIndexKey(DOMAIN, sessionKey, SIGNED_AT + 1, SIGNED_AT + 100, null, 10)
 				.isEmpty());
-		assertTrue(harness.traceStore().findRecordsByIndexKey(DOMAIN, sessionKey, SIGNED_AT - 100, SIGNED_AT, 10)
+		assertTrue(harness.traceStore().findRecordsByIndexKey(DOMAIN, sessionKey, SIGNED_AT - 100, SIGNED_AT, null, 10)
 				.isEmpty());
 	}
 
