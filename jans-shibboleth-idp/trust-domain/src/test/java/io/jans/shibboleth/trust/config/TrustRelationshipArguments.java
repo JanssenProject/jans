@@ -140,7 +140,7 @@ public final class TrustRelationshipArguments {
 
             //Aggregate Nature
             Arguments.of(aggregate,ReleasedAttributes.empty()),
-            Arguments.of(individual,TrustRelationshipFixtures.sampleReleasedAttributes())
+            Arguments.of(aggregate,TrustRelationshipFixtures.sampleReleasedAttributes())
         );
     }
 
