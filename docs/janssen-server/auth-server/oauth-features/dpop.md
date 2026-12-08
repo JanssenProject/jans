@@ -37,6 +37,24 @@ DPoP proofs are created differently for the cases listed above. DPoP specificati
 When an access token is requested with the DPoP header (1 above), the Janssen Server returns an access token (or refresh token) that
 is bound(mapped) to the public key attached with the DPoP proof.
 
+Janssen Server rejects a DPoP proof that is not created for the request it is sent with. This check applies to the
+token, PAR, authorization challenge and session endpoints. The `htm` claim must equal the HTTP method of the request.
+The `htu` claim must be the URL of the endpoint. Its path must equal the request path, and its scheme, host and port
+must match the
+[baseEndpoint](../../../janssen-server/reference/json/properties/janssenauthserver-properties.md#baseendpoint)
+configuration property. The server rejects a proof that fails the `htm` or `htu` check. For example, a proof for the
+token endpoint has `"htm": "POST"` and `"htu": "https://<jans-host>/jans-auth/restv1/token"`.
+
+If mTLS endpoint aliases are configured, the `htu` scheme, host and port may also match the
+[mtlsTokenEndpoint](../../../janssen-server/reference/json/properties/janssenauthserver-properties.md#mtlstokenendpoint),
+[mtlsParEndpoint](../../../janssen-server/reference/json/properties/janssenauthserver-properties.md#mtlsparendpoint) or
+[mtlsAuthorizationChallengeEndpoint](../../../janssen-server/reference/json/properties/janssenauthserver-properties.md#mtlsauthorizationchallengeendpoint)
+property. The server publishes these aliases in `mtls_endpoint_aliases` of the discovery document.
+
+Clients must omit the query and fragment from `htu`, as the DPoP specification requires. The server ignores them
+when it compares `htu` with the request. Before the paths are compared, percent-encoded unreserved characters are
+decoded (for example, `%74` becomes `t`), as RFC 3986 section 6.2.2 describes.
+
 Subsequently, when the client uses the access token to access the protected resource (2 above), it again creates and
 attaches the DPoP Proof with the request. The resource server checks the validity of the request by ensuring that the
 access token used is bound to the same public key which is presented in the DPoP proof in the request. The resource
