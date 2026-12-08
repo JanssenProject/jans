@@ -11,5 +11,5 @@ Sub-project `AGENTS.md` files, such as [jans-cedarling/AGENTS.md](jans-cedarling
 
 ## Commits and PRs
 
-- Follow [Conventional Commits](docs/CONTRIBUTING.md#commits) and sign off every commit with `git commit -s`.
+- Follow [Conventional Commits](docs/CONTRIBUTING.md#commits) and sign every commit with a GPG signature and DCO sign-off: `git commit -S -s`.
 - Fill in [the PR template](.github/pull_request_template.md).
