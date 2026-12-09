@@ -1519,6 +1519,17 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#native-persistence-cache-storage" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Native persistence cache storage
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#using-command-line" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -2271,6 +2282,17 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#native-persistence-cache-storage" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Native persistence cache storage
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#using-command-line" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -2541,6 +2563,21 @@ Postman. Learn how to use Janssen Server Config API
 </div>
 </div>
 </div>
+<h2 id="native-persistence-cache-storage">Native persistence cache storage<a class="headerlink" href="#native-persistence-cache-storage" title="Permanent link">#</a></h2>
+<p>The <code>NATIVE_PERSISTENCE</code> provider stores raw bytes in SQL when the
+<code>jansCache.datBin</code> column is a <code>BLOB</code> (MySQL or MariaDB) or <code>BYTEA</code> (PostgreSQL).
+The LDAP and Couchbase ORM backends Base64-encode cache payloads and store them
+in <code>dat</code>. Existing entries in <code>jansCache.dat</code> remain readable until they expire
+or are overwritten.</p>
+<p>For an existing SQL database whose schema is managed manually, add the nullable
+column before starting the updated server. Use the schema that contains
+<code>jansCache</code>.</p>
+<ul>
+<li>MySQL and MariaDB use <code>ALTER TABLE jansCache ADD COLUMN datBin BLOB;</code></li>
+<li>PostgreSQL uses <code>ALTER TABLE "jansCache" ADD COLUMN "datBin" BYTEA;</code></li>
+</ul>
+<p>Older server versions can only read SQL cache entries written to <code>dat</code>. Upgrade
+all servers sharing this SQL cache together if they need to read each other's entries.</p>
 <h2 id="using-command-line">Using Command Line<a class="headerlink" href="#using-command-line" title="Permanent link">#</a></h2>
 <p>To get the details of Janssen command line operations relevant to the cache
 configuration, you can check the operations under <code>CacheConfiguration</code>
@@ -2775,7 +2812,7 @@ and configuring Cache. Endpoint details are published in the
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    December 15, 2025
+    December 09, 2026
   </span>
 
     
