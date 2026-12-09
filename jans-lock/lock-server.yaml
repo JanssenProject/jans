@@ -1675,11 +1675,6 @@ components:
           type: string
           description: Health status
           example: running
-    JsonNode:
-      type: object
-      description: "The complete producer-signed assertion as a parsed JSON value.\
-        \ A re-emission: member order, whitespace and number formatting can differ\
-        \ from the received text. Use assertion_raw for the exact text"
     LockApiError:
       type: object
       properties:
@@ -2446,7 +2441,10 @@ components:
       description: A single TRACE record envelope
       properties:
         assertion:
-          $ref: "#/components/schemas/JsonNode"
+          type: object
+          description: "The complete producer-signed assertion as a parsed JSON value.\
+            \ A re-emission: member order, whitespace and number formatting can differ\
+            \ from the received text. Use assertion_raw for the exact text"
         assertion_raw:
           type: string
           description: "The exact accepted assertion text, byte for byte as received.\

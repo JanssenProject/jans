@@ -34,7 +34,7 @@ public class TraceRecordResponse {
 	private String recordId;
 
 	@JsonProperty("assertion")
-	@Schema(description = "The complete producer-signed assertion as a parsed JSON value. A re-emission: member order, whitespace and number formatting can differ from the received text. Use assertion_raw for the exact text")
+	@Schema(implementation = Object.class, type = "object", description = "The complete producer-signed assertion as a parsed JSON value. A re-emission: member order, whitespace and number formatting can differ from the received text. Use assertion_raw for the exact text")
 	private JsonNode assertion;
 
 	@JsonProperty("assertion_raw")

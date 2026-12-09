@@ -1875,7 +1875,10 @@ components:
           description: Signed record id
           example: 9f3e9e2a-6b0e-4b2c-9f6e-3a2f7b0c9d41
         assertion:
-          $ref: "#/components/schemas/JsonNode"
+          type: object
+          description: "The complete producer-signed assertion as a parsed JSON value.\
+            \ A re-emission: member order, whitespace and number formatting can differ\
+            \ from the received text. Use assertion_raw for the exact text"
         assertion_raw:
           type: string
           description: "The exact accepted assertion text, byte for byte as received.\
