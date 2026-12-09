@@ -39,7 +39,8 @@ class TestResource:
         response = client.get("/.well-known/authzen-configuration")
         assert response.status_code == 200
         assert response.json == {
-            "access_evaluation_endpoint": "http://localhost/access/v1/evaluation"
+            "access_evaluation_endpoint": "http://localhost/access/v1/evaluation",
+            "policy_decision_point": "http://localhost/",
         }
 
     def test_invalid_payload(self, client, mock_execute):

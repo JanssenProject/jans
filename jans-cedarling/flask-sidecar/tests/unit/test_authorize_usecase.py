@@ -31,27 +31,28 @@ class TestAuthorizeUseCase:
             resource=mock_json_input["resource"],
         )
 
-    @pytest.mark.parametrize(
-        "input,error",
-        [
-            (
-                CedarlingAuthorizeInputPort(
-                    subject={}, action={"name": "test"}, resource={"type": "resource"}
-                ),
-                "No token mapping provided",
-            ),
-            (
-                CedarlingAuthorizeInputPort(
-                    subject={"properties": {}}, action={"name": "test"}, resource={}
-                ),
-                "No resource data provided",
-            ),
-        ],
-    )
-    def test_missing_fields(self, mock_usecase, input, error):
+    def test_missing_token_mapping(self, mock_usecase):
+        input_port = CedarlingAuthorizeInputPort(
+            subject={}, action={"name": "test"}, resource={"type": "resource"}
+        )
         with pytest.raises(HTTPException) as e:
-            mock_usecase.execute(input)
-        assert getattr(e.value, "data", {}).get("message") == error
+            mock_usecase.execute(input_port)
+        assert (
+            getattr(e.value, "data", {}).get("message") == "No token mapping provided"
+        )
+
+    def test_authorize_without_resource_mapping(self, mock_dependencies, mock_usecase):
+        mock_dependencies["authzen_service"].authorize.return_value = Decision(
+            decision=True, context={}
+        )
+        input_port = CedarlingAuthorizeInputPort(
+            subject={"type": "JWT", "id": "1", "properties": {"tokens": []}},
+            action={"name": "Read"},
+            resource={"type": "Issue", "id": "1"},
+        )
+        response = mock_usecase.execute(input_port)
+        assert response == Decision(decision=True, context={})
+        mock_dependencies["authzen_service"].authorize.assert_called_once()
 
     def test_authorize_success(
         self, mock_dependencies, mock_usecase, mock_input_port, mock_json_input
