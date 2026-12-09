@@ -5,14 +5,16 @@
 
 use crate::{
     common::issuer_utils::IssClaim,
-    http::{HttpClient, HttpClientError},
+    http::{HttpClient, HttpClientError, cache_headers::CacheHeadersState},
 };
 
 use super::key_service::JwkSet;
 use super::status_list::{StatusListJwtStr, StatusListUri};
 use async_trait::async_trait;
-use reqwest::header::{CACHE_CONTROL, ToStrError};
+use chrono::Utc;
+use reqwest::header::ToStrError;
 use serde::{Deserialize, Deserializer, de};
+use std::time::Duration;
 use url::Url;
 
 // async_traits are Send by default but wasm-bindgen doesn't support those
@@ -97,11 +99,20 @@ impl GetFromUrl<OpenIdConfig> for OpenIdConfig {}
 
 impl GetFromUrl<JwkSet> for JwkSet {}
 
+/// A fetched JWKS plus the server's refresh-timing hint.
+pub(super) struct JwksFetch {
+    pub keys: JwkSet,
+    /// How long the response is fresh, as a scheduling hint — derived from
+    /// `Cache-Control: max-age` (or `Expires − Date`) minus the `Age` header
+    /// (RFC 9111). `None` when the server gave no usable hint.
+    pub fresh_for: Option<Duration>,
+}
+
 impl JwkSet {
-    pub(super) async fn get_from_url_with_max_age(
+    pub(super) async fn get_from_url_with_freshness(
         url: &Url,
         client: &HttpClient,
-    ) -> Result<(Self, Option<u64>), HttpError> {
+    ) -> Result<JwksFetch, HttpError> {
         require_secure_url(url)?;
 
         let response = client
@@ -109,11 +120,9 @@ impl JwkSet {
             .await
             .map_err(HttpError::Request)?;
 
-        let max_age = response
-            .headers()
-            .get(CACHE_CONTROL)
-            .and_then(|v| v.to_str().ok())
-            .and_then(parse_max_age);
+        // One Age-aware, multi-line-safe freshness computation shared with the
+        // policy-store refresh worker (see `http::cache_headers`).
+        let fresh_for = CacheHeadersState::from_headers(response.headers(), Utc::now()).fresh_for;
 
         // Read the body with the configured size cap so a hostile JWKS endpoint
         // can't OOM the backend with an oversized response.
@@ -121,21 +130,11 @@ impl JwkSet {
             .read_response_capped(response)
             .await
             .map_err(HttpError::Request)?;
-        let jwk_set: JwkSet =
+        let keys: JwkSet =
             serde_json::from_slice(&bytes).map_err(HttpError::JsonDeserializeBytes)?;
 
-        Ok((jwk_set, max_age))
+        Ok(JwksFetch { keys, fresh_for })
     }
-}
-
-/// Parses `max-age=<seconds>` from a `Cache-Control` header value.
-fn parse_max_age(cache_control: &str) -> Option<u64> {
-    cache_control
-        .split(',')
-        .map(str::trim)
-        .filter_map(|directive| directive.split_once('='))
-        .find(|(name, _)| name.trim().eq_ignore_ascii_case("max-age"))
-        .and_then(|(_, value)| value.trim().parse::<u64>().ok())
 }
 
 // NOTE: we cant use the async_trait here since this is called from another async
@@ -195,7 +194,7 @@ pub(crate) enum HttpError {
 
 #[cfg(test)]
 mod tests {
-    use super::{HttpError, OpenIdConfig, parse_max_age, require_secure_url};
+    use super::{HttpError, OpenIdConfig, require_secure_url};
     use serde_json::json;
     use url::Url;
 
@@ -234,37 +233,6 @@ mod tests {
         assert!(
             err.to_string().starts_with("invalid url 'not a url':"),
             "the error names the invalid endpoint, got: {err}"
-        );
-    }
-
-    #[test]
-    fn parses_max_age_from_cache_control_header() {
-        let max_age = parse_max_age("public, max-age=172800, immutable");
-
-        assert_eq!(
-            max_age,
-            Some(172_800),
-            "expected to parse max-age directive from Cache-Control header"
-        );
-    }
-
-    #[test]
-    fn ignores_invalid_max_age_value() {
-        let max_age = parse_max_age("public, max-age=abc");
-
-        assert_eq!(
-            max_age, None,
-            "expected invalid max-age value to be ignored"
-        );
-    }
-
-    #[test]
-    fn returns_none_when_max_age_missing() {
-        let max_age = parse_max_age("no-cache, no-store");
-
-        assert_eq!(
-            max_age, None,
-            "expected no max-age when directive is missing"
         );
     }
 

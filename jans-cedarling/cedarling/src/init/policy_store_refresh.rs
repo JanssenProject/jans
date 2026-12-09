@@ -1327,7 +1327,6 @@ mod tests {
                 etag: Some("\"v1\"".to_string()),
                 last_modified: Some("Mon".to_string()),
                 fresh_for: Some(Duration::from_secs(60)),
-                ..CacheHeadersState::default()
             },
             ..RefreshState::default()
         };

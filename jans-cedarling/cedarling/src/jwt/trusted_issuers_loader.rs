@@ -531,6 +531,31 @@ struct JwksRefreshParams {
     http_client: HttpClient,
 }
 
+/// Selects the next JWKS refresh interval after a successful fetch.
+///
+/// - `config_override` (operator-set `CEDARLING_JWKS_REFRESH_INTERVAL`) always
+///   wins when present.
+/// - otherwise the server's freshness hint (`fresh_for`, already `Age`-adjusted
+///   by [`CacheHeadersState`]) drives it: a zero hint (`max-age=0`, or already
+///   stale) clamps to `min_interval`; a positive hint is used directly.
+/// - a `None` hint including `no-cache`/`no-store`, which give no timing hint
+///   keeps the `current` interval unchanged.
+fn next_jwks_interval(
+    config_override: Option<u64>,
+    fresh_for: Option<Duration>,
+    current: Duration,
+    min_interval: Duration,
+) -> Duration {
+    if let Some(secs) = config_override {
+        return Duration::from_secs(secs);
+    }
+    match fresh_for {
+        Some(d) if d.is_zero() => min_interval,
+        Some(d) => d,
+        None => current,
+    }
+}
+
 /// Background task that periodically re-fetches JWKS for a single trusted issuer
 async fn keep_jwks_updated(params: JwksRefreshParams) {
     let JwksRefreshParams {
@@ -568,18 +593,10 @@ async fn keep_jwks_updated(params: JwksRefreshParams) {
             .refresh_keys(&iss, &jwks_uri, logger.as_ref(), &http_client)
             .await
         {
-            Ok(max_age) => {
+            Ok(fresh_for) => {
                 last_refresh = Utc::now();
 
-                if let Some(config_secs) = config_override {
-                    interval = Duration::from_secs(config_secs);
-                } else if let Some(max_age_secs) = max_age {
-                    interval = if max_age_secs == 0 {
-                        min_interval
-                    } else {
-                        Duration::from_secs(max_age_secs)
-                    };
-                }
+                interval = next_jwks_interval(config_override, fresh_for, interval, min_interval);
 
                 logger.log_any(JwtLogEntry::new(
                     format!(
@@ -636,6 +653,59 @@ mod test {
         })
         .expect("http client should be constructed")
     });
+
+    #[test]
+    fn next_jwks_interval_config_override_always_wins() {
+        let d = next_jwks_interval(
+            Some(900),
+            Some(Duration::from_secs(50)),
+            Duration::from_secs(300),
+            Duration::from_secs(60),
+        );
+        assert_eq!(d, Duration::from_secs(900));
+    }
+
+    #[test]
+    fn next_jwks_interval_uses_positive_server_hint() {
+        let d = next_jwks_interval(
+            None,
+            Some(Duration::from_secs(50)),
+            Duration::from_secs(300),
+            Duration::from_secs(60),
+        );
+        assert_eq!(d, Duration::from_secs(50));
+    }
+
+    #[test]
+    fn next_jwks_interval_zero_hint_clamps_to_min() {
+        // max-age=0 (or Age ≥ lifetime) → fresh_for=0 → minimum interval.
+        let d = next_jwks_interval(
+            None,
+            Some(Duration::ZERO),
+            Duration::from_secs(300),
+            Duration::from_secs(60),
+        );
+        assert_eq!(
+            d,
+            Duration::from_secs(60),
+            "zero hint must clamp to min_interval"
+        );
+    }
+
+    #[test]
+    fn next_jwks_interval_no_hint_keeps_current() {
+        let d = next_jwks_interval(
+            None,
+            None,
+            Duration::from_secs(300),
+            Duration::from_secs(60),
+        );
+        assert_eq!(
+            d,
+            Duration::from_secs(300),
+            "no hint must keep the current interval"
+        );
+    }
 
     /// Helper to retry an assertion for a short period, useful for async tests
     /// where operations may complete slightly after tasks are awaited.

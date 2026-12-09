@@ -6,12 +6,20 @@
 //! Parses HTTP cache validation headers used by the policy-store refresh worker.
 //!
 //! Recognized headers (RFC 7234 / RFC 9111):
-//! - `Cache-Control` — `max-age=N`, `no-cache`, `no-store` (both directives
-//!   force the refresh worker's in-memory freshness window to zero so the
-//!   next tick revalidates against the upstream)
+//! - `Cache-Control` — `max-age=N`, `no-cache`, `no-store`
 //! - `Expires` — RFC 7231 IMF-fixdate
+//! - `Age` — seconds the response has already aged in upstream caches
+//!   (RFC 9111 §4.2.3); subtracted from the `max-age` / `Expires − Date`
+//!   lifetime so remaining freshness is correct. An unreadable/absent `Age`
+//!   counts as zero.
 //! - `ETag` — opaque validator quoted-string
 //! - `Last-Modified` — RFC 7231 IMF-fixdate (stored verbatim for echoing back)
+//!
+//! `no-cache`/`no-store` map to `fresh_for = None` — i.e. "no refresh *timing*
+//! hint", so the worker falls back to its configured interval. This is a
+//! refresh-*scheduling* decision, NOT HTTP caching permission: Cedarling never
+//! serves from a persistent cache and always re-validates freshness on its own
+//! schedule regardless of these directives.
 //!
 //! All malformed values are treated as absent. The worker never panics on a
 //! surprising header value — it falls back to its configured interval.
@@ -28,12 +36,12 @@ pub(crate) struct CacheHeadersState {
     /// `Last-Modified` value as the server sent it. Stored verbatim for echoing
     /// in a subsequent `If-Modified-Since` request.
     pub last_modified: Option<String>,
-    /// How long the response is fresh according to the server, after the
-    /// `Date` of the response. Derived from `Cache-Control: max-age` (preferred)
-    /// or `Expires` minus the current time.
+    /// How long the response is still fresh, as a *refresh-scheduling hint*.
+    /// Derived from `Cache-Control: max-age` (preferred) or `Expires − Date`,
+    /// with the `Age` header subtracted (RFC 9111 §4.2.3). `None` means the
+    /// server gave no usable timing hint — either it sent no `max-age`/`Expires`
+    /// or it sent `no-cache`/`no-store` (see [`CacheHeadersState::from_headers`]).
     pub fresh_for: Option<Duration>,
-    /// `Cache-Control: no-cache` was present — caller should always revalidate.
-    pub no_cache: bool,
 }
 
 impl CacheHeadersState {
@@ -42,52 +50,35 @@ impl CacheHeadersState {
     /// `now` is injected so callers can test deterministically. In production
     /// pass [`Utc::now()`].
     pub(crate) fn from_headers(headers: &HeaderMap, now: DateTime<Utc>) -> Self {
-        let etag = headers
-            .get(reqwest::header::ETAG)
-            .and_then(|v| v.to_str().ok())
-            .map(str::trim)
-            .filter(|s| !s.is_empty())
-            .map(str::to_owned);
-
-        let last_modified = headers
-            .get(reqwest::header::LAST_MODIFIED)
-            .and_then(|v| v.to_str().ok())
-            .map(str::trim)
-            .filter(|s| !s.is_empty())
-            .map(str::to_owned);
+        let etag = header_str(headers, reqwest::header::ETAG).map(str::to_owned);
+        let last_modified = header_str(headers, reqwest::header::LAST_MODIFIED).map(str::to_owned);
 
         // RFC 9110 §5.3: a recipient MUST handle multiple field-values for the
         // same header (sent either as one comma-separated line or as separate
-        // header lines). Fold across all `Cache-Control` field-values so a
+        // header lines). Merge across all `Cache-Control` field-values so a
         // directive on the second line still gets honored — `headers.get(...)`
         // alone would silently drop them.
-        let (cc_max_age, no_cache) = headers.get_all(reqwest::header::CACHE_CONTROL).iter().fold(
-            (None::<u64>, false),
-            |(prev_max_age, prev_no_cache), v| {
-                let Some(s) = v.to_str().ok() else {
-                    return (prev_max_age, prev_no_cache);
-                };
-                let (this_max_age, this_no_cache) = parse_cache_control(s);
-                // `no-cache` is sticky — any field-value carrying it wins.
-                // For `max-age`, the most-restrictive (smallest) value wins:
-                // RFC 9111 §5.2.1.1 lets caches use any value but the
-                // safer choice is the minimum.
-                let merged_max_age = match (prev_max_age, this_max_age) {
-                    (Some(a), Some(b)) => Some(a.min(b)),
-                    (Some(a), None) => Some(a),
-                    (None, b) => b,
-                };
-                (merged_max_age, prev_no_cache || this_no_cache)
-            },
-        );
+        let mut cc = CacheControl::default();
+        for value in headers.get_all(reqwest::header::CACHE_CONTROL) {
+            let Ok(s) = value.to_str() else { continue };
+            cc.merge(parse_cache_control(s));
+        }
 
-        // Cache-Control: max-age wins over Expires when both are present.
-        let mut fresh_for = if let Some(secs) = cc_max_age {
-            Some(Duration::from_secs(secs))
-        } else if let Some(expires_at) = headers
-            .get(reqwest::header::EXPIRES)
-            .and_then(|v| v.to_str().ok())
-            .and_then(parse_http_date)
+        // RFC 9111 §4.2.3: a response may have already aged in upstream caches.
+        // Subtract the `Age` header from the freshness lifetime so we schedule
+        // against time *remaining*, not the original lifetime. An unreadable or
+        // absent `Age` counts as zero (subtract nothing).
+        let age_secs = header_str(headers, reqwest::header::AGE)
+            .and_then(|s| s.parse::<u64>().ok())
+            .unwrap_or(0);
+
+        let fresh_for = if cc.revalidate {
+            None
+        } else if let Some(max_age) = cc.max_age {
+            // Cache-Control: max-age wins over Expires when both are present.
+            Some(Duration::from_secs(max_age.saturating_sub(age_secs)))
+        } else if let Some(expires_at) =
+            header_str(headers, reqwest::header::EXPIRES).and_then(parse_http_date)
         {
             // RFC 9111 §5.3: freshness lifetime from `Expires` is computed
             // against the response's `Date` header — not the client's wall
@@ -95,33 +86,23 @@ impl CacheHeadersState {
             // (mis)classify a fresh response as stale or vice versa. Fall back
             // to `now` only when the server omitted `Date` (allowed by RFC
             // 7231 §7.1.1.2 for origins with no reliable clock).
-            let reference_time = headers
-                .get(reqwest::header::DATE)
-                .and_then(|v| v.to_str().ok())
+            let reference_time = header_str(headers, reqwest::header::DATE)
                 .and_then(parse_http_date)
                 .unwrap_or(now);
             let delta = expires_at.signed_duration_since(reference_time);
-            // Negative or zero ⇒ already stale, treat as fresh_for=0 so the
-            // worker will revalidate immediately on its next tick.
-            Some(if delta.num_seconds() > 0 {
-                Duration::from_secs(delta.num_seconds().cast_unsigned())
-            } else {
-                Duration::ZERO
-            })
+            // Negative or zero ⇒ already stale. Subtract `Age` from the
+            // remaining lifetime; `saturating_sub` floors at zero so the worker
+            // revalidates immediately on its next tick.
+            let lifetime = u64::try_from(delta.num_seconds()).unwrap_or(0);
+            Some(Duration::from_secs(lifetime.saturating_sub(age_secs)))
         } else {
             None
         };
-
-        // no-cache forces revalidation regardless of any max-age value.
-        if no_cache {
-            fresh_for = Some(Duration::ZERO);
-        }
 
         Self {
             etag,
             last_modified,
             fresh_for,
-            no_cache,
         }
     }
 
@@ -146,10 +127,6 @@ impl CacheHeadersState {
     ///   carrying forward an old value would pin the worker cadence to a
     ///   long-ago `max-age` indefinitely. We always overwrite, including
     ///   with `None`.
-    ///
-    /// - **`no_cache`** is a sticky directive: once a response asks for
-    ///   revalidation, a later response that omits the directive does not
-    ///   automatically unset it.
     pub(crate) fn merge_from(&mut self, other: Self) {
         if other.etag.is_some() {
             self.etag = other.etag;
@@ -161,21 +138,49 @@ impl CacheHeadersState {
         // means "no freshness claim this time", which the worker should honor
         // rather than pretending an earlier max-age still applies).
         self.fresh_for = other.fresh_for;
-        if other.no_cache {
-            self.no_cache = true;
-        }
     }
 }
 
-/// Parse a `Cache-Control` header value into (`max_age`, `no_cache`).
-/// Tolerant: malformed directives are skipped. `no-store` is folded into the
-/// `no_cache` flag: although the directive's RFC 9111 meaning is "don't
-/// persist," a server emitting it is explicitly asking caches to revalidate
-/// instead of using stored values — so we treat the in-memory freshness
-/// window as zero and let the next tick re-check.
-fn parse_cache_control(value: &str) -> (Option<u64>, bool) {
-    let mut max_age: Option<u64> = None;
-    let mut no_cache = false;
+/// Fetch a header's value as a trimmed, non-empty `&str`, or `None` if the
+/// header is absent, non-ASCII, or blank. Single-value headers only — use
+/// `headers.get_all(..)` for `Cache-Control`, which may repeat.
+fn header_str(headers: &HeaderMap, name: reqwest::header::HeaderName) -> Option<&str> {
+    headers
+        .get(name)
+        .and_then(|v| v.to_str().ok())
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+}
+
+/// The directives we act on from a single `Cache-Control` field-value.
+#[derive(Debug, Default, Clone, Copy)]
+struct CacheControl {
+    /// `max-age=<seconds>`, if present and parseable.
+    max_age: Option<u64>,
+    /// `no-cache` or `no-store` was present. Both ask caches to revalidate
+    /// rather than serve stored content; we treat either as "the server gives
+    /// no refresh timing hint" (see [`CacheHeadersState::from_headers`]).
+    revalidate: bool,
+}
+
+impl CacheControl {
+    /// Combine another field-value into this one (RFC 9110 §5.3 multi-value).
+    /// The most-restrictive `max-age` (smallest) wins — RFC 9111 §5.2.1.1 lets
+    /// caches pick any value, but the safer choice is the minimum — and
+    /// `revalidate` is sticky across field-values.
+    fn merge(&mut self, other: CacheControl) {
+        self.max_age = match (self.max_age, other.max_age) {
+            (Some(a), Some(b)) => Some(a.min(b)),
+            (a, b) => a.or(b),
+        };
+        self.revalidate |= other.revalidate;
+    }
+}
+
+/// Parse a single `Cache-Control` header value. Tolerant: malformed directives
+/// are skipped.
+fn parse_cache_control(value: &str) -> CacheControl {
+    let mut cc = CacheControl::default();
 
     for raw in value.split(',') {
         let directive = raw.trim();
@@ -185,17 +190,17 @@ fn parse_cache_control(value: &str) -> (Option<u64>, bool) {
         // Directives are case-insensitive per RFC 9111
         let lower = directive.to_ascii_lowercase();
         if lower == "no-cache" || lower == "no-store" {
-            no_cache = true;
+            cc.revalidate = true;
         } else if let Some(rest) = lower.strip_prefix("max-age=") {
             // Strip optional quotes; ignore unparseable / negative values.
             let trimmed = rest.trim().trim_matches('"');
             if let Ok(secs) = trimmed.parse::<u64>() {
-                max_age = Some(secs);
+                cc.max_age = Some(secs);
             }
         }
     }
 
-    (max_age, no_cache)
+    cc
 }
 
 /// Parse an HTTP date (RFC 7231 IMF-fixdate, RFC 850, or ANSI C `asctime`).
@@ -231,8 +236,8 @@ mod tests {
         let mut h = HeaderMap::new();
         for (k, v) in pairs {
             h.append(
-                HeaderName::from_str(k).unwrap(),
-                HeaderValue::from_str(v).unwrap(),
+                HeaderName::from_str(k).expect("valid header name"),
+                HeaderValue::from_str(v).expect("valid header value"),
             );
         }
         h
@@ -240,7 +245,7 @@ mod tests {
 
     fn t0() -> DateTime<Utc> {
         DateTime::parse_from_rfc3339("2026-05-22T12:00:00Z")
-            .unwrap()
+            .expect("valid rfc3339 timestamp")
             .with_timezone(&Utc)
     }
 
@@ -284,29 +289,25 @@ mod tests {
     }
 
     #[test]
-    fn cache_control_no_cache_zeros_freshness() {
+    fn cache_control_no_cache_gives_no_timing_hint() {
         let h = headers(&[("cache-control", "max-age=600, no-cache")]);
         let v = CacheHeadersState::from_headers(&h, t0());
-        assert!(v.no_cache);
-        assert_eq!(v.fresh_for, Some(Duration::ZERO));
+        assert_eq!(
+            v.fresh_for, None,
+            "no-cache must yield no timing hint, overriding max-age",
+        );
     }
 
     #[test]
-    fn cache_control_no_store_zeros_freshness_alongside_max_age() {
-        // A server emitting `no-store` is asking caches to revalidate instead
-        // of using stored values; even though we never persist to disk, we
-        // still respect the directive by zeroing the in-memory freshness
-        // window so the next tick re-checks the upstream.
+    fn cache_control_no_store_gives_no_timing_hint_alongside_max_age() {
+        // A server emitting `no-store` is asking caches to revalidate rather
+        // than serve stored content. We don't persist anyway; we just treat it
+        // as "no refresh timing hint" (None), overriding max-age.
         let h = headers(&[("cache-control", "no-store, max-age=600")]);
         let v = CacheHeadersState::from_headers(&h, t0());
-        assert!(
-            v.no_cache,
-            "no-store must set no_cache so revalidation fires"
-        );
         assert_eq!(
-            v.fresh_for,
-            Some(Duration::ZERO),
-            "no-store must zero freshness even when max-age is present",
+            v.fresh_for, None,
+            "no-store must yield no timing hint even when max-age is present",
         );
     }
 
@@ -321,14 +322,9 @@ mod tests {
             ("cache-control", "no-store"),
         ]);
         let v = CacheHeadersState::from_headers(&h, t0());
-        assert!(
-            v.no_cache,
-            "no-store on a second Cache-Control header line must set no_cache",
-        );
         assert_eq!(
-            v.fresh_for,
-            Some(Duration::ZERO),
-            "no-store from any field-value must force zero freshness",
+            v.fresh_for, None,
+            "no-store on a second Cache-Control header line must yield no timing hint",
         );
     }
 
@@ -360,7 +356,6 @@ mod tests {
             etag: Some("\"v1\"".to_string()),
             last_modified: Some("Mon, 01 Jan 2024 00:00:00 GMT".to_string()),
             fresh_for: Some(Duration::from_secs(60)),
-            no_cache: false,
         };
         let incoming = CacheHeadersState {
             fresh_for: Some(Duration::from_secs(120)),
@@ -398,7 +393,6 @@ mod tests {
             etag: Some("\"v1\"".to_string()),
             last_modified: Some("Mon".to_string()),
             fresh_for: Some(Duration::from_secs(10)),
-            no_cache: false,
         };
         let incoming = CacheHeadersState {
             // No Cache-Control / Expires on this response — only validators.
@@ -439,26 +433,6 @@ mod tests {
             prior.etag.as_deref(),
             Some("\"v2\""),
             "new ETag must replace the prior one when present",
-        );
-    }
-
-    #[test]
-    fn merge_from_no_cache_is_sticky_within_a_session() {
-        // If a prior response set no_cache, a subsequent response that omits
-        // the directive must not clear the flag — clearing it would resume
-        // honoring stale `max-age` until the next no-cache response.
-        let mut prior = CacheHeadersState {
-            no_cache: true,
-            ..CacheHeadersState::default()
-        };
-        let incoming = CacheHeadersState {
-            fresh_for: Some(Duration::from_secs(60)),
-            ..CacheHeadersState::default()
-        };
-        prior.merge_from(incoming);
-        assert!(
-            prior.no_cache,
-            "no_cache must be sticky — omission in a later response does not unset it",
         );
     }
 
@@ -544,6 +518,48 @@ mod tests {
     }
 
     #[test]
+    fn age_is_subtracted_from_max_age() {
+        // RFC 9111 §4.2.3: a response aged 250s with a 300s lifetime has only
+        // 50s of freshness left.
+        let h = headers(&[("cache-control", "max-age=300"), ("age", "250")]);
+        let v = CacheHeadersState::from_headers(&h, t0());
+        assert_eq!(v.fresh_for, Some(Duration::from_secs(50)));
+    }
+
+    #[test]
+    fn age_greater_than_max_age_floors_at_zero() {
+        // Age exceeds the lifetime ⇒ already stale; saturating_sub floors at 0
+        // so the worker revalidates on its next tick (not None).
+        let h = headers(&[("cache-control", "max-age=300"), ("age", "400")]);
+        let v = CacheHeadersState::from_headers(&h, t0());
+        assert_eq!(v.fresh_for, Some(Duration::ZERO));
+    }
+
+    #[test]
+    fn unreadable_age_is_ignored() {
+        // A non-numeric Age counts as zero — subtract nothing, keep full max-age.
+        let h = headers(&[("cache-control", "max-age=300"), ("age", "banana")]);
+        let v = CacheHeadersState::from_headers(&h, t0());
+        assert_eq!(v.fresh_for, Some(Duration::from_secs(300)));
+    }
+
+    #[test]
+    fn age_is_subtracted_from_expires_lifetime() {
+        // Expires is 300s after Date; Age=100 ⇒ 200s remaining.
+        let h = headers(&[
+            ("date", "Fri, 22 May 2026 12:00:00 GMT"),
+            ("expires", "Fri, 22 May 2026 12:05:00 GMT"),
+            ("age", "100"),
+        ]);
+        let v = CacheHeadersState::from_headers(&h, t0());
+        assert_eq!(
+            v.fresh_for,
+            Some(Duration::from_secs(200)),
+            "Age must be subtracted from the Expires − Date lifetime",
+        );
+    }
+
+    #[test]
     fn malformed_expires_is_ignored() {
         let h = headers(&[("expires", "not a date")]);
         let v = CacheHeadersState::from_headers(&h, t0());
@@ -554,9 +570,8 @@ mod tests {
     fn directives_are_case_insensitive() {
         let h = headers(&[("cache-control", "MAX-AGE=42, NO-CACHE")]);
         let v = CacheHeadersState::from_headers(&h, t0());
-        assert!(v.no_cache);
-        // no-cache zeroes the freshness even when max-age was set.
-        assert_eq!(v.fresh_for, Some(Duration::ZERO));
+        // no-cache gives no timing hint even when max-age was set.
+        assert_eq!(v.fresh_for, None);
     }
 
     #[test]
