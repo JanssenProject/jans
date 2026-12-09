@@ -43,6 +43,30 @@ class AttestationMdsStatusTest {
 	}
 
 	@Test
+	void verifiedDoesNotReplaceAMonitoredFailure() {
+		AttestationMdsStatus.recordFailure(new Fido2RuntimeException("MDS down"));
+		AttestationMdsStatus.record(AttestationMdsStatus.VERIFIED);
+
+		assertEquals(AttestationMdsStatus.UNAVAILABLE, AttestationMdsStatus.current());
+	}
+
+	@Test
+	void failureReplacesEarlierVerified() {
+		AttestationMdsStatus.record(AttestationMdsStatus.VERIFIED);
+		AttestationMdsStatus.recordFailure(new Fido2RuntimeException("MDS down"));
+
+		assertEquals(AttestationMdsStatus.UNAVAILABLE, AttestationMdsStatus.current());
+	}
+
+	@Test
+	void clear_removesTheAaguidToo() {
+		AttestationMdsStatus.recordAaguid("adce0002-35bc-c60a-648b-0b25f1f05503");
+		AttestationMdsStatus.clear();
+
+		assertNull(AttestationMdsStatus.currentAaguid());
+	}
+
+	@Test
 	void clear_removesTheOutcome() {
 		AttestationMdsStatus.record(AttestationMdsStatus.VERIFIED);
 		AttestationMdsStatus.clear();

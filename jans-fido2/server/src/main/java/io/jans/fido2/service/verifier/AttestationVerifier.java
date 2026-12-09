@@ -107,7 +107,9 @@ public class AttestationVerifier {
             JsonNode authDataNode = authenticatorDataNode.get("authData");
             String authDataText = commonVerifiers.verifyAuthData(authDataNode);
             authData = authenticatorDataParser.parseAttestationData(authDataText);
-            credIdAndCounters.setAaguid(formatAaguid(authData.getAaguid()));
+            String aaguid = formatAaguid(authData.getAaguid());
+            credIdAndCounters.setAaguid(aaguid);
+            AttestationMdsStatus.recordAaguid(aaguid);
 
             int counter = authenticatorDataParser.parseCounter(authData.getCounters());
             commonVerifiers.verifyCounter(counter);

@@ -24,12 +24,32 @@ public final class AttestationMdsStatus {
 	public static final String DISABLED = "disabled";
 
 	private static final ThreadLocal<String> CURRENT = new ThreadLocal<>();
+	private static final ThreadLocal<String> AAGUID = new ThreadLocal<>();
 
 	private AttestationMdsStatus() {
 	}
 
+	/**
+	 * A later lookup in the same ceremony cannot turn a recorded failure into verified: the TPM path looks up
+	 * trust, then the authenticator name, and a tolerated monitor-mode failure must stay a failure.
+	 */
 	public static void record(String status) {
+		String previous = CURRENT.get();
+		boolean previousFailed = NOT_IN_MDS.equals(previous) || UNAVAILABLE.equals(previous);
+		if (previousFailed && VERIFIED.equals(status)) {
+			return;
+		}
 		CURRENT.set(status);
+	}
+
+	/** Keeps the AAGUID of the ceremony being verified, so a rejected verification can still report it. */
+	public static void recordAaguid(String aaguid) {
+		AAGUID.set(aaguid);
+	}
+
+	/** @return the AAGUID recorded for this ceremony, or null if none was parsed */
+	public static String currentAaguid() {
+		return AAGUID.get();
 	}
 
 	/** A failed lookup is not_in_mds when the AAGUID has no TOC entry, otherwise unavailable. */
@@ -46,5 +66,6 @@ public final class AttestationMdsStatus {
 
 	public static void clear() {
 		CURRENT.remove();
+		AAGUID.remove();
 	}
 }
