@@ -3,10 +3,15 @@ package io.jans.shibboleth.trust.activation.lease;
 import java.time.Instant;
 import java.util.Objects;
 
+import io.jans.shibboleth.trust.activation.error.LeaseExpiresBeforeGranted;
+import io.jans.shibboleth.trust.activation.error.LeaseExpiryCannotBeShortened;
+
 import io.jans.shibboleth.trust.activation.model.WorkItemId;
 import io.jans.shibboleth.trust.activation.workers.WorkerId;
+
 import io.jans.kernel.RequiredValueMissing;
 import io.jans.kernel.Result;
+
 
 /**
  * A lease binds a work item to a single holder for a bounded time window, at a given fencing
@@ -68,6 +73,11 @@ public final class Lease {
             return Result.failure(RequiredValueMissing.forField(Lease.class, "expiresAt"));
         }
 
+        if (expiresAt.isBefore(grantedAt)) {
+
+            return Result.failure(new LeaseExpiresBeforeGranted(grantedAt,expiresAt));
+        }
+
         return Result.success(new Lease(workItemId, generation, holder, grantedAt, expiresAt));
     }
 
@@ -76,6 +86,11 @@ public final class Lease {
         if (newExpiresAt == null) {
 
             return Result.failure(RequiredValueMissing.forField(Lease.class, "expiresAt"));
+        }
+
+        if (newExpiresAt.isBefore(expiresAt)) {
+
+            return Result.failure(new LeaseExpiryCannotBeShortened(newExpiresAt,expiresAt));
         }
 
         return Result.success(new Lease(workItemId, generation, holder, grantedAt, newExpiresAt));

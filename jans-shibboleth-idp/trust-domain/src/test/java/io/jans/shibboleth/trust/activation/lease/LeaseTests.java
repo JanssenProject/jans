@@ -2,6 +2,8 @@ package io.jans.shibboleth.trust.activation.lease;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import io.jans.shibboleth.trust.activation.error.LeaseExpiresBeforeGranted;
+import io.jans.shibboleth.trust.activation.error.LeaseExpiryCannotBeShortened;
 import io.jans.shibboleth.trust.activation.model.WorkItemId;
 import io.jans.shibboleth.trust.activation.workers.WorkerId;
 import io.jans.shibboleth.trust.shared.Origin;
@@ -61,6 +63,15 @@ public class LeaseTests {
     }
 
     @Test
+    @DisplayName("GIVEN  lease with an expiry date set before its grant date THEN it fails and no lease is produced")
+    public void failsWhenExpiryDateBeforeGrantDate() {
+
+        Result<Lease> result = Lease.granted(WORK_ITEM,GENERATION,WORKER,GRANTED_AT,GRANTED_AT.minusSeconds(1));
+        assertThat(result.isFailure()).isTrue();
+        assertThat(result.getError()).isInstanceOf(LeaseExpiresBeforeGranted.class);
+    }
+
+    @Test
     @DisplayName("GIVEN a lease WHEN renewed with a later expiry THEN a new lease carries it and the original is unchanged")
     public void renewExtendsExpiryImmutably() {
 
@@ -86,6 +97,15 @@ public class LeaseTests {
 
         assertThat(result.isFailure()).isTrue();
         assertThat(result.getError()).isInstanceOf(RequiredValueMissing.class);
+    }
+
+    @Test
+    @DisplayName("GIVEN a lease when renewed with a new expiry shorter than the current THEN it fails a no lease is produced")
+    public void failsWhenLeaseExpiryIsShortened() {
+
+        Result<Lease> result = granted().renew(EXPIRES_AT.minusSeconds(5));
+        assertThat(result.isFailure()).isTrue();
+        assertThat(result.getError()).isInstanceOf(LeaseExpiryCannotBeShortened.class);
     }
 
     @Test
