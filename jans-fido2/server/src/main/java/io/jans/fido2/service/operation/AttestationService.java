@@ -33,6 +33,7 @@ import io.jans.fido2.service.DataMapperService;
 import io.jans.fido2.model.audit.LockAuditEvent;
 import io.jans.fido2.service.audit.LockAuditEventCollector;
 import io.jans.fido2.service.audit.trace.TraceEmitter;
+import io.jans.fido2.service.audit.trace.TraceAttestationDetail;
 import io.jans.fido2.service.audit.trace.TraceCeremonyHook;
 import io.jans.fido2.service.audit.trace.TraceRecordBuilder;
 import io.jans.fido2.service.external.ExternalFido2Service;
@@ -289,6 +290,7 @@ public class AttestationService {
 		boolean persistedAsRegistered = false;
 		// Session of this ceremony, kept for the TRACE record: the success path clears it from the entry.
 		String traceSessionId = null;
+		TraceAttestationDetail traceAttestation = null;
 
 		try {
         // Apply external custom scripts
@@ -330,6 +332,8 @@ public class AttestationService {
 				registrationData);
 
 		verifyCredentialAlgorithmIsOffered(attestationData);
+		traceAttestation = new TraceAttestationDetail(registrationData.getAttestationType(),
+				attestationData.getAaguid(), attestationData.getMdsStatus());
 
 		registrationData.setUncompressedECPoint(attestationData.getUncompressedEcPoint());
 		registrationData.setSignatureAlgorithm(attestationData.getSignatureAlgorithm());
@@ -442,7 +446,8 @@ public class AttestationService {
 		recordRegistrationSuccessMetrics(username, httpRequest, startTime, authenticatorType, attestationResult.getTelemetry());
 
 		lockAuditEventCollector.collect(buildRegistrationAuditEvent(username, registrationData, authenticatorType, null));
-		TraceCeremonyHook.emit(traceEmitter, log, TraceRecordBuilder.CeremonyType.REGISTRATION, null, traceSessionId, registrationData);
+		TraceCeremonyHook.emit(traceEmitter, log, TraceRecordBuilder.CeremonyType.REGISTRATION, null, traceSessionId, registrationData,
+				traceAttestation);
 
 		return attestationResultResponse;
 
@@ -461,7 +466,8 @@ public class AttestationService {
 			// happened to set it in memory first.
 			Exception auditFailure = persistedAsRegistered ? null : e;
 			lockAuditEventCollector.collect(buildRegistrationAuditEvent(username, registrationData, authenticatorType, auditFailure));
-			TraceCeremonyHook.emit(traceEmitter, log, TraceRecordBuilder.CeremonyType.REGISTRATION, auditFailure, traceSessionId, registrationData);
+			TraceCeremonyHook.emit(traceEmitter, log, TraceRecordBuilder.CeremonyType.REGISTRATION, auditFailure, traceSessionId, registrationData,
+				traceAttestation);
 
 			// Re-throw the original exception
 			throw e;

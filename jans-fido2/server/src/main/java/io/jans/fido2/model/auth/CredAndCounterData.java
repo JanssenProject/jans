@@ -31,9 +31,30 @@ public class CredAndCounterData {
 	private boolean userVerifiedFlag;
 	private boolean userPresentFlag;
 	private String authenticatorName;
+	// Attestation detail for TRACE (fido2TraceIncludeAttestationDetail); not persisted.
+	private String aaguid;
+	private String mdsStatus;
 	// True unless a monitored attestation-trust failure (MDS lookup, certificate chain, etc.)
 	// was tolerated under "monitor" mode. Core cryptographic checks are always enforced.
 	private boolean attestationTrusted = true;
+
+	public String getAaguid() {
+		return aaguid;
+	}
+
+	public CredAndCounterData setAaguid(String aaguid) {
+		this.aaguid = aaguid;
+		return this;
+	}
+
+	public String getMdsStatus() {
+		return mdsStatus;
+	}
+
+	public CredAndCounterData setMdsStatus(String mdsStatus) {
+		this.mdsStatus = mdsStatus;
+		return this;
+	}
 
 	public String getCredId() {
 		return credId;

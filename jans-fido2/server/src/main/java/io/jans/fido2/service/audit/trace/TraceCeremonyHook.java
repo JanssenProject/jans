@@ -39,10 +39,18 @@ public final class TraceCeremonyHook {
 	 */
 	public static void emit(TraceEmitter emitter, Logger log, TraceRecordBuilder.CeremonyType type, Exception failure,
 			String sessionId, Fido2RegistrationData data) {
+		emit(emitter, log, type, failure, sessionId, data, null);
+	}
+
+	/**
+	 * @param attestation the registration's attestation detail; null for assertions
+	 */
+	public static void emit(TraceEmitter emitter, Logger log, TraceRecordBuilder.CeremonyType type, Exception failure,
+			String sessionId, Fido2RegistrationData data, TraceAttestationDetail attestation) {
 		try {
 			emitter.emit(type, failure == null ? TraceRecordBuilder.Outcome.SUCCESS : TraceRecordBuilder.Outcome.FAILURE,
 					sessionId, data == null ? null : data.getAuthentictatorAttachment(),
-					data == null ? null : data.getPublicKeyId());
+					data == null ? null : data.getPublicKeyId(), attestation);
 		} catch (RuntimeException e) {
 			log.error("TRACE emission failed; the ceremony outcome is unchanged", e);
 		}
