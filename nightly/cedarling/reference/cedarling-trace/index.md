@@ -24,7 +24,7 @@ If a requirement is not met or a TRACE property is invalid, Cedarling does not s
 
 | Setting | Set it to | Without it |
 |---|---|---|
-| `enabled` | `true` | no `trace_bulk_endpoint` is published, so no records are sent |
+| `enabled` | `true` | `govops-trace-configuration` publishes no `trace_bulk_endpoint`, so no records are sent |
 | `chainRegistrationMode` | `FIRST_OBSERVED` | every record is refused with `chain_not_registered` |
 | `defaultEvidenceDomainId` | a domain id, for example `default` | every request is refused with HTTP `403` `client_not_bound` |
 | `defaultAllowedProducerIds` | a list that contains `CEDARLING_TRACE_PRODUCER_ID` | every record is refused with `producer_not_allowed` |
@@ -46,7 +46,9 @@ To see why Lock Server refused a record, set `errorReasonEnabled: true` in Lock 
 
 | Symptom | Cause | What to change |
 |---|---|---|
-| `WARN` "Lock Server does not publish trace_bulk_endpoint", status `not_emitted_no_endpoint` | TRACE is disabled in Lock Server | enable `traceConfiguration.enabled`, or set `CEDARLING_TRACE_ENDPOINT` |
+| `WARN` "Lock Server publishes trace_bulk_endpoint neither in govops-trace-configuration nor in lock-server-configuration", status `not_emitted_no_endpoint` | TRACE is disabled in Lock Server | enable `traceConfiguration.enabled`, or set `CEDARLING_TRACE_ENDPOINT` |
+| `WARN` "govops-trace-configuration could not be read from Lock Server", status `not_emitted_no_endpoint` | Lock Server does not serve `/.well-known/govops-trace-configuration` next to the Lock configuration URI (in Helm, `govopsTraceConfigEnabled` is off), and `lock-server-configuration` publishes no `trace_bulk_endpoint` | expose the document, or set `CEDARLING_TRACE_ENDPOINT` |
+| `WARN` "using trace_bulk_endpoint from lock-server-configuration", records are sent | Lock Server is a release before `govops-trace-configuration` (2.6.1 or earlier), or the document is not exposed | upgrade Lock Server and expose the document, or set `CEDARLING_TRACE_ENDPOINT` |
 | `WARN` that the endpoint "must use https", status `not_emitted_no_endpoint` | the endpoint is plain `http` to a host other than `localhost` | use `https` in `CEDARLING_TRACE_ENDPOINT` or in the Lock Server `baseEndpoint` |
 | `WARN` "the Lock access token cannot be sent as an HTTP Bearer header", status `not_emitted_no_endpoint` | the token has a character no header can carry, such as a line break; requests to Lock Server, such as for the policy store, also go without a token; with Lock log, telemetry or health sending (its interval set and Lock Server publishing its endpoint), Cedarling does not start | check the token, for example `CEDARLING_LOCK_ACCESS_TOKEN_JWT` |
 | HTTP `403` `client_not_bound` | no evidence domain for the Cedarling client | `defaultEvidenceDomainId` |
