@@ -662,7 +662,11 @@ mod test {
             Duration::from_secs(300),
             Duration::from_secs(60),
         );
-        assert_eq!(d, Duration::from_secs(900));
+        assert_eq!(
+            d,
+            Duration::from_secs(900),
+            "configured override must take precedence over the server hint",
+        );
     }
 
     #[test]
@@ -673,7 +677,11 @@ mod test {
             Duration::from_secs(300),
             Duration::from_secs(60),
         );
-        assert_eq!(d, Duration::from_secs(50));
+        assert_eq!(
+            d,
+            Duration::from_secs(50),
+            "a positive server hint must be selected when no override is set",
+        );
     }
 
     #[test]

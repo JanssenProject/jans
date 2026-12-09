@@ -523,7 +523,11 @@ mod tests {
         // 50s of freshness left.
         let h = headers(&[("cache-control", "max-age=300"), ("age", "250")]);
         let v = CacheHeadersState::from_headers(&h, t0());
-        assert_eq!(v.fresh_for, Some(Duration::from_secs(50)));
+        assert_eq!(
+            v.fresh_for,
+            Some(Duration::from_secs(50)),
+            "Age must be subtracted from max-age (300s - 250s = 50s)",
+        );
     }
 
     #[test]
@@ -532,7 +536,11 @@ mod tests {
         // so the worker revalidates on its next tick (not None).
         let h = headers(&[("cache-control", "max-age=300"), ("age", "400")]);
         let v = CacheHeadersState::from_headers(&h, t0());
-        assert_eq!(v.fresh_for, Some(Duration::ZERO));
+        assert_eq!(
+            v.fresh_for,
+            Some(Duration::ZERO),
+            "Age exceeding max-age must floor freshness at zero, marking the response stale",
+        );
     }
 
     #[test]
@@ -540,7 +548,11 @@ mod tests {
         // A non-numeric Age counts as zero — subtract nothing, keep full max-age.
         let h = headers(&[("cache-control", "max-age=300"), ("age", "banana")]);
         let v = CacheHeadersState::from_headers(&h, t0());
-        assert_eq!(v.fresh_for, Some(Duration::from_secs(300)));
+        assert_eq!(
+            v.fresh_for,
+            Some(Duration::from_secs(300)),
+            "an unreadable Age must be ignored, keeping the full max-age",
+        );
     }
 
     #[test]
@@ -571,7 +583,10 @@ mod tests {
         let h = headers(&[("cache-control", "MAX-AGE=42, NO-CACHE")]);
         let v = CacheHeadersState::from_headers(&h, t0());
         // no-cache gives no timing hint even when max-age was set.
-        assert_eq!(v.fresh_for, None);
+        assert_eq!(
+            v.fresh_for, None,
+            "no-cache must take precedence over max-age, yielding no freshness hint",
+        );
     }
 
     #[test]
