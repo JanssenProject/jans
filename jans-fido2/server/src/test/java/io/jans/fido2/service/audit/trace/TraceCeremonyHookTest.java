@@ -18,6 +18,7 @@ import org.junit.jupiter.api.Test;
 import org.slf4j.Logger;
 
 import io.jans.orm.model.fido2.Fido2AuthenticationEntry;
+import io.jans.orm.model.fido2.Fido2RegistrationData;
 
 class TraceCeremonyHookTest {
 
@@ -72,5 +73,25 @@ class TraceCeremonyHookTest {
 		assertDoesNotThrow(() -> TraceCeremonyHook.emit(emitter, log, TraceRecordBuilder.CeremonyType.REGISTRATION, null, "sess-4"));
 
 		verify(log).error(eq("TRACE emission failed; the ceremony outcome is unchanged"), any(Throwable.class));
+	}
+
+	@Test
+	void emit_ifRegistrationDataGiven_forwardsAttachmentAndCredentialId() {
+		TraceEmitter emitter = mock(TraceEmitter.class);
+		Logger log = mock(Logger.class);
+		Fido2RegistrationData data = new Fido2RegistrationData();
+		data.setAuthentictatorAttachment("platform");
+		data.setPublicKeyId("Y3JlZC0x");
+
+		TraceCeremonyHook.emit(emitter, log, TraceRecordBuilder.CeremonyType.REGISTRATION, null, "sess-5", data);
+		verify(emitter).emit(TraceRecordBuilder.CeremonyType.REGISTRATION, TraceRecordBuilder.Outcome.SUCCESS,
+				"sess-5", "platform", "Y3JlZC0x");
+
+		Fido2AuthenticationEntry entry = new Fido2AuthenticationEntry();
+		entry.setSessionStateId("sess-6");
+		TraceCeremonyHook.emit(emitter, log, TraceRecordBuilder.CeremonyType.ASSERTION,
+				new IllegalStateException("rejected"), entry, data);
+		verify(emitter).emit(TraceRecordBuilder.CeremonyType.ASSERTION, TraceRecordBuilder.Outcome.FAILURE,
+				"sess-6", "platform", "Y3JlZC0x");
 	}
 }

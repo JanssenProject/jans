@@ -8,6 +8,7 @@ package io.jans.fido2.service.audit.trace;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.time.Clock;
@@ -36,7 +37,8 @@ class TraceRecordBuilderIdentityFieldsTest {
 		JsonNode event = build(true, "platform", CREDENTIAL_ID);
 
 		assertEquals("platform", event.path("authenticator_attachment").asText());
-		assertTrue(event.path("credential_id_hash").asText().startsWith("sha256:"));
+		assertEquals("sha256:d9b90742146dc28626b7ac4ea88a3e2edfa2ad73830cf226e4b327375a13dcf1",
+				event.path("credential_id_hash").asText());
 		assertFalse(event.toString().contains(CREDENTIAL_ID), "raw credential ID must not appear");
 	}
 
@@ -61,4 +63,13 @@ class TraceRecordBuilderIdentityFieldsTest {
 
 		assertTrue(event.path("credential_id_hash").isMissingNode());
 	}
+
+    @Test
+    void build_hashIsStableAndDistinctPerCredential() {
+        String first = build(true, "platform", CREDENTIAL_ID).path("credential_id_hash").asText();
+        assertEquals(first, build(true, "platform", CREDENTIAL_ID).path("credential_id_hash").asText());
+
+        String other = Base64.getUrlEncoder().withoutPadding().encodeToString("cred-2".getBytes());
+        assertNotEquals(first, build(true, "platform", other).path("credential_id_hash").asText());
+    }
 }
