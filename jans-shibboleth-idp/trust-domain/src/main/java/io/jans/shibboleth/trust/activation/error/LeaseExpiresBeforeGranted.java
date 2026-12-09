@@ -12,6 +12,6 @@ public class LeaseExpiresBeforeGranted extends ActivationError {
         this.grantedAt = grantedAt;
         this.expiresAt = expiresAt;
         this.message = String.format("Lease expiry time `%s` is before its grant time `%s`",
-            grantedAt.toString(),expiresAt.toString() );
+            expiresAt.toString(),grantedAt.toString() );
     }
 }
