@@ -28,7 +28,10 @@ use jans_trace_core::signature::{PrivateKeyError, TraceSigner as _};
 use crate::app_types::PdpID;
 use crate::bootstrap_config::TraceSigningKey;
 use crate::lock::TraceSink;
-use crate::trace::{EmitterHandle, EmitterInitError, EmitterParams, ProducerKey, spawn_emitter};
+use crate::trace::{
+    DraftQueue, EmitterHandle, EmitterInitError, EmitterParams, ProducerKey, StartedEmitter,
+    spawn_emitter,
+};
 
 #[derive(Clone)]
 pub(crate) struct ServiceFactory<'a> {
@@ -215,26 +218,23 @@ impl ServiceFactory<'_> {
         let log = self.log_service.clone();
         let metrics = self.metrics.clone();
         let Some(sink) = self.trace_sink.clone() else {
-            self.trace = Some(TraceRecorder::new(None, log, metrics));
+            self.trace = Some(TraceRecorder::new(DraftQueue::default(), log, metrics));
             return Ok(None);
         };
-        let (tx, rx) = tokio::sync::mpsc::channel(lock.log_channel_capacity.get());
-        let emitter = spawn_emitter(
-            EmitterParams {
-                producer_id: trace.producer_id.clone(),
-                pdp_id: self.pdp_id,
-                signer: key,
-                sink,
-                bulk_max_records: trace.bulk_max_records,
-                bulk_max_bytes: trace.bulk_max_bytes,
-                max_retries: lock.log_max_retries,
-                log: log.clone(),
-                metrics: metrics.clone(),
-            },
-            rx,
-        )?;
-        self.trace = Some(TraceRecorder::new(Some(tx), log, metrics));
-        Ok(Some(Arc::new(emitter)))
+        let StartedEmitter { handle, drafts } = spawn_emitter(EmitterParams {
+            producer_id: trace.producer_id.clone(),
+            pdp_id: self.pdp_id,
+            signer: key,
+            sink,
+            bulk_max_records: trace.bulk_max_records,
+            bulk_max_bytes: trace.bulk_max_bytes,
+            queue_capacity: lock.log_channel_capacity,
+            max_retries: lock.log_max_retries,
+            log: log.clone(),
+            metrics: metrics.clone(),
+        })?;
+        self.trace = Some(TraceRecorder::new(drafts, log, metrics));
+        Ok(Some(Arc::new(handle)))
     }
 
     /// Loads the TRACE signing key; `None` when TRACE is disabled. Runs at

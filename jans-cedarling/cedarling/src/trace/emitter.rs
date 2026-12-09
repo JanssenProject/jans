@@ -31,6 +31,7 @@ use uuid7::Uuid;
 use super::ProducerId;
 use super::chain::{AppendError, ProducerChain};
 use super::record::RecordDraft;
+use super::recorder::DraftQueue;
 use super::status::EmitterEvent;
 use crate::authz::metrics::MetricsCollector;
 use crate::bootstrap_config::TraceConfig;
@@ -58,6 +59,8 @@ pub(crate) struct EmitterParams {
     pub(crate) sink: Arc<dyn BulkSink>,
     pub(crate) bulk_max_records: NonZeroUsize,
     pub(crate) bulk_max_bytes: NonZeroUsize,
+    /// Records decided but not yet taken by the emitter; a full queue turns records away.
+    pub(crate) queue_capacity: NonZeroUsize,
     /// Retries of one request, and resends of one record, before it is given up.
     pub(crate) max_retries: u32,
     pub(crate) log: Logger,
@@ -120,15 +123,20 @@ impl Drop for EmitterHandle {
     }
 }
 
-/// Starts the emitter on the drafts that arrive through `rx`.
-pub(crate) fn spawn_emitter(
-    params: EmitterParams,
-    rx: mpsc::Receiver<RecordDraft>,
-) -> Result<EmitterHandle, EmitterInitError> {
+/// The running emitter and the queue its recorders feed.
+pub(crate) struct StartedEmitter {
+    pub(crate) handle: EmitterHandle,
+    pub(crate) drafts: DraftQueue,
+}
+
+/// Starts the emitter. It creates its own queue, so no draft reaches an emitter
+/// that does not read it.
+pub(crate) fn spawn_emitter(params: EmitterParams) -> Result<StartedEmitter, EmitterInitError> {
     let min = TraceConfig::MIN_BULK_MAX_BYTES;
     if params.bulk_max_bytes.get() < min {
         return Err(EmitterInitError::BulkMaxBytesTooSmall { min });
     }
+    let (tx, rx) = mpsc::channel(params.queue_capacity.get());
     let cancel = CancellationToken::new();
     let chain = ProducerChain::open(params.producer_id.clone(), params.pdp_id);
     let log = params.log.clone();
@@ -156,10 +164,13 @@ pub(crate) fn spawn_emitter(
             );
         }
     });
-    Ok(EmitterHandle {
-        cancel,
-        join: Mutex::new(Some(join)),
-        log: handle_log,
+    Ok(StartedEmitter {
+        handle: EmitterHandle {
+            cancel,
+            join: Mutex::new(Some(join)),
+            log: handle_log,
+        },
+        drafts: DraftQueue::from(tx),
     })
 }
 
@@ -1308,6 +1319,7 @@ mod tests {
             sink: lock,
             bulk_max_records: NonZeroUsize::new(100).expect("non-zero"),
             bulk_max_bytes: NonZeroUsize::new(4_194_304).expect("non-zero"),
+            queue_capacity: NonZeroUsize::new(1).expect("non-zero"),
             max_retries: 3,
             log: TEST_LOGGER.clone(),
             metrics,
@@ -1371,17 +1383,25 @@ mod tests {
         handle: EmitterHandle,
     }
 
-    /// An emitter fed by a channel of `capacity` that already holds `drafts`.
+    /// An emitter fed by a queue of `capacity` that already holds `drafts`: the
+    /// test runtime runs the emitter only once the test awaits.
     fn start(
-        params: EmitterParams,
+        mut params: EmitterParams,
         capacity: usize,
         drafts: impl IntoIterator<Item = RecordDraft>,
     ) -> Running {
-        let (tx, rx) = mpsc::channel(capacity);
+        params.queue_capacity = NonZeroUsize::new(capacity).expect("a test queue has room");
+        let StartedEmitter {
+            handle,
+            drafts: queue,
+        } = spawn_emitter(params).expect("the emitter should start");
+        let tx = queue
+            .sender()
+            .expect("a started emitter has a queue")
+            .clone();
         for draft in drafts {
             tx.try_send(draft).expect("the channel has room");
         }
-        let handle = spawn_emitter(params, rx).expect("the emitter should start");
         Running { tx, handle }
     }
 
@@ -1901,10 +1921,11 @@ mod tests {
         let metrics = metrics();
         let mut params = params(lock.clone(), metrics.clone());
         params.max_retries = 1;
-        let (tx, rx) = mpsc::channel(4);
-        let handle = spawn_emitter(params, rx).expect("the emitter should start");
+        params.queue_capacity = NonZeroUsize::new(4).expect("non-zero");
+        let StartedEmitter { handle, drafts } =
+            spawn_emitter(params).expect("the emitter should start");
         let CjarStore { store, .. } = cjar_store(&fixtures::minimal_valid());
-        let recorder = TraceRecorder::new(Some(tx), TEST_LOGGER.clone(), metrics);
+        let recorder = TraceRecorder::new(drafts, TEST_LOGGER.clone(), metrics);
         let trace = Arc::new(TraceContext::new(
             "exec-1".to_string(),
             "https://gateway.example.com".to_string(),
@@ -2374,9 +2395,7 @@ mod tests {
         let mut params = params(lock, metrics());
         let min = TraceConfig::MIN_BULK_MAX_BYTES;
         params.bulk_max_bytes = NonZeroUsize::new(min - 1).expect("non-zero");
-        let (_tx, rx) = mpsc::channel(1);
-
-        let err = spawn_emitter(params, rx)
+        let err = spawn_emitter(params)
             .err()
             .expect("a bulk limit below one record should be refused");
         assert_eq!(
