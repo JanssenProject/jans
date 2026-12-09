@@ -156,17 +156,22 @@ public class StatusListServiceTest {
     @Test
     public void join_shouldCoverEveryAllocatedIndex() throws IOException {
         StatusIndexPool unused = pool(0, 0, 99, null);
+        StatusList legacy = new StatusList(2);
+        legacy.set(105, TokenStatus.INVALID.getValue());
+        StatusIndexPool legacyPool = pool(1, 100, 199, legacy.getLst());
         StatusList revoked = new StatusList(2);
-        revoked.set(105, TokenStatus.INVALID.getValue());
-        StatusIndexPool used = pool(1, 100, 199, revoked.getLst());
+        revoked.set(205, TokenStatus.INVALID.getValue());
+        StatusIndexPool used = pool(2, 200, 299, null);
+        used.setBinaryData(revoked.encodeAsBytes());
 
         StatusList joined = StatusList.fromEncoded(
-                StatusListService.join(List.of(unused, used), 2, log).getLst(), 2);
+                StatusListService.join(List.of(unused, legacyPool, used), 2, log).getLst(), 2);
 
-        assertEquals(joined.getSize(), 200);
+        assertEquals(joined.getSize(), 300);
         assertEquals(joined.get(5), TokenStatus.VALID.getValue());
         assertEquals(joined.get(105), TokenStatus.INVALID.getValue());
-        assertEquals(joined.get(199), TokenStatus.VALID.getValue());
+        assertEquals(joined.get(205), TokenStatus.INVALID.getValue());
+        assertEquals(joined.get(299), TokenStatus.VALID.getValue());
     }
 
     @Test(expectedExceptions = IllegalStateException.class)
