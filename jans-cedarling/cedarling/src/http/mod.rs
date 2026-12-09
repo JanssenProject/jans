@@ -19,7 +19,8 @@ pub use failure::HttpRequestError;
 pub(crate) use failure::RedactedUrl;
 use failure::attempt;
 pub(crate) use failure::{
-    AttemptFailure, FinalFailure, HttpClientError, ReadBodyError, RetryableFailure, SendError,
+    AttemptFailure, ErrorChain, FinalFailure, HttpClientError, ReadBodyError, RetryableFailure,
+    SendError,
 };
 pub(crate) use reqwest::RequestBuilder;
 use reqwest::{Client, ClientBuilder, IntoUrl, Method};
@@ -237,6 +238,16 @@ impl HttpClient {
         T: serde::de::DeserializeOwned,
     {
         let response = self.get_with_retry(uri).await?;
+        read_json(response, self.conf.max_response_size_bytes).await
+    }
+
+    /// GETs `uri` once and parses the response as JSON. For an optional document:
+    /// retrying its absence (a CORS failure is a network error) would only hold startup.
+    pub(crate) async fn get_json_once<T>(&self, uri: &str) -> Result<T, HttpClientError>
+    where
+        T: serde::de::DeserializeOwned,
+    {
+        let response = AttemptFailure::check(self.request(Method::GET, uri).send().await)?;
         read_json(response, self.conf.max_response_size_bytes).await
     }
 
