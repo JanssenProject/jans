@@ -14,6 +14,7 @@ import java.net.HttpURLConnection;
 import java.net.MalformedURLException;
 import java.net.URL;
 import java.net.URLConnection;
+import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.cert.X509Certificate;
 import java.security.interfaces.ECPublicKey;
@@ -38,6 +39,7 @@ import java.util.stream.Stream;
 
 import org.apache.commons.codec.digest.DigestUtils;
 import org.apache.commons.io.IOUtils;
+import org.apache.commons.lang3.ArrayUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
 
@@ -281,7 +283,8 @@ public class TocService {
 			if (documents == null || documents.isEmpty()) {
 				return true;
 			}
-			return StringHelper.isEmpty(documents.get(0).getDocument());
+			Document document = documents.get(0);
+			return StringHelper.isEmpty(document.getDocument()) && ArrayUtils.isEmpty(document.getBinaryDocument());
 		} catch (Exception e) {
 			log.warn("Unable to determine whether the MDS TOC blob exists, treating it as missing: {}", e.getMessage());
 			return true;
@@ -405,7 +408,7 @@ public class TocService {
 
 		try {
 			Document mdsDocument = dbDocumentService.getDocumentByDisplayName(MDS_TOCS_FOLDER);
-			Pair<LocalDate, Map<String, JsonNode>> result = parseTOC(mdsTocRootCertsFolder, mdsDocument.getDocument());
+			Pair<LocalDate, Map<String, JsonNode>> result = parseTOC(mdsTocRootCertsFolder, mdsDocument.readBinaryContent());
 			log.info("Get TOC {} entries with nextUpdate date {}", result.getSecond().size(), result.getFirst());
 
 			maps.add(acceptParsedToc(result, rejectExpired));
@@ -436,9 +439,8 @@ public class TocService {
 		return parsedToc.getSecond();
 	}
 
-	private Pair<LocalDate, Map<String, JsonNode>> parseTOC(String mdsTocRootCertsFolder, String content) {
-		String decodedString = new String(base64Service.decode(content));
-		return readEntriesFromTocJWT(decodedString, mdsTocRootCertsFolder, true);
+	private Pair<LocalDate, Map<String, JsonNode>> parseTOC(String mdsTocRootCertsFolder, byte[] content) {
+		return readEntriesFromTocJWT(new String(content, StandardCharsets.UTF_8), mdsTocRootCertsFolder, true);
 	}
 
 	/**
@@ -626,16 +628,15 @@ public class TocService {
 
 	public boolean downloadMdsFromServer(URL metadataUrl) {
 		byte[] sourceBytes = readTocBytes(metadataUrl);
-		String encodedToc = base64Service.encodeToString(sourceBytes);
 
 		// Verify the blob before it replaces the cached copy. persistTocDocument() overwrites the only
 		// stored TOC, so persisting first and discovering the blob is unusable afterwards would destroy
 		// metadata the server was successfully validating against — an endpoint that answers HTTP 200
 		// with a truncated or wrongly-signed body would leave us with nothing. On rejection the caller
 		// falls back to the cached blob, which is still intact.
-		verifyDownloadedToc(encodedToc);
+		verifyDownloadedToc(sourceBytes);
 
-		return persistTocDocument(encodedToc);
+		return persistTocDocument(sourceBytes);
 	}
 
 	/**
@@ -648,14 +649,14 @@ public class TocService {
 	 * @throws Fido2RuntimeException when the blob is malformed, or its signature does not verify
 	 *         against the configured trust anchors
 	 */
-	void verifyDownloadedToc(String encodedToc) {
+	void verifyDownloadedToc(byte[] toc) {
 		String mdsTocRootCertsFolder = appConfiguration.getFido2Configuration().getMdsCertsFolder();
 		if (StringHelper.isEmpty(mdsTocRootCertsFolder)) {
 			throw new Fido2RuntimeException(
 					"Fido2 MDS cert and TOC properties are not set, the downloaded TOC can't be verified");
 		}
 		LocalDate cachedNextUpdate = cachedTocNextUpdate();
-		Pair<LocalDate, Map<String, JsonNode>> parsedToc = parseTOC(mdsTocRootCertsFolder, encodedToc);
+		Pair<LocalDate, Map<String, JsonNode>> parsedToc = parseTOC(mdsTocRootCertsFolder, toc);
 		LocalDate tocNextUpdate = parsedToc.getFirst();
 		if (tocNextUpdate != null && tocNextUpdate.isBefore(LocalDate.now())) {
 			// An expired blob is still better than none (FIDO may publish late), but it must not roll
@@ -751,13 +752,13 @@ public class TocService {
 		}
 	}
 
-	private boolean persistTocDocument(String encodedString) {
+	private boolean persistTocDocument(byte[] toc) {
 		try {
 			Fido2Configuration fido2Configuration = appConfiguration.getFido2Configuration();
 			String mdsTocFilesFolder = fido2Configuration.getMdsTocsFolder();
 
 			Document document = dbDocumentService.getDocumentsByFilePath(mdsTocFilesFolder).get(0);
-			document.setDocument(encodedString);
+			dbDocumentService.setBinaryContent(document, toc);
 			document.setFilePath(mdsTocFilesFolder);
 			dbDocumentService.updateDocument(document);
 			return true;

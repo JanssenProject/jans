@@ -1,6 +1,7 @@
 package io.jans.lock.model;
 
 import io.jans.orm.annotation.AttributeName;
+import io.jans.orm.annotation.BinaryData;
 import io.jans.orm.annotation.DataEntry;
 import io.jans.orm.annotation.JsonObject;
 import io.jans.orm.annotation.ObjectClass;
@@ -21,11 +22,21 @@ public class StatEntry extends BaseEntry {
 	@AttributeName(name = "jansData")
 	private String month;
 
-	@AttributeName(name = "dat")
-	private String userHllData;
+	@BinaryData
+	@AttributeName(name = "datBin")
+	private byte[] userHllData;
 
+	@BinaryData
+	@AttributeName(name = "dat")
+	private byte[] legacyUserHllData;
+
+	@BinaryData
+	@AttributeName(name = "clntDatBin")
+	private byte[] clientHllData;
+
+	@BinaryData
 	@AttributeName(name = "clntDat")
-	private String clientHllData;
+	private byte[] legacyClientHllData;
 
 	@AttributeName(name = "attr")
 	@JsonObject
@@ -47,20 +58,54 @@ public class StatEntry extends BaseEntry {
 		this.id = id;
 	}
 
-	public String getUserHllData() {
+	public byte[] getUserHllData() {
 		return userHllData;
 	}
 
-	public void setUserHllData(String userHllData) {
+	public void setUserHllData(byte[] userHllData) {
 		this.userHllData = userHllData;
 	}
 
-	public String getClientHllData() {
+	public byte[] getLegacyUserHllData() {
+		return legacyUserHllData;
+	}
+
+	public void setLegacyUserHllData(byte[] legacyUserHllData) {
+		this.legacyUserHllData = legacyUserHllData;
+	}
+
+	public byte[] readUserHllData() {
+		return legacyUserHllData != null ? legacyUserHllData : userHllData;
+	}
+
+	public void storeUserHllData(byte[] data, boolean sql) {
+		setUserHllData(sql ? data : null);
+		setLegacyUserHllData(sql ? null : data);
+	}
+
+	public byte[] getClientHllData() {
 		return clientHllData;
 	}
 
-	public void setClientHllData(String clientHllData) {
+	public void setClientHllData(byte[] clientHllData) {
 		this.clientHllData = clientHllData;
+	}
+
+	public byte[] getLegacyClientHllData() {
+		return legacyClientHllData;
+	}
+
+	public void setLegacyClientHllData(byte[] legacyClientHllData) {
+		this.legacyClientHllData = legacyClientHllData;
+	}
+
+	public byte[] readClientHllData() {
+		return legacyClientHllData != null ? legacyClientHllData : clientHllData;
+	}
+
+	public void storeClientHllData(byte[] data, boolean sql) {
+		setClientHllData(sql ? data : null);
+		setLegacyClientHllData(sql ? null : data);
 	}
 
 	public Stat getStat() {

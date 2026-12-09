@@ -8,6 +8,7 @@ import io.jans.as.model.config.StaticConfiguration;
 import io.jans.as.model.configuration.AppConfiguration;
 import io.jans.net.InetAddressUtility;
 import io.jans.orm.PersistenceEntryManager;
+import io.jans.orm.PersistenceEntryManager.PERSITENCE_TYPES;
 import io.jans.orm.exception.EntryPersistenceException;
 import io.jans.orm.model.base.SimpleBranch;
 import jakarta.annotation.PostConstruct;
@@ -114,8 +115,9 @@ public class StatService {
         stat.setTokenCountPerGrantType(tokenCounters);
         stat.setLastUpdatedAt(System.currentTimeMillis());
 
+        boolean sql = PERSITENCE_TYPES.sql.name().equals(entryManager.getPersistenceType(currentEntry.getDn()));
         synchronized (hll) {
-            currentEntry.setUserHllData(Base64.getEncoder().encodeToString(hll.toBytes()));
+            currentEntry.storeUserHllData(hll.toBytes(), sql);
         }
 
         log.trace("Updating entry dn {}", currentEntry.getDn());
@@ -151,7 +153,7 @@ public class StatService {
         try {
             StatEntry entryFromPersistence = entryManager.find(StatEntry.class, dn);
             if (entryFromPersistence != null && currentMonth.equals(entryFromPersistence.getStat().getMonth())) {
-                hll = HLL.fromBytes(Base64.getDecoder().decode(entryFromPersistence.getUserHllData()));
+                hll = HLL.fromBytes(entryFromPersistence.readUserHllData());
                 tokenCounters = new ConcurrentHashMap<>(entryFromPersistence.getStat().getTokenCountPerGrantType());
                 currentEntry = entryFromPersistence;
                 log.trace("Stat entry {} loaded.", dn);
@@ -173,7 +175,8 @@ public class StatService {
         currentEntry = new StatEntry();
         currentEntry.setId(nodeId);
         currentEntry.setDn(dn);
-        currentEntry.setUserHllData(Base64.getEncoder().encodeToString(hll.toBytes()));
+        boolean sql = PERSITENCE_TYPES.sql.name().equals(entryManager.getPersistenceType(dn));
+        currentEntry.storeUserHllData(hll.toBytes(), sql);
 
         currentEntry.getStat().setMonth(currentMonth);
         currentEntry.setMonth(currentMonth);
