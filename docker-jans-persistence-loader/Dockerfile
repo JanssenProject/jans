@@ -25,7 +25,7 @@ RUN apk update \
 RUN mkdir -p /app/static /app/schema /app/static/opendj /app/templates
 
 # janssenproject/jans SHA commit
-ARG JANS_SOURCE_VERSION=b156983ec653c48b17bef26c80cc9a92f6f169d2
+ARG JANS_SOURCE_VERSION=9b018ce5e22e068d5a95cd9935a87093c91a860d
 ENV JANS_SOURCE_VERSION=${JANS_SOURCE_VERSION}
 ARG JANS_SETUP_DIR=jans-linux-setup/jans_setup
 ARG JANS_SCRIPT_CATALOG_DIR=docs/script-catalog

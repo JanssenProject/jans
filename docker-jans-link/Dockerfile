@@ -73,7 +73,7 @@ RUN mkdir -p /etc/jans/conf \
     /app/schema \
     /app/templates/jans-link
 
-ARG JANS_SOURCE_VERSION=beec597356bb1c5a41e6041831fd72b68c01f70d
+ARG JANS_SOURCE_VERSION=9b018ce5e22e068d5a95cd9935a87093c91a860d
 ENV JANS_SOURCE_VERSION=${JANS_SOURCE_VERSION}
 ARG JANS_SETUP_DIR=jans-linux-setup/jans_setup
 
