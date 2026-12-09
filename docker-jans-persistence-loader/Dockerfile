@@ -1,4 +1,13 @@
+# glibc zlib for the glibc JDK, which otherwise loads Alpine's musl libz (crashes on arm64)
+FROM debian:bookworm-slim@sha256:e67eeead736ff7bbe258ef088bff683635c561b1fcfefad0806c1df4ab49ce0e AS glibc-zlib
+# hadolint ignore=DL3008,DL3009
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends --only-upgrade zlib1g \
+    && cp -L "/usr/lib/$(uname -m)-linux-gnu/libz.so.1" /libz.so.1
+
 FROM bellsoft/liberica-openjre-alpine:17.0.21@sha256:804f98b28c12668e57825acd09d591879a9f79b9297d67f594965467a956b191
+
+COPY --from=glibc-zlib /libz.so.1 /usr/lib/jvm/jre/lib/libz.so.1
 
 # ===============
 # Alpine packages
@@ -16,7 +25,7 @@ RUN apk update \
 RUN mkdir -p /app/static /app/schema /app/static/opendj /app/templates
 
 # janssenproject/jans SHA commit
-ARG JANS_SOURCE_VERSION=59cf1466eb4bff14ce6018a9e99847095fcd052d
+ARG JANS_SOURCE_VERSION=b156983ec653c48b17bef26c80cc9a92f6f169d2
 ENV JANS_SOURCE_VERSION=${JANS_SOURCE_VERSION}
 ARG JANS_SETUP_DIR=jans-linux-setup/jans_setup
 ARG JANS_SCRIPT_CATALOG_DIR=docs/script-catalog

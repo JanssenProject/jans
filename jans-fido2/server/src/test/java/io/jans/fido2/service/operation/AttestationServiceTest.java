@@ -6,6 +6,7 @@
 
 package io.jans.fido2.service.operation;
 
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.List;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -32,6 +33,8 @@ import io.jans.fido2.model.error.ErrorResponseFactory;
 import io.jans.fido2.model.trust.NativeFailureDiagnostic;
 import io.jans.fido2.service.ChallengeGenerator;
 import io.jans.fido2.service.audit.LockAuditEventCollector;
+import io.jans.fido2.service.audit.trace.TraceEmitter;
+import io.jans.fido2.service.audit.trace.TraceRecordBuilder;
 import io.jans.fido2.service.external.ExternalFido2Service;
 import io.jans.fido2.service.persist.RegistrationPersistenceService;
 import io.jans.fido2.service.persist.UserSessionIdService;
@@ -51,6 +54,8 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
@@ -98,6 +103,8 @@ class AttestationServiceTest {
 	@Mock
 	private LockAuditEventCollector lockAuditEventCollector;
 	@Mock
+	private TraceEmitter traceEmitter;
+	@Mock
 	private HttpServletRequest httpRequest;
 	@Mock
 	private HttpServletResponse httpResponse;
@@ -124,6 +131,14 @@ class AttestationServiceTest {
 		Fido2RegistrationEntry registrationEntry = mock(Fido2RegistrationEntry.class);
 		when(registrationEntry.getRegistrationData()).thenReturn(registrationData);
 		when(registrationEntry.getRegistrationStatus()).thenReturn(Fido2RegistrationStatus.pending);
+		// Model the real entry: the setter changes what the getter returns, so a session read after the
+		// success path clears it would see null and fail the TRACE assertions below.
+		AtomicReference<String> session = new AtomicReference<>("sess-reg");
+		when(registrationEntry.getSessionStateId()).thenAnswer(inv -> session.get());
+		doAnswer(inv -> {
+			session.set(inv.getArgument(0));
+			return null;
+		}).when(registrationEntry).setSessionStateId(any());
 		when(registrationPersistenceService.findByChallenge("challenge123")).thenReturn(List.of(registrationEntry));
 
 		return registrationEntry;
@@ -170,6 +185,8 @@ class AttestationServiceTest {
 		ArgumentCaptor<LockAuditEvent> captor = ArgumentCaptor.forClass(LockAuditEvent.class);
 		verify(lockAuditEventCollector).collect(captor.capture());
 		assertEquals("DENY", captor.getValue().getDecisionResult());
+		// The hook passes the session captured right after lookup; a failure after that still records FAILURE.
+		verify(traceEmitter).emit(eq(TraceRecordBuilder.CeremonyType.REGISTRATION), eq(TraceRecordBuilder.Outcome.FAILURE), eq("sess-reg"), any(), any());
 	}
 
 	/**
@@ -196,6 +213,39 @@ class AttestationServiceTest {
 		ArgumentCaptor<LockAuditEvent> captor = ArgumentCaptor.forClass(LockAuditEvent.class);
 		verify(lockAuditEventCollector).collect(captor.capture());
 		assertEquals("ALLOW", captor.getValue().getDecisionResult());
+		// Persisted, so the TRACE outcome agrees with the ALLOW audit event: SUCCESS.
+		verify(traceEmitter).emit(eq(TraceRecordBuilder.CeremonyType.REGISTRATION), eq(TraceRecordBuilder.Outcome.SUCCESS), eq("sess-reg"), any(), any());
+	}
+
+	/** A ceremony that completes normally must record a SUCCESS TRACE outcome for its session, and return its response. */
+	@Test
+	void verify_ifCeremonySucceeds_emitsSuccessTraceOutcomeAndReturnsResponse() {
+		stubHappyPathThroughStatusSet();
+
+		try (MockedStatic<CommonUtilService> mockedStatic = mockStatic(CommonUtilService.class)) {
+			mockedStatic.when(() -> CommonUtilService.toJsonNode(any())).thenReturn(mapper.createObjectNode());
+
+			AttestationResult attestation = attestationResult();
+			assertNotNull(attestationService.verify(attestation));
+		}
+
+		verify(traceEmitter).emit(eq(TraceRecordBuilder.CeremonyType.REGISTRATION), eq(TraceRecordBuilder.Outcome.SUCCESS), eq("sess-reg"), any(), any());
+	}
+
+	/** A TRACE failure must never change the ceremony: the response is still returned and the audit event is still collected. */
+	@Test
+	void verify_ifTraceEmitterThrows_ceremonyResponseIsUnchanged() {
+		stubHappyPathThroughStatusSet();
+		doThrow(new RuntimeException("trace queue unavailable")).when(traceEmitter).emit(any(), any(), any(), any(), any());
+
+		try (MockedStatic<CommonUtilService> mockedStatic = mockStatic(CommonUtilService.class)) {
+			mockedStatic.when(() -> CommonUtilService.toJsonNode(any())).thenReturn(mapper.createObjectNode());
+
+			AttestationResult attestation = attestationResult();
+			assertNotNull(attestationService.verify(attestation));
+		}
+
+		verify(lockAuditEventCollector).collect(any());
 	}
 
 	/**
@@ -219,5 +269,6 @@ class AttestationServiceTest {
 
 		verify(metricService).recordPasskeyRegistrationFailure(eq("alice"), any(), anyLong(),
 				eq("JFS_RPID_HASH_MISMATCH"), any(), any(), any());
+		verify(traceEmitter).emit(eq(TraceRecordBuilder.CeremonyType.REGISTRATION), eq(TraceRecordBuilder.Outcome.FAILURE), eq("sess-reg"), any(), any());
 	}
 }

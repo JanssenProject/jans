@@ -2,18 +2,18 @@
 
 Using Agama administrators can delegate authorization to external services like social sites and enterprise access management solutions, e.g. Microsoft Entra ID, Oracle Access Management, etc. In a typical setting users are presented a login form with a "Sign in with..." button for authentication to take place at a given 3rd party in order to get access to a target application.
 
-This process is usually referred to as "inbound identity". In this document the steps required to setup inbound identity in your Janssen server are presented.
+This process is usually referred to as "inbound identity". In this document the steps required to set up inbound identity in your Janssen Server are presented.
 
 ## Requisites
 
-- A Janssen server with config-api installed
-- Starter knowledge of [OAuth2](https://www.ietf.org/rfc/rfc6749)/[OpenId Connect](https://openid.net/developers/how-connect-works/) and the Java programming language
+- A Janssen Server with config-api installed
+- Starter knowledge of [OAuth2](https://www.ietf.org/rfc/rfc6749)/[OpenID Connect](https://openid.net/developers/how-connect-works/) and the Java programming language
 
 ## Terminology
 
 - Provider: An external identity provider, often a social site. Every provider is associated with a unique identifier
 
-- Provider preselection: A process that designates the provider to employ for authentication without the end-user  making a explicit decision, i.e. without a "Sign in with" button. Here the provider may be inferred from contextual data elicited at earlier stages, for instance.
+- Provider preselection: A process that designates the provider to employ for authentication without the end-user  making an explicit decision, i.e. without a "Sign in with" button. Here the provider may be inferred from contextual data elicited at earlier stages, for instance.
 
 ## Scope
 
@@ -33,7 +33,7 @@ For every provider to support there has to be an Agama flow that must:
 To facilitate administrators' work, the following providers are already implemented:
 
 - Apple
-- Facebook, Github, Google (through the "Generic provider" flow)
+- Facebook, GitHub, Google (through the "Generic provider" flow)
 
 ### Main flow
 
@@ -47,11 +47,11 @@ The actual process of inbound identity occurs here. This flow is already [implem
 
 1. If the resulting profile data lacks a value for e-mail, and the provider was configured to require it, a form is displayed where the user can enter his e-mail address
 
-1. User provisioning takes place, in other words, a local user entry is created in the Janssen server database. If an entry already exists, it is updated as long as the provider is configured to allow so
+1. User provisioning takes place, in other words, a local user entry is created in the Janssen Server database. If an entry already exists, it is updated as long as the provider is configured to allow so
 
 1. The flow finishes successfully and the user gets access to the target application
 
-Note the above design does not involve communication protocols. It is responsability of the concrete provider flow how to implement this aspect. The main flow can remain unmodified regardless of any change in existing flows or when new ones are added.
+Note the above design does not involve communication protocols. It is responsibility of the concrete provider flow how to implement this aspect. The main flow can remain unmodified regardless of any change in existing flows or when new ones are added.
 
 Feel free to modify this flow or create one based on it if customizations are required.
 
@@ -63,7 +63,7 @@ To start, ensure the Agama engine and bridge are enabled. More info [here](https
 
 Let's add the required libraries to the authentication server:
 
-- Visit [this](https://github.com/JanssenProject/jans/releases) page, navigate to the folder matching your Janssen server version, and download the jar file
+- Visit [this](https://github.com/JanssenProject/jans/releases) page, navigate to the folder matching your Janssen Server version, and download the jar file
 - SSH to the server. Transfer the file to directory `/opt/jans/jetty/jans-auth/custom/libs`
 - Restart the server, e.g. `systemctl restart jans-auth`
 
@@ -88,12 +88,12 @@ Wait 30 seconds and press the `d` key. This will show the result of the deployme
 
 ### Collect providers configurations
 
-For every provider collect OAuth 2.0 configurations - or OpenId Connect if supported. Instructions to do this vary across different social sites. For the case of Facebook, for instance, this is approximately what needs to be done:
+For every provider collect OAuth 2.0 configurations - or OpenID Connect if supported. Instructions to do this vary across different social sites. For the case of Facebook, for instance, this is approximately what needs to be done:
 
 - Login to Facebook and [register](https://developers.facebook.com/docs/development/register) as developer
 - Create an application with Facebook login capabilities
 - In the Facebook login settings add `https://<your-host>/jans-auth/fl/callback` as a valid OAuth redirect URI
-- Finally grab the app Id and secret from the app settings page
+- Finally grab the app ID and secret from the app settings page
 
 For Apple, some guidelines are included at the end of this document.
 
@@ -134,7 +134,7 @@ The table below explains the meaning of properties:
 |`flowQname`|The qualified name of the Agama flow associated to this provider (must exist in `code` directory)|Yes|
 |`displayName`|Short name of the provider (will be shown in the selector page)|Yes|
 |`oauthParams`|The actual OAuth configuration for the given provider. See below|Yes|
-|`openIdParams`|OpenId connect configuration. See notes below|No|
+|`openIdParams`|OpenID connect configuration. See notes below|No|
 |`mappingClassField`|The qualified name of the [attribute mapping](#attribute-mappings) for this provider|Yes|
 |`logoImg`|Relative path to the logo image (will be shown in the selector page)|No|
 |`enabled`|A boolean value indicating whether this provider can be shown (and triggered) from the main flow or not. Default value is `true`|No|
@@ -165,7 +165,7 @@ Property `oauthParams` adheres to the following structure:
 
 Edit the properties you consider relevant for every provider. Generally, from the above table, the first six are the only needed.
 
-Section `openIdParams` can be used when the provider supports OpenId Connect too. This will reduce considerably the amount of properties you will need to supply in section  `oauthParams`. Here's the structure:
+Section `openIdParams` can be used when the provider supports OpenID Connect too. This will reduce considerably the amount of properties you will need to supply in section  `oauthParams`. Here's the structure:
 
 |Name|Description|
 |-|-|
@@ -177,7 +177,7 @@ When providing `openIdParams`, the `host` will be used to grab the endpoints men
 
 #### Attribute mappings
 
-This is the process through which the raw user profile data received by an identity provider is transformed into an object suitable for being stored in the Janssen's user database. Here, developers have the opportunity to "map" or "transform" the incoming data to one compatible with the data types, formats, and names required by the database.
+This is the process through which the raw user profile data received by an identity provider is transformed into an object suitable for being stored in the Janssen Server's user database. Here, developers have the opportunity to "map" or "transform" the incoming data to one compatible with the data types, formats, and names required by the database.
 
 As an example suppose a provider returned the following:
 
@@ -190,7 +190,7 @@ As an example suppose a provider returned the following:
 }
 ```
 
-None of this attributes exist in Janssen; database adheres to LDAP naming. Conformant names would be `uid`, `mail`, `sn`, and `givenName`. Also, let's assume you want to set `displayName` to a string composed by the first and last names separated by a white space. Writing a mapping is required.
+None of these attributes exist in Janssen Server; database adheres to LDAP naming. Conformant names would be `uid`, `mail`, `sn`, and `givenName`. Also, let's assume you want to set `displayName` to a string composed by the first and last names separated by a white space. Writing a mapping is required.
 
 A mapping is implemented in Java in the form of a `java.util.function.UnaryOperator<Map<String, Object>>`, that is, a function that takes a `Map<String, Object>` as input and returns a `Map<String, Object>` as result. Several examples are provided [here](https://github.com/JanssenProject/jans/blob/main/jans-auth-server/agama/inboundID/src/main/java/io/jans/inbound/Mappings.java).
 
@@ -202,7 +202,7 @@ Once the JSON file you have been editing is ready, hit `c` key again in TUI. Thi
 
 ## Test
 
-Launch the main flow (learn about this topic [here](https://docs.jans.io/head/admin/developer/agama/jans-agama-engine/#launching-flows)). If everything was setup correctly, a screen with a "Sign in using" heading will be shown and next to it links to the providers sites. When clicking on a link, the browser will be taken to the given website for authentication. A prompt for consent of release of personal information may appear as well. Finally, the browser is returned back to your server and then to the target application as described [earlier](#main-flow).
+Launch the main flow (learn about this topic [here](https://docs.jans.io/head/admin/developer/agama/jans-agama-engine/#launching-flows)). If everything was set up correctly, a screen with a "Sign in using" heading will be shown and next to it links to the providers sites. When clicking on a link, the browser will be taken to the given website for authentication. A prompt for consent of release of personal information may appear as well. Finally, the browser is returned back to your server and then to the target application as described [earlier](#main-flow).
 
 ## How to add another provider?
 

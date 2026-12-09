@@ -12,17 +12,13 @@ use chrono::{Duration as ChronoDuration, Utc};
 use serde_json::Value;
 
 use crate::authz::metrics::MetricsCollector;
+use crate::common::MAX_TTL_SECS;
 
 use super::config::{ConfigValidationError, DataStoreConfig};
 use super::entry::DataEntry;
 use super::error::DataError;
 
 const RWLOCK_EXPECT_MESSAGE: &str = "DataStore storage lock should not be poisoned";
-
-/// Effectively infinite TTL in seconds (approximately 10 years).
-/// This is used when `None` is specified for TTL to mean "no automatic expiration".
-/// We use 10 years instead of `i64::MAX` to avoid chrono Duration overflow issues.
-const INFINITE_TTL_SECS: i64 = 315_360_000; // 10 years in seconds
 
 /// Maximum safe seconds value for duration conversion.
 /// `i64::MAX / 1000` ensures we can safely add nanoseconds without overflow.
@@ -65,11 +61,11 @@ impl DataStore {
             max_items: config.max_entries,
             max_item_size: config.max_entry_size,
             max_ttl: config.max_ttl.map_or_else(
-                || ChronoDuration::seconds(INFINITE_TTL_SECS),
+                || ChronoDuration::seconds(MAX_TTL_SECS),
                 std_duration_to_chrono_duration,
             ),
             default_ttl: config.default_ttl.map_or_else(
-                || ChronoDuration::seconds(INFINITE_TTL_SECS),
+                || ChronoDuration::seconds(MAX_TTL_SECS),
                 std_duration_to_chrono_duration,
             ),
             auto_clear_expired: true,
@@ -182,7 +178,7 @@ impl DataStore {
                         max: self
                             .config
                             .max_ttl
-                            .unwrap_or(StdDuration::from_secs(INFINITE_TTL_SECS as u64)),
+                            .unwrap_or(StdDuration::from_secs(MAX_TTL_SECS as u64)),
                     },
                 };
                 self.metrics.record_error(&err);
@@ -395,7 +391,7 @@ fn get_effective_ttl(
     let requested_ttl = ttl.or(default_ttl);
 
     // If no TTL is specified, use effectively infinite duration (10 years)
-    let effective = requested_ttl.unwrap_or(StdDuration::from_secs(INFINITE_TTL_SECS as u64));
+    let effective = requested_ttl.unwrap_or(StdDuration::from_secs(MAX_TTL_SECS as u64));
 
     // Respect max_ttl if set, capping the result
     let capped = if let Some(max) = max_ttl {

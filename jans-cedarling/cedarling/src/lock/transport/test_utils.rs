@@ -10,12 +10,20 @@
 use std::collections::{HashMap, HashSet};
 
 use crate::common::app_types::{ApplicationName, PdpID};
+#[cfg(feature = "grpc")]
+use crate::lock::LockAccessToken;
 use crate::lock::health_registry::HealthStatus;
 use crate::lock::transport::mapping::LockServerHealthEntry;
 use crate::lock::transport::{AuditItem, AuditPayload};
 use crate::log::{
     BaseLogEntry, Decision, DecisionLogEntry, DiagnosticsSummary, LogTokensInfo, MetricsLogEntry,
 };
+
+/// The token transport tests send, `Bearer test-token`.
+#[cfg(feature = "grpc")]
+pub(crate) fn test_token() -> LockAccessToken {
+    LockAccessToken::new("test-token").expect("a plain token is a valid header value")
+}
 
 /// Wrap a [`DecisionLogEntry`] into an [`AuditItem`].
 pub(crate) fn decision_audit_item(

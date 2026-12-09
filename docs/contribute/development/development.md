@@ -28,14 +28,14 @@ cd jans
 
 ### Resolving dependencies using GitHub hosted packages
 
-Janssen server packages are built every 24 during the nightly builds. 
+Janssen Server packages are built every 24 during the nightly builds. 
 These are hosted on
 [GitHub Packages](https://github.com/orgs/JanssenProject/packages).
 
 When building any module locally, the build process can download any 
 missing Janssen Server dependencies from GitHub packages. 
 To enable this, follow the steps below. This will to configure 
-appropriate access token in maven settings.
+appropriate access token in Maven settings.
 
 - Install [GitHub CLI](https://cli.github.com/)
 - Sign-in to GitHub from command-line
@@ -50,7 +50,7 @@ appropriate access token in maven settings.
     ```bash
     gh auth token
     ```
-- Add the configuration below to your maven settings file. Create the file if it does not exist.
+- Add the configuration below to your Maven settings file. Create the file if it does not exist.
     ```xml
     <settings>
       <servers>

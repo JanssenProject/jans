@@ -2480,6 +2480,15 @@
       "x_origin": "Jans created attribute"
     },
     {
+      "desc": "Serialized native persistence cache payload",
+      "names": [
+        "datBin"
+      ],
+      "oid": "jansAttr",
+      "syntax": "1.3.6.1.4.1.1466.115.121.1.40",
+      "x_origin": "Jans created attribute"
+    },
+    {
       "desc": "Jans client data",
       "equality": "caseIgnoreMatch",
       "names": [
@@ -4997,6 +5006,19 @@
       "x_origin": "Jans created attribute"
     },
     {
+      "desc": "TRACE session, initiator and resource index keys of the record",
+      "equality": "caseExactMatch",
+      "names": [
+        "jansTraceIdxKeys"
+      ],
+      "oid": "jansAttr",
+      "multivalued": true,
+      "rdbm_json_column": true,
+      "substr": "caseExactSubStringsMatch",
+      "syntax": "1.3.6.1.4.1.1466.115.121.1.15",
+      "x_origin": "Jans created attribute"
+    },
+    {
       "desc": "TRACE assertion body text exactly as received",
       "equality": "caseIgnoreMatch",
       "names": [
@@ -5057,6 +5079,26 @@
       "equality": "integerMatch",
       "names": [
         "jansTraceReceivedAtMs"
+      ],
+      "oid": "jansAttr",
+      "syntax": "1.3.6.1.4.1.1466.115.121.1.27",
+      "x_origin": "Jans created attribute"
+    },
+    {
+      "desc": "TRACE retention scan key: the record's received_at in epoch milliseconds while the record holds its content",
+      "equality": "integerMatch",
+      "names": [
+        "jansTraceRetentionKeyMs"
+      ],
+      "oid": "jansAttr",
+      "syntax": "1.3.6.1.4.1.1466.115.121.1.27",
+      "x_origin": "Jans created attribute"
+    },
+    {
+      "desc": "TRACE time in epoch milliseconds at which evidence retention removed the record content",
+      "equality": "integerMatch",
+      "names": [
+        "jansTraceRemovedAtMs"
       ],
       "oid": "jansAttr",
       "syntax": "1.3.6.1.4.1.1466.115.121.1.27",
@@ -6337,7 +6379,8 @@
         "iat",
         "exp",
         "del",
-        "dat"
+        "dat",
+        "datBin"
       ],
       "must": [
         "objectclass"
@@ -7108,12 +7151,17 @@
         "jansTraceSeqNum",
         "jansTracePrevRecordHash",
         "jansTraceTokenKeys",
+        "jansTraceIdxKeys",
         "jansTraceAssertion",
         "jansTraceContentDigest",
         "jansTraceVerification",
         "jansTraceReceiptSeq",
         "jansTraceReceivedAt",
         "jansTraceReceivedAtMs",
+        "jansTraceRetentionKeyMs",
+        "jansTraceRemovedAtMs",
+        "jansTraceProducerInstanceId",
+        "jansTraceProducerChainId",
         "jansTracePrevReceiptHash",
         "jansTraceReceiptHash",
         "jansTraceCoverageGap",

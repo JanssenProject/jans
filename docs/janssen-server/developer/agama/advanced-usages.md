@@ -16,7 +16,7 @@ To start, use [`Trigger`](../../../agama/language-reference.md#subflows) to play
 
 1. Remove the `https://.../fl/` portion of the URL
 1. Split the URL obtained into two pieces: a *folder* name and a *remainder*. The remainder starts after the last slash found in the URL, and usually ends in `.fls`
-1. In your Janssen server, locate the directory `/opt/jans/jetty/jans-auth/agama/ftl`
+1. In your Janssen Server, locate the directory `/opt/jans/jetty/jans-auth/agama/ftl`
 1. `cd` to the directory specified by the *folder*
 1. List the contents of the directory and pick the *filename* that best matches the *remainder*
 
@@ -59,7 +59,7 @@ Note how the file is split into sections for every locale to support. The first 
 - `th_TH_TH`: Thai as used in Thailand together with Thai digits
 - `ja`: Japanese (in general)
 
-There may be several sections regarding the same language, like `de_CH`, `de_DE`, `de_LU`, and plain `de`. Agama engine will pick the text from the section that best maches the settings of the end-user browser (normally, this is supplied through the `Accept-Language` HTTP header). As an example, if the browser's preferred language is German from Luxembourg, the lookup is made in `de_LU` section. If no text is found there, the `de` section is tried. The opening "no locale" section is used as a last resort - that's why it is said to contain the "default" labels.
+There may be several sections regarding the same language, like `de_CH`, `de_DE`, `de_LU`, and plain `de`. Agama engine will pick the text from the section that best matches the settings of the end-user browser (normally, this is supplied through the `Accept-Language` HTTP header). As an example, if the browser's preferred language is German from Luxembourg, the lookup is made in `de_LU` section. If no text is found there, the `de` section is tried. The opening "no locale" section is used as a last resort - that's why it is said to contain the "default" labels.
 
 To reference a label from a template an expression like `${labels("<KEY>")}` can be used. This will retrieve the proper text using the rules just described. When the lookup fails thoroughly (no way to found a label matching the key), the four character string `null` is returned. This helps to easily locate template issues if any.
 
@@ -223,9 +223,9 @@ One way to structure the solution is the following:
 !!! Important
     Ensure you have previously gone through the contents of this [page](./flows-navigation-ui.md) before proceeding
 
-This is a feature that in conjuction with [template overrides](#template-overrides) allows developers to implement alternative routing and backtracking. Suppose a flow is designed to reuse two or more existing subflows. As expected these subflows are neither aware of each other nor of its parent. How can the parent make so that once the user has landed at a page belonging to a given subflow A be presented the alternative to take another route, say, to subflow B?
+This is a feature that in conjunction with [template overrides](#template-overrides) allows developers to implement alternative routing and backtracking. Suppose a flow is designed to reuse two or more existing subflows. As expected these subflows are neither aware of each other nor of its parent. How can the parent make so that once the user has landed at a page belonging to a given subflow A be presented the alternative to take another route, say, to subflow B?
 
-Clearly a page at flow A can be overridden, however, how to abort A and make it jump to B? The answer is cancellation. Through flow cancellation, a running flow can be aborted and the control returned to one of its parents for further processing. This can achieved by overriding a template so that the POST to the current URL includes a form field named `_abort`.
+Clearly a page at flow A can be overridden, however, how to abort A and make it jump to B? The answer is cancellation. Through flow cancellation, a running flow can be aborted and the control returned to one of its parents for further processing. This can be achieved by overriding a template so that the POST to the current URL includes a form field named `_abort`.
 
 POSTing this way will provoke the associated `Trigger` call to return a value like `{ aborted: true, data: ..., url: ... }` where `data` is a _map_ consisting of the payload (form fields) sent with the POST. Thus, developers can build custom pages and add for example a button to provoke the cancellation. Then, back in the flow implementation take the user to the desired path. The `url` property will hold the URL where cancellation took place relative to `https://your-server/jans-auth/fl/`.
 
@@ -294,7 +294,7 @@ Additionally, the engine by default sends responses with proper HTTP headers so 
 
 ### Code transpilation
 
-The engine has some timers running in the background. One of them [transpiles code](https://github.com/JanssenProject/jans/blob/main/jans-auth-server/agama/engine/src/main/java/io/jans/agama/timer/Transpilation.java) when a change is detected in a given flow's source (written in Agama language). The transpilation process generates vanilla Javascript code runnable through [Mozilla Rhino](https://github.com/mozilla/rhino) by using a transformation chain like  (DSL) flow code -> (ANTLR4) parse tree -> (XML) abstract syntax tree -> JS.
+The engine has some timers running in the background. One of them [transpiles code](https://github.com/JanssenProject/jans/blob/main/jans-auth-server/agama/engine/src/main/java/io/jans/agama/timer/Transpilation.java) when a change is detected in a given flow's source (written in Agama language). The transpilation process generates vanilla JavaScript code runnable through [Mozilla Rhino](https://github.com/mozilla/rhino) by using a transformation chain like  (DSL) flow code -> (ANTLR4) parse tree -> (XML) abstract syntax tree -> JS.
 
 The transformation chain guarantees that a flow written in Agama DSL cannot:
 
@@ -312,6 +312,6 @@ The transformation chain guarantees that a flow written in Agama DSL cannot:
 Some interesting facts for the curious:
 
 - The engine does not use asynchronous paradigms: no events, callbacks, extra threads, etc. All computations remain in the classic request/response servlet lifecycle familiar to most Java developers
-- _Continuations_ allow to express a flow as if it were a straight sequence of commands despite there are actual pauses in the middle: the gaps between an HTTP response and the next request
+- _Continuations_ allow you to express a flow as if it were a straight sequence of commands despite there are actual pauses in the middle: the gaps between an HTTP response and the next request
 - Currently Mozilla Rhino seems to be the only mechanism that brings continuations into the Java language
 - In order to preserve server statelessness, continuations are persisted to storage at every flow pause. This way the proper state can be restored when the continuation is resumed in the upcoming HTTP request

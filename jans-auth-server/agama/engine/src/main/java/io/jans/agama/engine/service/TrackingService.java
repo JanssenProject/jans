@@ -12,5 +12,10 @@ public class TrackingService {
     public void track(String flowQname, int line, Exception exception) {
         track(flowQname, new int[]{ line }, exception);
     }
+
+    //Executed once an hour
+    public void collect() {
+
+    }
     
 }

@@ -79,7 +79,7 @@ Authorization Challenge Endpoint AS configuration:
 
 ## Custom script
 
-AS provides `AuthorizationChallengeType` custom script which must be used to control Authorization Challenge Endpoint behaviour.
+AS provides `AuthorizationChallengeType` custom script which must be used to control Authorization Challenge Endpoint behavior.
 
 If request does not have `acr_values` specified and script name falls back to `default_challenge` which is available and enabled during installation.
 Default script name can be changed via `authorizationChallengeDefaultAcr` configuration property.
@@ -192,7 +192,7 @@ scriptLogger.trace("Created Authorization challenge session successfully");
 Sometimes it's required to send data sequentially. Step by step. Calls to Authorization Challenge Endpoint must have
 `use_auth_session=true` parameter to force tracking data between request.
 
-Lets consider example when RP first sends `username` and then in next request `OTP`.
+Let's consider example when RP first sends `username` and then in next request `OTP`.
 
 ```text
 POST /jans-auth/restv1/authorize-challenge HTTP/1.1

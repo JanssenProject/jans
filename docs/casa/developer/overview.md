@@ -19,24 +19,24 @@ A plugin is an artifact packaged in a Java ARchive (_jar_ file) that augments th
 
 - Menu items in user's menu, top-right dropdown menu, or admin's dashboard menu
 - UI pages with arbitrary content (and backend-functionality!), this also applies for the admin dashboard
-- Static files (e.g. Javascript, images, stylesheets, etc.)
+- Static files (e.g. JavaScript, images, stylesheets, etc.)
 - REST services
 - Authentication mechanisms to be supported by the application
 
 In addition to the above:
 
-- Any plugin can have easy access to the underlying Jans Server database
+- Any plugin can have easy access to the underlying Janssen Server database
 - Plugins can onboard their own libraries (jar files) and classes
 
 ### Tools
 
 Acquaintance with the following technologies is recommended:
 
-- Java 11 or higher, maven
+- Java 11 or higher, Maven
 - ZK 9 framework
 - PF4J framework
 - HTML/CSS/Javascript
-- The underlying database engine used by your Jans Server installation, e.g. PostgreSQL, MySQL, etc.
+- The underlying database engine used by your Janssen Server installation, e.g. PostgreSQL, MySQL, etc.
 
 ### Sample plugins
 
@@ -62,7 +62,7 @@ In addition to the above, the API also provides endpoints to query the number/ty
 
 ## Customizing the authentication flow
 
-The authentication experience the user faces when trying to access Casa is implemented in an [Agama](../../agama/introduction.md) project which is attached to the authentication server when Casa is installed.  As with all authentication flows in Janssen, they belong to (run in the context of) the `jans-auth` application. This distinction is important because `jans-auth` and `casa` are separate Java webapps executed on different Jetty instances.
+The authentication experience the user faces when trying to access Casa is implemented in an [Agama](../../agama/introduction.md) project which is attached to the authentication server when Casa is installed.  As with all authentication flows in Janssen Server, they belong to (run in the context of) the `jans-auth` application. This distinction is important because `jans-auth` and `casa` are separate Java webapps executed on different Jetty instances.
 
 In Casa flow, the user is requested to enter the username and password combination, then depending on how the application is configured, personal user settings, and access policies defined, a second factor may be requested.
 
@@ -87,7 +87,7 @@ Given the warning above, there has to be a way to launch a different Agama flow 
 
 ### Requisites
 
-Regardless of the customization required, it is desirable to get acquaintance with Agama [framework](../../agama/introduction.md). This is a good time to go through the Agama developer guide pages found in the  Administration section of Jans Server docs. Specifically, several of the Agama [advanced usages](../../janssen-server/developer/agama/advanced-usages.md#advanced-usages) will help you materialize your requirements.
+Regardless of the customization required, it is desirable to get acquaintance with Agama [framework](../../agama/introduction.md). This is a good time to go through the Agama developer guide pages found in the  Administration section of Janssen Server docs. Specifically, several of the Agama [advanced usages](../../janssen-server/developer/agama/advanced-usages.md#advanced-usages) will help you materialize your requirements.
 
 Extract [the Agama project](https://github.com/JanssenProject/jans/releases/download/vreplace-janssen-version/casa-agama-vreplace-janssen-version-project.zip) to your development machine. It is useful to get an idea of how and what the out-of-the-box project does. Also, keep the [Freemarker](https://freemarker.apache.org/docs/index.html) manual at hand.
 
@@ -97,9 +97,9 @@ The UI pages of the default Casa flow resemble the design of the Casa app itself
 
 For this purpose, create a new Agama project with one flow in it. Pick one of the pages you want to change from the original project and build your own - initially keep it really simple: a dummy page is OK. From your new flow, use the `Trigger` directive to launch flow `io.jans.casa.authn.main`. Add an `Override templates` directive to your `Trigger` so the page in Casa project is superseded by the page you are creating. This is explained [here](../../janssen-server/developer/agama/advanced-usages.md#template-overrides).
 
-Pack your new project and deploy it. Wait for around 30 seconds and try to log into Casa to see the changes. Note you have to configure casa so your flow is launched, not the default one, ie. `io.jans.casa.authn.main`. This was explained [earlier](#casa-acr-update).
+Pack your new project and deploy it. Wait for around 30 seconds and try to log into Casa to see the changes. Note you have to configure Casa so your flow is launched, not the default one, i.e. `io.jans.casa.authn.main`. This was explained [earlier](#casa-acr-update).
 
-Do as many changes as needed to your page. Then pick another page to alter and feed your `Override templates` accordingly. Repeat until your are done. Recall there is no need to restart `jans-auth` or `casa`.
+Do as many changes as needed to your page. Then pick another page to alter and feed your `Override templates` accordingly. Repeat until you are done. Recall there is no need to restart `jans-auth` or `casa`.
 
 In some cases, the original look-and-feel may be satisfying but it's the text content what you would like to change. Agama engine supports localization and internationalization as explained [here](../../janssen-server/developer/agama/advanced-usages.md#localization-and-internationalization) so you can supply  translated messages in your own project and make templates use those. Note Casa is only bundled with a set of "default" labels out-of-the box and thus pages don't change content regardless of browser's language or location. By overriding templates and providing labels in several languages, you can achieve full localization/internationalization in the authentication UI.
 

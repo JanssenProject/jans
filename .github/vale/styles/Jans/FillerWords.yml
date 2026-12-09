@@ -1,0 +1,28 @@
+extends: existence
+message: "'%s' is filler. Use a plain, specific word."
+link: https://docs.jans.io/head/CONTRIBUTING/#tone-and-ai-assisted-writing
+level: warning
+ignorecase: true
+tokens:
+  - delve[sd]?
+  - delving
+  - leverag(?:e|es|ed|ing)
+  - seamless(?:ly)?
+  - robust
+  - comprehensive
+  - cutting-edge
+  - game-chang(?:er|ing)
+  - empower(?:s|ed|ing)?
+  - elevat(?:e|es|ed|ing)
+  - supercharg(?:e|es|ed|ing)
+  - effortless(?:ly)?
+  - meticulous(?:ly)?
+  - tapestry
+  - plethora
+  - myriad
+  - pivotal
+  - paramount
+  - testament
+  - embark(?:s|ed|ing)?
+  - ever-evolving
+  - unlock the (?:power|potential|full)

@@ -34,7 +34,7 @@ The following properties represent the dynamic configuration for the Janssen FID
 | `fido2DeviceInfoCollection` | `true` | Whether device info (browser, OS, device type) is collected and stored with passkey metrics. |
 | `fido2ErrorCategorization` | `true` | Whether passkey operation failures are categorized for the error-analysis endpoint. |
 | `fido2PerformanceMetrics` | `true` | Whether passkey operation durations are tracked for performance analytics. |
-| `trustedProxyEnabled` | `true`, `false`, or unset | Whether forwarded proxy headers may be trusted when recording the client IP on a metrics entry. Unset keeps the legacy behaviour of trusting them unconditionally; `false` never reads them; `true` trusts them only from the addresses in `trustedProxyIpRanges`. See [Client IP in metrics](#client-ip-in-metrics). |
+| `trustedProxyEnabled` | `true`, `false`, or unset | Whether forwarded proxy headers may be trusted when recording the client IP on a metrics entry. Unset keeps the legacy behavior of trusting them unconditionally; `false` never reads them; `true` trusts them only from the addresses in `trustedProxyIpRanges`. See [Client IP in metrics](#client-ip-in-metrics). |
 | `trustedProxyIpRanges` | `["10.0.0.0/8", "192.168.1.0/24"]` | Reverse-proxy source addresses whose forwarded headers are trusted, in CIDR notation. Only consulted when `trustedProxyEnabled` is `true`; an empty list trusts nothing. |
 | `fido2Configuration` | Object | Nested object containing FIDO2 protocol-specific details (see structure below). |
 
@@ -45,7 +45,7 @@ The `ipAddress` recorded on a passkey metrics entry is taken from forwarded prox
 came from. Those headers are set by whoever sends the request, so `trustedProxyEnabled` controls whether
 they are believed:
 
-| Value | Behaviour |
+| Value | Behavior |
 | :--- | :--- |
 | unset (default) | Headers are trusted unconditionally. Any caller able to reach a FIDO2 endpoint can choose the address recorded against its own ceremony. |
 | `false` | Headers are ignored; the connecting address is recorded. |
@@ -107,7 +107,7 @@ This nested block defines WebAuthn and FIDO2 attestation and assertion policy be
 | `unfinishedRequestExpiration` | Integer | `120` | Expiration time in seconds for incomplete registration/authentication requests. |
 | `metadataRefreshInterval` | Integer | `1296000` | Expiration time in seconds (e.g., 15 days) before checking and reloading the FIDO Alliance MDS TOC. |
 | <span id="servermetadatafolder">`serverMetadataFolder`</span> | String | `"/etc/jans/conf/fido2/server_metadata"` | Folder where local vendor metadata statement JSON files are placed manually. |
-| `enabledFidoAlgorithms` | Array of Strings | `["RS256", "ES256"]` | Enabled cryptographic signing algorithms allowed for credentials. Accepted names: `RS256`, `RS384`, `RS512`, `RS65535`, `PS256`, `PS384`, `PS512`, `ES256`, `ES384`, `ES512`, `ESP256`, `ESP384`, `EdDSA`, `Ed25519`, `Ed448`, `ML-DSA-44`, `ML-DSA-65`, `ML-DSA-87` — the algorithms the server can both advertise and complete a registration with. When unset, the server advertises `RS256`, `ES256` and `EdDSA`. An unrecognised name is ignored. A recognised name the deployment cannot actually complete a registration with is logged at `ERROR` and left out of `pubKeyCredParams` — see [Advertised algorithms](#advertised-algorithms). |
+| `enabledFidoAlgorithms` | Array of Strings | `["RS256", "ES256"]` | Enabled cryptographic signing algorithms allowed for credentials. Accepted names: `RS256`, `RS384`, `RS512`, `RS65535`, `PS256`, `PS384`, `PS512`, `ES256`, `ES384`, `ES512`, `ESP256`, `ESP384`, `EdDSA`, `Ed25519`, `Ed448`, `ML-DSA-44`, `ML-DSA-65`, `ML-DSA-87` — the algorithms the server can both advertise and complete a registration with. When unset, the server advertises `RS256`, `ES256` and `EdDSA`. An unrecognized name is ignored. A recognized name the deployment cannot actually complete a registration with is logged at `ERROR` and left out of `pubKeyCredParams` — see [Advertised algorithms](#advertised-algorithms). |
 | `rp` | Array of Objects | `[ { "id": "https://jans.io", "origins": ["jans.io"] } ]` | Relying Party (RP) configuration mapping expected IDs to valid origins. Each entry may also carry a `policy` object — see [Per-relying-party policy](#per-relying-party-policy). It may also list `androidApps` and `iosApps` — see [Native applications of a relying party](#native-applications-of-a-relying-party). |
 | `metadataServers` | Array of Objects | `[ { "url": "https://mds.fidoalliance.org/" } ]` | External FIDO Metadata Service endpoints to download statement catalogs. |
 | `disableMetadataService` | Boolean | `false` | If set to `true`, the FIDO2 server skips validating authenticators against the MDS3 service. |
@@ -123,9 +123,9 @@ This nested block defines WebAuthn and FIDO2 attestation and assertion policy be
 | `lockAuditClientPassword` | String | — | OAuth2 client secret paired with `lockAuditClientId`. Encrypted at rest, same as other client secrets, and deliberately excluded from configuration logging. |
 | `lockAuditFlushInterval` | Integer | `20` | Interval in seconds between batched deliveries of buffered Lock Server audit events. Delivery is asynchronous and batched, never one HTTP call per ceremony. Read once at server startup — unlike `lockAuditEnabled`, `lockAuditEndpoint` and the credential properties, which are re-read on every flush, changing this value requires a server restart to take effect. |
 | `fido2TraceEnabled` | Boolean | `false` | Planned. Master switch for emitting signed, hash-chained `FIDO_CEREMONY` records to the Lock Server. See [TRACE producer](trace-producer.md). |
-| `fido2TraceProducerId` | String | derived | Planned. Stable producer ID for this FIDO Server, fleet or per node. When empty it is derived from the server ID and version, so it can change on upgrade. Set an explicit ID for continuity, because a changed ID may need new Lock producer authorization. |
+| `fido2TraceProducerId` | String | none | Planned. Stable producer ID for this FIDO Server, fleet or per node. Required when `fido2TraceEnabled` is `true`; records are not sent without it. A changed ID may need new Lock producer authorization. |
 | `fido2TraceChainGenesis` | String | `first_observed` | Planned. Chain genesis mode: `pre_registered` (Lock knows the genesis in advance) or `first_observed`. |
-| `fido2TraceIncludeCredentialIdHash` | Boolean | `true` | Planned. Whether records include `credential_id_hash`, a hash of the WebAuthn credential ID. |
+| `fido2TraceIncludeCredentialIdHash` | Boolean | `false` | Whether records include `credential_id_hash`, a hash of the WebAuthn credential ID. |
 | `fido2TraceIncludeAttestationDetail` | Boolean | `false` | Planned. Whether records include optional signed attestation and MDS trust detail. |
 | `fido2TraceEndpoint` | String | discovered | Planned. Lock Server TRACE ingestion endpoint, `/jans-lock/api/v1/audit/trace`. When empty it may default to the discovered Lock audit endpoint. |
 | `fido2TraceKeyStorePath` | String | — | Planned. Path to a BCFKS keystore file that holds the Ed25519 TRACE producer signing key. The key stays in the file and is never stored in configuration. |
@@ -241,7 +241,7 @@ files the readiness check compares a deployed copy against.
 | `GET /jans-fido2/restv1/rp/{rpConfigId}/association/apple-app-site-association` | Apple file, one `TeamID.BundleID` per complete `iosApps` entry |
 
 `{rpConfigId}` is the RP `id` as configured, URL-encoded. The answer is a JSON download, `404` when the RP is
-not configured or has no app of that platform. Nothing is served from Jans: both Apple and Android fetch
+not configured or has no app of that platform. Nothing is served from Janssen Server: both Apple and Android fetch
 `https://<rp-id>/.well-known/...` without following redirects, so deploy each file on the RP-ID host itself.
 Apple's file is named `apple-app-site-association`, with no `.json` extension.
 
@@ -321,7 +321,7 @@ Ed25519 and Ed448 keys are accepted under it. `Ed25519` and `Ed448` are separate
 points that name their curve: a credential pairing `Ed25519` with an Ed448 key, or the reverse, is rejected
 during registration.
 
-Existing credentials are unaffected — they were registered under `EdDSA`, whose behaviour is unchanged.
+Existing credentials are unaffected — they were registered under `EdDSA`, whose behavior is unchanged.
 
 ### Post-quantum algorithms (ML-DSA)
 

@@ -32,7 +32,7 @@ The Janssen Authorization server will serve a DCR request if the following confi
 
 1. `dynamicRegistrationEnabled` : `true` or `false`
 2. `dynamicRegistrationExpirationTime` : Expiration time in seconds for clients created with dynamic registration, 0 or -1 means never expire
-3. `dcrForbidExpirationTimeInRequest` : Boolean value specifying whether to allow to set client's expiration time in seconds during dynamic registration.. Default value is `false`.
+3. `dcrForbidExpirationTimeInRequest` : Boolean value specifying whether to allow setting client's expiration time in seconds during dynamic registration.. Default value is `false`.
 
 **Client expiration**
 
@@ -215,7 +215,7 @@ setting this field to `true`.
 
 ### CURL commands to configure Jans-auth server
 
-Jans-auth server is configured using [Jans Config Api](https://github.com/JanssenProject/jans/tree/main/jans-config-api) :
+Jans-auth server is configured using [Jans Config API](https://github.com/JanssenProject/jans/tree/main/jans-config-api) :
 
 #### Obtain the access token
 
@@ -460,7 +460,7 @@ Decoded DCR Example:
 }
 ```
 
-AS has `dcrSsaValidationConfigs` configuration value which holds json array. It can be used to validated both DCR and SSA.
+AS has `dcrSsaValidationConfigs` configuration value which holds json array. It can be used to validate both DCR and SSA.
 
 Single item of this array has following properties:
 
@@ -552,8 +552,8 @@ SSA is validated based on `softwareStatementValidationType` which is enum.
    1. `type` MUST be equal to `SSA` value
    1. `issuers` MUST have value which equals to `iss` claim in DCR.
 1. **softwareStatementValidationType**=*script* - jwks and hmac secret are returned by dynamic client registration script
-1. **softwareStatementValidationType**=*jwks_uri*, allows to specify jwks_uri claim name from software_statement. Claim name specified by `softwareStatementValidationClaimName` configuration property.
-1. **softwareStatementValidationType**=*jwks*, allows to specify jwks claim name from software_statement. Claim name specified by `softwareStatementValidationClaimName` configuration property.
+1. **softwareStatementValidationType**=*jwks_uri*, allows specifying jwks_uri claim name from software_statement. Claim name specified by `softwareStatementValidationClaimName` configuration property.
+1. **softwareStatementValidationType**=*jwks*, allows specifying jwks claim name from software_statement. Claim name specified by `softwareStatementValidationClaimName` configuration property.
 1. **softwareStatementValidationType**=*none*, no validation.
 
 ### Debugging DCR
@@ -692,7 +692,7 @@ curl -X PATCH -H 'Content-Type: application/json-patch+json' \
 ```
 
 ### Customizing the behavior of the AS using Interception script
-Janssen's allows developers to register a client with the Authorization Server (AS) without any intervention by the administrator. By default, all clients are given the same default scopes and attributes. Through the use of an interception script, this behavior can be modified. These scripts can be used to analyze the registration request and apply customizations to the registered client. For example, a client can be given specific scopes by analyzing the [Software Statement](https://www.rfc-editor.org/rfc/rfc7591.html#section-2.3) that is sent with the registration request.
+Janssen Server allows developers to register a client with the Authorization Server (AS) without any intervention by the administrator. By default, all clients are given the same default scopes and attributes. Through the use of an interception script, this behavior can be modified. These scripts can be used to analyze the registration request and apply customizations to the registered client. For example, a client can be given specific scopes by analyzing the [Software Statement](https://www.rfc-editor.org/rfc/rfc7591.html#section-2.3) that is sent with the registration request.
 
 Learn more in the [Client Registration Script Guide](../../../script-catalog/client_registration/client-registration.md)
 

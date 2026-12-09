@@ -16,7 +16,7 @@ KeyStore stores the following type of data:
   - Secret Keys.
 
 KeyStore are used by follow crypto primitives:
-  - asymetric encryption;
+  - asymmetric encryption;
   - digital signature;
   - symmetric-key algorithm.
 
@@ -35,9 +35,9 @@ There is some set of standardized KeyStore formats. Janssen applications use fol
 
 ## Installed KeyStore files
 
-Janssen installs KeyStore files in the directory: **/etc/certs**.
+Janssen Server installs KeyStore files in the directory: **/etc/certs**.
 
-Follow Keystore files are used by Janssen:
+Follow Keystore files are used by Janssen Server:
 
   - jans-auth-keys.pkcs12
   - smtp-keys.pkcs12
@@ -1018,15 +1018,15 @@ ExtendedKeyUsages [
 *******************************************
 ```
 
-All keys are saved in aliases. Every alias has follow format:
+All keys are saved in aliases. Every alias has the following format:
 **KeyOpsType + GUID + Use + Algorithm**.
 
 Where:
   - KeyOpsType: values **Connect** | **SSA**
   - Use: **sig** (signature) | **enc** (encryption) 
   - Algorithm:   
-      if **Use == sig** follow algorithm values are used: **RS256 RS384 RS512 ES256 ES256K ES384 ES512 PS256 PS384 PS512 EdDSA**  
-      if **Use == enc** follow algorithm values are used: **RSA1_5 RSA-OAEP RSA-OAEP-256 ECDH-ES ECDH-ES+A128KW ECDH-ES+A192KW ECDH-ES+A256KW**  
+      if **Use == sig** the following algorithm values are used: **RS256 RS384 RS512 ES256 ES256K ES384 ES512 PS256 PS384 PS512 EdDSA**  
+      if **Use == enc** the following algorithm values are used: **RSA1_5 RSA-OAEP RSA-OAEP-256 ECDH-ES ECDH-ES+A128KW ECDH-ES+A192KW ECDH-ES+A256KW**  
 .
 
 This Key Store is used for keys/certificates keeping, which are used by the OpenID provider (**jans-auth-server**).
@@ -1083,7 +1083,7 @@ Alias **smtp_sig_ec256** contains self-signed certificate. User/Admin can update
 
 ### BCFKS KeyStore
 
-Janssen also supports **BCFKS** format of KeyStore. As a rule this format is used on **RHEL/DISA-STIG** OS. Access to this type of KeyStore is provided by **BCFIPS** crypto provider. Modules of cryptoprovider can be found (after installing on **RHEL/DISA-STIG** OS) here:
+Janssen Server also supports **BCFKS** format of KeyStore. As a rule this format is used on **RHEL/DISA-STIG** OS. Access to this type of KeyStore is provided by **BCFIPS** crypto provider. Modules of cryptoprovider can be found (after installing on **RHEL/DISA-STIG** OS) here:
 
   - /var/gluu/dist/app/bc-fips-1.0.2.3.jar
   - /var/gluu/dist/app/bcpkix-fips-1.0.6.jar

@@ -25,7 +25,6 @@ use jans_trace_core::Limits;
 use jans_trace_core::assertion::{SignedAssertion, batch_body};
 use jans_trace_core::signature::TraceSigner;
 use tokio::sync::mpsc;
-use tokio::task::JoinError;
 use tokio_util::sync::CancellationToken;
 use uuid7::Uuid;
 
@@ -43,8 +42,8 @@ use crate::common::retry::{
 use crate::lock::{BulkItemResult, BulkSink, PostBulkError, RequestRefusal, WORKER_HTTP_RETRY_DUR};
 use crate::log::interface::LogWriter;
 use crate::log::{BaseLogEntry, LogEntry, LogLevel, Logger};
-use crate::rt::sleep;
 use crate::rt::{JoinHandle, spawn_task};
+use crate::rt::{Steps, TaskEnded, run_steps, sleep};
 
 /// Lock error ids of a record Lock failed to store: the same bytes may succeed later.
 const TRANSIENT_ERRORS: [&str; 2] = ["storage_failure", "crypto_unavailable"];
@@ -522,8 +521,7 @@ impl Emitter {
         let chain_id = chain.chain_id();
         let first = chain.next_sequence();
         let record_ids: Vec<Uuid> = drafts.iter().map(|draft| draft.record_id).collect();
-        let signed =
-            sign_batch_offloaded(chain, drafts, Arc::clone(&self.signer), self.limits).await;
+        let signed = sign_batch(chain, drafts, Arc::clone(&self.signer), self.limits).await;
         let SignedBatch { chain, results } = match signed {
             Ok(signed) => signed,
             Err(err) => {
@@ -531,7 +529,8 @@ impl Emitter {
                     LogLevel::ERROR,
                     None,
                     format!(
-                        "{err}; its {} TRACE records and the producer chain {chain_id} are lost",
+                        "TRACE signing task failed: {err}; its {} TRACE records and the producer \
+                         chain {chain_id} are lost",
                         record_ids.len()
                     ),
                 );
@@ -675,6 +674,7 @@ impl Emitter {
                 Err(
                     err @ (PostBulkError::Rejected { .. }
                     | PostBulkError::NotSent { .. }
+                    | PostBulkError::UnusableToken(_)
                     | PostBulkError::UnreadableResponse { .. }),
                 ) => Attempt::Final(err),
             }
@@ -714,7 +714,9 @@ impl Emitter {
                 );
                 // Lock never saw a request that could not be sent, so it refused nothing.
                 let event = match err {
-                    PostBulkError::NotSent(_) => EmitterEvent::Dropped,
+                    PostBulkError::NotSent(_) | PostBulkError::UnusableToken(_) => {
+                        EmitterEvent::Dropped
+                    },
                     _ => EmitterEvent::Rejected,
                 };
                 self.count(event, records);
@@ -1036,46 +1038,31 @@ impl Emitter {
     }
 }
 
-/// What a signing task hands back: the chain, moved past every signed record,
-/// and one result per draft, in draft order.
+/// What signing hands back: the chain, moved past every signed record, and one
+/// result per draft, in draft order.
 struct SignedBatch {
     chain: ProducerChain,
     results: Vec<Result<SignedAssertion, AppendError>>,
 }
 
-/// The signing task panicked, and the chain it held is gone with it.
-#[derive(Debug, thiserror::Error)]
-#[error("TRACE signing task failed: {0}")]
-struct SignTaskPanicked(JoinError);
-
-/// Signs `drafts` in order on `chain`, off the async runtime: a batch of a
-/// hundred records is a few milliseconds of CPU, which would stall the
-/// authorization requests sharing the runtime. The chain moves into the task
-/// and comes back.
-///
-/// Native only, as TRACE is off on WASM. When it comes there, a `cfg(wasm32)`
-/// branch signs inline and calls `tokio::task::yield_now()` every n records,
-/// counted rather than timed, as `std::time::Instant` is not available on
-/// `wasm32-unknown-unknown`.
-async fn sign_batch_offloaded(
-    mut chain: ProducerChain,
+/// Signs `drafts` in order on `chain`. A batch of a hundred records is a few
+/// milliseconds of CPU, so it runs through [`run_steps`], which keeps it from
+/// stalling the authorization requests that share the runtime. The chain moves
+/// into the run and comes back; a panic takes it with it.
+async fn sign_batch(
+    chain: ProducerChain,
     drafts: Vec<RecordDraft>,
     signer: Arc<dyn TraceSigner>,
     limits: Limits,
-) -> Result<SignedBatch, SignTaskPanicked> {
-    #[expect(
-        clippy::disallowed_methods,
-        reason = "TRACE is rejected on WASM before it starts"
-    )]
-    tokio::task::spawn_blocking(move || {
-        let results = drafts
-            .iter()
-            .map(|draft| chain.append(draft, signer.as_ref(), &limits))
-            .collect();
-        SignedBatch { chain, results }
+) -> Result<SignedBatch, TaskEnded> {
+    let Steps { state, outputs } = run_steps(chain, drafts, move |chain, draft| {
+        chain.append(&draft, signer.as_ref(), &limits)
     })
-    .await
-    .map_err(SignTaskPanicked)
+    .await?;
+    Ok(SignedBatch {
+        chain: state,
+        results: outputs,
+    })
 }
 
 #[cfg(test)]
@@ -1100,14 +1087,16 @@ mod tests {
     use crate::bootstrap_config::TraceConfig;
     use crate::common::app_types::PdpID;
     use crate::common::policy_store::test_utils::fixtures;
-    use crate::lock::{BulkItemResult, BulkSink, PostBulkError, RejectedStatus};
+    use crate::lock::{
+        BulkItemResult, BulkSink, InvalidAccessToken, PostBulkError, RejectedStatus,
+    };
     use crate::log::{LogStrategy, TEST_LOGGER, gen_uuid7};
     use crate::trace::record::{
         DecisionFacts, IssuerRef, Outcome, PolicyFacts, RecordDraft, TokenRef,
     };
     use crate::trace::test_utils::{CjarStore, cjar_store};
     use crate::trace::{ProducerKey, TraceRecordStatus, TraceRecorder};
-    use crate::{LogConfig, LogStorage, LogTypeConfig, MemoryLogConfig};
+    use crate::{LogConfig, LogStorage, LogTtl, LogTypeConfig, MemoryLogConfig};
 
     /// RFC 8410 section 10.3 example key: public test vector, not a secret.
     const KEY_PEM: &str = include_str!("../../../test_files/trace/producer_ed25519.pem");
@@ -1124,6 +1113,8 @@ mod tests {
         Rejected,
         /// The request could not be sent at all, as with a refused redirect.
         NotSent,
+        /// Lock Server reissued a token that cannot be sent.
+        UnusableToken,
         /// Per record: `None` accepted, `Some(id)` rejected with that error id.
         PerRecord(Vec<Option<&'static str>>),
         /// The whole request refused with `400 invalid_request` and this reason.
@@ -1202,6 +1193,7 @@ mod tests {
                     error: Some("access_denied".to_string()),
                     reason: None,
                 }),
+                Reply::UnusableToken => Err(PostBulkError::UnusableToken(InvalidAccessToken)),
                 Reply::NotSent => Err(PostBulkError::NotSent(
                     crate::http::FinalFailure::InvalidRequest(
                         reqwest::Client::new()
@@ -1428,7 +1420,7 @@ mod tests {
         Arc::new(LogStrategy::new(
             &LogConfig {
                 log_type: LogTypeConfig::Memory(MemoryLogConfig {
-                    log_ttl: 60,
+                    log_ttl: LogTtl::from_secs(60),
                     max_item_size: None,
                     max_items: None,
                 }),
@@ -2138,6 +2130,33 @@ mod tests {
             stats.get("trace.dropped"),
             Some(&1),
             "a record whose request could not be sent is given up"
+        );
+        assert_eq!(
+            stats.get("trace.rejected").copied().unwrap_or(0),
+            0,
+            "Lock never saw the request, so it refused nothing"
+        );
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn an_unusable_reissued_token_drops_the_batch_without_retry() {
+        let lock = FakeLock::new([Reply::UnusableToken]);
+        let metrics = metrics();
+        let emitter = start(params(lock.clone(), metrics.clone()), 4, [draft()]);
+
+        lock.bodies(1).await;
+        emitter.handle.shut_down().await;
+
+        assert_eq!(
+            lock.bodies(0).await.len(),
+            1,
+            "the batch is not sent again, neither by a retry nor on shutdown"
+        );
+        let stats = metrics.snapshot_and_reset().operational_stats;
+        assert_eq!(
+            stats.get("trace.dropped"),
+            Some(&1),
+            "a record that cannot be sent with the reissued token is given up"
         );
         assert_eq!(
             stats.get("trace.rejected").copied().unwrap_or(0),

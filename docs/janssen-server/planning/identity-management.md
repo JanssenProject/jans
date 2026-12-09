@@ -26,7 +26,7 @@ an open-source IDM platform like [Evolveum Midpoint](https://evolveum.com).
 Or you might have a human IDM--"Hey Bob, we hired a new person. Can you add
 her?"
 
-The Janssen platform does not include an IDM component. Fundamentally, Janssen
+The Janssen platform does not include an IDM component. Fundamentally, Janssen Server
 is a consumer of identity data. One of the most common ways for identity data
 to make its way to the Janssen database is via the [SCIM](https://simplecloud.info)
 interface. This is an API that has a `/users` endpoint, to which an IDM system
@@ -44,11 +44,11 @@ has only two silos of identity data: Jans Auth Server and a MongoDB database
 record. In a case like this, when a person registers through a Person
 Authn Interception Script or Agama flow, you could call an API which updates
 the MongoDB database. It's also possible to implement approval workflows using
-UMA. For example, an API might require an UMA access token (i.e. an RPT token),
+UMA. For example, an API might require a UMA access token (i.e. an RPT token),
 and obtaining this token may require the consent of two different individuals.
 
 But it is worth remembering that the Janssen Platform was not purpose-built for
 IDM, and therefore any implementation for such use cases should be tactical.
 You may have to build many features yourself. Especially for enterprise
 workforce applications, you should seriously consider using off-the-shelf
-software before writing too much code in Janssen.
+software before writing too much code in Janssen Server.

@@ -12,7 +12,7 @@ tags:
 
 Health checks are used to determine if a container is working as it should or not. This is done in Kubernetes using probes.
 
-Jans deployed components uses two types of probes:
+Janssen Server deployed components uses two types of probes:
 
 1.  [Readiness probes](https://kubernetes.io/docs/tasks/configure-pod-container/configure-liveness-readiness-startup-probes/): used to know when a container is ready to start accepting traffic
 
@@ -26,7 +26,7 @@ Here is a list of the liveness and readiness probes of the deployed jans compone
 ### auth-server
 
 Auth-sever executes the python3 [healthcheck.py](https://github.com/JanssenProject/jans/blob/main/docker-jans-auth-server/scripts/healthcheck.py) in liveness and readiness probes.
-This python scripts parses the healthcheck endpoint to make sure the status is up.
+This Python script parses the healthcheck endpoint to make sure the status is up.
 
 ```yaml
   livenessProbe:
@@ -52,7 +52,7 @@ This python scripts parses the healthcheck endpoint to make sure the status is u
 ```
 ### config-api
 
-The health check of liveness and readiness probes is a HTTP GET request against a config-api endpoint
+The health check of liveness and readiness probes is an HTTP GET request against a config-api endpoint
 
 ```yaml
   livenessProbe:
@@ -76,7 +76,7 @@ The health check of liveness and readiness probes is a HTTP GET request against 
 ```
 ### fido2
 
-The health check of liveness and readiness probes is a HTTP GET request against a fido2 endpoint
+The health check of liveness and readiness probes is an HTTP GET request against a fido2 endpoint
 
 ```yaml
   livenessProbe:
@@ -101,7 +101,7 @@ The health check of liveness and readiness probes is a HTTP GET request against 
 
 ### scim
 
-The health check of liveness and readiness probes is a HTTP GET request against a scim endpoint
+The health check of liveness and readiness probes is an HTTP GET request against a scim endpoint
 
 ```yaml
   livenessProbe:

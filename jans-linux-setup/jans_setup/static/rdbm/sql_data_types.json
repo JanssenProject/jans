@@ -4,6 +4,14 @@
       "type": "TEXT"
     }
   },
+  "datBin": {
+    "mysql": {
+      "type": "BLOB"
+    },
+    "pgsql": {
+      "type": "BYTEA"
+    }
+  },
   "clntDat": {
     "mysql": {
       "type": "TEXT"
@@ -1111,6 +1119,22 @@
     }
   },
   "jansTraceReceivedAtMs": {
+    "mysql": {
+      "type": "BIGINT"
+    },
+    "pgsql": {
+      "type": "BIGINT"
+    }
+  },
+  "jansTraceRetentionKeyMs": {
+    "mysql": {
+      "type": "BIGINT"
+    },
+    "pgsql": {
+      "type": "BIGINT"
+    }
+  },
+  "jansTraceRemovedAtMs": {
     "mysql": {
       "type": "BIGINT"
     },

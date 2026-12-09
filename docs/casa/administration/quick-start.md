@@ -21,7 +21,7 @@ Jans Casa can be used with [Janssen Server](https://jans.io) or [Gluu Flex Serve
 
 The "out-of-the-box" login experience in Casa consists of the usual username and password prompt. To start leveraging a stronger authentication login to Casa with an administrative account (visit `https://<your-server-name>/jans-casa`) and activate the [methods](./admin-console.md#authentication-methods) you want to offer Casa users.
 
-**Important**: usage of OTP via SMS requires the setup of a [Twilio](https://twilio.com) account and populating configuration properties of flow `io.jans.casa.authn.twilio_sms` found in Casa Agama project. You can do the latter via [TUI](../../janssen-server/config-guide/auth-server-config/agama-project-configuration.md#agama-project-configuration-screen). We encourage you to use the online Twilio testing tools beforehand to ensure you can send SMS to the countries you are targetting.
+**Important**: usage of OTP via SMS requires the setup of a [Twilio](https://twilio.com) account and populating configuration properties of flow `io.jans.casa.authn.twilio_sms` found in Casa Agama project. You can do the latter via [TUI](../../janssen-server/config-guide/auth-server-config/agama-project-configuration.md#agama-project-configuration-screen). We encourage you to use the online Twilio testing tools beforehand to ensure you can send SMS to the countries you are targeting.
 
 ### Add the strong authentication settings plugin
 
@@ -40,7 +40,7 @@ Click [here](./2fa-basics.md) to learn more about 2FA in Casa.
 
 ## Finish configuration
 
-Once you are done with testing, you may use casa as the default authentication method of
+Once you are done with testing, you may use Casa as the default authentication method of
 Janssen Server using [TUI](../../janssen-server/config-guide/config-tools/jans-tui/README.md)
  to log in users via Casa for all applications the server protects.
 
@@ -48,11 +48,11 @@ Finally, as a security measure you can thoroughly disable access to the administ
 
 1. Connect to your server
 1. Navigate to `/opt/jans/jetty/jans-casa`
-1. remove file `.administrable` (ie. `rm .administrable`)
+1. remove file `.administrable` (i.e. `rm .administrable`)
 
 If you want to make the admin console available again you need to recreate the marker file:
 
-1. Create an empty file (eg. `touch .administrable`)
+1. Create an empty file (e.g. `touch .administrable`)
 1. Run `chown casa:casa .administrable` (do this only if you are on FIPS environment)
 1. Logout in case you have an open browser session, and login again
 

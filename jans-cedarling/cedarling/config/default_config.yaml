@@ -2,6 +2,7 @@ CEDARLING_APPLICATION_NAME: My App
 CEDARLING_POLICY_STORE_URI: ""
 CEDARLING_LOG_TYPE: "memory"
 CEDARLING_LOG_LEVEL: "DEBUG"
+# Seconds; 0 is raised to 1, values above 10 years are capped to 10 years.
 CEDARLING_LOG_TTL: 60
 CEDARLING_LOCAL_JWKS: null
 CEDARLING_POLICY_STORE_LOCAL: null
@@ -36,8 +37,10 @@ CEDARLING_TRACE: "disabled"
 # CEDARLING_TRACE_SIGNING_KEY_PEM: null
 # Defaults to the key thumbprint (sha256:<hex>).
 # CEDARLING_TRACE_SIGNING_KID: null
-# "discovered" (or a blank value) takes trace_bulk_endpoint from the Lock Server well-known
-# configuration. Must be https, or http only to a loopback host: the Lock token goes with it.
+# "discovered" (or a blank value) takes trace_bulk_endpoint from the Lock Server
+# .well-known/govops-trace-configuration, next to CEDARLING_LOCK_SERVER_CONFIGURATION_URI,
+# else from lock-server-configuration (older Lock Servers publish it only there).
+# Must be https, or http only to a loopback host: the Lock token goes with it.
 # CEDARLING_TRACE_ENDPOINT: "discovered"
 # "rest" or "grpc" (requires the grpc feature); independent of CEDARLING_LOCK_TRANSPORT.
 # gRPC uses only the scheme, host and port of CEDARLING_TRACE_ENDPOINT.

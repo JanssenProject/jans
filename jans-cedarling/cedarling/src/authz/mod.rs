@@ -1647,7 +1647,7 @@ mod trace_record_tests {
     use crate::trace::test_utils::{CjarStore, dolphin_token, multi_issuer_store};
     use crate::trace::{Outcome, TraceRecorder};
     use crate::{
-        CustomTokenError, CustomTokenProcessor, LogConfig, LogStorage, LogTypeConfig,
+        CustomTokenError, CustomTokenProcessor, LogConfig, LogStorage, LogTtl, LogTypeConfig,
         MemoryLogConfig, ProcessedTokenClaims, TokenInput,
     };
 
@@ -1708,7 +1708,7 @@ mod trace_record_tests {
         Arc::new(LogStrategy::new(
             &LogConfig {
                 log_type: LogTypeConfig::Memory(MemoryLogConfig {
-                    log_ttl: 60,
+                    log_ttl: LogTtl::from_secs(60),
                     max_item_size: None,
                     max_items: None,
                 }),
