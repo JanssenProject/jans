@@ -1000,7 +1000,8 @@ paths:
               schema:
                 $ref: "#/components/schemas/TraceErrorResponse"
         "502":
-          description: Lock is unavailable or its response could not be read
+          description: "Lock is unavailable, its response could not be read, or its\
+            \ response exceeded the proxy size limit"
         "500":
           description: InternalServerError
           content:
@@ -1100,7 +1101,8 @@ paths:
               schema:
                 $ref: "#/components/schemas/TraceErrorResponse"
         "502":
-          description: Lock is unavailable or its response could not be read
+          description: "Lock is unavailable, its response could not be read, or its\
+            \ response exceeded the proxy size limit"
         "500":
           description: InternalServerError
           content:
@@ -1776,9 +1778,6 @@ components:
       type: object
     JsonNode:
       type: object
-      description: "The complete producer-signed assertion as a parsed JSON value.\
-        \ A re-emission: member order, whitespace and number formatting can differ\
-        \ from the received text. Use assertion_raw for the exact text"
     TraceExecutionResponse:
       type: object
       properties:
