@@ -119,7 +119,7 @@ This nested block defines WebAuthn and FIDO2 attestation and assertion policy be
 | `fido2TraceEnabled` | Boolean | `false` | Planned. Master switch for emitting signed, hash-chained `FIDO_CEREMONY` records to the Lock Server. See [TRACE producer](trace-producer.md). |
 | `fido2TraceProducerId` | String | none | Planned. Stable producer ID for this FIDO Server, fleet or per node. Required when `fido2TraceEnabled` is `true`; records are not sent without it. A changed ID may need new Lock producer authorization. |
 | `fido2TraceChainGenesis` | String | `first_observed` | Planned. Chain genesis mode: `pre_registered` (Lock knows the genesis in advance) or `first_observed`. |
-| `fido2TraceIncludeCredentialIdHash` | Boolean | `true` | Planned. Whether records include `credential_id_hash`, a hash of the WebAuthn credential ID. |
+| `fido2TraceIncludeCredentialIdHash` | Boolean | `false` | Whether records include `credential_id_hash`, a hash of the WebAuthn credential ID. |
 | `fido2TraceIncludeAttestationDetail` | Boolean | `false` | Planned. Whether records include optional signed attestation and MDS trust detail. |
 | `fido2TraceEndpoint` | String | discovered | Planned. Lock Server TRACE ingestion endpoint, `/jans-lock/api/v1/audit/trace`. When empty it may default to the discovered Lock audit endpoint. |
 | `fido2TraceKeyStorePath` | String | — | Planned. Path to a BCFKS keystore file that holds the Ed25519 TRACE producer signing key. The key stays in the file and is never stored in configuration. |

@@ -329,7 +329,7 @@
 
 - Required: No
 
-- Default value: true
+- Default value: false
 
 
 ## fido2TraceKeyAlias
