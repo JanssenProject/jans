@@ -8,6 +8,7 @@ import io.jans.agama.dsl.error.SyntaxException;
 import io.jans.agama.engine.service.*;
 import io.jans.agama.model.*;
 import io.jans.orm.PersistenceEntryManager;
+import io.jans.orm.PersistenceEntryManager.PERSITENCE_TYPES;
 import io.jans.orm.search.filter.Filter;
 
 import jakarta.annotation.PostConstruct;
@@ -71,13 +72,20 @@ public class Deployer {
     @Inject
     private LabelsService lbls;
 
-    private Base64.Encoder b64Encoder;
-    private Base64.Decoder b64Decoder;
+    private final String assetsDir;
     
     private Map<String, Long> projectsFinishTimes;    
     private Map<String, Set<String>> projectsBasePaths;
     private Map<String, Set<String>> projectsFlows;
     private Map<String, Set<String>> projectsLibs;
+
+    public Deployer() {
+        this(ASSETS_DIR);
+    }
+
+    Deployer(String assetsDir) {
+        this.assetsDir = assetsDir;
+    }
     
     public void process() throws IOException {
         
@@ -114,16 +122,17 @@ public class Deployer {
         DeploymentDetails dd = new DeploymentDetails();
 
         Deployment dep = entryManager.find(dn, Deployment.class, null);
-        String b64EncodedAssets = dep.getAssets();
-        //Here, b64EncodedAssets has the layout of a .gama file
+        String encodedAssets = dep.getAssets();
+        byte[] binaryAssets = dep.getBinaryAssets();
+        boolean sql = isSql(dn);
         dep.setTaskActive(true);
-        dep.setAssets(null);
+        dep.storeAssets(null, sql);
 
         logger.info("Marking deployment task as active");
         //This merge helps other nodes/pods not to take charge of this very deployment task
         entryManager.merge(dep);
 
-        Path p = extractGamaFile(b64EncodedAssets);
+        Path p = extractGamaFile(archiveBytes(encodedAssets, binaryAssets));
         String tmpdir = p.toString();
         dd.setProjectMetadata(computeMetadata(name, tmpdir));
 
@@ -142,7 +151,7 @@ public class Deployer {
                     projectsFlows.put(prjId, flowIds);
 
                     ZipFile zip = compileAssetsArchive(p, pweb, plib, prjBasepath);
-                    byte[] bytes = extractZipFileWithPurge(zip, ASSETS_DIR,
+                    byte[] bytes = extractZipFileWithPurge(zip, assetsDir,
                             projectsBasePaths.get(prjId), projectsLibs.get(prjId));
 
                     Set<String> basePaths = Set.of(prjBasepath);
@@ -155,8 +164,7 @@ public class Deployer {
 
                     dd.setFolders(new ArrayList<>(basePaths));
                     dd.setLibs(new ArrayList<>(libsPaths));
-                    //Update binary in DB - not a gama file anymore!
-                    dep.setAssets(new String(b64Encoder.encode(bytes), UTF_8));
+                    dep.storeAssets(bytes, sql);
                     lbls.addLabels(prjBasepath);
                 }
             } catch (Exception e) {
@@ -420,15 +428,16 @@ public class Deployer {
             if (finishedAt == null || finishedAt < d.getFinishedAt().getTime()) {
                 try {
                     //Retrieve associated assets
-                    String b64EncodedAssets = entryManager.find(d.getDn(), Deployment.class, 
-                            new String[]{ Deployment.ASSETS_ATTR }).getAssets();
+                    String[] attributes = isSql(d.getDn())
+                            ? new String[]{ Deployment.ASSETS_ATTR, Deployment.BINARY_ASSETS_ATTR }
+                            : new String[]{ Deployment.ASSETS_ATTR };
+                    Deployment archive = entryManager.find(d.getDn(), Deployment.class, attributes);
+                    byte[] assets = archiveBytes(archive.getAssets(), archive.getBinaryAssets());
 
                     if (finishedAt != null) {
                         purge(projectsBasePaths.get(prjId), projectsLibs.get(prjId));
                     }
-                    if (b64EncodedAssets != null) {
-                        extract(b64EncodedAssets, ASSETS_DIR);
-                    }
+                    extract(assets, assetsDir);
 
                     logger.info("Assets of project {} were synced", name);
                     lbls.addLabels(makeShortSafePath(prjId));
@@ -562,7 +571,7 @@ public class Deployer {
         if (dirs != null) {
             for (String dir : dirs) {
                 for (String subdir : ASSETS_SUBDIRS) {
-                    Path p = Paths.get(ASSETS_DIR, subdir, dir);
+                    Path p = Paths.get(assetsDir, subdir, dir);
 
                     if (Files.isDirectory(p)) {
                         logger.info("Flushing folder {}", p);
@@ -580,7 +589,7 @@ public class Deployer {
             if (f.endsWith(".jar")) {
                 p = Paths.get(CUST_LIBS_DIR, f);
             } else {
-                p = Paths.get(ASSETS_DIR, SCRIPTS_SUBDIR, f);
+                p = Paths.get(assetsDir, SCRIPTS_SUBDIR, f);
             }
 
             logger.debug("Removing file {}", f);
@@ -589,14 +598,19 @@ public class Deployer {
         
     }
 
-    private void extract(String b64EncodedAssets, String destination) throws IOException {
-        
-        if (b64EncodedAssets == null) return;
+    private boolean isSql(String dn) {
+        return PERSITENCE_TYPES.sql.name().equals(entryManager.getPersistenceType(dn));
+    }
+
+    private static byte[] archiveBytes(String encodedAssets, byte[] binaryAssets) {
+        return encodedAssets == null ? binaryAssets : Base64.getDecoder().decode(encodedAssets);
+    }
+
+    private void extract(byte[] archive, String destination) throws IOException {
+        if (archive == null) return;
 
         Path p = Files.createTempFile​(rndName(), null);
-        logger.debug("Dumping decoded Base64 representation to {}", p);
-        Files.write(p, b64Decoder.decode(b64EncodedAssets.getBytes(UTF_8)));
-
+        Files.write(p, archive);
         try (ZipFile zip = new ZipFile(p.toFile())) {
             logger.info("Extracting contents of {} to {}", p, destination);
             zip.extractAll(destination);
@@ -607,12 +621,12 @@ public class Deployer {
 
     }
     
-    private Path extractGamaFile(String b64EncodedContents) throws IOException {
+    private Path extractGamaFile(byte[] archive) throws IOException {
 
         Path p = Files.createTempDirectory(rndName());
         logger.info("Extracting .gama file to {}", p);
 
-        extract(b64EncodedContents, p.toString());
+        extract(archive, p.toString());
         return p;
         
     }    
@@ -720,8 +734,6 @@ public class Deployer {
     @PostConstruct
     private void init() {
 
-        b64Encoder = Base64.getEncoder();
-        b64Decoder = Base64.getDecoder();
         projectsBasePaths = new HashMap<>();
         projectsFinishTimes = new HashMap<>();
         projectsFlows = new HashMap<>();
