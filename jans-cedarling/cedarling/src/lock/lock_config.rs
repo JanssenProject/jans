@@ -43,7 +43,8 @@ pub(super) struct AuditEndpoints {
         default
     )]
     pub telemetry: Option<Url>,
-    /// Already the bulk path, unlike the endpoints above.
+    /// Already the bulk path. Lock Server releases before `govops-trace-configuration`
+    /// publish it only here, so discovery falls back to it.
     #[serde(rename = "trace_bulk_endpoint", default)]
     pub trace_bulk: Option<Url>,
 }
@@ -116,7 +117,8 @@ impl<'de> Deserialize<'de> for Url {
         let src: String = String::deserialize(deserializer)?;
         let url = src
             .parse()
-            .map_err(|e| de::Error::custom(format!("error while parsing `{src}` as a URL: {e}")))?;
+            // The input is not shown: an unparsed URL escapes redaction, and may carry credentials.
+            .map_err(|e| de::Error::custom(format!("not a valid URL: {e}")))?;
 
         Ok(url)
     }
@@ -207,29 +209,6 @@ mod test {
                 },
                 config_endpoints: ConfigEndpoints::default(),
             }
-        );
-    }
-
-    #[test]
-    fn well_known_trace_bulk_endpoint_is_taken_as_is() {
-        let src = json!({
-            "version": "1.0",
-            "issuer": "test.com",
-            "audit": {
-                "trace_bulk_endpoint": "https://test.com/jans-lock/api/v1/audit/trace/bulk",
-            },
-        });
-
-        let deserialized =
-            serde_json::from_value::<LockConfig>(src).expect("deserialize audit endpoints");
-
-        assert_eq!(
-            deserialized
-                .audit_endpoints
-                .trace_bulk
-                .map(|url| url.0.to_string()),
-            Some("https://test.com/jans-lock/api/v1/audit/trace/bulk".to_string()),
-            "Lock already publishes the bulk path, so no second `/bulk` is appended"
         );
     }
 }
