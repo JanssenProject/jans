@@ -124,7 +124,7 @@ class HttpdInstaller(BaseInstaller, SetupUtils):
             current_modules = result.strip().split()
             for amod in current_modules:
                 if not amod in mods_enabled:
-                    self.run([cmd_a2dismod, '-f', amod])
+                    self.run([cmd_a2dismod, amod])
             for amod in mods_enabled:
                 if not amod in current_modules:
                     self.run([cmd_a2enmod, amod])
