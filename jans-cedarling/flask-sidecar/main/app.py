@@ -33,7 +33,7 @@ def create_app():
     )
     app.config.from_object(ConfigLoader.set_config())
     api.init_app(app)
-    cors.init_app(app, resources=r"/cedarling")
+    cors.init_app(app, resources=r"/access")
     try:
         cedarling.init_app(app)
     except Exception as e:
