@@ -113,15 +113,18 @@ public class DeviceRegistrationService {
 	public void migrateToFido2(List<DeviceRegistration> fidoRegistrations, String origin, String username) {
 		for (DeviceRegistration fidoRegistration: fidoRegistrations) {
 
-			Fido2RegistrationData fido2RegistrationData;
+			byte[] cosePublicKey;
 			try {
-				fido2RegistrationData = convertToFido2RegistrationData(origin, username, fidoRegistration);
+				JsonNode coseKey = coseService.convertECKeyToUncompressedPoint(
+						base64Service.urlDecode(fidoRegistration.getDeviceRegistrationConfiguration().getPublicKey()));
+				cosePublicKey = dataMapperService.cborWriteAsBytes(coseKey);
 			} catch (IOException ex) {
-				log.error("Faield to migrate Fido to Fido2 device: {}" , fidoRegistration.getId());
+				log.error("Failed to migrate Fido to Fido2 device: {}", fidoRegistration.getId());
 				continue;
 			}
 
 			// Save converted Fido2 entry
+			Fido2RegistrationData fido2RegistrationData = convertToFido2RegistrationData(origin, username, fidoRegistration);
 			Date enrollmentDate = fidoRegistration.getCreationDate();
 			Fido2RegistrationEntry fido2RegistrationEntry = registrationPersistenceService.buildFido2RegistrationEntry(fido2RegistrationData);
 			
@@ -131,17 +134,10 @@ public class DeviceRegistrationService {
 			
 			fido2RegistrationEntry.setDisplayName(fidoRegistration.getDisplayName());
 			fido2RegistrationEntry.setPublicKeyId(fido2RegistrationData.getPublicKeyId());
+			fido2RegistrationEntry.setPublicKeyIdHash(registrationPersistenceService.getPublicKeyIdHash(fido2RegistrationData.getPublicKeyId()));
+			registrationPersistenceService.storeCosePublicKey(fido2RegistrationEntry, cosePublicKey);
 			persistenceEntryManager.persist(fido2RegistrationEntry);
 
-//			Testing code
-//			JsonNode uncompressedECPointNode;
-//			try {
-//				uncompressedECPointNode = dataMapperService.cborReadTree(base64Service.urlDecode(fido2RegistrationData.getUncompressedECPoint()));
-//	            PublicKey publicKey = coseService.createUncompressedPointFromCOSEPublicKey(uncompressedECPointNode);
-//			} catch (IOException e) {
-//				e.printStackTrace();
-//			}
-	        
 	        // Mark Fido registration entry as migrated
 	        fidoRegistration.setStatus(DeviceRegistrationStatus.MIGRATED);
 	        fidoRegistration.setDeletable(false);
@@ -151,7 +147,7 @@ public class DeviceRegistrationService {
 	}
 
 	protected Fido2RegistrationData convertToFido2RegistrationData(String origin, String username,
-			DeviceRegistration fidoRegistration) throws IOException {
+			DeviceRegistration fidoRegistration) {
 		Fido2RegistrationData registrationData = new Fido2RegistrationData();
 		
 		registrationData.setCreatedDate(fidoRegistration.getCreationDate());
@@ -161,10 +157,6 @@ public class DeviceRegistrationService {
 
 		registrationData.setUsername(username);
 		registrationData.setOrigin(origin);
-
-		JsonNode uncompressedECPoint = coseService.convertECKeyToUncompressedPoint(
-				base64Service.urlDecode(fidoRegistration.getDeviceRegistrationConfiguration().getPublicKey()));
-		registrationData.setUncompressedECPoint(base64Service.urlEncodeToString(dataMapperService.cborWriteAsBytes(uncompressedECPoint)));
 
 		registrationData.setPublicKeyId(fidoRegistration.getKeyHandle());
 
