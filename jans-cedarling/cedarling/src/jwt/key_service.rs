@@ -220,7 +220,8 @@ impl KeyService {
     /// Re-fetches the JWKS at `jwks_uri`, replaces the keys of `iss`, and
     /// returns the server's refresh-timing hint — the freshness lifetime from
     /// `Cache-Control: max-age` (or `Expires`) minus the `Age` header — for use
-    /// as the next refresh interval. `None` when the server gave no hint.
+    /// as the next refresh interval. `None` when the server gave no hint or
+    /// sent `no-cache`/`no-store`, which suppress it.
     pub(super) async fn refresh_keys(
         &self,
         iss: &IssClaim,

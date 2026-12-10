@@ -6,7 +6,7 @@
 //! Parses HTTP cache validation headers used by the policy-store refresh worker.
 //!
 //! Recognized headers (RFC 7234 / RFC 9111):
-//! - `Cache-Control` — `max-age=N`
+//! - `Cache-Control` — `max-age=N`; `no-cache`/`no-store` suppress the hint
 //! - `Expires` — RFC 7231 IMF-fixdate
 //! - `Age` — seconds the response has already aged in upstream caches
 //!   (RFC 9111 §4.2.3); subtracted from the `max-age` / `Expires − Date`
@@ -15,11 +15,13 @@
 //! - `ETag` — opaque validator quoted-string
 //! - `Last-Modified` — RFC 7231 IMF-fixdate (stored verbatim for echoing back)
 //!
-//! `no-cache`/`no-store` do not affect refresh scheduling: they neither add nor
-//! suppress a timing hint. Cedarling never serves from a persistent cache and
-//! always re-fetches on its own schedule, so a misconfigured `no-cache` cannot
-//! force minimum-interval polling, while an explicit `max-age`/`Expires` hint
-//! is still honored when present.
+//! `no-cache`/`no-store` suppress the timing hint: a response carrying either
+//! directive yields no `fresh_for`, even when it also carries `max-age` or
+//! `Expires`. Cedarling never serves from a persistent cache and always
+//! re-fetches on its own schedule, so the configured or current interval
+//! applies instead of forcing minimum-interval polling. A stale response
+//! without those directives (for example `max-age=0`) still yields a zero
+//! hint so the caller can react to it.
 //!
 //! All malformed values are treated as absent. The worker never panics on a
 //! surprising header value — it falls back to its configured interval.
@@ -39,7 +41,8 @@ pub(crate) struct CacheHeadersState {
     /// How long the response is still fresh, as a *refresh-scheduling hint*.
     /// Derived from `Cache-Control: max-age` (preferred) or `Expires − Date`,
     /// with the `Age` header subtracted (RFC 9111 §4.2.3). `None` means the
-    /// server sent neither `max-age` nor a parseable `Expires`.
+    /// server sent neither `max-age` nor a parseable `Expires`, or it sent
+    /// `no-cache`/`no-store`, which suppress the hint.
     pub fresh_for: Option<Duration>,
 }
 
@@ -71,12 +74,13 @@ impl CacheHeadersState {
             .and_then(|s| s.parse::<u64>().ok())
             .unwrap_or(0);
 
-        // `no-cache`/`no-store` are ignored here on purpose: they control
-        // whether a cache may reuse a stored response, not refresh timing.
-        // Honoring an explicit `max-age`/`Expires` alongside them preserves the
-        // server's hint without letting a misconfigured `no-cache` force
-        // minimum-interval polling.
-        let fresh_for = if let Some(max_age) = cc.max_age {
+        // `no-cache`/`no-store` suppress the timing hint even when the same
+        // response carries `max-age` or `Expires`: they control freshness
+        // reuse, and without a hint the caller keeps its configured or current
+        // interval instead of being forced into minimum-interval polling.
+        let fresh_for = if cc.no_cache || cc.no_store {
+            None
+        } else if let Some(max_age) = cc.max_age {
             // Cache-Control: max-age wins over Expires when both are present.
             Some(Duration::from_secs(max_age.saturating_sub(age_secs)))
         } else if let Some(expires_at) =
@@ -159,17 +163,24 @@ fn header_str(headers: &HeaderMap, name: reqwest::header::HeaderName) -> Option<
 struct CacheControl {
     /// `max-age=<seconds>`, if present and parseable.
     max_age: Option<u64>,
+    /// `no-cache` was present, with or without an argument.
+    no_cache: bool,
+    /// `no-store` was present.
+    no_store: bool,
 }
 
 impl CacheControl {
     /// Combine another field-value into this one (RFC 9110 §5.3 multi-value).
     /// The most-restrictive `max-age` (smallest) wins — RFC 9111 §5.2.1.1 lets
-    /// caches pick any value, but the safer choice is the minimum.
+    /// caches pick any value, but the safer choice is the minimum. Presence
+    /// flags accumulate, since a directive on any line applies to the response.
     fn merge(&mut self, other: CacheControl) {
         self.max_age = match (self.max_age, other.max_age) {
             (Some(a), Some(b)) => Some(a.min(b)),
             (a, b) => a.or(b),
         };
+        self.no_cache |= other.no_cache;
+        self.no_store |= other.no_store;
     }
 }
 
@@ -185,16 +196,29 @@ fn parse_cache_control(value: &str) -> CacheControl {
         }
         // Split before matching so whitespace around `=` is tolerated
         // (`max-age = 300`). Directive names are case-insensitive per RFC 9111.
-        let Some((name, raw_value)) = directive.split_once('=') else {
+        // Directives without an `=` (`no-cache`, `no-store`) carry an empty
+        // value, which is enough to record their presence.
+        let (name, raw_value) = directive
+            .split_once('=')
+            .map_or((directive, ""), |(name, value)| (name, value));
+        let name = name.trim();
+        if name.eq_ignore_ascii_case("no-cache") {
+            cc.no_cache = true;
             continue;
-        };
-        if !name.trim().eq_ignore_ascii_case("max-age") {
+        }
+        if name.eq_ignore_ascii_case("no-store") {
+            cc.no_store = true;
+            continue;
+        }
+        if !name.eq_ignore_ascii_case("max-age") {
             continue;
         }
         // Strip optional quotes; ignore unparseable / negative values.
         let trimmed = raw_value.trim().trim_matches('"');
         if let Ok(secs) = trimmed.parse::<u64>() {
-            cc.max_age = Some(secs);
+            // Repeated `max-age` directives on one line follow the same
+            // minimum-selection rule as `merge` across header lines.
+            cc.max_age = Some(cc.max_age.map_or(secs, |existing| existing.min(secs)));
         }
     }
 
@@ -297,38 +321,58 @@ mod tests {
     }
 
     #[test]
-    fn no_cache_does_not_suppress_max_age() {
+    fn no_cache_suppresses_max_age() {
         let h = headers(&[("cache-control", "max-age=600, no-cache")]);
         let v = CacheHeadersState::from_headers(&h, t0());
         assert_eq!(
-            v.fresh_for,
-            Some(Duration::from_secs(600)),
-            "no-cache must not suppress an explicit max-age hint",
+            v.fresh_for, None,
+            "no-cache must suppress an explicit max-age hint",
         );
     }
 
     #[test]
-    fn no_store_does_not_suppress_max_age() {
+    fn no_store_suppresses_max_age() {
         let h = headers(&[("cache-control", "no-store, max-age=600")]);
         let v = CacheHeadersState::from_headers(&h, t0());
         assert_eq!(
-            v.fresh_for,
-            Some(Duration::from_secs(600)),
-            "no-store must not suppress an explicit max-age hint",
+            v.fresh_for, None,
+            "no-store must suppress an explicit max-age hint",
         );
     }
 
     #[test]
-    fn no_cache_with_zero_max_age_keeps_zero_hint() {
-        // Regression: `no-cache, max-age=0` used to yield `Some(0)`, which
-        // scheduled JWKS refreshes at `min_interval`. Treating `no-cache` as
-        // "no hint" silently stretched that to the current interval.
+    fn no_cache_suppresses_expires() {
+        let h = headers(&[
+            ("cache-control", "no-cache"),
+            ("expires", "Fri, 22 May 2026 13:00:00 GMT"),
+        ]);
+        let v = CacheHeadersState::from_headers(&h, t0());
+        assert_eq!(
+            v.fresh_for, None,
+            "no-cache must suppress an Expires hint as well as max-age",
+        );
+    }
+
+    #[test]
+    fn no_cache_with_zero_max_age_still_suppresses_hint() {
+        // A zero hint means "already stale" and makes JWKS clamp to
+        // `min_interval`, so no-cache must not let max-age=0 through.
         let h = headers(&[("cache-control", "no-cache, max-age=0")]);
+        let v = CacheHeadersState::from_headers(&h, t0());
+        assert_eq!(
+            v.fresh_for, None,
+            "no-cache must suppress the timing hint, including max-age=0",
+        );
+    }
+
+    #[test]
+    fn zero_max_age_without_no_cache_keeps_zero_hint() {
+        let h = headers(&[("cache-control", "max-age=0")]);
         let v = CacheHeadersState::from_headers(&h, t0());
         assert_eq!(
             v.fresh_for,
             Some(Duration::ZERO),
-            "no-cache with max-age=0 must keep the zero hint so JWKS clamps to min_interval",
+            "a stale response without no-cache/no-store must keep its zero hint",
         );
     }
 
@@ -339,7 +383,7 @@ mod tests {
         // directives from every line — `headers.get(...).single()` would
         // silently drop the second one.
         let h = headers(&[
-            ("cache-control", "no-store"),
+            ("cache-control", "public"),
             ("cache-control", "max-age=600"),
         ]);
         let v = CacheHeadersState::from_headers(&h, t0());
@@ -347,6 +391,19 @@ mod tests {
             v.fresh_for,
             Some(Duration::from_secs(600)),
             "max-age on a second Cache-Control line must be honored",
+        );
+    }
+
+    #[test]
+    fn no_cache_on_any_line_suppresses_hint() {
+        let h = headers(&[
+            ("cache-control", "max-age=600"),
+            ("cache-control", "no-cache"),
+        ]);
+        let v = CacheHeadersState::from_headers(&h, t0());
+        assert_eq!(
+            v.fresh_for, None,
+            "no-cache on any Cache-Control line must suppress the hint",
         );
     }
 
@@ -601,14 +658,37 @@ mod tests {
     }
 
     #[test]
-    fn directives_are_case_insensitive() {
-        let h = headers(&[("cache-control", "MAX-AGE=42, NO-CACHE")]);
+    fn repeated_max_age_on_one_line_uses_minimum() {
+        // A single header line may repeat a directive; apply the same
+        // most-restrictive rule as `CacheControl::merge` across lines.
+        let h = headers(&[("cache-control", "max-age=600, max-age=60")]);
         let v = CacheHeadersState::from_headers(&h, t0());
-        // no-cache must not suppress the explicitly provided max-age.
+        assert_eq!(
+            v.fresh_for,
+            Some(Duration::from_secs(60)),
+            "smallest max-age on one line must win, got {:?}",
+            v.fresh_for,
+        );
+    }
+
+    #[test]
+    fn directives_are_case_insensitive() {
+        let h = headers(&[("cache-control", "MAX-AGE=42, PUBLIC")]);
+        let v = CacheHeadersState::from_headers(&h, t0());
         assert_eq!(
             v.fresh_for,
             Some(Duration::from_secs(42)),
-            "directives are case-insensitive, and no-cache must not suppress max-age",
+            "directive names are case-insensitive",
+        );
+    }
+
+    #[test]
+    fn no_cache_is_case_insensitive() {
+        let h = headers(&[("cache-control", "MAX-AGE=42, NO-CACHE")]);
+        let v = CacheHeadersState::from_headers(&h, t0());
+        assert_eq!(
+            v.fresh_for, None,
+            "no-cache must be recognized case-insensitively and suppress max-age",
         );
     }
 

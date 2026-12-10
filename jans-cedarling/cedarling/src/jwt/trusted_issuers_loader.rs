@@ -538,8 +538,8 @@ struct JwksRefreshParams {
 /// - otherwise the server's freshness hint (`fresh_for`, already `Age`-adjusted
 ///   by [`CacheHeadersState`]) drives it: a zero hint (`max-age=0`, or already
 ///   stale) clamps to `min_interval`; a positive hint is used directly.
-/// - a `None` hint (no parseable `max-age`/`Expires`) keeps the `current`
-///   interval unchanged. `no-cache`/`no-store` do not suppress a hint.
+/// - a `None` hint (no parseable `max-age`/`Expires`, or `no-cache`/`no-store`
+///   suppressed it) keeps the `current` interval unchanged.
 fn next_jwks_interval(
     config_override: Option<u64>,
     fresh_for: Option<Duration>,
