@@ -843,10 +843,9 @@ class AuthHandler:
             logger.warning("Unable to find jans-auth config")
             return
 
-        try:
-            conf_dynamic = json.loads(config["jansConfDyn"])
-        except TypeError:  # not string/buffer
-            conf_dynamic = config["jansConfDyn"]
+        # not caught, as before: unlike the reload there is no earlier copy to fall back to,
+        # so an unreadable jansConfDyn fails the job before anything is written
+        conf_dynamic = load_conf_dynamic(config["jansConfDyn"])
 
         if conf_dynamic["keyRegenerationEnabled"]:
             logger.warning("keyRegenerationEnabled config was set to true; "
@@ -991,10 +990,9 @@ class AuthHandler:
             logger.warning("Unable to find jans-auth config")
             return
 
-        try:
-            conf_dynamic = json.loads(config["jansConfDyn"])
-        except TypeError:  # not string/buffer
-            conf_dynamic = config["jansConfDyn"]
+        # not caught, as before: unlike the reload there is no earlier copy to fall back to,
+        # so an unreadable jansConfDyn fails the job before anything is written
+        conf_dynamic = load_conf_dynamic(config["jansConfDyn"])
 
         if conf_dynamic["keyRegenerationEnabled"]:
             logger.warning("keyRegenerationEnabled config was set to true; "

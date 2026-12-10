@@ -1,5 +1,6 @@
 """Regression tests for AuthHandler.patch() when `privkey-push-delay` is used and
 auth-server containers change while the job is waiting.
+Also checks that patch() and prune() read jansConfDyn through load_conf_dynamic.
 
 Run from docker-jans-cloudtools/: `pytest tests`
 """
@@ -1625,6 +1626,76 @@ def test_reload_restores_the_copy_from_before_the_delay_when_jans_conf_dyn_is_un
         "writing back the copy from before the private key push delay, "
         "so any change made to jansConfDyn since then is lost"
     ]
+
+
+# A decoded non-dict value from a JSON column (json-list-from-json-column) gives TypeError: it is not text,
+# so json.loads rejects it.
+UNREADABLE_JANS_CONF_DYN = [
+    pytest.param(None, False, TypeError, "the JSON object must be str, bytes or bytearray, not NoneType", id="null"),
+    pytest.param("", False, json.JSONDecodeError, "Expecting value: line 1 column 1 (char 0)", id="empty-text"),
+    pytest.param(
+        "{not json", False, json.JSONDecodeError,
+        "Expecting property name enclosed in double quotes: line 1 column 2 (char 1)", id="invalid-json",
+    ),
+    pytest.param("[1]", False, ValueError, NOT_A_JSON_OBJECT, id="json-list"),
+    pytest.param("5", False, ValueError, NOT_A_JSON_OBJECT, id="json-number"),
+    pytest.param('"text"', False, ValueError, NOT_A_JSON_OBJECT, id="json-string"),
+    pytest.param("{}", False, ValueError, NOT_A_JSON_OBJECT, id="empty-object"),
+    pytest.param("{}", True, ValueError, NOT_A_JSON_OBJECT, id="empty-object-from-json-column"),
+    pytest.param(
+        "[1]", True, TypeError, "the JSON object must be str, bytes or bytearray, not list",
+        id="json-list-from-json-column",
+    ),
+]
+
+
+@pytest.mark.parametrize("method", ["patch", "prune"])
+@pytest.mark.parametrize(("stored", "stored_as_dict", "error_type", "message"), UNREADABLE_JANS_CONF_DYN)
+def test_unreadable_jans_conf_dyn_stops_patch_and_prune_before_anything_is_written(
+    handler, tmp_path, method, stored, stored_as_dict, error_type, message,
+):
+    """the read is not caught: the job fails with the helper's error, before any config, file or container write"""
+    backend = handler.backend
+    backend.conf_dyn_text = stored
+    backend.conf_dyn_as_dict = stored_as_dict
+    files_before = {path.name: path.read_bytes() for path in tmp_path.iterdir()}
+
+    with pytest.raises(error_type) as raised:
+        getattr(handler, method)()
+
+    # exact type, because JSONDecodeError is also a ValueError and raises() alone would not tell it from the
+    # helper's own error
+    assert type(raised.value) is error_type
+    assert str(raised.value) == message
+    assert backend.revisions == []
+    assert handler.meta_client.clock == 0
+    assert {path.name: path.read_bytes() for path in tmp_path.iterdir()} == files_before
+
+
+@pytest.mark.parametrize("stored_as_dict", [pytest.param(False, id="text"), pytest.param(True, id="dict")])
+def test_prune_reads_jans_conf_dyn_stored_as_text_or_as_a_dict_and_writes_it_back(
+    handler, monkeypatch, stored_as_dict,
+):
+    """both forms of a valid jansConfDyn are read by prune(), which then writes the config once"""
+    backend = handler.backend
+    backend.conf_dyn_as_dict = stored_as_dict
+    # prune() writes the stored JKS to a local file first; FakeKV has no file to write
+    monkeypatch.setattr(handler.manager.secret, "to_file", lambda *args, **kwargs: None, raising=False)
+
+    handler.prune()
+
+    assert backend.revisions == [11]
+    assert backend.written_conf_dyns == [{
+        "keyRegenerationEnabled": False,
+        "idTokenLifetime": 3600,
+        "webKeysStorage": "keystore",
+        "keyStoreSecret": "x",
+        "keyAlgsAllowedForGeneration": handler.allowed_key_algs,
+        "keyStoreFile": "x",
+        "jwksUri": "https://x/jans-auth/restv1/jwks",
+    }]
+    assert backend.written_keys == [{"keys": []}]
+    assert handler.meta_client.jks_pushed == ["auth-a", "auth-b", "auth-c"]
 
 
 def test_reload_keeps_the_config_when_jwks_uri_was_removed_during_the_push_delay(
