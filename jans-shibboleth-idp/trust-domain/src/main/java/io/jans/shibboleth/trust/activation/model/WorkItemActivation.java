@@ -2,8 +2,13 @@ package io.jans.shibboleth.trust.activation.model;
 
 import java.time.Instant;
 
+import io.jans.kernel.Result;
+
+import io.jans.shibboleth.trust.activation.error.MismatchedLease;
 import io.jans.shibboleth.trust.activation.lease.Lease;
 import io.jans.shibboleth.trust.activation.workers.WorkerId;
+
+
 
 /**
  * The activation picture of a work item at a point in time: the {@link WorkItem} together with its current
@@ -27,13 +32,14 @@ public final class WorkItemActivation {
         this.assigned = assigned;
     }
 
-    public static WorkItemActivation assigned(WorkItem workItem, Lease lease) {
+    public static Result<WorkItemActivation> assigned(WorkItem workItem, Lease lease) {
 
         if (!workItem.id().equals(lease.workItemId())) {
 
-            return new WorkItemActivation(workItem, null, false);
+            return Result.failure(MismatchedLease.instance(workItem,lease));
         }
-        return new WorkItemActivation(workItem, lease, true);
+
+        return Result.success(new WorkItemActivation(workItem, lease, true));
     }
 
     public static WorkItemActivation unassigned(WorkItem workItem) {
