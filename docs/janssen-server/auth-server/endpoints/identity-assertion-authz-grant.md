@@ -207,15 +207,15 @@ grant_type=urn:ietf:params:oauth:grant-type:jwt-bearer
 6. `exp` has not passed
 7. `jti` (if present) has not been used before. A replayed ID-JAG is rejected with `invalid_grant`. The `jti` is remembered until the ID-JAG `exp`.
 
-**Subject resolution order:** `sub` → `email` → `aud_sub` → empty user
+**Subject resolution order:** `sub` → `local_user_inum` → `email` → `aud_sub` → empty user
 
 The `sub` claim is matched against the local user's `uid`, then the user's `inum`, then the user's persistent pairwise
 identifier (`jansPPID`). With `pairwiseIdType` `ALGORITHMIC` the pairwise `sub` cannot be reversed. For that case,
-when the ID-JAG audience is this same server, the IdP role adds an `aud_sub` claim of the form `inum:<inum>`.
+when the ID-JAG audience is this same server, the IdP role adds a `local_user_inum` claim holding the local user's `inum`.
 The user is taken from the session (`sid` claim) of the subject token. The claim is added only if the pairwise `sub`
-recomputed for that session user equals the subject token `sub`, so a re-login in the same session cannot substitute
-another user. An `aud_sub` with the `inum:` prefix is matched by inum only. Any other `aud_sub` value is matched by `uid`.
-For a different Resource AS the `inum` is not shared. If no user is resolved, the access token is issued with the
+recomputed for that session user and the requesting client equals the subject token `sub`, so a re-login in the same
+session cannot substitute another user. `local_user_inum` is matched by inum only, never by `uid`. The `aud_sub`
+claim keeps its own meaning and is matched by `uid`. For a different Resource AS the `inum` is not shared. If no user is resolved, the access token is issued with the
 client as subject (empty user).
 
 **Response:**

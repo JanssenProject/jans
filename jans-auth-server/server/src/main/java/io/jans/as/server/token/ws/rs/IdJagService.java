@@ -25,7 +25,6 @@ import io.jans.as.server.model.common.AuthorizationGrant;
 import io.jans.as.server.model.common.AuthorizationGrantList;
 import io.jans.as.server.model.common.ExecutionContext;
 import io.jans.as.server.model.token.JwtSigner;
-import io.jans.as.server.service.ClientService;
 import io.jans.as.server.service.SectorIdentifierService;
 import io.jans.as.server.service.SessionIdService;
 import io.jans.as.server.service.UserService;
@@ -90,9 +89,6 @@ public class IdJagService {
 
     @Inject
     private UserService userService;
-
-    @Inject
-    private ClientService clientService;
 
     @Inject
     private SectorIdentifierService sectorIdentifierService;
@@ -172,24 +168,24 @@ public class IdJagService {
         }
 
         propagateOptionalClaims(idJag, subjectJwt);
-        addAudSubForAlgorithmicPairwise(idJag, subjectJwt, audience);
+        addLocalUserInumForAlgorithmicPairwise(idJag, client, subjectJwt, audience);
     }
 
     /**
      * An algorithmic pairwise 'sub' cannot be reversed to a user. When the Resource AS is this same server,
-     * resolve the user from the subject token session and pass the local user's inum as 'aud_sub'
-     * (prefixed with {@link IdJagValidatorService#AUD_SUB_INUM_PREFIX}). The session user is used only when its
-     * recomputed pairwise 'sub' equals the subject token 'sub', so a re-login in the same session cannot
-     * substitute another user.
+     * resolve the user from the subject token session and pass the local user's inum in the
+     * {@link IdJagValidatorService#LOCAL_USER_INUM_CLAIM} claim. The session user is used only when its
+     * recomputed pairwise 'sub' (for the requesting client) equals the subject token 'sub', so a re-login in
+     * the same session cannot substitute another user.
      */
-    void addAudSubForAlgorithmicPairwise(Jwt idJag, Jwt subjectJwt, String audience) {
+    void addLocalUserInumForAlgorithmicPairwise(Jwt idJag, Client requestingClient, Jwt subjectJwt, String audience) {
         if (subjectJwt == null || !StringUtils.equals(audience, appConfiguration.getIssuer())) {
             return;
         }
         if (PairwiseIdType.fromString(appConfiguration.getPairwiseIdType()) != PairwiseIdType.ALGORITHMIC) {
             return;
         }
-        if (idJag.getClaims().hasClaim(JwtClaimName.AUD_SUB)) {
+        if (idJag.getClaims().hasClaim(IdJagValidatorService.LOCAL_USER_INUM_CLAIM)) {
             return;
         }
 
@@ -204,22 +200,22 @@ public class IdJagService {
 
         final String subjectSub = subjectJwt.getClaims().getClaimAsString(JwtClaimName.SUBJECT_IDENTIFIER);
         final List<String> subjectAudiences = subjectJwt.getClaims().getClaimAsStringList(JwtClaimName.AUDIENCE);
-        if (StringUtils.isBlank(subjectSub) || subjectAudiences.isEmpty()) {
+        if (StringUtils.isBlank(subjectSub) || requestingClient == null
+                || !subjectAudiences.contains(requestingClient.getClientId())) {
             return;
         }
-        final Client subjectClient = clientService.getClient(subjectAudiences.get(0));
         final User sessionUser = userService.getUserByDnSilently(session.getUserDn());
-        if (subjectClient == null || sessionUser == null) {
+        if (sessionUser == null) {
             return;
         }
-        if (!StringUtils.equals(subjectSub, sectorIdentifierService.getSub(subjectClient, sessionUser, false))) {
-            log.debug("Session user does not match subject token 'sub'; 'aud_sub' is not set.");
+        if (!StringUtils.equals(subjectSub, sectorIdentifierService.getSub(requestingClient, sessionUser, false))) {
+            log.debug("Session user does not match subject token 'sub'; local user inum claim is not set.");
             return;
         }
 
         final String inum = userService.getUserInumByDn(session.getUserDn());
         if (StringUtils.isNotBlank(inum)) {
-            idJag.getClaims().setClaim(JwtClaimName.AUD_SUB, IdJagValidatorService.AUD_SUB_INUM_PREFIX + inum);
+            idJag.getClaims().setClaim(IdJagValidatorService.LOCAL_USER_INUM_CLAIM, inum);
         }
     }
 
