@@ -1,5 +1,7 @@
 package io.jans.configapi.plugin.mgt.filters;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.JsonNode;
 import static io.jans.as.model.util.Util.escapeLog;
 import io.jans.as.model.common.IntrospectionResponse;
 import io.jans.configapi.core.filter.BaseFilter;
@@ -23,6 +25,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 import org.slf4j.Logger;
 
@@ -60,7 +63,7 @@ public class UserResourceFilter extends BaseFilter {
     @Override
     public void filter(ContainerRequestContext requestContext) {
         try {
-            log.info("======================== Inside UserResourceFilter filter... ========================");
+            log.error("======================== Inside UserResourceFilter filter... ========================");
             if (log.isInfoEnabled()) {
                 log.info(" Inside UserResourceFilter filter - info.getPath():{}, PATH:{}, method:{}",
                         escapeLog(info.getPath()), PATH, escapeLog(requestContext.getMethod()));
@@ -101,14 +104,19 @@ public class UserResourceFilter extends BaseFilter {
             return;
         }
 
-        IntrospectionResponse introspectionResponse = getIntrospectionResponse(requestContext);
-        log.error(" UserResourceFilter - token introspection done- introspectionResponse:{} ", introspectionResponse);
-        log.error(" UserResourceFilter - tokenScopes:{}", introspectionResponse.getScope());
-        log.error(" UserResourceFilter - user_inum:{}", authUtil.getJsonNodeKeyValue(introspectionResponse.getAuthorizationDetails(),"user_inum"));
-        log.error(" UserResourceFilter - user_role:{}", authUtil.getJsonNodeKeyValue(introspectionResponse.getAuthorizationDetails(),"user_role"));
-
+        Map<String, Object> dataMap = getIntrospectionResponse(requestContext);
+        /*
+         * log.error(" UserResourceFilter - token introspection done- jsonNode:{} ",
+         * jsonNode); log.error(" UserResourceFilter - tokenScopes:{}",
+         * introspectionResponse.getScope());
+         * log.error(" UserResourceFilter - user_inum:{}",
+         * authUtil.getJsonNodeKeyValue(introspectionResponse.getAuthorizationDetails(),
+         * "user_inum")); log.error(" UserResourceFilter - user_role:{}",
+         * authUtil.getJsonNodeKeyValue(introspectionResponse.getAuthorizationDetails(),
+         * "user_role"));
+         */
         // If user excluded from role-permission check then return
-        if (isRolePermissionExemptClient(introspectionResponse)) {
+        if (isRolePermissionExemptClient(dataMap)) {
             log.info(" UserResourceFilter - Skip validateUserRolePermission as isRolePermissionExemptClient ");
             return;
         }
@@ -121,18 +129,21 @@ public class UserResourceFilter extends BaseFilter {
         }
 
         List<String> resourceScopes = authUtil.getAllScopeList(resourceScopesByType);
-        log.error("Get resourceScopesByType: {}, resourceScopes: {}", resourceScopesByType, resourceScopes);
-        log.error(" UserResourceFilter - resourceScopes:{}", resourceScopes);
-        
+        log.error("\n\n Get resourceScopesByType: {}, resourceScopes: {}", resourceScopesByType, resourceScopes);
+        log.error("\n\n UserResourceFilter - resourceScopes:{}", resourceScopes);
+
         // Fetch current UserRolePermission of user
-        log.error(" UserResourceFilter - getUserInum(introspectionResponse):{}", getUserInum(introspectionResponse));
-        List<String> userCurrentScopes = authUtil.getUserRolePermission(getUserInum(introspectionResponse));
-        log.error("UserResourceFilter - userCurrentScopes:{}", userCurrentScopes);
+        log.error("\n\n\n UserResourceFilter - getUserInum(introspectionResponse):{}",
+                getDataFromMap(dataMap, Constants.USER_INUM));
+        List<String> userCurrentScopes = authUtil.getUserRolePermission(getDataFromMap(dataMap, Constants.USER_INUM));
+        log.error("\n\n UserResourceFilter - userCurrentScopes:{}", userCurrentScopes);
 
         // For any missing scopes throw unauthorized error
         List<String> safeList = new ArrayList<>(userCurrentScopes);
+        log.error("\n\n\n UserResourceFilter - resourceScopesByType:{}, safeList:{} {}", resourceScopesByType, safeList,
+                "\n\n");
         List<String> missingScopes = authUtil.findMissingScopes(resourceScopesByType, safeList);
-        log.error("UserResourceFilter - missingScopes:{}", missingScopes);
+        log.error("\n\n\n UserResourceFilter - missingScopes:{} {}", missingScopes, "\n\n");
         if (missingScopes != null && !missingScopes.isEmpty()) {
             log.error("Insufficient scopes!!! for new token as well - Required scope:{}, userCurrentScopes:{}",
                     resourceScopes, userCurrentScopes);
@@ -142,63 +153,71 @@ public class UserResourceFilter extends BaseFilter {
         }
 
         // set data in request
-        setDataInRequest(introspectionResponse, resourceScopesByType);
+        setDataInRequest(dataMap, resourceScopesByType);
     }
 
-    private boolean isRolePermissionExemptClient(IntrospectionResponse introspectionResponse) {
-        log.error("UserResourceFilter::isRolePermissionExemptClient() - introspectionResponse:{}", introspectionResponse);
-        if (introspectionResponse == null) {
+    private boolean isRolePermissionExemptClient(Map<String, Object> dataMap) {
+        log.error("UserResourceFilter::isRolePermissionExemptClient() - dataMap:{}", dataMap);
+        if (dataMap == null) {
             return false;
         }
 
-        log.error("UserResourceFilter::isRolePermissionExemptClient() - getExcludedClients:{}, introspectionResponse.getClientId():{}", getExcludedClients(), introspectionResponse.getClientId());
-        
-        if (!getExcludedClients().contains(introspectionResponse.getClientId())) {
+        log.error(
+                "UserResourceFilter::isRolePermissionExemptClient() - getExcludedClients:{}, getDataFromMap(dataMap, Constants.CLIENT_ID):{}",
+                getExcludedClients(), getDataFromMap(dataMap, Constants.CLIENT_ID));
+
+        if (!getExcludedClients().contains(getDataFromMap(dataMap, Constants.CLIENT_ID))) {
             return false;
         }
 
-        log.error("UserResourceFilter::isRolePermissionExemptClient() - Skipping user role-permission check for excluded client:{}", introspectionResponse.getClientId());
+        log.error(
+                "UserResourceFilter::isRolePermissionExemptClient() - Skipping user role-permission check for excluded client:{}",
+                getDataFromMap(dataMap, Constants.CLIENT_ID));
         return true;
     }
 
     private List<String> getExcludedClients() {
-        log.error("UserResourceFilter::getExcludedClients() - authUtil.getUserRolePermissionExcludedClients():{}", authUtil.getUserRolePermissionExcludedClients());
+        log.error("UserResourceFilter::getExcludedClients() - authUtil.getUserRolePermissionExcludedClients():{}",
+                authUtil.getUserRolePermissionExcludedClients());
         List<String> excludedClients = authUtil.getUserRolePermissionExcludedClients();
-        
-        log.error("UserResourceFilter::getExcludedClients() - excludedClients:{}", authUtil.getUserRolePermissionExcludedClients());
+
+        log.error("UserResourceFilter::getExcludedClients() - excludedClients:{}",
+                authUtil.getUserRolePermissionExcludedClients());
         return excludedClients == null ? Collections.emptyList() : excludedClients;
     }
 
-    private IntrospectionResponse getIntrospectionResponse(ContainerRequestContext context) {
+    private Map<String, Object> getIntrospectionResponse(ContainerRequestContext context) {
         log.error("UserResourceFilter::getIntrospectionResponse() -  context:{}", context);
         String authorizationHeader = getAuthorizationHeader(context);
-        IntrospectionResponse introspectionResponse = null;
+
+        log.error("***** \n\n\n UserResourceFilter::getIntrospectionResponse() -  authorizationHeader:{}  {}",
+                authorizationHeader, "******* \n\n\n");
+        Map<String, Object> dataMap = null;
         try {
-            introspectionResponse = authUtil.getIntrospectionResponse(authorizationHeader);
-            log.error("introspectionResponse:{}", introspectionResponse);
+            dataMap = authUtil.introspectToken(authorizationHeader);
+            log.error("***** \n\n\n dataMap:{} {}", dataMap, "\n\n\n");
         } catch (Exception ex) {
             log.error("Error while token Introspection", ex);
             throw new WebApplicationException("Error while token Introspection.",
                     Response.status(Response.Status.UNAUTHORIZED).build());
         }
 
-        return introspectionResponse;
+        return dataMap;
     }
 
-    private void setDataInRequest(IntrospectionResponse introspectionResponse,
+    private void setDataInRequest(Map<String, Object> dataMap,
             Map<ProtectionScopeType, List<String>> resourceScopesByType) {
-        
-        log.error("UserResourceFilter::setDataInRequest() - introspectionResponse:{}, resourceScopesByType:{}", introspectionResponse, resourceScopesByType);
-        if (servletRequest == null || introspectionResponse == null) {
+
+        log.error("UserResourceFilter::setDataInRequest() - dataMap:{}, resourceScopesByType:{}", dataMap,
+                resourceScopesByType);
+        if (servletRequest == null || dataMap == null) {
             return;
         }
 
-        String userInum = authUtil.getJsonNodeKeyValue(introspectionResponse.getAuthorizationDetails(),
-                Constants.USER_INUM);
-        String clientId = introspectionResponse.getClientId();
-        String userRole = authUtil.getJsonNodeKeyValue(introspectionResponse.getAuthorizationDetails(),
-                Constants.USER_ROLE);
-        List<String> introspectionTokenScopes = introspectionResponse.getScope();
+        String userInum = getDataFromMap(dataMap, Constants.USER_INUM);
+        String clientId = getDataFromMap(dataMap, Constants.CLIENT_ID);
+        String userRole = getDataFromMap(dataMap, Constants.USER_ROLE);
+        List<String> introspectionTokenScopes = castToStringList(dataMap, Constants.SCOPE);
         List<String> resourceScopes = (resourceScopesByType == null) ? null
                 : resourceScopesByType.get(ProtectionScopeType.SUPER);
         log.error(
@@ -213,14 +232,27 @@ public class UserResourceFilter extends BaseFilter {
 
     }
 
-    private String getUserInum(IntrospectionResponse introspectionResponse) {
+    private String getDataFromMap(Map<String, Object> dataMap, String key) {
         String userInum = null;
-        if (introspectionResponse == null) {
+        if (dataMap == null) {
             return userInum;
         }
 
-        return authUtil.getJsonNodeKeyValue(introspectionResponse.getAuthorizationDetails(), Constants.USER_INUM);
+        return Objects.toString(dataMap.get(key));
 
+    }
+
+    public static List<String> castToStringList(Map<String, Object> dataMap, String key) {
+        List<String> dataList = Collections.emptyList();
+        if (dataMap == null) {
+            return dataList;
+        }
+
+        Object obj = dataMap.get(key);
+        if (obj instanceof List<?>) {
+            return (List<String>) obj;
+        }
+        return Collections.emptyList(); // Or return null if preferred
     }
 
 }

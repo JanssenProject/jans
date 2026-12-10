@@ -89,8 +89,8 @@ public class LockStatResource extends BaseResource {
         try {
             if (logger.isInfoEnabled()) {
                 logger.info(
-                        "LockStatResource::getStatistics() - authorization:{}, month:{},  startMonth:{}, endMonth:{}, format:{}",
-                        escapeLog(authorization), escapeLog(month), escapeLog(startMonth), escapeLog(endMonth),
+                        "LockStatResource::getStatistics() - month:{},  startMonth:{}, endMonth:{}, format:{}",
+                        escapeLog(month), escapeLog(startMonth), escapeLog(endMonth),
                         escapeLog(format));
             }
             String url = getIssuer() + STAT_URL;

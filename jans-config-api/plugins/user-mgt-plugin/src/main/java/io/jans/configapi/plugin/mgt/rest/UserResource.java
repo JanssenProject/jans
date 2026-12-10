@@ -2,7 +2,7 @@ package io.jans.configapi.plugin.mgt.rest;
 
 import com.github.fge.jsonpatch.JsonPatchException;
 import io.jans.as.common.model.common.User;
-import io.jans.as.model.common.IntrospectionResponse;
+
 import io.jans.configapi.core.model.ApiError;
 import io.jans.configapi.core.model.exception.ApiApplicationException;
 import io.jans.configapi.core.util.ApiErrorResponse;

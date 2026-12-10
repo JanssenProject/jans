@@ -15,6 +15,11 @@ public class Constants {
     public static final String USER_INUM = "user_inum";
     public static final String CLIENT_ID = "client_id";
     public static final String USER_ROLE = "user_role";
+    public static final String SCOPE = "scope";
+    public static final String ISS = "iss";
+    public static final String  ACTIVE = "active";
+    public static final String EXP = "exp";
+    public static final String TOKEN_TYPE = "token_type";
     public static final String TOKEN_SCOPES = "token_scopes";
     public static final String RESOURCE_SCOPES = "resource_scopes";
     

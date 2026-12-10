@@ -4,27 +4,32 @@ import com.unboundid.ldap.sdk.DN;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import io.jans.as.client.TokenResponse;
 import io.jans.as.common.model.common.User;
 import io.jans.as.common.model.registration.Client;
 import io.jans.as.model.common.IntrospectionResponse;
 import io.jans.as.model.common.ScopeType;
+import io.jans.model.net.HttpServiceResponse;
 import io.jans.as.model.uma.wrapper.Token;
 import io.jans.as.model.util.Util;
 import io.jans.as.persistence.model.Scope;
 
-import io.jans.configapi.model.configuration.AgamaConfiguration;
-import io.jans.configapi.model.configuration.AuditLogConf;
-import io.jans.configapi.model.configuration.DataFormatConversionConf;
-import io.jans.configapi.model.configuration.PluginConf;
-import io.jans.configapi.security.api.ApiProtectionCache;
-import io.jans.configapi.security.client.AuthClientFactory;
-import io.jans.configapi.security.service.OpenIdService;
 import io.jans.configapi.configuration.ConfigurationFactory;
 import io.jans.configapi.core.model.role.RolePermissionMapping;
 import io.jans.configapi.core.rest.ProtectedApi;
 import io.jans.configapi.core.service.ConfService;
+import io.jans.configapi.core.service.ConfigHttpService;
 import io.jans.configapi.core.util.ProtectionScopeType;
+import io.jans.configapi.core.util.Jackson;
+import io.jans.configapi.model.configuration.AgamaConfiguration;
+import io.jans.configapi.model.configuration.AuditLogConf;
+import io.jans.configapi.model.configuration.DataFormatConversionConf;
+import io.jans.configapi.model.configuration.PluginConf;
+import io.jans.configapi.core.model.exception.ApiApplicationException;
+import io.jans.configapi.security.api.ApiProtectionCache;
+import io.jans.configapi.security.client.AuthClientFactory;
+import io.jans.configapi.security.service.OpenIdService;
 import io.jans.configapi.service.auth.ConfigurationService;
 import io.jans.configapi.service.auth.ClientService;
 import io.jans.configapi.service.auth.RolePermissionMappingService;
@@ -55,6 +60,7 @@ import java.util.Date;
 import java.util.EnumMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.HashMap;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
@@ -67,10 +73,15 @@ import jakarta.inject.Inject;
 import jakarta.ws.rs.WebApplicationException;
 import jakarta.ws.rs.container.ResourceInfo;
 import jakarta.ws.rs.core.HttpHeaders;
+import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
+import jakarta.ws.rs.core.Response.Status;
 
 import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.lang3.StringUtils;
+import org.apache.http.HttpEntity;
+import org.apache.http.HttpResponse;
+import org.apache.http.util.EntityUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -78,6 +89,9 @@ import org.slf4j.LoggerFactory;
 public class AuthUtil {
 
     private static final Logger log = LoggerFactory.getLogger(AuthUtil.class);
+
+    private static final String CONTENT_TYPE = "Content-Type";
+    private static final String AUTHORIZATION = "Authorization";
 
     @Inject
     ConfigurationFactory configurationFactory;
@@ -106,12 +120,19 @@ public class AuthUtil {
     @Inject
     OpenIdService openIdService;
 
+    @Inject
+    ConfigHttpService configHttpService;
+
     public String getOpenIdConfigurationEndpoint() {
         return this.configurationService.find().getOpenIdConfigurationEndpoint();
     }
 
     public String getAuthIssuerUrl() {
         return this.configurationFactory.getApiAppConfiguration().getAuthIssuerUrl();
+    }
+
+    public String getIntrospectionUrl() throws JsonProcessingException {
+        return AuthClientFactory.getIntrospectionEndpoint(getAuthIssuerUrl());
     }
 
     public String getAuthOpenidConfigurationUrl() {
@@ -619,9 +640,10 @@ public class AuthUtil {
 
     public boolean isValidIssuer(String issuer) {
         if (log.isInfoEnabled()) {
-            log.info("Is issuer:{} present in approvedIssuer list ? {} ", Util.escapeLog(issuer),this.configurationFactory.getApiApprovedIssuer().contains(issuer));
+            log.info("Is issuer:{} present in approvedIssuer list ? {} ", Util.escapeLog(issuer),
+                    this.configurationFactory.getApiApprovedIssuer().contains(issuer));
         }
-                
+
         return this.configurationFactory.getApiApprovedIssuer().contains(issuer);
     }
 
@@ -950,6 +972,7 @@ public class AuthUtil {
     }
 
     public IntrospectionResponse getIntrospectionResponse(String token) {
+        log.error("\n\n\n ********* AuthUtil::getIntrospectionResponse() - token:{}, {}", token, "***** \n\n\n");
         IntrospectionResponse introspectionResponse = null;
         if (StringUtils.isBlank(token)) {
             return introspectionResponse;
@@ -957,7 +980,7 @@ public class AuthUtil {
         try {
             introspectionResponse = openIdService.getIntrospectionResponse(token,
                     token.substring("Bearer".length()).trim(), this.getAuthIssuerUrl());
-            log.debug("introspectionResponse:{}", introspectionResponse);
+            log.error("\n\n\n\n ****** introspectionResponse:{}, :{}", introspectionResponse, "***** \n\n\n");
         } catch (JsonProcessingException ex) {
             StringBuilder errMsg = new StringBuilder("Error while token Introspection - ").append("{").append(ex);
 
@@ -1038,6 +1061,131 @@ public class AuthUtil {
             result.add(st.nextToken());
         }
         return result;
+    }
+
+    public Map<String, Object> introspectToken(String token) throws ApiApplicationException {
+        log.error("\n\n\n ********* AuthUtil::introspectToken() - token:{}, {}", token, "***** \n\n\n");
+        Map<String, Object> dataMap = null;
+        HttpServiceResponse httpServiceResponse = null;
+        if (StringUtils.isBlank(token)) {
+            return dataMap;
+        }
+
+        try {
+            // Request headers
+            Map<String, String> headers = new HashMap<>();
+            headers.put(CONTENT_TYPE, MediaType.APPLICATION_JSON);
+            if (StringUtils.isNotBlank(token)) {
+                headers.put(AUTHORIZATION, token);
+            }
+
+            // Query Parameter
+            Map<String, String> data = new HashMap<>();
+            data.put("token", token.substring("Bearer".length()).trim());
+
+            log.error(
+                    "\n\n\n ********* AuthUtil::introspectToken() - token:{}, getIntrospectionUrl():{}, headers{}, data:{} {}",
+                    token, getIntrospectionUrl(), headers, data, "***** \n\n\n");
+            httpServiceResponse = configHttpService.executeGet(getIntrospectionUrl(), headers, data);
+
+            log.error(" introspectToken() - httpServiceResponse:{}", httpServiceResponse);
+            if (httpServiceResponse != null) {
+                log.error(
+                        " stat httpServiceResponse.getHttpResponse():{}, httpServiceResponse.getHttpResponse().getStatusLine():{}, httpServiceResponse.getHttpResponse().getEntity():{}",
+                        httpServiceResponse.getHttpResponse(), httpServiceResponse.getHttpResponse().getStatusLine(),
+                        httpServiceResponse.getHttpResponse().getEntity());
+                JsonNode jsonNode = getResponseJsonNode(httpServiceResponse);
+                log.error("introspectToken() -  jsonNode:{}", jsonNode);
+
+                dataMap = getJsonNodeData(jsonNode);
+                log.error("introspectToken() - httpServiceResponse:{}, dataMap:{}", httpServiceResponse, dataMap);
+            }
+        } catch (ApiApplicationException apie) {
+            log.error(" ApiApplicationException while getting token dataMap:{} , is - apie.getErrorCode():{}, apie:{}",
+                    dataMap, apie.getErrorCode(), apie);
+            throw apie;
+        } catch (Exception ex) {
+            log.error(" Exception while getting token - dataMap:{} is ", dataMap, ex.fillInStackTrace());
+            throw new ApiApplicationException(Response.Status.INTERNAL_SERVER_ERROR.getStatusCode(), ex.getMessage());
+        } finally {
+            if (httpServiceResponse != null) {
+                httpServiceResponse.closeConnection();
+            }
+
+        }
+        log.error(" stat dataMap:{}", dataMap);
+        return dataMap;
+    }
+
+    public JsonNode getResponseJsonNode(HttpServiceResponse serviceResponse)
+            throws ApiApplicationException, JsonProcessingException {
+        JsonNode jsonNode = null;
+
+        if (serviceResponse == null) {
+            return jsonNode;
+        }
+
+        return getResponseJsonNode(getResponseEntityString(serviceResponse), "response");
+    }
+
+    public String getResponseEntityString(HttpServiceResponse serviceResponse) throws ApiApplicationException {
+        String jsonString = null;
+
+        if (serviceResponse == null) {
+            return jsonString;
+        }
+        HttpResponse httpResponse = serviceResponse.getHttpResponse();
+        if (httpResponse != null) {
+            HttpEntity entity = httpResponse.getEntity();
+            log.debug("entity:{}, httpResponse.getStatusLine().getStatusCode():{}", entity,
+                    httpResponse.getStatusLine().getStatusCode());
+            if (entity == null) {
+                return jsonString;
+            }
+            try {
+                jsonString = EntityUtils.toString(entity, "UTF-8");
+            } catch (Exception ex) {
+                log.error("Error while getting entity using EntityUtils is ", ex);
+            }
+
+            if (httpResponse.getStatusLine() != null
+                    && httpResponse.getStatusLine().getStatusCode() == Status.OK.getStatusCode()) {
+                return jsonString;
+            } else {
+                throw new ApiApplicationException(httpResponse.getStatusLine().getStatusCode(), jsonString);
+            }
+        }
+        return jsonString;
+    }
+
+    public JsonNode getResponseJsonNode(String jsonSring, String nodeName) throws JsonProcessingException {
+        JsonNode jsonNode = null;
+
+        if (StringUtils.isBlank(jsonSring)) {
+            return jsonNode;
+        }
+        jsonNode = Jackson.asJsonNode(jsonSring);
+        if (StringUtils.isNotBlank(nodeName) && jsonNode != null && jsonNode.get(nodeName) != null) {
+            jsonNode = jsonNode.get("response");
+        }
+        return jsonNode;
+    }
+
+    public Map<String, Object> getJsonNodeData(JsonNode jsonNode) throws ApiApplicationException {
+        log.error(" getHttpServiceResponseData() - jsonNode:{}", jsonNode);
+        HashMap<String, Object> dataMap = null;
+        if (jsonNode == null) {
+            return dataMap;
+        }
+        try {
+            ObjectMapper mapper = new ObjectMapper();
+            dataMap = mapper.readValue(Jackson.asPrettyJson(jsonNode), HashMap.class);
+            log.error(" AuthUtil::getJsonNodeData() - dataMap:{}", dataMap);
+
+        } catch (Exception ex) {
+            throw new ApiApplicationException(Response.Status.INTERNAL_SERVER_ERROR.getStatusCode(), ex.getMessage());
+        }
+        return dataMap;
     }
 
 }
