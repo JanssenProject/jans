@@ -24,6 +24,7 @@ class myLdifParser(LDIFParser):
             for dn, entry in parser.parse():
                 for e in entry:
                     for i, v in enumerate(entry[e][:]):
+                        # we should only decode byte strings to strings, if it is binary data don't decode it.
                         if isinstance(v, bytes):
                             try:
                                 entry[e][i] = v.decode('utf-8')
