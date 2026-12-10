@@ -1819,6 +1819,8 @@ components:
           format: int32
         metricReporterEnabled:
           type: boolean
+        metricAggregationConfiguration:
+          $ref: "#/components/schemas/MetricAggregationConfiguration"
         fido2MetricsEnabled:
           type: boolean
         fido2MetricsRetentionDays:
@@ -1959,6 +1961,44 @@ components:
           type: string
         rootCert:
           type: string
+    MetricAggregationConfiguration:
+      type: object
+      properties:
+        enabled:
+          type: boolean
+        runIntervalSeconds:
+          type: integer
+          format: int32
+        maxBucketsPerRun:
+          type: integer
+          format: int32
+        recomputeHourly:
+          type: integer
+          format: int32
+        recomputeDaily:
+          type: integer
+          format: int32
+        recomputeWeekly:
+          type: integer
+          format: int32
+        recomputeMonthly:
+          type: integer
+          format: int32
+        keepHourlyDays:
+          type: integer
+          format: int32
+        keepDailyDays:
+          type: integer
+          format: int32
+        keepWeeklyDays:
+          type: integer
+          format: int32
+        keepMonthlyDays:
+          type: integer
+          format: int32
+        leaseSeconds:
+          type: integer
+          format: int32
     RequestedParty:
       type: object
       properties:
@@ -2010,12 +2050,12 @@ components:
           type: object
           additionalProperties:
             type: object
+        period:
+          type: string
         metricsData:
           type: object
           additionalProperties:
             type: object
-        period:
-          type: string
         registrationAttempts:
           type: integer
           format: int64
