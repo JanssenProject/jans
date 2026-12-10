@@ -18,6 +18,7 @@ import io.jans.as.server.model.audit.OAuth2AuditLog;
 import io.jans.as.server.model.common.ExecutionContext;
 import io.jans.as.server.service.UserService;
 import io.jans.as.server.util.ServerUtil;
+import io.jans.service.CacheService;
 import jakarta.ejb.Stateless;
 import jakarta.inject.Inject;
 import jakarta.inject.Named;
@@ -46,8 +47,14 @@ import java.util.Map;
 @Named
 public class IdJagValidatorService {
 
+    private static final String ID_JAG_JTI_CACHE_PREFIX = "id_jag_jti_";
+    private static final String JANS_PPID_ATTRIBUTE = "jansPPID";
+
     @Inject
     private Logger log;
+
+    @Inject
+    private CacheService cacheService;
 
     @Inject
     private AppConfiguration appConfiguration;
@@ -99,6 +106,7 @@ public class IdJagValidatorService {
             verifyClientId(jwt, client, executionContext);
             verifyExpiration(jwt, executionContext);
             verifyAuthorizationDetailsIfPresent(jwt, executionContext);
+            verifyNotReplayed(jwt, executionContext);
 
             final User user = resolveSubject(jwt, executionContext);
             log.debug("ID-JAG validated successfully for client: {}", client.getClientId());
@@ -224,15 +232,40 @@ public class IdJagValidatorService {
         }
     }
 
+    private void verifyNotReplayed(Jwt jwt, ExecutionContext executionContext) {
+        final String jti = jwt.getClaims().getClaimAsString(JwtClaimName.JWT_ID);
+        if (StringUtils.isBlank(jti)) {
+            return;
+        }
+
+        final String issuer = jwt.getClaims().getClaimAsString(JwtClaimName.ISSUER);
+        final String cacheKey = ID_JAG_JTI_CACHE_PREFIX + issuer + "_" + jti;
+        if (cacheService.get(cacheKey) != null) {
+            final String msg = "ID-JAG has already been used.";
+            log.debug(msg);
+            throw new WebApplicationException(response(error(400, TokenErrorResponseType.INVALID_GRANT, msg), executionContext.getAuditLog()));
+        }
+
+        final Date exp = jwt.getClaims().getClaimAsDate(JwtClaimName.EXPIRATION_TIME);
+        final long remainingSeconds = (exp.getTime() - System.currentTimeMillis()) / 1000;
+        cacheService.put((int) Math.max(1, remainingSeconds), cacheKey, jti);
+    }
+
     /**
      * Resolves the local User from ID-JAG subject claims.
-     * Resolution order: sub → email → aud_sub → EMPTY_USER.
+     * Resolution order: sub (uid, inum, pairwise identifier) → email → aud_sub → EMPTY_USER.
      */
     private User resolveSubject(Jwt jwt, ExecutionContext executionContext) {
         // Try sub first
         final String sub = jwt.getClaims().getClaimAsString(JwtClaimName.SUBJECT_IDENTIFIER);
         if (StringUtils.isNotBlank(sub)) {
-            final User user = userService.getUser(sub);
+            User user = userService.getUser(sub);
+            if (user == null) {
+                user = userService.getUserByInum(sub);
+            }
+            if (user == null) {
+                user = userService.getUserByAttribute(JANS_PPID_ATTRIBUTE, sub);
+            }
             if (user != null) {
                 log.debug("Resolved user by 'sub', user: {}", user.getUserId());
                 return user;

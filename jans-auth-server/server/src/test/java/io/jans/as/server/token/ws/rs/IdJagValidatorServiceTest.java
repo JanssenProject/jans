@@ -15,6 +15,7 @@ import io.jans.as.server.audit.ApplicationAuditLogger;
 import io.jans.as.server.model.audit.OAuth2AuditLog;
 import io.jans.as.server.model.common.ExecutionContext;
 import io.jans.as.server.service.UserService;
+import io.jans.service.CacheService;
 import jakarta.ws.rs.WebApplicationException;
 import org.json.JSONObject;
 import org.mockito.InjectMocks;
@@ -30,6 +31,7 @@ import java.util.HashMap;
 import java.util.Map;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.*;
@@ -61,6 +63,9 @@ public class IdJagValidatorServiceTest {
 
     @Mock
     private UserService userService;
+
+    @Mock
+    private CacheService cacheService;
 
     @Mock
     private ApplicationAuditLogger applicationAuditLogger;
@@ -299,6 +304,7 @@ public class IdJagValidatorServiceTest {
         jwt.getClaims().setClaim(JwtClaimName.EMAIL, "alice@example.com");
 
         when(userService.getUser("alice")).thenReturn(null); // sub not found
+        when(userService.getUserByAttribute("jansPPID", "alice")).thenReturn(null);
         User emailUser = new User();
         when(userService.getUserByAttribute("mail", "alice@example.com")).thenReturn(emailUser);
 
@@ -331,6 +337,69 @@ public class IdJagValidatorServiceTest {
 
         User result = idJagValidatorService.validateIdJag(jwt, client, executionContext);
         assertSame(audSubUser, result);
+    }
+
+    @Test
+    public void validateIdJag_whenSubIsInum_shouldReturnUserByInum() throws Exception {
+        mockSignatureValid(true);
+        Jwt jwt = buildValidIdJag(client.getClientId(), "https://resource.example.com", "https://idp.example.com");
+
+        User inumUser = new User();
+        when(userService.getUser("alice")).thenReturn(null);
+        when(userService.getUserByInum("alice")).thenReturn(inumUser);
+
+        assertSame(idJagValidatorService.validateIdJag(jwt, client, executionContext), inumUser);
+    }
+
+    @Test
+    public void validateIdJag_whenSubIsPairwiseIdentifier_shouldReturnUserByJansPpid() throws Exception {
+        mockSignatureValid(true);
+        Jwt jwt = buildValidIdJag(client.getClientId(), "https://resource.example.com", "https://idp.example.com");
+
+        User ppidUser = new User();
+        when(userService.getUser("alice")).thenReturn(null);
+        when(userService.getUserByInum("alice")).thenReturn(null);
+        when(userService.getUserByAttribute("jansPPID", "alice")).thenReturn(ppidUser);
+
+        assertSame(idJagValidatorService.validateIdJag(jwt, client, executionContext), ppidUser);
+    }
+
+    @Test
+    public void validateIdJag_whenJtiUsedFirstTime_shouldCacheJti() throws Exception {
+        mockSignatureValid(true);
+        Jwt jwt = buildValidIdJag(client.getClientId(), "https://resource.example.com", "https://idp.example.com");
+        jwt.getClaims().setClaim(JwtClaimName.JWT_ID, "jti-1");
+        when(userService.getUser("alice")).thenReturn(new User());
+
+        idJagValidatorService.validateIdJag(jwt, client, executionContext);
+
+        verify(cacheService).put(anyInt(), eq("id_jag_jti_https://idp.example.com_jti-1"), any());
+    }
+
+    @Test
+    public void validateIdJag_whenJtiAlreadyUsed_shouldThrow() throws Exception {
+        mockSignatureValid(true);
+        Jwt jwt = buildValidIdJag(client.getClientId(), "https://resource.example.com", "https://idp.example.com");
+        jwt.getClaims().setClaim(JwtClaimName.JWT_ID, "jti-1");
+        when(cacheService.get("id_jag_jti_https://idp.example.com_jti-1")).thenReturn("jti-1");
+
+        try {
+            idJagValidatorService.validateIdJag(jwt, client, executionContext);
+            fail("Expected WebApplicationException for replayed ID-JAG");
+        } catch (WebApplicationException e) {
+            assertEquals(400, e.getResponse().getStatus());
+        }
+        verify(cacheService, never()).put(anyInt(), any(), any());
+    }
+
+    @Test
+    public void validateIdJag_whenJtiAbsent_shouldSkipReplayCheck() throws Exception {
+        mockSignatureValid(true);
+        Jwt jwt = buildValidIdJag(client.getClientId(), "https://resource.example.com", "https://idp.example.com");
+        when(userService.getUser("alice")).thenReturn(new User());
+
+        assertNotNull(idJagValidatorService.validateIdJag(jwt, client, executionContext));
+        verifyNoInteractions(cacheService);
     }
 
     // ---- §4.4.1: authorization_details MUST be parsed as JSON array ----
