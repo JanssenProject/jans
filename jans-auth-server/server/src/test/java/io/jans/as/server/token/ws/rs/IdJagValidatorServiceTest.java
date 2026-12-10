@@ -18,6 +18,7 @@ import io.jans.as.server.service.UserService;
 import io.jans.service.CacheService;
 import jakarta.ws.rs.WebApplicationException;
 import org.json.JSONObject;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.testng.MockitoTestNGListener;
@@ -346,7 +347,8 @@ public class IdJagValidatorServiceTest {
 
         User inumUser = new User();
         when(userService.getUser("alice")).thenReturn(null);
-        when(userService.getUserByInum("alice")).thenReturn(inumUser);
+        when(userService.getDnForUser("alice")).thenReturn("inum=alice,ou=people,o=jans");
+        when(userService.getUserByDnSilently("inum=alice,ou=people,o=jans")).thenReturn(inumUser);
 
         assertSame(idJagValidatorService.validateIdJag(jwt, client, executionContext), inumUser);
     }
@@ -358,7 +360,6 @@ public class IdJagValidatorServiceTest {
 
         User ppidUser = new User();
         when(userService.getUser("alice")).thenReturn(null);
-        when(userService.getUserByInum("alice")).thenReturn(null);
         when(userService.getUserByAttribute("jansPPID", "alice")).thenReturn(ppidUser);
 
         assertSame(idJagValidatorService.validateIdJag(jwt, client, executionContext), ppidUser);
@@ -390,6 +391,36 @@ public class IdJagValidatorServiceTest {
             assertEquals(400, e.getResponse().getStatus());
         }
         verify(cacheService, never()).put(anyInt(), any(), any());
+    }
+
+    @Test
+    public void validateIdJag_whenJtiRemainingLifetimeIsFractional_shouldRoundTtlUp() throws Exception {
+        mockSignatureValid(true);
+        Jwt jwt = buildIdJag(client.getClientId(), "https://resource.example.com", "https://idp.example.com",
+                new Date(System.currentTimeMillis() + 2_800), "alice");
+        jwt.getClaims().setClaim(JwtClaimName.JWT_ID, "jti-2");
+        when(userService.getUser("alice")).thenReturn(new User());
+
+        idJagValidatorService.validateIdJag(jwt, client, executionContext);
+
+        ArgumentCaptor<Integer> ttl = ArgumentCaptor.forClass(Integer.class);
+        verify(cacheService).put(ttl.capture(), eq("id_jag_jti_https://idp.example.com_jti-2"), any());
+        assertTrue(ttl.getValue() >= 3, "ttl must not be shorter than the remaining lifetime");
+    }
+
+    @Test
+    public void validateIdJag_whenJtiCannotBeRecorded_shouldThrow() throws Exception {
+        mockSignatureValid(true);
+        Jwt jwt = buildValidIdJag(client.getClientId(), "https://resource.example.com", "https://idp.example.com");
+        jwt.getClaims().setClaim(JwtClaimName.JWT_ID, "jti-3");
+        doThrow(new RuntimeException("cache down")).when(cacheService).put(anyInt(), any(), any());
+
+        try {
+            idJagValidatorService.validateIdJag(jwt, client, executionContext);
+            fail("Expected WebApplicationException when jti cannot be recorded");
+        } catch (WebApplicationException e) {
+            assertEquals(400, e.getResponse().getStatus());
+        }
     }
 
     @Test

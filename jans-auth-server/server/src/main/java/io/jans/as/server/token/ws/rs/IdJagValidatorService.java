@@ -49,6 +49,7 @@ public class IdJagValidatorService {
 
     private static final String ID_JAG_JTI_CACHE_PREFIX = "id_jag_jti_";
     private static final String JANS_PPID_ATTRIBUTE = "jansPPID";
+    private static final Object JTI_LOCK = new Object();
 
     @Inject
     private Logger log;
@@ -240,15 +241,31 @@ public class IdJagValidatorService {
 
         final String issuer = jwt.getClaims().getClaimAsString(JwtClaimName.ISSUER);
         final String cacheKey = ID_JAG_JTI_CACHE_PREFIX + issuer + "_" + jti;
-        if (cacheService.get(cacheKey) != null) {
+        final Date exp = jwt.getClaims().getClaimAsDate(JwtClaimName.EXPIRATION_TIME);
+        final long remainingMillis = exp.getTime() - System.currentTimeMillis();
+        final int ttlSeconds = (int) Math.max(1, (remainingMillis + 999) / 1000);
+
+        final boolean reserved;
+        try {
+            // CacheProvider has no atomic put-if-absent; this lock closes the race within one node only.
+            synchronized (JTI_LOCK) {
+                if (cacheService.get(cacheKey) != null) {
+                    reserved = false;
+                } else {
+                    cacheService.put(ttlSeconds, cacheKey, jti);
+                    reserved = true;
+                }
+            }
+        } catch (Exception e) {
+            log.error("Failed to record ID-JAG jti, rejecting ID-JAG", e);
+            throw new WebApplicationException(response(error(400, TokenErrorResponseType.INVALID_GRANT, "ID-JAG validation failed."), executionContext.getAuditLog()));
+        }
+
+        if (!reserved) {
             final String msg = "ID-JAG has already been used.";
             log.debug(msg);
             throw new WebApplicationException(response(error(400, TokenErrorResponseType.INVALID_GRANT, msg), executionContext.getAuditLog()));
         }
-
-        final Date exp = jwt.getClaims().getClaimAsDate(JwtClaimName.EXPIRATION_TIME);
-        final long remainingSeconds = (exp.getTime() - System.currentTimeMillis()) / 1000;
-        cacheService.put((int) Math.max(1, remainingSeconds), cacheKey, jti);
     }
 
     /**
@@ -261,7 +278,7 @@ public class IdJagValidatorService {
         if (StringUtils.isNotBlank(sub)) {
             User user = userService.getUser(sub);
             if (user == null) {
-                user = userService.getUserByInum(sub);
+                user = userService.getUserByDnSilently(userService.getDnForUser(sub));
             }
             if (user == null) {
                 user = userService.getUserByAttribute(JANS_PPID_ATTRIBUTE, sub);

@@ -246,11 +246,11 @@ When the feature flag is enabled, the following fields appear in the
 ## Security Considerations
 
 - **Confidential clients only.** Public clients should use the authorization code flow. The IdP AS should reject token exchange requests from non-confidential clients.
-- **No refresh tokens.** The Resource AS should not issue refresh tokens for ID-JAG exchanges. When the access token expires, the client should re-present the ID-JAG or obtain a new one.
+- **No refresh tokens.** The Resource AS should not issue refresh tokens for ID-JAG exchanges. When the access token expires, the client must obtain a new ID-JAG, because an ID-JAG can be redeemed only once.
 - **Audience binding.** The ID-JAG `aud` must exactly match the Resource AS issuer URI. This prevents replay across different Resource Servers.
 - **Client ID binding.** The `client_id` in the ID-JAG must match the authenticated client at the Resource AS. This prevents impersonation.
 - **Trusted issuer list.** Configure `idJagTrustedIdpIssuers` to restrict which IdPs can issue ID-JAGs your Resource AS accepts.
-- **Short lifetime.** Keep `idJagLifetime` short (default 5 minutes). ID-JAGs are single-use delegation tokens. The Resource AS rejects a second redemption of the same ID-JAG (by `jti`).
+- **Short lifetime.** Keep `idJagLifetime` short (default 5 minutes). ID-JAGs are single-use delegation tokens. The Resource AS rejects a second redemption of the same ID-JAG (by `jti`). The check is atomic within one node. Across a cluster it depends on the shared cache, so two simultaneous redemptions on different nodes could both succeed.
 
 ## Related Documentation
 
