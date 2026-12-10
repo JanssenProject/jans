@@ -836,40 +836,77 @@ async fn create_trace_sink(
             return Ok(None);
         },
     };
-    // One client, so REST bulk requests and token reissues share a pool.
-    let http = init_http_client(None, accept_invalid_certs, http_conf)?;
-    let channel = match transport {
-        LockTransport::Rest => {
-            trace_sink::TraceChannel::Rest(RestTraceClient::new(endpoint, http.clone()))
-        },
-        #[cfg(feature = "grpc")]
-        LockTransport::Grpc => {
-            let warn = |message: String| logger.cloned().log_any(LockLogEntry::warn(message));
-            if accept_invalid_certs {
-                warn(
-                    "CEDARLING_LOCK_ACCEPT_INVALID_CERTS does not apply to TRACE over gRPC: \
-                     the Lock Server certificate is verified"
-                        .to_string(),
-                );
-            }
-            match trace_sink::grpc::GrpcTraceClient::new(&endpoint, &http_conf) {
-                Ok(client) => trace_sink::TraceChannel::Grpc(client),
-                Err(err) => {
-                    warn(format!(
-                        "{}: TRACE records will not be sent",
-                        ErrorChain(&err)
-                    ));
-                    return Ok(None);
-                },
-            }
-        },
-    };
-    Ok(Some(Arc::new(TraceSink {
-        channel,
-        http,
-        token: tokio::sync::RwLock::new(token),
+    let setup = TraceSinkSetup {
+        transport,
+        token,
         source,
-    })))
+        accept_invalid_certs,
+        http_conf,
+    };
+    #[cfg(feature = "grpc")]
+    if transport == LockTransport::Grpc && accept_invalid_certs {
+        logger.cloned().log_any(LockLogEntry::warn(
+            "CEDARLING_LOCK_ACCEPT_INVALID_CERTS does not apply to TRACE over gRPC: the Lock \
+             Server certificate is verified"
+                .to_string(),
+        ));
+    }
+    match setup.build(endpoint) {
+        Ok(sink) => Ok(Some(sink)),
+        Err(BuildTraceSinkError::HttpClient(err)) => Err(err.into()),
+        #[cfg(feature = "grpc")]
+        Err(BuildTraceSinkError::GrpcClient(err)) => {
+            logger.cloned().log_any(LockLogEntry::warn(format!(
+                "{}: TRACE records will not be sent",
+                ErrorChain(&err)
+            )));
+            Ok(None)
+        },
+    }
+}
+
+/// What a TRACE sink is built from besides its endpoint, so the endpoint can be
+/// chosen at startup or found later.
+struct TraceSinkSetup {
+    transport: LockTransport,
+    token: LockAccessToken,
+    /// `None` when the token was given as is and cannot be reissued.
+    source: Option<TokenSource>,
+    accept_invalid_certs: bool,
+    http_conf: HttpClientConfig,
+}
+
+/// Why a TRACE sink could not be built for an endpoint already checked.
+#[derive(Debug, thiserror::Error)]
+enum BuildTraceSinkError {
+    #[error(transparent)]
+    HttpClient(#[from] InitializeHttpClientError),
+    #[cfg(feature = "grpc")]
+    #[error("the TRACE gRPC client cannot be built")]
+    GrpcClient(#[source] trace_sink::grpc::GrpcTraceClientError),
+}
+
+impl TraceSinkSetup {
+    fn build(self, endpoint: url::Url) -> Result<Arc<TraceSink>, BuildTraceSinkError> {
+        // One client, so REST bulk requests and token reissues share a pool.
+        let http = init_http_client(None, self.accept_invalid_certs, self.http_conf)?;
+        let channel = match self.transport {
+            LockTransport::Rest => {
+                trace_sink::TraceChannel::Rest(RestTraceClient::new(endpoint, http.clone()))
+            },
+            #[cfg(feature = "grpc")]
+            LockTransport::Grpc => trace_sink::TraceChannel::Grpc(
+                trace_sink::grpc::GrpcTraceClient::new(&endpoint, &self.http_conf)
+                    .map_err(BuildTraceSinkError::GrpcClient)?,
+            ),
+        };
+        Ok(Arc::new(TraceSink {
+            channel,
+            http,
+            token: tokio::sync::RwLock::new(self.token),
+            source: self.source,
+        }))
+    }
 }
 
 #[cfg(test)]
