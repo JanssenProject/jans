@@ -17,7 +17,7 @@ objectClass: jansDocument
 creationDate: %(fido_document_creation_date)s
 description: mdsTocsFolder
 displayName: mdsTocsFolder
-document: %(fido_document_tocs_base64)s
+jansDocumentBin::%(fido_document_tocs_base64)s
 inum: %(fido_document_tocs_inum)s
 jansEnabled: true
 jansFilePath: %(fido_document_tocs_dir)s

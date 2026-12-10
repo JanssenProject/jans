@@ -510,6 +510,11 @@ class DBUtils:
         data_type = self.get_attr_sql_data_type(key)
         val_ = val[0] if isinstance(val, list) or isinstance(val, tuple) else val
 
+        if data_type in ('BINARY', 'BYTEA'):
+            if not isinstance(val_, bytes):
+                return val_.encode()
+            return val_
+
         if data_type in ('SMALLINT', 'BOOL', 'BOOLEAN'):
             if val_.lower() in ('1', 'on', 'true', 'yes', 'ok'):
                 return 1 if data_type == 'SMALLINT' else True
