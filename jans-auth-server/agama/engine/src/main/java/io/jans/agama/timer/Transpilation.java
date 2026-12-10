@@ -149,7 +149,7 @@ public class Transpilation {
         if (s > 0) {
             //pick only one. This is helpful in a multinode environment so not all nodes try
             //to work on the same script. However, in practice s will rarelly be greater than 2
-            String qname = candidates.get((int)(s * Math.random()));
+            String qname = candidates.get((int) (s * Math.random()));
             logger.info("Starting transpilation of flow '{}'", qname);
 
             ProtoFlow pfl = map.get(qname);
