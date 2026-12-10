@@ -11,7 +11,7 @@ import java.util.Arrays;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 
 @JsonIgnoreProperties(ignoreUnknown = true)
-public class Fido2RegistrationData extends Fido2Data {
+public class Fido2RegistrationData extends Fido2Data implements Cloneable {
 
     private static final long serialVersionUID = 4599467930864459334L;
 
@@ -99,6 +99,16 @@ public class Fido2RegistrationData extends Fido2Data {
 
     public void setUncompressedECPoint(String uncompressedECPoint) {
         this.uncompressedECPoint = uncompressedECPoint;
+    }
+
+    Fido2RegistrationData withUncompressedECPoint(String encodedKey) {
+        try {
+            Fido2RegistrationData copy = (Fido2RegistrationData) super.clone();
+            copy.setUncompressedECPoint(encodedKey);
+            return copy;
+        } catch (CloneNotSupportedException e) {
+            throw new AssertionError(e);
+        }
     }
 
     public String getPublicKeyId() {
