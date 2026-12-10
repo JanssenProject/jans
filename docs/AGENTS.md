@@ -2,21 +2,6 @@
 
 These rules apply to all files under `docs/` and to any prose, guides, or `README.md` files written elsewhere in the repository.
 
-## Contribution and Formatting Reference
-
-Consult [CONTRIBUTING.md](CONTRIBUTING.md) before writing or editing documentation:
-
-- Follow [Documentation Style Guide](CONTRIBUTING.md#documentation-style-guide) for page setup, Title Case headings, tags (max 6, lowercase, single-word), lists, tables, relative `.md` links, and the `replace-janssen-version` release marker.
-- Use the [Glossary of Terms](CONTRIBUTING.md#glossary-of-terms) (`Janssen Project`, `Janssen Server`, `jans-auth-server`) consistently.
-- Link to [Service Commands](https://jans.io/docs/vm-ops/checking-service-status/) instead of hardcoding OS-specific service restart or status commands.
-
-## Verification and Validation
-
-- Verify every command, flag, property name, endpoint, and default value against the source code or a running server. Do not guess.
-- Write only what the reader needs to complete the task. Omit intros that restate the title and omit closing summaries.
-- Test rendering locally with Zensical when modifying `docs/` (see [testing documentation](contribute/testing.md#contributing-to-the-documentation)).
-- Run `vale <changed files>` from the repository root (uses `.vale.ini` and `.github/vale/styles/Jans`). Fix alerts on lines you changed; leave unrelated existing text alone. An alert may stay when the flagged word is the exact technical term.
-
 ## Writing Style Rules
 
 Write direct, specific, verifiable prose. Avoid patterns that mark machine-generated text.
@@ -149,3 +134,17 @@ Check drafts against these lists before finalizing.
 
 - **Zero tolerance for AI citation artifacts:** Remove any occurrence of `oaicite`, `contentReference`, `grok_card`, `attributableIndex`, or `turn0search0`.
 - **Exclusion zones:** Literal UI directions (such as `Navigate to Configuration > Authentication`), exact source quotes, verbatim names/titles, and code or config snippets are valid and exempt from banned-word checks.
+
+## Contribution and Formatting Reference
+
+Consult [CONTRIBUTING.md](CONTRIBUTING.md) before writing or editing documentation:
+
+- Follow [Documentation Style Guide](CONTRIBUTING.md#documentation-style-guide) for page setup, Title Case headings, tags (max 6, lowercase, single-word), lists, tables, relative `.md` links, and the `replace-janssen-version` release marker.
+- Use the [Glossary of Terms](CONTRIBUTING.md#glossary-of-terms) (`Janssen Project`, `Janssen Server`, `jans-auth-server`) consistently.
+
+## Verification and Validation
+
+- Verify every command, flag, property name, endpoint, and default value against the source code or a running server. Do not guess.
+- Write only what the reader needs to complete the task. Omit intros that restate the title and omit closing summaries.
+- Test rendering locally with Zensical when modifying `docs/` (see [testing documentation](contribute/testing.md#contributing-to-the-documentation)).
+- Run `vale <changed files>` from the repository root (uses `.vale.ini` and `.github/vale/styles/Jans`). Fix alerts on lines you changed; leave unrelated existing text alone. An alert may stay when the flagged word is the exact technical term.
