@@ -1,5 +1,5 @@
 extends: existence
-message: "Avoid recap or emoji headings. End the document when the task is done."
+message: "Use a direct, descriptive heading. Avoid recap, dramatic, generic, or emoji headings."
 link: https://docs.jans.io/head/CONTRIBUTING/#tone-and-ai-assisted-writing
 level: warning
 scope: heading
@@ -7,4 +7,9 @@ ignorecase: true
 nonword: true
 tokens:
   - '^(?:conclusion|in conclusion|final thoughts|key takeaways|wrapping up|summary and next steps)$'
+  - '^(?:broader pattern|broader implications|wider context|larger trend|industry-wide impact)$'
+  - '\([^)]{3,}\)'
+  - '^(?:the )?(?:hidden|silent|ultimate|secret|untold|shocking|surprising) (?:danger|cost|risk|trap|truth|impact|problem)$'
+  - '^why .{0,80}(?:destroys everything|breaks everything|changes everything)$'
+  - '^.{1,60}: the (?:hidden|silent|ultimate|secret|untold) '
   - '[\x{1F300}-\x{1FAFF}\x{2600}-\x{27BF}\x{2B50}\x{2705}]'
