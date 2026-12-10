@@ -331,7 +331,7 @@ public class AttestationService {
 
 		verifyCredentialAlgorithmIsOffered(attestationData);
 
-		registrationPersistenceService.storeCosePublicKey(registrationEntry, attestationData.getCosePublicKey());
+		registrationData.setUncompressedECPoint(attestationData.getUncompressedEcPoint());
 		registrationData.setSignatureAlgorithm(attestationData.getSignatureAlgorithm());
 		registrationData.setCounter(attestationData.getCounters());
 
@@ -653,14 +653,14 @@ public class AttestationService {
 	 * The credential key algorithm must be one this server offered in pubKeyCredParams.
 	 */
 	private void verifyCredentialAlgorithmIsOffered(CredAndCounterData attestationData) {
-		byte[] cosePublicKey = attestationData.getCosePublicKey();
-		if (cosePublicKey == null || cosePublicKey.length == 0) {
+		String encodedCoseKey = attestationData.getUncompressedEcPoint();
+		if (StringHelper.isEmpty(encodedCoseKey)) {
 			return;
 		}
 
 		int credentialAlgorithm;
 		try {
-			JsonNode coseKey = dataMapperService.cborReadTree(cosePublicKey);
+			JsonNode coseKey = dataMapperService.cborReadTree(base64Service.urlDecode(encodedCoseKey));
 			if (coseKey == null || !coseKey.hasNonNull("3")) {
 				throw errorResponseFactory.invalidRequest("Credential public key has no algorithm");
 			}

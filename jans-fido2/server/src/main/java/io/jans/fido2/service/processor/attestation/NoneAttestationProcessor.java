@@ -86,7 +86,7 @@ public class NoneAttestationProcessor implements AttestationFormatProcessor {
 		
 		log.debug("authData : " + authData);
 		credIdAndCounters.setCredId(base64Service.urlEncodeToString(authData.getCredId()));
-		credIdAndCounters.setCosePublicKey(authData.getCosePublicKey());
+		credIdAndCounters.setUncompressedEcPoint(base64Service.urlEncodeToString(authData.getCosePublicKey()));
 		
 		log.debug("Algorithm : " + authData.getKeyType());
 		credIdAndCounters.setSignatureAlgorithm(authData.getKeyType());

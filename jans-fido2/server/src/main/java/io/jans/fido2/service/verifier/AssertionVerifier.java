@@ -37,7 +37,6 @@ import io.jans.fido2.service.util.DigestUtilService;
 import io.jans.fido2.service.util.HexUtilService;
 import io.jans.orm.model.fido2.Fido2AuthenticationData;
 import io.jans.orm.model.fido2.Fido2RegistrationData;
-import io.jans.orm.model.fido2.Fido2RegistrationEntry;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 
@@ -74,7 +73,7 @@ public class AssertionVerifier {
     @Inject
     private HexUtilService hexUtilService;
 
-    public void verifyAuthenticatorAssertionResponse(Response response, Fido2RegistrationEntry registrationEntry,
+    public void verifyAuthenticatorAssertionResponse(Response response, Fido2RegistrationData registration,
                                                      Fido2AuthenticationData authenticationEntity) {
         if (Strings.isNullOrEmpty(response.getAuthenticatorData()) ||
                 Strings.isNullOrEmpty(response.getClientDataJSON()) ||
@@ -89,11 +88,10 @@ public class AssertionVerifier {
         log.debug("Authenticator data {}", base64AuthenticatorData);
         
 
-        process(base64AuthenticatorData, signature, clientDataJson, registrationEntry, authenticationEntity);
+        process(base64AuthenticatorData, signature, clientDataJson, registration, authenticationEntity);
     }
-    public void process(String base64AuthenticatorData, String signature, String clientDataJson, Fido2RegistrationEntry registrationEntry,
+    public void process(String base64AuthenticatorData, String signature, String clientDataJson, Fido2RegistrationData registration,
             Fido2AuthenticationData authenticationEntity) {
-        Fido2RegistrationData registration = registrationEntry.getRegistrationData();
         AuthData authData = authenticatorDataParser.parseAssertionData(base64AuthenticatorData);
         commonVerifiers.verifyRpIdHash(authData, registration.getOrigin());
 
@@ -106,7 +104,7 @@ public class AssertionVerifier {
         byte[] clientDataHash = digestUtilService.sha256Digest(base64Service.urlDecode(clientDataJson));
  
         try {
-            JsonNode uncompressedECPointNode = dataMapperService.cborReadTree(registrationEntry.readCosePublicKey());
+            JsonNode uncompressedECPointNode = dataMapperService.cborReadTree(base64Service.urlDecode(registration.getUncompressedECPoint()));
             PublicKey publicKey = coseService.createUncompressedPointFromCOSEPublicKey(uncompressedECPointNode);
 
             if (log.isDebugEnabled()) {

@@ -137,7 +137,7 @@ public class PackedAttestationProcessor implements AttestationFormatProcessor {
 		}
         credIdAndCounters.setAttestationType(getAttestationFormat().getFmt());
         credIdAndCounters.setCredId(base64Service.urlEncodeToString(authData.getCredId()));
-        credIdAndCounters.setCosePublicKey(authData.getCosePublicKey());
+        credIdAndCounters.setUncompressedEcPoint(base64Service.urlEncodeToString(authData.getCosePublicKey()));
         credIdAndCounters.setSignatureAlgorithm(alg);
     }
 

@@ -224,7 +224,7 @@ public class U2FAttestationProcessor implements AttestationFormatProcessor {
 	private void setCredIdAndCounters(AuthData authData, CredAndCounterData credIdAndCounters) {
 	    credIdAndCounters.setAttestationType(getAttestationFormat().getFmt());
 	    credIdAndCounters.setCredId(base64Service.urlEncodeToString(authData.getCredId()));
-	    credIdAndCounters.setCosePublicKey(authData.getCosePublicKey());
+	    credIdAndCounters.setUncompressedEcPoint(base64Service.urlEncodeToString(authData.getCosePublicKey()));
 	}
 
 

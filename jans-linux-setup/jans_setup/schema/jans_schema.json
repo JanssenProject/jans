@@ -3004,15 +3004,6 @@
       "x_origin": "Jans created attribute"
     },
     {
-      "desc": "FIDO2 credential public key encoded as COSE",
-      "names": [
-        "jansCosePublicKey"
-      ],
-      "oid": "jansAttr",
-      "syntax": "1.3.6.1.4.1.1466.115.121.1.40",
-      "x_origin": "Jans created attribute"
-    },
-    {
       "desc": "jansPublicKeyIdHash",
       "equality": "integerMatch",
       "names": [
@@ -6460,7 +6451,6 @@
         "jansCodeChallengeHash",
         "jansPublicKeyId",
         "jansPublicKeyIdHash",
-        "jansCosePublicKey",
         "personInum",
         "jansRegistrationData",
         "jansDeviceData",

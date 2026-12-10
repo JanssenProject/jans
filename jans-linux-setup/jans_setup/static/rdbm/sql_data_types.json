@@ -176,14 +176,6 @@
       "type": "VARCHAR"
     }
   },
-  "jansCosePublicKey": {
-    "mysql": {
-      "type": "BLOB"
-    },
-    "pgsql": {
-      "type": "BYTEA"
-    }
-  },
   "jansRegistrationData": {
     "mysql": {
       "type": "TEXT"

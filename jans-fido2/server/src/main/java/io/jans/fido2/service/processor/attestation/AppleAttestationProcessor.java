@@ -185,9 +185,11 @@ public class AppleAttestationProcessor implements AttestationFormatProcessor {
 		}
 		log.info("Step 5 completed");
 
+		// this is Gluu implementation specific where setUncompressedEcPoint is saved in
+		// LDAP registrationData and read during assertion
 		credIdAndCounters.setAttestationType(getAttestationFormat().getFmt());
 		credIdAndCounters.setCredId(base64Service.urlEncodeToString(authData.getCredId()));
-		credIdAndCounters.setCosePublicKey(authData.getCosePublicKey());
+		credIdAndCounters.setUncompressedEcPoint(base64Service.urlEncodeToString(authData.getCosePublicKey()));
 		int alg = commonVerifiers.verifyAlgorithm(attStmt.get("alg"), authData.getKeyType());
 		credIdAndCounters.setSignatureAlgorithm(alg);
 		credIdAndCounters.setAuthenticatorName(attestationCertificateService.getAttestationAuthenticatorName(authData, credential.getRpId()));

@@ -493,7 +493,7 @@ public class AssertionService {
 		// Fido2RegistrationData to minimize DB updates
 		registrationData.setCounter(registrationEntry.getCounter());
 
-		verifyAuthenticatorAssertion(response, registrationEntry, authenticationData);
+		verifyAuthenticatorAssertion(response, registrationData, authenticationData, registrationEntry);
 
 		// Store original response
 		authenticationData.setAssertionResponse(CommonUtilService.toJsonNode(assertionResult).toString());
@@ -879,12 +879,12 @@ public class AssertionService {
 	/**
 	 * Verify authenticator assertion response with proper error handling
 	 */
-	private void verifyAuthenticatorAssertion(Response response, Fido2RegistrationEntry registrationEntry,
-											  Fido2AuthenticationData authenticationData) {
+	private void verifyAuthenticatorAssertion(Response response, Fido2RegistrationData registrationData, 
+											  Fido2AuthenticationData authenticationData, Fido2RegistrationEntry registrationEntry) {
 		try {
-			assertionVerifier.verifyAuthenticatorAssertionResponse(response, registrationEntry, authenticationData);
+			assertionVerifier.verifyAuthenticatorAssertionResponse(response, registrationData, authenticationData);
 		} catch (Fido2CompromisedDevice ex) {
-			registrationEntry.getRegistrationData().setStatus(Fido2RegistrationStatus.compromised);
+			registrationData.setStatus(Fido2RegistrationStatus.compromised);
 			registrationPersistenceService.update(registrationEntry);
 			throw ex;
 		}
