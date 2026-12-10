@@ -17,6 +17,14 @@
       "type": "TEXT"
     }
   },
+  "clntDatBin": {
+    "mysql": {
+      "type": "BLOB"
+    },
+    "pgsql": {
+      "type": "BYTEA"
+    }
+  },
   "description": {
     "mysql": {
       "size": 768,
@@ -709,6 +717,14 @@
     },
     "pgsql": {
       "type": "TEXT"
+    }
+  },
+  "jansDocumentBin": {
+    "mysql": {
+      "type": "MEDIUMBLOB"
+    },
+    "pgsql": {
+      "type": "BYTEA"
     }
   },
   "jansValidation": {
