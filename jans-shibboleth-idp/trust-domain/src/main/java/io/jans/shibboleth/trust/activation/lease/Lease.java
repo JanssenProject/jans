@@ -75,7 +75,7 @@ public final class Lease {
 
         if (expiresAt.isBefore(grantedAt)) {
 
-            return Result.failure(new LeaseExpiresBeforeGranted(grantedAt,expiresAt));
+            return Result.failure(LeaseExpiresBeforeGranted.instance(grantedAt,expiresAt));
         }
 
         return Result.success(new Lease(workItemId, generation, holder, grantedAt, expiresAt));
@@ -90,7 +90,7 @@ public final class Lease {
 
         if (newExpiresAt.isBefore(expiresAt)) {
 
-            return Result.failure(new LeaseExpiryCannotBeShortened(newExpiresAt,expiresAt));
+            return Result.failure(LeaseExpiryCannotBeShortened.instance(expiresAt,newExpiresAt));
         }
 
         return Result.success(new Lease(workItemId, generation, holder, grantedAt, newExpiresAt));

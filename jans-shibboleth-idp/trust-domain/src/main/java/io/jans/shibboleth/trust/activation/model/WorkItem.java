@@ -3,6 +3,7 @@ package io.jans.shibboleth.trust.activation.model;
 import java.time.Instant;
 
 import io.jans.kernel.RequiredValueMissing;
+import io.jans.shibboleth.trust.activation.error.InvalidWorkItemRehydrationState;
 import io.jans.shibboleth.trust.activation.error.WorkItemTransitionNotAllowed;
 import io.jans.kernel.Result;
 
@@ -95,6 +96,11 @@ public final class WorkItem {
         if (lastTransitionAt == null) {
 
             return Result.failure(RequiredValueMissing.forField(WorkItem.class, "lastTransitionAt"));
+        }
+
+        if (state == WorkItemState.ASSIGNED) {
+
+            return Result.failure(InvalidWorkItemRehydrationState.instance(state));
         }
 
         return Result.success(new WorkItem(id, type, trustRelationshipId, state, createdAt, lastTransitionAt));

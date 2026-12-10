@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import io.jans.kernel.RequiredValueMissing;
 import io.jans.kernel.Result;
+import io.jans.shibboleth.trust.activation.error.InvalidWorkItemRehydrationState;
 
 import java.time.Instant;
 import java.util.UUID;
@@ -83,5 +84,14 @@ public class WorkItemRehydrationTests {
             WorkItemState.PENDING, CREATED_AT, null);
         assertThat(result.isFailure()).isTrue();
         assertThat(result.getError()).isInstanceOf(RequiredValueMissing.class);
+    }
+
+    @Test
+    @DisplayName("GIVEN an ASSIGNED status WHEN rehydrated then it fails and no work item is produced")
+    public void failsWhenStatusIsAssigned() {
+
+        Result<WorkItem> result = rehydrate(WorkItemState.ASSIGNED);
+        assertThat(result.isFailure()).isTrue();
+        assertThat(result.getError()).isInstanceOf(InvalidWorkItemRehydrationState.class);
     }
 }

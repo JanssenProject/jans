@@ -6,12 +6,19 @@ public class LeaseExpiresBeforeGranted extends ActivationError {
     
     private final Instant grantedAt;
     private final Instant expiresAt;
-    public LeaseExpiresBeforeGranted(Instant grantedAt, Instant expiresAt) {
+    private LeaseExpiresBeforeGranted(String message,Instant grantedAt, Instant expiresAt) {
 
-        super("");
+        super(message);
         this.grantedAt = grantedAt;
         this.expiresAt = expiresAt;
-        this.message = String.format("Lease expiry time `%s` is before its grant time `%s`",
-            expiresAt.toString(),grantedAt.toString() );
+    }
+
+    public static LeaseExpiresBeforeGranted instance(Instant grantedAt, Instant expiresAt) {
+
+        final String message = String.format(
+            "Cannot grant lease whose expiry time `%s` before its grant time `%s`",
+            grantedAt,expiresAt
+        );
+        return new LeaseExpiresBeforeGranted(message, grantedAt, expiresAt);
     }
 }
