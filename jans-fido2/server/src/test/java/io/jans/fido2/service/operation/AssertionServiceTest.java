@@ -625,7 +625,7 @@ class AssertionServiceTest {
         assertEquals("ALLOW", captor.getValue().getDecisionResult());
         assertEquals("info", captor.getValue().getSeverityLevel());
         // Persisted, so the TRACE outcome agrees with the ALLOW audit event: SUCCESS, for the entry's session.
-        verify(traceEmitter).emit(TraceRecordBuilder.CeremonyType.ASSERTION, TraceRecordBuilder.Outcome.SUCCESS, "sess-auth");
+        verify(traceEmitter).emit(eq(TraceRecordBuilder.CeremonyType.ASSERTION), eq(TraceRecordBuilder.Outcome.SUCCESS), eq("sess-auth"), any(), any());
     }
 
     /** A TRACE failure must never change the ceremony: the response is still returned and the audit event is still collected. */
@@ -650,7 +650,7 @@ class AssertionServiceTest {
         when(registrationEntry.getRegistrationData()).thenReturn(registrationData);
         when(registrationEntry.getRegistrationStatus()).thenReturn(Fido2RegistrationStatus.registered);
         when(registrationPersistenceService.findByPublicKeyId(any(), any())).thenReturn(Optional.of(registrationEntry));
-        doThrow(new RuntimeException("trace queue unavailable")).when(traceEmitter).emit(any(), any(), any());
+        doThrow(new RuntimeException("trace queue unavailable")).when(traceEmitter).emit(any(), any(), any(), any(), any());
 
         try (MockedStatic<CommonUtilService> mockedStatic = mockStatic(CommonUtilService.class)) {
             mockedStatic.when(() -> CommonUtilService.toJsonNode(any())).thenReturn(mapper.createObjectNode());
@@ -662,7 +662,7 @@ class AssertionServiceTest {
         verify(authenticationPersistenceService).update(entry);
         verify(lockAuditEventCollector).collect(any());
         // Persisted, so the TRACE outcome agrees with the ALLOW audit event: SUCCESS, for the entry's session.
-        verify(traceEmitter).emit(TraceRecordBuilder.CeremonyType.ASSERTION, TraceRecordBuilder.Outcome.SUCCESS, "sess-auth");
+        verify(traceEmitter).emit(eq(TraceRecordBuilder.CeremonyType.ASSERTION), eq(TraceRecordBuilder.Outcome.SUCCESS), eq("sess-auth"), any(), any());
     }
 
     /**

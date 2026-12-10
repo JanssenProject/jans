@@ -186,7 +186,7 @@ class AttestationServiceTest {
 		verify(lockAuditEventCollector).collect(captor.capture());
 		assertEquals("DENY", captor.getValue().getDecisionResult());
 		// The hook passes the session captured right after lookup; a failure after that still records FAILURE.
-		verify(traceEmitter).emit(TraceRecordBuilder.CeremonyType.REGISTRATION, TraceRecordBuilder.Outcome.FAILURE, "sess-reg");
+		verify(traceEmitter).emit(eq(TraceRecordBuilder.CeremonyType.REGISTRATION), eq(TraceRecordBuilder.Outcome.FAILURE), eq("sess-reg"), any(), any());
 	}
 
 	/**
@@ -214,7 +214,7 @@ class AttestationServiceTest {
 		verify(lockAuditEventCollector).collect(captor.capture());
 		assertEquals("ALLOW", captor.getValue().getDecisionResult());
 		// Persisted, so the TRACE outcome agrees with the ALLOW audit event: SUCCESS.
-		verify(traceEmitter).emit(TraceRecordBuilder.CeremonyType.REGISTRATION, TraceRecordBuilder.Outcome.SUCCESS, "sess-reg");
+		verify(traceEmitter).emit(eq(TraceRecordBuilder.CeremonyType.REGISTRATION), eq(TraceRecordBuilder.Outcome.SUCCESS), eq("sess-reg"), any(), any());
 	}
 
 	/** A ceremony that completes normally must record a SUCCESS TRACE outcome for its session, and return its response. */
@@ -229,14 +229,14 @@ class AttestationServiceTest {
 			assertNotNull(attestationService.verify(attestation));
 		}
 
-		verify(traceEmitter).emit(TraceRecordBuilder.CeremonyType.REGISTRATION, TraceRecordBuilder.Outcome.SUCCESS, "sess-reg");
+		verify(traceEmitter).emit(eq(TraceRecordBuilder.CeremonyType.REGISTRATION), eq(TraceRecordBuilder.Outcome.SUCCESS), eq("sess-reg"), any(), any());
 	}
 
 	/** A TRACE failure must never change the ceremony: the response is still returned and the audit event is still collected. */
 	@Test
 	void verify_ifTraceEmitterThrows_ceremonyResponseIsUnchanged() {
 		stubHappyPathThroughStatusSet();
-		doThrow(new RuntimeException("trace queue unavailable")).when(traceEmitter).emit(any(), any(), any());
+		doThrow(new RuntimeException("trace queue unavailable")).when(traceEmitter).emit(any(), any(), any(), any(), any());
 
 		try (MockedStatic<CommonUtilService> mockedStatic = mockStatic(CommonUtilService.class)) {
 			mockedStatic.when(() -> CommonUtilService.toJsonNode(any())).thenReturn(mapper.createObjectNode());
@@ -269,6 +269,6 @@ class AttestationServiceTest {
 
 		verify(metricService).recordPasskeyRegistrationFailure(eq("alice"), any(), anyLong(),
 				eq("JFS_RPID_HASH_MISMATCH"), any(), any(), any());
-		verify(traceEmitter).emit(TraceRecordBuilder.CeremonyType.REGISTRATION, TraceRecordBuilder.Outcome.FAILURE, "sess-reg");
+		verify(traceEmitter).emit(eq(TraceRecordBuilder.CeremonyType.REGISTRATION), eq(TraceRecordBuilder.Outcome.FAILURE), eq("sess-reg"), any(), any());
 	}
 }
