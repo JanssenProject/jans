@@ -344,13 +344,12 @@ public class IdJagValidatorServiceTest {
     public void validateIdJag_whenAudSubIsInum_shouldReturnUserByInum() throws Exception {
         mockSignatureValid(true);
         Jwt jwt = buildValidIdJag(client.getClientId(), "https://resource.example.com", "https://idp.example.com");
-        jwt.getClaims().setClaim(JwtClaimName.AUD_SUB, "user-inum");
+        jwt.getClaims().setClaim(JwtClaimName.AUD_SUB, "inum:user-inum");
 
         User inumUser = new User();
         when(userService.getUser("alice")).thenReturn(null);
         when(userService.getDnForUser("alice")).thenReturn("inum=alice,ou=people,o=jans");
         when(userService.getUserByDnSilently("inum=alice,ou=people,o=jans")).thenReturn(null);
-        when(userService.getUser("user-inum")).thenReturn(null);
         when(userService.getDnForUser("user-inum")).thenReturn("inum=user-inum,ou=people,o=jans");
         when(userService.getUserByDnSilently("inum=user-inum,ou=people,o=jans")).thenReturn(inumUser);
 

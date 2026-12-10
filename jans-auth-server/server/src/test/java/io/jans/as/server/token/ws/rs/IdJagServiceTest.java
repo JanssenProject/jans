@@ -1,7 +1,10 @@
 package io.jans.as.server.token.ws.rs;
 
+import io.jans.as.common.model.common.User;
 import io.jans.as.common.model.registration.Client;
 import io.jans.as.common.model.session.SessionId;
+import io.jans.as.server.service.ClientService;
+import io.jans.as.server.service.SectorIdentifierService;
 import io.jans.as.server.service.SessionIdService;
 import io.jans.as.server.service.UserService;
 import io.jans.as.model.common.FeatureFlagType;
@@ -76,6 +79,12 @@ public class IdJagServiceTest {
     @Mock
     private UserService userService;
 
+    @Mock
+    private ClientService clientService;
+
+    @Mock
+    private SectorIdentifierService sectorIdentifierService;
+
     private ExecutionContext executionContext;
     private Client client;
 
@@ -105,6 +114,13 @@ public class IdJagServiceTest {
         jwt.getClaims().setSubjectIdentifier("alice");
         jwt.getClaims().setExpirationTime(new Date(System.currentTimeMillis() + 60_000));
         return jwt;
+    }
+
+    private void stubSessionUserSub(String userDn, String recomputedSub) {
+        User user = new User();
+        when(clientService.getClient("test-client")).thenReturn(client);
+        when(userService.getUserByDnSilently(userDn)).thenReturn(user);
+        when(sectorIdentifierService.getSub(client, user, false)).thenReturn(recomputedSub);
     }
 
     private void mockSignatureValid(boolean valid) throws Exception {
@@ -161,11 +177,28 @@ public class IdJagServiceTest {
         session.setUserDn("inum=user-inum,ou=people,o=jans");
         when(sessionIdService.getSessionBySid("sid-1")).thenReturn(session);
         when(userService.getUserInumByDn("inum=user-inum,ou=people,o=jans")).thenReturn("user-inum");
+        stubSessionUserSub("inum=user-inum,ou=people,o=jans", "alice");
 
         Jwt idJag = new Jwt();
         idJagService.addAudSubForAlgorithmicPairwise(idJag, subject, "https://idp.example.com");
 
-        assertEquals(idJag.getClaims().getClaimAsString(JwtClaimName.AUD_SUB), "user-inum");
+        assertEquals(idJag.getClaims().getClaimAsString(JwtClaimName.AUD_SUB), "inum:user-inum");
+    }
+
+    @Test
+    public void addAudSubForAlgorithmicPairwise_whenSessionUserDiffersFromSubjectSub_shouldNotSetAudSub() {
+        lenient().when(appConfiguration.getPairwiseIdType()).thenReturn("algorithmic");
+        Jwt subject = buildValidSubjectJwt();
+        subject.getClaims().setClaim("sid", "sid-1");
+        SessionId session = new SessionId();
+        session.setUserDn("inum=other-inum,ou=people,o=jans");
+        when(sessionIdService.getSessionBySid("sid-1")).thenReturn(session);
+        stubSessionUserSub("inum=other-inum,ou=people,o=jans", "sub-of-another-user");
+
+        Jwt idJag = new Jwt();
+        idJagService.addAudSubForAlgorithmicPairwise(idJag, subject, "https://idp.example.com");
+
+        assertNull(idJag.getClaims().getClaimAsString(JwtClaimName.AUD_SUB));
     }
 
     @Test

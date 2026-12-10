@@ -1,6 +1,7 @@
 package io.jans.as.server.token.ws.rs;
 
 import io.jans.as.common.model.registration.Client;
+import io.jans.as.common.model.common.User;
 import io.jans.as.common.model.session.SessionId;
 import io.jans.as.model.authorize.AuthorizeResponseParam;
 import io.jans.as.model.common.FeatureFlagType;
@@ -24,6 +25,8 @@ import io.jans.as.server.model.common.AuthorizationGrant;
 import io.jans.as.server.model.common.AuthorizationGrantList;
 import io.jans.as.server.model.common.ExecutionContext;
 import io.jans.as.server.model.token.JwtSigner;
+import io.jans.as.server.service.ClientService;
+import io.jans.as.server.service.SectorIdentifierService;
 import io.jans.as.server.service.SessionIdService;
 import io.jans.as.server.service.UserService;
 import io.jans.as.server.service.external.ExternalIdentityAssertionService;
@@ -87,6 +90,12 @@ public class IdJagService {
 
     @Inject
     private UserService userService;
+
+    @Inject
+    private ClientService clientService;
+
+    @Inject
+    private SectorIdentifierService sectorIdentifierService;
 
     /**
      * Issues a signed ID-JAG for the given execution context.
@@ -168,7 +177,10 @@ public class IdJagService {
 
     /**
      * An algorithmic pairwise 'sub' cannot be reversed to a user. When the Resource AS is this same server,
-     * resolve the user from the subject token session and pass the local user's inum as 'aud_sub'.
+     * resolve the user from the subject token session and pass the local user's inum as 'aud_sub'
+     * (prefixed with {@link IdJagValidatorService#AUD_SUB_INUM_PREFIX}). The session user is used only when its
+     * recomputed pairwise 'sub' equals the subject token 'sub', so a re-login in the same session cannot
+     * substitute another user.
      */
     void addAudSubForAlgorithmicPairwise(Jwt idJag, Jwt subjectJwt, String audience) {
         if (subjectJwt == null || !StringUtils.equals(audience, appConfiguration.getIssuer())) {
@@ -189,9 +201,25 @@ public class IdJagService {
         if (session == null || StringUtils.isBlank(session.getUserDn())) {
             return;
         }
+
+        final String subjectSub = subjectJwt.getClaims().getClaimAsString(JwtClaimName.SUBJECT_IDENTIFIER);
+        final List<String> subjectAudiences = subjectJwt.getClaims().getClaimAsStringList(JwtClaimName.AUDIENCE);
+        if (StringUtils.isBlank(subjectSub) || subjectAudiences.isEmpty()) {
+            return;
+        }
+        final Client subjectClient = clientService.getClient(subjectAudiences.get(0));
+        final User sessionUser = userService.getUserByDnSilently(session.getUserDn());
+        if (subjectClient == null || sessionUser == null) {
+            return;
+        }
+        if (!StringUtils.equals(subjectSub, sectorIdentifierService.getSub(subjectClient, sessionUser, false))) {
+            log.debug("Session user does not match subject token 'sub'; 'aud_sub' is not set.");
+            return;
+        }
+
         final String inum = userService.getUserInumByDn(session.getUserDn());
         if (StringUtils.isNotBlank(inum)) {
-            idJag.getClaims().setClaim(JwtClaimName.AUD_SUB, inum);
+            idJag.getClaims().setClaim(JwtClaimName.AUD_SUB, IdJagValidatorService.AUD_SUB_INUM_PREFIX + inum);
         }
     }
 
