@@ -29,6 +29,10 @@ public final class WorkItemActivation {
 
     public static WorkItemActivation assigned(WorkItem workItem, Lease lease) {
 
+        if (!workItem.id().equals(lease.workItemId())) {
+
+            return new WorkItemActivation(workItem, null, false);
+        }
         return new WorkItemActivation(workItem, lease, true);
     }
 
