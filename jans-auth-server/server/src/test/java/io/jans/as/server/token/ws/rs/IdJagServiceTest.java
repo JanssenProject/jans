@@ -1,6 +1,9 @@
 package io.jans.as.server.token.ws.rs;
 
 import io.jans.as.common.model.registration.Client;
+import io.jans.as.common.model.session.SessionId;
+import io.jans.as.server.service.SessionIdService;
+import io.jans.as.server.service.UserService;
 import io.jans.as.model.common.FeatureFlagType;
 import io.jans.as.model.config.WebKeysConfiguration;
 import io.jans.as.model.configuration.AppConfiguration;
@@ -66,6 +69,12 @@ public class IdJagServiceTest {
 
     @Mock
     private AbstractCryptoProvider cryptoProvider;
+
+    @Mock
+    private SessionIdService sessionIdService;
+
+    @Mock
+    private UserService userService;
 
     private ExecutionContext executionContext;
     private Client client;
@@ -141,6 +150,61 @@ public class IdJagServiceTest {
         } catch (WebApplicationException e) {
             // Signing fails in unit tests — validates pre-signing path only
         }
+    }
+
+    @Test
+    public void addAudSubForAlgorithmicPairwise_whenSameServerAndSessionResolved_shouldSetAudSubInum() {
+        lenient().when(appConfiguration.getPairwiseIdType()).thenReturn("algorithmic");
+        Jwt subject = buildValidSubjectJwt();
+        subject.getClaims().setClaim("sid", "sid-1");
+        SessionId session = new SessionId();
+        session.setUserDn("inum=user-inum,ou=people,o=jans");
+        when(sessionIdService.getSessionBySid("sid-1")).thenReturn(session);
+        when(userService.getUserInumByDn("inum=user-inum,ou=people,o=jans")).thenReturn("user-inum");
+
+        Jwt idJag = new Jwt();
+        idJagService.addAudSubForAlgorithmicPairwise(idJag, subject, "https://idp.example.com");
+
+        assertEquals(idJag.getClaims().getClaimAsString(JwtClaimName.AUD_SUB), "user-inum");
+    }
+
+    @Test
+    public void addAudSubForAlgorithmicPairwise_whenAudienceIsAnotherServer_shouldNotSetAudSub() {
+        lenient().when(appConfiguration.getPairwiseIdType()).thenReturn("algorithmic");
+        Jwt subject = buildValidSubjectJwt();
+        subject.getClaims().setClaim("sid", "sid-1");
+
+        Jwt idJag = new Jwt();
+        idJagService.addAudSubForAlgorithmicPairwise(idJag, subject, "https://resource.example.com");
+
+        assertNull(idJag.getClaims().getClaimAsString(JwtClaimName.AUD_SUB));
+        verifyNoInteractions(sessionIdService);
+    }
+
+    @Test
+    public void addAudSubForAlgorithmicPairwise_whenPersistentPairwise_shouldNotSetAudSub() {
+        lenient().when(appConfiguration.getPairwiseIdType()).thenReturn("persistent");
+        Jwt subject = buildValidSubjectJwt();
+        subject.getClaims().setClaim("sid", "sid-1");
+
+        Jwt idJag = new Jwt();
+        idJagService.addAudSubForAlgorithmicPairwise(idJag, subject, "https://idp.example.com");
+
+        assertNull(idJag.getClaims().getClaimAsString(JwtClaimName.AUD_SUB));
+        verifyNoInteractions(sessionIdService);
+    }
+
+    @Test
+    public void addAudSubForAlgorithmicPairwise_whenSessionNotFound_shouldNotSetAudSub() {
+        lenient().when(appConfiguration.getPairwiseIdType()).thenReturn("algorithmic");
+        Jwt subject = buildValidSubjectJwt();
+        subject.getClaims().setClaim("sid", "sid-1");
+        when(sessionIdService.getSessionBySid("sid-1")).thenReturn(null);
+
+        Jwt idJag = new Jwt();
+        idJagService.addAudSubForAlgorithmicPairwise(idJag, subject, "https://idp.example.com");
+
+        assertNull(idJag.getClaims().getClaimAsString(JwtClaimName.AUD_SUB));
     }
 
     // ---- validateSubjectToken — blank / non-JWT ----

@@ -1,7 +1,10 @@
 package io.jans.as.server.token.ws.rs;
 
 import io.jans.as.common.model.registration.Client;
+import io.jans.as.common.model.session.SessionId;
+import io.jans.as.model.authorize.AuthorizeResponseParam;
 import io.jans.as.model.common.FeatureFlagType;
+import io.jans.as.model.common.PairwiseIdType;
 import io.jans.as.model.config.WebKeysConfiguration;
 import io.jans.as.model.configuration.AppConfiguration;
 import io.jans.as.model.configuration.TrustedIssuerConfig;
@@ -21,6 +24,8 @@ import io.jans.as.server.model.common.AuthorizationGrant;
 import io.jans.as.server.model.common.AuthorizationGrantList;
 import io.jans.as.server.model.common.ExecutionContext;
 import io.jans.as.server.model.token.JwtSigner;
+import io.jans.as.server.service.SessionIdService;
+import io.jans.as.server.service.UserService;
 import io.jans.as.server.service.external.ExternalIdentityAssertionService;
 import io.jans.as.server.util.ServerUtil;
 import jakarta.ejb.Stateless;
@@ -76,6 +81,12 @@ public class IdJagService {
 
     @Inject
     private AbstractCryptoProvider cryptoProvider;
+
+    @Inject
+    private SessionIdService sessionIdService;
+
+    @Inject
+    private UserService userService;
 
     /**
      * Issues a signed ID-JAG for the given execution context.
@@ -152,6 +163,36 @@ public class IdJagService {
         }
 
         propagateOptionalClaims(idJag, subjectJwt);
+        addAudSubForAlgorithmicPairwise(idJag, subjectJwt, audience);
+    }
+
+    /**
+     * An algorithmic pairwise 'sub' cannot be reversed to a user. When the Resource AS is this same server,
+     * resolve the user from the subject token session and pass the local user's inum as 'aud_sub'.
+     */
+    void addAudSubForAlgorithmicPairwise(Jwt idJag, Jwt subjectJwt, String audience) {
+        if (subjectJwt == null || !StringUtils.equals(audience, appConfiguration.getIssuer())) {
+            return;
+        }
+        if (PairwiseIdType.fromString(appConfiguration.getPairwiseIdType()) != PairwiseIdType.ALGORITHMIC) {
+            return;
+        }
+        if (idJag.getClaims().hasClaim(JwtClaimName.AUD_SUB)) {
+            return;
+        }
+
+        final String sid = subjectJwt.getClaims().getClaimAsString(AuthorizeResponseParam.SID);
+        if (StringUtils.isBlank(sid)) {
+            return;
+        }
+        final SessionId session = sessionIdService.getSessionBySid(sid);
+        if (session == null || StringUtils.isBlank(session.getUserDn())) {
+            return;
+        }
+        final String inum = userService.getUserInumByDn(session.getUserDn());
+        if (StringUtils.isNotBlank(inum)) {
+            idJag.getClaims().setClaim(JwtClaimName.AUD_SUB, inum);
+        }
     }
 
     private String extractSub(Jwt subjectJwt) {

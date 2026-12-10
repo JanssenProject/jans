@@ -210,9 +210,11 @@ grant_type=urn:ietf:params:oauth:grant-type:jwt-bearer
 **Subject resolution order:** `sub` → `email` → `aud_sub` → empty user
 
 The `sub` claim is matched against the local user's `uid`, then the user's `inum`, then the user's persistent pairwise
-identifier (`jansPPID`). Pairwise subjects can be resolved only when `pairwiseIdType` is `PERSISTENT`. With
-`ALGORITHMIC` pairwise identifiers the `sub` cannot be reversed. If no user is resolved, the access token is issued
-with the client as subject (empty user).
+identifier (`jansPPID`). With `pairwiseIdType` `ALGORITHMIC` the pairwise `sub` cannot be reversed. For that case,
+when the ID-JAG audience is this same server, the IdP role adds an `aud_sub` claim holding the local user's `inum`.
+The user is taken from the session (`sid` claim) of the subject token. `aud_sub` is then matched by `uid` or `inum`.
+For a different Resource AS the `inum` is not shared. If no user is resolved, the access token is issued with the
+client as subject (empty user).
 
 **Response:**
 

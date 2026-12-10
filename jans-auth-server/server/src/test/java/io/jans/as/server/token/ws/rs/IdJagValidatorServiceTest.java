@@ -341,6 +341,23 @@ public class IdJagValidatorServiceTest {
     }
 
     @Test
+    public void validateIdJag_whenAudSubIsInum_shouldReturnUserByInum() throws Exception {
+        mockSignatureValid(true);
+        Jwt jwt = buildValidIdJag(client.getClientId(), "https://resource.example.com", "https://idp.example.com");
+        jwt.getClaims().setClaim(JwtClaimName.AUD_SUB, "user-inum");
+
+        User inumUser = new User();
+        when(userService.getUser("alice")).thenReturn(null);
+        when(userService.getDnForUser("alice")).thenReturn("inum=alice,ou=people,o=jans");
+        when(userService.getUserByDnSilently("inum=alice,ou=people,o=jans")).thenReturn(null);
+        when(userService.getUser("user-inum")).thenReturn(null);
+        when(userService.getDnForUser("user-inum")).thenReturn("inum=user-inum,ou=people,o=jans");
+        when(userService.getUserByDnSilently("inum=user-inum,ou=people,o=jans")).thenReturn(inumUser);
+
+        assertSame(idJagValidatorService.validateIdJag(jwt, client, executionContext), inumUser);
+    }
+
+    @Test
     public void validateIdJag_whenSubIsInum_shouldReturnUserByInum() throws Exception {
         mockSignatureValid(true);
         Jwt jwt = buildValidIdJag(client.getClientId(), "https://resource.example.com", "https://idp.example.com");
@@ -396,16 +413,18 @@ public class IdJagValidatorServiceTest {
     @Test
     public void validateIdJag_whenJtiRemainingLifetimeIsFractional_shouldRoundTtlUp() throws Exception {
         mockSignatureValid(true);
-        Jwt jwt = buildIdJag(client.getClientId(), "https://resource.example.com", "https://idp.example.com",
-                new Date(System.currentTimeMillis() + 2_800), "alice");
+        final Date exp = new Date(System.currentTimeMillis() + 2_800);
+        Jwt jwt = buildIdJag(client.getClientId(), "https://resource.example.com", "https://idp.example.com", exp, "alice");
         jwt.getClaims().setClaim(JwtClaimName.JWT_ID, "jti-2");
         when(userService.getUser("alice")).thenReturn(new User());
 
         idJagValidatorService.validateIdJag(jwt, client, executionContext);
+        final long lowerBoundRemainingMillis = exp.getTime() - System.currentTimeMillis();
 
         ArgumentCaptor<Integer> ttl = ArgumentCaptor.forClass(Integer.class);
         verify(cacheService).put(ttl.capture(), eq("id_jag_jti_https://idp.example.com_jti-2"), any());
-        assertTrue(ttl.getValue() >= 3, "ttl must not be shorter than the remaining lifetime");
+        assertTrue(ttl.getValue() * 1000L >= lowerBoundRemainingMillis, "ttl must not be shorter than the remaining lifetime");
+        assertTrue(ttl.getValue() <= 3);
     }
 
     @Test

@@ -302,7 +302,10 @@ public class IdJagValidatorService {
         // Fallback: aud_sub (Resource AS-specific subject identifier)
         final String audSub = jwt.getClaims().getClaimAsString(JwtClaimName.AUD_SUB);
         if (StringUtils.isNotBlank(audSub)) {
-            final User user = userService.getUser(audSub);
+            User user = userService.getUser(audSub);
+            if (user == null) {
+                user = userService.getUserByDnSilently(userService.getDnForUser(audSub));
+            }
             if (user != null) {
                 log.debug("Resolved user by 'aud_sub', user: {}", user.getUserId());
                 return user;
