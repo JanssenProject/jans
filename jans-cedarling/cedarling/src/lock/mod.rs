@@ -821,7 +821,7 @@ async fn create_trace_sink(
     accept_invalid_certs: bool,
     http_conf: HttpClientConfig,
     logger: Option<&LoggerWeak>,
-) -> Result<Option<TraceSinkState>, InitLockServiceError> {
+) -> Result<Option<TraceSinkState>, InitializeHttpClientError> {
     let Some(TraceRoute {
         endpoint,
         transport,
