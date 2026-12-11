@@ -10,6 +10,7 @@ import io.jans.agama.model.Flow;
 import io.jans.agama.model.ProtoFlow;
 import io.jans.as.model.configuration.AppConfiguration;
 import io.jans.orm.PersistenceEntryManager;
+import io.jans.orm.PersistenceEntryManager.PERSITENCE_TYPES;
 import io.jans.orm.search.filter.Filter;
 import io.jans.util.Pair;
 
@@ -24,8 +25,6 @@ import java.util.Optional;
 import org.mozilla.javascript.NativeContinuation;
 import org.mozilla.javascript.Scriptable;
 import org.slf4j.Logger;
-
-import static java.nio.charset.StandardCharsets.UTF_8;
 
 @ApplicationScoped
 public class AgamaPersistenceService {
@@ -82,7 +81,7 @@ public class AgamaPersistenceService {
     public void createFlowRun(String id, FlowStatus fst, long expireAt) throws Exception {
 
         FlowRun fr = new FlowRun();
-        fr.setBaseDn(String.format("%s=%s,%s", FlowRun.ATTR_NAMES.ID, id, AGAMA_FLOWRUNS_BASE));
+        fr.setBaseDn(flowRunDn(id));
         fr.setId(id);
         fr.setStatus(fst);
         fr.setDeletableAt(new Date(expireAt));
@@ -160,15 +159,26 @@ public class AgamaPersistenceService {
         
         FlowRun fr;
         try {
+            String[] attributes = isSql(flowRunDn(sessionId))
+                    ? new String[] { FlowRun.ATTR_NAMES.ENCODED_CONTINUATION, FlowRun.ATTR_NAMES.CONTINUATION, FlowRun.ATTR_NAMES.HASH }
+                    : new String[] { FlowRun.ATTR_NAMES.ENCODED_CONTINUATION, FlowRun.ATTR_NAMES.HASH };
             fr = entryManager.findEntries(AGAMA_FLOWRUNS_BASE, FlowRun.class, frEqFilter(sessionId),
-                    new String[] { "agFlowEncCont", "jansCustomMessage" }, 1).get(0);
+                    attributes, 1).get(0);
         } catch(Exception e) {
             return null;
         }
 
         logger.debug("Restoring continuation data...");
-        byte[] cont = Base64.getDecoder().decode(fr.getEncodedContinuation());
-        
+        String encoded = fr.getEncodedContinuation();
+        byte[] cont;
+        try {
+            cont = encoded == null ? fr.getContinuation() : Base64.getDecoder().decode(encoded);
+        } catch (IllegalArgumentException ex) {
+            throw new IOException("Invalid Base64 continuation", ex);
+        }
+        if (cont == null) {
+            throw new IOException("No serialized continuation for flow run");
+        }
         if (!flowUtils.hash(cont).equals(fr.getHash()))
             throw new IOException("Serialized continuation has been altered");
 
@@ -188,7 +198,9 @@ public class AgamaPersistenceService {
         //update that follows below
         
         FlowRun run = results.get(0);
-        run.setEncodedContinuation(new String(Base64.getEncoder().encode(bytes), UTF_8));
+        boolean sql = isSql(run.getDn());
+        run.setContinuation(sql ? bytes : null);
+        run.setEncodedContinuation(sql ? null : Base64.getEncoder().encodeToString(bytes));
         run.setHash(flowUtils.hash(bytes));
         //overwrite status
         run.setStatus(fst);
@@ -225,6 +237,7 @@ public class AgamaPersistenceService {
             status.setStartUrl(null);
 
             run.setEncodedContinuation(null);
+            run.setContinuation(null);
             run.setHash(null);
 
             logger.info("Marking flow run as finished...");
@@ -248,6 +261,14 @@ public class AgamaPersistenceService {
         
     }
     
+    private String flowRunDn(String id) {
+        return String.format("%s=%s,%s", FlowRun.ATTR_NAMES.ID, id, AGAMA_FLOWRUNS_BASE);
+    }
+
+    private boolean isSql(String dn) {
+        return PERSITENCE_TYPES.sql.name().equals(entryManager.getPersistenceType(dn));
+    }
+
     private Filter frEqFilter(String id) {
         return Filter.createEqualityFilter(FlowRun.ATTR_NAMES.ID, id);
     }
