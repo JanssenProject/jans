@@ -558,18 +558,15 @@ fn next_jwks_interval(
     }
 }
 
-/// When the next fetch is due, as time after the last attempt ended, once a token with
-/// an unknown `kid` asked for one; `due` is when it was due before. `kid` comes from
-/// the token before its signature is checked, so anyone can send these. They bring a
-/// healthy refresh forward to `min_interval` after the last attempt, but while
-/// refreshes keep failing they change nothing: an unknown `kid` neither delays the
-/// scheduled retry nor speeds up requests to an endpoint that is down.
-fn due_after_unknown_kid(
-    due: Duration,
-    schedule: &RefreshSchedule,
-    min_interval: Duration,
-) -> Duration {
-    due.min(min_interval.max(schedule.retry_wait().unwrap_or_default()))
+/// When a token with an unknown `kid` moves the next fetch, as time after the last
+/// attempt ended: to `min_interval`, if the fetch is due later than that; `None` when
+/// it is due no later, so an unknown `kid` never delays a fetch. `kid` comes from the
+/// token before its signature is checked, so anyone can send these; counting from the
+/// last attempt, failed ones included, holds them to one fetch per `min_interval`, and
+/// during an outage they probe at that rate, so keys rotated meanwhile load soon
+/// after the endpoint recovers.
+fn sooner_due_for_unknown_kid(due: Duration, min_interval: Duration) -> Option<Duration> {
+    (min_interval < due).then_some(min_interval)
 }
 
 /// Background task that periodically re-fetches JWKS for a single trusted issuer
@@ -590,19 +587,28 @@ async fn keep_jwks_updated(params: JwksRefreshParams) {
     // The task starts right after the startup fetch loaded the keys.
     let mut last_attempt = Utc::now();
 
+    // A clock that went back counts as no time passed.
+    let since = |last_attempt| {
+        Utc::now()
+            .signed_duration_since(last_attempt)
+            .to_std()
+            .unwrap_or_default()
+    };
+
     loop {
-        // Wait until the next fetch is due; an unknown `kid` may bring it forward.
+        // Wait until the next fetch is due. An unknown `kid` may bring it forward; the
+        // timer is replaced only then, so a signal never delays a pending fetch.
         let mut due = schedule.next_wait();
+        let timer = sleep(due.saturating_sub(since(last_attempt)));
+        tokio::pin!(timer);
         loop {
-            // A clock that went back counts as no time passed.
-            let since_last_attempt = Utc::now()
-                .signed_duration_since(last_attempt)
-                .to_std()
-                .unwrap_or_default();
             tokio::select! {
-                () = sleep(due.saturating_sub(since_last_attempt)) => break,
+                () = &mut timer => break,
                 () = notify.notified() => {
-                    due = due_after_unknown_kid(due, &schedule, min_interval);
+                    if let Some(sooner) = sooner_due_for_unknown_kid(due, min_interval) {
+                        due = sooner;
+                        timer.set(sleep(due.saturating_sub(since(last_attempt))));
+                    }
                 },
             }
         }
@@ -756,39 +762,35 @@ mod test {
     }
 
     #[test]
-    fn unknown_kid_brings_a_healthy_refresh_forward_to_min_interval() {
-        let schedule = schedule_after_failures(Duration::from_secs(3600), 0);
+    fn unknown_kid_brings_a_refresh_forward_to_min_interval() {
         assert_eq!(
-            due_after_unknown_kid(
-                Duration::from_secs(3600),
-                &schedule,
-                Duration::from_secs(30)
-            ),
-            Duration::from_secs(30),
+            sooner_due_for_unknown_kid(Duration::from_secs(3600), Duration::from_secs(30)),
+            Some(Duration::from_secs(30)),
             "an unknown kid moves the hourly refresh to 30 s after the last attempt",
-        );
-        assert_eq!(
-            due_after_unknown_kid(Duration::from_secs(20), &schedule, Duration::from_secs(30)),
-            Duration::from_secs(20),
-            "an unknown kid never delays a refresh that is due sooner",
-        );
-    }
-
-    #[test]
-    fn unknown_kid_neither_delays_nor_advances_a_retry() {
-        // One failure: the retry is due 10 s after the attempt, below the 30 s minimum.
-        let schedule = schedule_after_failures(Duration::from_secs(3600), 1);
-        assert_eq!(
-            due_after_unknown_kid(schedule.next_wait(), &schedule, Duration::from_secs(30)),
-            Duration::from_secs(10),
-            "an unknown kid after a failure must not push the 10 s retry to 30 s",
         );
         // Five failures: the retry is due 160 s after the attempt.
         let schedule = schedule_after_failures(Duration::from_secs(3600), 5);
         assert_eq!(
-            due_after_unknown_kid(schedule.next_wait(), &schedule, Duration::from_secs(30)),
-            Duration::from_secs(160),
-            "while the endpoint keeps failing, an unknown kid does not cut the backoff short",
+            sooner_due_for_unknown_kid(schedule.next_wait(), Duration::from_secs(30)),
+            Some(Duration::from_secs(30)),
+            "an unknown kid during an outage probes at the minimum interval, not the backoff, \
+             so a recovered endpoint serves rotated keys quickly",
+        );
+    }
+
+    #[test]
+    fn unknown_kid_never_delays_a_fetch_due_sooner() {
+        // One failure: the retry is due 10 s after the attempt, below the 30 s minimum.
+        let schedule = schedule_after_failures(Duration::from_secs(3600), 1);
+        assert_eq!(
+            sooner_due_for_unknown_kid(schedule.next_wait(), Duration::from_secs(30)),
+            None,
+            "an unknown kid after a failure must not push the 10 s retry to 30 s",
+        );
+        assert_eq!(
+            sooner_due_for_unknown_kid(Duration::from_secs(30), Duration::from_secs(30)),
+            None,
+            "a fetch already due at the minimum interval keeps its timer",
         );
     }
 
