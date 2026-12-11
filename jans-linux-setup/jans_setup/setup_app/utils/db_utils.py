@@ -515,6 +515,14 @@ class DBUtils:
                 return val_.encode()
             return val_
 
+        if data_type in ('SMALLINT', 'BOOL', 'BOOLEAN', 'INT') and isinstance(val_, bytes):
+            try:
+                val_ = val_.decode('utf-8')
+            except UnicodeDecodeError as exc:
+                raise ValueError(
+                    f"Invalid UTF-8 for attribute {key} ({data_type})"
+                ) from exc
+
         if data_type in ('SMALLINT', 'BOOL', 'BOOLEAN'):
             if val_.lower() in ('1', 'on', 'true', 'yes', 'ok'):
                 return 1 if data_type == 'SMALLINT' else True
@@ -600,7 +608,10 @@ class DBUtils:
                                             cur_val.append(val_)
                                     setattr(sqlalchObj, attribute, cur_val)
                                 else:
-                                    setattr(sqlalchObj, attribute, new_val[0])
+                                    value = new_val[0]
+                                    if self.get_attr_sql_data_type(attribute) in ('SMALLINT', 'BOOL', 'BOOLEAN', 'INT'):
+                                        value = self.get_rdbm_val(attribute, new_val)
+                                    setattr(sqlalchObj, attribute, value)
 
                             else:
                                 base.logIt("Can't find current value for replacement of {}".format(str(entry)), True)

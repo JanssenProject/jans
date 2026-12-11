@@ -22,15 +22,6 @@ class myLdifParser(LDIFParser):
         with open(self.ldif_file, 'rb') as f:
             parser = LDIFParser(f)
             for dn, entry in parser.parse():
-                for e in entry:
-                    for i, v in enumerate(entry[e][:]):
-                        # we should only decode byte strings to strings, if it is binary data don't decode it.
-                        if isinstance(v, bytes):
-                            try:
-                                entry[e][i] = v.decode('utf-8')
-                            except UnicodeDecodeError:
-                                pass
-                                # Keep undecodable values as bytes (likely binary data).
                 self.entries.append((dn, entry))
 
 
