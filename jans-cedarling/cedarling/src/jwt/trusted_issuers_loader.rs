@@ -570,12 +570,17 @@ async fn keep_jwks_updated(params: JwksRefreshParams) {
         http_client,
     } = params;
 
+    // `interval` is the *planned* periodic cadence (fed to `next_jwks_interval`
+    // as `current`); `next_wait` is how long the loop actually sleeps before the
+    // next attempt. They diverge only after a failure, where we retry soon
+    // (`REFRESH_RETRY_DELAY`) without disturbing the planned cadence.
     let mut interval = initial_interval;
+    let mut next_wait = interval;
     let mut last_refresh = Utc::now() - interval;
 
     loop {
         tokio::select! {
-            () = sleep(interval) => {},
+            () = sleep(next_wait) => {},
             () = notify.notified() => {
                 let elapsed = Utc::now().signed_duration_since(last_refresh).num_seconds().cast_unsigned();
                 if elapsed < min_interval.as_secs() {
@@ -597,6 +602,7 @@ async fn keep_jwks_updated(params: JwksRefreshParams) {
                 last_refresh = Utc::now();
 
                 interval = next_jwks_interval(config_override, fresh_for, interval, min_interval);
+                next_wait = interval;
 
                 logger.log_any(JwtLogEntry::new(
                     format!(
@@ -617,7 +623,10 @@ async fn keep_jwks_updated(params: JwksRefreshParams) {
                     Some(LogLevel::ERROR),
                 ));
 
-                sleep(REFRESH_RETRY_DELAY).await;
+                // Retry soon rather than waiting the full planned `interval`
+                // again; `interval` is left untouched so the next success still
+                // schedules against the planned cadence.
+                next_wait = REFRESH_RETRY_DELAY;
             },
         }
     }
@@ -712,6 +721,35 @@ mod test {
             d,
             Duration::from_secs(300),
             "no hint must keep the current interval"
+        );
+    }
+
+    #[test]
+    fn age_reduces_the_next_jwks_interval() {
+        // End-to-end composition: cache-header parsing (`Age` subtracted from
+        // `max-age`) feeding `next_jwks_interval`. `cache_headers` and
+        // `next_jwks_interval` are each unit-tested in isolation; this proves
+        // they join up — a JWKS response with `max-age=300` and `Age: 250`
+        // schedules the next refresh 50 s out, not 300 s. (#15684 test plan.)
+        use crate::http::cache_headers::CacheHeadersState;
+        use reqwest::header::{AGE, CACHE_CONTROL, HeaderMap};
+
+        let mut headers = HeaderMap::new();
+        headers.insert(CACHE_CONTROL, "max-age=300".parse().expect("valid header"));
+        headers.insert(AGE, "250".parse().expect("valid header"));
+
+        let fresh_for = CacheHeadersState::from_headers(&headers, Utc::now()).fresh_for;
+        let next = next_jwks_interval(
+            None,
+            fresh_for,
+            Duration::from_secs(3600),
+            Duration::from_secs(30),
+        );
+
+        assert_eq!(
+            next,
+            Duration::from_secs(50),
+            "Age must shorten the server-hint interval (300s - 250s = 50s)",
         );
     }
 
