@@ -5130,7 +5130,7 @@
       "x_origin": "Jans created attribute"
     },
     {
-      "desc": "TRACE retention scan key: the record's received_at in epoch milliseconds while the record holds its content",
+      "desc": "TRACE retention scan key: the record´s received_at in epoch milliseconds while the record holds its content",
       "equality": "integerMatch",
       "names": [
         "jansTraceRetentionKeyMs"
