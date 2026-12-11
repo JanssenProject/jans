@@ -43,6 +43,7 @@ from jans.pycloudlib.utils import safe_render
 from jans.pycloudlib.utils import get_password_from_file
 from jans.pycloudlib.utils import as_boolean
 from jans.pycloudlib.utils import exec_cmd
+from jans.pycloudlib.utils import anystr_to_bytes
 
 from google.cloud.sql.connector import Connector
 from google.cloud.sql.connector import IPTypes
@@ -1404,6 +1405,9 @@ class SqlClient(SqlSchemaMixin):
 
         if data_type == "JSONB":
             return values
+
+        if data_type in ("BINARY", "BYTEA", "MEDIUMBLOB", "BLOB", "LONGBLOB"):
+            return anystr_to_bytes(values[0])
 
         # fallback
         return values[0]
