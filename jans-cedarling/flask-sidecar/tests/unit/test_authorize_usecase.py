@@ -39,6 +39,8 @@ class TestAuthorizeUseCase:
             mock_usecase.execute(input_port)
         assert (
             getattr(e.value, "data", {}).get("message") == "No token mapping provided"
+        ), (
+            "Expected the API to return 'No token mapping provided' when tokens are missing"
         )
 
     def test_authorize_without_resource_mapping(self, mock_dependencies, mock_usecase):
@@ -51,7 +53,9 @@ class TestAuthorizeUseCase:
             resource={"type": "Issue", "id": "1"},
         )
         response = mock_usecase.execute(input_port)
-        assert response == Decision(decision=True, context={})
+        assert response == Decision(decision=True, context={}), (
+            "Expected authorization to return True"
+        )
         mock_dependencies["authzen_service"].authorize.assert_called_once()
 
     def test_authorize_success(
@@ -61,7 +65,9 @@ class TestAuthorizeUseCase:
             decision=True, context={}
         )
         response = mock_usecase.execute(mock_input_port)
-        assert response == Decision(decision=True, context={})
+        assert response == Decision(decision=True, context={}), (
+            "Expected authorization to return True"
+        )
         mock_dependencies["authzen_service"].authorize.assert_called_once_with(
             CedarlingRequest(
                 tokens=[Token(**mock_json_input["subject"]["properties"]["tokens"][0])],

@@ -72,16 +72,31 @@ class CedarlingAuthorizeUseCase:
         if tokens is None:
             abort(422, message="No token mapping provided")
         try:
-            TokenListSchema().load(data={"tokens": tokens})
+            tokens = TokenListSchema().load(data={"tokens": tokens})["tokens"]
         except ValidationError as err:
             abort(422, message=f"Invalid token mapping: {err.messages}")
         props = input_port.resource.get("properties") or {}
-        mapping = props.get("cedar_entity_mapping") or {
-            "entity_type": input_port.resource.get("type")
-            or input_port.resource.get("type_field"),
-            "id": input_port.resource["id"],
-        }
-        resource = resource_from_data({**props, "cedar_entity_mapping": mapping})
+        explicit_mapping = props.get("cedar_entity_mapping")
+        if explicit_mapping is not None:
+            if not isinstance(explicit_mapping, dict):
+                abort(422, message="Invalid cedar_entity_mapping")
+            required_fields = {"entity_type", "id"}
+            if set(explicit_mapping.keys()) != required_fields:
+                abort(
+                    422,
+                    message="cedar_entity_mapping must contain exactly entity_type and id",
+                )
+            mapping = explicit_mapping
+        else:
+            mapping = {
+                "entity_type": input_port.resource.get("type")
+                or input_port.resource.get("type_field"),
+                "id": input_port.resource["id"],
+            }
+        try:
+            resource = resource_from_data({**props, "cedar_entity_mapping": mapping})
+        except Exception as error:
+            abort(422, message=f"Error constructing resource: {error}")
         action = input_port.action["name"]
         context = input_port.context if input_port.context else {}
         token_list = [Token(**i) for i in tokens]
