@@ -911,6 +911,10 @@ fn start_trace_sink(
     }
 }
 
+/// Rediscovery has no attempt limit, so a zero `CEDARLING_HTTP_REQUEST_RETRY_DELAY`
+/// must still leave a pause between requests to a Lock Server that is down.
+const MIN_REDISCOVERY_DELAY: Duration = Duration::from_secs(1);
+
 /// Reads `govops-trace-configuration` again until it publishes an endpoint, or
 /// until Lock answers that it has none.
 pub(crate) struct PendingTraceSink {
@@ -928,7 +932,9 @@ impl DiscoverSink for PendingTraceSink {
     async fn discover(self: Box<Self>) -> Option<Arc<dyn BulkSink>> {
         let origin = self.lock_config_uri.origin();
         let policy = RetryPolicy {
-            backoff: Backoff::exponential(self.setup.http_conf.retry_delay),
+            backoff: Backoff::exponential(
+                self.setup.http_conf.retry_delay.max(MIN_REDISCOVERY_DELAY),
+            ),
             max_retries: u32::MAX,
         };
         let found = retry(policy, || async {
@@ -2046,11 +2052,11 @@ mod test {
         let discovery = pending_discovery(&mut lock_server, &log)
             .await
             .expect("a 503 should leave discovery pending");
-        // A mock short of its expected hits answers first: two more `503`s, then the document.
+        // A mock short of its expected hits answers first: one more `503`, then the document.
         let outage = lock_server
             .mock("GET", GOVOPS_TRACE_CONFIG_PATH)
             .with_status(503)
-            .expect(2)
+            .expect(1)
             .create();
         let published = mock_govops_trace_config(&mut lock_server, true).expect(1);
 
@@ -2066,6 +2072,30 @@ mod test {
                 .any(|msg| msg.contains("publishes trace_bulk_endpoint again")),
             "finding the endpoint should be logged, got {infos:?}"
         );
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    #[tokio::test]
+    async fn rediscovery_waits_between_requests_without_a_retry_delay() {
+        let mut lock_server = Server::new_async().await;
+        let log = memory_log();
+        let mut discovery = pending_discovery(&mut lock_server, &log)
+            .await
+            .expect("a 503 should leave discovery pending");
+        discovery.setup.http_conf.retry_delay = Duration::ZERO;
+        let outage = lock_server
+            .mock("GET", GOVOPS_TRACE_CONFIG_PATH)
+            .with_status(503)
+            .expect(1)
+            .create();
+
+        let waiting = tokio::time::timeout(Duration::from_millis(300), discovery.discover()).await;
+
+        assert!(
+            waiting.is_err(),
+            "discovery should still be waiting for Lock"
+        );
+        outage.assert_async().await;
     }
 
     #[cfg(not(target_arch = "wasm32"))]
