@@ -18,6 +18,7 @@ use crate::{
     common::{
         issuer_utils::IssClaim,
         policy_store::{KeySource, TokenTypes},
+        retry::{Backoff, RefreshSchedule},
     },
     http::HttpClient,
     jwt::{
@@ -34,8 +35,9 @@ use crate::{
 
 use crate::rt::spawn_task;
 
-/// How long a failed JWKS refresh waits before the regular interval starts again.
-const REFRESH_RETRY_DELAY: Duration = Duration::from_secs(10);
+/// How a failed JWKS refresh is retried: soon (10 s), then backing off, so a short
+/// outage recovers quickly without hammering an endpoint that stays down.
+const REFRESH_RETRY_BACKOFF: Backoff = Backoff::exponential(Duration::from_secs(10));
 
 #[derive(Error, Debug)]
 pub(crate) enum TrustedIssuerLoaderError {
@@ -536,7 +538,7 @@ struct JwksRefreshParams {
 /// - `config_override` (operator-set `CEDARLING_JWKS_REFRESH_INTERVAL`) always
 ///   wins when present.
 /// - otherwise the server's freshness hint (`fresh_for`, already `Age`-adjusted
-///   by [`CacheHeadersState`]) drives it: a zero hint (`max-age=0`, or already
+///   by [`CacheHeadersState`](crate::http::cache_headers::CacheHeadersState)) drives it: a zero hint (`max-age=0`, or already
 ///   stale) clamps to `min_interval`; a positive hint is used directly.
 /// - a `None` hint (no parseable `max-age`/`Expires`, or `no-cache`/`no-store`
 ///   suppressed it) keeps the `current` interval unchanged.
@@ -570,17 +572,12 @@ async fn keep_jwks_updated(params: JwksRefreshParams) {
         http_client,
     } = params;
 
-    // `interval` is the *planned* periodic cadence (fed to `next_jwks_interval`
-    // as `current`); `next_wait` is how long the loop actually sleeps before the
-    // next attempt. They diverge only after a failure, where we retry soon
-    // (`REFRESH_RETRY_DELAY`) without disturbing the planned cadence.
-    let mut interval = initial_interval;
-    let mut next_wait = interval;
-    let mut last_refresh = Utc::now() - interval;
+    let mut schedule = RefreshSchedule::after_load(initial_interval, REFRESH_RETRY_BACKOFF);
+    let mut last_refresh = Utc::now() - initial_interval;
 
     loop {
         tokio::select! {
-            () = sleep(next_wait) => {},
+            () = sleep(schedule.next_wait()) => {},
             () = notify.notified() => {
                 let elapsed = Utc::now().signed_duration_since(last_refresh).num_seconds().cast_unsigned();
                 if elapsed < min_interval.as_secs() {
@@ -601,8 +598,13 @@ async fn keep_jwks_updated(params: JwksRefreshParams) {
             Ok(fresh_for) => {
                 last_refresh = Utc::now();
 
-                interval = next_jwks_interval(config_override, fresh_for, interval, min_interval);
-                next_wait = interval;
+                let interval = next_jwks_interval(
+                    config_override,
+                    fresh_for,
+                    schedule.interval(),
+                    min_interval,
+                );
+                schedule.record_success(interval);
 
                 logger.log_any(JwtLogEntry::new(
                     format!(
@@ -614,19 +616,18 @@ async fn keep_jwks_updated(params: JwksRefreshParams) {
                 ));
             },
             Err(err) => {
+                schedule.record_failure();
+
                 logger.log_any(JwtLogEntry::new(
                     format!(
-                        "failed to refresh JWKS for issuer '{}': {}",
+                        "failed to refresh JWKS for issuer '{}': {}; keeping the previously \
+                         loaded keys, retrying in {}s",
                         iss.as_str(),
                         err,
+                        schedule.next_wait().as_secs(),
                     ),
                     Some(LogLevel::ERROR),
                 ));
-
-                // Retry soon rather than waiting the full planned `interval`
-                // again; `interval` is left untouched so the next success still
-                // schedules against the planned cadence.
-                next_wait = REFRESH_RETRY_DELAY;
             },
         }
     }
@@ -721,6 +722,26 @@ mod test {
             d,
             Duration::from_secs(300),
             "no hint must keep the current interval"
+        );
+    }
+
+    #[test]
+    fn failed_jwks_refresh_is_retried_soon_then_backs_off() {
+        let mut schedule = RefreshSchedule::after_load(
+            Duration::from_secs(DEFAULT_JWKS_REFRESH_INTERVAL_SECS),
+            REFRESH_RETRY_BACKOFF,
+        );
+        schedule.record_failure();
+        assert_eq!(
+            schedule.next_wait(),
+            Duration::from_secs(10),
+            "the first retry comes 10 s after a failure, not after the full interval",
+        );
+        schedule.record_failure();
+        assert_eq!(
+            schedule.next_wait(),
+            Duration::from_secs(20),
+            "a second failure doubles the wait",
         );
     }
 

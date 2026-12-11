@@ -90,6 +90,12 @@ impl RefreshSchedule {
         self.failures = self.failures.saturating_add(1);
     }
 
+    /// How long to wait before the next refresh: the interval, shortened by the
+    /// backoff after a failure.
+    pub(crate) fn next_wait(&self) -> Duration {
+        self.next_wait_within(self.interval)
+    }
+
     /// How long to wait before the next refresh: `regular`, the wait of a healthy
     /// source (the interval, or less if the cached value expires earlier), shortened
     /// by the backoff after a failure.
@@ -361,6 +367,24 @@ mod tests {
             schedule.next_wait_within(schedule.interval()),
             Duration::from_secs(3600),
             "a healthy schedule waits the regular interval"
+        );
+    }
+
+    #[test]
+    fn refresh_schedule_next_wait_is_bounded_by_the_interval() {
+        let mut schedule =
+            RefreshSchedule::after_load(Duration::from_secs(15), TEN_SECONDS_BACKOFF);
+        assert_eq!(
+            schedule.next_wait(),
+            Duration::from_secs(15),
+            "a healthy schedule waits the interval"
+        );
+        schedule.record_failure();
+        schedule.record_failure();
+        assert_eq!(
+            schedule.next_wait(),
+            Duration::from_secs(15),
+            "the backoff (20 s) is cut to the interval"
         );
     }
 
