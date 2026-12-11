@@ -115,7 +115,7 @@ RUN mkdir -p ${JETTY_BASE}/jans-auth/agama/fl \
     /app/static/rdbm \
     /app/schema
 
-ARG JANS_SOURCE_VERSION=9b018ce5e22e068d5a95cd9935a87093c91a860d
+ARG JANS_SOURCE_VERSION=1232d667f44e2a71c1c1d4afc146fd956edeb25a
 ENV JANS_SOURCE_VERSION=${JANS_SOURCE_VERSION}
 ARG JANS_SETUP_DIR=jans-linux-setup/jans_setup
 
