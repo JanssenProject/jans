@@ -2089,7 +2089,27 @@ mod test {
             .expect(1)
             .create();
 
-        let waiting = tokio::time::timeout(Duration::from_millis(300), discovery.discover()).await;
+        let mut discover = std::pin::pin!(discovery.discover());
+        // Bounded: the first request goes out at once, so only a stalled test waits 5 s.
+        let first_answered = async {
+            for _ in 0..500 {
+                if outage.matched_async().await {
+                    return true;
+                }
+                crate::rt::sleep(Duration::from_millis(10)).await;
+            }
+            false
+        };
+        let first_request = tokio::select! {
+            _ = &mut discover => false,
+            answered = first_answered => answered,
+        };
+        assert!(
+            first_request,
+            "discovery should send one request and keep waiting"
+        );
+
+        let waiting = tokio::time::timeout(Duration::from_millis(300), &mut discover).await;
 
         assert!(
             waiting.is_err(),
