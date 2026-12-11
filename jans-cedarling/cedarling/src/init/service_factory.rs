@@ -27,10 +27,12 @@ use jans_trace_core::signature::{PrivateKeyError, TraceSigner as _};
 
 use crate::app_types::PdpID;
 use crate::bootstrap_config::TraceSigningKey;
-use crate::lock::TraceSink;
-use crate::trace::{EmitterHandle, EmitterInitError, EmitterParams, ProducerKey, spawn_emitter};
+use crate::lock::TraceSinkState;
+use crate::trace::{
+    DraftQueue, EmitterHandle, EmitterInitError, EmitterParams, ProducerKey, SinkSource,
+    StartedEmitter, spawn_emitter,
+};
 
-#[derive(Clone)]
 pub(crate) struct ServiceFactory<'a> {
     bootstrap_config: &'a BootstrapConfig,
     service_config: ServiceConfig,
@@ -38,8 +40,9 @@ pub(crate) struct ServiceFactory<'a> {
     data_store: Arc<DataStore>,
     metrics: Arc<MetricsCollector>,
     trace: Option<TraceRecorder>,
-    /// The Lock TRACE endpoint client; `None` when Lock has no TRACE endpoint.
-    trace_sink: Option<Arc<TraceSink>>,
+    /// The Lock TRACE endpoint client, or its discovery; `None` when Lock has no
+    /// TRACE endpoint. Taken when TRACE starts.
+    trace_sink: Option<TraceSinkState>,
     pdp_id: PdpID,
     container: SingletonContainer,
 }
@@ -51,8 +54,9 @@ pub(crate) struct ServiceFactoryParams<'a> {
     pub(crate) log_service: log::Logger,
     pub(crate) data_store: Arc<DataStore>,
     pub(crate) metrics: Arc<MetricsCollector>,
-    /// The Lock TRACE endpoint client; `None` when Lock has no TRACE endpoint.
-    pub(crate) trace_sink: Option<Arc<TraceSink>>,
+    /// The Lock TRACE endpoint client, or its discovery; `None` when Lock has no
+    /// TRACE endpoint.
+    pub(crate) trace_sink: Option<TraceSinkState>,
     pub(crate) pdp_id: PdpID,
 }
 
@@ -214,27 +218,30 @@ impl ServiceFactory<'_> {
         };
         let log = self.log_service.clone();
         let metrics = self.metrics.clone();
-        let Some(sink) = self.trace_sink.clone() else {
-            self.trace = Some(TraceRecorder::new(None, log, metrics));
-            return Ok(None);
+        let sink = match self.trace_sink.take() {
+            Some(TraceSinkState::Ready(sink)) => SinkSource::Ready(sink),
+            Some(TraceSinkState::Pending(discovery)) => SinkSource::Pending(discovery),
+            None => {
+                self.trace = Some(TraceRecorder::new(DraftQueue::default(), log, metrics));
+                return Ok(None);
+            },
         };
-        let (tx, rx) = tokio::sync::mpsc::channel(lock.log_channel_capacity.get());
-        let emitter = spawn_emitter(
+        let StartedEmitter { handle, drafts } = spawn_emitter(
             EmitterParams {
                 producer_id: trace.producer_id.clone(),
                 pdp_id: self.pdp_id,
                 signer: key,
-                sink,
                 bulk_max_records: trace.bulk_max_records,
                 bulk_max_bytes: trace.bulk_max_bytes,
+                queue_capacity: lock.log_channel_capacity,
                 max_retries: lock.log_max_retries,
                 log: log.clone(),
                 metrics: metrics.clone(),
             },
-            rx,
+            sink,
         )?;
-        self.trace = Some(TraceRecorder::new(Some(tx), log, metrics));
-        Ok(Some(Arc::new(emitter)))
+        self.trace = Some(TraceRecorder::new(drafts, log, metrics));
+        Ok(Some(Arc::new(handle)))
     }
 
     /// Loads the TRACE signing key; `None` when TRACE is disabled. Runs at

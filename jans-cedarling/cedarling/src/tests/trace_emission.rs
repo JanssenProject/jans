@@ -44,21 +44,39 @@ struct MockLock {
     bodies: Arc<Mutex<Vec<String>>>,
 }
 
+/// What the mock Lock answers for govops-trace-configuration.
+#[derive(Clone, Copy, PartialEq)]
+enum GovOps {
+    /// `trace_bulk_endpoint` is published, as when Lock's TRACE is enabled.
+    Publishes,
+    /// No `trace_bulk_endpoint`, as when Lock's TRACE is disabled.
+    Empty,
+    /// `503` to the first request, as during a Lock restart, then `Publishes`.
+    UnavailableAtFirst,
+}
+
 impl MockLock {
-    /// `trace_bulk` says whether govops-trace-configuration publishes
-    /// `trace_bulk_endpoint`, as Lock does when its TRACE is enabled.
-    async fn start(trace_bulk: bool) -> Self {
+    async fn start(govops: GovOps) -> Self {
         let mut server = Server::new_async().await;
         let base = server.url();
+        if govops == GovOps::UnavailableAtFirst {
+            // A mock short of its expected hits answers first.
+            server
+                .mock("GET", "/.well-known/govops-trace-configuration")
+                .with_status(503)
+                .expect(1)
+                .create_async()
+                .await;
+        }
         let audit = json!({
             "log_endpoint": format!("{base}/audit/log"),
             "health_endpoint": format!("{base}/audit/health"),
             "telemetry_endpoint": format!("{base}/audit/telemetry"),
         });
-        let trace_audit = if trace_bulk {
-            json!({ "trace_bulk_endpoint": format!("{base}{BULK_PATH}") })
-        } else {
+        let trace_audit = if govops == GovOps::Empty {
             json!({})
+        } else {
+            json!({ "trace_bulk_endpoint": format!("{base}{BULK_PATH}") })
         };
         server
             .mock("GET", "/.well-known/govops-trace-configuration")
@@ -230,7 +248,7 @@ fn decision_statuses(cedarling: &Cedarling) -> Vec<Option<String>> {
 
 #[tokio::test]
 async fn acceptance_1_disabled_is_unchanged() {
-    let lock = MockLock::start(true).await;
+    let lock = MockLock::start(GovOps::Publishes).await;
     let cedarling = Cedarling::new(&config(&lock, minimal_archive().source, false))
         .await
         .expect("Cedarling should start without TRACE");
@@ -261,7 +279,7 @@ async fn acceptance_1_disabled_is_unchanged() {
 
 #[tokio::test]
 async fn acceptance_2_one_record_per_decision() {
-    let lock = MockLock::start(true).await;
+    let lock = MockLock::start(GovOps::Publishes).await;
     let Archive {
         source,
         bundle_hash,
@@ -319,7 +337,7 @@ async fn acceptance_2_one_record_per_decision() {
 
 #[tokio::test]
 async fn acceptance_3_missing_context() {
-    let lock = MockLock::start(true).await;
+    let lock = MockLock::start(GovOps::Publishes).await;
     let traced = Cedarling::new(&config(&lock, minimal_archive().source, true))
         .await
         .expect("Cedarling should start with TRACE");
@@ -354,7 +372,7 @@ async fn acceptance_3_missing_context() {
 
 #[tokio::test]
 async fn acceptance_5_no_deferred_fields() {
-    let lock = MockLock::start(true).await;
+    let lock = MockLock::start(GovOps::Publishes).await;
     let Archive { source, .. } = archive(
         multi_issuer_store()
             .build_archive()
@@ -409,7 +427,7 @@ async fn acceptance_5_no_deferred_fields() {
 
 #[tokio::test]
 async fn acceptance_6_one_bit_breaks_signature() {
-    let lock = MockLock::start(true).await;
+    let lock = MockLock::start(GovOps::Publishes).await;
     let cedarling = Cedarling::new(&config(&lock, minimal_archive().source, true))
         .await
         .expect("Cedarling should start with TRACE");
@@ -439,7 +457,7 @@ async fn acceptance_6_one_bit_breaks_signature() {
 
 #[tokio::test]
 async fn no_trace_bulk_endpoint_starts_with_no_endpoint_status() {
-    let lock = MockLock::start(false).await;
+    let lock = MockLock::start(GovOps::Empty).await;
     let cedarling = Cedarling::new(&config(&lock, minimal_archive().source, true))
         .await
         .expect("Cedarling should start when Lock publishes no TRACE endpoint");
@@ -458,5 +476,49 @@ async fn no_trace_bulk_endpoint_starts_with_no_endpoint_status() {
         decision_statuses(&cedarling),
         [Some("not_emitted_no_endpoint".to_string())],
         "the decision log says why there is no record"
+    );
+}
+
+#[tokio::test]
+async fn endpoint_found_after_a_failed_startup_discovery_gets_later_records() {
+    let lock = MockLock::start(GovOps::UnavailableAtFirst).await;
+    let cedarling = Cedarling::new(&config(&lock, minimal_archive().source, true))
+        .await
+        .expect("Cedarling should start while govops-trace-configuration is unavailable");
+
+    cedarling
+        .authorize_unsigned(unsigned(with_trace()))
+        .await
+        .expect("the decision before rediscovery should be made");
+    let mut statuses = decision_statuses(&cedarling);
+    // `get_config` retries 10 ms apart, so rediscovery takes milliseconds.
+    for _ in 0..500 {
+        tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+        cedarling
+            .authorize_unsigned(unsigned(with_trace()))
+            .await
+            .expect("the decision should be made");
+        statuses.extend(decision_statuses(&cedarling));
+        if statuses.last() == Some(&Some("emitted".to_string())) {
+            break;
+        }
+    }
+    cedarling.shut_down().await;
+
+    let no_endpoint = Some("not_emitted_no_endpoint".to_string());
+    let (last, before) = statuses.split_last().expect("decisions were made");
+    assert_eq!(
+        last,
+        &Some("emitted".to_string()),
+        "a decision after rediscovery should be emitted, got {statuses:?}"
+    );
+    assert!(
+        before.iter().all(|status| status == &no_endpoint),
+        "decisions before rediscovery have no endpoint, got {statuses:?}"
+    );
+    assert_eq!(
+        lock.records().len(),
+        1,
+        "only the decision after rediscovery reaches Lock"
     );
 }
