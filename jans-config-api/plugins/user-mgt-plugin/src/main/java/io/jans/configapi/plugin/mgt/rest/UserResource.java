@@ -149,6 +149,7 @@ public class UserResource extends BaseResource {
 
         UserPagedResult result = null;
         try {
+            logger.error(" getSelfOnlyInum(ApiConstants.READ_REQUEST, servletRequest):{}", getSelfOnlyInum(ApiConstants.READ_REQUEST, servletRequest));
             result = this.doSearch(searchReq, true, getSelfOnlyInum(ApiConstants.READ_REQUEST, servletRequest));
         } catch (IllegalAccessException | InvocationTargetException ex) {
             throw ex;
@@ -765,14 +766,16 @@ public class UserResource extends BaseResource {
      */
     private String getSelfOnlyInum(String httpRequestMethod, HttpServletRequest servletRequest)
             throws ApiApplicationException {
+        logger.error("\n\n UserResource::getSelfOnlyInum() - authUtil.isUserRolePermissionValidationEnabled():{}", authUtil.isUserRolePermissionValidationEnabled());
         if (!authUtil.isUserRolePermissionValidationEnabled()) {
             return null;
         }
         String loggedInUserInum = this.getContextUserInum(servletRequest);
+        logger.error("\n\n UserResource::getSelfOnlyInum() - loggedInUserInum:{}", loggedInUserInum);
         if (StringUtils.isBlank(loggedInUserInum)) {
             return null;
         }
-
+        logger.error("\n\n UserResource::getSelfOnlyInum() - isAdminUser(loggedInUserInum, httpRequestMethod, servletRequest):{}", isAdminUser(loggedInUserInum, httpRequestMethod, servletRequest));
         return isAdminUser(loggedInUserInum, httpRequestMethod, servletRequest) ? null : loggedInUserInum;
     }
 
@@ -889,7 +892,7 @@ public class UserResource extends BaseResource {
 
     private boolean isAdminUser(String loggedInUserInum, String httpRequestMethod, HttpServletRequest servletRequest)
             throws ApiApplicationException {
-        logger.info("loggedInUserInum:{}, httpRequestMethod:{}", loggedInUserInum, httpRequestMethod);
+        logger.error("\n\n UserResource::isAdminUser() - loggedInUserInum:{}, httpRequestMethod:{}", loggedInUserInum, httpRequestMethod);
         boolean isAdmin = false;
 
         if (StringUtils.isNotBlank(loggedInUserInum)) {
@@ -898,6 +901,7 @@ public class UserResource extends BaseResource {
 
         // Get User details based on user inum
         User loggedInUser = authUtil.getUserByInum(loggedInUserInum);
+        logger.error("\n\n UserResource::isAdminUser() - loggedInUser:{}", loggedInUser);
         if (loggedInUser == null) {
             throw new ApiApplicationException(Response.Status.BAD_REQUEST.getStatusCode(), String.format(
                     ApiErrorResponse.GENERAL_ERROR.getDescription(),
@@ -906,8 +910,8 @@ public class UserResource extends BaseResource {
 
         // validation based role of user-inum header attribute
         List<String> loggedInUserRoleList = authUtil.getUserRole(loggedInUser);
-        logger.info(
-                "this.getLoggedInUserRole(servletRequest):{}, loggedInUserRoleList:{}, authUtil.getAdminRoleNames():{}",
+        logger.error(
+                "\n\n UserResource::isAdminUser() - this.getLoggedInUserRole(servletRequest):{}, loggedInUserRoleList:{}, authUtil.getAdminRoleNames():{}",
                 this.getLoggedInUserRole(servletRequest), loggedInUserRoleList, authUtil.getAdminRoleNames());
 
         // check if `admin-role
@@ -915,7 +919,7 @@ public class UserResource extends BaseResource {
             isAdmin = authUtil.containsAnyElement(loggedInUserRoleList, authUtil.getAdminRoleNames());
         }
 
-        logger.info("loggedInUser.getUserId():{}, isAdmin:{}", loggedInUser.getUserId(), isAdmin);
+        logger.error("\n\n UserResource::isAdminUser() - loggedInUser.getUserId():{}, isAdmin:{}", loggedInUser.getUserId(), isAdmin);
 
         // check permission if loggedInUser is null or does not have `admin` role
         if (!isAdmin) {
@@ -928,14 +932,14 @@ public class UserResource extends BaseResource {
     }
 
     private boolean userHasAdminScope(String httpRequestMethod, HttpServletRequest servletRequest) {
-        logger.info(
+        logger.error(
                 "  UserResource::userHasAdminScope() - httpRequestMethod:{}, this.getContextUserInum(servletRequest):{}, getContextScope(servletRequest):{}, getResourceScope(servletRequest):{}",
                 httpRequestMethod, this.getContextUserInum(servletRequest), getContextScope(servletRequest),
                 getResourceScope(servletRequest));
 
         boolean hasAdminScope = authUtil.containsAnyElement(getContextScope(servletRequest),
                 getResourceScope(servletRequest));
-        logger.info("this.getContextUserInum(servletRequest):{}, hasAdminScope:{}",
+        logger.error("this.getContextUserInum(servletRequest):{}, hasAdminScope:{}",
                 this.getContextUserInum(servletRequest), hasAdminScope);
 
         return hasAdminScope;
@@ -946,6 +950,8 @@ public class UserResource extends BaseResource {
         if (servletRequest == null) {
             return scopes;
         }
+        
+        logger.error("\n\n\n AuthUtil.getListFromObject(servletRequest.getAttribute(Constants.TOKEN_SCOPES):{}", AuthUtil.getListFromObject(servletRequest.getAttribute(Constants.TOKEN_SCOPES)) );
         return AuthUtil.getListFromObject(servletRequest.getAttribute(Constants.TOKEN_SCOPES));
     }
 
@@ -954,6 +960,7 @@ public class UserResource extends BaseResource {
         if (servletRequest == null) {
             return scopes;
         }
+        logger.error("\n\n\n AuthUtil.getListFromObject(servletRequest.getAttribute(Constants.RESOURCE_SCOPES):{}", AuthUtil.getListFromObject(servletRequest.getAttribute(Constants.RESOURCE_SCOPES)) );
         return AuthUtil.getListFromObject(servletRequest.getAttribute(Constants.RESOURCE_SCOPES));
     }
 
@@ -962,6 +969,7 @@ public class UserResource extends BaseResource {
         if (servletRequest == null) {
             return userInum;
         }
+        logger.error("\n\n\n AuthUtil.getStringFromObject(servletRequest.getAttribute(Constants.USER_INUM)).orElse(null):{}", AuthUtil.getStringFromObject(servletRequest.getAttribute(Constants.USER_INUM)).orElse(null));
         return AuthUtil.getStringFromObject(servletRequest.getAttribute(Constants.USER_INUM)).orElse(null);
     }
 
@@ -970,6 +978,7 @@ public class UserResource extends BaseResource {
         if (servletRequest == null) {
             return clientId;
         }
+        logger.error("\n\n\n AuthUtil.getStringFromObject(servletRequest.getAttribute(Constants.CLIENT_ID)).orElse(null):{}", AuthUtil.getStringFromObject(servletRequest.getAttribute(Constants.CLIENT_ID)).orElse(null));
         return AuthUtil.getStringFromObject(servletRequest.getAttribute(Constants.CLIENT_ID)).orElse(null);
     }
 
@@ -980,7 +989,7 @@ public class UserResource extends BaseResource {
         }
         String userRole = AuthUtil.getStringFromObject(servletRequest.getAttribute(Constants.USER_ROLE)).orElse(null);
 
-        logger.info("userRole:{}", userRole);
+        logger.info("\n\n\n userRole:{}", userRole);
         return AuthUtil.tokenize(userRole, ",");
     }
 
@@ -990,13 +999,13 @@ public class UserResource extends BaseResource {
             return false;
         }
 
-        logger.info(
+        logger.error(
                 "authUtil.getUserRolePermissionExcludedClients():{}, clientId:{}, authUtil.getUserRolePermissionExcludedClients().contains(clientId):{}",
                 authUtil.getUserRolePermissionExcludedClients(), clientId,
                 authUtil.getUserRolePermissionExcludedClients().contains(clientId));
         List<String> excludedClients = authUtil.getUserRolePermissionExcludedClients();
 
-        logger.debug("clientId:{}, excludedClients:{}", clientId, excludedClients);
+        logger.error("clientId:{}, excludedClients:{}", clientId, excludedClients);
 
         return excludedClients != null && excludedClients.contains(clientId);
     }
