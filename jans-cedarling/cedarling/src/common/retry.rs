@@ -5,6 +5,8 @@
 
 //! Repeating one request: how long to wait between attempts, and the one loop that
 //! decides whether to repeat. Callers sort each failure and keep their own logging.
+//! Also when a periodic refresh runs next, backing off after failed refreshes
+//! ([`RefreshSchedule`]).
 
 use std::future::Future;
 use std::time::Duration;
