@@ -568,6 +568,40 @@ mod test {
     }
 
     #[tokio::test]
+    async fn refresh_subtracts_age_header_from_freshness() {
+        let keys = generate_keypair_hs256(Some("aged_key")).expect("keypair should be generated");
+        let mut server = mockito::Server::new_async().await;
+
+        let jwks_body =
+            json!({"keys": generate_jwks(std::slice::from_ref(&keys)).keys}).to_string();
+
+        server
+            .mock("GET", "/jwks")
+            .with_status(200)
+            .with_header("content-type", "application/json")
+            .with_header("cache-control", "public, max-age=300")
+            .with_header("age", "250")
+            .with_body(&jwks_body)
+            .expect(1)
+            .create();
+
+        let issuer = IssClaim::new(&server.url());
+        let jwks_uri =
+            url::Url::parse(&(server.url() + "/jwks")).expect("mock JWKS URL should parse");
+
+        let fresh_for = KeyService::default()
+            .refresh_keys(&issuer, &jwks_uri, None, &HTTP_CLIENT)
+            .await
+            .expect("refresh of an aged response should succeed");
+
+        assert_eq!(
+            fresh_for,
+            Some(Duration::from_secs(50)),
+            "the Age header read from the response must shorten max-age=300 to 50 s",
+        );
+    }
+
+    #[tokio::test]
     async fn refresh_returns_none_when_cache_control_header_missing() {
         let keys = generate_keypair_hs256(Some("cache_test_key")).unwrap();
         let mut server = mockito::Server::new_async().await;
