@@ -14,7 +14,7 @@
   "PYGMENTS": "https://github.com/pygments/pygments/archive/refs/tags/2.19.2.zip",
   "PYMYSQL": "https://github.com/PyMySQL/PyMySQL/archive/refs/tags/v1.1.2.zip",
   "REQUESTS_TOOLBELT": "https://github.com/requests/toolbelt/archive/refs/tags/1.0.0.zip",
-  "PYCRONTAB": "https://gitlab.com/doctormo/python-crontab/-/archive/v3.3.0/python-crontab-v3.3.0.zip",
+  "PYCRONTAB": "https://files.pythonhosted.org/packages/18/61/f8bc92ff12d349e18782cc1ea226ad1f6beb869715811aa7d310860b60cc/python_crontab-3.4.0-py3-none-any.whl",
   "MAKO": "https://github.com/sqlalchemy/mako/archive/refs/tags/rel_1_3_10.zip",
   "MARKUPSAFE": "https://github.com/pallets/markupsafe/archive/refs/tags/3.0.3.zip",
   "TWILIO_MAVEN": "https://repo1.maven.org/maven2/com/twilio/sdk/twilio/",
