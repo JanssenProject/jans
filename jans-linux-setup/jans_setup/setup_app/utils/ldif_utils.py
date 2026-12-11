@@ -30,6 +30,7 @@ class myLdifParser(LDIFParser):
                                 entry[e][i] = v.decode('utf-8')
                             except UnicodeDecodeError:
                                 pass
+                                # Keep undecodable values as bytes (likely binary data).
                 self.entries.append((dn, entry))
 
 
