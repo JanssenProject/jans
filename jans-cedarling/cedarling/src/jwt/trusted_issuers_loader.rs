@@ -558,6 +558,20 @@ fn next_jwks_interval(
     }
 }
 
+/// How long an on-demand refresh (a token with an unknown `kid`) still waits, given
+/// the time since the last fetch attempt ended. `kid` comes from the token before its
+/// signature is checked, so anyone can send these: they are held to `min_interval`
+/// after any attempt, failed ones included, and while refreshes keep failing also
+/// to the retry backoff, so they never speed up requests to an endpoint that is down.
+fn on_demand_wait(
+    schedule: &RefreshSchedule,
+    min_interval: Duration,
+    since_last_attempt: Duration,
+) -> Duration {
+    let cooldown = min_interval.max(schedule.retry_wait().unwrap_or_default());
+    cooldown.saturating_sub(since_last_attempt)
+}
+
 /// Background task that periodically re-fetches JWKS for a single trusted issuer
 async fn keep_jwks_updated(params: JwksRefreshParams) {
     let JwksRefreshParams {
@@ -573,16 +587,19 @@ async fn keep_jwks_updated(params: JwksRefreshParams) {
     } = params;
 
     let mut schedule = RefreshSchedule::after_load(initial_interval, REFRESH_RETRY_BACKOFF);
-    let mut last_refresh = Utc::now() - initial_interval;
+    // Back-dated so the first unknown `kid` fetches at once.
+    let mut last_attempt = Utc::now() - initial_interval;
 
     loop {
         tokio::select! {
             () = sleep(schedule.next_wait()) => {},
             () = notify.notified() => {
-                let elapsed = Utc::now().signed_duration_since(last_refresh).num_seconds().cast_unsigned();
-                if elapsed < min_interval.as_secs() {
-                    sleep(Duration::from_secs(min_interval.as_secs() - elapsed)).await;
-                }
+                // A clock that went back counts as no time passed.
+                let since_last_attempt = Utc::now()
+                    .signed_duration_since(last_attempt)
+                    .to_std()
+                    .unwrap_or_default();
+                sleep(on_demand_wait(&schedule, min_interval, since_last_attempt)).await;
             },
         }
 
@@ -591,13 +608,14 @@ async fn keep_jwks_updated(params: JwksRefreshParams) {
             Some(LogLevel::DEBUG),
         ));
 
-        match key_service
+        let refreshed = key_service
             .refresh_keys(&iss, &jwks_uri, logger.as_ref(), &http_client)
-            .await
-        {
+            .await;
+        // From when the attempt ended, so a slow failing fetch (timeouts, HTTP
+        // retries) does not eat into the cooldown.
+        last_attempt = Utc::now();
+        match refreshed {
             Ok(fresh_for) => {
-                last_refresh = Utc::now();
-
                 let interval = next_jwks_interval(
                     config_override,
                     fresh_for,
@@ -722,6 +740,57 @@ mod test {
             d,
             Duration::from_secs(300),
             "no hint must keep the current interval"
+        );
+    }
+
+    fn schedule_after_failures(interval: Duration, failures: u32) -> RefreshSchedule {
+        let mut schedule = RefreshSchedule::after_load(interval, REFRESH_RETRY_BACKOFF);
+        for _ in 0..failures {
+            schedule.record_failure();
+        }
+        schedule
+    }
+
+    #[test]
+    fn on_demand_refresh_waits_min_interval_after_success() {
+        let schedule = schedule_after_failures(Duration::from_secs(3600), 0);
+        assert_eq!(
+            on_demand_wait(&schedule, Duration::from_secs(30), Duration::from_secs(10)),
+            Duration::from_secs(20),
+            "an unknown kid 10 s after a successful fetch waits out the 30 s minimum",
+        );
+        assert_eq!(
+            on_demand_wait(&schedule, Duration::from_secs(30), Duration::from_secs(40)),
+            Duration::ZERO,
+            "an unknown kid after the minimum has passed fetches at once",
+        );
+    }
+
+    #[test]
+    fn on_demand_refresh_counts_from_a_failed_attempt() {
+        let schedule = schedule_after_failures(Duration::from_secs(3600), 1);
+        assert_eq!(
+            on_demand_wait(&schedule, Duration::from_secs(30), Duration::from_secs(10)),
+            Duration::from_secs(20),
+            "a failed attempt 10 s ago still holds back an unknown kid for the 30 s minimum",
+        );
+    }
+
+    #[test]
+    fn on_demand_refresh_does_not_cut_the_backoff_short() {
+        // Three failures: the next retry is 40 s after the last attempt.
+        let schedule = schedule_after_failures(Duration::from_secs(3600), 3);
+        assert_eq!(
+            on_demand_wait(&schedule, Duration::from_secs(30), Duration::from_secs(10)),
+            Duration::from_secs(30),
+            "while the endpoint keeps failing, an unknown kid waits for the backoff (40 s)",
+        );
+        // The backoff never exceeds the planned interval, so neither does this wait.
+        let short = schedule_after_failures(Duration::from_secs(60), 10);
+        assert_eq!(
+            on_demand_wait(&short, Duration::from_secs(30), Duration::from_secs(10)),
+            Duration::from_secs(50),
+            "the wait is bounded by the planned interval (60 s)",
         );
     }
 

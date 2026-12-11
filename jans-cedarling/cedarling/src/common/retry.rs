@@ -98,6 +98,13 @@ impl RefreshSchedule {
         self.next_wait_within(self.interval)
     }
 
+    /// The wait before the next retry while refreshes keep failing; `None` when the
+    /// last refresh succeeded. Lets a caller that refreshes on demand as well hold
+    /// back until the retry is due.
+    pub(crate) fn retry_wait(&self) -> Option<Duration> {
+        (self.failures > 0).then(|| self.next_wait())
+    }
+
     /// How long to wait before the next refresh: `regular`, the wait of a healthy
     /// source (the interval, or less if the cached value expires earlier), shortened
     /// by the backoff after a failure.
@@ -387,6 +394,23 @@ mod tests {
             schedule.next_wait(),
             Duration::from_secs(15),
             "the backoff (20 s) is cut to the interval"
+        );
+    }
+
+    #[test]
+    fn refresh_schedule_retry_wait_only_after_failures() {
+        let mut schedule =
+            RefreshSchedule::after_load(Duration::from_secs(3600), TEN_SECONDS_BACKOFF);
+        assert_eq!(
+            schedule.retry_wait(),
+            None,
+            "a healthy schedule has no pending retry"
+        );
+        schedule.record_failure();
+        assert_eq!(
+            schedule.retry_wait(),
+            Some(Duration::from_secs(10)),
+            "after a failure the retry is the backoff delay"
         );
     }
 
