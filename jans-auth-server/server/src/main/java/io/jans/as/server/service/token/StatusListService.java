@@ -122,12 +122,11 @@ public class StatusListService {
                 result.ensureSize(pool.getEndIndex() + 1);
             }
             try {
-                final String data = pool.getData();
-                if (StringUtils.isBlank(data)) {
+                StatusList poolStatusList = pool.readStatusList(bitSize);
+                if (poolStatusList == null) {
                     continue;
                 }
 
-                StatusList poolStatusList = StatusList.fromEncoded(data, bitSize);
                 for (int i = 0; i < poolStatusList.getBitSetLength(); i++) {
                     int value = poolStatusList.get(i);
                     boolean isNotDefault = value != TokenStatus.VALID.getValue();
