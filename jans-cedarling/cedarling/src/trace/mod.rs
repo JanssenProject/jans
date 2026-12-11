@@ -18,7 +18,7 @@ mod status;
 pub(crate) mod test_utils;
 
 pub use emitter::EmitterInitError;
-pub(crate) use emitter::{EmitterHandle, EmitterParams, StartedEmitter, spawn_emitter};
+pub(crate) use emitter::{EmitterHandle, EmitterParams, SinkSource, StartedEmitter, spawn_emitter};
 pub(crate) use key::ProducerKey;
 pub use producer_id::{ParseProducerIdError, ProducerId};
 pub(crate) use record::{DecisionFacts, DraftError, Outcome, PolicyFacts, TokenRef};

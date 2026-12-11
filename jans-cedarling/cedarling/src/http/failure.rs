@@ -239,6 +239,28 @@ pub(crate) enum HttpClientError {
     },
 }
 
+impl HttpClientError {
+    /// Whether the same request may succeed later, sorted as the retries sort it:
+    /// a response that came, or a body too large, is the same next time.
+    pub(crate) fn is_transient(&self) -> bool {
+        match self {
+            Self::Send(RetryError::RetriesExhausted { .. })
+            | Self::Attempt(AttemptFailure::Retryable(_))
+            | Self::ReadBody {
+                error: ReadBodyError::Read(_),
+                ..
+            } => true,
+            Self::Send(RetryError::Final(_))
+            | Self::Attempt(AttemptFailure::Final(_))
+            | Self::ReadBody {
+                error: ReadBodyError::TooLarge { .. },
+                ..
+            }
+            | Self::DeserializeJson { .. } => false,
+        }
+    }
+}
+
 /// Why an HTTP request failed, as Cedarling's public errors carry it. Only its
 /// message and cause are public, so the cases it holds can change without
 /// changing the public API.
@@ -321,6 +343,75 @@ mod tests {
     use std::io;
 
     use super::*;
+
+    #[test]
+    fn transient_failures_are_the_ones_retries_repeat() {
+        let url = || {
+            Box::new(RedactedUrl::new(
+                &"https://lock.example.com/x".parse().expect("a URL"),
+            ))
+        };
+        let json_error = serde_json::from_str::<u8>("x").expect_err("not a number");
+        for (case, err, transient) in [
+            (
+                "503 sent once",
+                HttpClientError::Attempt(AttemptFailure::Retryable(RetryableFailure::Status {
+                    status: StatusCode::SERVICE_UNAVAILABLE,
+                    url: url(),
+                })),
+                true,
+            ),
+            (
+                "503 after the retries",
+                HttpClientError::Send(RetryError::RetriesExhausted {
+                    retries: 3,
+                    last: RetryableFailure::Status {
+                        status: StatusCode::SERVICE_UNAVAILABLE,
+                        url: url(),
+                    },
+                }),
+                true,
+            ),
+            (
+                "404 sent once",
+                HttpClientError::Attempt(AttemptFailure::Final(FinalFailure::Status {
+                    status: StatusCode::NOT_FOUND,
+                    url: url(),
+                })),
+                false,
+            ),
+            (
+                "404 of a retried request",
+                HttpClientError::Send(RetryError::Final(FinalFailure::Status {
+                    status: StatusCode::NOT_FOUND,
+                    url: url(),
+                })),
+                false,
+            ),
+            (
+                "body too large",
+                HttpClientError::ReadBody {
+                    status: StatusCode::OK,
+                    url: url(),
+                    error: ReadBodyError::TooLarge {
+                        limit: 1,
+                        read_so_far: 2,
+                    },
+                },
+                false,
+            ),
+            (
+                "body not JSON",
+                HttpClientError::DeserializeJson {
+                    status: StatusCode::OK,
+                    error: json_error,
+                },
+                false,
+            ),
+        ] {
+            assert_eq!(err.is_transient(), transient, "{case}");
+        }
+    }
 
     #[test]
     fn error_chain_redacts_urls_in_causes() {

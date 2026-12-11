@@ -44,6 +44,7 @@ pub(crate) struct TraceRecorder {
 #[derive(Clone, Default)]
 pub(crate) struct DraftQueue(Arc<OnceLock<mpsc::Sender<RecordDraft>>>);
 
+#[cfg(test)]
 impl From<mpsc::Sender<RecordDraft>> for DraftQueue {
     fn from(tx: mpsc::Sender<RecordDraft>) -> Self {
         Self(Arc::new(OnceLock::from(tx)))
@@ -53,6 +54,11 @@ impl From<mpsc::Sender<RecordDraft>> for DraftQueue {
 impl DraftQueue {
     pub(super) fn sender(&self) -> Option<&mpsc::Sender<RecordDraft>> {
         self.0.get()
+    }
+
+    /// Only the emitter that made the queue opens it, once it has an endpoint.
+    pub(super) fn open(&self, tx: mpsc::Sender<RecordDraft>) {
+        self.0.get_or_init(|| tx);
     }
 }
 

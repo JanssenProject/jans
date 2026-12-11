@@ -8,6 +8,7 @@
 //! gRPC (`TraceService/SubmitBulkRecords`), which runs the same Lock pipeline.
 
 use std::fmt;
+use std::sync::Arc;
 use std::time::Duration;
 
 use async_trait::async_trait;
@@ -22,6 +23,7 @@ use super::govops_trace_config::{GetGovOpsTraceConfigError, GovOpsTraceConfig};
 use super::register_client::{TokenSource, request_access_token};
 use crate::TraceEndpoint;
 use crate::http::{FinalFailure, HttpClient};
+use crate::rt::MaybeSend;
 
 #[cfg(feature = "grpc")]
 pub(super) mod grpc;
@@ -62,6 +64,14 @@ impl ProblemFlag {
 pub(crate) trait BulkSink: Send + Sync {
     /// Results of a processed request, in request order.
     async fn post_bulk(&self, body: &Bytes) -> Result<Vec<BulkItemResult>, PostBulkError>;
+}
+
+/// Finds the sink after startup. A trait, so the emitter is tested without Lock.
+#[cfg_attr(not(any(target_arch = "wasm32", target_arch = "wasm64")), async_trait)]
+#[cfg_attr(any(target_arch = "wasm32", target_arch = "wasm64"), async_trait(?Send))]
+pub(crate) trait DiscoverSink: MaybeSend {
+    /// `None` when discovery ended without an endpoint; it logged why.
+    async fn discover(self: Box<Self>) -> Option<Arc<dyn BulkSink>>;
 }
 
 /// What Lock did with one record of a processed bulk request.
@@ -363,6 +373,16 @@ pub(super) enum NoTraceEndpoint {
         #[source]
         source: GetGovOpsTraceConfigError,
     },
+    /// A failure that may clear, such as Lock restarting: discovery is tried again.
+    #[error(
+        "TRACE records are not sent until govops-trace-configuration can be read from Lock \
+         Server on {origin}; Cedarling tries again in the background"
+    )]
+    Unavailable {
+        origin: String,
+        #[source]
+        source: GetGovOpsTraceConfigError,
+    },
     #[error(
         "CEDARLING_TRACE_ENDPOINT on {origin} (path, query and credentials are not logged) \
          must use https, or http only to a loopback host, because the Lock access token goes \
@@ -434,6 +454,9 @@ pub(super) fn discovered_trace_endpoint(
     let Some(fallback) = lock_config_endpoint else {
         return Err(match missing {
             LegacyTraceEndpoint::NotPublished => NoTraceEndpoint::NotPublished,
+            LegacyTraceEndpoint::Undiscoverable { origin, source } if source.is_transient() => {
+                NoTraceEndpoint::Unavailable { origin, source }
+            },
             LegacyTraceEndpoint::Undiscoverable { origin, source } => {
                 NoTraceEndpoint::Undiscoverable { origin, source }
             },

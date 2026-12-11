@@ -40,7 +40,9 @@ use crate::common::retry::{
     Attempt, Backoff, RetryError, RetryPolicy, RetryUntilCancelledError, retry,
     retry_until_cancelled,
 };
-use crate::lock::{BulkItemResult, BulkSink, PostBulkError, RequestRefusal, WORKER_HTTP_RETRY_DUR};
+use crate::lock::{
+    BulkItemResult, BulkSink, DiscoverSink, PostBulkError, RequestRefusal, WORKER_HTTP_RETRY_DUR,
+};
 use crate::log::interface::LogWriter;
 use crate::log::{BaseLogEntry, LogEntry, LogLevel, Logger};
 use crate::rt::{JoinHandle, spawn_task};
@@ -56,7 +58,6 @@ pub(crate) struct EmitterParams {
     pub(crate) producer_id: ProducerId,
     pub(crate) pdp_id: PdpID,
     pub(crate) signer: Arc<dyn TraceSigner>,
-    pub(crate) sink: Arc<dyn BulkSink>,
     pub(crate) bulk_max_records: NonZeroUsize,
     pub(crate) bulk_max_bytes: NonZeroUsize,
     /// Records decided but not yet taken by the emitter; a full queue turns records away.
@@ -123,26 +124,88 @@ impl Drop for EmitterHandle {
     }
 }
 
+/// Where the emitter's sink comes from.
+pub(crate) enum SinkSource {
+    Ready(Arc<dyn BulkSink>),
+    /// Found after startup; until then decisions report `not_emitted_no_endpoint`.
+    Pending(Box<dyn DiscoverSink>),
+}
+
+/// The sink the emitter task starts with, or what it waits for one with.
+enum Start {
+    Ready(Arc<dyn BulkSink>),
+    Pending {
+        discovery: Box<dyn DiscoverSink>,
+        tx: mpsc::Sender<RecordDraft>,
+        drafts: DraftQueue,
+    },
+}
+
+impl Start {
+    /// `None` when the emitter is stopped first, or discovery ends without an endpoint.
+    async fn sink(self, cancel: &CancellationToken) -> Option<Arc<dyn BulkSink>> {
+        match self {
+            Self::Ready(sink) => Some(sink),
+            Self::Pending {
+                discovery,
+                tx,
+                drafts,
+            } => {
+                let sink = tokio::select! {
+                    biased;
+                    () = cancel.cancelled() => None,
+                    sink = discovery.discover() => sink,
+                }?;
+                drafts.open(tx);
+                Some(sink)
+            },
+        }
+    }
+}
+
 /// The running emitter and the queue its recorders feed.
 pub(crate) struct StartedEmitter {
     pub(crate) handle: EmitterHandle,
     pub(crate) drafts: DraftQueue,
 }
 
-/// Starts the emitter. It creates its own queue, so no draft reaches an emitter
-/// that does not read it.
-pub(crate) fn spawn_emitter(params: EmitterParams) -> Result<StartedEmitter, EmitterInitError> {
+/// Starts the emitter. It creates its own queue and opens it once it has a sink,
+/// so no draft reaches an emitter that has nowhere to send it.
+pub(crate) fn spawn_emitter(
+    params: EmitterParams,
+    sink: SinkSource,
+) -> Result<StartedEmitter, EmitterInitError> {
     let min = TraceConfig::MIN_BULK_MAX_BYTES;
     if params.bulk_max_bytes.get() < min {
         return Err(EmitterInitError::BulkMaxBytesTooSmall { min });
     }
     let (tx, rx) = mpsc::channel(params.queue_capacity.get());
     let cancel = CancellationToken::new();
-    let chain = ProducerChain::open(params.producer_id.clone(), params.pdp_id);
     let log = params.log.clone();
     let handle_log = params.log.clone();
-    let emitter = Emitter::new(params, &chain);
-    let run = AssertUnwindSafe(emitter.run(chain, rx, cancel.clone())).catch_unwind();
+    let drafts = DraftQueue::default();
+    let start = match sink {
+        SinkSource::Ready(sink) => {
+            drafts.open(tx);
+            Start::Ready(sink)
+        },
+        SinkSource::Pending(discovery) => Start::Pending {
+            discovery,
+            tx,
+            drafts: drafts.clone(),
+        },
+    };
+    let run_cancel = cancel.clone();
+    let run = AssertUnwindSafe(async move {
+        let Some(sink) = start.sink(&run_cancel).await else {
+            return;
+        };
+        let chain = ProducerChain::open(params.producer_id.clone(), params.pdp_id);
+        Emitter::new(params, sink, &chain)
+            .run(chain, rx, run_cancel)
+            .await;
+    })
+    .catch_unwind();
     // A panic is a bug, but TRACE is side work: it is logged when it happens,
     // and `shut_down` of the host still returns instead of failing on it.
     let join = spawn_task(async move {
@@ -170,7 +233,7 @@ pub(crate) fn spawn_emitter(params: EmitterParams) -> Result<StartedEmitter, Emi
             join: Mutex::new(Some(join)),
             log: handle_log,
         },
-        drafts: DraftQueue::from(tx),
+        drafts,
     })
 }
 
@@ -327,7 +390,7 @@ struct Emitter {
 
 impl Emitter {
     /// An emitter that starts signing into `chain`.
-    fn new(params: EmitterParams, chain: &ProducerChain) -> Self {
+    fn new(params: EmitterParams, sink: Arc<dyn BulkSink>, chain: &ProducerChain) -> Self {
         let limits = Limits::default()
             .with_max_batch_records(params.bulk_max_records.get())
             .with_max_batch_bytes(params.bulk_max_bytes.get());
@@ -335,7 +398,7 @@ impl Emitter {
             producer_id: params.producer_id,
             pdp_id: params.pdp_id,
             signer: params.signer,
-            sink: params.sink,
+            sink,
             max_records: params.bulk_max_records.get(),
             max_bytes: params.bulk_max_bytes.get(),
             max_retries: params.max_retries,
@@ -1311,19 +1374,46 @@ mod tests {
         Arc::new(MetricsCollector::new(MetricsMode::Local))
     }
 
-    fn params(lock: Arc<FakeLock>, metrics: Arc<MetricsCollector>) -> EmitterParams {
-        EmitterParams {
+    /// What a test emitter starts with; it reads as [`EmitterParams`], so a test
+    /// changes a setting in place.
+    struct TestParams {
+        params: EmitterParams,
+        sink: Arc<dyn BulkSink>,
+    }
+
+    impl std::ops::Deref for TestParams {
+        type Target = EmitterParams;
+
+        fn deref(&self) -> &EmitterParams {
+            &self.params
+        }
+    }
+
+    impl std::ops::DerefMut for TestParams {
+        fn deref_mut(&mut self) -> &mut EmitterParams {
+            &mut self.params
+        }
+    }
+
+    impl TestParams {
+        fn spawn(self) -> Result<StartedEmitter, EmitterInitError> {
+            spawn_emitter(self.params, SinkSource::Ready(self.sink))
+        }
+    }
+
+    fn params(lock: Arc<FakeLock>, metrics: Arc<MetricsCollector>) -> TestParams {
+        let params = EmitterParams {
             producer_id: PRODUCER.parse().expect("test producer id should parse"),
             pdp_id: PdpID::new(),
             signer: Arc::new(producer_key()),
-            sink: lock,
             bulk_max_records: NonZeroUsize::new(100).expect("non-zero"),
             bulk_max_bytes: NonZeroUsize::new(4_194_304).expect("non-zero"),
             queue_capacity: NonZeroUsize::new(1).expect("non-zero"),
             max_retries: 3,
             log: TEST_LOGGER.clone(),
             metrics,
-        }
+        };
+        TestParams { params, sink: lock }
     }
 
     fn draft_with(tokens: Vec<TokenRef>) -> RecordDraft {
@@ -1386,7 +1476,7 @@ mod tests {
     /// An emitter fed by a queue of `capacity` that already holds `drafts`: the
     /// test runtime runs the emitter only once the test awaits.
     fn start(
-        mut params: EmitterParams,
+        mut params: TestParams,
         capacity: usize,
         drafts: impl IntoIterator<Item = RecordDraft>,
     ) -> Running {
@@ -1394,7 +1484,7 @@ mod tests {
         let StartedEmitter {
             handle,
             drafts: queue,
-        } = spawn_emitter(params).expect("the emitter should start");
+        } = params.spawn().expect("the emitter should start");
         let tx = queue
             .sender()
             .expect("a started emitter has a queue")
@@ -1922,8 +2012,7 @@ mod tests {
         let mut params = params(lock.clone(), metrics.clone());
         params.max_retries = 1;
         params.queue_capacity = NonZeroUsize::new(4).expect("non-zero");
-        let StartedEmitter { handle, drafts } =
-            spawn_emitter(params).expect("the emitter should start");
+        let StartedEmitter { handle, drafts } = params.spawn().expect("the emitter should start");
         let CjarStore { store, .. } = cjar_store(&fixtures::minimal_valid());
         let recorder = TraceRecorder::new(drafts, TEST_LOGGER.clone(), metrics);
         let trace = Arc::new(TraceContext::new(
@@ -2395,7 +2484,8 @@ mod tests {
         let mut params = params(lock, metrics());
         let min = TraceConfig::MIN_BULK_MAX_BYTES;
         params.bulk_max_bytes = NonZeroUsize::new(min - 1).expect("non-zero");
-        let err = spawn_emitter(params)
+        let err = params
+            .spawn()
             .err()
             .expect("a bulk limit below one record should be refused");
         assert_eq!(
@@ -2526,5 +2616,146 @@ mod tests {
                     .all(|message| message.contains("could not be signed into")),
             "the replaced chain is blamed on signing, not on its genesis record: {warnings:?}"
         );
+    }
+
+    /// Hands the emitter the sink a test sends; no sink when the sender is dropped.
+    struct FakeDiscovery(tokio::sync::oneshot::Receiver<Arc<dyn BulkSink>>);
+
+    #[async_trait]
+    impl DiscoverSink for FakeDiscovery {
+        async fn discover(self: Box<Self>) -> Option<Arc<dyn BulkSink>> {
+            self.0.await.ok()
+        }
+    }
+
+    /// An emitter waiting for its sink, and the recorder that feeds it.
+    struct Waiting {
+        handle: EmitterHandle,
+        drafts: DraftQueue,
+        found: tokio::sync::oneshot::Sender<Arc<dyn BulkSink>>,
+        recorder: TraceRecorder,
+    }
+
+    fn waiting(lock: Arc<FakeLock>, metrics: Arc<MetricsCollector>) -> Waiting {
+        let (found, discovery) = tokio::sync::oneshot::channel();
+        let StartedEmitter { handle, drafts } = spawn_emitter(
+            params(lock, metrics.clone()).params,
+            SinkSource::Pending(Box::new(FakeDiscovery(discovery))),
+        )
+        .expect("the emitter should start");
+        let recorder = TraceRecorder::new(drafts.clone(), TEST_LOGGER.clone(), metrics);
+        Waiting {
+            handle,
+            drafts,
+            found,
+            recorder,
+        }
+    }
+
+    /// One decision on a store that can back a record.
+    fn decide(recorder: &TraceRecorder) -> TraceRecordStatus {
+        let CjarStore { store, .. } = cjar_store(&fixtures::minimal_valid());
+        let trace = Arc::new(TraceContext::new(
+            "exec-1".to_string(),
+            "https://gateway.example.com".to_string(),
+            "workload-1".to_string(),
+        ));
+        recorder.record(gen_uuid7(), Some(&trace), &store, || {
+            Ok(DecisionFacts {
+                action: "TestApp::Action::\"read\"".to_string(),
+                resource_type: "TestApp::Resource".to_string(),
+                outcome: Outcome::Allow,
+                tokens: Arc::from([]),
+            })
+        })
+    }
+
+    /// Lets the emitter task run; whether it opened its queue meanwhile.
+    async fn queue_opens(drafts: &DraftQueue) -> bool {
+        for _ in 0..100 {
+            if drafts.sender().is_some() {
+                return true;
+            }
+            tokio::task::yield_now().await;
+        }
+        drafts.sender().is_some()
+    }
+
+    #[tokio::test]
+    async fn pending_emitter_takes_records_once_its_sink_is_found() {
+        let lock = FakeLock::new([Reply::AcceptAll]);
+        let Waiting {
+            handle,
+            drafts,
+            found,
+            recorder,
+        } = waiting(lock.clone(), metrics());
+
+        assert_eq!(
+            decide(&recorder),
+            TraceRecordStatus::NotEmittedNoEndpoint,
+            "before the sink is found there is nowhere to send the record"
+        );
+        assert!(
+            found.send(lock.clone()).is_ok(),
+            "the emitter waits for its sink"
+        );
+        assert!(
+            queue_opens(&drafts).await,
+            "the queue opens once the sink is found"
+        );
+        assert_eq!(
+            decide(&recorder),
+            TraceRecordStatus::Emitted,
+            "a decision after the sink is found is queued"
+        );
+        let bodies = lock.bodies(1).await;
+        assert_eq!(
+            records(&bodies[0]).len(),
+            1,
+            "only the decision after the sink was found is sent"
+        );
+        handle.shut_down().await;
+    }
+
+    #[tokio::test]
+    async fn shut_down_stops_an_emitter_still_waiting_for_its_sink() {
+        let Waiting {
+            handle,
+            found: _found,
+            recorder,
+            ..
+        } = waiting(FakeLock::new([]), metrics());
+
+        tokio::time::timeout(Duration::from_secs(5), handle.shut_down())
+            .await
+            .expect("shut_down should not wait for discovery");
+        assert_eq!(
+            decide(&recorder),
+            TraceRecordStatus::NotEmittedNoEndpoint,
+            "an emitter stopped before finding its sink never opens its queue"
+        );
+    }
+
+    #[tokio::test]
+    async fn discovery_without_a_sink_leaves_decisions_without_endpoint() {
+        let Waiting {
+            handle,
+            drafts,
+            found,
+            recorder,
+        } = waiting(FakeLock::new([]), metrics());
+
+        drop(found);
+        assert!(
+            !queue_opens(&drafts).await,
+            "discovery that ends without a sink opens no queue"
+        );
+        assert_eq!(
+            decide(&recorder),
+            TraceRecordStatus::NotEmittedNoEndpoint,
+            "the decision has no endpoint, not a stopped emitter"
+        );
+        handle.shut_down().await;
     }
 }
