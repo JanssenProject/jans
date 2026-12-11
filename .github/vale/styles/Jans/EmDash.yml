@@ -2,6 +2,7 @@ extends: existence
 message: "Avoid em dashes. Use a comma, colon, period or parentheses."
 link: https://docs.jans.io/head/CONTRIBUTING/#tone-and-ai-assisted-writing
 level: warning
+scope: ~table.cell
 nonword: true
 tokens:
   - '—'
