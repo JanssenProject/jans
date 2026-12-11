@@ -374,9 +374,21 @@ pub(super) enum NoTraceEndpoint {
         source: GetGovOpsTraceConfigError,
     },
     /// A failure that may clear, such as Lock restarting: discovery is tried again.
-    #[error(
-        "TRACE records are not sent until govops-trace-configuration can be read from Lock \
-         Server on {origin}; Cedarling tries again in the background"
+    /// A browser reports a response without CORS headers as a network error, like an outage.
+    #[cfg_attr(
+        not(target_arch = "wasm32"),
+        error(
+            "TRACE records are not sent until govops-trace-configuration can be read from \
+             Lock Server on {origin}; Cedarling tries again in the background"
+        )
+    )]
+    #[cfg_attr(
+        target_arch = "wasm32",
+        error(
+            "TRACE records are not sent until govops-trace-configuration can be read from \
+             Lock Server on {origin}; Cedarling tries again in the background. If Lock Server \
+             is up, check that it serves the document with CORS headers"
+        )
     )]
     Unavailable {
         origin: String,
