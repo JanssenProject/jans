@@ -25,7 +25,7 @@ participant Gateway
 participant Sidecar
 
 User->Gateway: GET /protected\nAuthorization: Bearer ...
-Gateway->Sidecar: POST /cedarling/evaluation\n{"subject": {"type": "JWT", "id": "cedarling", "properties": {"tokens": []} }}
+Gateway->Sidecar: POST /access/v1/evaluation\n{"subject": {"type": "JWT", "id": "cedarling", "properties": {"tokens": []} }}
 Sidecar->Sidecar: cedarling.authorize_multi_issuer(tokens)
 
 alt ALLOW
@@ -252,7 +252,7 @@ def protected():
         },
         "context": {}
     }
-    response = requests.post("http://127.0.0.1:5000/cedarling/evaluation", json=payload)
+    response = requests.post("http://127.0.0.1:5000/access/v1/evaluation", json=payload)
     if response.ok and response.json()["decision"] == True:
         return {"protected_content": "secret"}
     abort(403)
