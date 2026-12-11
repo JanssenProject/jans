@@ -104,7 +104,7 @@ pub(super) struct JwksFetch {
     pub keys: JwkSet,
     /// How long the response is fresh, as a scheduling hint — derived from
     /// `Cache-Control: max-age` (or `Expires − Date`) minus the `Age` header
-    /// (RFC 9111). `None` when the server gave no usable hint, including when
+    /// (RFC 9111 §4.2.3). `None` when the server gave no usable hint, including when
     /// `no-cache`/`no-store` suppresses it.
     pub fresh_for: Option<Duration>,
 }
