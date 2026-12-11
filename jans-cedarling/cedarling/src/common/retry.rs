@@ -5,6 +5,8 @@
 
 //! Repeating one request: how long to wait between attempts, and the one loop that
 //! decides whether to repeat. Callers sort each failure and keep their own logging.
+//! Also when a periodic refresh runs next, backing off after failed refreshes
+//! ([`RefreshSchedule`]).
 
 use std::future::Future;
 use std::time::Duration;
@@ -27,11 +29,14 @@ pub(crate) enum Backoff {
 impl Backoff {
     /// Doubles from `base` up to [`MAX_EXPONENTIAL_DELAY`] (or `base`, if longer), so a
     /// long outage is retried every few minutes rather than after delays of days.
-    pub(crate) fn exponential(base: Duration) -> Self {
-        Self::Exponential {
-            base,
-            cap: MAX_EXPONENTIAL_DELAY.max(base),
-        }
+    pub(crate) const fn exponential(base: Duration) -> Self {
+        // `Ord::max` is not `const`.
+        let cap = if base.as_nanos() > MAX_EXPONENTIAL_DELAY.as_nanos() {
+            base
+        } else {
+            MAX_EXPONENTIAL_DELAY
+        };
+        Self::Exponential { base, cap }
     }
 
     /// The delay before retry number `retry`, `0` being the first.
@@ -41,6 +46,65 @@ impl Backoff {
                 .checked_pow(retry)
                 .and_then(|factor| base.checked_mul(factor))
                 .map_or(cap, |delay| delay.min(cap)),
+        }
+    }
+}
+
+/// When a periodic refresh runs next. After a failed refresh it waits less than the
+/// regular interval, backing off by `backoff`, so a source that could not be fetched is
+/// soon retried without the task hammering one that stays down; a successful refresh
+/// restores the regular interval.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) struct RefreshSchedule {
+    /// The wait between successful refreshes.
+    interval: Duration,
+    /// Failed refreshes since the last successful one.
+    failures: u32,
+    backoff: Backoff,
+}
+
+impl RefreshSchedule {
+    pub(crate) fn after_load(interval: Duration, backoff: Backoff) -> Self {
+        Self {
+            interval,
+            failures: 0,
+            backoff,
+        }
+    }
+
+    pub(crate) fn after_failed_load(interval: Duration, backoff: Backoff) -> Self {
+        Self {
+            interval,
+            failures: 1,
+            backoff,
+        }
+    }
+
+    pub(crate) fn interval(&self) -> Duration {
+        self.interval
+    }
+
+    pub(crate) fn record_success(&mut self, interval: Duration) {
+        *self = Self::after_load(interval, self.backoff);
+    }
+
+    pub(crate) fn record_failure(&mut self) {
+        self.failures = self.failures.saturating_add(1);
+    }
+
+    /// How long to wait before the next refresh: the interval, shortened by the
+    /// backoff after a failure.
+    pub(crate) fn next_wait(&self) -> Duration {
+        self.next_wait_within(self.interval)
+    }
+
+    /// How long to wait before the next refresh: `regular`, the wait of a healthy
+    /// source (the interval, or less if the cached value expires earlier), shortened
+    /// by the backoff after a failure.
+    pub(crate) fn next_wait_within(&self, regular: Duration) -> Duration {
+        match self.failures.checked_sub(1) {
+            None => regular,
+            Some(retry) => regular.min(self.backoff.delay(retry)),
         }
     }
 }
@@ -293,6 +357,91 @@ mod tests {
             started.elapsed() >= asked,
             "the 1 ms backoff gives way to the server's {asked:?}, waited {:?}",
             started.elapsed()
+        );
+    }
+
+    const TEN_SECONDS_BACKOFF: Backoff = Backoff::exponential(Duration::from_secs(10));
+
+    #[test]
+    fn refresh_schedule_waits_the_interval_without_failures() {
+        let schedule = RefreshSchedule::after_load(Duration::from_secs(3600), TEN_SECONDS_BACKOFF);
+        assert_eq!(
+            schedule.next_wait_within(schedule.interval()),
+            Duration::from_secs(3600),
+            "a healthy schedule waits the regular interval"
+        );
+    }
+
+    #[test]
+    fn refresh_schedule_next_wait_is_bounded_by_the_interval() {
+        let mut schedule =
+            RefreshSchedule::after_load(Duration::from_secs(15), TEN_SECONDS_BACKOFF);
+        assert_eq!(
+            schedule.next_wait(),
+            Duration::from_secs(15),
+            "a healthy schedule waits the interval"
+        );
+        schedule.record_failure();
+        schedule.record_failure();
+        assert_eq!(
+            schedule.next_wait(),
+            Duration::from_secs(15),
+            "the backoff (20 s) is cut to the interval"
+        );
+    }
+
+    #[test]
+    fn refresh_schedule_backs_off_after_failures() {
+        let mut schedule =
+            RefreshSchedule::after_load(Duration::from_secs(3600), TEN_SECONDS_BACKOFF);
+        let waits: Vec<u64> = (0..7)
+            .map(|_| {
+                schedule.record_failure();
+                schedule.next_wait_within(schedule.interval()).as_secs()
+            })
+            .collect();
+        assert_eq!(
+            waits,
+            [10, 20, 40, 80, 160, 300, 300],
+            "retries double from the backoff base up to its cap"
+        );
+    }
+
+    #[test]
+    fn refresh_schedule_retry_never_exceeds_the_regular_wait() {
+        let mut schedule =
+            RefreshSchedule::after_failed_load(Duration::from_secs(60), TEN_SECONDS_BACKOFF);
+        for _ in 0..10 {
+            schedule.record_failure();
+        }
+        assert_eq!(
+            schedule.next_wait_within(schedule.interval()),
+            Duration::from_secs(60),
+            "a failure never makes the refresh rarer than the interval"
+        );
+        assert_eq!(
+            schedule.next_wait_within(Duration::from_secs(15)),
+            Duration::from_secs(15),
+            "a failure never makes the refresh rarer than a shorter regular wait"
+        );
+    }
+
+    #[test]
+    fn refresh_schedule_success_resets_failures_and_sets_interval() {
+        let mut schedule =
+            RefreshSchedule::after_failed_load(Duration::from_secs(3600), TEN_SECONDS_BACKOFF);
+        schedule.record_failure();
+        schedule.record_success(Duration::from_secs(900));
+        assert_eq!(
+            schedule.next_wait_within(schedule.interval()),
+            Duration::from_secs(900),
+            "a success restores the regular wait with the new interval"
+        );
+        schedule.record_failure();
+        assert_eq!(
+            schedule.next_wait_within(schedule.interval()),
+            Duration::from_secs(10),
+            "the first failure after a success starts the backoff again"
         );
     }
 

@@ -47,6 +47,9 @@ DEFAULT_PRIVKEY_PUSH_RETRY_INTERVAL = 10
 MAX_PRIVKEY_PUSH_RETRIES = 5
 MAX_PRIVKEY_PUSH_RETRY_INTERVAL = 60
 
+# fields of jansConfDyn that describe the auth-keys.jks pushed to the containers
+PUSHED_JKS_CONF_FIELDS = ("keyStoreFile", "keyStoreSecret", "webKeysStorage")
+
 # length of a SHA-256 digest in hex characters
 SHA256_HEX_LENGTH = 64
 
@@ -199,6 +202,39 @@ def has_ext_jwks_uri(conf_dynamic, manager) -> bool:
         )
         return True
     return False
+
+
+def load_conf_dynamic(value: str | dict[str, Any] | None) -> dict[str, Any]:
+    """Return ``jansConfDyn`` from its stored JSON text, or from the dict a JSON column is read as.
+
+    Raises TypeError or ValueError when ``value`` is not a non-empty JSON object, for example NULL, invalid JSON
+    or a JSON list.
+    """
+    conf_dynamic = value if isinstance(value, dict) else json.loads(value)
+    # an empty object is rejected too: writing it back with a few fields added would wipe the configuration
+    if not isinstance(conf_dynamic, dict) or not conf_dynamic:
+        raise ValueError("jansConfDyn is not a JSON object with at least one field")
+    return conf_dynamic
+
+
+def build_conf_dynamic_with_pushed_jks_fields(
+    conf_dynamic: dict[str, Any], conf_dynamic_before_delay: dict[str, Any], key_selection_strategy: str, jks_fn: str,
+) -> dict[str, Any]:
+    """Return a new ``jansConfDyn`` to write after ``jks_fn`` was pushed; the arguments are not changed.
+
+    It is ``conf_dynamic`` (read after the push delay) with ``key_selection_strategy`` and with the fields in
+    ``PUSHED_JKS_CONF_FIELDS`` taken from ``conf_dynamic_before_delay``, the copy ``jks_fn`` was built with.
+    A warning names each of those fields that was changed meanwhile, never its value.
+    """
+    pushed_jks_fields = {name: conf_dynamic_before_delay[name] for name in PUSHED_JKS_CONF_FIELDS}
+    changed_names = [name for name, value in pushed_jks_fields.items() if conf_dynamic.get(name) != value]
+    if changed_names:
+        logger.warning(
+            "%s of jans-auth config changed while the private key push was delayed or retried; "
+            "restoring the values %s was built with",
+            ", ".join(changed_names), jks_fn,
+        )
+    return {**conf_dynamic, **pushed_jks_fields, "keySelectionStrategy": key_selection_strategy}
 
 
 # ===================
@@ -607,6 +643,76 @@ class AuthHandler:
         self._log_not_verified(jks_fn, failed_names, updated_names)
         return len(updated_names)
 
+    def _reload_with_push_strategy(
+        self, jks_fn: str, conf_dynamic_before_delay: dict[str, Any], keys: dict[str, Any],
+    ) -> None:
+        """Raise ``jansRevision`` and set ``keySelectionStrategy`` so that jans-auth loads the pushed JKS.
+
+        The config is read again, so a change made during the push delay or the retry waits is kept.
+        Exception: ``keyStoreFile``, ``keyStoreSecret`` and ``webKeysStorage`` are set back to their values in
+        ``conf_dynamic_before_delay``, because the pushed JKS was built with them.
+        ``jansConfWebKeys`` is written as ``keys``.
+        If ``jansConfDyn`` cannot be read, ``conf_dynamic_before_delay`` is written instead.
+
+        Nothing is written when:
+        - the config row is missing,
+        - ``jansRevision`` is missing or not an integer,
+        - ``keyRegenerationEnabled`` is true,
+        - ``jwksUri`` is an external JWKS URI.
+        """
+        config = self.backend.get_auth_config()
+        if not config:
+            logger.error(
+                "Unable to find jans-auth config after pushing %s; skipping reload, "
+                "keySelectionStrategy is not changed to %s",
+                jks_fn, self.privkey_push_strategy,
+            )
+            return
+
+        try:
+            revision = int(config["jansRevision"]) + 1
+        except (TypeError, ValueError) as exc:
+            logger.error(
+                "Unable to read jansRevision of jans-auth config after pushing %s; reason=%s; "
+                "the new keys are already pushed, but the reload is skipped, "
+                "so keySelectionStrategy is not changed to %s",
+                jks_fn, single_line_reason(exc), self.privkey_push_strategy,
+            )
+            return
+
+        try:
+            conf_dynamic = load_conf_dynamic(config["jansConfDyn"])
+        except (TypeError, ValueError) as exc:
+            logger.error(
+                "Unable to read jansConfDyn of jans-auth config after pushing %s; reason=%s; "
+                "writing back the copy from before the private key push delay, "
+                "so any change made to jansConfDyn since then is lost",
+                jks_fn, single_line_reason(exc),
+            )
+            conf_dynamic = conf_dynamic_before_delay
+
+        if conf_dynamic.get("keyRegenerationEnabled"):
+            logger.warning(
+                "keyRegenerationEnabled config was set to true since the private key push delay started; "
+                "skipping reload of %s to avoid conflict with builtin key rotation feature in jans-auth",
+                jks_fn,
+            )
+            return
+
+        # avoid conflict with an external JWKS URI set during the wait; has_ext_jwks_uri logs the warning
+        if "jwksUri" in conf_dynamic and has_ext_jwks_uri(conf_dynamic, self.manager):
+            return
+
+        logger.info("using keySelectionStrategy %s", self.privkey_push_strategy)
+        conf_dynamic_to_write = build_conf_dynamic_with_pushed_jks_fields(
+            conf_dynamic, conf_dynamic_before_delay, self.privkey_push_strategy, jks_fn,
+        )
+        if not self.backend.modify_auth_config(config["id"], revision, conf_dynamic_to_write, keys):
+            logger.error(
+                "Unable to modify jans-auth config after pushing %s; keySelectionStrategy is not changed to %s",
+                jks_fn, self.privkey_push_strategy,
+            )
+
     def get_merged_keys(self, exp_hours):
         # get previous JWKS
         with open("/etc/certs/auth-keys.old.json") as f:
@@ -737,10 +843,9 @@ class AuthHandler:
             logger.warning("Unable to find jans-auth config")
             return
 
-        try:
-            conf_dynamic = json.loads(config["jansConfDyn"])
-        except TypeError:  # not string/buffer
-            conf_dynamic = config["jansConfDyn"]
+        # not caught, as before: unlike the reload there is no earlier copy to fall back to,
+        # so an unreadable jansConfDyn fails the job before anything is written
+        conf_dynamic = load_conf_dynamic(config["jansConfDyn"])
 
         if conf_dynamic["keyRegenerationEnabled"]:
             logger.warning("keyRegenerationEnabled config was set to true; "
@@ -872,22 +977,8 @@ class AuthHandler:
                         return
 
                     # as new JKS pushed to container, we need to tell auth-server to reload the private keys
-                    # by increasing jansRevision again; note that as jansRevision may have been modified externally
-                    # we need to ensure we have fresh jansRevision value to increase to
-                    config = self.backend.get_auth_config()
-                    rev = int(config["jansRevision"]) + 1
-                    conf_dynamic.update({
-                        "keySelectionStrategy": self.privkey_push_strategy,
-                    })
-
-                    logger.info("using keySelectionStrategy %s", self.privkey_push_strategy)
-
-                    self.backend.modify_auth_config(
-                        config["id"],
-                        rev,
-                        conf_dynamic,
-                        keys,
-                    )
+                    # by increasing jansRevision again
+                    self._reload_with_push_strategy(jks_fn, conf_dynamic, keys)
         except (TypeError, ValueError,) as exc:
             logger.warning("Unable to get public keys; reason=%s", exc)
 
@@ -899,10 +990,9 @@ class AuthHandler:
             logger.warning("Unable to find jans-auth config")
             return
 
-        try:
-            conf_dynamic = json.loads(config["jansConfDyn"])
-        except TypeError:  # not string/buffer
-            conf_dynamic = config["jansConfDyn"]
+        # not caught, as before: unlike the reload there is no earlier copy to fall back to,
+        # so an unreadable jansConfDyn fails the job before anything is written
+        conf_dynamic = load_conf_dynamic(config["jansConfDyn"])
 
         if conf_dynamic["keyRegenerationEnabled"]:
             logger.warning("keyRegenerationEnabled config was set to true; "
