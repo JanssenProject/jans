@@ -558,18 +558,18 @@ fn next_jwks_interval(
     }
 }
 
-/// How long an on-demand refresh (a token with an unknown `kid`) still waits, given
-/// the time since the last fetch attempt ended. `kid` comes from the token before its
-/// signature is checked, so anyone can send these: they are held to `min_interval`
-/// after any attempt, failed ones included, and while refreshes keep failing also
-/// to the retry backoff, so they never speed up requests to an endpoint that is down.
-fn on_demand_wait(
+/// When the next fetch is due, as time after the last attempt ended, once a token with
+/// an unknown `kid` asked for one; `due` is when it was due before. `kid` comes from
+/// the token before its signature is checked, so anyone can send these. They bring a
+/// healthy refresh forward to `min_interval` after the last attempt, but while
+/// refreshes keep failing they change nothing: an unknown `kid` neither delays the
+/// scheduled retry nor speeds up requests to an endpoint that is down.
+fn due_after_unknown_kid(
+    due: Duration,
     schedule: &RefreshSchedule,
     min_interval: Duration,
-    since_last_attempt: Duration,
 ) -> Duration {
-    let cooldown = min_interval.max(schedule.retry_wait().unwrap_or_default());
-    cooldown.saturating_sub(since_last_attempt)
+    due.min(min_interval.max(schedule.retry_wait().unwrap_or_default()))
 }
 
 /// Background task that periodically re-fetches JWKS for a single trusted issuer
@@ -587,20 +587,24 @@ async fn keep_jwks_updated(params: JwksRefreshParams) {
     } = params;
 
     let mut schedule = RefreshSchedule::after_load(initial_interval, REFRESH_RETRY_BACKOFF);
-    // Back-dated so the first unknown `kid` fetches at once.
-    let mut last_attempt = Utc::now() - initial_interval;
+    // The task starts right after the startup fetch loaded the keys.
+    let mut last_attempt = Utc::now();
 
     loop {
-        tokio::select! {
-            () = sleep(schedule.next_wait()) => {},
-            () = notify.notified() => {
-                // A clock that went back counts as no time passed.
-                let since_last_attempt = Utc::now()
-                    .signed_duration_since(last_attempt)
-                    .to_std()
-                    .unwrap_or_default();
-                sleep(on_demand_wait(&schedule, min_interval, since_last_attempt)).await;
-            },
+        // Wait until the next fetch is due; an unknown `kid` may bring it forward.
+        let mut due = schedule.next_wait();
+        loop {
+            // A clock that went back counts as no time passed.
+            let since_last_attempt = Utc::now()
+                .signed_duration_since(last_attempt)
+                .to_std()
+                .unwrap_or_default();
+            tokio::select! {
+                () = sleep(due.saturating_sub(since_last_attempt)) => break,
+                () = notify.notified() => {
+                    due = due_after_unknown_kid(due, &schedule, min_interval);
+                },
+            }
         }
 
         logger.log_any(JwtLogEntry::new(
@@ -752,45 +756,39 @@ mod test {
     }
 
     #[test]
-    fn on_demand_refresh_waits_min_interval_after_success() {
+    fn unknown_kid_brings_a_healthy_refresh_forward_to_min_interval() {
         let schedule = schedule_after_failures(Duration::from_secs(3600), 0);
         assert_eq!(
-            on_demand_wait(&schedule, Duration::from_secs(30), Duration::from_secs(10)),
-            Duration::from_secs(20),
-            "an unknown kid 10 s after a successful fetch waits out the 30 s minimum",
+            due_after_unknown_kid(
+                Duration::from_secs(3600),
+                &schedule,
+                Duration::from_secs(30)
+            ),
+            Duration::from_secs(30),
+            "an unknown kid moves the hourly refresh to 30 s after the last attempt",
         );
         assert_eq!(
-            on_demand_wait(&schedule, Duration::from_secs(30), Duration::from_secs(40)),
-            Duration::ZERO,
-            "an unknown kid after the minimum has passed fetches at once",
+            due_after_unknown_kid(Duration::from_secs(20), &schedule, Duration::from_secs(30)),
+            Duration::from_secs(20),
+            "an unknown kid never delays a refresh that is due sooner",
         );
     }
 
     #[test]
-    fn on_demand_refresh_counts_from_a_failed_attempt() {
+    fn unknown_kid_neither_delays_nor_advances_a_retry() {
+        // One failure: the retry is due 10 s after the attempt, below the 30 s minimum.
         let schedule = schedule_after_failures(Duration::from_secs(3600), 1);
         assert_eq!(
-            on_demand_wait(&schedule, Duration::from_secs(30), Duration::from_secs(10)),
-            Duration::from_secs(20),
-            "a failed attempt 10 s ago still holds back an unknown kid for the 30 s minimum",
+            due_after_unknown_kid(schedule.next_wait(), &schedule, Duration::from_secs(30)),
+            Duration::from_secs(10),
+            "an unknown kid after a failure must not push the 10 s retry to 30 s",
         );
-    }
-
-    #[test]
-    fn on_demand_refresh_does_not_cut_the_backoff_short() {
-        // Three failures: the next retry is 40 s after the last attempt.
-        let schedule = schedule_after_failures(Duration::from_secs(3600), 3);
+        // Five failures: the retry is due 160 s after the attempt.
+        let schedule = schedule_after_failures(Duration::from_secs(3600), 5);
         assert_eq!(
-            on_demand_wait(&schedule, Duration::from_secs(30), Duration::from_secs(10)),
-            Duration::from_secs(30),
-            "while the endpoint keeps failing, an unknown kid waits for the backoff (40 s)",
-        );
-        // The backoff never exceeds the planned interval, so neither does this wait.
-        let short = schedule_after_failures(Duration::from_secs(60), 10);
-        assert_eq!(
-            on_demand_wait(&short, Duration::from_secs(30), Duration::from_secs(10)),
-            Duration::from_secs(50),
-            "the wait is bounded by the planned interval (60 s)",
+            due_after_unknown_kid(schedule.next_wait(), &schedule, Duration::from_secs(30)),
+            Duration::from_secs(160),
+            "while the endpoint keeps failing, an unknown kid does not cut the backoff short",
         );
     }
 
