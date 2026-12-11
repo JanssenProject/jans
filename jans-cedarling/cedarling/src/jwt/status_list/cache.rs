@@ -11,7 +11,7 @@ use tokio_util::sync::CancellationToken;
 
 use crate::{
     LogLevel, LogWriter,
-    common::{issuer_utils::IssClaim, policy_store::IssuerName},
+    common::{issuer_utils::IssClaim, policy_store::IssuerName, retry::RefreshSchedule},
     http::HttpClient,
     jwt::{
         IssuerConfig, TokenCache,
@@ -24,7 +24,7 @@ use crate::{
     rt::sleep,
 };
 
-use super::refresh_schedule::{RefreshSchedule, effective_refresh_interval};
+use super::refresh_schedule::{RETRY_BACKOFF, effective_refresh_interval, next_refresh_wait};
 use super::{
     CachedStatusList, IdxOutOfBounds, ParseStatusListJwtError, StatusAtError, StatusCheckError,
     StatusListExpiry, StatusListJwt, StatusListJwtStr, StatusListState, StatusListUri,
@@ -320,9 +320,7 @@ async fn load_and_keep_updated(
                  attempt in {} s",
                 source.uri,
                 unavailable.cause(),
-                schedule
-                    .next_in(None, jsonwebtoken::get_current_timestamp())
-                    .as_secs(),
+                next_refresh_wait(&schedule, None, jsonwebtoken::get_current_timestamp()).as_secs(),
             ),
             Some(LogLevel::ERROR),
         ));
@@ -361,17 +359,17 @@ async fn first_load(source: &StatusListSource, refresh_interval_max: Duration) -
         // stale forever.
         Ok(parsed) => FirstLoad {
             state: StatusListState::Usable(parsed.list),
-            schedule: RefreshSchedule::after_load(effective_refresh_interval(
-                parsed.ttl_secs,
-                refresh_interval_max,
-            )),
+            schedule: RefreshSchedule::after_load(
+                effective_refresh_interval(parsed.ttl_secs, refresh_interval_max),
+                RETRY_BACKOFF,
+            ),
         },
         Err(err) => FirstLoad {
             state: StatusListState::Unavailable(UnavailableStatusList::new(
                 jsonwebtoken::get_current_timestamp(),
                 Arc::new(err),
             )),
-            schedule: RefreshSchedule::after_failed_load(refresh_interval_max),
+            schedule: RefreshSchedule::after_failed_load(refresh_interval_max, RETRY_BACKOFF),
         },
     }
 }
@@ -580,7 +578,11 @@ async fn keep_status_list_updated<F: Fn()>(
     } = ctx;
 
     loop {
-        let wait = schedule.next_in(writer.list.expiry(), jsonwebtoken::get_current_timestamp());
+        let wait = next_refresh_wait(
+            &schedule,
+            writer.list.expiry(),
+            jsonwebtoken::get_current_timestamp(),
+        );
         writer.expire_during(sleep(wait)).await;
 
         let parsed = match writer.expire_during(source.fetch()).await {
@@ -593,7 +595,7 @@ async fn keep_status_list_updated<F: Fn()>(
                     writer.mark_unavailable(now, err.clone());
                 }
                 schedule.record_failure();
-                let next_attempt = schedule.next_in(writer.list.expiry(), now);
+                let next_attempt = next_refresh_wait(&schedule, writer.list.expiry(), now);
                 logger.log_any(JwtLogEntry::new(
                     format!(
                         "failed to refresh {source}: {err}; {outcome}; next attempt in {} s",
@@ -1031,7 +1033,7 @@ mod test {
                 key_service: Arc::new(KeyService::default()),
                 http_client,
             },
-            schedule: RefreshSchedule::after_load(Duration::from_millis(10)),
+            schedule: RefreshSchedule::after_load(Duration::from_millis(10), RETRY_BACKOFF),
             refresh_interval_max: Duration::from_millis(10),
             logger: None,
         };

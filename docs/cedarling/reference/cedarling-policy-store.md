@@ -697,7 +697,7 @@ The worker selects from three fetch strategies and degrades automatically when t
 
 Across all three strategies the worker maintains a body-hash short-circuit: even when the server returns `200` with byte-identical bytes (some servers ignore conditional headers, some emit non-deterministic `ETag`s), Cedarling skips parse / rebuild / swap entirely.
 
-A `Cache-Control: max-age` / `Expires` hint in any successful response may **shorten** the next sleep but never lengthens it past the operator-configured interval.
+A `Cache-Control: max-age` / `Expires` hint in any successful response may **shorten** the next sleep but never lengthens it past the operator-configured interval. `no-cache`/`no-store` suppress the hint, so the configured interval applies when either is present, even alongside `max-age`/`Expires`.
 
 ### Failure handling
 
