@@ -40,6 +40,7 @@ CEDARLING_TRACE: "disabled"
 # "discovered" (or a blank value) takes trace_bulk_endpoint from the Lock Server
 # .well-known/govops-trace-configuration, next to CEDARLING_LOCK_SERVER_CONFIGURATION_URI,
 # else from lock-server-configuration (older Lock Servers publish it only there).
+# A network error, 5xx, 408 or 429 is retried in the background.
 # Must be https, or http only to a loopback host: the Lock token goes with it.
 # CEDARLING_TRACE_ENDPOINT: "discovered"
 # "rest" or "grpc" (requires the grpc feature); independent of CEDARLING_LOCK_TRANSPORT.
