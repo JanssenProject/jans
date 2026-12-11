@@ -3,7 +3,7 @@
 //
 // Copyright (c) 2024, Gluu, Inc.
 
-use chrono::Utc;
+use chrono::{DateTime, Utc};
 use std::{
     collections::{HashMap, hash_map::Entry},
     sync::{Arc, Mutex},
@@ -368,7 +368,7 @@ async fn install_trusted_issuer(
     } = issuer;
     let http_client = loader.http_client.clone();
 
-    if loader.jwt_config.jwt_sig_validation
+    let jwks_fetched_at = if loader.jwt_config.jwt_sig_validation
         && let Some(jwks_uri) = &jwks_uri
     {
         loader
@@ -380,7 +380,10 @@ async fn install_trusted_issuer(
                 http_client.clone(),
             )
             .await?;
-    }
+        Some(Utc::now())
+    } else {
+        None
+    };
 
     // The token validator checks tokens against the list loaded here.
     let status_list = if loader.jwt_config.jwt_status_validation {
@@ -416,10 +419,10 @@ async fn install_trusted_issuer(
         loader.jwt_config.jwt_status_validation,
     );
 
-    if loader.jwt_config.jwt_sig_validation
+    if let Some(fetched_at) = jwks_fetched_at
         && let Some(jwks_uri) = jwks_uri
     {
-        spawn_jwks_refresh(loader, iss_claim.clone(), jwks_uri);
+        spawn_jwks_refresh(loader, iss_claim.clone(), jwks_uri, fetched_at);
     }
 
     loader.issuer_configs.insert(
@@ -435,7 +438,13 @@ async fn install_trusted_issuer(
 
 /// Starts the background task that keeps the JWKS of `iss` fresh, once per `iss`:
 /// issuers sharing an `iss` share its keys, as conflicting JWKS were rejected.
-fn spawn_jwks_refresh(loader: &TrustedIssuerLoader, iss: IssClaim, jwks_uri: url::Url) {
+/// `fetched_at` is when the startup fetch ended, where the refresh cooldown starts.
+fn spawn_jwks_refresh(
+    loader: &TrustedIssuerLoader,
+    iss: IssClaim,
+    jwks_uri: url::Url,
+    fetched_at: DateTime<Utc>,
+) {
     let notify = Arc::new(Notify::new());
 
     let initial_interval = Duration::from_secs(
@@ -470,6 +479,7 @@ fn spawn_jwks_refresh(loader: &TrustedIssuerLoader, iss: IssClaim, jwks_uri: url
         notify,
         logger: loader.logger.clone(),
         http_client: loader.http_client.clone(),
+        fetched_at,
     });
     let cancel_tkn = loader.jwks_cancel_token.clone();
     // Stops the task at whichever await it is on, a key fetch included: the keys
@@ -531,6 +541,7 @@ struct JwksRefreshParams {
     notify: Arc<Notify>,
     logger: Option<Logger>,
     http_client: HttpClient,
+    fetched_at: DateTime<Utc>,
 }
 
 /// Selects the next JWKS refresh interval after a successful fetch.
@@ -581,11 +592,12 @@ async fn keep_jwks_updated(params: JwksRefreshParams) {
         notify,
         logger,
         http_client,
+        fetched_at,
     } = params;
 
     let mut schedule = RefreshSchedule::after_load(initial_interval, REFRESH_RETRY_BACKOFF);
-    // The task starts right after the startup fetch loaded the keys.
-    let mut last_attempt = Utc::now();
+    // The startup fetch is the first attempt; the cooldown runs from when it ended.
+    let mut last_attempt = fetched_at;
 
     // A clock that went back counts as no time passed.
     let since = |last_attempt| {
@@ -1534,9 +1546,9 @@ mod test {
                 .expect("a refresh should be registered for the iss")
         };
 
-        spawn_jwks_refresh(&loader, iss.clone(), jwks.clone());
+        spawn_jwks_refresh(&loader, iss.clone(), jwks.clone(), Utc::now());
         let first = notifier();
-        spawn_jwks_refresh(&loader, iss.clone(), jwks);
+        spawn_jwks_refresh(&loader, iss.clone(), jwks, Utc::now());
         loader.jwks_cancel_token.cancel();
 
         assert!(
@@ -1574,7 +1586,7 @@ mod test {
         .expect("http client should be constructed");
         let iss = IssClaim::new("https://idp.example");
 
-        spawn_jwks_refresh(&loader, iss.clone(), jwks);
+        spawn_jwks_refresh(&loader, iss.clone(), jwks, Utc::now());
         let notify = loader
             .jwks_refresh_notifiers
             .lock()
