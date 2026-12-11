@@ -288,3 +288,24 @@ schema [file](https://github.com/JanssenProject/jans/blob/main/jans-linux-setup/
 It's possible to override default generation rules. For this case there is next [file](https://github.com/JanssenProject/jans/blob/main/jans-linux-setup/jans_setup/static/rdbm/sql_data_types.json).
 
 Default indexes defined in next files: [couchbase_index.json](https://github.com/JanssenProject/jans/blob/main/jans-linux-setup/jans_setup/static/couchbase/index.json), [mysql_index.json](https://github.com/JanssenProject/jans/blob/main/jans-linux-setup/jans_setup/static/rdbm/mysql_index.json), [pgsql_index.json](https://github.com/JanssenProject/jans/blob/main/jans-linux-setup/jans_setup/static/rdbm/pgsql_index.json)
+
+### Binary columns for statistics, status lists, and documents
+
+The SQL schema includes the nullable columns below. For an existing database
+whose schema is managed manually, add the columns in the schema that contains
+these tables before starting the updated services.
+
+| Table | Columns to add | MySQL or MariaDB | PostgreSQL |
+|---|---|---|---|
+| `jansStatEntry` | `datBin` | `BLOB` | `BYTEA` |
+| `jansLockStatEntry` | `datBin`, `clntDatBin` | `BLOB` | `BYTEA` |
+| `jansStatusIdxPool` | `datBin` | `BLOB` | `BYTEA` |
+| `jansDocument` | `jansDocumentBin` | `MEDIUMBLOB` | `BYTEA` |
+
+Use the table and column casing shown above. PostgreSQL requires double quotes
+around these identifiers. Existing Base64 records are read from their original
+columns. Plain-text documents continue to use `jansDocument.document`.
+
+Coordinate the upgrade of services sharing these tables. Older versions only
+read the original columns and can publish incomplete token status lists or
+return incomplete statistics after an updated node writes binary records.

@@ -2480,6 +2480,15 @@
       "x_origin": "Jans created attribute"
     },
     {
+      "desc": "Binary data payload",
+      "names": [
+        "datBin"
+      ],
+      "oid": "jansAttr",
+      "syntax": "1.3.6.1.4.1.1466.115.121.1.40",
+      "x_origin": "Jans created attribute"
+    },
+    {
       "desc": "Jans client data",
       "equality": "caseIgnoreMatch",
       "names": [
@@ -2488,6 +2497,15 @@
       "oid": "jansAttr",
       "substr": "caseIgnoreSubstringsMatch",
       "syntax": "1.3.6.1.4.1.1466.115.121.1.15",
+      "x_origin": "Jans created attribute"
+    },
+    {
+      "desc": "Binary client data payload",
+      "names": [
+        "clntDatBin"
+      ],
+      "oid": "jansAttr",
+      "syntax": "1.3.6.1.4.1.1466.115.121.1.40",
       "x_origin": "Jans created attribute"
     },
     {
@@ -3320,6 +3338,15 @@
       "oid": "jansAttr",
       "substr": "caseIgnoreSubstringsMatch",
       "syntax": "1.3.6.1.4.1.1466.115.121.1.15",
+      "x_origin": "Jans created attribute"
+    },
+    {
+      "desc": "Binary document content",
+      "names": [
+        "jansDocumentBin"
+      ],
+      "oid": "jansAttr",
+      "syntax": "1.3.6.1.4.1.1466.115.121.1.40",
       "x_origin": "Jans created attribute"
     },
     {
@@ -6370,7 +6397,8 @@
         "iat",
         "exp",
         "del",
-        "dat"
+        "dat",
+        "datBin"
       ],
       "must": [
         "objectclass"
@@ -6489,6 +6517,7 @@
       "may": [
         "jansId",
         "dat",
+        "datBin",
         "jansData",
         "attr"
       ],
@@ -6509,7 +6538,9 @@
       "may": [
         "jansId",
         "dat",
+        "datBin",
         "clntDat",
+        "clntDatBin",
         "jansData",
         "attr"
       ],
@@ -6645,6 +6676,7 @@
         "jansFilePath",
         "description",
         "document",
+        "jansDocumentBin",
         "creationDate",
         "jansService",
         "jansLevel",
@@ -6982,6 +7014,7 @@
         "jansNum",
         "jansNodeId",
         "dat",
+        "datBin",
         "jansLastUpd",
         "exp",
         "lockKey"

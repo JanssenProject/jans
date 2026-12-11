@@ -14,7 +14,6 @@ import io.jans.fido2.exception.mds.MdsRateLimitedException;
 import io.jans.fido2.model.conf.AppConfiguration;
 import io.jans.fido2.model.conf.Fido2Configuration;
 import io.jans.fido2.model.conf.MetadataServer;
-import io.jans.fido2.service.Base64Service;
 import io.jans.fido2.service.CertificateService;
 import io.jans.service.document.store.model.Document;
 import io.jans.service.document.store.service.DBDocumentService;
@@ -82,8 +81,6 @@ class TocServiceTest {
     private DBDocumentService dbDocumentService;
     @Mock
     private CertificateService certificateService;
-    @Mock
-    private Base64Service base64Service;
 
     private static final String TOC_FOLDER = "/etc/jans/conf/fido2/mds/toc";
 
@@ -266,6 +263,16 @@ class TocServiceTest {
         document.setDocument("some-base64-encoded-toc-blob");
         when(dbDocumentService.getDocumentsByFilePath(TOC_FOLDER))
                 .thenReturn(Arrays.asList(document, new Document()));
+
+        assertFalse(tocService.isTocContentMissing());
+    }
+
+    @Test
+    void isTocContentMissing_withBinaryContent_returnsFalse() {
+        when(appConfiguration.getFido2Configuration()).thenReturn(configuration(false, 3));
+        Document document = new Document();
+        document.setBinaryDocument(new byte[] { 1 });
+        when(dbDocumentService.getDocumentsByFilePath(TOC_FOLDER)).thenReturn(Collections.singletonList(document));
 
         assertFalse(tocService.isTocContentMissing());
     }
@@ -489,7 +496,6 @@ class TocServiceTest {
             Fido2Configuration cfg = mock(Fido2Configuration.class);
             when(cfg.getMdsTocsFolder()).thenReturn("/etc/jans/conf/fido2/mds/toc");
             when(appConfiguration.getFido2Configuration()).thenReturn(cfg);
-            when(base64Service.encodeToString(any())).thenReturn("ENCODED");
             when(dbDocumentService.getDocumentsByFilePath(anyString()))
                     .thenReturn(Collections.singletonList(new Document()));
 
@@ -518,8 +524,6 @@ class TocServiceTest {
             when(cfg.getMdsTocsFolder()).thenReturn(TOC_FOLDER);
             when(cfg.getMdsCertsFolder()).thenReturn("/etc/jans/conf/fido2/mds/cert");
             when(appConfiguration.getFido2Configuration()).thenReturn(cfg);
-            when(base64Service.encodeToString(any())).thenReturn("ENCODED");
-            when(base64Service.decode("ENCODED")).thenReturn("not-a-signed-toc".getBytes(StandardCharsets.UTF_8));
             when(dbDocumentService.getDocumentsByFilePath(anyString()))
                     .thenReturn(Collections.singletonList(new Document()));
 
@@ -543,7 +547,6 @@ class TocServiceTest {
         try {
             String staleMarker = LocalDate.now().minusDays(1).format(DateTimeFormatter.ISO_LOCAL_DATE);
             configureForFallback(staleMarker, urlOf(server).toString());
-            when(base64Service.encodeToString(any())).thenReturn("ENCODED");
 
             tocService.fetchMetadata();
 

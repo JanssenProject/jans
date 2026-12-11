@@ -287,6 +287,77 @@ class AbandonedCeremonyTimerTest {
                 "cutoff should be one 180s window behind the sweep, was " + (after - cutoffMillis) + "ms behind");
     }
 
+    /** A named ceremony marked abandoned emits exactly one ABANDONED TRACE record, for its session. */
+    @Test
+    void processImpl_ifNamedCeremonyMarkedAbandoned_emitsOneAbandonedTraceRecordForItsSession() {
+        fido2Configuration.setFido2TraceEnabled(true);
+        Fido2AuthenticationData authData = pendingCeremony("alice");
+        Fido2AuthenticationEntry entry = ceremonyEntry(authData);
+        entry.setSessionStateId("sess-named");
+        when(authenticationPersistenceService.findLapsedPendingCeremonies(eq(PEOPLE_DN), any(), anyInt()))
+                .thenReturn(List.of(entry));
+
+        timer.processImpl();
+
+        verify(traceEmitter, times(1)).emit(TraceRecordBuilder.CeremonyType.ASSERTION,
+                TraceRecordBuilder.Outcome.ABANDONED, "sess-named");
+    }
+
+    /** A usernameless ceremony is not abandoned by the sweep, so no TRACE record is emitted for it. */
+    @Test
+    void processImpl_ifUsernamelessCeremony_emitsNoTraceRecord() {
+        fido2Configuration.setFido2TraceEnabled(true);
+        Fido2AuthenticationData authData = pendingCeremony(null);
+        Fido2AuthenticationEntry entry = ceremonyEntry(authData);
+        entry.setSessionStateId("sess-anon");
+        when(authenticationPersistenceService.findLapsedPendingCeremonies(eq(PEOPLE_DN), any(), anyInt()))
+                .thenReturn(List.of(entry));
+
+        timer.processImpl();
+
+        verifyNoInteractions(traceEmitter);
+    }
+
+
+    /** A ceremony that was already resolved is not marked abandoned by this pass, so it emits nothing. */
+    @Test
+    void processImpl_ifCeremonyAlreadyResolved_emitsNoTraceRecord() {
+        fido2Configuration.setFido2TraceEnabled(true);
+        Fido2AuthenticationData authData = pendingCeremony("alice");
+        authData.setStatus(Fido2AuthenticationStatus.authenticated);
+        Fido2AuthenticationEntry entry = ceremonyEntry(authData);
+        entry.setSessionStateId("sess-done");
+        when(authenticationPersistenceService.findLapsedPendingCeremonies(eq(PEOPLE_DN), any(), anyInt()))
+                .thenReturn(List.of(entry));
+
+        timer.processImpl();
+
+        verifyNoInteractions(traceEmitter);
+    }
+
+
+    /** A failing TRACE emission must not abort the sweep: the ceremony is still abandoned and the next one is still processed. */
+    @Test
+    void processImpl_ifTraceEmissionThrows_sweepContinuesAndCeremonyStaysAbandoned() {
+        fido2Configuration.setFido2TraceEnabled(true);
+        Fido2AuthenticationData first = pendingCeremony("alice");
+        Fido2AuthenticationEntry firstEntry = ceremonyEntry(first);
+        firstEntry.setSessionStateId("sess-1");
+        Fido2AuthenticationData second = pendingCeremony("bob");
+        Fido2AuthenticationEntry secondEntry = ceremonyEntry(second);
+        secondEntry.setSessionStateId("sess-2");
+        when(authenticationPersistenceService.findLapsedPendingCeremonies(eq(PEOPLE_DN), any(), anyInt()))
+                .thenReturn(List.of(firstEntry, secondEntry));
+        doThrow(new RuntimeException("trace queue unavailable")).when(traceEmitter).emit(any(), any(), any());
+
+        timer.processImpl();
+
+        assertEquals(Fido2AuthenticationStatus.abandoned, first.getStatus());
+        assertEquals(Fido2AuthenticationStatus.abandoned, second.getStatus());
+        verify(traceEmitter, times(2)).emit(any(), any(), any());
+    }
+
+
     private Fido2AuthenticationData pendingCeremony(String username) {
         Fido2AuthenticationData authData = new Fido2AuthenticationData();
         authData.setUsername(username);
@@ -313,48 +384,4 @@ class AbandonedCeremonyTimerTest {
     }
 
     private int nextCeremonyId = 1;
-
-	/** A named ceremony that is marked abandoned must emit one ABANDONED TRACE record for its session. */
-	@Test
-	void processImpl_ifNamedCeremonyAbandoned_emitsAbandonedTraceRecordForItsSession() {
-		Fido2AuthenticationData authData = pendingCeremony("alice");
-		Fido2AuthenticationEntry entry = ceremonyEntry(authData);
-		entry.setSessionStateId("sess-abandoned");
-		when(authenticationPersistenceService.findLapsedPendingCeremonies(eq(PEOPLE_DN), any(), anyInt()))
-				.thenReturn(List.of(entry));
-
-		timer.processImpl();
-
-		verify(traceEmitter).emit(TraceRecordBuilder.CeremonyType.ASSERTION, TraceRecordBuilder.Outcome.ABANDONED, "sess-abandoned");
-	}
-
-	/** A usernameless ceremony is not abandoned by the sweep, so it must not produce a TRACE record either. */
-	@Test
-	void processImpl_ifSpeculativeCeremony_emitsNoTraceRecord() {
-		Fido2AuthenticationData authData = pendingCeremony(null);
-		Fido2AuthenticationEntry entry = ceremonyEntry(authData);
-		entry.setSessionStateId("sess-speculative");
-		when(authenticationPersistenceService.findLapsedPendingCeremonies(eq(PEOPLE_DN), any(), anyInt()))
-				.thenReturn(List.of(entry));
-
-		timer.processImpl();
-
-		verifyNoInteractions(traceEmitter);
-	}
-
-	/** A failing TRACE emission must leave the ceremony abandoned and the sweep running. */
-	@Test
-	void processImpl_ifTraceEmissionFails_ceremonyIsStillMarkedAbandoned() {
-		Fido2AuthenticationData authData = pendingCeremony("alice");
-		Fido2AuthenticationEntry entry = ceremonyEntry(authData);
-		entry.setSessionStateId("sess-x");
-		when(authenticationPersistenceService.findLapsedPendingCeremonies(eq(PEOPLE_DN), any(), anyInt()))
-				.thenReturn(List.of(entry));
-		doThrow(new RuntimeException("trace queue unavailable")).when(traceEmitter).emit(any(), any(), any());
-
-		timer.processImpl();
-
-		assertEquals(Fido2AuthenticationStatus.abandoned, authData.getStatus());
-		verify(authenticationPersistenceService).update(entry);
-	}
 }

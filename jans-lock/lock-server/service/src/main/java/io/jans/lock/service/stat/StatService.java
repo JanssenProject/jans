@@ -1,7 +1,6 @@
 package io.jans.lock.service.stat;
 
 import java.text.SimpleDateFormat;
-import java.util.Base64;
 import java.util.Date;
 import java.util.Map;
 import java.util.UUID;
@@ -18,6 +17,7 @@ import io.jans.lock.model.config.AppConfiguration;
 import io.jans.lock.model.config.StaticConfiguration;
 import io.jans.net.InetAddressUtility;
 import io.jans.orm.PersistenceEntryManager;
+import io.jans.orm.PersistenceEntryManager.PERSITENCE_TYPES;
 import io.jans.orm.exception.EntryPersistenceException;
 import io.jans.orm.model.base.SimpleBranch;
 import jakarta.annotation.PostConstruct;
@@ -114,11 +114,12 @@ public class StatService {
         stat.setOperationsByType(opearationCounters);
         stat.setLastUpdatedAt(now.getTime());
 
+        boolean sql = PERSITENCE_TYPES.sql.name().equals(entryManager.getPersistenceType(currentEntry.getDn()));
         synchronized (userHll) {
-            currentEntry.setUserHllData(Base64.getEncoder().encodeToString(userHll.toBytes()));
+            currentEntry.storeUserHllData(userHll.toBytes(), sql);
         }
         synchronized (clientHll) {
-            currentEntry.setClientHllData(Base64.getEncoder().encodeToString(clientHll.toBytes()));
+            currentEntry.storeClientHllData(clientHll.toBytes(), sql);
         }
         entryManager.merge(currentEntry);
 
@@ -148,8 +149,8 @@ public class StatService {
 
 			StatEntry entryFromPersistence = entryManager.find(StatEntry.class, dn);
 			if ((entryFromPersistence != null) && month.equals(entryFromPersistence.getStat().getMonth())) {
-				userHll = HLL.fromBytes(Base64.getDecoder().decode(entryFromPersistence.getUserHllData()));
-				clientHll = HLL.fromBytes(Base64.getDecoder().decode(entryFromPersistence.getClientHllData()));
+				userHll = HLL.fromBytes(entryFromPersistence.readUserHllData());
+				clientHll = HLL.fromBytes(entryFromPersistence.readClientHllData());
 				opearationCounters = new ConcurrentHashMap<>(entryFromPersistence.getStat().getOperationsByType());
 				currentEntry = entryFromPersistence;
 				log.trace("Stat entry loaded");
@@ -174,8 +175,9 @@ public class StatService {
 		currentEntry = new StatEntry();
 		currentEntry.setId(nodeId);
 		currentEntry.setDn(dn);
-		currentEntry.setUserHllData(Base64.getEncoder().encodeToString(userHll.toBytes()));
-		currentEntry.setClientHllData(Base64.getEncoder().encodeToString(clientHll.toBytes()));
+		boolean sql = PERSITENCE_TYPES.sql.name().equals(entryManager.getPersistenceType(dn));
+		currentEntry.storeUserHllData(userHll.toBytes(), sql);
+		currentEntry.storeClientHllData(clientHll.toBytes(), sql);
 
 		currentEntry.getStat().setMonth(monthString);
 		currentEntry.setMonth(monthString);

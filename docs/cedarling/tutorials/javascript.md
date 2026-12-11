@@ -416,8 +416,9 @@ Cedarling then does not start: it fails to get the Lock Server configuration,
 and the browser console shows a CORS error.
 
 In the proxy in front of Lock Server, add CORS to the Lock Server configuration
-endpoint (`/.well-known/lock-server-configuration`) and to the endpoints it
-lists (audit, TRACE and policy store endpoints):
+endpoint (`/.well-known/lock-server-configuration`), to the TRACE configuration
+endpoint (`/.well-known/govops-trace-configuration`) and to the endpoints they
+list (audit, TRACE and policy store endpoints):
 
 - allow the application's origin and the methods `GET`, `POST` and `OPTIONS`
 - allow the request headers `Authorization` and `Content-Type`

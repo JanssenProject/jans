@@ -4,9 +4,25 @@
       "type": "TEXT"
     }
   },
+  "datBin": {
+    "mysql": {
+      "type": "BLOB"
+    },
+    "pgsql": {
+      "type": "BYTEA"
+    }
+  },
   "clntDat": {
     "mysql": {
       "type": "TEXT"
+    }
+  },
+  "clntDatBin": {
+    "mysql": {
+      "type": "BLOB"
+    },
+    "pgsql": {
+      "type": "BYTEA"
     }
   },
   "description": {
@@ -701,6 +717,14 @@
     },
     "pgsql": {
       "type": "TEXT"
+    }
+  },
+  "jansDocumentBin": {
+    "mysql": {
+      "type": "MEDIUMBLOB"
+    },
+    "pgsql": {
+      "type": "BYTEA"
     }
   },
   "jansValidation": {
