@@ -184,13 +184,43 @@ impl CacheControl {
     }
 }
 
+/// Split a `Cache-Control` value on commas that separate directives, not on
+/// commas inside quoted-string arguments (RFC 9110 §5.6.4). Backslash escapes
+/// inside a quoted string are honored, so a quoted comma stays part of the same
+/// directive.
+fn split_cache_control_directives(value: &str) -> Vec<&str> {
+    let mut directives = Vec::new();
+    let mut start = 0;
+    let mut in_quotes = false;
+    let mut escaped = false;
+
+    for (index, ch) in value.char_indices() {
+        if escaped {
+            escaped = false;
+            continue;
+        }
+        match ch {
+            '\\' if in_quotes => escaped = true,
+            '"' => in_quotes = !in_quotes,
+            ',' if !in_quotes => {
+                directives.push(&value[start..index]);
+                start = index + ch.len_utf8();
+            },
+            _ => {},
+        }
+    }
+
+    directives.push(&value[start..]);
+    directives
+}
+
 /// Parse a single `Cache-Control` header value. Tolerant: malformed directives
 /// are skipped.
 fn parse_cache_control(value: &str) -> CacheControl {
     let mut cc = CacheControl::default();
 
-    for raw in value.split(',') {
-        let directive = raw.trim();
+    for directive in split_cache_control_directives(value) {
+        let directive = directive.trim();
         if directive.is_empty() {
             continue;
         }
@@ -362,6 +392,43 @@ mod tests {
         assert_eq!(
             v.fresh_for, None,
             "no-cache must suppress the timing hint, including max-age=0",
+        );
+    }
+
+    #[test]
+    fn no_cache_with_quoted_comma_argument_still_suppresses_hint() {
+        let h = headers(&[(
+            "cache-control",
+            "no-cache=\"field,another-field\", max-age=600",
+        )]);
+        let v = CacheHeadersState::from_headers(&h, t0());
+        assert_eq!(
+            v.fresh_for, None,
+            "a real no-cache directive must still suppress the hint when its argument contains a comma",
+        );
+    }
+
+    #[test]
+    fn comma_inside_quoted_argument_does_not_create_directive() {
+        let h = headers(&[(
+            "cache-control",
+            "max-age=600, private=\"foo, no-cache = bar\"",
+        )]);
+        let v = CacheHeadersState::from_headers(&h, t0());
+        assert_eq!(
+            v.fresh_for,
+            Some(Duration::from_secs(600)),
+            "a comma inside a quoted argument must not create a no-cache directive",
+        );
+    }
+
+    #[test]
+    fn escaped_quote_inside_quoted_argument_does_not_create_directive() {
+        let h = headers(&[("cache-control", "private=\"foo\\\", max-age=300\"")]);
+        let v = CacheHeadersState::from_headers(&h, t0());
+        assert_eq!(
+            v.fresh_for, None,
+            "a comma after an escaped quote must stay inside the quoted argument and must not create a max-age directive",
         );
     }
 
