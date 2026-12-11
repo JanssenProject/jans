@@ -12,7 +12,7 @@ import jakarta.inject.Inject;
 @ApplicationScoped
 public class AppInitializer {
 
-    private final static String DOCUMENT_STORE_MANAGER_JANS_AGAMA_TYPE = "agama"; // Module name
+    private static final String DOCUMENT_STORE_MANAGER_JANS_AGAMA_TYPE = "agama"; // Module name
     
     @Inject
     private Transpilation trTimer;

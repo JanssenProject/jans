@@ -1,6 +1,8 @@
 package io.jans.ca.plugin.adminui.test.services;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import io.jans.ca.plugin.adminui.model.adminui.AdminUIPolicyStore;
+import io.jans.ca.plugin.adminui.model.adminui.PolicyStoreViews;
 import io.jans.ca.plugin.adminui.model.auth.GenericResponse;
 import io.jans.ca.plugin.adminui.model.exception.ApplicationException;
 import io.jans.ca.plugin.adminui.service.adminui.AdminUISecurityService;
@@ -38,6 +40,7 @@ import java.nio.file.attribute.PosixFileAttributeView;
 import java.nio.file.attribute.PosixFilePermission;
 import java.util.Base64;
 import java.util.zip.ZipEntry;
+import java.util.zip.ZipFile;
 import java.util.zip.ZipOutputStream;
 
 import static org.mockito.ArgumentMatchers.any;
@@ -196,16 +199,28 @@ public class AdminUISecurityServiceTest {
         verify(entryManager, never()).persist(any());
     }
 
-    @Test
-    public void testUploadPolicyStore_success() throws Exception {
+    @DataProvider
+    public Object[][] persistenceTypes() {
+        return new Object[][] { { "sql" }, { "ldap" }, { "couchbase" } };
+    }
+
+    @Test(dataProvider = "persistenceTypes")
+    public void testUploadPolicyStore_success(String persistenceType) throws Exception {
         io.jans.configapi.core.model.adminui.AUIConfiguration auiConfiguration =
                 mock(io.jans.configapi.core.model.adminui.AUIConfiguration.class);
         when(auiConfigurationService.getAUIConfiguration()).thenReturn(auiConfiguration);
         when(auiConfiguration.getAuiWebServerHost()).thenReturn(WEB_SERVER_HOST);
+        when(entryManager.getPersistenceType(anyString())).thenReturn(persistenceType);
 
-        AdminUIPolicyStore store = new AdminUIPolicyStore();
-        store.setDisplayname("test-store");
-        store.setPolicyStore(loadPolicyStoreBase64());
+        ObjectMapper mapper = new ObjectMapper();
+        String encodedArchive = loadPolicyStoreBase64();
+        String request = mapper.createObjectNode()
+                .put("displayname", "test-store")
+                .put("policyStore", encodedArchive)
+                .put("binaryPolicyStore", "Y2xpZW50").toString();
+        AdminUIPolicyStore store = mapper.readerWithView(PolicyStoreViews.Create.class)
+                .forType(AdminUIPolicyStore.class).readValue(request);
+        assertNull(store.getBinaryPolicyStore());
 
         GenericResponse response = adminUISecurityService.uploadPolicyStore(store);
 
@@ -219,6 +234,17 @@ public class AdminUISecurityServiceTest {
         assertEquals(persisted.getDn(), adminUISecurityService.getDnForPolicyStore(persisted.getInum()));
         assertEquals(persisted.getJansStatus(), AppConstants.STATUS_INACTIVE);
         assertNotNull(persisted.getCreationDate());
+        verify(entryManager).getPersistenceType(persisted.getDn());
+        if ("sql".equals(persistenceType)) {
+            assertNull(persisted.getPolicyStore());
+            assertEquals(persisted.getBinaryPolicyStore(), loadPolicyStoreBytes());
+        } else {
+            assertEquals(persisted.getPolicyStore(), encodedArchive);
+            assertNull(persisted.getBinaryPolicyStore());
+        }
+        var representation = mapper.valueToTree(persisted);
+        assertEquals(representation.get("policyStore").asText(), encodedArchive);
+        assertFalse(representation.has("binaryPolicyStore"));
     }
 
     @Test
@@ -635,10 +661,11 @@ public class AdminUISecurityServiceTest {
     }
 
     @Test
-    public void testEditPolicyStore_activatingDemotesOtherActiveStore() throws ApplicationException {
+    public void testEditPolicyStore_activatingDemotesOtherActiveStore() throws Exception {
         AdminUIPolicyStore existing = new AdminUIPolicyStore();
         existing.setInum(INUM);
         existing.setJansStatus(AppConstants.STATUS_INACTIVE);
+        existing.setBinaryPolicyStore(loadPolicyStoreBytes());
         when(entryManager.findEntries(anyString(), eq(AdminUIPolicyStore.class), any(Filter.class), eq(1)))
                 .thenReturn(java.util.List.of(existing));
 
@@ -646,11 +673,16 @@ public class AdminUISecurityServiceTest {
         AdminUIPolicyStore otherActive = new AdminUIPolicyStore();
         otherActive.setInum("other-inum");
         otherActive.setJansStatus(AppConstants.STATUS_ACTIVE);
+        String legacyArchive = loadPolicyStoreBase64();
+        otherActive.setPolicyStore(legacyArchive);
         when(entryManager.findEntries(anyString(), eq(AdminUIPolicyStore.class), any(Filter.class)))
                 .thenReturn(java.util.List.of(otherActive));
 
         AdminUIPolicyStore update = new AdminUIPolicyStore();
         update.setJansStatus(AppConstants.STATUS_ACTIVE);
+        update.setDescription("Updated description");
+        update.setPolicyStore("aWdub3Jl");
+        update.setBinaryPolicyStore(new byte[] { 1, 2, 3 });
 
         GenericResponse response = adminUISecurityService.editPolicyStore(INUM, update);
 
@@ -663,10 +695,14 @@ public class AdminUISecurityServiceTest {
         AdminUIPolicyStore demoted = merged.stream()
                 .filter(s -> "other-inum".equals(s.getInum())).findFirst().orElseThrow();
         assertEquals(demoted.getJansStatus(), AppConstants.STATUS_INACTIVE);
+        assertEquals(demoted.getPolicyStore(), legacyArchive);
         // ...and the edited store is now active
         AdminUIPolicyStore activated = merged.stream()
                 .filter(s -> INUM.equals(s.getInum())).findFirst().orElseThrow();
         assertEquals(activated.getJansStatus(), AppConstants.STATUS_ACTIVE);
+        assertEquals(activated.getDescription(), "Updated description");
+        assertNull(activated.getPolicyStore());
+        assertEquals(activated.getBinaryPolicyStore(), loadPolicyStoreBytes());
     }
 
     @Test
@@ -794,8 +830,13 @@ public class AdminUISecurityServiceTest {
         assertEquals(ex.getMessage(), ErrorResponse.NO_ACTIVE_POLICY_STORE_FOUND.getDescription());
     }
 
-    @Test
-    public void testSyncRoleScopeMapping_success() throws Exception {
+    @DataProvider
+    public Object[][] archiveFormats() {
+        return new Object[][] { { false }, { true } };
+    }
+
+    @Test(dataProvider = "archiveFormats")
+    public void testSyncRoleScopeMapping_success(boolean binary) throws Exception {
         // resource-scope mappings lookup (presence filter)
         when(entryManager.findEntries(anyString(),
                 eq(io.jans.ca.plugin.adminui.model.adminui.AdminUIResourceScopesMapping.class),
@@ -806,14 +847,23 @@ public class AdminUISecurityServiceTest {
         AdminUIPolicyStore activeStore = new AdminUIPolicyStore();
         activeStore.setInum(INUM);
         activeStore.setJansStatus(AppConstants.STATUS_ACTIVE);
-        activeStore.setPolicyStore(loadPolicyStoreBase64());
+        byte[] archive = loadPolicyStoreBytes();
+        if (binary) {
+            activeStore.setBinaryPolicyStore(archive);
+        } else {
+            activeStore.setPolicyStore(Base64.getEncoder().encodeToString(archive));
+        }
         when(entryManager.findEntries(anyString(), eq(AdminUIPolicyStore.class), any(Filter.class)))
                 .thenReturn(java.util.List.of(activeStore));
 
         // policy-store parsing is delegated to the mapper (mocked): return a role with a duplicate scope
         java.util.Map<String, java.util.Set<String>> mapped = new java.util.HashMap<>();
         mapped.put("adminRole", new java.util.LinkedHashSet<>(java.util.List.of("scope-read", "scope-write")));
-        when(policyToScopeMapper.processZipFile(any(), any())).thenReturn(mapped);
+        when(policyToScopeMapper.processZipFile(any(), any())).thenAnswer(invocation -> {
+            ZipFile zip = invocation.getArgument(0);
+            assertEquals(Files.readAllBytes(Path.of(zip.getName())), archive);
+            return mapped;
+        });
 
         GenericResponse response = adminUISecurityService.syncRoleScopeMapping();
 

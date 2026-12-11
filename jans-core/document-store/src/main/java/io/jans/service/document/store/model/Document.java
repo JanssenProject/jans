@@ -3,13 +3,17 @@ package io.jans.service.document.store.model;
 import java.io.Serializable;
 import java.util.Date;
 
+import com.fasterxml.jackson.annotation.JsonGetter;
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonInclude.Include;
 
 import io.jans.orm.annotation.AttributeName;
+import io.jans.orm.annotation.BinaryData;
 import io.jans.orm.annotation.DataEntry;
 import io.jans.orm.annotation.ObjectClass;
 import io.jans.orm.model.base.Entry;
+import org.apache.commons.codec.binary.Base64;
 
 /**
  * jansDocument
@@ -37,6 +41,11 @@ public class Document extends Entry implements Serializable {
 
     @AttributeName
     private String document;
+
+    @BinaryData
+    @AttributeName(name = "jansDocumentBin")
+    @JsonIgnore
+    private byte[] binaryDocument;
 
     @AttributeName
     private Date creationDate;
@@ -91,6 +100,27 @@ public class Document extends Entry implements Serializable {
 
     public void setDocument(String document) {
         this.document = document;
+    }
+
+    public byte[] getBinaryDocument() {
+        return binaryDocument;
+    }
+
+    public void setBinaryDocument(byte[] binaryDocument) {
+        this.binaryDocument = binaryDocument;
+    }
+
+    @JsonGetter("document")
+    public String getDocumentRepresentation() {
+        if (document != null || binaryDocument == null) {
+            return document;
+        }
+        return Base64.encodeBase64String(binaryDocument);
+    }
+
+    // Called by consumers that know the document was saved as a binary file.
+    public byte[] readBinaryContent() {
+        return document != null ? Base64.decodeBase64(document) : binaryDocument;
     }
 
     public Date getCreationDate() {

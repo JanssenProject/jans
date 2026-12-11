@@ -443,13 +443,21 @@ public class SessionIdService {
     }
 
     public String computeSessionState(SessionId sessionId, String clientId, String redirectUri) {
-        final boolean isSameClient = clientId.equals(sessionId.getSessionAttributes().get("client_id")) &&
-                redirectUri.equals(sessionId.getSessionAttributes().get("redirect_uri"));
-        if (isSameClient)
-            return sessionId.getSessionState();
-        final String salt = UUID.randomUUID().toString();
         final String opbs = sessionId.getOPBrowserState();
+        final String storedSessionState = sessionId.getSessionState();
+        if (isSessionStateIssuedFor(storedSessionState, clientId, redirectUri, opbs)) {
+            return storedSessionState;
+        }
+        final String salt = UUID.randomUUID().toString();
         return computeSessionState(clientId, redirectUri, opbs, salt);
+    }
+
+    private boolean isSessionStateIssuedFor(String sessionState, String clientId, String redirectUri, String opbs) {
+        if (StringUtils.isBlank(sessionState) || !sessionState.contains(".")) {
+            return false;
+        }
+        final String salt = StringUtils.substringAfterLast(sessionState, ".");
+        return sessionState.equals(computeSessionState(clientId, redirectUri, opbs, salt));
     }
 
     private String computeSessionState(String clientId, String redirectUri, String opbs, String salt) {

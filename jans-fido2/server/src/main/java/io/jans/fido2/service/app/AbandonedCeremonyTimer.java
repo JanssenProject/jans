@@ -241,8 +241,10 @@ public class AbandonedCeremonyTimer {
 			// The row is already labelled; losing the metric must not undo or retry that.
 			log.debug("Failed to record abandonment metric: {}", e.getMessage());
 		}
+		// Same rule as the metric: only the named ceremony reaches here, so no record is emitted for a speculative one.
+		// TraceEmitter.emit() owns the fido2TraceEnabled and missing-session gates. Nodes sweep independently,
+		// so the same ceremony may be recorded once per node; this is accepted.
 		try {
-			// Same rule as the metric: only the named ceremony reaches here, so no record is emitted for a speculative one.
 			traceEmitter.emit(TraceRecordBuilder.CeremonyType.ASSERTION, TraceRecordBuilder.Outcome.ABANDONED,
 					entry.getSessionStateId());
 		} catch (RuntimeException e) {

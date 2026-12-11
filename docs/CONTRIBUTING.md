@@ -299,6 +299,21 @@ wget https://github.com/JanssenProject/jans/releases/download/vreplace-janssen-v
 * Avoid passive voice as much as possible. It's clearer to say that a subject does something than to say a result was done
 * Avoid using `you` in statements as much as possible. For example, instead of saying `You can navigate to...` simply say `Navigate to...`
 
+#### Tone and AI-Assisted Writing
+
+AI tools are welcome, but the contributor owns every line they submit. Generated text tends to be long, vague and repetitive, and it often invents commands or property names that do not exist. Edit drafts until they read like a person who knows the Janssen Server wrote them.
+
+* Verify every command, flag, property name, endpoint and default value against the source code or a running server. A wrong config key is worse than a missing one
+* Write only what the reader needs to do the task. No intro that restates the title, no closing summary or "Conclusion" section
+* State facts directly. Replace `It's important to note that the token expires` with `The token expires after 3600 seconds`
+* Avoid filler words and phrases such as `delve`, `leverage`, `seamless`, `robust`, `comprehensive`, `in today's world`, `when it comes to`, `plays a crucial role`
+* Avoid hedging such as `may potentially` or `can help to`. Say what happens
+* Use em dashes (`—`) rarely. A comma, colon, period or parentheses usually works better
+* Do not start every bullet with a bolded label, and do not put emoji in headings
+* Prefer numbered steps and short paragraphs over nested bullet lists
+
+[Vale](https://vale.sh) checks Markdown files under `docs/` using the rules in `.github/vale/styles/Jans`. In CI it runs only on PRs that target `main`, and it reports only on lines the PR adds. Other files, such as `docker-jans-*/README.md`, and PRs to other branches are not checked. To check locally, install Vale and run `vale path/to/file.md` from the repository root. This checks the whole file, so fix alerts on the lines you changed and leave existing text alone unless you are editing it.
+
 #### Page Setup
 
 * Start your page with a title on the first line
