@@ -1405,6 +1405,9 @@ class SqlClient(SqlSchemaMixin):
         if data_type == "JSONB":
             return values
 
+        if data_type in ("BINARY", "BYTEA", "MEDIUMBLOB", "BLOB", "LONGBLOB"):
+            return values[0].encode()
+
         # fallback
         return values[0]
 
