@@ -3317,6 +3317,15 @@
       "x_origin": "Jans created attribute"
     },
     {
+      "desc": "Serialized Agama flow continuation",
+      "names": [
+        "agFlowCont"
+      ],
+      "oid": "jansAttr",
+      "syntax": "1.3.6.1.4.1.1466.115.121.1.40",
+      "x_origin": "Jans created attribute"
+    },
+    {
       "desc": "Full name of an agama flow",
       "equality": "caseIgnoreMatch",
       "names": [
@@ -3378,6 +3387,15 @@
       "oid": "jansAttr",
       "substr": "caseIgnoreSubstringsMatch",
       "syntax": "1.3.6.1.4.1.1466.115.121.1.15",
+      "x_origin": "Jans created attribute"
+    },
+    {
+      "desc": "Binary archive of an Agama deployment",
+      "names": [
+        "adsPrjAssetsBin"
+      ],
+      "oid": "jansAttr",
+      "syntax": "1.3.6.1.4.1.1466.115.121.1.40",
       "x_origin": "Jans created attribute"
     },
     {
@@ -6616,6 +6634,7 @@
         "jansId",
         "agFlowSt",
         "agFlowEncCont",
+        "agFlowCont",
         "jansCustomMessage",
         "exp"
       ],
@@ -6663,6 +6682,7 @@
         "jansActive",
         "jansEndDate",
         "adsPrjAssets",
+        "adsPrjAssetsBin",
         "adsPrjDeplDetails"
       ],
       "must": [
