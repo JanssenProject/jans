@@ -6,16 +6,50 @@ ignorecase: true
 tokens:
   - it(?:'s| is) (?:important|worth|crucial) (?:to note|noting|to mention|to remember)
   - in today's
+  - in (?:an|the) (?:ever-evolving|fast-paced) (?:world|landscape)
+  - in the (?:realm|landscape) of
   - when it comes to
   - in conclusion
   - in summary
   - to summarize
+  - to sum up
+  - at the end of the day
+  - at its core
+  - in essence
+  - to put it simply
+  - that being said
+  - notwithstanding
+  - furthermore
+  - moreover
+  - it goes without saying
+  - this is where .+ comes in
+  - imagine a world where
   - let's dive
   - dive (?:deep )?into
+  - let's delve
   - rest assured
   - look no further
   - whether you're a
+  - by (?:understanding|learning|knowing|using|following|configuring|enabling|disabling|installing|running|creating|adding|setting|choosing|selecting|providing|checking|reading|reviewing|testing|building|deploying|updating|migrating|starting|stopping|opening|clicking|navigating|leveraging|utilizing|implementing|integrating|exploring|examining|managing|handling|working)
   - plays? an? (?:crucial|pivotal|vital|key|critical) role
   - a wide (?:range|array|variety) of
   - in this (?:guide|document|article), we will
+  - (?:shed light on|pave the way for)
+  - a (?:myriad|plethora) of
+  - (?:prior to|subsequent to|in light of|with respect to|in terms of|pertaining to)
+  - the fact that
+  - (?:provide|provides|provided) a valuable insight
+  - left an indelible mark
+  - play(?:s|ed)? a significant role in shaping
+  - an unwavering commitment
+  - open(?:s|ed)? a new avenue
+  - a stark reminder
+  - gain a comprehensive understanding
+  - serve[sd]? as a testament
+  - watershed moment
+  - deeply rooted
+  - could not be located
+  - was not found
+  - no record was found
   - happy coding
+  - '!'

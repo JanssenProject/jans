@@ -7,6 +7,17 @@ tokens:
   - delve[sd]?
   - delving
   - leverag(?:e|es|ed|ing)
+  - utili[sz](?:e|es|ed|ing)
+  - facilitat(?:e|es|ed|ing)
+  - fost(?:er|ers|ered|ering)
+  - bolster(?:s|ed|ing)?
+  - underscore(?:s|d|ing)?
+  - unveil(?:s|ed|ing)?
+  - streamlin(?:e|es|ed|ing)
+  - endeavou?r(?:s|ed|ing)?
+  - ascertain(?:s|ed|ing)?
+  - elucidat(?:e|es|ed|ing)
+  - enhanc(?:e|es|ed|ing)
   - seamless(?:ly)?
   - robust
   - comprehensive
@@ -17,12 +28,47 @@ tokens:
   - supercharg(?:e|es|ed|ing)
   - effortless(?:ly)?
   - meticulous(?:ly)?
+  - pivotal
+  - crucial
+  - vital
+  - transformative
+  - groundbreaking
+  - innovative
+  - intricate
+  - nuanced
+  - multifaceted
+  - holistic
+  - extremely
+  - dramatically
+  - exceptionally
+  - significantly
+  - incredibly
+  - remarkably
+  - truly
+  - absolutely
+  - literally
+  - fundamentally
+  - interestingly
+  - naturally
+  - obviously
+  - certainly
+  - definitely
+  - basically
+  - actually
+  - clearly
+  - quite
+  - really
+  - surely
+  - undoubtedly
+  - ultimately
+  - very
   - tapestry
   - plethora
   - myriad
-  - pivotal
   - paramount
   - testament
+  - symphony
+  - beacon
   - embark(?:s|ed|ing)?
   - ever-evolving
   - unlock the (?:power|potential|full)
