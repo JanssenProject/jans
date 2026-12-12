@@ -70,7 +70,7 @@ public class LogUtils {
             
             if (ignoreLogStatement(level)) return;
 
-            pref+= asString(first);
+            pref += asString(first);
             sfirst = getFormatString("", nargs).getFirst();
         }
 
@@ -192,7 +192,7 @@ public class LogUtils {
         if (objCls.equals(Double.class)) {
 
             Double d = (Double) obj;
-            if (Math.floor(d) == d && d >= 1.0*Long.MIN_VALUE && d <= 1.0*Long.MAX_VALUE) {
+            if (Math.floor(d) == d && d >= 1.0 * Long.MIN_VALUE && d <= 1.0 * Long.MAX_VALUE) {
                 return Long.toString(d.longValue());
             }
 
@@ -239,13 +239,13 @@ public class LogUtils {
         } else if (Throwable.class.isInstance(obj)) {
 
             Throwable t = (Throwable) obj;
-            try(
+            try (
                 StringWriter sw = new StringWriter();
                 PrintWriter pw = new PrintWriter(sw)) {
                 
                 t.printStackTrace(pw);
                 return sw.toString();
-            } catch(IOException e) {
+            } catch (IOException e) {
                 //can be ignored
             }
         }
