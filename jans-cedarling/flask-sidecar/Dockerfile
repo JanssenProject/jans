@@ -1,5 +1,5 @@
 ### Stage 1: Dependencies
-FROM ghcr.io/astral-sh/uv:0.13.13-python3.11-trixie-slim@sha256:5c2b00914b14a8040e388dba53795b0d255047cb88feeef2d91d41504af2dc02 AS deps
+FROM ghcr.io/astral-sh/uv:0.13.14-python3.11-trixie-slim@sha256:b52ac1b9d683aaf84ab31360d876f6e5abdaaf37aed6a4fbbf683665e47b0ca7 AS deps
 
 ENV PATH="/opt/venv/bin:${PATH}" \
     UV_PYTHON_DOWNLOADS=0 \
