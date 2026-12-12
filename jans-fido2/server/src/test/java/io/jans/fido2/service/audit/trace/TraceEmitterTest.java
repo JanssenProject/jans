@@ -51,6 +51,7 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import io.jans.fido2.model.conf.AppConfiguration;
 import io.jans.fido2.model.conf.Fido2Configuration;
 import io.jans.util.security.SecurityProviderUtility;
+import io.jans.lock.trace.crypto.TraceHashes;
 
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.LENIENT)

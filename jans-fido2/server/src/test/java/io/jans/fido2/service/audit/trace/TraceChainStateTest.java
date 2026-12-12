@@ -41,6 +41,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 
 import io.jans.util.security.SecurityProviderUtility;
+import io.jans.lock.trace.crypto.TraceHashes;
 
 class TraceChainStateTest {
 
