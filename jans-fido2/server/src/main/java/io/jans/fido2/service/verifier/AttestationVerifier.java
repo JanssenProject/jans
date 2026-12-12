@@ -30,7 +30,10 @@ import io.jans.orm.model.fido2.Fido2RegistrationData;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 
+import org.apache.commons.codec.binary.Hex;
 import org.apache.commons.codec.digest.DigestUtils;
+
+import io.jans.fido2.service.mds.AttestationMdsStatus;
 import io.jans.fido2.exception.Fido2RuntimeException;
 import io.jans.fido2.model.auth.AuthData;
 import io.jans.fido2.model.auth.CredAndCounterData;
@@ -83,6 +86,7 @@ public class AttestationVerifier {
         byte[] authenticatorDataBuffer = base64Service.urlDecode(base64AuthenticatorData);
 
         CredAndCounterData credIdAndCounters = new CredAndCounterData();
+        AttestationMdsStatus.clear();
         try {
             AuthData authData;
             if (authenticatorDataBuffer == null) {
@@ -103,6 +107,9 @@ public class AttestationVerifier {
             JsonNode authDataNode = authenticatorDataNode.get("authData");
             String authDataText = commonVerifiers.verifyAuthData(authDataNode);
             authData = authenticatorDataParser.parseAttestationData(authDataText);
+            String aaguid = formatAaguid(authData.getAaguid());
+            credIdAndCounters.setAaguid(aaguid);
+            AttestationMdsStatus.recordAaguid(aaguid);
 
             int counter = authenticatorDataParser.parseCounter(authData.getCounters());
             commonVerifiers.verifyCounter(counter);
@@ -123,6 +130,7 @@ public class AttestationVerifier {
                     attestationProcessor.process(attStmt, authData, credential, clientDataHash, credIdAndCounters);
                 }
             }
+            credIdAndCounters.setMdsStatus(AttestationMdsStatus.current());
             //get flags buffer
             byte[] flagsBuffer = authData.getFlags();
             credIdAndCounters.setBackupEligibilityFlag(authenticatorDataParser.verifyBackupEligibility(flagsBuffer));
@@ -137,6 +145,15 @@ public class AttestationVerifier {
         } catch (IOException ex) {
             throw errorResponseFactory.invalidRequest("Failed to parse and verify authenticator attestation response data", ex);
         }
+    }
+
+    /** @return the AAGUID as 8-4-4-4-12 lowercase hex, or null when absent */
+    private static String formatAaguid(byte[] aaguid) {
+        if (aaguid == null) {
+            return null;
+        }
+        return Hex.encodeHexString(aaguid).replaceFirst(
+                "([0-9a-f]{8})([0-9a-f]{4})([0-9a-f]{4})([0-9a-f]{4})([0-9a-f]{12})", "$1-$2-$3-$4-$5");
     }
 
 }

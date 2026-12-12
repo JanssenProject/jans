@@ -33,6 +33,8 @@ import io.jans.fido2.service.DataMapperService;
 import io.jans.fido2.model.audit.LockAuditEvent;
 import io.jans.fido2.service.audit.LockAuditEventCollector;
 import io.jans.fido2.service.audit.trace.TraceEmitter;
+import io.jans.fido2.service.audit.trace.TraceAttestationDetail;
+import io.jans.fido2.service.mds.AttestationMdsStatus;
 import io.jans.fido2.service.audit.trace.TraceCeremonyHook;
 import io.jans.fido2.service.audit.trace.TraceRecordBuilder;
 import io.jans.fido2.service.external.ExternalFido2Service;
@@ -275,6 +277,8 @@ public class AttestationService {
 			log.debug("Attestation verify {}", CommonUtilService.toJsonNode(attestationResult));
 		}
 
+		// Each ceremony starts with no MDS outcome, so a failure before verification cannot report a previous one.
+		AttestationMdsStatus.clear();
 		// Start timing for metrics collection
 		long startTime = System.currentTimeMillis();
 		String username = null;
@@ -289,6 +293,7 @@ public class AttestationService {
 		boolean persistedAsRegistered = false;
 		// Session of this ceremony, kept for the TRACE record: the success path clears it from the entry.
 		String traceSessionId = null;
+		TraceAttestationDetail traceAttestation = null;
 
 		try {
         // Apply external custom scripts
@@ -329,6 +334,8 @@ public class AttestationService {
 		CredAndCounterData attestationData = attestationVerifier.verifyAuthenticatorAttestationResponse(attestationResult.getResponse(),
 				registrationData);
 
+		traceAttestation = new TraceAttestationDetail(registrationData.getAttestationType(),
+				attestationData.getAaguid(), attestationData.getMdsStatus());
 		verifyCredentialAlgorithmIsOffered(attestationData);
 
 		registrationData.setUncompressedECPoint(attestationData.getUncompressedEcPoint());
@@ -442,7 +449,8 @@ public class AttestationService {
 		recordRegistrationSuccessMetrics(username, httpRequest, startTime, authenticatorType, attestationResult.getTelemetry());
 
 		lockAuditEventCollector.collect(buildRegistrationAuditEvent(username, registrationData, authenticatorType, null));
-		TraceCeremonyHook.emit(traceEmitter, log, TraceRecordBuilder.CeremonyType.REGISTRATION, null, traceSessionId, registrationData);
+		TraceCeremonyHook.emit(traceEmitter, log, TraceRecordBuilder.CeremonyType.REGISTRATION, null, traceSessionId, registrationData,
+				traceAttestation);
 
 		return attestationResultResponse;
 
@@ -461,7 +469,8 @@ public class AttestationService {
 			// happened to set it in memory first.
 			Exception auditFailure = persistedAsRegistered ? null : e;
 			lockAuditEventCollector.collect(buildRegistrationAuditEvent(username, registrationData, authenticatorType, auditFailure));
-			TraceCeremonyHook.emit(traceEmitter, log, TraceRecordBuilder.CeremonyType.REGISTRATION, auditFailure, traceSessionId, registrationData);
+			TraceCeremonyHook.emit(traceEmitter, log, TraceRecordBuilder.CeremonyType.REGISTRATION, auditFailure, traceSessionId, registrationData,
+				traceAttestation != null ? traceAttestation : partialAttestationDetail(registrationData));
 
 			// Re-throw the original exception
 			throw e;
@@ -652,6 +661,20 @@ public class AttestationService {
 	/**
 	 * The credential key algorithm must be one this server offered in pubKeyCredParams.
 	 */
+	/**
+	 * Attestation facts known when verification rejected: the format is set before any processor runs, and the
+	 * AAGUID and MDS outcome are recorded as they are parsed or looked up. Null when none is known.
+	 */
+	private static TraceAttestationDetail partialAttestationDetail(Fido2RegistrationData data) {
+		String format = data.getAttestationType();
+		String aaguid = AttestationMdsStatus.currentAaguid();
+		String mdsStatus = AttestationMdsStatus.current();
+		if (format == null && aaguid == null && mdsStatus == null) {
+			return null;
+		}
+		return new TraceAttestationDetail(format, aaguid, mdsStatus);
+	}
+
 	private void verifyCredentialAlgorithmIsOffered(CredAndCounterData attestationData) {
 		String encodedCoseKey = attestationData.getUncompressedEcPoint();
 		if (StringHelper.isEmpty(encodedCoseKey)) {
