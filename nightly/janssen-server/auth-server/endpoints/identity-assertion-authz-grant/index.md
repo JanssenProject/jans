@@ -195,8 +195,18 @@ grant_type=urn:ietf:params:oauth:grant-type:jwt-bearer
 4. `aud` matches this AS's issuer
 5. `client_id` matches the authenticated client
 6. `exp` has not passed
+7. `jti` (if present) has not been used before. A replayed ID-JAG is rejected with `invalid_grant`. The `jti` is remembered until the ID-JAG `exp`.
 
-**Subject resolution order:** `sub` → `email` → `aud_sub` → empty user
+**Subject resolution order:** `sub` → `local_user_inum` → `email` → `aud_sub` → empty user
+
+The `sub` claim is matched against the local user's `uid`, then the user's `inum`, then the user's persistent pairwise
+identifier (`jansPPID`). With `pairwiseIdType` `ALGORITHMIC` the pairwise `sub` cannot be reversed. For that case,
+when the ID-JAG audience is this same server, the IdP role adds a `local_user_inum` claim holding the local user's `inum`.
+The user is taken from the session (`sid` claim) of the subject token. The claim is added only if the pairwise `sub`
+recomputed for that session user and the requesting client equals the subject token `sub`, so a re-login in the same
+session cannot substitute another user. `local_user_inum` is matched by inum only, never by `uid`. The `aud_sub`
+claim keeps its own meaning and is matched by `uid`. For a different Resource AS the `inum` is not shared. If no user is resolved, the access token is issued with the
+client as subject (empty user).
 
 **Response:**
 
@@ -230,11 +240,11 @@ When the feature flag is enabled, the following fields appear in the
 ## Security Considerations
 
 - **Confidential clients only.** Public clients should use the authorization code flow. The IdP AS should reject token exchange requests from non-confidential clients.
-- **No refresh tokens.** The Resource AS should not issue refresh tokens for ID-JAG exchanges. When the access token expires, the client should re-present the ID-JAG or obtain a new one.
+- **No refresh tokens.** The Resource AS should not issue refresh tokens for ID-JAG exchanges. When the access token expires, the client must obtain a new ID-JAG, because an ID-JAG can be redeemed only once.
 - **Audience binding.** The ID-JAG `aud` must exactly match the Resource AS issuer URI. This prevents replay across different Resource Servers.
 - **Client ID binding.** The `client_id` in the ID-JAG must match the authenticated client at the Resource AS. This prevents impersonation.
 - **Trusted issuer list.** Configure `idJagTrustedIdpIssuers` to restrict which IdPs can issue ID-JAGs your Resource AS accepts.
-- **Short lifetime.** Keep `idJagLifetime` short (default 5 minutes). ID-JAGs are single-use delegation tokens.
+- **Short lifetime.** Keep `idJagLifetime` short (default 5 minutes). ID-JAGs are single-use delegation tokens. The Resource AS rejects a second redemption of the same ID-JAG (by `jti`). The check is atomic within one node. Across a cluster it depends on the shared cache, so two simultaneous redemptions on different nodes could both succeed.
 
 ## Related Documentation
 

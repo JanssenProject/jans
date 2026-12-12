@@ -1090,8 +1090,17 @@ access tokens from a <em>different</em> Resource Authorization Server (Resource 
 <li><code>aud</code> matches this AS's issuer</li>
 <li><code>client_id</code> matches the authenticated client</li>
 <li><code>exp</code> has not passed</li>
+<li><code>jti</code> (if present) has not been used before. A replayed ID-JAG is rejected with <code>invalid_grant</code>. The <code>jti</code> is remembered until the ID-JAG <code>exp</code>.</li>
 </ol>
-<p><strong>Subject resolution order:</strong> <code>sub</code> → <code>email</code> → <code>aud_sub</code> → empty user</p>
+<p><strong>Subject resolution order:</strong> <code>sub</code> → <code>local_user_inum</code> → <code>email</code> → <code>aud_sub</code> → empty user</p>
+<p>The <code>sub</code> claim is matched against the local user's <code>uid</code>, then the user's <code>inum</code>, then the user's persistent pairwise
+identifier (<code>jansPPID</code>). With <code>pairwiseIdType</code> <code>ALGORITHMIC</code> the pairwise <code>sub</code> cannot be reversed. For that case,
+when the ID-JAG audience is this same server, the IdP role adds a <code>local_user_inum</code> claim holding the local user's <code>inum</code>.
+The user is taken from the session (<code>sid</code> claim) of the subject token. The claim is added only if the pairwise <code>sub</code>
+recomputed for that session user and the requesting client equals the subject token <code>sub</code>, so a re-login in the same
+session cannot substitute another user. <code>local_user_inum</code> is matched by inum only, never by <code>uid</code>. The <code>aud_sub</code>
+claim keeps its own meaning and is matched by <code>uid</code>. For a different Resource AS the <code>inum</code> is not shared. If no user is resolved, the access token is issued with the
+client as subject (empty user).</p>
 <p><strong>Response:</strong></p>
 <div class="highlight"><pre><span></span><code><span class="p">{</span>
 <span class="w">  </span><span class="nt">&quot;access_token&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;&lt;access_token&gt;&quot;</span><span class="p">,</span>
@@ -1116,11 +1125,11 @@ access tokens from a <em>different</em> Resource Authorization Server (Resource 
 <h2 id="security-considerations">Security Considerations<a class="headerlink" href="#security-considerations" title="Permanent link">#</a></h2>
 <ul>
 <li><strong>Confidential clients only.</strong> Public clients should use the authorization code flow. The IdP AS should reject token exchange requests from non-confidential clients.</li>
-<li><strong>No refresh tokens.</strong> The Resource AS should not issue refresh tokens for ID-JAG exchanges. When the access token expires, the client should re-present the ID-JAG or obtain a new one.</li>
+<li><strong>No refresh tokens.</strong> The Resource AS should not issue refresh tokens for ID-JAG exchanges. When the access token expires, the client must obtain a new ID-JAG, because an ID-JAG can be redeemed only once.</li>
 <li><strong>Audience binding.</strong> The ID-JAG <code>aud</code> must exactly match the Resource AS issuer URI. This prevents replay across different Resource Servers.</li>
 <li><strong>Client ID binding.</strong> The <code>client_id</code> in the ID-JAG must match the authenticated client at the Resource AS. This prevents impersonation.</li>
 <li><strong>Trusted issuer list.</strong> Configure <code>idJagTrustedIdpIssuers</code> to restrict which IdPs can issue ID-JAGs your Resource AS accepts.</li>
-<li><strong>Short lifetime.</strong> Keep <code>idJagLifetime</code> short (default 5 minutes). ID-JAGs are single-use delegation tokens.</li>
+<li><strong>Short lifetime.</strong> Keep <code>idJagLifetime</code> short (default 5 minutes). ID-JAGs are single-use delegation tokens. The Resource AS rejects a second redemption of the same ID-JAG (by <code>jti</code>). The check is atomic within one node. Across a cluster it depends on the shared cache, so two simultaneous redemptions on different nodes could both succeed.</li>
 </ul>
 <h2 id="related-documentation">Related Documentation<a class="headerlink" href="#related-documentation" title="Permanent link">#</a></h2>
 <ul>
@@ -1198,7 +1207,7 @@ access tokens from a <em>different</em> Resource Authorization Server (Resource 
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    November 10, 2026
+    December 10, 2026
   </span>
 
     
