@@ -147,7 +147,7 @@ jobs:
         cargo run --release --example bench_jsonl | tee bench_output.jsonl
         python3 ../scripts/parse_binding_benchmarks.py --format jsonl bench_output.jsonl >> $GITHUB_STEP_SUMMARY
     - name: Upload Rust bench JSONL
-      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
       with:
         name: bench-jsonl-rust
         path: jans-cedarling/cedarling/bench_output.jsonl
@@ -215,7 +215,7 @@ jobs:
         node benchmarks/benchmark.mjs | tee bench_output.jsonl
         python3 ../../scripts/parse_binding_benchmarks.py --format jsonl bench_output.jsonl >> $GITHUB_STEP_SUMMARY
     - name: Upload WASM bench JSONL
-      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
       with:
         name: bench-jsonl-wasm
         path: jans-cedarling/bindings/cedarling_wasm/bench_output.jsonl
@@ -352,7 +352,7 @@ jobs:
         python3 ../../scripts/parse_binding_benchmarks.py --format jsonl bench_output.jsonl >> $GITHUB_STEP_SUMMARY
     - name: Upload Python bench JSONL
       if: matrix.python-version == '3.11'
-      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
       with:
         name: bench-jsonl-python
         path: jans-cedarling/bindings/cedarling_python/bench_output.jsonl
@@ -405,7 +405,7 @@ jobs:
         go run ./benchmarks/ | tee bench_output.jsonl
         python3 ../../scripts/parse_binding_benchmarks.py --format jsonl bench_output.jsonl >> $GITHUB_STEP_SUMMARY
     - name: Upload Go bench JSONL
-      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
       with:
         name: bench-jsonl-go
         path: jans-cedarling/bindings/cedarling_go/bench_output.jsonl
@@ -451,7 +451,7 @@ jobs:
         ./benchmark_cedarling | tee bench_output.jsonl
         python3 ../../../scripts/parse_binding_benchmarks.py --format jsonl bench_output.jsonl >> $GITHUB_STEP_SUMMARY
     - name: Upload C bench JSONL
-      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
       with:
         name: bench-jsonl-c
         path: jans-cedarling/bindings/cedarling_c/benchmarks/bench_output.jsonl
@@ -523,7 +523,7 @@ jobs:
         mvn -q compile exec:java -Dexec.mainClass=org.example.Benchmark | tee bench_output.jsonl
         python3 "${GITHUB_WORKSPACE}/jans-cedarling/scripts/parse_binding_benchmarks.py" --format jsonl bench_output.jsonl >> $GITHUB_STEP_SUMMARY
     - name: Upload UniFFI Java bench JSONL
-      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
       with:
         name: bench-jsonl-java
         path: jans-cedarling/bindings/cedarling_uniffi/javaApp/bench_output.jsonl

@@ -121,7 +121,7 @@ jobs:
         run: bash automation/docs/generate-rustdocs.sh . "$RUNNER_TEMP/docs-out/cedarling"
 
       - name: Upload docs
-        uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f # v7.0.0
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: cedarling-rust-docs
           path: ${{ runner.temp }}/docs-out
@@ -164,7 +164,7 @@ jobs:
         run: bash automation/docs/generate-python-docs.sh . "$RUNNER_TEMP/docs-out/cedarling-python"
 
       - name: Upload docs
-        uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f # v7.0.0
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: cedarling-python-docs
           path: ${{ runner.temp }}/docs-out
@@ -218,7 +218,7 @@ jobs:
         run: bash automation/docs/generate-javadocs.sh . "$RUNNER_TEMP/docs-out" "$RELEASE_TAG"
 
       - name: Upload docs
-        uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f # v7.0.0
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: cedarling-java-docs
           path: ${{ runner.temp }}/docs-out
@@ -256,7 +256,7 @@ jobs:
         run: bash automation/docs/generate-c-docs.sh . "$RUNNER_TEMP/docs-out/cedarling-c"
 
       - name: Upload docs
-        uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f # v7.0.0
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: cedarling-c-docs
           path: ${{ runner.temp }}/docs-out
@@ -292,7 +292,7 @@ jobs:
         run: bash automation/docs/generate-go-docs.sh . "$RUNNER_TEMP/docs-out/cedarling-go"
 
       - name: Upload docs
-        uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f # v7.0.0
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: cedarling-go-docs
           path: ${{ runner.temp }}/docs-out
@@ -342,7 +342,7 @@ jobs:
         run: bash automation/docs/generate-js-docs.sh . "$RUNNER_TEMP/docs-out/cedarling-js"
 
       - name: Upload docs
-        uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f # v7.0.0
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: cedarling-js-docs
           path: ${{ runner.temp }}/docs-out

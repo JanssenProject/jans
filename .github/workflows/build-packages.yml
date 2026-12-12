@@ -239,7 +239,7 @@ jobs:
         echo "${SHA256}  ${FILENAME}" > "/tmp/binary-digest-${OS}.sha256"
 
     - name: Upload binary digest artifact
-      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
       with:
         name: binary-digest-${{ matrix.name }}
         path: /tmp/binary-digest-${{ matrix.name }}.sha256
@@ -393,7 +393,7 @@ jobs:
         touch "${DIGEST_FILE}"
 
     - name: Upload python digest artifact
-      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
       with:
         name: python-digest-${{ matrix.name }}
         path: /tmp/python-digest-${{ matrix.name }}.sha256
@@ -563,7 +563,7 @@ jobs:
         echo "${SHA256}  ${TARBALL}" > /tmp/wasm-digest.sha256
 
     - name: Upload WASM digest artifact
-      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
       with:
         name: wasm-digest
         path: /tmp/wasm-digest.sha256
@@ -666,7 +666,7 @@ jobs:
         touch "${DIGEST_FILE}"
 
     - name: Upload demo digest artifact
-      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
       with:
         name: demo-digest
         path: /tmp/demo-digest.sha256
@@ -917,7 +917,7 @@ jobs:
         touch "${DIGEST_FILE}"
 
     - name: Upload Cedarling Python digest artifact
-      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
       with:
         name: cedarling-python-digest-${{ matrix.name }}
         path: /tmp/cedarling-python-digest-${{ matrix.name }}.sha256
@@ -1117,7 +1117,7 @@ jobs:
           touch "${DIGEST_FILE}"
 
       - name: Upload Cedarling Go digest artifact
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: cedarling-go-digest-${{ matrix.name }}
           path: /tmp/cedarling-go-digest-${{ matrix.name }}.sha256
@@ -1219,7 +1219,7 @@ jobs:
         touch "${DIGEST_FILE}"
 
     - name: Upload KrakenD digest artifact
-      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
       with:
         name: cedarling-krakend-digest-${{ env.KRAKEND_BUILDER_IMAGE_CLEAN }}
         path: /tmp/cedarling-krakend-digest-${{ env.KRAKEND_BUILDER_IMAGE_CLEAN }}.sha256
@@ -1395,7 +1395,7 @@ jobs:
         touch "${DIGEST_FILE}"
 
     - name: Upload UniFFI digest artifact
-      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
       with:
         name: cedarling-uniffi-digest
         path: /tmp/cedarling-uniffi-digest.sha256
@@ -1599,7 +1599,7 @@ jobs:
           echo "Digest: ${SHA256}  ${ZIP}"
 
       - name: Upload UniFFI iOS digest artifact
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: cedarling-uniffi-ios-digest
           path: /tmp/cedarling-uniffi-ios-digest.sha256
