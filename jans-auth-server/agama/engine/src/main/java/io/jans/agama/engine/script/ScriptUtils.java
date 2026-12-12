@@ -23,6 +23,9 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 public class ScriptUtils {
+    private ScriptUtils() {
+    }
+
 
     private static final Logger LOG = LoggerFactory.getLogger(ScriptUtils.class);
     
