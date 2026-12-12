@@ -42,9 +42,9 @@ public final class WorkItemActivation {
         return Result.success(new WorkItemActivation(workItem, lease, true));
     }
 
-    public static WorkItemActivation unassigned(WorkItem workItem) {
+    public static Result<WorkItemActivation> unassigned(WorkItem workItem) {
 
-        return new WorkItemActivation(workItem, null, false);
+        return Result.success(new WorkItemActivation(workItem, null, false));
     }
 
     public WorkItem workItem() {
