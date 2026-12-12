@@ -39,19 +39,20 @@ class TestResource:
         response = client.get("/.well-known/authzen-configuration")
         assert response.status_code == 200
         assert response.json == {
-            "access_evaluation_v1_endpoint": "http://localhost/cedarling/evaluation"
+            "access_evaluation_endpoint": "http://localhost/access/v1/evaluation",
+            "policy_decision_point": "http://localhost/",
         }
 
     def test_invalid_payload(self, client, mock_execute):
         sut = self.makeSUT(client, mock_execute)
-        response = self.make_request(sut, "/cedarling/evaluation", "POST", json={})
+        response = self.make_request(sut, "/access/v1/evaluation", "POST", json={})
         assert response.status_code == 422
 
     def test_successful_request(self, client, mock_execute, mock_json_input):
         mock_execute.return_value = {"context": {}, "decision": True}
         sut = self.makeSUT(client, mock_execute)
         response = self.make_request(
-            sut, "/cedarling/evaluation", "POST", json=mock_json_input
+            sut, "/access/v1/evaluation", "POST", json=mock_json_input
         )
         assert response.json == {"context": {}, "decision": True}
         assert response.status_code == 200
@@ -89,7 +90,7 @@ class TestResource:
         mock_execute.return_value = Decision(True, {})
 
         response = client.post(
-            "/cedarling/evaluation",
+            "/access/v1/evaluation",
             json={
                 "subject": {"type": "JWT", "id": "1", "properties": {"tokens": []}},
                 "action": {"name": "Read"},

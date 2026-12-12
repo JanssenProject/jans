@@ -23,14 +23,6 @@ components:
       required:
       - name
       type: object
-    CedarEntityMapping:
-      additionalProperties: true
-      properties:
-        cedar_entity_mapping:
-          $ref: '#/components/schemas/EntityMapping'
-      required:
-      - cedar_entity_mapping
-      type: object
     Decision:
       properties:
         context:
@@ -40,16 +32,6 @@ components:
           type: boolean
       required:
       - decision
-      type: object
-    EntityMapping:
-      properties:
-        entity_type:
-          type: string
-        id:
-          type: string
-      required:
-      - entity_type
-      - id
       type: object
     Error:
       additionalProperties: false
@@ -109,7 +91,10 @@ components:
         id:
           type: string
         properties:
-          $ref: '#/components/schemas/CedarEntityMapping'
+          additionalProperties: {}
+          default: null
+          nullable: true
+          type: object
         type:
           type: string
       required:
@@ -121,36 +106,21 @@ components:
         id:
           type: string
         properties:
-          $ref: '#/components/schemas/TokenList'
+          additionalProperties: {}
+          default: null
+          nullable: true
+          type: object
         type:
           type: string
       required:
       - id
       - type
       type: object
-    Token:
-      properties:
-        mapping:
-          type: string
-        payload:
-          type: string
-      required:
-      - mapping
-      - payload
-      type: object
-    TokenList:
-      properties:
-        tokens:
-          items:
-            $ref: '#/components/schemas/Token'
-          maxItems: 50
-          type: array
-      required:
-      - tokens
-      type: object
     WellKnown:
       properties:
-        access_evaluation_v1_endpoint:
+        access_evaluation_endpoint:
+          type: string
+        policy_decision_point:
           type: string
       type: object
 info:
@@ -172,7 +142,7 @@ paths:
       summary: Returns authzen configuration endpoint
       tags:
       - Evaluate
-  /cedarling/evaluation:
+  /access/v1/evaluation:
     post:
       requestBody:
         content:

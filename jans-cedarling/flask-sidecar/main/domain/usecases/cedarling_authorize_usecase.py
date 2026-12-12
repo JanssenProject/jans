@@ -7,7 +7,9 @@ from main.domain.entities.authzen import (
     resource_from_data,
 )
 from main.domain.services.authzen_service import AuthzenService
+from main.v1.schema import TokenListSchema
 from flask_smorest import abort
+from marshmallow import ValidationError
 import typing as _t
 
 
@@ -66,20 +68,42 @@ class CedarlingAuthorizeUseCase:
         self.authzen_service = authzen_service
 
     def execute(self, input_port: CedarlingAuthorizeInputPort) -> Decision:
-        if "properties" not in input_port.subject:
+        tokens = (input_port.subject.get("properties") or {}).get("tokens")
+        if tokens is None:
             abort(422, message="No token mapping provided")
-        if "properties" not in input_port.resource:
-            abort(422, message="No resource data provided")
-        resource = input_port.resource["properties"]
-        tokens = input_port.subject["properties"]["tokens"]
+        try:
+            tokens = TokenListSchema().load(data={"tokens": tokens})["tokens"]
+        except ValidationError as err:
+            abort(422, message=f"Invalid token mapping: {err.messages}")
+        props = input_port.resource.get("properties") or {}
+        explicit_mapping = props.get("cedar_entity_mapping")
+        if explicit_mapping is not None:
+            if not isinstance(explicit_mapping, dict):
+                abort(422, message="Invalid cedar_entity_mapping")
+            required_fields = {"entity_type", "id"}
+            if set(explicit_mapping.keys()) != required_fields:
+                abort(
+                    422,
+                    message="cedar_entity_mapping must contain exactly entity_type and id",
+                )
+            mapping = explicit_mapping
+        else:
+            mapping = {
+                "entity_type": input_port.resource.get("type")
+                or input_port.resource.get("type_field"),
+                "id": input_port.resource["id"],
+            }
+        try:
+            resource = resource_from_data({**props, "cedar_entity_mapping": mapping})
+        except Exception as error:
+            abort(422, message=f"Error constructing resource: {error}")
         action = input_port.action["name"]
         context = input_port.context if input_port.context else {}
         token_list = [Token(**i) for i in tokens]
-        resource_class = resource_from_data(resource)
         cedarling_request = CedarlingRequest(
             token_list,
             action,
-            resource_class,
+            resource,
             context,
             trace_correlation_from_headers(input_port.trace_headers),
         )

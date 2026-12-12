@@ -34,7 +34,7 @@ usecase = CedarlingAuthorizeUseCase(cedarling_service)
 blp = BlueprintApi("Evaluate", __name__, description="AuthZen evaluation endpoint")
 
 
-@blp.route("/cedarling/evaluation")
+@blp.route("/access/v1/evaluation")
 class Evaluation(MethodView):
     @blp.arguments(EvaluationRequestSchema, location="json")
     @blp.response(200, DecisionSchema)
@@ -68,6 +68,7 @@ class WellKnown(MethodView):
         Returns authzen configuration endpoint
         """
         response = {
-            "access_evaluation_v1_endpoint": f"{request.host_url}cedarling/evaluation"
+            "access_evaluation_endpoint": f"{request.host_url}access/v1/evaluation",
+            "policy_decision_point": request.host_url,
         }
         return response

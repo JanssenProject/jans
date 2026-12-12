@@ -48,7 +48,7 @@ class TokenListSchema(BaseSchema):
 class SubjectSchema(BaseSchema):
     type_field = ma.fields.Str(required=True, data_key="type")
     id = ma.fields.Str(required=True)
-    properties = SmartNested(TokenListSchema)
+    properties = ma.fields.Dict(load_default=None)
 
 
 class CedarEntityMappingSchema(BaseSchema):
@@ -65,7 +65,7 @@ class CedarEntityMappingSchema(BaseSchema):
 class ResourceSchema(BaseSchema):
     type_field = ma.fields.Str(required=True, data_key="type")
     id = ma.fields.Str(required=True)
-    properties = SmartNested(CedarEntityMappingSchema)
+    properties = ma.fields.Dict(load_default=None)
 
 
 class ActionSchema(BaseSchema):
@@ -86,4 +86,5 @@ class DecisionSchema(BaseSchema):
 
 
 class WellKnownSchema(BaseSchema):
-    access_evaluation_v1_endpoint = ma.fields.Str()
+    access_evaluation_endpoint = ma.fields.Str()
+    policy_decision_point = ma.fields.Str()
