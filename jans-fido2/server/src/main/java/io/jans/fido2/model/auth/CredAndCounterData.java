@@ -12,7 +12,7 @@ public class CredAndCounterData {
 	private String credId;
 	private int counters;
 	private String attestationType;
-	private String uncompressedEcPoint;
+	private byte[] cosePublicKey;
 	private int signatureAlgorithm;
 	// The BS flag SHALL be set if and only if the credential is a multi-device
 	// credential and is currently backed up. If the backup status of a credential
@@ -62,13 +62,13 @@ public class CredAndCounterData {
 		return attestationType;
 	}
 
-	public CredAndCounterData setUncompressedEcPoint(String uncompressedEcPoint) {
-		this.uncompressedEcPoint = uncompressedEcPoint;
+	public CredAndCounterData setCosePublicKey(byte[] cosePublicKey) {
+		this.cosePublicKey = cosePublicKey;
 		return this;
 	}
 
-	public String getUncompressedEcPoint() {
-		return uncompressedEcPoint;
+	public byte[] getCosePublicKey() {
+		return cosePublicKey;
 	}
 
 	public int getSignatureAlgorithm() {

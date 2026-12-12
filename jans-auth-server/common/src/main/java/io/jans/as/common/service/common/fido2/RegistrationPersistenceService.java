@@ -19,6 +19,7 @@ import io.jans.as.common.model.common.User;
 import io.jans.as.common.service.common.UserService;
 import io.jans.as.model.config.StaticConfiguration;
 import io.jans.orm.PersistenceEntryManager;
+import io.jans.orm.PersistenceEntryManager.PERSITENCE_TYPES;
 import io.jans.orm.model.base.SimpleBranch;
 import io.jans.orm.model.fido2.Fido2RegistrationData;
 import io.jans.orm.model.fido2.Fido2RegistrationEntry;
@@ -51,6 +52,11 @@ public abstract class RegistrationPersistenceService {
         prepareBranch(registrationEntry.getUserInum());
 
         persistenceEntryManager.persist(registrationEntry);
+    }
+
+    public void storeCosePublicKey(Fido2RegistrationEntry registrationEntry, byte[] key) {
+        boolean sql = PERSITENCE_TYPES.sql.name().equals(persistenceEntryManager.getPersistenceType(registrationEntry.getDn()));
+        registrationEntry.storeCosePublicKey(key, sql);
     }
 
     public void update(Fido2RegistrationEntry registrationEntry) {
@@ -151,8 +157,6 @@ public abstract class RegistrationPersistenceService {
 			return false;
 		}
 
-		persistenceEntryManager.remove(deviceDn, Fido2RegistrationEntry.class);
-
         final String id = UUID.randomUUID().toString();
 
         String userAttestationDn = getDnForRegistrationEntry(userInum, id);
@@ -165,6 +169,8 @@ public abstract class RegistrationPersistenceService {
 		registrationData.setUsername(user.getUserId());
 		registrationEntry.clearExpiration();
 
+		storeCosePublicKey(registrationEntry, registrationEntry.readCosePublicKey());
+		persistenceEntryManager.remove(deviceDn, Fido2RegistrationEntry.class);
 		save(registrationEntry);
 
 		return true;

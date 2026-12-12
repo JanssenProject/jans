@@ -36,6 +36,7 @@ import io.jans.fido2.service.verifier.CommonVerifiers;
 import io.jans.fido2.service.verifier.UserVerificationVerifier;
 import io.jans.orm.model.fido2.Fido2AuthenticationData;
 import io.jans.orm.model.fido2.Fido2RegistrationData;
+import io.jans.orm.model.fido2.Fido2RegistrationEntry;
 import io.jans.orm.model.fido2.UserVerification;
 
 @ExtendWith(MockitoExtension.class)
@@ -77,11 +78,14 @@ class AssertionFormatProcessorTest {
 
 
     @Test
-    void process_ifVerifyCounterThrowError_fido2CompromisedDevice() {
+    void process_ifVerifyCounterThrowError_fido2CompromisedDevice() throws IOException {
         String base64AuthenticatorData = "base64AuthenticatorData_test";
         String signature = "signature_test";
         String clientDataJson = "clientDataJson_test";
-        Fido2RegistrationData registration = mock(Fido2RegistrationData.class);
+        Fido2RegistrationEntry registration = new Fido2RegistrationEntry();
+        registration.setRegistrationData(new Fido2RegistrationData());
+        byte[] coseKey = { (byte) 0xa1, 0x03, 0x26 };
+        registration.setCosePublicKey(coseKey);
         Fido2AuthenticationData authenticationEntity = mock(Fido2AuthenticationData.class);
 
         when(authenticatorDataParser.parseAssertionData(any(String.class))).thenReturn(mock(AuthData.class));
@@ -92,6 +96,7 @@ class AssertionFormatProcessorTest {
         assertNotNull(ex);
         assertEquals("Fido2 Exception", ex.getMessage());
 
+        verify(dataMapperService).cborReadTree(coseKey);
         verify(authenticatorDataVerifier).verifyAssertionSignature(any(), any(), any(), any(), anyInt());
         verifyNoInteractions(hexUtilService);
     }
@@ -101,12 +106,15 @@ class AssertionFormatProcessorTest {
         String base64AuthenticatorData = "base64AuthenticatorData_test";
         String signature = "signature_test";
         String clientDataJson = "clientDataJson_test";
-        Fido2RegistrationData registration = mock(Fido2RegistrationData.class);
+        Fido2RegistrationEntry registration = new Fido2RegistrationEntry();
+        registration.setRegistrationData(new Fido2RegistrationData());
+        byte[] invalidCoseKey = { (byte) 0xff };
+        registration.setCosePublicKey(invalidCoseKey);
         Fido2AuthenticationData authenticationEntity = mock(Fido2AuthenticationData.class);
 
         when(authenticatorDataParser.parseAssertionData(any(String.class))).thenReturn(mock(AuthData.class));
         when(authenticationEntity.getUserVerificationOption()).thenReturn(UserVerification.discouraged);
-        when(dataMapperService.cborReadTree(any())).thenThrow(new IOException("IOException test"));
+        when(dataMapperService.cborReadTree(invalidCoseKey)).thenThrow(new IOException("IOException test"));
 
         Fido2RuntimeException ex = assertThrows(Fido2RuntimeException.class, () -> appleAssertionFormatProcessor.process(base64AuthenticatorData, signature, clientDataJson, registration, authenticationEntity));
         assertNotNull(ex);

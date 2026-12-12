@@ -163,7 +163,7 @@ public class AndroidKeyAttestationProcessor implements AttestationFormatProcesso
 
         credIdAndCounters.setAttestationType(getAttestationFormat().getFmt());
         credIdAndCounters.setCredId(base64Service.urlEncodeToString(authData.getCredId()));
-        credIdAndCounters.setUncompressedEcPoint(base64Service.urlEncodeToString(authData.getCosePublicKey()));
+        credIdAndCounters.setCosePublicKey(authData.getCosePublicKey());
         credIdAndCounters.setSignatureAlgorithm(alg);
     }
 
