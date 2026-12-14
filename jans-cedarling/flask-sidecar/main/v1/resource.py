@@ -69,6 +69,6 @@ class WellKnown(MethodView):
         """
         response = {
             "access_evaluation_endpoint": f"{request.host_url}access/v1/evaluation",
-            "policy_decision_point": request.host_url,
+            "policy_decision_point": request.host_url.rstrip("/"),
         }
         return response

@@ -40,13 +40,61 @@ class TestResource:
         assert response.status_code == 200
         assert response.json == {
             "access_evaluation_endpoint": "http://localhost/access/v1/evaluation",
-            "policy_decision_point": "http://localhost/",
+            "policy_decision_point": "http://localhost",
         }
 
-    def test_invalid_payload(self, client, mock_execute):
+    def test_invalid_payload_422(self, client, mock_execute):
         sut = self.makeSUT(client, mock_execute)
         response = self.make_request(sut, "/access/v1/evaluation", "POST", json={})
         assert response.status_code == 422
+
+    def test_not_object_422(self, client, mock_json_input):
+        mock_json_input["resource"]["properties"]["cedar_entity_mapping"] = "{"
+        response = client.post("/access/v1/evaluation", json=mock_json_input)
+        assert response.status_code == 422
+        assert response.json["errors"]["json"]["resource"]["properties"][
+            "cedar_entity_mapping"
+        ] == {"_schema": ["Invalid input type."]}
+
+    def test_extra_key_422(self, client, mock_json_input):
+        mock_json_input["resource"]["properties"]["cedar_entity_mapping"]["extra"] = 1
+        response = client.post("/access/v1/evaluation", json=mock_json_input)
+        assert response.status_code == 422
+        assert response.json["errors"]["json"]["resource"]["properties"][
+            "cedar_entity_mapping"
+        ] == {"extra": ["Unknown field."]}
+
+    def test_non_strings_422(self, client, mock_json_input):
+        mock_json_input["resource"]["properties"]["cedar_entity_mapping"] = {
+            "entity_type": 5,
+            "id": None,
+        }
+        response = client.post("/access/v1/evaluation", json=mock_json_input)
+        assert response.status_code == 422
+        assert response.json["errors"]["json"]["resource"]["properties"][
+            "cedar_entity_mapping"
+        ] == {
+            "entity_type": ["Not a valid string."],
+            "id": ["Field may not be null."],
+        }
+
+    def test_no_payload_422(self, client, mock_json_input):
+        del mock_json_input["subject"]["properties"]["tokens"][0]["payload"]
+        response = client.post("/access/v1/evaluation", json=mock_json_input)
+        assert response.status_code == 422
+        assert response.json["errors"]["json"]["subject"]["properties"]["tokens"][
+            "0"
+        ] == {"payload": ["Missing data for required field."]}
+
+    def test_long_payload_422(self, client, mock_json_input):
+        mock_json_input["subject"]["properties"]["tokens"] = [
+            {"mapping": "M", "payload": "P"} for _ in range(51)
+        ]
+        response = client.post("/access/v1/evaluation", json=mock_json_input)
+        assert response.status_code == 422
+        assert response.json["errors"]["json"]["subject"]["properties"]["tokens"] == [
+            "Longer than maximum length 50."
+        ]
 
     def test_successful_request(self, client, mock_execute, mock_json_input):
         mock_execute.return_value = {"context": {}, "decision": True}
