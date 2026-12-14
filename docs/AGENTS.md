@@ -23,7 +23,7 @@ These rules apply to all files under `docs/` and to any prose, guides, or `READM
 
 ## Vale Rule Checks
 
-Run Vale checks after updating documentation and fix warnings and anything more severe than that.
+Test all documentation changes locally with [Vale](https://vale.sh). Install Vale, then run `vale sync` from the repository root to install the configured styles. Run `vale path/to/file.md` for each changed file. New content must have no Vale warnings or errors. Vale checks the whole file, so leave alerts on unchanged text alone unless you are editing it.
 
 Following is a sub-set of styles checked by Vale. Generate prose that follow these guidelines.
 
