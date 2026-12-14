@@ -11,6 +11,7 @@ import java.time.Instant;
 import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.Optional;
+import java.util.List;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.DoubleSupplier;
@@ -165,8 +166,8 @@ public class TraceLockTransport {
 	/**
 	 * @param recordJson one complete signed TRACE record, as the JSON text that was signed plus its signature
 	 */
-	public Outcome deliver(String recordJson) {
-		Snapshot snapshot = takeSnapshot();
+	public Outcome deliver(String recordJson, List<String> signedUnderIdentity) {
+		Snapshot snapshot = takeSnapshot(signedUnderIdentity);
 		if (snapshot == null) {
 			return Outcome.NOT_CONFIGURED;
 		}
@@ -194,12 +195,21 @@ public class TraceLockTransport {
 		configGeneration.incrementAndGet();
 	}
 
-	/** @return the snapshot to deliver under, or {@code null} with the reason logged if the endpoint is unusable. */
-	private Snapshot takeSnapshot() {
+	/**
+	 * @param signedUnderIdentity the delivery identity the record was signed under. The snapshot is taken from the
+	 *        live configuration and must match it, so a reload between signing and sending cannot redirect the record.
+	 * @return the snapshot to deliver under, or {@code null} with the reason logged if the endpoint is unusable or changed.
+	 */
+	private Snapshot takeSnapshot(List<String> signedUnderIdentity) {
 		long generation = configGeneration.get();
 		Fido2Configuration fido2Configuration = appConfiguration.getFido2Configuration();
 		if (fido2Configuration == null) {
 			log.error("Fido2 configuration is not loaded, TRACE record not sent");
+			return null;
+		}
+		String issuer = appConfiguration.getIssuer();
+		if (!signedUnderIdentity.equals(TraceEmitter.deliveryIdentity(fido2Configuration, issuer))) {
+			log.error("TRACE record not sent: the delivery settings changed after it was signed");
 			return null;
 		}
 		String endpoint = fido2Configuration.getFido2TraceEndpoint();
@@ -213,7 +223,7 @@ public class TraceLockTransport {
 			log.error("fido2TraceEndpoint is not usable, TRACE record not sent", e);
 			return null;
 		}
-		return new Snapshot(generation, endpoint, appConfiguration.getIssuer(),
+		return new Snapshot(generation, endpoint, issuer,
 				fido2Configuration.getLockAuditClientId(), fido2Configuration.getLockAuditClientPassword());
 	}
 

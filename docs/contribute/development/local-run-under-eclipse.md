@@ -14,7 +14,7 @@ Follow this step-by-step guide to install, configure, and run `Jans CE` and its 
 
 ## Data preparation
 
-1. Install Jans CE into VM with all required components. During install select LDAP server. It's most easier way to copy data developer workstation
+1. Install Jans CE into VM with all required components. During install select LDAP server. It's the easiest way to copy data developer workstation
 2. Copy folders to local disk to tree like this:
 
 ```
@@ -33,12 +33,12 @@ Follow this step-by-step guide to install, configure, and run `Jans CE` and its 
 Install next Eclipse plugins:
 
 * Apache Directory Studio (select browser part only)
-* Eclipse jetty 7.0.0
+* Eclipse Jetty 7.0.0
 
 
 ## Run server locally
 
-This section shows how to run Fido2 server, for example
+This section shows how to run FIDO2 server, for example
 
 * Start OpenDJ from local folder.
 

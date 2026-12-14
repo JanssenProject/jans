@@ -75,7 +75,7 @@ Global AS Configurations related to scopes.
 - `introspectionAccessTokenMustHaveIntrospectionScope` - if True, rejects introspection requests if access_token does not have the 'introspection' scope in its authorization header. Comparing to 'uma_protection', 'introspection' scope is not allowed for dynamic registration'. Default value is `false`.
 - `umaAddScopesAutomatically` - add UMA scopes automatically if it is not registered yet
 - `umaGrantAccessIfNoPolicies` - specify whether to grant access to resources if there is no any policies associated with scopes. Default value is `false`.
-- `skipAuthorizationForOpenIdScopeAndPairwiseId` - choose whether to skip authorization if a client has an OpenId scope and a pairwise ID, Default value is `false`.
+- `skipAuthorizationForOpenIdScopeAndPairwiseId` - choose whether to skip authorization if a client has an OpenID scope and a pairwise ID, Default value is `false`.
 - `activeSessionAuthorizationScope` - string value, specified authorization Scope for active session
 - `introspectionAccessTokenMustHaveUmaProtectionScope` - boolean value, if True, rejects introspection requests if access_token does not have the uma_protection scope in its authorization header. Default value is `false`.
 - `introspectionAccessTokenMustHaveIntrospectionScope` - boolean value, if True, rejects introspection requests if access_token does not have the 'introspection' scope in its authorization header. Comparing to 'uma_protection', 'introspection' scope is not allowed for dynamic registration'. Default value is `false`.
@@ -127,13 +127,13 @@ Sometimes it's required to handle scope by pattern. For example we wish to grant
 ...
 /user/n
 ```
-In this case we can't register resources for each user since it is dynamic. If lets say we have 1 million users we don't want to register 1 million resources.
+In this case we can't register resources for each user since it is dynamic. If let's say we have 1 million users we don't want to register 1 million resources.
 It can be handled with spontaneous scopes which works via regular expressions.
 
 1. Allow spontaneous scopes for client via `allow_spontaneous_scopes` client property.
 2. Register resource with scope `^/user/.+$`
 3. Register and assign UMA RPT Authorization Policies to `^/user/.+$` 
-4. RS should sent explicit scope in permission during ticket registration, e.g. `/user/1` (AS validates whether `/user/1` matches regexp `^/user/.+$`). After validation AS persists `/user/1` scope and during RPT creation puts permission with explicit scope.
+4. RS should send explicit scope in permission during ticket registration, e.g. `/user/1` (AS validates whether `/user/1` matches regexp `^/user/.+$`). After validation AS persists `/user/1` scope and during RPT creation puts permission with explicit scope.
 
 In this way AS can validate and persist scopes dynamically. Spontaneous scopes have lifetime which is controlled by `spontaneousScopeLifetime` global oxauth configuration property.
 
@@ -176,7 +176,7 @@ An example of the scope JSON is given below:
 !!! Note
     The scope JSON may contain custom properties.
 
-The following is an example what an UMA 2 Scope URL may look like:
+The following is an example what a UMA 2 Scope URL may look like:
 
 ```
 https://<hostname>/uma/scopes/view

@@ -1,44 +1,52 @@
+import pytest
 from click.testing import CliRunner
 
 
-def test_encoding_decode_file_salt_literal():
+@pytest.fixture()
+def valid_pw_file(tmp_path):
+    pw_file = tmp_path / "password.txt"
+    pw_file.write_text("fHL54sT5qHk=")
+    yield pw_file
+
+
+@pytest.fixture()
+def invalid_pw_file(tmp_path):
+    pw_file = tmp_path / "password.txt"
+    pw_file.write_text("4rl2tJEQFkY")
+    yield pw_file
+
+
+@pytest.fixture()
+def valid_salt_file(tmp_path):
+    salt_file = tmp_path / "salt.txt"
+    salt_file.write_text("7MEDWVFAG3DmakHRyjMqp5EE")
+    yield salt_file
+
+
+def test_encoding_decode_file_salt_literal(valid_pw_file, valid_salt_file):
     from jans.pycloudlib.cli.encoding import decode_file
 
-    salt = "7MEDWVFAG3DmakHRyjMqp5EE"
-
-    runner = CliRunner()
-    with runner.isolated_filesystem():
-        with open("password.txt", "w") as f:
-            f.write("fHL54sT5qHk=")
-
-        result = runner.invoke(
-            decode_file,
-            ["password.txt", "--salt-literal", salt]
-        )
-        assert result.exit_code == 0
-        assert result.output.strip() == "secret"
+    salt = valid_salt_file.read_text()
+    result = CliRunner().invoke(
+        decode_file,
+        [str(valid_pw_file), "--salt-literal", salt]
+    )
+    assert result.exit_code == 0
+    assert result.output.strip() == "secret"
 
 
-def test_encoding_decode_file_salt_file():
+def test_encoding_decode_file_salt_file(valid_pw_file, valid_salt_file):
     from jans.pycloudlib.cli.encoding import decode_file
 
-    runner = CliRunner()
-    with runner.isolated_filesystem():
-        with open("password.txt", "w") as f:
-            f.write("fHL54sT5qHk=")
-
-        with open("salt.txt", "w") as f:
-            f.write("7MEDWVFAG3DmakHRyjMqp5EE")
-
-        result = runner.invoke(
-            decode_file,
-            ["password.txt", "--salt-file", "salt.txt"]
-        )
-        assert result.exit_code == 0
-        assert result.output.strip() == "secret"
+    result = CliRunner().invoke(
+        decode_file,
+        [str(valid_pw_file), "--salt-file", str(valid_salt_file)]
+    )
+    assert result.exit_code == 0
+    assert result.output.strip() == "secret"
 
 
-def test_encoding_decode_file_salt(monkeypatch, gmanager):
+def test_encoding_decode_file_salt(monkeypatch, gmanager, valid_pw_file):
     from jans.pycloudlib.cli.encoding import decode_file
 
     monkeypatch.setattr(
@@ -46,17 +54,12 @@ def test_encoding_decode_file_salt(monkeypatch, gmanager):
         lambda: gmanager,
     )
 
-    runner = CliRunner()
-    with runner.isolated_filesystem():
-        with open("password.txt", "w") as f:
-            f.write("fHL54sT5qHk=")
-
-        result = runner.invoke(decode_file, ["password.txt"])
-        assert result.exit_code == 0
-        assert result.output.strip() == "secret"
+    result = CliRunner().invoke(decode_file, [str(valid_pw_file)])
+    assert result.exit_code == 0
+    assert result.output.strip() == "secret"
 
 
-def test_encoding_decode_file_no_salt(monkeypatch, gmanager):
+def test_encoding_decode_file_no_salt(monkeypatch, gmanager, valid_pw_file):
     from jans.pycloudlib.cli.encoding import decode_file
 
     monkeypatch.setattr(
@@ -69,113 +72,86 @@ def test_encoding_decode_file_no_salt(monkeypatch, gmanager):
         lambda _: True,
     )
 
-    runner = CliRunner()
-    with runner.isolated_filesystem():
-        with open("password.txt", "w") as f:
-            f.write("fHL54sT5qHk=")
-
-        result = runner.invoke(decode_file, ["password.txt"])
-        assert result.exit_code == 1
-        assert "Aborted" in result.output.strip()
-
-
-def test_encoding_decode_file_value_error(monkeypatch):
-    from jans.pycloudlib.cli.encoding import decode_file
-
-    runner = CliRunner()
-    with runner.isolated_filesystem():
-        with open("password.txt", "w") as f:
-            f.write("4rl2tJEQFkY")
-
-        with open("salt.txt", "w") as f:
-            f.write("7MEDWVFAG3DmakHRyjMqp5EE")
-
-        result = runner.invoke(
-            decode_file,
-            ["password.txt", "--salt-file", "salt.txt"]
-        )
-        assert result.exit_code == 1
-        assert "Error:" in result.output.strip()
-
-
-def test_encoding_decode_string_salt_literal():
-    from jans.pycloudlib.cli.encoding import decode_string
-
-    salt = "7MEDWVFAG3DmakHRyjMqp5EE"
-
-    runner = CliRunner()
-    result = runner.invoke(
-        decode_string,
-        ["fHL54sT5qHk=", "--salt-literal", salt],
-    )
-    assert result.exit_code == 0
-    assert result.output.strip() == "secret"
-
-
-def test_encoding_decode_string_salt_file():
-    from jans.pycloudlib.cli.encoding import decode_string
-
-    runner = CliRunner()
-    with runner.isolated_filesystem():
-        with open("salt.txt", "w") as f:
-            f.write("7MEDWVFAG3DmakHRyjMqp5EE")
-
-        result = runner.invoke(
-            decode_string,
-            ["fHL54sT5qHk=", "--salt-file", "salt.txt"],
-        )
-        assert result.exit_code == 0
-        assert result.output.strip() == "secret"
-
-
-def test_encoding_decode_string_salt(monkeypatch, gmanager):
-    from jans.pycloudlib.cli.encoding import decode_string
-
-    monkeypatch.setattr(
-        "jans.pycloudlib.manager.Manager",
-        lambda: gmanager,
-    )
-
-    runner = CliRunner()
-    result = runner.invoke(decode_string, ["fHL54sT5qHk="])
-    print(result.output)
-    assert result.exit_code == 0
-    assert result.output.strip() == "secret"
-
-
-def test_encoding_decode_string_no_salt(monkeypatch, gmanager):
-    from jans.pycloudlib.cli.encoding import decode_string
-
-    monkeypatch.setattr(
-        "jans.pycloudlib.manager.get_manager",
-        lambda: gmanager,
-    )
-
-    monkeypatch.setattr(
-        "hvac.Client.is_authenticated",
-        lambda _: True,
-    )
-
-    runner = CliRunner()
-    result = runner.invoke(decode_string, ["fHL54sT5qHk="])
+    result = CliRunner().invoke(decode_file, [str(valid_pw_file)])
     assert result.exit_code == 1
     assert "Aborted" in result.output.strip()
 
 
-def test_encoding_decode_string_value_error():
+def test_encoding_decode_file_value_error(monkeypatch, invalid_pw_file, valid_salt_file):
+    from jans.pycloudlib.cli.encoding import decode_file
+
+    result = CliRunner().invoke(
+        decode_file,
+        [str(invalid_pw_file), "--salt-file", str(valid_salt_file)]
+    )
+    assert result.exit_code == 1
+    assert "Error:" in result.output.strip()
+
+
+def test_encoding_decode_string_salt_literal(valid_pw_file, valid_salt_file):
     from jans.pycloudlib.cli.encoding import decode_string
 
-    runner = CliRunner()
-    with runner.isolated_filesystem():
-        with open("password.txt", "w") as f:
-            f.write("4rl2tJEQFkY")
+    salt = valid_salt_file.read_text()
+    enc_pw = valid_pw_file.read_text()
+    result = CliRunner().invoke(
+        decode_string,
+        [enc_pw, "--salt-literal", salt],
+    )
+    assert result.exit_code == 0
+    assert result.output.strip() == "secret"
 
-        with open("salt.txt", "w") as f:
-            f.write("7MEDWVFAG3DmakHRyjMqp5EE")
 
-        result = runner.invoke(
-            decode_string,
-            ["password.txt", "--salt-file", "salt.txt"]
-        )
-        assert result.exit_code == 1
-        assert "Error:" in result.output.strip()
+def test_encoding_decode_string_salt_file(valid_pw_file, valid_salt_file):
+    from jans.pycloudlib.cli.encoding import decode_string
+
+    enc_pw = valid_pw_file.read_text()
+    result = CliRunner().invoke(
+        decode_string,
+        [enc_pw, "--salt-file", str(valid_salt_file)],
+    )
+    assert result.exit_code == 0
+    assert result.output.strip() == "secret"
+
+
+def test_encoding_decode_string_salt(monkeypatch, gmanager, valid_pw_file):
+    from jans.pycloudlib.cli.encoding import decode_string
+
+    monkeypatch.setattr(
+        "jans.pycloudlib.manager.Manager",
+        lambda: gmanager,
+    )
+
+    enc_pw = valid_pw_file.read_text()
+    result = CliRunner().invoke(decode_string, [enc_pw])
+    assert result.exit_code == 0
+    assert result.output.strip() == "secret"
+
+
+def test_encoding_decode_string_no_salt(monkeypatch, gmanager, valid_pw_file):
+    from jans.pycloudlib.cli.encoding import decode_string
+
+    monkeypatch.setattr(
+        "jans.pycloudlib.manager.get_manager",
+        lambda: gmanager,
+    )
+
+    monkeypatch.setattr(
+        "hvac.Client.is_authenticated",
+        lambda _: True,
+    )
+
+    enc_pw = valid_pw_file.read_text()
+    result = CliRunner().invoke(decode_string, [enc_pw])
+    assert result.exit_code == 1
+    assert "Aborted" in result.output.strip()
+
+
+def test_encoding_decode_string_value_error(invalid_pw_file, valid_salt_file):
+    from jans.pycloudlib.cli.encoding import decode_string
+
+    result = CliRunner().invoke(
+        decode_string,
+        [str(invalid_pw_file), "--salt-file", str(valid_salt_file)]
+    )
+    assert result.exit_code == 1
+    assert "Error:" in result.output.strip()

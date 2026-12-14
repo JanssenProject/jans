@@ -20,6 +20,7 @@ This log type is do nothing. It means that all logs will be ignored.
 This log type stores all logs in memory with a time-to-live (TTL) eviction policy.
 
 `CEDARLING_LOG_TTL` - variable determines how long logs are stored in memory, measured in seconds.
+`0` value is clamped to `1`; values above 10 years are capped to 10 years.
 
 ### Log type `std_out`
 

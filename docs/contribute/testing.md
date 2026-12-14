@@ -68,7 +68,7 @@ to ensure the following.
 links to that section.
 - Changes render correctly on the documentation static site
 
-The command below will checkout the documentation and deploy the static site
+The command below will check out the documentation and deploy the static site
 locally. Any changes made to the local documentation will be live reloaded
 on the locally deployed static site.
 
@@ -96,7 +96,7 @@ This test uses a Gluu Testing Certificate.
 
 After installation, we have to complete device authentication to use OpenBanking.
 
-###  Testing using commnd line mode
+###  Testing using command line mode
 
 We can run the below command on the command line. For example:
 
@@ -120,18 +120,18 @@ As part of pre-release QA check, we run a set of [manual sanity checks](#sanity-
 
 | \# | OS Platform	 | Persistance Type | Deployment Type (VM/CN) | Test                            |
 |----|--------------|------------------|-------------------------|---------------------------------|
-| 2  | SUSE 15      | Mysql            | VM                      | installation and sanity testing |
+| 2  | SUSE 15      | MySQL            | VM                      | installation and sanity testing |
 | 3  | SUSE 15      | Pgsql            | VM                      | installation and sanity testing |
-| 5  | RHEL 8       | Mysql            | VM                      | installation and sanity testing |
+| 5  | RHEL 8       | MySQL            | VM                      | installation and sanity testing |
 | 6  | RHEL 8       | Pgsql            | VM                      | installation and sanity testing |
-| 8  | Ubuntu20     | Mysql            | VM                      | installation and sanity testing |
+| 8  | Ubuntu20     | MySQL            | VM                      | installation and sanity testing |
 | 9  | Ubuntu20     | Pgsql            | VM                      | installation and sanity testing |
-| 11 | Ubuntu22     | Mysql            | VM                      | installation and sanity testing |
+| 11 | Ubuntu22     | MySQL            | VM                      | installation and sanity testing |
 | 12 | Ubuntu22     | Pgsql            | VM                      | installation and sanity testing |
 
 #### Sanity checks
 
-- Review functioning of `.well-known` endpoints for OpenId, Fido, UMA, SCIM modules 
+- Review functioning of `.well-known` endpoints for OpenID, Fido, UMA, SCIM modules 
 - Test device authentication flow using TUI  
 - Test password authentication flow using Jans Tarp 
 - Test Agama project deployment and functioning  

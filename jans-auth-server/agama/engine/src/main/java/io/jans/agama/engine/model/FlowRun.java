@@ -1,6 +1,7 @@
 package io.jans.agama.engine.model;
 
 import io.jans.orm.annotation.AttributeName;
+import io.jans.orm.annotation.BinaryData;
 import io.jans.orm.annotation.DataEntry;
 import io.jans.orm.annotation.ObjectClass;
 
@@ -15,22 +16,23 @@ public class FlowRun extends ProtoFlowRun {
         public static final String OBJECT_CLASS = "agmFlowRun";
         public static final String ID = "jansId";
         public static final String STATUS = "agFlowSt";
+        public static final String ENCODED_CONTINUATION = "agFlowEncCont";
+        public static final String CONTINUATION = "agFlowCont";
+        public static final String HASH = "jansCustomMessage";
     }
     
-    @AttributeName(name = "agFlowEncCont")
+    @AttributeName(name = ATTR_NAMES.ENCODED_CONTINUATION)
     private String encodedContinuation;
 
-    @AttributeName(name = "jansCustomMessage")
+    @BinaryData
+    @AttributeName(name = ATTR_NAMES.CONTINUATION)
+    private byte[] continuation;
+
+    @AttributeName(name = ATTR_NAMES.HASH)
     private String hash;
     
     @AttributeName(name = "exp")
     private Date deletableAt;
-
-/*
-    TODO: https://github.com/JanssenProject/jans/issues/1252
-    When fixed, AgamaPersistenceService#saveState and getContinuation will need refactoring
-    @AttributeName(name = "agFlowCont")
-    private byte[] continuation;
 
     public byte[] getContinuation() {
         return continuation;
@@ -39,7 +41,7 @@ public class FlowRun extends ProtoFlowRun {
     public void setContinuation(byte[] continuation) {
         this.continuation = continuation;
     }
-*/  
+
     public String getEncodedContinuation() {
         return encodedContinuation;
     }

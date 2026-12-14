@@ -29,7 +29,7 @@ Additionally the following json files are available which are used in different 
 
 # Updating certificates
 
-On a fresh VM installation, Janssen generates self signed certificates. You will want to change these to real certificates. For this documentation we will use [certbot](https://certbot.eff.org) using [Let's Encrypt](https://letsencrypt.org/) certificates. Certbot recommends using `snap` to install certbot and obtain certificates. The following instructions are for Ubuntu 20; however, any platform supporting `snap` should work.
+On a fresh VM installation, Janssen Server generates self signed certificates. You will want to change these to real certificates. For this documentation we will use [certbot](https://certbot.eff.org) using [Let's Encrypt](https://letsencrypt.org/) certificates. Certbot recommends using `snap` to install certbot and obtain certificates. The following instructions are for Ubuntu 20; however, any platform supporting `snap` should work.
 
  - Backup the `/etc/certs` folder on your server
  - Install snap

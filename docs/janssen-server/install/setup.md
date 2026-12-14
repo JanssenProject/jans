@@ -152,8 +152,8 @@ Below are the optional arguments:
 | --no-data                                          | Do not import any data to database backend, used for clustering                                           |
 | --no-jsauth                                        | Do not install OAuth2 Authorization Server                                                                |
 | --no-config-api                                    | Do not install Jans Auth Config API                                                                       |
-| --no-scim                                          | Do not install Scim Server                                                                                |
-| --no-fido2                                         | Do not install Fido2 Server                                                                               |
+| --no-scim                                          | Do not install SCIM Server                                                                                |
+| --no-fido2                                         | Do not install FIDO2 Server                                                                               |
 | --with-casa                                        | Install Gluu/Flex Casa Server                                                                             |
 | --load-config-api-test                             | Load Config API Test Data                                                                                 |
 | --install-link                                     | Install Link Server                                                                                       |

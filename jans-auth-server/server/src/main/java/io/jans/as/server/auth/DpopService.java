@@ -31,6 +31,8 @@ import org.apache.commons.lang3.BooleanUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
 
+import java.net.URI;
+import java.net.URISyntaxException;
 import java.security.NoSuchAlgorithmException;
 import java.security.NoSuchProviderException;
 import java.util.Date;
@@ -88,18 +90,22 @@ public class DpopService {
         }
     }
 
-    public boolean validateDpop(String dpop) {
+    public boolean validateDpop(String dpop, HttpServletRequest request) {
         try {
-            return validateDpop(Jwt.parseOrThrow(dpop));
+            return validateDpop(Jwt.parseOrThrow(dpop), request);
         } catch (InvalidJwtException e) {
             log.error("Failed to validate dpop: " + dpop, e);
             return false;
         }
     }
 
-    public boolean validateDpop(Jwt dpop) {
+    public boolean validateDpop(Jwt dpop, HttpServletRequest request) {
         try {
             validateDpopHeader(dpop);
+
+            if (!isDpopProofForRequest(dpop, request, trustedEndpoints())) {
+                throw new InvalidJwtException("Invalid DPoP Proof Payload. The htm or htu param does not match the request.");
+            }
 
             validateDpopPayload(dpop);
 
@@ -114,6 +120,87 @@ public class DpopService {
             log.error("Invalid dpop: " + dpop, e);
         }
         return false;
+    }
+
+    // RFC 8705 section 5: proofs may target the mTLS aliases of endpoints that validate DPoP
+    private String[] trustedEndpoints() {
+        return new String[]{
+                appConfiguration.getBaseEndpoint(),
+                appConfiguration.getMtlsTokenEndpoint(),
+                appConfiguration.getMtlsParEndpoint(),
+                appConfiguration.getMtlsAuthorizationChallengeEndpoint()
+        };
+    }
+
+    // RFC 9449 section 4.3: htm and htu must match the method and URI of the request
+    public static boolean isDpopProofForRequest(Jwt dpop, HttpServletRequest request, String... trustedEndpoints) {
+        if (request == null) {
+            return false;
+        }
+        final String htm = dpop.getClaims().getClaimAsString(DPoPJwtPayloadParam.HTM);
+        final String htu = dpop.getClaims().getClaimAsString(DPoPJwtPayloadParam.HTU);
+        if (!StringUtils.equals(request.getMethod(), htm) || StringUtils.isBlank(htu)) {
+            return false;
+        }
+        final URI htuUri;
+        try {
+            htuUri = new URI(htu);
+        } catch (URISyntaxException e) {
+            return false;
+        }
+        if (!StringUtils.equals(normalizePercentEncoding(request.getRequestURI()), normalizePercentEncoding(htuUri.getRawPath()))) {
+            return false;
+        }
+        // scheme/authority come from the configured public endpoints, not the request, because of TLS-terminating proxies
+        for (String endpoint : trustedEndpoints) {
+            if (StringUtils.isNotBlank(endpoint) && isSameOrigin(htuUri, URI.create(endpoint))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    // RFC 3986 section 6.2.2: decode percent-encoded unreserved characters, upper-case hex digits of the rest
+    private static String normalizePercentEncoding(String path) {
+        if (path == null || path.indexOf('%') < 0) {
+            return path;
+        }
+        final StringBuilder result = new StringBuilder(path.length());
+        for (int i = 0; i < path.length(); i++) {
+            final char c = path.charAt(i);
+            final int high = c == '%' && i + 2 < path.length() ? Character.digit(path.charAt(i + 1), 16) : -1;
+            final int low = high >= 0 ? Character.digit(path.charAt(i + 2), 16) : -1;
+            if (low < 0) {
+                result.append(c);
+                continue;
+            }
+            final char decoded = (char) (high * 16 + low);
+            if (isUnreserved(decoded)) {
+                result.append(decoded);
+            } else {
+                result.append('%').append(Character.toUpperCase(path.charAt(i + 1))).append(Character.toUpperCase(path.charAt(i + 2)));
+            }
+            i += 2;
+        }
+        return result.toString();
+    }
+
+    private static boolean isUnreserved(char c) {
+        return (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9')
+                || c == '-' || c == '.' || c == '_' || c == '~';
+    }
+
+    private static boolean isSameOrigin(URI a, URI b) {
+        return StringUtils.equalsIgnoreCase(a.getScheme(), b.getScheme())
+                && StringUtils.equalsIgnoreCase(a.getHost(), b.getHost())
+                && effectivePort(a) == effectivePort(b);
+    }
+
+    private static int effectivePort(URI uri) {
+        if (uri.getPort() != -1) {
+            return uri.getPort();
+        }
+        return "http".equalsIgnoreCase(uri.getScheme()) ? 80 : 443;
     }
 
     private boolean validateDpopSignature(Jwt dpop, JSONWebKey jwk, String dpopJwkThumbprint) throws InvalidJwtException, CryptoProviderException {
@@ -250,7 +337,7 @@ public class DpopService {
             if (isDpopBlank) return null;
 
             if (!Boolean.TRUE.equals(httpRequest.getAttribute(DPOP_PROOF_VALIDATED_ATTRIBUTE))) {
-                if (!validateDpop(dpopStr)) {
+                if (!validateDpop(dpopStr, httpRequest)) {
                     throw new InvalidJwtException("Invalid DPoP Proof.");
                 }
                 httpRequest.setAttribute(DPOP_PROOF_VALIDATED_ATTRIBUTE, Boolean.TRUE);

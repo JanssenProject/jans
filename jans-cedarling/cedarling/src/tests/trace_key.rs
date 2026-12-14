@@ -44,7 +44,7 @@ fn rfc8410_thumbprint() -> String {
         .to_string()
 }
 
-/// Lock that serves only its well-known configuration; with a pre-issued access
+/// Lock that serves only its two well-known documents; with a pre-issued access
 /// token and no intervals, Cedarling needs nothing else from it at startup.
 async fn lock_server() -> ServerGuard {
     let mut server = Server::new_async().await;
@@ -70,6 +70,11 @@ async fn lock_server() -> ServerGuard {
             })
             .to_string(),
         )
+        .create_async()
+        .await;
+    server
+        .mock("GET", "/.well-known/govops-trace-configuration")
+        .with_body(json!({ "version": "1.0", "issuer": base, "audit": {} }).to_string())
         .create_async()
         .await;
     server

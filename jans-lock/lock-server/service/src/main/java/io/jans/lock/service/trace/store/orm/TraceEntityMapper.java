@@ -75,21 +75,29 @@ final class TraceEntityMapper {
 		entity.setRecordId(identity.getRecordId());
 		entity.setEventKind(stored.getEventKind());
 		entity.setSignedAt(stored.getSignedAt());
-		entity.setExecKey(traceKeys.executionKey(stored.getExecution()));
-		entity.setExecId(stored.getExecution().getTraceExecutionId());
-		entity.setExecAuthority(stored.getExecution().getExecutionAuthority());
+		ExecutionIdentity execution = stored.getExecution();
+		if (execution != null) {
+			entity.setExecKey(traceKeys.executionKey(execution));
+			entity.setExecId(execution.getTraceExecutionId());
+			entity.setExecAuthority(execution.getExecutionAuthority());
+		}
 		entity.setChainKey(traceKeys.chainKey(chainPosition.getChainIdentity()));
 		entity.setChainPosKey(traceKeys.chainPositionKey(chainPosition));
 		entity.setSeqNum(chainPosition.getSequenceNumber());
 		entity.setPrevRecordHash(stored.getPrevRecordHash());
 		entity.setTokenKeys(stored.getTokenRefs().stream()
-				.map(tokenRef -> traceKeys.tokenKey(identity.getDomainId(), tokenRef)).collect(Collectors.toList()));
+				.map(tokenRef -> traceKeys.tokenKey(identity.getDomainId(), tokenRef)).distinct()
+				.collect(Collectors.toList()));
+		entity.setIndexKeys(stored.getIndexKeys().stream().distinct().collect(Collectors.toList()));
 		entity.setAssertion(stored.getAssertionRaw());
 		entity.setContentDigest(stored.getContentDigest());
 		entity.setVerification(toVerificationPojo(stored.getVerification()));
 		entity.setReceiptSeq(receipt.getReceiptSequence());
 		entity.setReceivedAt(new Date(receipt.getReceivedAtMs()));
 		entity.setReceivedAtMs(receipt.getReceivedAtMs());
+		entity.setRetentionKeyMs(receipt.getReceivedAtMs());
+		entity.setProducerInstanceId(chainPosition.getChainIdentity().getProducerInstanceId());
+		entity.setProducerChainId(chainPosition.getChainIdentity().getProducerChainId());
 		entity.setPrevReceiptHash(receipt.getPrevReceiptHash());
 		entity.setReceiptHash(receipt.getReceiptHash());
 		entity.setCoverageGap(flags.isCoverageGap());
@@ -114,8 +122,8 @@ final class TraceEntityMapper {
 		String key = entity.getId();
 		RecordIdentity identity = new RecordIdentity(entity.getDomainId(), entity.getProducerId(),
 				entity.getRecordId());
-		ExecutionIdentity execution = new ExecutionIdentity(entity.getDomainId(), entity.getExecAuthority(),
-				entity.getExecId());
+		ExecutionIdentity execution = entity.getExecKey() == null ? null
+				: new ExecutionIdentity(entity.getDomainId(), entity.getExecAuthority(), entity.getExecId());
 
 		JsonNode assertionRoot = parseAssertion(entity.getAssertion(), key);
 		ChainIdentity chainIdentity = extractChainIdentity(assertionRoot, entity.getDomainId(),
@@ -135,7 +143,7 @@ final class TraceEntityMapper {
 		return new StoredTraceRecord(identity, entity.getAssertion(), entity.getContentDigest(), verification,
 				receipt, flags, execution, chainPosition, entity.getPrevRecordHash(), tokenRefs, entity.getEventKind(),
 				nvl(entity.getSignedAt()), entity.getNodeId(), createdAtMs, nvl(entity.getVersion()),
-				toPolicyRef(entity));
+				toPolicyRef(entity), entity.getIndexKeys());
 	}
 
 	private static PolicyRef toPolicyRef(TraceRecordEntry entity) {

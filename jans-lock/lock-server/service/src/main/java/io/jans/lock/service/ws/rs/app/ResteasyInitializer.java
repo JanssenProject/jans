@@ -77,7 +77,8 @@ import jakarta.ws.rs.core.Application;
         @OAuthScope(name = ApiAccessConstants.LOCK_STAT_READ_ACCESS, description = "View stat related information"),
         @OAuthScope(name = ApiAccessConstants.LOCK_TRACE_WRITE_ACCESS, description = "Permission to submit TRACE evidence records"),
         @OAuthScope(name = ApiAccessConstants.LOCK_TRACE_READ_ACCESS, description = "Permission to read TRACE records and executions"),
-        @OAuthScope(name = ApiAccessConstants.LOCK_TRACE_ADMIN_ACCESS, description = "Permission to manage TRACE producer keys and chains")
+        @OAuthScope(name = ApiAccessConstants.LOCK_TRACE_ADMIN_ACCESS, description = "Permission to manage TRACE producer keys and chains"),
+        @OAuthScope(name = ApiAccessConstants.LOCK_TRACE_INVESTIGATE_ACCESS, description = "Permission to run TRACE investigation queries over executions and invocations")
         }
 
 )))

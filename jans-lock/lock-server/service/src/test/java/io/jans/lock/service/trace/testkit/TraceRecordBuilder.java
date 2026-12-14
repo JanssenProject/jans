@@ -34,6 +34,10 @@ public final class TraceRecordBuilder {
 
 	public static final String FIXTURE_RUNTIME_EFFECT = SignedAssertionFactory.FIXTURE_RUNTIME_EFFECT;
 
+	public static final String FIXTURE_AUTHENTICATION_EVENT = SignedAssertionFactory.FIXTURE_AUTHENTICATION_EVENT;
+
+	public static final String FIXTURE_EXECUTION_STARTED = SignedAssertionFactory.FIXTURE_EXECUTION_STARTED;
+
 	private final SignedAssertionFactory delegate;
 
 	private TraceRecordBuilder(SignedAssertionFactory delegate) {
@@ -69,6 +73,14 @@ public final class TraceRecordBuilder {
 
 	public static TraceRecordBuilder runtimeEffect() {
 		return fromFixture(FIXTURE_RUNTIME_EFFECT);
+	}
+
+	public static TraceRecordBuilder authenticationEvent() {
+		return fromFixture(FIXTURE_AUTHENTICATION_EVENT);
+	}
+
+	public static TraceRecordBuilder executionStarted() {
+		return fromFixture(FIXTURE_EXECUTION_STARTED);
 	}
 
 	/** @return a fresh UUID v4 string, usable directly as {@code record_id} or a ULID-free substitute */
@@ -148,6 +160,39 @@ public final class TraceRecordBuilder {
 	public TraceRecordBuilder executionAuthority(String executionAuthority) {
 		delegate.executionAuthority(executionAuthority);
 		return this;
+	}
+
+	public TraceRecordBuilder sessionId(String sessionId) {
+		delegate.sessionId(sessionId);
+		return this;
+	}
+
+	public TraceRecordBuilder sessionIssuer(String sessionIssuer) {
+		delegate.sessionIssuer(sessionIssuer);
+		return this;
+	}
+
+	/** Removes {@code trace.trace_execution_id} and {@code trace.execution_authority}. */
+	public TraceRecordBuilder withoutExecutionPair() {
+		delegate.withoutExecutionPair();
+		return this;
+	}
+
+	/** Removes {@code trace.session_id} and {@code trace.session_issuer}. */
+	public TraceRecordBuilder withoutSessionPair() {
+		delegate.withoutSessionPair();
+		return this;
+	}
+
+	/** Appends an entry to {@code parent_record_ids}, creating the array if absent. */
+	public TraceRecordBuilder withParent(String producerId, String recordId, String relationshipType) {
+		delegate.withParent(producerId, recordId, relationshipType);
+		return this;
+	}
+
+	/** Appends an {@code authenticated_by} parent produced by {@code jans-auth-server}. */
+	public TraceRecordBuilder withAuthenticatedBy(String parentRecordId) {
+		return withParent("jans-auth-server", parentRecordId, "authenticated_by");
 	}
 
 	public TraceRecordBuilder producerInstanceId(String producerInstanceId) {

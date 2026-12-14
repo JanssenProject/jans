@@ -1,0 +1,36 @@
+name: "Lint: Docs (Vale)"
+on:
+  pull_request:
+    branches:
+      - main
+    paths:
+      - 'docs/**/*.md'
+      - '.vale.ini'
+      - '.github/vale/**'
+      - '.github/workflows/lint-docs.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  vale:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@8d3c67de8e2fe68ef647c8db1e6a09f647780f40 # v2.19.0
+        with:
+          egress-policy: audit
+
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+
+      # Warn-only on added lines: existing docs predate these rules.
+      - uses: errata-ai/vale-action@518a9136acc6e6668ce7c00d367051e0941e87ff # v3.0.0
+        with:
+          version: 3.30.0
+          files: docs
+          sync: false
+          filter_mode: added
+          fail_level: none

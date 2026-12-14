@@ -6,6 +6,7 @@
 
 package io.jans.configapi.plugin.metric.rest;
 
+import io.jans.configapi.exception.GlobalErrorHandler;
 import io.jans.configapi.util.ApiAccessConstants;
 import io.jans.configapi.plugin.metric.util.Constants;
 import io.swagger.v3.oas.annotations.OpenAPIDefinition;
@@ -36,6 +37,9 @@ public class ApiApplication extends Application {
 
         classes.add(MetricResource.class);
         classes.add(MetricAggregationResource.class);
+
+        // Maps ConstraintViolationException (missing @NotNull parameter) to 400 instead of RESTEasy's default 500
+        classes.add(GlobalErrorHandler.class);
 
         return classes;
     }

@@ -16,9 +16,6 @@
 
 	<modules>
 		<module>model</module>
-		<module>trace-crypto-api</module>
-		<module>trace-crypto-testkit</module>
-		<module>trace-crypto-java</module>
 		<module>trace-crypto-native</module>
 		<module>client</module>
 		<module>service</module>
@@ -37,10 +34,6 @@
 		<maven.compiler.source>11</maven.compiler.source>
 		<maven.compiler.target>11</maven.compiler.target>
 
-		<sonar.projectKey>JanssenProject_jans-lock</sonar.projectKey>
-		<sonar.moduleKey>${project.groupId}:${project.artifactId}</sonar.moduleKey>
-		<sonar.organization>janssenproject</sonar.organization>
-		<sonar.host.url>https://sonarcloud.io</sonar.host.url>
 
 		<swagger.version>2.2.47</swagger.version>
 		<swagger-maven-plugin-jakarta>2.2.28</swagger-maven-plugin-jakarta>
@@ -98,19 +91,19 @@
 
 			<dependency>
 				<groupId>io.jans</groupId>
-				<artifactId>jans-lock-trace-crypto-api</artifactId>
+				<artifactId>jans-core-trace-crypto-api</artifactId>
 				<version>${project.version}</version>
 			</dependency>
 
 			<dependency>
 				<groupId>io.jans</groupId>
-				<artifactId>jans-lock-trace-crypto-java</artifactId>
+				<artifactId>jans-core-trace-crypto-java</artifactId>
 				<version>${project.version}</version>
 			</dependency>
 
 			<dependency>
 				<groupId>io.jans</groupId>
-				<artifactId>jans-lock-trace-crypto-testkit</artifactId>
+				<artifactId>jans-core-trace-crypto-testkit</artifactId>
 				<version>${project.version}</version>
 				<scope>test</scope>
 			</dependency>
@@ -127,7 +120,7 @@
 				<version>${project.version}</version>
 			</dependency>
 
-			<!-- Pinned here too: a standalone lock build (e.g. Sonar) imports the published jans-bom,
+			<!-- Pinned here too: a standalone lock build imports the published jans-bom,
 			     which lags this entry until the next nightly. -->
 			<dependency>
 				<groupId>io.jans</groupId>

@@ -46,6 +46,8 @@ wasm-opt = [
 # is used in testing
 test_utils = { workspace = true }
 wasm-bindgen-test = "0.3.76"
+# verifies the TRACE records the browser tests sign
+jans-trace-core = { workspace = true }
 
 [lints]
 workspace = true

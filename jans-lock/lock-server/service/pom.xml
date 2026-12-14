@@ -128,18 +128,18 @@
 
 		<dependency>
 			<groupId>io.jans</groupId>
-			<artifactId>jans-lock-trace-crypto-api</artifactId>
+			<artifactId>jans-core-trace-crypto-api</artifactId>
 		</dependency>
 
 		<dependency>
 			<groupId>io.jans</groupId>
-			<artifactId>jans-lock-trace-crypto-java</artifactId>
+			<artifactId>jans-core-trace-crypto-java</artifactId>
 			<scope>test</scope>
 		</dependency>
 
 		<dependency>
 			<groupId>io.jans</groupId>
-			<artifactId>jans-lock-trace-crypto-testkit</artifactId>
+			<artifactId>jans-core-trace-crypto-testkit</artifactId>
 			<scope>test</scope>
 		</dependency>
 

@@ -17,7 +17,7 @@ The Jans Server is compatible with the [Java KeyGenerator](https://github.com/Ja
 * Backup `jansConfWebKeys` attribute data of `jansAppConf` entity from persistence. Location of this attribute is: `o=jans > ou=configuration > ou=jans-auth`
 * Backup `jans-auth-keys.p12` from `/etc/certs/`
 
-[N.B] Below if `Keystore` location is anywhere except `/etc/certs/` no need to backup.
+[N.B] Below if `Keystore` location is anywhere except `/etc/certs/` no need to back up.
 
 ### Key Generate
 To get KeyGenerator, run the following command inside the terminal.
@@ -37,7 +37,7 @@ Possible values are:
 - "ssa" - ssa keys which has expiration set to 50 years (it ignores "expiration" parameters)
 - "all" - generate both "connect" and "ssa" keys. Usually should be done during initial setup.
 
-Lets see our newly generated crypto keys
+Let's see our newly generated crypto keys
 
 ```commandLine
 keytool -list -v -keystore /etc/certs/jans-auth-keys.p12 -storetype pkcs12 -storepass <password>
@@ -48,7 +48,7 @@ The jans implementation of KeyGenerator accepts the following arguments:
 | Argument	        | Description                                                                                       |
 |-------------------|---------------------------------------------------------------------------------------------------|
 | -dnname           | DN of certificate issuer                                                                          |
-| -key_length       | Length of hash key                                                                                |
+| -key_length       | Length of RSA key in bits. Default is 3072                                                        |
 | -enc_keys         | Encryption keys to generate (For example: RSA_OAEP, RSA1_5)                                       |
 | -expiration       | Expiration in days                                                                                |
 | -expiration_hours | Expiration in hours                                                                               |

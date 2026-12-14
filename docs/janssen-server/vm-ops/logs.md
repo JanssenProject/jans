@@ -96,7 +96,7 @@ The Jans setup logs are available under `/opt/jans/jans-setup/logs/`. There are 
 1. setup_error.log
 
 ## Core Logs
-The available logs for Jans server are listed below:
+The available logs for Janssen Server are listed below:
 
 ### Config API logs
 `/opt/jans/jetty/jans-config-api/logs/`
@@ -117,7 +117,7 @@ The most important log files here are described below:
 1. `jans-auth.log`: This log file contains most authentication related information. Generally this is the first log to review for any authentication-related troubleshooting, like authentication failure or missing clients etc.
 1. `jans-auth_persistence.log`: This log file contains information about the Jans Auth server communicating with the persistence backend. 
 1. `jans-auth_script.log`: This log file contains debug messages printed from [interception scripts](../developer/scripts/README.md).
-### Jans Fido2 server logs
+### Jans FIDO2 server logs
 `/opt/jans/jetty/jans-fido2/logs/`
 1. `jetty.log`: Logs web server activity and HTTP request handling by the Jetty server.
 1. `fido2.log`: Logs FIDO2 authentication and registration events.
@@ -138,9 +138,9 @@ In some cases, it may be necessary to examine the server logs themselves.
 
 Apache2 logs are as follows:
 
-1. `access_log`: This log contains information about requests coming into the Jans Server, success status or requests, execution time for any request etc.     
+1. `access_log`: This log contains information about requests coming into the Janssen Server, success status or requests, execution time for any request etc.     
 
-1. `error_log`: This log shows error messages if the web server encounter any issue while processing incoming requests.    
+1. `error_log`: This log shows error messages if the web server encounters any issue while processing incoming requests.    
 
-1. `other_vhosts_access.log`: This log is specific to the Jans Server setup and those links which are being requested by a user from a web browser.
+1. `other_vhosts_access.log`: This log is specific to the Janssen Server setup and those links which are being requested by a user from a web browser.
 

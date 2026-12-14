@@ -9,7 +9,7 @@ tags:
 
 There are two reasons to use caching. First, to improve performance by
 reducing the number of writes to the disk. Second, to share session data
-in a clustered deployment. Janssen supports a few different options for
+in a clustered deployment. Janssen Server supports a few different options for
 caching, as controlled by the `cacheProviderType`. Also keep in mind that unless
 the `sessionIdPersistInCache` is set to `True`, Auth Server will store sessions
 in the database.

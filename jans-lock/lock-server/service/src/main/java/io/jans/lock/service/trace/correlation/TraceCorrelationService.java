@@ -158,13 +158,27 @@ public class TraceCorrelationService {
 			flags.setReservedMembers(reservedMembers);
 		}
 
-		ExecutionIdentity execution = new ExecutionIdentity(domainId, inputs.getExecutionAuthority(),
-				inputs.getTraceExecutionId());
+		ExecutionIdentity execution = inputs.getTraceExecutionId() == null ? null
+				: new ExecutionIdentity(domainId, inputs.getExecutionAuthority(), inputs.getTraceExecutionId());
 
 		List<String> tokenKeys = dedupKeys(inputs.getTokenRefs(), token -> traceKeys.tokenKey(domainId, token));
 
+		Set<String> indexKeys = new LinkedHashSet<>();
+		CorrelationInputs.IndexComponents session = inputs.getSessionIndex();
+		if (session != null) {
+			indexKeys.add(traceKeys.sessionKey(domainId, session.getFirst(), session.getSecond()));
+		}
+		CorrelationInputs.IndexComponents initiator = inputs.getInitiatorIndex();
+		if (initiator != null) {
+			indexKeys.add(traceKeys.initiatorKey(domainId, initiator.getFirst(), initiator.getSecond()));
+		}
+		CorrelationInputs.IndexComponents resource = inputs.getResourceIndex();
+		if (resource != null) {
+			indexKeys.add(traceKeys.resourceKey(domainId, resource.getFirst(), resource.getSecond()));
+		}
+
 		return new CorrelationPlan(flags, position, execution, tokenKeys, equivocationPeers,
-				successors, rowsAtPosition, inputs.getWarnings());
+				successors, rowsAtPosition, inputs.getWarnings(), new ArrayList<>(indexKeys));
 	}
 
 	/**

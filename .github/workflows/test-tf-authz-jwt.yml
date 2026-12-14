@@ -29,7 +29,7 @@ on:
     # Branch pushes only; a release tag is handled by the workflow_run trigger
     # below (after cedarling-opa:<version> is published).
     branches:
-      - '**'
+      - main
     paths:
       - 'jans-cedarling/cedarling_opa/demo/terraform-jwt/**'
       - '.github/workflows/test-tf-authz-jwt.yml'

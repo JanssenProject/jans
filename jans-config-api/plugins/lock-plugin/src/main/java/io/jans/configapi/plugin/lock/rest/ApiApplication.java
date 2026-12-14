@@ -21,6 +21,7 @@ import java.util.Set;
 
         tags = { @Tag(name = "Lock - Configuration"),
                  @Tag(name = "Lock - Audit"),
+                 @Tag(name = "Lock - Audit Trace"),
                  @Tag(name = "Lock - Statistics"),
                  @Tag(name = "Lock - Policy Stores")
                  },
@@ -32,6 +33,8 @@ import java.util.Set;
         @OAuthScope(name = Constants.LOCK_WRITE_ACCESS, description = "View Lock related information"),
         @OAuthScope(name = Constants.LOCK_CONFIG_READ_ACCESS, description = "View Lock configuration related information"),
         @OAuthScope(name = Constants.LOCK_CONFIG_WRITE_ACCESS, description = "Manage Lock configuration related information"),
+        @OAuthScope(name = Constants.LOCK_TRACE_READ_ACCESS, description = "Read Lock TRACE records and executions"),
+        @OAuthScope(name = Constants.LOCK_TRACE_INVESTIGATE_ACCESS, description = "Investigate Lock TRACE executions and invocations"),
         @OAuthScope(name = Constants.LOCK_AUDIT_READ_ACCESS, description = "View Lock audit related information"),
         @OAuthScope(name = Constants.LOCK_AUDIT_WRITE_ACCESS, description = "View Lock audit related information"),
         @OAuthScope(name = Constants.LOCK_HEALTH_READ_ACCESS, description = "View Lock health related information"),
@@ -57,6 +60,7 @@ public class ApiApplication extends Application {
         classes.add(AuditResource.class);
         classes.add(LockStatResource.class);
         classes.add(PolicyStoreResource.class);
+        classes.add(TraceResource.class);
 
         return classes;
     }

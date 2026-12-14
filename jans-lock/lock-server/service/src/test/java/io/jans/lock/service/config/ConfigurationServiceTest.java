@@ -81,6 +81,7 @@ class ConfigurationServiceTest {
 		assertEquals(BASE + "/audit/trace/bulk", audit.path("trace_bulk_endpoint").asText());
 		assertEquals(BASE + "/audit/trace/records", audit.path("trace_record_endpoint").asText());
 		assertEquals(BASE + "/audit/trace/executions", audit.path("trace_execution_endpoint").asText());
+		assertEquals(BASE + "/audit/trace/invocations", audit.path("trace_invocation_endpoint").asText());
 	}
 
 	@Test
@@ -93,6 +94,7 @@ class ConfigurationServiceTest {
 		assertFalse(audit.has("trace_bulk_endpoint"));
 		assertFalse(audit.has("trace_record_endpoint"));
 		assertFalse(audit.has("trace_execution_endpoint"));
+		assertFalse(audit.has("trace_invocation_endpoint"));
 		assertFalse(audit.has("health_endpoint"));
 	}
 

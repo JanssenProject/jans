@@ -223,6 +223,28 @@ class EventKindValidatorsTest extends BaseLockServiceTest {
 				"sha256:84fd9bac333ad79154348296204fa7f8c537a96e08983e5f73b3f5aca8e8edf7"), result.getPolicy());
 	}
 
+	@ParameterizedTest
+	@ValueSource(strings = { "authentication_event_valid.json", "execution_started_valid.json" })
+	void testNewKind_defaultRegistry_hasValidatorAndExtractsCommonInputs(String fixture) throws IOException {
+		ParsedAssertion assertion = parseAndCommonValidate(loadFixture(fixture));
+
+		CorrelationInputs result = registry.validate(assertion);
+
+		assertEquals(assertion.getEventKind(), result.getEventKind());
+		assertEquals(assertion.getTraceExecutionId(), result.getTraceExecutionId());
+		assertEquals(assertion.getExecutionAuthority(), result.getExecutionAuthority());
+		assertTrue(result.getTokenRefs().isEmpty());
+		assertNull(result.getPolicy());
+	}
+
+	@Test
+	void testAuthenticationEvent_withoutExecutionPair_inputsCarryNullExecution() throws IOException {
+		CorrelationInputs result = registry.validate(parseAndCommonValidate(loadFixture("authentication_event_valid.json")));
+
+		assertNull(result.getTraceExecutionId());
+		assertNull(result.getExecutionAuthority());
+	}
+
 	@Test
 	void testRuntimeEffect_noPolicy_policyAbsent() throws IOException {
 		CorrelationInputs result = registry.validate(parseAndCommonValidate(loadFixture("runtime_effect_valid.json")));

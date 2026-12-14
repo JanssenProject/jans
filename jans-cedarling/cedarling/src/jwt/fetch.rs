@@ -5,14 +5,16 @@
 
 use crate::{
     common::issuer_utils::IssClaim,
-    http::{HttpClient, HttpClientError},
+    http::{HttpClient, HttpClientError, cache_headers::CacheHeadersState},
 };
 
 use super::key_service::JwkSet;
-use super::status_list::StatusListJwtStr;
+use super::status_list::{StatusListJwtStr, StatusListUri};
 use async_trait::async_trait;
-use reqwest::header::{CACHE_CONTROL, ToStrError};
+use chrono::Utc;
+use reqwest::header::ToStrError;
 use serde::{Deserialize, Deserializer, de};
+use std::time::Duration;
 use url::Url;
 
 // async_traits are Send by default but wasm-bindgen doesn't support those
@@ -65,8 +67,8 @@ pub(super) struct OpenIdConfig {
     pub issuer: IssClaim,
     #[serde(deserialize_with = "deserialize_url")]
     pub jwks_uri: Url,
-    #[serde(deserialize_with = "deserialize_opt_url", default)]
-    pub status_list_endpoint: Option<Url>,
+    #[serde(deserialize_with = "deserialize_opt_status_list_uri", default)]
+    pub status_list_endpoint: Option<StatusListUri>,
 }
 
 fn deserialize_url<'de, D>(deserializer: D) -> Result<Url, D::Error>
@@ -79,30 +81,39 @@ where
     Ok(url)
 }
 
-fn deserialize_opt_url<'de, D>(deserializer: D) -> Result<Option<Url>, D::Error>
+fn deserialize_opt_status_list_uri<'de, D>(
+    deserializer: D,
+) -> Result<Option<StatusListUri>, D::Error>
 where
     D: Deserializer<'de>,
 {
-    let url_str = Option::<String>::deserialize(deserializer)?;
-    let url = url_str
-        .as_ref()
-        .map(|url_str| {
-            Url::parse(url_str)
-                .map_err(|e| de::Error::custom(format!("invalid url '{url_str}': {e}")))
+    Option::<String>::deserialize(deserializer)?
+        .map(|written| {
+            StatusListUri::parse(written.clone())
+                .map_err(|e| de::Error::custom(format!("invalid url '{written}': {e}")))
         })
-        .transpose()?;
-    Ok(url)
+        .transpose()
 }
 
 impl GetFromUrl<OpenIdConfig> for OpenIdConfig {}
 
 impl GetFromUrl<JwkSet> for JwkSet {}
 
+/// A fetched JWKS plus the server's refresh-timing hint.
+pub(super) struct JwksFetch {
+    pub keys: JwkSet,
+    /// How long the response is fresh, as a scheduling hint — derived from
+    /// `Cache-Control: max-age` (or `Expires − Date`) minus the `Age` header
+    /// (RFC 9111 §4.2.3). `None` when the server gave no usable hint, including when
+    /// `no-cache`/`no-store` suppresses it.
+    pub fresh_for: Option<Duration>,
+}
+
 impl JwkSet {
-    pub(super) async fn get_from_url_with_max_age(
+    pub(super) async fn get_from_url_with_freshness(
         url: &Url,
         client: &HttpClient,
-    ) -> Result<(Self, Option<u64>), HttpError> {
+    ) -> Result<JwksFetch, HttpError> {
         require_secure_url(url)?;
 
         let response = client
@@ -110,11 +121,9 @@ impl JwkSet {
             .await
             .map_err(HttpError::Request)?;
 
-        let max_age = response
-            .headers()
-            .get(CACHE_CONTROL)
-            .and_then(|v| v.to_str().ok())
-            .and_then(parse_max_age);
+        // One Age-aware, multi-line-safe freshness computation shared with the
+        // policy-store refresh worker (see `http::cache_headers`).
+        let fresh_for = CacheHeadersState::from_headers(response.headers(), Utc::now()).fresh_for;
 
         // Read the body with the configured size cap so a hostile JWKS endpoint
         // can't OOM the backend with an oversized response.
@@ -122,21 +131,11 @@ impl JwkSet {
             .read_response_capped(response)
             .await
             .map_err(HttpError::Request)?;
-        let jwk_set: JwkSet =
+        let keys: JwkSet =
             serde_json::from_slice(&bytes).map_err(HttpError::JsonDeserializeBytes)?;
 
-        Ok((jwk_set, max_age))
+        Ok(JwksFetch { keys, fresh_for })
     }
-}
-
-/// Parses `max-age=<seconds>` from a `Cache-Control` header value.
-fn parse_max_age(cache_control: &str) -> Option<u64> {
-    cache_control
-        .split(',')
-        .map(str::trim)
-        .filter_map(|directive| directive.split_once('='))
-        .find(|(name, _)| name.trim().eq_ignore_ascii_case("max-age"))
-        .and_then(|(_, value)| value.trim().parse::<u64>().ok())
 }
 
 // NOTE: we cant use the async_trait here since this is called from another async
@@ -196,37 +195,45 @@ pub(crate) enum HttpError {
 
 #[cfg(test)]
 mod tests {
-    use super::{HttpError, parse_max_age, require_secure_url};
+    use super::{HttpError, OpenIdConfig, require_secure_url};
+    use serde_json::json;
     use url::Url;
 
-    #[test]
-    fn parses_max_age_from_cache_control_header() {
-        let max_age = parse_max_age("public, max-age=172800, immutable");
+    fn discovery(status_list_endpoint: &str) -> serde_json::Result<OpenIdConfig> {
+        serde_json::from_value(json!({
+            "issuer": "https://idp.example.com",
+            "jwks_uri": "https://idp.example.com/jwks",
+            "status_list_endpoint": status_list_endpoint,
+        }))
+    }
 
+    /// A status list's `sub` and a token's `uri` are compared with the
+    /// `status_list_endpoint` as the discovery document writes it, which parsing
+    /// would normalize.
+    #[test]
+    fn status_list_endpoint_keeps_its_written_form() {
+        let written = "HTTPS://IDP.EXAMPLE.COM:443/statuslist/./1";
+        let endpoint = discovery(written)
+            .expect("a valid discovery document")
+            .status_list_endpoint
+            .expect("the discovery document has a status_list_endpoint");
+
+        assert_eq!(endpoint.as_str(), written, "the written form is kept");
         assert_eq!(
-            max_age,
-            Some(172_800),
-            "expected to parse max-age directive from Cache-Control header"
+            endpoint.url().as_str(),
+            "https://idp.example.com/statuslist/1",
+            "the list is fetched from the parsed URL"
         );
     }
 
     #[test]
-    fn ignores_invalid_max_age_value() {
-        let max_age = parse_max_age("public, max-age=abc");
-
-        assert_eq!(
-            max_age, None,
-            "expected invalid max-age value to be ignored"
-        );
-    }
-
-    #[test]
-    fn returns_none_when_max_age_missing() {
-        let max_age = parse_max_age("no-cache, no-store");
-
-        assert_eq!(
-            max_age, None,
-            "expected no max-age when directive is missing"
+    fn invalid_status_list_endpoint_is_refused() {
+        let err = discovery("not a url")
+            .err()
+            .expect("the endpoint is not a URL");
+        assert!(
+            err.to_string().starts_with("invalid url 'not a url':"),
+            "the error names the invalid endpoint, got: {err}"
         );
     }
 

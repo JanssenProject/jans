@@ -200,16 +200,16 @@ public class OpenIdAuthorizationService extends AuthorizationService implements 
             }
 
             logger.info("Generating new token with authSpecificScope");
-            // Generate token with required resourceScopes
-            resourceScopes.addAll(authSpecificScope);
-            accessToken = openIdService.requestAccessToken(authUtil.getClientId(), resourceScopes);
-            
+            // Caller's token already holds every other required scope; the config-api client is
+            // granted only super and auth-specific scopes, so request and check just the latter.
+            accessToken = openIdService.requestAccessToken(authUtil.getClientId(), authSpecificScope);
+
             // Introspect
             IntrospectionResponse introspectionResponse = openIdService
                     .getIntrospectionResponse(AUTHENTICATION_SCHEME + accessToken, accessToken, authUtil.getIssuer());
 
             // Validate Token Scope
-            validateIntrospectionResponse(introspectionResponse, resourceScopes);
+            validateIntrospectionResponse(introspectionResponse, authSpecificScope);
 
             return AUTHENTICATION_SCHEME + accessToken;
         } catch (WebApplicationException we) {

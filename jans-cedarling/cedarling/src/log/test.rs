@@ -40,7 +40,7 @@ async fn test_new_log_strategy_memory() {
     // Arrange
     let config = LogConfig {
         log_type: log_config::LogTypeConfig::Memory(log_config::MemoryLogConfig {
-            log_ttl: 60,
+            log_ttl: log_config::LogTtl::from_secs(60),
             max_item_size: None,
             max_items: None,
         }),
@@ -79,7 +79,7 @@ async fn test_log_memory_logger() {
     // Arrange
     let config = LogConfig {
         log_type: log_config::LogTypeConfig::Memory(log_config::MemoryLogConfig {
-            log_ttl: 60,
+            log_ttl: log_config::LogTtl::from_secs(60),
             max_item_size: None,
             max_items: None,
         }),

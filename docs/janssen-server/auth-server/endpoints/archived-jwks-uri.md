@@ -9,7 +9,7 @@ tags:
 # Archived JWKS URI Endpoint
 
 
-Janssen Server supports `/jwks/archived/{kid}` metadata endpoint and publishes its Archived JSON Web Keys (JWKs) at this endpoint. This
+Janssen Server supports `/jwks/archived/{kid}` metadata endpoint and publishes its Archived JSON Web Keys (JWKS) at this endpoint. This
 endpoint publishes expired signing keys as well as expired encryption keys used by Janssen Server. RP can use these keys to validate
 signatures from Janssen Server, and also to perform encryption and decryption if keys are no longer present in `/jwks` endpoint.
 Like other metadata endpoints, this is not a secure endpoint.
@@ -31,7 +31,7 @@ This endpoint is always enabled and can not be disabled using feature flags.
 
 ## Configuration Properties
 
-Archived JWKs endpoint can be further configured using Janssen Server configuration properties listed below. When using
+Archived JWKS endpoint can be further configured using Janssen Server configuration properties listed below. When using
 [Janssen Text-based UI(TUI)](../../config-guide/config-tools/jans-tui/README.md) to configure the properties,
 navigate via `Auth Server`->`Properties`.
 

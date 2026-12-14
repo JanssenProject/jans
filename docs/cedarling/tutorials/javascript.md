@@ -400,6 +400,78 @@ For wrappers with `jsonString()`, you can keep a JSON copy. Generated wrappers
 also implement `[Symbol.dispose]()` for runtimes with explicit resource
 management.
 
+## Lock Server and TRACE in the browser
+
+In a browser, Cedarling reaches Lock Server and the Auth Server through the
+page's `fetch`, so the browser's rules apply to every request. Node.js and edge
+workers do not enforce CORS, but the certificate point below applies to them
+too. Lock Server setup is in
+[Lock Server integration](../reference/cedarling-lock-server.md), TRACE setup in
+[Cedarling TRACE](../reference/cedarling-trace.md).
+
+### CORS
+
+Lock Server does not send CORS headers, so the page cannot read its answers.
+Cedarling then does not start: it fails to get the Lock Server configuration,
+and the browser console shows a CORS error.
+
+In the proxy in front of Lock Server, add CORS to the Lock Server configuration
+endpoint (`/.well-known/lock-server-configuration`), to the TRACE configuration
+endpoint (`/.well-known/govops-trace-configuration`) and to the endpoints they
+list (audit, TRACE and policy store endpoints):
+
+- allow the application's origin and the methods `GET`, `POST` and `OPTIONS`
+- allow the request headers `Authorization` and `Content-Type`
+- expose `Retry-After`: without it, TRACE cannot read how long Lock Server asks
+  it to wait and retries on its own backoff
+
+The Auth Server endpoints that Cedarling uses for client registration and
+tokens send CORS headers themselves. In a browser extension, CORS does not
+apply when Cedarling runs in the service worker or an extension page and the
+host permissions include Lock Server. A content script runs under the web page's
+CORS rules, so it needs the CORS headers above.
+
+### gRPC transport
+
+In a browser, `CEDARLING_LOCK_TRANSPORT=grpc` and `CEDARLING_TRACE_TRANSPORT=grpc`
+send gRPC-Web, which Lock Server does not serve. Lock Server answers with plain
+gRPC, which the browser cannot read: TRACE logs `TRACE bulk request failed: gRPC
+Unknown: invalid content type: application/grpc` and drops the records. Use
+`rest`, the default, or put a proxy that translates gRPC-Web to gRPC in front
+of the `io.jans.lock.*` services, such as the Envoy `grpc_web` filter or the
+Traefik `grpcWeb` middleware. That proxy must also answer CORS for those
+services.
+
+### Certificates
+
+`CEDARLING_LOCK_ACCEPT_INVALID_CERTS` has no effect in any JavaScript runtime:
+the runtime's `fetch` checks certificates by the runtime's own settings, which
+verify them by default. The browser must trust the certificates of Lock Server
+and the Auth Server. In Node.js, add a private CA with the `NODE_EXTRA_CA_CERTS`
+environment variable.
+
+### TRACE signing key
+
+The browser has no file system, so the key can only be set inline with
+`CEDARLING_TRACE_SIGNING_KEY_PEM`. Whoever can open the page can read that key
+and sign records as the producer it is registered for. Use TRACE in the browser
+where the page's users are trusted, for example a demo or an internal tool. For
+records that must stand as evidence, run Cedarling on a server.
+
+### Page lifetime
+
+Records wait in memory until they are sent. Await `cedarling.shutDown()` at a
+point your application controls, such as logout or when the component that holds
+Cedarling unmounts: it sends what is queued once, without retries, and each
+request waits at most `CEDARLING_HTTP_REQUEST_TIMEOUT`. Do not call it from
+`beforeunload`, `pagehide` or `unload`: the browser does not wait for the
+promise and cancels the requests as the page goes away. Records still queued
+when the page closes are lost.
+
+Each page load starts a new producer chain. With
+`chainRegistrationMode: FIRST_OBSERVED`, Lock Server registers a chain for
+every load.
+
 ## Choose a runtime
 
 | Runtime | Package entry | How to initialize |

@@ -5,7 +5,6 @@
 
 //! gRPC transport implementation for Lock Server communication.
 
-#[cfg(not(target_arch = "wasm32"))]
 use std::time::Duration;
 
 use async_trait::async_trait;
@@ -15,11 +14,11 @@ use tonic::metadata::{Ascii, MetadataValue};
 #[cfg(not(target_arch = "wasm32"))]
 use tonic::transport::{Channel, ClientTlsConfig};
 #[cfg(target_arch = "wasm32")]
-use tonic_web_wasm_client::Client;
+use tonic_web_wasm_client::{Client, options::FetchOptions};
 
 use crate::{
     lock::{
-        LockLogEntry,
+        LockAccessToken, LockLogEntry,
         grpc_failure::GrpcFailure,
         proto::{
             BulkHealthRequest, BulkLogRequest, BulkTelemetryRequest, HealthEntry, LogEntry,
@@ -36,8 +35,8 @@ use crate::{
     log::{LogWriter, LoggerWeak},
 };
 
-#[cfg(not(target_arch = "wasm32"))]
-/// Duration to wait for each gRPC request
+/// Duration to wait for each gRPC request. On WASM `fetch` has no timeout of
+/// its own, so it is set there too.
 const GRPC_REQUEST_TIMEOUT: Duration = Duration::from_secs(10);
 
 pub(crate) struct GrpcTransport {
@@ -45,21 +44,29 @@ pub(crate) struct GrpcTransport {
     client: AuditServiceClient<Channel>,
     #[cfg(target_arch = "wasm32")]
     client: AuditServiceClient<Client>,
-    /// Parsed once: an access token that is not a valid header value fails here,
-    /// not on every attempt.
     authorization: MetadataValue<Ascii>,
     logger: Option<LoggerWeak>,
 }
 
 impl GrpcTransport {
     /// Constructs a new [`GrpcTransport`]
+    #[cfg_attr(
+        target_arch = "wasm32",
+        expect(
+            clippy::unnecessary_wraps,
+            reason = "only the native channel can fail to build"
+        )
+    )]
     pub(crate) fn new(
         endpoint: impl Into<String>,
-        access_token: &str,
+        access_token: &LockAccessToken,
         logger: Option<LoggerWeak>,
     ) -> Result<Self, TransportError> {
         #[cfg(target_arch = "wasm32")]
-        let client = AuditServiceClient::new(Client::new(endpoint.into()));
+        let client = AuditServiceClient::new(Client::new_with_options(
+            endpoint.into(),
+            FetchOptions::new().timeout(GRPC_REQUEST_TIMEOUT),
+        ));
 
         #[cfg(not(target_arch = "wasm32"))]
         let client = AuditServiceClient::new(
@@ -72,7 +79,7 @@ impl GrpcTransport {
 
         Ok(Self {
             client,
-            authorization: format!("Bearer {access_token}").parse()?,
+            authorization: access_token.grpc_metadata(),
             logger,
         })
     }
@@ -256,7 +263,7 @@ mod test {
     };
 
     use crate::lock::transport::test_utils::{
-        malformed_log_item, sample_health_item, sample_log_item, sample_metric_item,
+        malformed_log_item, sample_health_item, sample_log_item, sample_metric_item, test_token,
     };
 
     // Mock gRPC server for testing
@@ -498,7 +505,7 @@ mod test {
     #[tokio::test]
     async fn test_send_logs_success() {
         let (addr, mut rx, _, _) = start_mock_server(false).await;
-        let transport = GrpcTransport::new(format!("http://{addr}"), "test-token", None)
+        let transport = GrpcTransport::new(format!("http://{addr}"), &test_token(), None)
             .expect("the gRPC transport is built");
 
         let entries = vec![sample_log_item()];
@@ -521,7 +528,7 @@ mod test {
     #[tokio::test]
     async fn test_send_logs_empty() {
         let (addr, mut rx, _, _) = start_mock_server(false).await;
-        let transport = GrpcTransport::new(format!("http://{addr}"), "test-token", None)
+        let transport = GrpcTransport::new(format!("http://{addr}"), &test_token(), None)
             .expect("the gRPC transport is built");
 
         let err = transport
@@ -540,7 +547,7 @@ mod test {
     #[tokio::test]
     async fn test_send_logs_malformed_json() {
         let (addr, _, _, _) = start_mock_server(false).await;
-        let transport = GrpcTransport::new(format!("http://{addr}"), "test-token", None)
+        let transport = GrpcTransport::new(format!("http://{addr}"), &test_token(), None)
             .expect("the gRPC transport is built");
 
         let entries = vec![malformed_log_item()];
@@ -560,7 +567,7 @@ mod test {
     #[tokio::test]
     async fn test_send_logs_server_error() {
         let (addr, _, _, _) = start_mock_server(true).await;
-        let transport = GrpcTransport::new(format!("http://{addr}"), "test-token", None)
+        let transport = GrpcTransport::new(format!("http://{addr}"), &test_token(), None)
             .expect("the gRPC transport is built");
 
         let entries = vec![sample_log_item()];
@@ -585,7 +592,7 @@ mod test {
     #[tokio::test]
     async fn test_send_logs_partial_malformed() {
         let (addr, mut rx, _, _) = start_mock_server(false).await;
-        let transport = GrpcTransport::new(format!("http://{addr}"), "test-token", None)
+        let transport = GrpcTransport::new(format!("http://{addr}"), &test_token(), None)
             .expect("the gRPC transport is built");
 
         let entries = vec![sample_log_item(), malformed_log_item(), sample_log_item()];
@@ -607,7 +614,7 @@ mod test {
     #[tokio::test]
     async fn test_send_logs_multiple_entries() {
         let (addr, mut rx, _, _) = start_mock_server(false).await;
-        let transport = GrpcTransport::new(format!("http://{addr}"), "test-token", None)
+        let transport = GrpcTransport::new(format!("http://{addr}"), &test_token(), None)
             .expect("the gRPC transport is built");
 
         let entries = vec![sample_log_item(), sample_log_item(), sample_log_item()];
@@ -630,7 +637,7 @@ mod test {
     #[tokio::test]
     async fn test_send_logs_with_all_fields() {
         let (addr, mut rx, _, _) = start_mock_server(false).await;
-        let transport = GrpcTransport::new(format!("http://{addr}"), "test-token", None)
+        let transport = GrpcTransport::new(format!("http://{addr}"), &test_token(), None)
             .expect("the gRPC transport is built");
 
         let entries = vec![sample_log_item()];
@@ -660,7 +667,7 @@ mod test {
     #[tokio::test]
     async fn test_send_logs_with_missing_optional_fields() {
         let (addr, mut rx, _, _) = start_mock_server(false).await;
-        let transport = GrpcTransport::new(format!("http://{addr}"), "test-token", None)
+        let transport = GrpcTransport::new(format!("http://{addr}"), &test_token(), None)
             .expect("the gRPC transport is built");
 
         let entries = vec![sample_log_item()];
@@ -682,7 +689,7 @@ mod test {
     #[tokio::test]
     async fn test_send_logs_large_batch() {
         let (addr, mut rx, _, _) = start_mock_server(false).await;
-        let transport = GrpcTransport::new(format!("http://{addr}"), "test-token", None)
+        let transport = GrpcTransport::new(format!("http://{addr}"), &test_token(), None)
             .expect("the gRPC transport is built");
 
         let entries: Vec<_> = (0..100).map(|_| sample_log_item()).collect();
@@ -702,7 +709,7 @@ mod test {
     #[tokio::test]
     async fn test_send_telemetry_success() {
         let (addr, _, mut telemetry_rx, _) = start_mock_server(false).await;
-        let transport = GrpcTransport::new(format!("http://{addr}"), "test-token", None)
+        let transport = GrpcTransport::new(format!("http://{addr}"), &test_token(), None)
             .expect("the gRPC transport is built");
 
         let entries = vec![sample_metric_item()];
@@ -797,7 +804,7 @@ mod test {
     #[tokio::test]
     async fn test_send_health_success() {
         let (addr, _, _, mut health_rx) = start_mock_server(false).await;
-        let transport = GrpcTransport::new(format!("http://{addr}"), "test-token", None)
+        let transport = GrpcTransport::new(format!("http://{addr}"), &test_token(), None)
             .expect("the gRPC transport is built");
 
         let entries = vec![sample_health_item()];
@@ -829,7 +836,7 @@ mod test {
     #[tokio::test]
     async fn test_send_health_empty() {
         let (addr, _, _, mut health_rx) = start_mock_server(false).await;
-        let transport = GrpcTransport::new(format!("http://{addr}"), "test-token", None)
+        let transport = GrpcTransport::new(format!("http://{addr}"), &test_token(), None)
             .expect("the gRPC transport is built");
 
         let err = transport
@@ -851,7 +858,7 @@ mod test {
     #[tokio::test]
     async fn test_send_health_server_error() {
         let (addr, _, _, _) = start_mock_server(true).await;
-        let transport = GrpcTransport::new(format!("http://{addr}"), "test-token", None)
+        let transport = GrpcTransport::new(format!("http://{addr}"), &test_token(), None)
             .expect("the gRPC transport is built");
 
         let entries = vec![sample_health_item()];
@@ -876,7 +883,7 @@ mod test {
     #[tokio::test]
     async fn test_send_health_large_batch() {
         let (addr, _, _, mut health_rx) = start_mock_server(false).await;
-        let transport = GrpcTransport::new(format!("http://{addr}"), "test-token", None)
+        let transport = GrpcTransport::new(format!("http://{addr}"), &test_token(), None)
             .expect("the gRPC transport is built");
 
         let entries: Vec<_> = (0..100).map(|_| sample_health_item()).collect();
@@ -955,7 +962,7 @@ mod test {
         use crate::lock::proto::{self, AuditResponse, BulkLogRequest};
         use crate::lock::transport::AuditKind;
         use crate::lock::transport::grpc::GrpcTransport;
-        use crate::lock::transport::test_utils::sample_log_item;
+        use crate::lock::transport::test_utils::{sample_log_item, test_token};
 
         const MAX_RETRIES: usize = 2;
 
@@ -1089,7 +1096,7 @@ mod test {
 
         /// Runs a log worker on one entry until it is sent or dropped.
         async fn flush_one_entry(origin: &str) {
-            let transport = GrpcTransport::new(origin, "test-token", None).expect("transport");
+            let transport = GrpcTransport::new(origin, &test_token(), None).expect("transport");
             let mut worker = AuditWorker::new(
                 Duration::from_secs(60),
                 Arc::new(transport),
