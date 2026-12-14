@@ -33,6 +33,17 @@ components:
       required:
       - decision
       type: object
+    EntityMapping:
+      additionalProperties: false
+      properties:
+        entity_type:
+          type: string
+        id:
+          type: string
+      required:
+      - entity_type
+      - id
+      type: object
     Error:
       additionalProperties: false
       properties:
@@ -91,30 +102,57 @@ components:
         id:
           type: string
         properties:
-          additionalProperties: {}
+          anyOf:
+          - $ref: '#/components/schemas/ResourceProperties'
+          - nullable: true
+            type: object
           default: null
-          nullable: true
-          type: object
         type:
           type: string
       required:
       - id
       - type
       type: object
+    ResourceProperties:
+      additionalProperties: true
+      properties:
+        cedar_entity_mapping:
+          $ref: '#/components/schemas/EntityMapping'
+      type: object
     Subject:
       properties:
         id:
           type: string
         properties:
-          additionalProperties: {}
+          anyOf:
+          - $ref: '#/components/schemas/SubjectProperties'
+          - nullable: true
+            type: object
           default: null
-          nullable: true
-          type: object
         type:
           type: string
       required:
       - id
       - type
+      type: object
+    SubjectProperties:
+      additionalProperties: true
+      properties:
+        tokens:
+          items:
+            $ref: '#/components/schemas/Token'
+          maxItems: 50
+          type: array
+      type: object
+    Token:
+      properties:
+        mapping:
+          type: string
+        payload:
+          type: string
+      required:
+      - mapping
+      - payload
       type: object
     WellKnown:
       properties:
