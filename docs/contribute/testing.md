@@ -62,11 +62,44 @@ While contributing documentation to official Janssen
 Project [documentation](https://jans.io/docs/) it is important
 to ensure the following.
 
-- Changes adhere to the [style guidelines](../CONTRIBUTING.md#documentation-style-guide) 
+- Changes adhere to the [style guidelines](../docs-contributing.md#documentation-style-guide)
+- Changes have no Vale warnings or errors
 - Changes have been proofread to remove any typographical or grammatical errors
 - If section titles are being updated or removed, check and update any reference
 links to that section.
 - Changes render correctly on the documentation static site
+
+### Check documentation with Vale
+
+[Vale](https://vale.sh) checks documentation against the style rules configured in `.vale.ini` at the repository root.
+
+1. Install Vale using one of the methods in the [Vale installation guide](https://vale.sh/docs/install). For example:
+
+    ```bash
+    # macOS
+    brew install vale
+
+    # Windows
+    choco install vale
+    ```
+
+    On Linux, download the binary from the [Vale releases page](https://github.com/errata-ai/vale/releases).
+
+1. From the repository root, download the configured styles:
+
+    ```bash
+    vale sync
+    ```
+
+1. Check each changed file:
+
+    ```bash
+    vale docs/path/to/file.md
+    ```
+
+New content must have no Vale warnings or errors. Vale checks the whole file, so leave alerts on unchanged text alone unless editing that text.
+
+### Preview the documentation site
 
 The command below will check out the documentation and deploy the static site
 locally. Any changes made to the local documentation will be live reloaded
