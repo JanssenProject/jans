@@ -4,147 +4,166 @@ These rules apply to all files under `docs/` and to any prose, guides, or `READM
 
 ## Writing Style Rules
 
-Write direct, specific, verifiable prose. Avoid patterns that mark machine-generated text.
+- Consult [CONTRIBUTING.md](CONTRIBUTING.md) before writing or editing documentation.
+- Use direct writing style.
+    - Use 
+      ```
+      The FIDO2 server exposes read-only endpoints that make the trust state visible. They are diagnostics
+      only.
+      ```
+      instead of
+      ```
+      Trust misconfiguration is one of the harder FIDO2 problems to diagnose, because it reaches the end user
+      as a generic registration failure. An authenticator that was working yesterday starts being rejected,
+      and nothing in the response says why.
 
-### Core Rules
+      The FIDO2 server exposes read-only endpoints that make the trust state visible. They are diagnostics
+      only — they never change attestation behavior.
+      ```
 
-1. **No em dashes.** Never use the em dash character in prose. Use a comma, semicolon, colon, period, or parentheses, or split the sentence.
-2. **No unsourced statistics.** Every number must be real and attributable to source code, logs, or a named reference.
-3. **No parenthetical clarifications in headings.** Keep headings concise and direct.
-4. **No intensifiers.** Cut words like `extremely`, `dramatically`, `exceptionally`, `significantly`, `incredibly`, `remarkably`, `truly`, `absolutely`, and `literally`. Replace them with the measured fact.
-5. **No hollow statements.** End every claim with a concrete, verifiable detail, or delete the sentence.
-6. **No repeated talking points.** State each point once.
-7. **Vary structure.** Avoid three consecutive sections or paragraphs with identical layout, uniform 3-4 sentence paragraphs, or monotone 15-20 word sentences.
-8. **Reference without narrating.** Omit `as discussed above` or `as we will see`. Make the connection and move on.
-9. **No performative urgency.** Include a concrete consequence (deadline, failure mode, or breaking change) or cut the urgency.
-10. **No scare quotes on normal words.** Use quotation marks only for exact quotes from a named source or literal UI/config strings.
-11. **No filler phrases.** Omit openers and closers like `In today's world`, `It's important to note`, `When it comes to`, `At the end of the day`, `In conclusion`, and `To sum up`.
-12. **Never start with `Whether you're` or `By [gerund]`.** Open on the subject or action directly.
-13. **Write like an engineer, not a copywriter.** If a sentence could appear on a generic marketing page unchanged, delete it or anchor it to a specific file, command, flag, or behavior.
-14. **No synthetic enthusiasm.** Do not use exclamation marks for emphasis or cheerleading.
-15. **No weasel words or hedging overload.** Avoid `helps ensure`, `may be able to`, and `can potentially`. State what happens. Keep hedging markers (`may`, `might`, `could`, `probably`, `usually`) to at most three per paragraph, and only where behavior is genuinely conditional.
-16. **No narrative, dramatic, or generic headings.** Headings must describe the section content technically, in Title Case per [CONTRIBUTING.md](CONTRIBUTING.md#headings).
-17. **No fabricated scenarios, history, or attributions.** Never invent incident stories, dates, milestones, or quotes.
-18. **No AI transition phrases.** Replace `Furthermore`, `Moreover`, `Notwithstanding`, `That being said`, `At its core`, `In essence`, and `It is worth noting that` with `also`, `and`, `but`, `however`, or `still`.
-19. **No AI verbs.** Replace `delve`, `leverage`, `utilize`, `facilitate`, `foster`, `bolster`, `underscore`, `unveil`, metaphorical `navigate`, `streamline`, `endeavour`, `ascertain`, and `elucidate` with plain equivalents.
-20. **No academic AI tells.** Replace `shed light on`, `pave the way for`, `a myriad of`, `a plethora of`, `paramount`, `pertaining to`, `prior to`, `subsequent to`, `in light of`, `with respect to`, `in terms of`, and `the fact that`.
-21. **Quote sources accurately.** Match quoted text word for word, name the source, and format quotes longer than 15 words as a block quote.
-22. **No research-process narration.** Report supported facts only. Do not write `could not be located`, `was not found`, or `no record was found`.
-23. **Differentiate by root cause.** When contrasting two versions, components, or behaviors, name the exact part, version, config key, or mechanism that differs.
-24. **Avoid contrasting parallelisms.** Do not overuse `It's not X, it's Y` or `The issue isn't X. The issue is Y` (limit to at most two per 500 words).
+## Vale Rule Checks
 
-### Worked Examples
+Run Vale checks after updating documentation and fix warnings and anything more severe than that.
 
-```text
-Rule 1 (No em dashes):
-WRONG: "The token — which is signed with RS256 — expires quickly."
-RIGHT: "The token is signed with RS256 and expires after 3600 seconds."
+Following is a sub-set of styles checked by Vale. Generate prose that follow these guidelines.
 
-Rule 4 (No intensifiers):
-WRONG: "The new cache is significantly faster than the previous implementation."
-RIGHT: "The Redis cache reduced token lookup latency from 45 ms to 4 ms."
+- Check claims stated without exceptions; keep absolute wording only when evidence supports it.
+- Replace vague this or that references with the specific subject, then state what it does.
+- Remove stock affirmations and state the actual point without celebratory framing.
+- Replace generic adjective-and-noun combinations with a concrete description of the feature or behavior.
+- Replace familiar AI-style cliches with specific facts about the system or task.
+- Remove headings that announce the next section; use a heading that names its subject.
+- Describe measurable behavior instead of judging a tool with human character traits.
+- Describe what a tool checks or produces; do not imply that it thinks or understands.
+- Replace human-like explanations assigned to systems with a direct account of their behavior.
+- Say what a component contains or stores instead of claiming it "holds" an item.
+- Explain what an identifier denotes, specifies, or references instead of saying it names something.
+- Identify which processing stage handles a value or where the result is sent.
+- Present the listed items or measured figures directly instead of announcing their count first.
+- Remove polite sign-offs and end the document after its final useful fact.
+- Replace casual judgments with a direct statement supported by a concrete reason.
+- Use lowercase after a colon unless the next word is a proper noun.
+- Remove conclusion announcements and end with the document's final point.
+- Split a trailing consequence after a comma into a separate, direct statement.
+- Replace participle-based consequence tails with a direct statement of the effect.
+- State the positive claim directly instead of framing it as "not X, but Y."
+- State the claim directly without adding a trailing negative contrast.
+- Explain what a totality word rules out, or remove it when no contrast is stated.
+- Remove wording that apologizes for or pre-defends a claim before stating it.
+- State what ran out, failed, or slowed and give the relevant limit or quantity.
+- Describe the challenges directly instead of using a formulaic despite-clause.
+- Format literal double-hyphen command flags as code; use standard punctuation elsewhere.
+- Replace em dash punctuation with a comma, period, or parentheses.
+- Remove italics used only to stress ordinary words in a sentence.
+- Remove a modifier that adds no meaning and keep the concrete noun it describes.
+- Remove multiple empty modifiers and keep the concrete noun they describe.
+- State which behavior the check rejects or allows instead of using enforcement imagery.
+- Explain what the check missed and why, rather than describing it as evasion.
+- Replace headings that announce an explanation with the actual topic.
+- Open with the point itself rather than telling readers an explanation is coming.
+- State a clear position or remove a hedge that implies unsupported balance.
+- Make the claim directly without suggesting access to privileged information.
+- Describe the cause and effect directly rather than saying one thing breeds another.
+- State what a component contains or entails without using a carrying metaphor.
+- State the doubt or effect directly rather than using a figurative casting verb.
+- Say that validation passed instead of describing it as clearing a hurdle.
+- State the work requirement directly instead of saying the work demands it.
+- Avoid disguise metaphors ("disguised as", "masquerading as", "pretends to be", "under the guise of"). State what the thing is and how it differs from what it resembles.
+- State the source of a result or the basis for a comparison directly.
+- Describe what an operation returns or requires without using a wage metaphor.
+- Avoid figurative "falls" ("falls short", "falls under the scope", "falls into this category", "falls through the cracks"). State the shortfall or the category directly.
+- Say that a rule matches or reports a condition instead of saying it fires.
+- Present the comparison or claim directly without saying it holds.
+- Replace an idiom with the literal outcome or operation it describes.
+- Explain how the mechanism changes an item instead of saying it keeps a state.
+- Describe the literal operation, such as merging changes or routing a request.
+- State what a feature adds or enables without saying it lends support.
+- Identify where an item is defined or stored, such as a file or component.
+- Describe the observable behavior instead of calling emphasis loud.
+- Say that a system creates an identifier or requests a token.
+- Explain which concrete object or operation a figurative noun represents.
+- Identify the file that defines an item or the tool that writes it.
+- State the measurable benefit or cost instead of using a payment metaphor.
+- Give a measured count, or use a plain quantity such as a few or many.
+- Describe the observable lack of activity instead of calling it quiet.
+- Say which resource a component uses or which fallback it selects.
+- Describe the dependency or mechanism instead of saying a feature rides on it.
+- Describe the component's actual operation instead of using a figurative running verb.
+- Avoid figurative "sees" ("sees heavy use", "saw a spike in", "2024 saw the introduction of"). Say who uses the feature or what changed.
+- Avoid settlement metaphors ("settles the question", "once the dust settles", "settled into its final form"). Give the conclusion with its evidence, or describe the stable state.
+- Specify the structure, format, dimensions, or pattern meant by the metaphor.
+- State the literal relation, such as where a value is located or which component contains it.
+- Say that a value remains unchanged or describe the behavior it avoids.
+- State the effect or tradeoff directly instead of using a striking metaphor.
+- State what reported the problem and when it was reported.
+- Specify which records or values the operation removes or replaces.
+- Describe data movement literally by stating where it is sent or copied.
+- Say that input matches a condition instead of saying it trips a rule.
+- State the result or benefit directly instead of calling it a win.
+- Describe what something does or costs instead of judging its value.
+- Remove intensifiers that add no evidence or precision to the sentence.
+- Delete stock phrases that add no information and leave the sentence's meaning unchanged.
+- Replace unnecessarily formal terms with plain words such as use, help, or start.
+- Remove formal transitions or replace them with a simple connector between points.
+- Say what was merged, added, or combined, and identify where each part went.
+- Describe the literal change instead of using a growth metaphor.
+- Remove throat-clearing uncertainty and state the supported point directly.
+- Address the issue directly or remove the empty acknowledgment.
+- Use the configured spelling or compound form consistently across the document.
+- Complete the comparison with than and identify the baseline being compared.
+- State what happened and identify the next concrete step.
+- Fold a noun-phrase label into the sentence that gives the actual explanation.
+- Remove announcements about a list and present its contents directly.
+- Replace promotional headings with neutral headings that describe the topic.
+- Remove comments about the text itself or replace them with useful information.
+- Remove emphatic closing lines or integrate their factual point into nearby prose.
+- Replace dramatic closing headings with headings that describe their section.
+- State what stopped or was preserved without using a death metaphor.
+- Describe the actual operation, such as passing a value or depending on a component.
+- Write the identifier itself or specify which identifier the sentence refers to.
+- State the point directly instead of using a story-like transition.
+- Negate the verb directly instead of placing no before its object.
+- Negate the verb once, then state the action that still occurs.
+- State who performs the action instead of announcing an absence.
+- Avoid scope changes written as nouns ("the widening", "the narrowing", "the tightening"). Make the changed rule the subject and say what it matches now.
+- Rewrite stacked nouns as a phrase that makes their relationships clear.
+- Replace a generic opening with the specific point of the paragraph.
+- State that the outcome follows from the design instead of calling it inevitable.
+- Replace flagged terms with specific wording or common alternatives.
+- Replace flagged verbs with direct verbs that describe the action.
+- Combine clipped parallel sentences or vary their structure to improve flow.
+- Remove a trailing participle phrase or replace it with a concrete result.
+- State what an item does or what it is for instead of calling it the point.
+- Replace promotional praise with neutral wording and verifiable details.
+- Put the claim first and remove the "What ... is" sentence frame.
+- Specify the actual safeguard or remove the precautionary cliche.
+- State what connects and explain the reason for the connection.
+- Remove restatement phrases or combine both cases into the sentence with the point.
+- Remove rhetorical flourishes or rewrite them as direct statements.
+- State the point directly instead of posing and answering a rhetorical question.
+- Make the scope the subject of its own sentence rather than a fronted label.
+- Rewrite the passage so it works without references to other parts of the text.
+- Replace semicolons with periods when two independent sentences read more clearly.
+- Use a natural transition or present the steps as an actual list.
+- Replace inflated serves-as wording with is or are.
+- Remove empty noun-and-copula openings and start with the actual claim.
+- Use a specific action or object instead of a vague delivery verb.
+- Vary repeated sentence openings or combine the statements into one.
+- Remove one hedge or replace stacked uncertainty with a measured figure.
+- Describe the actual mechanism or advantage without strategy buzzwords.
+- State what the subject does without inventing an alternative position.
+- Present the content instead of narrating what the section will cover.
+- Remove a label that repeats the clause before it.
+- Remove automatic praise that sounds insincere or unrelated to the facts.
+- Lead with the subject, then mention the tool used to perform the action.
+- Avoid "all" or "every" on the object ("handles all edge cases", "covers every scenario"). List the cases checked or drop the quantifier.
+- Avoid "All" or "Every" as the subject ("All inputs are validated", "All tests pass"). List the cases checked or drop the quantifier.
+- Explain the subject directly instead of announcing that it will be unpacked.
+- Remove artificial urgency or state the concrete deadline, risk, or cost.
+- Identify the source of an attributed claim or remove the attribution.
+- Restructure a series of exactly three parallel verbs or change its item count.
+- Vary paragraphs that contain multiple three-verb lists.
+- Remove wrap-up sections or rename them to describe the actual topic.
 
-Rule 5 (No hollow statements):
-WRONG: "This setting has a major impact on cluster stability."
-RIGHT: "Setting `maxConnections` below 10 drops concurrent OIDC token requests under load."
 
-Rule 7 (Vary section structure):
-WRONG: Three consecutive sections each opening with "In [version], [component] added [feature]. This affects [users]. Configure it via [file]."
-RIGHT: Vary paragraph count, sentence length, and opening pattern across sections.
 
-Rule 11 (No filler phrases):
-WRONG: "In today's world, OAuth security is critical for modern applications."
-RIGHT: "Janssen Auth Server requires PKCE (`S256`) for public clients."
-
-Rule 13 (Engineer, not copywriter):
-WRONG: "Users deserve a seamless and secure authentication experience."
-RIGHT: "Enabling FIDO2 passwordless login removes password storage from `jans-auth-server`."
-
-Rule 15 (No weasel words):
-WRONG: "Disabling this flag may potentially affect token validation."
-RIGHT: "Setting `validateTokenSignature` to `false` skips JWKS signature checks."
-
-Rule 16 (No dramatic headings):
-WRONG: "The Hidden Danger of Unbounded Token Lifetimes"
-RIGHT: "Security Risks of Long-Lived Access Tokens"
-
-Rule 23 (Root-cause differentiation):
-WRONG: "Janssen 1.1+ is unaffected and uses the new backend."
-RIGHT: "Janssen 1.1 replaced the in-memory session map with Redis-backed `SessionIdService`, preventing session loss on pod restart."
-```
-
-### Banned Words, Phrases, and Tells
-
-Check drafts against these lists before finalizing.
-
-#### Verbs and Plain Replacements
-
-| Avoid | Use Instead |
-| --- | --- |
-| `delve` (into) | `explore`, `examine`, `look at` |
-| `leverage` | `use`, `apply` |
-| `utilize` / `utilise` | `use` |
-| `facilitate` | `help`, `enable`, `support` |
-| `foster` | `encourage`, `support`, `develop` |
-| `bolster` | `strengthen`, `reinforce` |
-| `underscore` | `highlight`, `stress` |
-| `unveil` | `reveal`, `show`, `introduce` |
-| `navigate` (metaphorical) | `manage`, `handle`, `work through` |
-| `streamline` | `simplify` |
-| `endeavour` | `try`, `attempt` |
-| `ascertain` | `find out`, `determine` |
-| `elucidate` | `explain`, `clarify` |
-
-#### Adjectives, Intensifiers, and Metaphorical Nouns
-
-- **Adjectives:** `robust`, `comprehensive`, `pivotal`, `crucial`, `vital`, `transformative`, `cutting-edge`, `groundbreaking`, `innovative`, `seamless`, `intricate`, `nuanced`, `multifaceted`, `holistic`
-- **Intensifiers:** `extremely`, `dramatically`, `exceptionally`, `significantly`, `incredibly`, `remarkably`, `truly`, `absolutely`, `literally`, `basically`, `actually`, `clearly`, `obviously`, `quite`, `really`, `very`
-- **Metaphorical nouns (literal use only):** `tapestry`, `symphony`, `beacon`, `realm`, `testament`, `landscape`, `ecosystem`
-
-#### Transitions, Academic Tells, and Formulaic Phrases
-
-| Avoid | Use Instead |
-| --- | --- |
-| `furthermore`, `moreover` | `also`, `and` |
-| `notwithstanding`, `that being said` | `despite`, `however`, `still` |
-| `at its core`, `in essence` | state directly |
-| `to put it simply` | `in short` |
-| `it is worth noting that` | `note that`, or state directly |
-| `shed light on` | `clarify`, `explain` |
-| `pave the way for` | `enable`, `allow` |
-| `a myriad of`, `a plethora of` | `many`, `several` |
-| `paramount` | `essential`, `critical` |
-| `pertaining to`, `with respect to`, `in terms of` | `about`, `regarding`, `for` |
-| `prior to` / `subsequent to` | `before` / `after` |
-| `in light of` | `because of`, `given` |
-| `the fact that` | `that`, or rewrite |
-
-- **Inflated symbolism:** `provide a valuable insight`, `left an indelible mark`, `play a significant role in shaping`, `an unwavering commitment`, `open a new avenue`, `a stark reminder`, `gain a comprehensive understanding`, `serves as a testament`, `watershed moment`, `deeply rooted`
-
-#### Heading Anti-Patterns
-
-| Pattern | Bad Example | Good Replacement |
-| --- | --- | --- |
-| `The [Concept] Trap` | `The Initialization Trap` | `Token Initialization Errors in jans-auth-server` |
-| `The [Adjective] [Noun]` | `The Hidden Danger` | `Session Loss After Unclean Pod Shutdown` |
-| `Why [Action] [Dramatic Verb]` | `Why Misconfiguration Breaks Everything` | `How Invalid JWKS URLs Cause 500 Errors` |
-| `[Noun]: The [Adjective] [Noun]` | `Encryption: The Hidden Trap` | `AES-256 Key Rotation in jans-config-api` |
-
-#### Hallucinated Markup and Exclusion Zones
-
-- **Zero tolerance for AI citation artifacts:** Remove any occurrence of `oaicite`, `contentReference`, `grok_card`, `attributableIndex`, or `turn0search0`.
-- **Exclusion zones:** Literal UI directions (such as `Navigate to Configuration > Authentication`), exact source quotes, verbatim names/titles, and code or config snippets are valid and exempt from banned-word checks.
-
-## Contribution and Formatting Reference
-
-Consult [CONTRIBUTING.md](CONTRIBUTING.md) before writing or editing documentation:
-
-- Follow [Documentation Style Guide](CONTRIBUTING.md#documentation-style-guide) for page setup, Title Case headings, tags (max 6, lowercase, single-word), lists, tables, relative `.md` links, and the `replace-janssen-version` release marker.
-- Use the [Glossary of Terms](CONTRIBUTING.md#glossary-of-terms) (`Janssen Project`, `Janssen Server`, `jans-auth-server`) consistently.
-
-## Verification and Validation
-
-- Verify every command, flag, property name, endpoint, and default value against the source code or a running server. Do not guess.
-- Write only what the reader needs to complete the task. Omit intros that restate the title and omit closing summaries.
-- Test rendering locally with Zensical when modifying `docs/` (see [testing documentation](contribute/testing.md#contributing-to-the-documentation)).
-- Run `vale <changed files>` from the repository root (uses `.vale.ini` and `.github/vale/styles/Jans`). Fix alerts on lines you changed; leave unrelated existing text alone. An alert may stay when the flagged word is the exact technical term.
