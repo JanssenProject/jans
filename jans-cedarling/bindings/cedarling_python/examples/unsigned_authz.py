@@ -5,7 +5,7 @@
 
 """Unsigned authorization -- authorize requests without JWT tokens.
 
-Use ``authorize_unsigned`` when callers are *not* identified by JWTs
+Use ``authorize`` when callers are *not* identified by JWTs
 (e.g. internal services, background jobs, or test harnesses).  Instead
 of tokens you supply an optional **principal** directly as an EntityData
 object together with a Cedar action and resource.
@@ -89,7 +89,7 @@ def main():
     )
 
     try:
-        result = instance.authorize_unsigned(request)
+        result = instance.authorize(request)
     except authorize_errors.AuthorizeError as e:
         print(f"Authorization error: {e}")
         return
