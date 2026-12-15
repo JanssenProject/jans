@@ -73,7 +73,7 @@ links to that section.
 
 [Vale](https://vale.sh) checks documentation against the style rules configured in `.vale.ini` at the repository root.
 
-1. Install Vale using one of the methods in the [Vale installation guide](https://vale.sh/docs/install). For example:
+1. Install Vale using a method in the [Vale installation guide](https://vale.sh/docs/install):
 
     ```bash
     # macOS
@@ -101,9 +101,10 @@ New content must have no Vale warnings or errors. Vale checks the whole file, so
 
 ### Preview the documentation site
 
-The command below will check out the documentation and deploy the static site
-locally. Any changes made to the local documentation will be live reloaded
-on the locally deployed static site.
+Follow the steps below to preview the documentation site locally.
+
+Run the command below to checkout the documentation directory from Janssen Server.
+If you already have Janssen project checkout locally, then you can skip this step.
 
 ```bash
 git clone --depth 100 --filter blob:none --no-checkout https://github.com/janssenproject/jans \
@@ -111,8 +112,13 @@ git clone --depth 100 --filter blob:none --no-checkout https://github.com/jansse
     && git sparse-checkout init --cone \
     && git checkout main \
     && git sparse-checkout add docs \
-    && git sparse-checkout add --skip-checks mkdocs.yml \
-    && cd docs \
+    && git sparse-checkout add --skip-checks mkdocs.yml
+```
+
+To preview the site, run each command from the `docs` directory in the checkout. Changes reload automatically:
+
+```bash
+    cd docs \
     && poetry install --no-root \
     && poetry run zensical serve -f ../mkdocs.yml
 ```

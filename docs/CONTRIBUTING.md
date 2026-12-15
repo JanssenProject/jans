@@ -2,7 +2,7 @@
 
 This guide provides the information and resources needed to contribute to the Janssen Project.
 
-Contributions are not limited to code. The project also needs documentation and guides, testing, answers on the forums and chat, PR reviews, DevOps and CI/CD work, usability feedback, and outreach. Sharing metrics also helps the project understand how the software performs in the wild.
+Contributions are not limited to code. The project also needs documentation and guides, testing, answers on the forums and chat, PR reviews, DevOps and CI/CD work, usability feedback, and outreach. Sharing metrics from production and community test environments helps the project understand how the software performs.
 
 ## Join the Community
 
@@ -39,7 +39,7 @@ Open one of the following kinds of issues:
 * **Feature request**: Propose a new feature. Explain the intent so others can understand and discuss it
 * **Failing tests**: Report a flaky test or a broken build
 
-**Security vulnerabilities**: Do not open public issues for security vulnerabilities. Report them privately by email to <security@gluu.org>. Include the nature of the problem and, if applicable, steps to reproduce it.
+**Security vulnerabilities**: Do not open public issues for security vulnerabilities. Report them privately by email to <security@jans.io>. Include the nature of the problem and, if applicable, steps to reproduce it.
 
 Issues are the best way to get involved:
 
@@ -105,7 +105,7 @@ Prefix branch names with the component name, for example `jans-core-mybranch`.
 #### PRs
 
 * PR titles must follow [Conventional Commits v1.0.0](https://www.conventionalcommits.org/en/v1.0.0/). This keeps merge commit messages in line with commit message standards
-* Squash commits into a small number of cohesive commits before raising a PR
+* Squash related commits before raising a PR
 * Rebase the PR on the `main` branch to minimize conflicts at merge time
 * Include only changes related to the target feature or issue. Create a separate PR for formatting or unrelated fixes
 * Include relevant documentation changes

@@ -177,5 +177,9 @@ grype.json
 
 CLAUDE.md
 
+# Vale packages are downloaded; Jans contains project rules.
+/.github/vale/styles/*
+!/.github/vale/styles/Jans/
+
 # integration-test build cache staged on the runner (see .github/workflows/test-integration.yml)
 /ci-cache/
