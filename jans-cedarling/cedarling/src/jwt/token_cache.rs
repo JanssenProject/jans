@@ -192,7 +192,7 @@ impl TokenCache {
         let result = cache
             .write()
             .expect("token cache mutex shouldn't be poisoned")
-            .set(key, token, expired_at, &index_keys);
+            .set(key, token, expired_at, index_keys);
         if let Err(err) = result {
             self.log_warn(format!("could not set token to token cache: {err}"));
         }

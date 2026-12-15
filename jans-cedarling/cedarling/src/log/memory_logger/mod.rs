@@ -81,7 +81,7 @@ impl MemoryLogger {
 
         let err = {
             let mut storage = self.storage();
-            match storage.set(&entry_id, json, expired_at, index_keys.as_slice()) {
+            match storage.set(&entry_id, json, expired_at, index_keys) {
                 Ok(()) => return,
                 Err(err) => err,
             }
@@ -395,50 +395,58 @@ mod tests {
     }
 
     #[test]
-    fn test_max_items_config() {
-        let default_config: ConfigSparKV = ConfigSparKV::default();
-
-        // Test default value when None
-        let logger = MemoryLogger::new(
-            MemoryLogConfig {
-                log_ttl: LogTtl::from_secs(10),
+    fn max_items_defaults_to_sparkv_and_zero_means_no_limit() {
+        struct Case {
+            max_items: Option<usize>,
+            logged: usize,
+            kept: usize,
+        }
+        let default_max = ConfigSparKV::default().max_items;
+        let cases = [
+            Case {
                 max_items: None,
-                max_item_size: None,
+                logged: default_max + 1,
+                kept: default_max,
             },
-            LogLevel::DEBUG,
-            PdpID::new(),
-            None,
-        );
-        assert_eq!(
-            logger.storage.lock().unwrap().config.max_items,
-            default_config.max_items
-        );
-
-        // Test disabled check when 0
-        let logger = MemoryLogger::new(
-            MemoryLogConfig {
-                log_ttl: LogTtl::from_secs(10),
+            Case {
                 max_items: Some(0),
-                max_item_size: None,
+                logged: default_max + 1,
+                kept: default_max + 1,
             },
-            LogLevel::DEBUG,
-            PdpID::new(),
-            None,
-        );
-        assert_eq!(logger.storage.lock().unwrap().config.max_items, 0);
-
-        // Test custom value
-        let logger = MemoryLogger::new(
-            MemoryLogConfig {
-                log_ttl: LogTtl::from_secs(10),
+            Case {
                 max_items: Some(500),
-                max_item_size: None,
+                logged: 501,
+                kept: 500,
             },
-            LogLevel::DEBUG,
-            PdpID::new(),
-            None,
-        );
-        assert_eq!(logger.storage.lock().unwrap().config.max_items, 500);
+        ];
+
+        for Case {
+            max_items,
+            logged,
+            kept,
+        } in cases
+        {
+            let logger = MemoryLogger::new(
+                MemoryLogConfig {
+                    log_ttl: LogTtl::from_secs(10),
+                    max_items,
+                    max_item_size: None,
+                },
+                LogLevel::DEBUG,
+                PdpID::new(),
+                None,
+            );
+            for _ in 0..logged {
+                logger.log_any(LogEntry::new(BaseLogEntry::new_decision_opt_request_id(
+                    None,
+                )));
+            }
+            assert_eq!(
+                logger.get_log_ids().len(),
+                kept,
+                "max_items {max_items:?} should keep {kept} of {logged} logs"
+            );
+        }
     }
 
     #[test]
@@ -595,7 +603,7 @@ mod tests {
                 &entry.get_id().to_string(),
                 LogJson::from_loggable(entry),
                 expired_at,
-                &entry.get_index_keys(),
+                entry.get_index_keys(),
             )
             .expect("the log should be stored");
     }

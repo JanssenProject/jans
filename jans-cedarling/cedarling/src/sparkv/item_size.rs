@@ -5,6 +5,6 @@
 
 /// The size a stored value counts against an item-size limit, as the value's type
 /// defines it. Only a type that implements it can have a limit.
-pub trait ItemSize {
+pub(crate) trait ItemSize {
     fn item_size(&self) -> usize;
 }

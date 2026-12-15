@@ -102,7 +102,9 @@ fn second_json() -> serde_json::Value {
 fn simple_serde_json() {
     let mut sparkv = BTreeSparKV::<serde_json::Value>::new(Config::new());
     let json = first_json();
-    sparkv.set("first", json.clone(), later(), &[]).unwrap();
+    sparkv
+        .set("first", json.clone(), later(), Vec::new())
+        .unwrap();
     let stored_first = sparkv.get("first").unwrap();
     assert_eq!(
         &json, stored_first,
@@ -116,7 +118,9 @@ fn type_serde_json() {
 
     let mut sparkv = BTreeSparKV::<serde_json::Value>::new(Config::new());
     let json = first_json();
-    sparkv.set("first", json.clone(), later(), &[]).unwrap();
+    sparkv
+        .set("first", json.clone(), later(), Vec::new())
+        .unwrap();
 
     // now make sure it's actually stored as the value, not as a String
     let kv = sparkv.get_item("first").unwrap();
@@ -137,7 +141,7 @@ fn value_over_max_item_size_is_refused() {
     let mut sparkv = BTreeSparKV::<serde_json::Value>::with_max_item_size(Config::new(), max);
 
     let error = sparkv
-        .set("first", json.clone(), later(), &[])
+        .set("first", json.clone(), later(), Vec::new())
         .expect_err("setting a value larger than max_item_size should return ItemSizeExceeded");
     assert!(
         matches!(error, super::Error::ItemSizeExceeded),
@@ -148,8 +152,12 @@ fn value_over_max_item_size_is_refused() {
 #[test]
 fn two_json_items() {
     let mut sparkv = BTreeSparKV::<serde_json::Value>::default();
-    sparkv.set("first", first_json(), later(), &[]).unwrap();
-    sparkv.set("second", second_json(), later(), &[]).unwrap();
+    sparkv
+        .set("first", first_json(), later(), Vec::new())
+        .unwrap();
+    sparkv
+        .set("second", second_json(), later(), Vec::new())
+        .unwrap();
 
     let fj = sparkv.get("first").unwrap();
     assert_eq!(
@@ -169,8 +177,12 @@ fn two_json_items() {
 #[test]
 fn drain_all_json_items() {
     let mut sparkv = BTreeSparKV::<serde_json::Value>::default();
-    sparkv.set("first", first_json(), later(), &[]).unwrap();
-    sparkv.set("second", second_json(), later(), &[]).unwrap();
+    sparkv
+        .set("first", first_json(), later(), Vec::new())
+        .unwrap();
+    sparkv
+        .set("second", second_json(), later(), Vec::new())
+        .unwrap();
 
     let all_items = sparkv.drain();
     let all_values = all_items.map(|(_, v)| v).collect::<Vec<_>>();
@@ -188,10 +200,10 @@ fn rc_json_items() {
     use std::rc::Rc;
     let mut sparkv = BTreeSparKV::<Rc<serde_json::Value>>::default();
     sparkv
-        .set("first", Rc::new(first_json()), later(), &[])
+        .set("first", Rc::new(first_json()), later(), Vec::new())
         .unwrap();
     sparkv
-        .set("second", Rc::new(second_json()), later(), &[])
+        .set("second", Rc::new(second_json()), later(), Vec::new())
         .unwrap();
 
     let all_items = sparkv.drain();

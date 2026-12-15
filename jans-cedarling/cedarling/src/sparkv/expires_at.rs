@@ -9,13 +9,12 @@ use chrono::{DateTime, Duration, Utc};
 
 /// The instant an entry expires. Built only from a positive TTL, so a stored
 /// entry was live when it was written and a TTL cannot be passed in its place.
-/// `pub` only because the `sparkv` module still is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub struct ExpiresAt(DateTime<Utc>);
+pub(crate) struct ExpiresAt(DateTime<Utc>);
 
 /// Why a TTL gives no expiry.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
-pub enum InvalidTtl {
+pub(crate) enum InvalidTtl {
     #[error("the TTL must be positive")]
     NotPositive,
     #[error("the TTL is too long to give an expiry")]

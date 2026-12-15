@@ -6,27 +6,24 @@
  */
 use super::expires_at::ExpiresAt;
 
+/// `pub(crate)` because the store aliases name it; the module is private, so only
+/// sparkv can.
 #[derive(Debug, Clone)]
-pub struct KvEntry<T> {
-    pub key: String,
-    pub value: T,
-    pub expired_at: ExpiresAt,
+pub(crate) struct KvEntry<T> {
+    pub(super) key: String,
+    pub(super) value: T,
+    pub(super) expired_at: ExpiresAt,
     /// Set once with the value, so removing the entry finds its index keys here.
-    pub index_keys: Box<[String]>,
+    pub(super) index_keys: Vec<String>,
 }
 
 impl<T> KvEntry<T> {
-    pub fn new<S: AsRef<str>>(
-        key: S,
-        value: T,
-        expired_at: ExpiresAt,
-        index_keys: &[String],
-    ) -> Self {
+    pub(super) fn new(key: &str, value: T, expired_at: ExpiresAt, index_keys: Vec<String>) -> Self {
         Self {
-            key: key.as_ref().into(),
+            key: key.to_owned(),
             value,
             expired_at,
-            index_keys: index_keys.into(),
+            index_keys,
         }
     }
 }

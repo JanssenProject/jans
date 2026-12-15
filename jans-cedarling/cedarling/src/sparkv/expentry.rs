@@ -11,13 +11,13 @@ use super::kventry::KvEntry;
 /// Ordered by expiry, then key: the set holds one entry per key, and its first
 /// entry expires next.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
-pub struct ExpEntry {
-    pub expired_at: ExpiresAt,
-    pub key: String,
+pub(super) struct ExpEntry {
+    pub(super) expired_at: ExpiresAt,
+    pub(super) key: String,
 }
 
 impl ExpEntry {
-    pub fn from_kv_entry<T>(kv_entry: &KvEntry<T>) -> Self {
+    pub(super) fn from_kv_entry<T>(kv_entry: &KvEntry<T>) -> Self {
         Self {
             key: kv_entry.key.clone(),
             expired_at: kv_entry.expired_at,
@@ -41,7 +41,7 @@ mod tests {
     #[test]
     fn test_from_kventry() {
         let expired_at = ExpiresAt::after(Utc::now(), Duration::seconds(10)).expect("positive");
-        let kv_entry = KvEntry::new("keyFromKV", "value from KV", expired_at, &[]);
+        let kv_entry = KvEntry::new("keyFromKV", "value from KV", expired_at, Vec::new());
         let exp_item = ExpEntry::from_kv_entry(&kv_entry);
         assert_eq!(
             exp_item.key, "keyFromKV",

@@ -8,16 +8,16 @@
 use chrono::Duration;
 
 #[derive(Debug, PartialEq, Clone, Copy)]
-pub struct Config {
-    pub max_items: usize,
-    pub max_ttl: Duration,
-    pub auto_clear_expired: bool,
-    pub earliest_expiration_eviction: bool,
+pub(crate) struct Config {
+    pub(crate) max_items: usize,
+    pub(crate) max_ttl: Duration,
+    pub(crate) auto_clear_expired: bool,
+    pub(crate) earliest_expiration_eviction: bool,
 }
 
 impl Config {
     #[must_use]
-    pub fn new() -> Self {
+    pub(crate) fn new() -> Self {
         Config {
             max_items: 10_000,
             max_ttl: Duration::seconds(60 * 60),

@@ -8,18 +8,20 @@ use std::hash::BuildHasher;
 
 use super::kventry::KvEntry;
 
-/// Abstraction over backing map implementations for [`super::SparKV`].
-pub trait Map<T> {
+/// The entry [`Map::insert`] stored, and the one it replaced.
+pub(crate) struct Inserted<'a, T> {
+    pub(super) stored: &'a KvEntry<T>,
+    pub(super) replaced: Option<KvEntry<T>>,
+}
+
+/// Abstraction over backing map implementations for [`super::SparKV`]. `pub(crate)` for
+/// the same reason as [`KvEntry`].
+pub(crate) trait Map<T> {
     /// Iterator over references to entries.
     type Iter<'a>: Iterator<Item = &'a KvEntry<T>>
     where
         Self: 'a,
         T: 'a;
-
-    /// Iterator over references to keys.
-    type KeysIter<'a>: Iterator<Item = &'a String>
-    where
-        Self: 'a;
 
     /// Owned iterator consuming the map.
     type IntoIter: Iterator<Item = KvEntry<T>>;
@@ -30,7 +32,8 @@ pub trait Map<T> {
 
     fn get_mut(&mut self, key: &str) -> Option<&mut KvEntry<T>>;
 
-    fn insert(&mut self, key: String, value: KvEntry<T>) -> Option<KvEntry<T>>;
+    /// One lookup, so the caller can still read the stored entry it moved in.
+    fn insert(&mut self, key: String, value: KvEntry<T>) -> Inserted<'_, T>;
 
     fn remove(&mut self, key: &str) -> Option<KvEntry<T>>;
 
@@ -41,8 +44,6 @@ pub trait Map<T> {
     fn is_empty(&self) -> bool;
 
     fn clear(&mut self);
-
-    fn keys(&self) -> Self::KeysIter<'_>;
 
     fn values(&self) -> Self::Iter<'_>;
 
@@ -55,10 +56,6 @@ impl<T> Map<T> for BTreeMap<String, KvEntry<T>> {
     where
         Self: 'a,
         T: 'a;
-    type KeysIter<'a>
-        = btree_map::Keys<'a, String, KvEntry<T>>
-    where
-        Self: 'a;
     type IntoIter = btree_map::IntoValues<String, KvEntry<T>>;
 
     #[inline]
@@ -77,8 +74,20 @@ impl<T> Map<T> for BTreeMap<String, KvEntry<T>> {
     }
 
     #[inline]
-    fn insert(&mut self, key: String, value: KvEntry<T>) -> Option<KvEntry<T>> {
-        self.insert(key, value)
+    fn insert(&mut self, key: String, value: KvEntry<T>) -> Inserted<'_, T> {
+        match self.entry(key) {
+            btree_map::Entry::Occupied(mut slot) => {
+                let replaced = slot.insert(value);
+                Inserted {
+                    stored: slot.into_mut(),
+                    replaced: Some(replaced),
+                }
+            },
+            btree_map::Entry::Vacant(slot) => Inserted {
+                stored: slot.insert(value),
+                replaced: None,
+            },
+        }
     }
 
     #[inline]
@@ -104,11 +113,6 @@ impl<T> Map<T> for BTreeMap<String, KvEntry<T>> {
     #[inline]
     fn clear(&mut self) {
         self.clear();
-    }
-
-    #[inline]
-    fn keys(&self) -> Self::KeysIter<'_> {
-        self.keys()
     }
 
     #[inline]
@@ -131,10 +135,6 @@ where
     where
         Self: 'a,
         T: 'a;
-    type KeysIter<'a>
-        = hash_map::Keys<'a, String, KvEntry<T>>
-    where
-        Self: 'a;
     type IntoIter = hash_map::IntoValues<String, KvEntry<T>>;
 
     #[inline]
@@ -153,8 +153,20 @@ where
     }
 
     #[inline]
-    fn insert(&mut self, key: String, value: KvEntry<T>) -> Option<KvEntry<T>> {
-        self.insert(key, value)
+    fn insert(&mut self, key: String, value: KvEntry<T>) -> Inserted<'_, T> {
+        match self.entry(key) {
+            hash_map::Entry::Occupied(mut slot) => {
+                let replaced = slot.insert(value);
+                Inserted {
+                    stored: slot.into_mut(),
+                    replaced: Some(replaced),
+                }
+            },
+            hash_map::Entry::Vacant(slot) => Inserted {
+                stored: slot.insert(value),
+                replaced: None,
+            },
+        }
     }
 
     #[inline]
@@ -180,11 +192,6 @@ where
     #[inline]
     fn clear(&mut self) {
         self.clear();
-    }
-
-    #[inline]
-    fn keys(&self) -> Self::KeysIter<'_> {
-        self.keys()
     }
 
     #[inline]

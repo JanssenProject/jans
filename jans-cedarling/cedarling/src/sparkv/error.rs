@@ -6,11 +6,11 @@
  */
 
 #[derive(Debug, PartialEq, thiserror::Error)]
-pub enum Error {
+pub(crate) enum Error {
     #[error("capacity exceeded")]
     CapacityExceeded,
     #[error("item size exceeded")]
     ItemSizeExceeded,
     #[error("ttl too long")]
-    TTLTooLong,
+    TtlTooLong,
 }

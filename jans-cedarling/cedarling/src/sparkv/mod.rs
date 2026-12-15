@@ -16,28 +16,28 @@ mod item_size;
 mod kventry;
 mod map;
 
-pub use config::Config;
-pub use error::Error;
-pub use expentry::ExpEntry;
-pub use expires_at::{ExpiresAt, InvalidTtl};
+pub(crate) use config::Config;
+pub(crate) use error::Error;
+use expentry::ExpEntry;
+pub(crate) use expires_at::{ExpiresAt, InvalidTtl};
 use index::HashMapIndex;
-pub use item_size::ItemSize;
-pub use kventry::KvEntry;
-pub use map::Map;
+pub(crate) use item_size::ItemSize;
+use kventry::KvEntry;
+use map::{Inserted, Map};
 
 use chrono::{DateTime, Utc};
 
 /// BTreeMap-backed `SparKV`. Provides sorted iteration for consumers like `MemoryLogger`.
-pub type BTreeSparKV<T> = SparKV<BTreeMap<String, KvEntry<T>>, T>;
+pub(crate) type BTreeSparKV<T> = SparKV<BTreeMap<String, KvEntry<T>>, T>;
 
 /// HashMap-backed `SparKV`. Provides O(1) lookups for consumers that do not need sorted iteration.
-pub type HashMapSparKV<T> = SparKV<HashMap<String, KvEntry<T>, ahash::RandomState>, T>;
+pub(crate) type HashMapSparKV<T> = SparKV<HashMap<String, KvEntry<T>, ahash::RandomState>, T>;
 
-pub struct SparKV<M, T>
+pub(crate) struct SparKV<M, T>
 where
     M: Map<T>,
 {
-    pub config: Config,
+    config: Config,
     data: M,
     index: HashMapIndex,
     /// One entry per stored key, earliest expiry first.
@@ -54,77 +54,19 @@ enum ItemSizeLimit<T> {
     },
 }
 
-/// See the [`SparKV::iter`] function
-pub struct Iter<'a, T, M>
-where
-    M: Map<T> + 'a,
-{
-    entries: M::Iter<'a>,
-    now: DateTime<Utc>,
-    // Required for the compiler to prove T: 'a on this struct.
-    // The GAT bound `where T: 'a` on Map::Iter<'a> constrains the
-    // associated type but does not propagate to Iter's own well-formedness.
-    _phantom: std::marker::PhantomData<&'a T>,
-}
-
-impl<'a, T, M> Iterator for Iter<'a, T, M>
-where
-    M: Map<T> + 'a,
-{
-    type Item = (&'a String, &'a T);
-
-    fn next(&mut self) -> Option<Self::Item> {
-        let now = self.now;
-        self.entries
-            .find(|kventry| kventry.expired_at.is_live(now))
-            .map(|kventry| (&kventry.key, &kventry.value))
-    }
-
-    fn size_hint(&self) -> (usize, Option<usize>) {
-        (0, self.entries.size_hint().1)
-    }
-}
-
-/// See the [`SparKV::drain`] function
-pub struct DrainIter<T, M>
-where
-    M: Map<T>,
-{
-    entries: M::IntoIter,
-    now: DateTime<Utc>,
-}
-
-impl<T, M> Iterator for DrainIter<T, M>
-where
-    M: Map<T>,
-{
-    type Item = (String, T);
-
-    fn next(&mut self) -> Option<Self::Item> {
-        let now = self.now;
-        self.entries
-            .find(|kventry| kventry.expired_at.is_live(now))
-            .map(|kventry| (kventry.key, kventry.value))
-    }
-
-    fn size_hint(&self) -> (usize, Option<usize>) {
-        (0, self.entries.size_hint().1)
-    }
-}
-
 impl<M, T> SparKV<M, T>
 where
     M: Map<T>,
 {
     /// A store with no item-size limit.
     #[must_use]
-    pub fn new(config: Config) -> Self {
+    pub(crate) fn new(config: Config) -> Self {
         Self::with_item_size_limit(config, ItemSizeLimit::Unlimited)
     }
 
     /// A store that refuses a value whose [`ItemSize`] is over `max` bytes.
     #[must_use]
-    pub fn with_max_item_size(config: Config, max: NonZeroUsize) -> Self
+    pub(crate) fn with_max_item_size(config: Config, max: NonZeroUsize) -> Self
     where
         T: ItemSize,
     {
@@ -147,12 +89,12 @@ where
 
     /// Stores `value` until `expired_at`, which the caller builds so it owns the TTL
     /// and can store the same instant next to the value. An overwrite replaces the index keys.
-    pub fn set(
+    pub(crate) fn set(
         &mut self,
         key: &str,
         value: T,
         expired_at: ExpiresAt,
-        index_keys: &[String],
+        index_keys: Vec<String>,
     ) -> Result<(), Error> {
         self.clear_expired_if_auto();
         self.ensure_item_size(&value)?;
@@ -170,19 +112,22 @@ where
             }
         }
 
-        let item: KvEntry<T> = KvEntry::new(key, value, expired_at, index_keys);
-        let exp_item: ExpEntry = ExpEntry::from_kv_entry(&item);
+        let item = KvEntry::new(key, value, expired_at, index_keys);
+        let exp_entry = ExpEntry::from_kv_entry(&item);
 
+        let Inserted { stored, replaced } = self.data.insert(key.to_owned(), item);
         // Unindex the old entry before indexing the new one, so an index key in both stays.
-        if let Some(replaced) = self.data.insert(key.into(), item) {
-            self.unindex(&replaced);
+        if let Some(replaced) = replaced {
+            for index_key in &replaced.index_keys {
+                self.index.remove(index_key, key);
+            }
             self.expiries.remove(&ExpEntry {
                 expired_at: replaced.expired_at,
                 key: replaced.key,
             });
         }
-        self.expiries.insert(exp_item);
-        for index_key in index_keys {
+        self.expiries.insert(exp_entry);
+        for index_key in &stored.index_keys {
             self.index.add(index_key, key);
         }
         Ok(())
@@ -190,60 +135,55 @@ where
 
     /// The value, if the entry has not expired.
     #[must_use]
-    pub fn get(&self, key: &str) -> Option<&T> {
+    pub(crate) fn get(&self, key: &str) -> Option<&T> {
         Some(&self.get_item(key)?.value)
     }
 
     /// The entry, if it has not expired.
     #[must_use]
-    pub fn get_item(&self, key: &str) -> Option<&KvEntry<T>> {
+    fn get_item(&self, key: &str) -> Option<&KvEntry<T>> {
         let item = self.data.get(key)?;
         item.expired_at.is_live(Utc::now()).then_some(item)
     }
 
     /// The value of a live entry, to change in place. Its expiry and index keys stay,
-    /// and the new value is not checked against `max_item_size`.
-    pub fn get_mut(&mut self, key: &str) -> Option<&mut T> {
+    /// and the new value is not checked against the item-size limit.
+    pub(crate) fn get_mut(&mut self, key: &str) -> Option<&mut T> {
         let item = self.data.get_mut(key)?;
         item.expired_at
             .is_live(Utc::now())
             .then_some(&mut item.value)
     }
 
-    #[must_use]
-    pub fn get_oldest_key_by_expiration(&self) -> Option<&ExpEntry> {
-        self.expiries.first()
-    }
-
     /// The keys of entries that have not expired.
     #[must_use]
-    pub fn get_keys(&self) -> Vec<String> {
+    pub(crate) fn get_keys(&self) -> Vec<String> {
         self.iter().map(|(key, _)| key.clone()).collect()
     }
 
     /// The (key, value) pairs of entries that have not expired.
-    #[must_use]
-    pub fn iter(&self) -> Iter<'_, T, M> {
-        Iter {
-            entries: self.data.values(),
-            now: Utc::now(),
-            _phantom: std::marker::PhantomData,
-        }
+    pub(crate) fn iter(&self) -> impl Iterator<Item = (&String, &T)> {
+        let now = Utc::now();
+        self.data
+            .values()
+            .filter(move |entry| entry.expired_at.is_live(now))
+            .map(|entry| (&entry.key, &entry.value))
     }
 
     /// Empties the container and yields the (key, value) pairs of entries that had
     /// not expired; expired entries are dropped with the rest.
-    pub fn drain(&mut self) -> DrainIter<T, M> {
+    pub(crate) fn drain(&mut self) -> impl Iterator<Item = (String, T)> + use<M, T> {
         self.expiries.clear();
         self.index.clear();
-        let data_only = std::mem::replace(&mut self.data, M::new());
-        DrainIter {
-            entries: data_only.into_values(),
-            now: Utc::now(),
-        }
+        let now = Utc::now();
+        std::mem::replace(&mut self.data, M::new())
+            .into_values()
+            .filter(move |entry| entry.expired_at.is_live(now))
+            .map(|entry| (entry.key, entry.value))
     }
 
-    pub fn pop(&mut self, key: &str) -> Option<T> {
+    /// Removes `key`, expired or not, and returns its value.
+    pub(crate) fn remove(&mut self, key: &str) -> Option<T> {
         let KvEntry {
             key,
             value,
@@ -257,34 +197,23 @@ where
     /// Removes `key` from the map and the index; the caller removes its expiry.
     fn remove_entry(&mut self, key: &str) -> Option<KvEntry<T>> {
         let item = self.data.remove(key)?;
-        self.unindex(&item);
-        Some(item)
-    }
-
-    /// Removes `entry` from the bucket of each of its index keys.
-    fn unindex(&mut self, entry: &KvEntry<T>) {
-        for index_key in &entry.index_keys {
-            self.index.remove(index_key, &entry.key);
+        for index_key in &item.index_keys {
+            self.index.remove(index_key, key);
         }
+        Some(item)
     }
 
     /// Entries stored, including expired ones not yet purged: counting only live
     /// entries would scan the whole map.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub(crate) fn len(&self) -> usize {
         self.data.len()
     }
 
     /// Whether nothing is stored, including expired entries not yet purged.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub(crate) fn is_empty(&self) -> bool {
         self.data.is_empty()
-    }
-
-    /// Whether the key holds an entry that has not expired.
-    #[must_use]
-    pub fn contains_key(&self, key: &str) -> bool {
-        self.get_item(key).is_some()
     }
 
     /// Removes the entry that expires first, even if it is live.
@@ -295,7 +224,7 @@ where
         }
     }
 
-    pub fn clear_expired(&mut self) -> usize {
+    pub(crate) fn clear_expired(&mut self) -> usize {
         let now = Utc::now();
         let mut cleared_count: usize = 0;
         while self
@@ -311,7 +240,7 @@ where
     }
 
     /// Values of entries under `index_key` that have not expired, sorted by key.
-    pub fn get_by_index_key<'a>(&'a self, index_key: &'a str) -> impl Iterator<Item = &'a T> {
+    pub(crate) fn get_by_index_key(&self, index_key: &str) -> impl Iterator<Item = &T> {
         let now = Utc::now();
         self.index.get(index_key).filter_map(move |key| {
             let entry = self.data.get(key)?;
@@ -320,13 +249,13 @@ where
     }
 
     /// Removes every entry under `index_key`, expired ones included, and returns how many.
-    pub fn remove_by_index(&mut self, index_key: &str) -> usize {
+    pub(crate) fn remove_by_index(&mut self, index_key: &str) -> usize {
         let keys = self.index.take(index_key);
-        keys.iter().filter_map(|key| self.pop(key)).count()
+        keys.iter().filter_map(|key| self.remove(key)).count()
     }
 
     /// Empty the container. That is, remove all key-values and expiries.
-    pub fn clear(&mut self) {
+    pub(crate) fn clear(&mut self) {
         self.data.clear();
         self.expiries.clear();
         self.index.clear();
@@ -369,21 +298,9 @@ where
 
     fn ensure_max_ttl(&self, expired_at: ExpiresAt, now: DateTime<Utc>) -> Result<(), Error> {
         if expired_at.instant() - now > self.config.max_ttl {
-            return Err(Error::TTLTooLong);
+            return Err(Error::TtlTooLong);
         }
         Ok(())
-    }
-}
-
-impl<'a, M, T> IntoIterator for &'a SparKV<M, T>
-where
-    M: Map<T>,
-{
-    type Item = (&'a String, &'a T);
-    type IntoIter = Iter<'a, T, M>;
-
-    fn into_iter(self) -> Self::IntoIter {
-        self.iter()
     }
 }
 

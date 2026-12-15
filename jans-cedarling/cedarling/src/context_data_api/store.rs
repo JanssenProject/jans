@@ -127,7 +127,10 @@ impl DataStore {
             // A zero TTL expires the entry at once: the previous value goes and
             // nothing takes capacity.
             Err(InvalidTtl::NotPositive) => {
-                self.storage.write().expect(RWLOCK_EXPECT_MESSAGE).pop(key);
+                self.storage
+                    .write()
+                    .expect(RWLOCK_EXPECT_MESSAGE)
+                    .remove(key);
                 self.metrics.record_data_push();
                 return Ok(());
             },
@@ -164,26 +167,28 @@ impl DataStore {
         let mut storage = self.storage.write().expect(RWLOCK_EXPECT_MESSAGE);
 
         // Use empty index keys since we don't need indexing for data store
-        storage.set(key, entry, expired_at, &[]).map_err(|e| {
-            let err = match e {
-                SparKVError::CapacityExceeded => DataError::StorageLimitExceeded {
-                    max: self.config.max_entries,
-                },
-                SparKVError::ItemSizeExceeded => DataError::ValueTooLarge {
-                    size: entry_size,
-                    max: self.config.max_entry_size,
-                },
-                SparKVError::TTLTooLong => DataError::TTLExceeded {
-                    requested: ttl.unwrap_or_default(),
-                    max: self
-                        .config
-                        .max_ttl
-                        .unwrap_or(StdDuration::from_secs(MAX_TTL_SECS as u64)),
-                },
-            };
-            self.metrics.record_error(&err);
-            err
-        })?;
+        storage
+            .set(key, entry, expired_at, Vec::new())
+            .map_err(|e| {
+                let err = match e {
+                    SparKVError::CapacityExceeded => DataError::StorageLimitExceeded {
+                        max: self.config.max_entries,
+                    },
+                    SparKVError::ItemSizeExceeded => DataError::ValueTooLarge {
+                        size: entry_size,
+                        max: self.config.max_entry_size,
+                    },
+                    SparKVError::TtlTooLong => DataError::TTLExceeded {
+                        requested: ttl.unwrap_or_default(),
+                        max: self
+                            .config
+                            .max_ttl
+                            .unwrap_or(StdDuration::from_secs(MAX_TTL_SECS as u64)),
+                    },
+                };
+                self.metrics.record_error(&err);
+                err
+            })?;
 
         self.metrics.record_data_push();
         Ok(())
@@ -221,7 +226,7 @@ impl DataStore {
     /// Uses write lock for exclusive access.
     pub(crate) fn remove(&self, key: &str) -> bool {
         let mut storage = self.storage.write().expect(RWLOCK_EXPECT_MESSAGE);
-        let removed = storage.pop(key).is_some();
+        let removed = storage.remove(key).is_some();
         if removed {
             self.metrics.record_data_remove();
         }
@@ -1347,9 +1352,8 @@ mod tests {
             .storage
             .read()
             .expect(RWLOCK_EXPECT_MESSAGE)
-            .get_item(key)
+            .expiry_of(key)
             .expect("the entry should be live")
-            .expired_at
             .instant()
     }
 
