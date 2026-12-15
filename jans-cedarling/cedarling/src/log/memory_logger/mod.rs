@@ -181,7 +181,7 @@ impl LogStorage for MemoryLogger {
     fn pop_logs(&self) -> Vec<serde_json::Value> {
         self.storage()
             .drain()
-            .map(|(_k, json)| json.to_value())
+            .map(|stored| stored.value.to_value())
             .collect()
     }
 

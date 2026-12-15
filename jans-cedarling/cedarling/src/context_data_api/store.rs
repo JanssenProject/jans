@@ -261,7 +261,7 @@ impl DataStore {
 
         storage
             .iter()
-            .map(|(k, entry)| (k.clone(), entry.value.clone()))
+            .map(|stored| (stored.key.to_owned(), stored.value.value.clone()))
             .collect()
     }
 
@@ -274,7 +274,7 @@ impl DataStore {
             return Vec::new();
         }
 
-        storage.iter().map(|(_, entry)| entry.clone()).collect()
+        storage.iter().map(|stored| stored.value.clone()).collect()
     }
 
     /// Get the configuration for this store.
@@ -289,7 +289,7 @@ impl DataStore {
         let storage = self.storage.read().expect(RWLOCK_EXPECT_MESSAGE);
         storage
             .iter()
-            .map(|(_, entry)| serde_json::to_string(entry).map_or(0, |s| s.len()))
+            .map(|stored| serde_json::to_string(stored.value).map_or(0, |s| s.len()))
             .sum()
     }
 }

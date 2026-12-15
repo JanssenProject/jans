@@ -185,7 +185,7 @@ fn drain_all_json_items() {
         .unwrap();
 
     let all_items = sparkv.drain();
-    let all_values = all_items.map(|(_, v)| v).collect::<Vec<_>>();
+    let all_values = all_items.map(|entry| entry.value).collect::<Vec<_>>();
     assert_eq!(
         all_values,
         vec![first_json(), second_json()],
@@ -207,7 +207,7 @@ fn rc_json_items() {
         .unwrap();
 
     let all_items = sparkv.drain();
-    let all_values = all_items.map(|(_, v)| v).collect::<Vec<_>>();
+    let all_values = all_items.map(|entry| entry.value).collect::<Vec<_>>();
     assert_eq!(
         all_values,
         vec![Rc::new(first_json()), Rc::new(second_json())],

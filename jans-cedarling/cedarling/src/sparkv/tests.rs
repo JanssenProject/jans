@@ -503,12 +503,13 @@ macro_rules! sparkv_tests {
                 "ghost value should be correct"
             );
 
-            let mut pairs: Vec<_> = iter.collect();
-            pairs.sort_by(|(k1, _), (k2, _)| k1.cmp(k2));
-            let (keys, values): (Vec<_>, Vec<_>) = pairs.into_iter().unzip();
+            let mut entries: Vec<_> = iter.collect();
+            entries.sort_by(|a, b| a.key.cmp(&b.key));
+            let keys: Vec<&str> = entries.iter().map(|entry| entry.key.as_ref()).collect();
+            let values: Vec<&str> = entries.iter().map(|entry| entry.value.as_ref()).collect();
             assert_eq!(
                 keys,
-                vec!["ghost", "is", "like", "oh", "this", "woo"],
+                ["ghost", "is", "like", "oh", "this", "woo"],
                 "iterator should return sorted keys"
             );
             assert_eq!(
@@ -541,12 +542,13 @@ macro_rules! sparkv_tests {
             let iter = sparkv.drain();
             assert!(sparkv.is_empty(), "sparkv should be empty");
 
-            let mut pairs: Vec<_> = iter.collect();
-            pairs.sort_by(|(k1, _), (k2, _)| k1.cmp(k2));
-            let (keys, values): (Vec<_>, Vec<_>) = pairs.into_iter().unzip();
+            let mut entries: Vec<_> = iter.collect();
+            entries.sort_by(|a, b| a.key.cmp(&b.key));
+            let keys: Vec<&str> = entries.iter().map(|entry| entry.key.as_ref()).collect();
+            let values: Vec<&str> = entries.iter().map(|entry| entry.value.as_ref()).collect();
             assert_eq!(
                 keys,
-                vec!["ghost", "is", "like", "oh", "this", "woo"],
+                ["ghost", "is", "like", "oh", "this", "woo"],
                 "drain should return sorted keys"
             );
             assert_eq!(
@@ -1124,10 +1126,7 @@ macro_rules! sparkv_tests {
                 "get_keys should skip it"
             );
             assert_eq!(
-                sparkv
-                    .iter()
-                    .map(|(key, _)| key.as_str())
-                    .collect::<Vec<_>>(),
+                sparkv.iter().map(|entry| entry.key).collect::<Vec<_>>(),
                 vec!["live"],
                 "iter should skip it"
             );
@@ -1142,7 +1141,7 @@ macro_rules! sparkv_tests {
                 "len should count an expired entry until it is purged"
             );
             assert_eq!(
-                sparkv.drain().map(|(key, _)| key).collect::<Vec<_>>(),
+                sparkv.drain().map(|entry| entry.key).collect::<Vec<_>>(),
                 vec!["live".to_string()],
                 "drain should skip it"
             );

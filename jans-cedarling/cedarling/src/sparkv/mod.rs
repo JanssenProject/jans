@@ -45,6 +45,12 @@ where
     item_size_limit: ItemSizeLimit<T>,
 }
 
+/// A live entry from [`SparKV::iter`] (borrowed) or [`SparKV::drain`] (owned).
+pub(crate) struct KeyValue<K, V> {
+    pub(crate) key: K,
+    pub(crate) value: V,
+}
+
 /// The limit and how to measure a value come together, so a limit always has a sizer.
 enum ItemSizeLimit<T> {
     Unlimited,
@@ -158,28 +164,34 @@ where
     /// The keys of entries that have not expired.
     #[must_use]
     pub(crate) fn get_keys(&self) -> Vec<String> {
-        self.iter().map(|(key, _)| key.clone()).collect()
+        self.iter().map(|entry| entry.key.to_owned()).collect()
     }
 
-    /// The (key, value) pairs of entries that have not expired.
-    pub(crate) fn iter(&self) -> impl Iterator<Item = (&String, &T)> {
+    /// The entries that have not expired.
+    pub(crate) fn iter(&self) -> impl Iterator<Item = KeyValue<&str, &T>> {
         let now = Utc::now();
         self.data
             .values()
             .filter(move |entry| entry.expired_at.is_live(now))
-            .map(|entry| (&entry.key, &entry.value))
+            .map(|entry| KeyValue {
+                key: entry.key.as_str(),
+                value: &entry.value,
+            })
     }
 
-    /// Empties the container and yields the (key, value) pairs of entries that had
+    /// Empties the container and yields the entries that had
     /// not expired; expired entries are dropped with the rest.
-    pub(crate) fn drain(&mut self) -> impl Iterator<Item = (String, T)> + use<M, T> {
+    pub(crate) fn drain(&mut self) -> impl Iterator<Item = KeyValue<String, T>> + use<M, T> {
         self.expiries.clear();
         self.index.clear();
         let now = Utc::now();
         std::mem::replace(&mut self.data, M::new())
             .into_values()
             .filter(move |entry| entry.expired_at.is_live(now))
-            .map(|entry| (entry.key, entry.value))
+            .map(|entry| KeyValue {
+                key: entry.key,
+                value: entry.value,
+            })
     }
 
     /// Removes `key`, expired or not, and returns its value.
