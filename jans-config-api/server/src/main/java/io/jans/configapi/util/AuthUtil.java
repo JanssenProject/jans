@@ -478,6 +478,28 @@ public class AuthUtil {
         }
         log.info("Final Method Scopes for resourceInfo:{}, scopes:{} ", resourceInfo, scopes);
     }
+    
+    public List<String> addAllMethodScopes(ResourceInfo resourceInfo) {
+        log.info("AuthUtil::addAllMethodScopes - resourceInfo:{} ", resourceInfo);
+        
+        // Get resource scope      
+        List<String> scopes = new ArrayList<>();
+        if(resourceInfo == null) {
+            return scopes;
+        }
+
+        Method resourceMethod = resourceInfo.getResourceMethod();
+        ProtectedApi methodAnnotation = resourceMethod.getAnnotation(ProtectedApi.class);
+
+        if (methodAnnotation != null) {
+            scopes.addAll(Stream.of(methodAnnotation.scopes()).collect(Collectors.toList()));
+            scopes.addAll(Stream.of(methodAnnotation.groupScopes()).collect(Collectors.toList()));
+            scopes.addAll(Stream.of(methodAnnotation.superScopes()).collect(Collectors.toList()));
+        }
+        log.info("AuthUtil::addAllMethodScopes - Final Method Scopes for resourceInfo:{}, scopes:{} ", resourceInfo, scopes);
+        
+        return scopes;
+    }
 
     public static List<String> getMethodSuperScopes(Method resourceMethod) {
         log.info("getMethodSuperScopes() - Get Scopes for resourceMethod:{}", resourceMethod);
@@ -839,7 +861,7 @@ public class AuthUtil {
         // Get resource scope
         return getRequestedScopes(resourceInfo);
     }
-
+    
     public List<String> getUserRolePermission(String userInum) {
 
         List<String> userPermissionList = new ArrayList<>();

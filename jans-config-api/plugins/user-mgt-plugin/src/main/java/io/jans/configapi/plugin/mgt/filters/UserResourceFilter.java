@@ -105,16 +105,6 @@ public class UserResourceFilter extends BaseFilter {
         }
 
         Map<String, Object> dataMap = getIntrospectionResponse(requestContext);
-        /*
-         * log.error(" UserResourceFilter - token introspection done- jsonNode:{} ",
-         * jsonNode); log.error(" UserResourceFilter - tokenScopes:{}",
-         * introspectionResponse.getScope());
-         * log.error(" UserResourceFilter - user_inum:{}",
-         * authUtil.getJsonNodeKeyValue(introspectionResponse.getAuthorizationDetails(),
-         * "user_inum")); log.error(" UserResourceFilter - user_role:{}",
-         * authUtil.getJsonNodeKeyValue(introspectionResponse.getAuthorizationDetails(),
-         * "user_role"));
-         */
         // If user excluded from role-permission check then return
         if (isRolePermissionExemptClient(dataMap)) {
             log.info(" UserResourceFilter - Skip validateUserRolePermission as isRolePermissionExemptClient ");
@@ -153,7 +143,7 @@ public class UserResourceFilter extends BaseFilter {
         }
 
         // set data in request
-        setDataInRequest(dataMap, resourceScopesByType);
+        setDataInRequest(dataMap, resourceInfo);
     }
 
     private boolean isRolePermissionExemptClient(Map<String, Object> dataMap) {
@@ -205,11 +195,10 @@ public class UserResourceFilter extends BaseFilter {
         return dataMap;
     }
 
-    private void setDataInRequest(Map<String, Object> dataMap,
-            Map<ProtectionScopeType, List<String>> resourceScopesByType) {
+    private void setDataInRequest(Map<String, Object> dataMap, ResourceInfo resourceInfo) {
 
-        log.error("UserResourceFilter::setDataInRequest() - dataMap:{}, resourceScopesByType:{}", dataMap,
-                resourceScopesByType);
+        log.error("UserResourceFilter::setDataInRequest() - dataMap:{}, resourceInfo:{}", dataMap,
+                resourceInfo);
         if (servletRequest == null || dataMap == null) {
             return;
         }
@@ -218,11 +207,10 @@ public class UserResourceFilter extends BaseFilter {
         String clientId = getDataFromMap(dataMap, Constants.CLIENT_ID);
         String userRole = getDataFromMap(dataMap, Constants.USER_ROLE);
         List<String> introspectionTokenScopes = castToStringList(dataMap, Constants.SCOPE);
-        List<String> resourceScopes = (resourceScopesByType == null) ? null
-                : resourceScopesByType.get(ProtectionScopeType.SUPER);
+        List<String> resourceScopes = (authUtil.addAllMethodScopes(resourceInfo));
         log.error(
-                "UserResourceFilter::setDataInRequest() - userInum:{}, clientId:{}, userRole:{}, introspectionTokenScopes:{}, resourceScopesByType:{}, resourceScopes:{}",
-                userInum, clientId, userRole, introspectionTokenScopes, resourceScopesByType, resourceScopes);
+                "UserResourceFilter::setDataInRequest() - userInum:{}, clientId:{}, userRole:{}, introspectionTokenScopes:{}, resourceInfo:{}, resourceScopes:{}",
+                userInum, clientId, userRole, introspectionTokenScopes, resourceInfo, resourceScopes);
 
         servletRequest.setAttribute(Constants.USER_INUM, userInum);
         servletRequest.setAttribute(Constants.CLIENT_ID, clientId);
