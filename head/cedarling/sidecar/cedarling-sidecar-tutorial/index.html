@@ -1692,7 +1692,7 @@ participant Gateway
 participant Sidecar
 
 User-&gt;Gateway: GET /protected\nAuthorization: Bearer ...
-Gateway-&gt;Sidecar: POST /cedarling/evaluation\n{"subject": {"type": "JWT", "id": "cedarling", "properties": {"tokens": []} }}
+Gateway-&gt;Sidecar: POST /access/v1/evaluation\n{"subject": {"type": "JWT", "id": "cedarling", "properties": {"tokens": []} }}
 Sidecar-&gt;Sidecar: cedarling.authorize_multi_issuer(tokens)
 
 alt ALLOW
@@ -1915,7 +1915,7 @@ SIDECAR_DEBUG_RESPONSE=False
         <span class="p">},</span>
         <span class="s2">&quot;context&quot;</span><span class="p">:</span> <span class="p">{}</span>
     <span class="p">}</span>
-    <span class="n">response</span> <span class="o">=</span> <span class="n">requests</span><span class="o">.</span><span class="n">post</span><span class="p">(</span><span class="s2">&quot;http://127.0.0.1:5000/cedarling/evaluation&quot;</span><span class="p">,</span> <span class="n">json</span><span class="o">=</span><span class="n">payload</span><span class="p">)</span>
+    <span class="n">response</span> <span class="o">=</span> <span class="n">requests</span><span class="o">.</span><span class="n">post</span><span class="p">(</span><span class="s2">&quot;http://127.0.0.1:5000/access/v1/evaluation&quot;</span><span class="p">,</span> <span class="n">json</span><span class="o">=</span><span class="n">payload</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">response</span><span class="o">.</span><span class="n">ok</span> <span class="ow">and</span> <span class="n">response</span><span class="o">.</span><span class="n">json</span><span class="p">()[</span><span class="s2">&quot;decision&quot;</span><span class="p">]</span> <span class="o">==</span> <span class="kc">True</span><span class="p">:</span>
         <span class="k">return</span> <span class="p">{</span><span class="s2">&quot;protected_content&quot;</span><span class="p">:</span> <span class="s2">&quot;secret&quot;</span><span class="p">}</span>
     <span class="n">abort</span><span class="p">(</span><span class="mi">403</span><span class="p">)</span>
@@ -2123,7 +2123,7 @@ when {
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    December 04, 2026
+    December 15, 2026
   </span>
 
     
