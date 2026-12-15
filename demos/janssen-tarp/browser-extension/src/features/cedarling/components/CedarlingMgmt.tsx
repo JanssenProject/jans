@@ -1,8 +1,11 @@
 // CedarlingMgmt.tsx - Main component
 import React from 'react';
 import AddCedarlingConfig from './AddCedarlingConfig';
+import { clearConfigSecrets } from '../services/traceSetupService';
+import { clearTraceReadClient } from '../services/traceEvidenceService';
 import UnsignedAuthzForm from './UnsignedAuthzForm';
 import MultiIssuerAuthzForm from './MultiIssuerAuthzForm';
+import TraceEvidenceList from './TraceEvidenceList';
 import HelpDrawer from '../../../options/helpDrawer';
 import { JsonEditor } from 'json-edit-react';
 import { Pencil, Trash2, Plus, ChevronRight, FolderTree } from 'lucide-react';
@@ -26,7 +29,11 @@ function Row(props: { row: any; rowIndex: number; notifyOnDataChange: () => void
       const cedarlingConfigArr = Array.isArray(result.cedarlingConfig)
         ? result.cedarlingConfig.filter((_: unknown, index: number) => index !== rowIndex)
         : [];
-      chrome.storage.local.set({ cedarlingConfig: cedarlingConfigArr }, () => {
+      chrome.storage.local.set({ cedarlingConfig: cedarlingConfigArr }, async () => {
+        if (cedarlingConfigArr.length === 0) {
+          await clearConfigSecrets();
+          await clearTraceReadClient();
+        }
         notifyOnDataChange();
       });
     });
@@ -178,7 +185,7 @@ interface CedarlingMgmtProps {
   isLoggedIn: boolean;
 }
 
-type TabType = 'config' | 'unsignedAuthz' | 'multiIssuerAuthz';
+type TabType = 'config' | 'unsignedAuthz' | 'multiIssuerAuthz' | 'traceEvidence';
 
 export default function CedarlingMgmt({ data, notifyOnDataChange, isLoggedIn }: CedarlingMgmtProps) {
   const [modelOpen, setModelOpen] = React.useState(false);
@@ -205,6 +212,7 @@ export default function CedarlingMgmt({ data, notifyOnDataChange, isLoggedIn }: 
     { key: 'config', label: 'Bootstrap Configuration' },
     { key: 'unsignedAuthz', label: 'Cedarling Unsigned Authz Form' },
     { key: 'multiIssuerAuthz', label: 'Cedarling Multi-Issuer Authz Form' },
+    { key: 'traceEvidence', label: 'TRACE Evidence' },
   ];
 
   return (
@@ -336,6 +344,7 @@ export default function CedarlingMgmt({ data, notifyOnDataChange, isLoggedIn }: 
 
       {!isEmpty && screenType === 'unsignedAuthz' && <UnsignedAuthzForm data={data} />}
       {!isEmpty && screenType === 'multiIssuerAuthz' && <MultiIssuerAuthzForm data={data} />}
+      {!isEmpty && screenType === 'traceEvidence' && <TraceEvidenceList />}
     </div>
   );
 }

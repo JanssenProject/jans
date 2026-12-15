@@ -1,8 +1,12 @@
 // UnsignedAuthzForm.tsx
 import React from 'react';
 import { JsonEditor } from 'json-edit-react';
-import initWasm, { init, Cedarling, AuthorizeResult } from '@janssenproject/cedarling_wasm';
+import { Cedarling, AuthorizeResult } from '@janssenproject/cedarling_wasm';
 import Utils from '../../../options/Utils';
+import { withTraceOptions } from '../services/traceSetupService';
+import { TraceStatus, collectTraceStatus, getCedarling } from '../services/cedarlingRuntime';
+import TraceStatusPanel from './TraceStatusPanel';
+import { recordAuthorizationEvidence } from '../services/traceEvidenceService';
 
 interface UnsignedAuthzFormProps {
   data: any;
@@ -12,6 +16,7 @@ export default function UnsignedAuthzForm({ data }: UnsignedAuthzFormProps) {
   const [logType, setLogType] = React.useState('Decision');
   const [authzResult, setAuthzResult] = React.useState('');
   const [authzLogs, setAuthzLogs] = React.useState('');
+  const [traceStatus, setTraceStatus] = React.useState<TraceStatus | null>(null);
   const [expanded, setExpanded] = React.useState(true);
   const [formFields, setFormFields] = React.useState<{
     principal: Record<string, unknown>;
@@ -42,36 +47,43 @@ export default function UnsignedAuthzForm({ data }: UnsignedAuthzFormProps) {
   const triggerCedarlingAuthzRequest = async () => {
     setAuthzResult('');
     setAuthzLogs('');
+    setTraceStatus(null);
     const reqObj = await createCedarlingAuthzRequestObj();
-    chrome.storage.local.get(['cedarlingConfig'], async (cedarlingConfig) => {
-      let instance: Cedarling | null = null;
-      try {
-        if (Object.keys(cedarlingConfig).length !== 0) {
-          await initWasm();
-          instance = await init(
-            !Utils.isEmpty(cedarlingConfig?.cedarlingConfig)
-              ? cedarlingConfig?.cedarlingConfig[0]
-              : undefined
-          );
-          const result: AuthorizeResult = await instance.authorizeUnsigned(
-            JSON.stringify(reqObj)
-          );
-          const logs = await instance.getLogsByRequestIdAndTag(result.request_id, logType);
-          setAuthzResult(result.jsonString());
-          if (logs.length !== 0) {
-            setAuthzLogs(logs.map((log: unknown) => JSON.stringify(log, null, 2)).toString());
-          }
-        }
-      } catch (err: unknown) {
-        setAuthzResult(String(err));
-        if (instance) {
-          const logs = await instance.popLogs();
-          if (logs.length !== 0) {
-            setAuthzLogs(logs.map((log: unknown) => JSON.stringify(log, null, 2)).toString());
-          }
+    let instance: Cedarling | null = null;
+    try {
+      const cedarling = await getCedarling();
+      if (!cedarling) {
+        setAuthzResult('Error: No Cedarling configuration found.');
+        return;
+      }
+      instance = cedarling.instance;
+      const { request, trace } = await withTraceOptions(cedarling.config, reqObj);
+      const result: AuthorizeResult = await instance.authorizeUnsigned(JSON.stringify(request));
+      const logs = await instance.getLogsByRequestIdAndTag(result.request_id, logType);
+      setAuthzResult(result.jsonString());
+      const status = collectTraceStatus(instance, cedarling.config, result.request_id, trace);
+      setTraceStatus(status);
+      await recordAuthorizationEvidence({
+        requestType: 'unsigned',
+        config: cedarling.config,
+        request: reqObj,
+        cedarlingRequestId: result.request_id,
+        decision: result.decision,
+        trace,
+        recordStatus: status?.recordStatus,
+      });
+      if (logs.length !== 0) {
+        setAuthzLogs(logs.map((log: unknown) => JSON.stringify(log, null, 2)).toString());
+      }
+    } catch (err: unknown) {
+      setAuthzResult(String(err));
+      if (instance) {
+        const logs = await instance.popLogs();
+        if (logs.length !== 0) {
+          setAuthzLogs(logs.map((log: unknown) => JSON.stringify(log, null, 2)).toString());
         }
       }
-    });
+    }
   };
 
   const createCedarlingAuthzRequestObj = async () => {
@@ -226,6 +238,7 @@ export default function UnsignedAuthzForm({ data }: UnsignedAuthzFormProps) {
       </div>
 
       {/* Result */}
+      <TraceStatusPanel status={traceStatus} />
       {!!authzResult && (
         <div className="bg-white rounded-xl border border-gray-200 overflow-hidden">
           <details open>

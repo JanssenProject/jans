@@ -14,8 +14,10 @@
     "default_title": "janssen-tarp",
     "default_popup": "popup.html"
   },
+  "background": { "scripts": ["background.js"] },
   "permissions": [
     "storage",
+    "alarms",
     "identity",
     "tabs"
   ],

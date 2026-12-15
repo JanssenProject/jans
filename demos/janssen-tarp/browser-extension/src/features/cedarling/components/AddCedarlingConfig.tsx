@@ -1,10 +1,21 @@
 import React from 'react';
 import { X, Copy, List } from 'lucide-react';
 import { JsonEditor } from 'json-edit-react';
-import initWasm, { init } from '@janssenproject/cedarling_wasm';
 import { v4 as uuidv4 } from 'uuid';
 import Utils from '../../../options/Utils';
 import cedarlingBootstrapJson from '../cedarlingBootstrap.json';
+import TraceSetup from './TraceSetup';
+import {
+  SECRET_PROPERTIES,
+  TraceContextSettings,
+  isTraceEnabled,
+  loadConfigSecrets,
+  redactSecrets,
+  saveConfigWithSecrets,
+  saveTraceContextSettings,
+  withStoredSecrets,
+} from '../services/traceSetupService';
+import { initTestInstance } from '../services/cedarlingRuntime';
 
 interface AddCedarlingConfigProps {
   newData: any;
@@ -20,11 +31,18 @@ export default function AddCedarlingConfig({ isOpen, handleDialog, newData }: Ad
   const [showConfiguration, setShowConfiguration] = React.useState(false);
   const [showConfigurationButton, setShowConfigurationButton] = React.useState(true);
   const [snackbarMsg, setSnackbarMsg] = React.useState('');
+  const [traceSetupOpen, setTraceSetupOpen] = React.useState(false);
+  const [storedSecretNames, setStoredSecretNames] = React.useState<string[]>([]);
 
   React.useEffect(() => {
     if (!isOpen) return;
     setErrorMessage('');
     setLoading(false);
+    setTraceSetupOpen(false);
+    setStoredSecretNames([]);
+    if (!Utils.isEmpty(newData)) {
+      loadConfigSecrets().then((secrets) => setStoredSecretNames(SECRET_PROPERTIES.filter((p) => secrets[p])));
+    }
     if (Utils.isEmpty(newData) || Object.keys(newData).length === 0) {
       setBootstrap({});
       setShowConfiguration(true);
@@ -40,12 +58,17 @@ export default function AddCedarlingConfig({ isOpen, handleDialog, newData }: Ad
 
   const handleClose = () => {
     setInputSelection('json');
+    setTraceSetupOpen(false);
     handleDialog(false);
+  };
+
+  const storeBootstrap = async (config: Record<string, unknown>): Promise<void> => {
+    await saveConfigWithSecrets({ ...config, id: uuidv4() });
   };
 
   const copyToClipboard = () => {
     try {
-      navigator.clipboard.writeText(JSON.stringify(bootstrap, null, 2));
+      navigator.clipboard.writeText(JSON.stringify(redactSecrets(bootstrap ?? {}), null, 2));
       setSnackbarMsg('JSON copied to clipboard!');
       setTimeout(() => setSnackbarMsg(''), 3000);
     } catch (err) {
@@ -69,17 +92,27 @@ export default function AddCedarlingConfig({ isOpen, handleDialog, newData }: Ad
     try {
       setLoading(true);
       if (!(await isJsonValid(bootstrap))) return;
-      await initWasm();
-      await init(bootstrap);
-      chrome.storage.local.get(['cedarlingConfig'], ({ cedarlingConfig = [] }) => {
-        const updatedConfig = [{ ...bootstrap, id: uuidv4() }];
-        chrome.storage.local.set({ cedarlingConfig: updatedConfig }, handleClose);
-      });
+      if (isTraceEnabled(bootstrap)) {
+        setTraceSetupOpen(true);
+        return;
+      }
+      const config = Utils.isEmpty(newData) ? bootstrap : await withStoredSecrets(bootstrap);
+      const instance = await initTestInstance(config, false);
+      await instance.shutDown();
+      await storeBootstrap(config);
+      handleClose();
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
       setErrorMessage('Error in adding bootstrap. ' + msg);
+    } finally {
+      setLoading(false);
     }
-    setLoading(false);
+  };
+
+  const completeTraceSetup = async (config: Record<string, unknown>, settings: TraceContextSettings) => {
+    await saveTraceContextSettings(settings);
+    await storeBootstrap(config);
+    handleClose();
   };
 
   return (
@@ -88,7 +121,7 @@ export default function AddCedarlingConfig({ isOpen, handleDialog, newData }: Ad
       <div className="fixed inset-0 bg-black/40 z-40 flex items-center justify-center backdrop-blur-sm">
         {/* Dialog Container */}
         <div
-          className="relative bg-white rounded-xl shadow-2xl w-full max-w-2xl mx-4 overflow-hidden"
+          className="relative bg-white rounded-xl shadow-2xl w-full max-w-2xl mx-4 overflow-hidden flex flex-col max-h-[calc(100vh-2rem)]"
           onClick={(e) => e.stopPropagation()}
         >
           {loading && (
@@ -98,16 +131,27 @@ export default function AddCedarlingConfig({ isOpen, handleDialog, newData }: Ad
           )}
 
           {/* Header */}
-          <div className="flex items-center justify-between px-8 pt-8 pb-2">
+          <div className="flex items-center justify-between px-8 pt-8 pb-2 shrink-0">
             <div>
               <h2 className="text-2xl font-bold text-[#002B49]">Add Cedarling Configuration</h2>
-              <p className="text-sm text-gray-500 mt-1">Submit below details</p>
+              <p className="text-sm text-gray-500 mt-1">{traceSetupOpen ? 'TRACE setup' : 'Submit below details'}</p>
             </div>
             <button onClick={handleClose} className="text-gray-400 hover:text-gray-600 transition-colors">
               <X size={24} />
             </button>
           </div>
 
+          <div className="flex-1 min-h-0 overflow-y-auto">
+          {traceSetupOpen ? (
+            <div className="px-8 py-4 pb-8">
+              <TraceSetup
+                bootstrap={bootstrap}
+                onBack={() => setTraceSetupOpen(false)}
+                onComplete={completeTraceSetup}
+              />
+            </div>
+          ) : (
+          <>
           <div className="px-8 py-4 space-y-6">
             {/* Input Toggle + Copy Group */}
             <div className="flex items-center justify-between">
@@ -189,6 +233,13 @@ export default function AddCedarlingConfig({ isOpen, handleDialog, newData }: Ad
               />
             )}
 
+            {storedSecretNames.length > 0 && (
+              <p className="text-xs text-gray-500">
+                {storedSecretNames.join(' and ')} {storedSecretNames.length > 1 ? 'are' : 'is'} stored apart from this
+                configuration and not shown. Add the property here only to replace it.
+              </p>
+            )}
+
             {errorMessage && (
               <p className="text-red-500 text-sm font-medium bg-red-50 p-3 rounded-lg border border-red-100">
                 {errorMessage}
@@ -205,6 +256,9 @@ export default function AddCedarlingConfig({ isOpen, handleDialog, newData }: Ad
             >
               Save
             </button>
+          </div>
+          </>
+          )}
           </div>
         </div>
       </div>
