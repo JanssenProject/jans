@@ -118,11 +118,11 @@ impl DataStore {
         }
 
         // Calculate effective TTL using the helper function
-        let effective_ttl_chrono =
-            get_effective_ttl(ttl, self.config.default_ttl, self.config.max_ttl);
+        let effective_ttl = get_effective_ttl(ttl, self.config.default_ttl, self.config.max_ttl);
 
         let now = Utc::now();
-        let expired_at = match ExpiresAt::after(now, effective_ttl_chrono) {
+        let expired_at = match ExpiresAt::after(now, std_duration_to_chrono_duration(effective_ttl))
+        {
             Ok(expired_at) => expired_at,
             // A zero TTL expires the entry at once: the previous value goes and
             // nothing takes capacity.
@@ -136,7 +136,7 @@ impl DataStore {
             },
             Err(InvalidTtl::Overflow) => {
                 let err = DataError::TTLExceeded {
-                    requested: effective_ttl_chrono.to_std().unwrap_or_default(),
+                    requested: effective_ttl,
                     max: longest_ttl_from(now),
                 };
                 self.metrics.record_error(&err);
@@ -335,7 +335,7 @@ fn get_effective_ttl(
     ttl: Option<StdDuration>,
     default_ttl: Option<StdDuration>,
     max_ttl: Option<StdDuration>,
-) -> ChronoDuration {
+) -> StdDuration {
     // Determine the requested TTL
     let requested_ttl = ttl.or(default_ttl);
 
@@ -343,13 +343,11 @@ fn get_effective_ttl(
     let effective = requested_ttl.unwrap_or(StdDuration::from_secs(MAX_TTL_SECS as u64));
 
     // Respect max_ttl if set, capping the result
-    let capped = if let Some(max) = max_ttl {
+    if let Some(max) = max_ttl {
         effective.min(max)
     } else {
         effective
-    };
-
-    std_duration_to_chrono_duration(capped)
+    }
 }
 
 #[cfg(test)]
@@ -1341,8 +1339,12 @@ mod tests {
             )
             .expect_err("no expiry can be that far ahead");
         assert!(
-            matches!(&err, DataError::TTLExceeded { requested, max } if requested > max),
-            "expected TTLExceeded with the requested TTL over the longest one, got {err:?}"
+            matches!(
+                &err,
+                DataError::TTLExceeded { requested, max }
+                    if *requested == StdDuration::from_secs(u64::MAX) && requested > max
+            ),
+            "expected TTLExceeded with the requested TTL as given, got {err:?}"
         );
     }
 
