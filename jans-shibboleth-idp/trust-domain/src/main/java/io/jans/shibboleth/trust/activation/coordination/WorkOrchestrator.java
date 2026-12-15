@@ -366,11 +366,16 @@ public final class WorkOrchestrator {
                     continue;
                 }
 
-                if (maxGeneration(leasesForItem.getValue()).isExpired(now)) {
+                Lease latest = maxGeneration(leasesForItem.getValue());
+
+                if (latest.isExpired(now)) {
 
                     for (Lease lease : leasesForItem.getValue()) {
 
-                        leases.delete(lease);
+                        if (!lease.generation().equals(latest.generation())) {
+
+                            leases.delete(lease);
+                        }
                     }
 
                     events.emit(WorkItemLeaseExpired.of(item.id()));

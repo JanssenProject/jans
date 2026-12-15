@@ -64,7 +64,7 @@ public class WorkOrchestratorReclaimTests {
         WorkItemActivation beat = orchestrator.heartbeat(assigned.id(), holder).getValue();
 
         assertThat(beat.state()).isEqualTo(WorkItemState.ASSIGNED);
-        assertThat(beat.leaseExpiresAt()).isEqualTo(NOW.plusSeconds(10).plus(LEASE_TTL));
+        assertThat(beat.leaseExpiresAt().getValue()).isEqualTo(NOW.plusSeconds(10).plus(LEASE_TTL));
     }
 
     @Test
