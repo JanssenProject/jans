@@ -1044,6 +1044,36 @@ public class AuthUtil {
         return Collections.unmodifiableList(result);
     }
 
+    public Map<ProtectionScopeType, List<String>> castSafely(Object obj) {
+        if (!(obj instanceof Map<?, ?>)) {
+            throw new IllegalArgumentException("Expected a Map, but got: " + (obj == null ? "null" : obj.getClass()));
+        }
+
+        Map<ProtectionScopeType, List<String>> result = new HashMap<>();
+        Map<?, ?> rawMap = (Map<?, ?>) obj;
+
+        for (Map.Entry<?, ?> entry : rawMap.entrySet()) {
+            if (!(entry.getKey() instanceof ProtectionScopeType)) {
+                throw new ClassCastException("Invalid key type: " + entry.getKey());
+            }
+            if (!(entry.getValue() instanceof List<?>)) {
+                throw new ClassCastException("Invalid value type (expected List): " + entry.getValue());
+            }
+
+            List<String> stringList = new ArrayList<>();
+            for (Object item : (List<?>) entry.getValue()) {
+                if (!(item instanceof String)) {
+                    throw new ClassCastException("Invalid list element (expected String): " + item);
+                }
+                stringList.add((String) item);
+            }
+
+            result.put((ProtectionScopeType) entry.getKey(), stringList);
+        }
+
+        return result;
+    }
+
     public static List<String> tokenize(String str, String delimiters) {
         List<String> result = new ArrayList<>();
 

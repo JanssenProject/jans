@@ -15693,13 +15693,13 @@ components:
           type: string
         selected:
           type: boolean
-        adminCanView:
-          type: boolean
         adminCanEdit:
           type: boolean
-        userCanView:
-          type: boolean
         userCanEdit:
+          type: boolean
+        adminCanView:
+          type: boolean
+        userCanView:
           type: boolean
         adminCanAccess:
           type: boolean
@@ -17721,6 +17721,15 @@ components:
           type: boolean
           description: Flag to enable/disable timer to dynamically reflect log configuration
             changes. Default value `false`.
+        roleAttributeName:
+          type: string
+          description: DB attribute name for storing user role
+        adminRoleNames:
+          type: array
+          description: Role names corresponding to `admin` role
+          items:
+            type: string
+            description: Role names corresponding to `admin` role
         userRolePermissionValidationEnabled:
           type: boolean
           description: Flag to enable/disable User Role-Permission mapping check while
@@ -17823,6 +17832,12 @@ components:
         externalLoggerConfiguration:
           type: string
           description: The path to the external log4j2 logging configuration.
+        superAdminScopes:
+          type: array
+          description: List of Super Admin oAuth scopes.
+          items:
+            type: string
+            description: List of Super Admin oAuth scopes.
         disableJdkLogger:
           type: boolean
           description: Choose whether to disable JDK loggers.

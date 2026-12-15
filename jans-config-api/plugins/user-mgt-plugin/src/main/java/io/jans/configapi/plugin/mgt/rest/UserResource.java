@@ -895,7 +895,7 @@ public class UserResource extends BaseResource {
         logger.error("\n\n UserResource::isAdminUser() - loggedInUserInum:{}, httpRequestMethod:{}", loggedInUserInum, httpRequestMethod);
         boolean isAdmin = false;
 
-        if (StringUtils.isNotBlank(loggedInUserInum)) {
+        if (StringUtils.isBlank(loggedInUserInum)) {
             return isAdmin;
         }
 
