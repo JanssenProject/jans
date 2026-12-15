@@ -61,7 +61,6 @@ impl DataStore {
 
         let sparkv_config = SparKVConfig {
             max_items: config.max_entries,
-            max_item_size: config.max_entry_size,
             max_ttl: config.max_ttl.map_or_else(
                 || ChronoDuration::seconds(MAX_TTL_SECS),
                 std_duration_to_chrono_duration,
@@ -70,15 +69,9 @@ impl DataStore {
             earliest_expiration_eviction: false,
         };
 
-        // Calculate size based on the serialized DataEntry
-        let size_calculator: Option<fn(&DataEntry) -> usize> =
-            Some(|entry| serde_json::to_string(entry).map_or(0, |s| s.len()));
-
+        // No sparkv item-size limit: `push` checks `max_entry_size` on the JSON it builds.
         Ok(Self {
-            storage: RwLock::new(HashMapSparKV::with_config_and_sizer(
-                sparkv_config,
-                size_calculator,
-            )),
+            storage: RwLock::new(HashMapSparKV::new(sparkv_config)),
             config,
             metrics,
         })

@@ -7,6 +7,12 @@ use chrono::Duration;
 
 use super::*;
 
+impl ItemSize for String {
+    fn item_size(&self) -> usize {
+        self.len()
+    }
+}
+
 fn expiry_in(ttl: Duration) -> ExpiresAt {
     ExpiresAt::after(Utc::now(), ttl).expect("a positive TTL")
 }
@@ -26,10 +32,6 @@ macro_rules! sparkv_tests {
                 "default max_items should be 10_000"
             );
             assert_eq!(
-                config.max_item_size, 500_000,
-                "default max_item_size should be 500_000"
-            );
-            assert_eq!(
                 config.max_ttl,
                 Duration::seconds(60 * 60),
                 "default max_ttl should be 1 hour"
@@ -39,7 +41,7 @@ macro_rules! sparkv_tests {
         #[test]
         fn test_sparkv_new_with_config() {
             let config: Config = Config::new();
-            let sparkv = <$sparkv_type>::with_config(config);
+            let sparkv = <$sparkv_type>::new(config);
             assert_eq!(
                 sparkv.config, config,
                 "sparkv should use the provided config"
@@ -48,7 +50,7 @@ macro_rules! sparkv_tests {
 
         #[test]
         fn test_len_is_empty() {
-            let mut sparkv = <$sparkv_type>::new();
+            let mut sparkv = <$sparkv_type>::default();
             assert_eq!(sparkv.len(), 0, "new sparkv should have length 0");
             assert!(sparkv.is_empty(), "new sparkv should be empty");
 
@@ -62,7 +64,7 @@ macro_rules! sparkv_tests {
 
         #[test]
         fn test_set_get() {
-            let mut sparkv = <$sparkv_type>::new();
+            let mut sparkv = <$sparkv_type>::default();
             _ = sparkv.set("keyA", "value".into(), later(), &[]);
             assert_eq!(
                 sparkv.get("keyA"),
@@ -92,7 +94,7 @@ macro_rules! sparkv_tests {
 
         #[test]
         fn test_get_item() {
-            let mut sparkv = <$sparkv_type>::new();
+            let mut sparkv = <$sparkv_type>::default();
             let item = KvEntry::new("keyARaw", "value99".to_string(), later(), &[]);
             sparkv.data.insert(item.key.clone(), item);
             let get_result = sparkv.get_item("keyARaw");
@@ -117,7 +119,7 @@ macro_rules! sparkv_tests {
 
         #[test]
         fn test_get_item_return_none_if_expired() {
-            let mut sparkv = <$sparkv_type>::new();
+            let mut sparkv = <$sparkv_type>::default();
             // Use milliseconds instead of microseconds for more reliable timing
             let val = "value".to_string();
             _ = sparkv.set("key", val, expiry_in(Duration::milliseconds(10)), &[]);
@@ -137,7 +139,7 @@ macro_rules! sparkv_tests {
             let mut config: Config = Config::new();
             config.max_items = 2;
 
-            let mut sparkv = <$sparkv_type>::with_config(config);
+            let mut sparkv = <$sparkv_type>::new(config);
             let mut set_result = sparkv.set("keyA", "value".to_string(), later(), &[]);
             set_result.expect("first insert should succeed within capacity");
             assert_eq!(
@@ -171,32 +173,14 @@ macro_rules! sparkv_tests {
         }
 
         #[test]
-        fn memsize_item_capacity_exceeded() {
-            let value: String = "jay".into();
-
-            let mut config: Config = Config::new();
-            config.max_item_size = std::mem::size_of_val(&value) / 2;
-            let mut sparkv = <$sparkv_type>::with_config(config);
-
-            let error = sparkv.set("blue", value, later(), &[]);
-            assert_eq!(
-                error,
-                Err(Error::ItemSizeExceeded),
-                "item exceeding max_item_size should error"
-            );
-        }
-
-        #[test]
-        fn custom_item_capacity_exceeded() {
-            let mut config: Config = Config::new();
-            config.max_item_size = 20;
-            let mut sparkv =
-                <$sparkv_type>::with_config_and_sizer(config, Some(|s: &String| s.len()));
+        fn max_item_size_refuses_only_values_over_it() {
+            let max = NonZeroUsize::new(20).expect("20 is not zero");
+            let mut sparkv = <$sparkv_type>::with_max_item_size(Config::new(), max);
 
             assert_eq!(
                 Ok(()),
-                sparkv.set("short", "value".to_string(), later(), &[]),
-                "short value should succeed"
+                sparkv.set("exact", "x".repeat(20), later(), &[]),
+                "a value of exactly max_item_size should be stored"
             );
             assert_eq!(
                 Err(Error::ItemSizeExceeded),
@@ -212,7 +196,7 @@ macro_rules! sparkv_tests {
 
         #[test]
         fn test_set_with_expiry() {
-            let mut sparkv = <$sparkv_type>::new();
+            let mut sparkv = <$sparkv_type>::default();
             _ = sparkv.set("longest", "value".into(), later(), &[]);
             _ = sparkv.set(
                 "longer",
@@ -253,7 +237,7 @@ macro_rules! sparkv_tests {
         fn test_ensure_max_ttl() {
             let mut config: Config = Config::new();
             config.max_ttl = Duration::seconds(3600);
-            let mut sparkv = <$sparkv_type>::with_config(config);
+            let mut sparkv = <$sparkv_type>::new(config);
 
             let set_result_ok = sparkv.set(
                 "shorter",
@@ -286,7 +270,7 @@ macro_rules! sparkv_tests {
 
         #[test]
         fn test_delete() {
-            let mut sparkv = <$sparkv_type>::new();
+            let mut sparkv = <$sparkv_type>::default();
             _ = sparkv.set("keyA", "value".to_string(), later(), &[]);
             assert_eq!(
                 sparkv.get("keyA"),
@@ -316,7 +300,7 @@ macro_rules! sparkv_tests {
         fn test_clear_expired() {
             let mut config: Config = Config::new();
             config.auto_clear_expired = false;
-            let mut sparkv = <$sparkv_type>::with_config(config);
+            let mut sparkv = <$sparkv_type>::new(config);
             _ = sparkv.set(
                 "not-yet-expired",
                 "v".into(),
@@ -364,7 +348,7 @@ macro_rules! sparkv_tests {
         fn test_clear_expired_with_overwritten_key() {
             let mut config: Config = Config::new();
             config.auto_clear_expired = false;
-            let mut sparkv = <$sparkv_type>::with_config(config);
+            let mut sparkv = <$sparkv_type>::new(config);
             _ = sparkv.set(
                 "no-longer",
                 "value".into(),
@@ -408,7 +392,7 @@ macro_rules! sparkv_tests {
         fn test_capacity_disabled() {
             let mut config: Config = Config::new();
             config.max_items = 0; // disabled
-            let mut sparkv = <$sparkv_type>::with_config(config);
+            let mut sparkv = <$sparkv_type>::new(config);
 
             // Should be able to add unlimited items
             for i in 0..1000 {
@@ -424,27 +408,20 @@ macro_rules! sparkv_tests {
         }
 
         #[test]
-        fn test_item_size_disabled() {
-            let mut config: Config = Config::new();
-            config.max_item_size = 0; // disabled
-            let mut sparkv = <$sparkv_type>::with_config(config);
+        fn new_has_no_item_size_limit() {
+            let mut sparkv = <$sparkv_type>::new(Config::new());
 
-            // Should be able to add any size
             sparkv
                 .set("huge", "a".repeat(1_000_000), later(), &[])
-                .unwrap();
-            assert_eq!(
-                sparkv.len(),
-                1,
-                "should be able to add oversized item when item size limit is disabled"
-            );
+                .expect("a store built with `new` should take a value of any size");
+            assert_eq!(sparkv.len(), 1, "the huge value should be stored");
         }
 
         #[test]
         fn test_clear_expired_with_auto_clear_expired_enabled() {
             let mut config: Config = Config::new();
             config.auto_clear_expired = true; // explicitly setting it to true
-            let mut sparkv = <$sparkv_type>::with_config(config);
+            let mut sparkv = <$sparkv_type>::new(config);
             _ = sparkv.set(
                 "no-longer",
                 "value".into(),
@@ -488,7 +465,7 @@ macro_rules! sparkv_tests {
 
         #[test]
         fn iterator() {
-            let mut sparkv = <$sparkv_type>::new();
+            let mut sparkv = <$sparkv_type>::default();
             sparkv.set("this", "town".into(), later(), &[]).unwrap();
             sparkv.set("woo", "oooo".into(), later(), &[]).unwrap();
             sparkv.set("is", "coming".into(), later(), &[]).unwrap();
@@ -521,7 +498,7 @@ macro_rules! sparkv_tests {
 
         #[test]
         fn drain() {
-            let mut sparkv = <$sparkv_type>::new();
+            let mut sparkv = <$sparkv_type>::default();
             sparkv.set("this", "town".into(), later(), &[]).unwrap();
             sparkv.set("woo", "oooo".into(), later(), &[]).unwrap();
             sparkv.set("is", "coming".into(), later(), &[]).unwrap();
@@ -549,7 +526,7 @@ macro_rules! sparkv_tests {
 
         #[test]
         fn test_get_oldest_key_by_expiration() {
-            let mut sparkv = <$sparkv_type>::new();
+            let mut sparkv = <$sparkv_type>::default();
 
             // Add items with different TTLs
             sparkv
@@ -589,7 +566,7 @@ macro_rules! sparkv_tests {
 
         #[test]
         fn test_get_keys() {
-            let mut sparkv = <$sparkv_type>::new();
+            let mut sparkv = <$sparkv_type>::default();
             assert_eq!(
                 sparkv.get_keys(),
                 Vec::<String>::new(),
@@ -612,7 +589,7 @@ macro_rules! sparkv_tests {
 
         #[test]
         fn test_contains_key() {
-            let mut sparkv = <$sparkv_type>::new();
+            let mut sparkv = <$sparkv_type>::default();
 
             assert!(
                 !sparkv.contains_key("key1"),
@@ -648,7 +625,7 @@ macro_rules! sparkv_tests {
 
         #[test]
         fn test_get_by_index_key() {
-            let mut sparkv = <$sparkv_type>::new();
+            let mut sparkv = <$sparkv_type>::default();
 
             // Add items with same index
             sparkv
@@ -725,7 +702,7 @@ macro_rules! sparkv_tests {
 
         #[test]
         fn test_remove_by_index() {
-            let mut sparkv = <$sparkv_type>::new();
+            let mut sparkv = <$sparkv_type>::default();
 
             // Add items with same index
             sparkv
@@ -787,7 +764,7 @@ macro_rules! sparkv_tests {
 
         #[test]
         fn overwrite_replaces_the_index_keys() {
-            let mut sparkv = <$sparkv_type>::new();
+            let mut sparkv = <$sparkv_type>::default();
             sparkv
                 .set("k", "v1".into(), later(), &["tag_a".into()])
                 .expect("the first write should be stored");
@@ -808,7 +785,7 @@ macro_rules! sparkv_tests {
 
         #[test]
         fn overwrite_with_the_same_index_key_keeps_it() {
-            let mut sparkv = <$sparkv_type>::new();
+            let mut sparkv = <$sparkv_type>::default();
             sparkv
                 .set("k", "v1".into(), later(), &["tag".into()])
                 .expect("the first write should be stored");
@@ -834,7 +811,7 @@ macro_rules! sparkv_tests {
 
         #[test]
         fn primary_key_is_not_an_index_key() {
-            let mut sparkv = <$sparkv_type>::new();
+            let mut sparkv = <$sparkv_type>::default();
             sparkv
                 .set("tag", "primary".into(), later(), &[])
                 .expect("the entry keyed `tag` should be stored");
@@ -861,7 +838,7 @@ macro_rules! sparkv_tests {
 
         #[test]
         fn test_clear() {
-            let mut sparkv = <$sparkv_type>::new();
+            let mut sparkv = <$sparkv_type>::default();
 
             // Add items
             sparkv
@@ -906,15 +883,11 @@ macro_rules! sparkv_tests {
                 sparkv.config.max_items, 10_000,
                 "default config should have 10_000 max_items"
             );
-            assert_eq!(
-                sparkv.config.max_item_size, 500_000,
-                "default config should have 500_000 max_item_size"
-            );
         }
 
         #[test]
         fn test_set_with_index_keys() {
-            let mut sparkv = <$sparkv_type>::new();
+            let mut sparkv = <$sparkv_type>::default();
 
             // Set with multiple index keys
             let index_keys = vec![
@@ -954,7 +927,7 @@ macro_rules! sparkv_tests {
             config.max_items = 2;
             config.earliest_expiration_eviction = true;
 
-            let mut sparkv = <$sparkv_type>::with_config(config);
+            let mut sparkv = <$sparkv_type>::new(config);
 
             // Add first item with short TTL
             sparkv
@@ -1002,7 +975,7 @@ macro_rules! sparkv_tests {
         fn test_auto_clear_with_expired_entry() {
             let mut config: Config = Config::new();
             config.auto_clear_expired = true;
-            let mut sparkv = <$sparkv_type>::with_config(config);
+            let mut sparkv = <$sparkv_type>::new(config);
 
             sparkv
                 .set(
@@ -1027,7 +1000,7 @@ macro_rules! sparkv_tests {
 
         #[test]
         fn one_expiry_per_stored_key() {
-            let mut sparkv = <$sparkv_type>::new();
+            let mut sparkv = <$sparkv_type>::default();
             for _ in 0..100 {
                 sparkv
                     .set("same", "v".into(), later(), &[])
@@ -1051,7 +1024,7 @@ macro_rules! sparkv_tests {
 
         #[test]
         fn get_mut_changes_the_value_and_keeps_the_entry() {
-            let mut sparkv = <$sparkv_type>::new();
+            let mut sparkv = <$sparkv_type>::default();
             let expired_at = later();
             sparkv
                 .set("key", "old".into(), expired_at, &["tag".to_string()])
@@ -1080,7 +1053,7 @@ macro_rules! sparkv_tests {
         fn expired_entry_is_not_read() {
             let mut config: Config = Config::new();
             config.auto_clear_expired = false;
-            let mut sparkv = <$sparkv_type>::with_config(config);
+            let mut sparkv = <$sparkv_type>::new(config);
             let tag = ["tag".to_string()];
             sparkv
                 .set(
@@ -1140,7 +1113,7 @@ macro_rules! sparkv_tests {
             let mut config: Config = Config::new();
             config.max_items = 1;
             config.auto_clear_expired = false;
-            let mut sparkv = <$sparkv_type>::with_config(config);
+            let mut sparkv = <$sparkv_type>::new(config);
             sparkv
                 .set(
                     "key",

@@ -5,12 +5,14 @@
  * Copyright (c) 2024 U-Zyn Chua
  */
 use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::num::NonZeroUsize;
 
 mod config;
 mod error;
 mod expentry;
 mod expires_at;
 mod index;
+mod item_size;
 mod kventry;
 mod map;
 
@@ -19,6 +21,7 @@ pub use error::Error;
 pub use expentry::ExpEntry;
 pub use expires_at::{ExpiresAt, InvalidTtl};
 use index::HashMapIndex;
+pub use item_size::ItemSize;
 pub use kventry::KvEntry;
 pub use map::Map;
 
@@ -39,14 +42,16 @@ where
     index: HashMapIndex,
     /// One entry per stored key, earliest expiry first.
     expiries: BTreeSet<ExpEntry>,
-    /// An optional function that calculates the memory size of a value.
-    ///
-    /// Used by `ensure_item_size`.
-    ///
-    /// If this function is not provided, the container will enforce
-    /// `Config.max_item_size` on the basis of `std::mem::size_of_val` which
-    /// probably won't be what you expect.
-    size_calculator: Option<fn(&T) -> usize>,
+    item_size_limit: ItemSizeLimit<T>,
+}
+
+/// The limit and how to measure a value come together, so a limit always has a sizer.
+enum ItemSizeLimit<T> {
+    Unlimited,
+    Max {
+        bytes: NonZeroUsize,
+        size_of: fn(&T) -> usize,
+    },
 }
 
 /// See the [`SparKV::iter`] function
@@ -111,33 +116,32 @@ impl<M, T> SparKV<M, T>
 where
     M: Map<T>,
 {
+    /// A store with no item-size limit.
     #[must_use]
-    pub fn new() -> Self {
-        let config = Config::new();
-        SparKV::with_config(config)
+    pub fn new(config: Config) -> Self {
+        Self::with_item_size_limit(config, ItemSizeLimit::Unlimited)
     }
 
+    /// A store that refuses a value whose [`ItemSize`] is over `max` bytes.
     #[must_use]
-    pub fn with_config(config: Config) -> Self {
+    pub fn with_max_item_size(config: Config, max: NonZeroUsize) -> Self
+    where
+        T: ItemSize,
+    {
+        let limit = ItemSizeLimit::Max {
+            bytes: max,
+            size_of: T::item_size,
+        };
+        Self::with_item_size_limit(config, limit)
+    }
+
+    fn with_item_size_limit(config: Config, item_size_limit: ItemSizeLimit<T>) -> Self {
         SparKV {
             config,
             data: M::new(),
             expiries: BTreeSet::new(),
             index: HashMapIndex::new(),
-            // This will underestimate the size of most things.
-            size_calculator: Some(|v| std::mem::size_of_val(v)),
-        }
-    }
-
-    /// Provide optional size function. See [`SparKV::size_calculator`] comments.
-    #[must_use]
-    pub fn with_config_and_sizer(config: Config, sizer: Option<fn(&T) -> usize>) -> Self {
-        SparKV {
-            config,
-            data: M::new(),
-            expiries: BTreeSet::new(),
-            index: HashMapIndex::new(),
-            size_calculator: sizer,
+            item_size_limit,
         }
     }
 
@@ -355,17 +359,12 @@ where
     }
 
     fn ensure_item_size(&self, value: &T) -> Result<(), Error> {
-        if self.config.max_item_size == 0 {
-            // no limit
-            return Ok(());
+        match self.item_size_limit {
+            ItemSizeLimit::Max { bytes, size_of } if size_of(value) > bytes.get() => {
+                Err(Error::ItemSizeExceeded)
+            },
+            ItemSizeLimit::Unlimited | ItemSizeLimit::Max { .. } => Ok(()),
         }
-
-        if let Some(calc) = self.size_calculator
-            && calc(value) > self.config.max_item_size
-        {
-            return Err(Error::ItemSizeExceeded);
-        }
-        Ok(())
     }
 
     fn ensure_max_ttl(&self, expired_at: ExpiresAt, now: DateTime<Utc>) -> Result<(), Error> {
@@ -393,7 +392,7 @@ where
     M: Map<T>,
 {
     fn default() -> Self {
-        Self::new()
+        Self::new(Config::default())
     }
 }
 

@@ -5,6 +5,7 @@
 
 use chrono::{Duration, Utc};
 use std::fmt::Debug;
+use std::num::NonZeroUsize;
 use std::sync::{Mutex, MutexGuard};
 
 use crate::sparkv::{BTreeSparKV, Config as ConfigSparKV, ExpiresAt};
@@ -19,6 +20,9 @@ use crate::log::BaseLogEntry;
 use crate::log::loggable_fn::LoggableFn;
 
 const STORAGE_MUTEX_EXPECT_MESSAGE: &str = "MemoryLogger storage mutex should unlock";
+
+/// Bytes of JSON a log may take when `CEDARLING_LOG_MAX_ITEM_SIZE` is not set.
+const DEFAULT_MAX_ITEM_SIZE: usize = 500_000;
 
 /// A logger that store logs in-memory.
 pub(crate) struct MemoryLogger {
@@ -44,18 +48,21 @@ impl MemoryLogger {
             // allowed; the sparkv default of one hour would reject longer ones.
             max_ttl: log_ttl,
             max_items: config.max_items.unwrap_or(default_config.max_items),
-            max_item_size: config.max_item_size.unwrap_or(default_config.max_item_size),
             // When full, SparKV evicts the log that expires first, so a new log
             // (decision telemetry included) is stored instead of dropped.
             earliest_expiration_eviction: true,
             ..Default::default()
         };
 
+        // `CEDARLING_LOG_MAX_ITEM_SIZE = 0` means no limit.
+        let storage = match NonZeroUsize::new(config.max_item_size.unwrap_or(DEFAULT_MAX_ITEM_SIZE))
+        {
+            Some(max) => BTreeSparKV::with_max_item_size(sparkv_config, max),
+            None => BTreeSparKV::new(sparkv_config),
+        };
+
         MemoryLogger {
-            storage: Mutex::new(BTreeSparKV::with_config_and_sizer(
-                sparkv_config,
-                Some(|json: &LogJson| json.as_str().len()),
-            )),
+            storage: Mutex::new(storage),
             log_ttl,
             log_level,
             pdp_id,
@@ -435,50 +442,38 @@ mod tests {
     }
 
     #[test]
-    fn test_max_item_size_config() {
-        let default_config: ConfigSparKV = ConfigSparKV::default();
+    fn max_item_size_defaults_to_500_000_and_zero_means_no_limit() {
+        let logger_with_max_item_size = |max_item_size| {
+            MemoryLogger::new(
+                MemoryLogConfig {
+                    log_ttl: LogTtl::from_secs(10),
+                    max_items: None,
+                    max_item_size,
+                },
+                LogLevel::DEBUG,
+                PdpID::new(),
+                None,
+            )
+        };
+        let entry = LogEntry::new(BaseLogEntry::new_decision_opt_request_id(None))
+            .set_message("x".repeat(DEFAULT_MAX_ITEM_SIZE));
+        let id = entry.get_id().to_string();
 
-        // Test default value when None
-        let logger = MemoryLogger::new(
-            MemoryLogConfig {
-                log_ttl: LogTtl::from_secs(10),
-                max_items: None,
-                max_item_size: None,
-            },
-            LogLevel::DEBUG,
-            PdpID::new(),
-            None,
-        );
+        let logger = logger_with_max_item_size(None);
+        logger.log_any(entry.clone());
         assert_eq!(
-            logger.storage.lock().unwrap().config.max_item_size,
-            default_config.max_item_size
+            logger.get_log_by_id(&id),
+            None,
+            "a log over the 500_000 byte default should not be stored"
         );
 
-        // Test disabled check when 0
-        let logger = MemoryLogger::new(
-            MemoryLogConfig {
-                log_ttl: LogTtl::from_secs(10),
-                max_items: None,
-                max_item_size: Some(0),
-            },
-            LogLevel::DEBUG,
-            PdpID::new(),
-            None,
+        let logger = logger_with_max_item_size(Some(0));
+        logger.log_any(entry.clone());
+        assert_eq!(
+            logger.get_log_by_id(&id),
+            Some(json!(entry)),
+            "a max_item_size of 0 should store a log of any size"
         );
-        assert_eq!(logger.storage.lock().unwrap().config.max_item_size, 0);
-
-        // Test custom value
-        let logger = MemoryLogger::new(
-            MemoryLogConfig {
-                log_ttl: LogTtl::from_secs(10),
-                max_items: None,
-                max_item_size: Some(10_000),
-            },
-            LogLevel::DEBUG,
-            PdpID::new(),
-            None,
-        );
-        assert_eq!(logger.storage.lock().unwrap().config.max_item_size, 10_000);
     }
 
     #[test]

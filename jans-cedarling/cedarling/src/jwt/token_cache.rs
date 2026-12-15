@@ -65,7 +65,9 @@ impl TokenCache {
         metrics: Arc<MetricsCollector>,
     ) -> Self {
         let cache = (max_ttl > 0).then(|| {
-            Arc::new(RwLock::new(HashMapSparKV::with_config(Config {
+            // No item-size limit: a token is cached only after it was decoded for the
+            // request, and capacity and its TTL already bound the cache.
+            Arc::new(RwLock::new(HashMapSparKV::new(Config {
                 max_ttl: Duration::seconds(i64::try_from(max_ttl).unwrap_or_default()),
                 max_items: capacity,
                 earliest_expiration_eviction,

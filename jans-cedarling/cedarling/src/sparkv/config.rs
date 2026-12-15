@@ -10,7 +10,6 @@ use chrono::Duration;
 #[derive(Debug, PartialEq, Clone, Copy)]
 pub struct Config {
     pub max_items: usize,
-    pub max_item_size: usize,
     pub max_ttl: Duration,
     pub auto_clear_expired: bool,
     pub earliest_expiration_eviction: bool,
@@ -21,7 +20,6 @@ impl Config {
     pub fn new() -> Self {
         Config {
             max_items: 10_000,
-            max_item_size: 500_000,
             max_ttl: Duration::seconds(60 * 60),
             auto_clear_expired: true,
             earliest_expiration_eviction: false,
@@ -45,10 +43,6 @@ mod tests {
         assert_eq!(
             config.max_items, 10_000,
             "default max_items should be 10_000"
-        );
-        assert_eq!(
-            config.max_item_size, 500_000,
-            "default max_item_size should be 500_000"
         );
         assert_eq!(
             config.max_ttl,

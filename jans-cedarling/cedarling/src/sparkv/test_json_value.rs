@@ -5,13 +5,20 @@
 
 use chrono::{Duration, Utc};
 
-use super::{BTreeSparKV, Config, ExpiresAt};
+use std::num::NonZeroUsize;
+
+use super::{BTreeSparKV, Config, ExpiresAt, ItemSize};
 
 fn later() -> ExpiresAt {
     ExpiresAt::after(Utc::now(), Duration::minutes(5)).expect("a positive TTL")
 }
 
-#[cfg(test)]
+impl ItemSize for serde_json::Value {
+    fn item_size(&self) -> usize {
+        json_value_size(self)
+    }
+}
+
 fn json_value_size(value: &serde_json::Value) -> usize {
     std::mem::size_of::<serde_json::Value>()
         + match value {
@@ -93,9 +100,7 @@ fn second_json() -> serde_json::Value {
 
 #[test]
 fn simple_serde_json() {
-    let config: Config = Config::new();
-    let mut sparkv =
-        BTreeSparKV::<serde_json::Value>::with_config_and_sizer(config, Some(json_value_size));
+    let mut sparkv = BTreeSparKV::<serde_json::Value>::new(Config::new());
     let json = first_json();
     sparkv.set("first", json.clone(), later(), &[]).unwrap();
     let stored_first = sparkv.get("first").unwrap();
@@ -109,9 +114,7 @@ fn simple_serde_json() {
 fn type_serde_json() {
     use std::any::{Any, TypeId};
 
-    let config: Config = Config::new();
-    let mut sparkv =
-        BTreeSparKV::<serde_json::Value>::with_config_and_sizer(config, Some(json_value_size));
+    let mut sparkv = BTreeSparKV::<serde_json::Value>::new(Config::new());
     let json = first_json();
     sparkv.set("first", json.clone(), later(), &[]).unwrap();
 
@@ -125,15 +128,13 @@ fn type_serde_json() {
 }
 
 #[test]
-fn fails_size_calculator() {
+fn value_over_max_item_size_is_refused() {
     // create this first, so we know what item size is too large
     let json = first_json();
 
-    let mut config: Config = Config::new();
-    // set item size to something smaller than item
-    config.max_item_size = json_value_size(&json) / 2;
-    let mut sparkv =
-        BTreeSparKV::<serde_json::Value>::with_config_and_sizer(config, Some(json_value_size));
+    // half the item's size, so it is over the limit
+    let max = NonZeroUsize::new(json_value_size(&json) / 2).expect("the JSON is not empty");
+    let mut sparkv = BTreeSparKV::<serde_json::Value>::with_max_item_size(Config::new(), max);
 
     let error = sparkv
         .set("first", json.clone(), later(), &[])
@@ -146,7 +147,7 @@ fn fails_size_calculator() {
 
 #[test]
 fn two_json_items() {
-    let mut sparkv = BTreeSparKV::<serde_json::Value>::new();
+    let mut sparkv = BTreeSparKV::<serde_json::Value>::default();
     sparkv.set("first", first_json(), later(), &[]).unwrap();
     sparkv.set("second", second_json(), later(), &[]).unwrap();
 
@@ -167,7 +168,7 @@ fn two_json_items() {
 
 #[test]
 fn drain_all_json_items() {
-    let mut sparkv = BTreeSparKV::<serde_json::Value>::new();
+    let mut sparkv = BTreeSparKV::<serde_json::Value>::default();
     sparkv.set("first", first_json(), later(), &[]).unwrap();
     sparkv.set("second", second_json(), later(), &[]).unwrap();
 
@@ -185,7 +186,7 @@ fn drain_all_json_items() {
 #[test]
 fn rc_json_items() {
     use std::rc::Rc;
-    let mut sparkv = BTreeSparKV::<Rc<serde_json::Value>>::new();
+    let mut sparkv = BTreeSparKV::<Rc<serde_json::Value>>::default();
     sparkv
         .set("first", Rc::new(first_json()), later(), &[])
         .unwrap();
