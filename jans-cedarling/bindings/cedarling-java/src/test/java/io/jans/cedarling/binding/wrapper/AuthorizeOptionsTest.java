@@ -83,15 +83,15 @@ public class AuthorizeOptionsTest {
         JSONObject resource = new JSONObject(AppUtils.readFile(UNSIGNED_PATH + "resource.json"));
         JSONObject context = new JSONObject(AppUtils.readFile(UNSIGNED_PATH + "context.json"));
 
-        boolean plain = adapter.authorizeUnsigned(principal, action, resource, context).getDecision();
+        boolean plain = adapter.authorize(principal, action, resource, context).getDecision();
         assertTrue(plain, "baseline unsigned request should allow");
         assertEquals(
-                adapter.authorizeUnsigned(principal, action, resource, context, traceOptions())
+                adapter.authorize(principal, action, resource, context, traceOptions())
                         .getDecision(),
                 plain,
                 "options must not change the unsigned decision");
         assertEquals(
-                adapter.authorizeUnsignedEntity(
+                adapter.authorizeEntity(
                                 EntityData.Companion.fromJson(principal),
                                 action, resource, context, traceOptions())
                         .getDecision(),
@@ -100,7 +100,7 @@ public class AuthorizeOptionsTest {
 
         List<BatchItem> items = List.of(adapter.batchItemFromJson(resource, action, context));
         BatchAuthorizeUnsignedResponse batch =
-                adapter.authorizeUnsignedBatch(principal, items, traceOptions());
+                adapter.authorizeBatch(principal, items, traceOptions());
         assertEquals(batch.getResults().size(), 1, "one item gives one result");
         assertEquals(
                 CedarlingAdapter.unwrap(batch.getResults().get(0)).getDecision(),
@@ -145,9 +145,9 @@ public class AuthorizeOptionsTest {
         JSONObject context = new JSONObject(AppUtils.readFile(UNSIGNED_PATH + "context.json"));
 
         assertEquals(
-                adapter.authorizeUnsigned(principal, action, resource, context, null)
+                adapter.authorize(principal, action, resource, context, null)
                         .getDecision(),
-                adapter.authorizeUnsigned(principal, action, resource, context).getDecision(),
+                adapter.authorize(principal, action, resource, context).getDecision(),
                 "null options should behave as the overload without options");
     }
 }
