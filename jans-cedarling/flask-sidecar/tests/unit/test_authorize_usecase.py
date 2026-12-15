@@ -31,27 +31,30 @@ class TestAuthorizeUseCase:
             resource=mock_json_input["resource"],
         )
 
-    @pytest.mark.parametrize(
-        "input,error",
-        [
-            (
-                CedarlingAuthorizeInputPort(
-                    subject={}, action={"name": "test"}, resource={"type": "resource"}
+    def test_authorize_without_resource_mapping(self, mock_dependencies, mock_usecase):
+        mock_dependencies["authzen_service"].authorize.return_value = Decision(
+            decision=True, context={}
+        )
+        input_port = CedarlingAuthorizeInputPort(
+            subject={"type_field": "JWT", "id": "1", "properties": {"tokens": []}},
+            action={"name": "Read"},
+            resource={"type_field": "Issue", "id": "1"},
+        )
+        response = mock_usecase.execute(input_port)
+        assert response == Decision(decision=True, context={}), (
+            "Expected authorization to return True"
+        )
+        mock_dependencies["authzen_service"].authorize.assert_called_once_with(
+            CedarlingRequest(
+                tokens=[],
+                action="Read",
+                resource=Resource(
+                    cedar_entity_mapping=EntityMapping(entity_type="Issue", id="1"),
+                    attributes={},
                 ),
-                "No token mapping provided",
-            ),
-            (
-                CedarlingAuthorizeInputPort(
-                    subject={"properties": {}}, action={"name": "test"}, resource={}
-                ),
-                "No resource data provided",
-            ),
-        ],
-    )
-    def test_missing_fields(self, mock_usecase, input, error):
-        with pytest.raises(HTTPException) as e:
-            mock_usecase.execute(input)
-        assert getattr(e.value, "data", {}).get("message") == error
+                context={},
+            )
+        )
 
     def test_authorize_success(
         self, mock_dependencies, mock_usecase, mock_input_port, mock_json_input
@@ -60,7 +63,9 @@ class TestAuthorizeUseCase:
             decision=True, context={}
         )
         response = mock_usecase.execute(mock_input_port)
-        assert response == Decision(decision=True, context={})
+        assert response == Decision(decision=True, context={}), (
+            "Expected authorization to return True"
+        )
         mock_dependencies["authzen_service"].authorize.assert_called_once_with(
             CedarlingRequest(
                 tokens=[Token(**mock_json_input["subject"]["properties"]["tokens"][0])],
