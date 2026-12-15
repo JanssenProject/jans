@@ -3,10 +3,11 @@
 //
 // Copyright (c) 2024, Gluu, Inc.
 
-use chrono::{Duration, Utc};
 use std::fmt::Debug;
 use std::num::NonZeroUsize;
 use std::sync::{Mutex, MutexGuard};
+
+use chrono::{Duration, Utc};
 
 use crate::sparkv::{BTreeSparKV, Config as ConfigSparKV, ExpiresAt};
 
