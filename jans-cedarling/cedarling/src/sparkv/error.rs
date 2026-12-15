@@ -13,4 +13,6 @@ pub(crate) enum Error {
     ItemSizeExceeded,
     #[error("ttl too long")]
     TtlTooLong,
+    #[error("the expiry has already passed")]
+    Expired,
 }

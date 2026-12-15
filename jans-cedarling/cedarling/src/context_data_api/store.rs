@@ -167,28 +167,32 @@ impl DataStore {
         let mut storage = self.storage.write().expect(RWLOCK_EXPECT_MESSAGE);
 
         // Use empty index keys since we don't need indexing for data store
-        storage
-            .set(key, entry, expired_at, Vec::new())
-            .map_err(|e| {
-                let err = match e {
-                    SparKVError::CapacityExceeded => DataError::StorageLimitExceeded {
-                        max: self.config.max_entries,
-                    },
-                    SparKVError::ItemSizeExceeded => DataError::ValueTooLarge {
-                        size: entry_size,
-                        max: self.config.max_entry_size,
-                    },
-                    SparKVError::TtlTooLong => DataError::TTLExceeded {
-                        requested: ttl.unwrap_or_default(),
-                        max: self
-                            .config
-                            .max_ttl
-                            .unwrap_or(StdDuration::from_secs(MAX_TTL_SECS as u64)),
-                    },
-                };
-                self.metrics.record_error(&err);
-                err
-            })?;
+        let refused = match storage.set(key, entry, expired_at, Vec::new()) {
+            Ok(()) => None,
+            // Expired before it was stored: as with a zero TTL, the previous value goes.
+            Err(SparKVError::Expired) => {
+                storage.remove(key);
+                None
+            },
+            Err(SparKVError::CapacityExceeded) => Some(DataError::StorageLimitExceeded {
+                max: self.config.max_entries,
+            }),
+            Err(SparKVError::ItemSizeExceeded) => Some(DataError::ValueTooLarge {
+                size: entry_size,
+                max: self.config.max_entry_size,
+            }),
+            Err(SparKVError::TtlTooLong) => Some(DataError::TTLExceeded {
+                requested: ttl.unwrap_or_default(),
+                max: self
+                    .config
+                    .max_ttl
+                    .unwrap_or(StdDuration::from_secs(MAX_TTL_SECS as u64)),
+            }),
+        };
+        if let Some(err) = refused {
+            self.metrics.record_error(&err);
+            return Err(err);
+        }
 
         self.metrics.record_data_push();
         Ok(())
@@ -1315,6 +1319,25 @@ mod tests {
 
         assert_eq!(store.get("key"), None, "the key should hold nothing");
         assert_eq!(store.count(), 0, "the key should not be counted");
+        assert_eq!(
+            store.storage.read().expect(RWLOCK_EXPECT_MESSAGE).len(),
+            0,
+            "a dead entry should not take capacity"
+        );
+    }
+
+    #[test]
+    fn ttl_that_runs_out_before_storing_drops_the_old_value() {
+        let store = create_test_store();
+        store
+            .push("key", json!("old"), Some(StdDuration::from_secs(60)))
+            .expect("the old value should be stored");
+
+        store
+            .push("key", json!("new"), Some(StdDuration::from_nanos(1)))
+            .expect("a TTL that runs out before storing acts like a zero TTL");
+
+        assert_eq!(store.get("key"), None, "the key should hold nothing");
         assert_eq!(
             store.storage.read().expect(RWLOCK_EXPECT_MESSAGE).len(),
             0,

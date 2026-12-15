@@ -270,13 +270,13 @@ macro_rules! sparkv_tests {
             let set_result_not_ok = sparkv.set(
                 "not",
                 "not ok".into(),
-                expiry_in(Duration::seconds(33601)),
+                expiry_in(Duration::seconds(3600) + Duration::nanoseconds(1)),
                 Vec::new(),
             );
             assert_eq!(
                 set_result_not_ok.unwrap_err(),
                 Error::TtlTooLong,
-                "TTL exceeding max should fail"
+                "a TTL one tick over max should fail"
             );
         }
 
@@ -1002,6 +1002,11 @@ macro_rules! sparkv_tests {
                 sparkv.get("other").is_some(),
                 "newly set entry should exist"
             );
+            assert_eq!(
+                sparkv.len(),
+                1,
+                "the expired entry should be purged from storage, not only hidden"
+            );
         }
 
         #[test]
@@ -1025,6 +1030,32 @@ macro_rules! sparkv_tests {
                 sparkv.expiries.len(),
                 1,
                 "overwrites and removals should leave no stale expiry"
+            );
+        }
+
+        #[test]
+        fn expired_write_is_refused_before_eviction() {
+            let config = Config {
+                max_items: 1,
+                earliest_expiration_eviction: true,
+                ..Config::new()
+            };
+            let mut sparkv = <$sparkv_type>::new(config);
+            sparkv
+                .set("live", "v".into(), later(), Vec::new())
+                .expect("the live entry should be stored");
+            let already_past =
+                ExpiresAt::after(Utc::now() - Duration::seconds(2), Duration::seconds(1))
+                    .expect("a positive TTL");
+
+            assert_eq!(
+                sparkv.set("dead", "v".into(), already_past, Vec::new()),
+                Err(Error::Expired),
+                "an expiry already past should be refused"
+            );
+            assert!(
+                sparkv.get("live").is_some(),
+                "the refused write should not evict a live entry"
             );
         }
 

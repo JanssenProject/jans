@@ -105,6 +105,10 @@ where
         self.clear_expired_if_auto();
         self.ensure_item_size(&value)?;
         self.ensure_max_ttl(expired_at)?;
+        // Refused before eviction, so a dead entry never takes a live one's place.
+        if !expired_at.is_live(Utc::now()) {
+            return Err(Error::Expired);
+        }
 
         if let Err(err) = self.ensure_capacity_ignore_key(key) {
             // check if we have no capacity and config parameter is active
