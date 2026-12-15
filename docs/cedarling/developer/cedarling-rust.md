@@ -163,7 +163,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         context: json!({}),
     };
 
-    let result = cedarling.authorize_unsigned(request).await?;
+    let result = cedarling.authorize(request).await?;
     println!("Authorization result: {}", result.decision);
 
     // Retrieve logs
@@ -252,12 +252,12 @@ Initialize a new Cedarling instance.
 pub async fn new(config: &BootstrapConfig) -> Result<Self, CedarlingError>
 ```
 
-#### `authorize_unsigned()`
+#### `authorize()`
 
 Perform unsigned authorization with an optional directly-provided principal.
 
 ```rust
-pub async fn authorize_unsigned(&self, request: RequestUnsigned) -> Result<AuthorizeResult, CedarlingError>
+pub async fn authorize(&self, request: RequestUnsigned) -> Result<AuthorizeResult, CedarlingError>
 ```
 
 #### `authorize_multi_issuer()`
