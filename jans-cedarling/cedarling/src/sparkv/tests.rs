@@ -93,7 +93,7 @@ macro_rules! sparkv_tests {
         #[test]
         fn test_get_item() {
             let mut sparkv = <$sparkv_type>::new();
-            let item = KvEntry::new("keyARaw", "value99".to_string(), later());
+            let item = KvEntry::new("keyARaw", "value99".to_string(), later(), &[]);
             sparkv.data.insert(item.key.clone(), item);
             let get_result = sparkv.get_item("keyARaw");
             let unwrapped = get_result.unwrap();
@@ -647,43 +647,6 @@ macro_rules! sparkv_tests {
         }
 
         #[test]
-        fn test_add_additional_index() {
-            let mut sparkv = <$sparkv_type>::new();
-
-            // Add item with initial index
-            sparkv
-                .set("key1", "value1".into(), later(), &["index1".to_string()])
-                .unwrap();
-
-            // Add additional index
-            sparkv.add_additional_index("key1", "index2");
-
-            // Get by both indexes
-            let index1_results: Vec<_> = sparkv.get_by_index_key("index1").collect();
-            let index2_results: Vec<_> = sparkv.get_by_index_key("index2").collect();
-
-            assert_eq!(
-                index1_results,
-                vec![&"value1".to_string()],
-                "index1 should return value1"
-            );
-            assert_eq!(
-                index2_results,
-                vec![&"value1".to_string()],
-                "index2 should also return value1"
-            );
-
-            // Try to add index for non-existent key
-            sparkv.add_additional_index("non_existent", "index3");
-            let index3_results: Vec<_> = sparkv.get_by_index_key("index3").collect();
-            assert_eq!(
-                index3_results,
-                Vec::<&String>::new(),
-                "non-existent key should add no index entries"
-            );
-        }
-
-        #[test]
         fn test_get_by_index_key() {
             let mut sparkv = <$sparkv_type>::new();
 
@@ -820,6 +783,80 @@ macro_rules! sparkv_tests {
             let removed_count = sparkv.remove_by_index("non_existent");
             assert_eq!(removed_count, 0, "non-existent index should remove nothing");
             assert_eq!(sparkv.len(), 1, "length should remain unchanged");
+        }
+
+        #[test]
+        fn overwrite_replaces_the_index_keys() {
+            let mut sparkv = <$sparkv_type>::new();
+            sparkv
+                .set("k", "v1".into(), later(), &["tag_a".into()])
+                .expect("the first write should be stored");
+            sparkv
+                .set("k", "v2".into(), later(), &["tag_b".into()])
+                .expect("the overwrite should be stored");
+
+            assert!(
+                sparkv.get_by_index_key("tag_a").next().is_none(),
+                "the old index key should no longer find the entry"
+            );
+            assert_eq!(
+                sparkv.get_by_index_key("tag_b").collect::<Vec<_>>(),
+                [&"v2".to_string()],
+                "the new index key should find the new value"
+            );
+        }
+
+        #[test]
+        fn overwrite_with_the_same_index_key_keeps_it() {
+            let mut sparkv = <$sparkv_type>::new();
+            sparkv
+                .set("k", "v1".into(), later(), &["tag".into()])
+                .expect("the first write should be stored");
+            sparkv
+                .set("k", "v2".into(), later(), &["tag".into()])
+                .expect("the overwrite should be stored");
+
+            assert_eq!(
+                sparkv.get_by_index_key("tag").collect::<Vec<_>>(),
+                [&"v2".to_string()],
+                "an index key in both writes should still find the entry"
+            );
+            assert_eq!(
+                sparkv.remove_by_index("tag"),
+                1,
+                "the overwritten key should be removed once"
+            );
+            assert!(
+                sparkv.is_empty(),
+                "nothing should be left after the removal"
+            );
+        }
+
+        #[test]
+        fn primary_key_is_not_an_index_key() {
+            let mut sparkv = <$sparkv_type>::new();
+            sparkv
+                .set("tag", "primary".into(), later(), &[])
+                .expect("the entry keyed `tag` should be stored");
+            sparkv
+                .set("other", "indexed".into(), later(), &["tag".into()])
+                .expect("the entry indexed under `tag` should be stored");
+
+            assert_eq!(
+                sparkv.get_by_index_key("tag").collect::<Vec<_>>(),
+                [&"indexed".to_string()],
+                "an index lookup should not find an entry by its primary key"
+            );
+            assert_eq!(
+                sparkv.remove_by_index("tag"),
+                1,
+                "only the entry indexed under `tag` should be removed"
+            );
+            assert_eq!(
+                sparkv.get("tag"),
+                Some(&"primary".to_string()),
+                "the entry keyed `tag` should stay"
+            );
         }
 
         #[test]

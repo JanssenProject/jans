@@ -41,7 +41,7 @@ mod tests {
     #[test]
     fn test_from_kventry() {
         let expired_at = ExpiresAt::after(Utc::now(), Duration::seconds(10)).expect("positive");
-        let kv_entry = KvEntry::new("keyFromKV", "value from KV", expired_at);
+        let kv_entry = KvEntry::new("keyFromKV", "value from KV", expired_at, &[]);
         let exp_item = ExpEntry::from_kv_entry(&kv_entry);
         assert_eq!(
             exp_item.key, "keyFromKV",

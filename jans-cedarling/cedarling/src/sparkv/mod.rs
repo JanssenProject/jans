@@ -142,7 +142,7 @@ where
     }
 
     /// Stores `value` until `expired_at`, which the caller builds so it owns the TTL
-    /// and can store the same instant next to the value.
+    /// and can store the same instant next to the value. An overwrite replaces the index keys.
     pub fn set(
         &mut self,
         key: &str,
@@ -166,21 +166,20 @@ where
             }
         }
 
-        let item: KvEntry<T> = KvEntry::new(key, value, expired_at);
+        let item: KvEntry<T> = KvEntry::new(key, value, expired_at, index_keys);
         let exp_item: ExpEntry = ExpEntry::from_kv_entry(&item);
 
+        // Unindex the old entry before indexing the new one, so an index key in both stays.
         if let Some(replaced) = self.data.insert(key.into(), item) {
+            self.unindex(&replaced);
             self.expiries.remove(&ExpEntry {
                 expired_at: replaced.expired_at,
                 key: replaced.key,
             });
         }
         self.expiries.insert(exp_item);
-        self.index
-            .add_key_value(index::IndexKey(key.into()), index::ValueKey(key.into()));
-
         for index_key in index_keys {
-            self.add_additional_index(key, index_key);
+            self.index.add(index_key, key);
         }
         Ok(())
     }
@@ -245,6 +244,7 @@ where
             key,
             value,
             expired_at,
+            ..
         } = self.remove_entry(key)?;
         self.expiries.remove(&ExpEntry { expired_at, key });
         Some(value)
@@ -253,9 +253,15 @@ where
     /// Removes `key` from the map and the index; the caller removes its expiry.
     fn remove_entry(&mut self, key: &str) -> Option<KvEntry<T>> {
         let item = self.data.remove(key)?;
-        self.index
-            .remove_value_key(&index::ValueKey(item.key.clone()));
+        self.unindex(&item);
         Some(item)
+    }
+
+    /// Removes `entry` from the bucket of each of its index keys.
+    fn unindex(&mut self, entry: &KvEntry<T>) {
+        for index_key in &entry.index_keys {
+            self.index.remove(index_key, &entry.key);
+        }
     }
 
     /// Entries stored, including expired ones not yet purged: counting only live
@@ -300,42 +306,19 @@ where
         cleared_count
     }
 
-    /// Add additional index key for an existing value.
-    /// If key not found do nothing.
-    pub fn add_additional_index(&mut self, key: &str, index_key: &str) {
-        if !self.data.contains_key(key) {
-            return;
-        }
-        let value_key = index::ValueKey(key.into());
-        self.index
-            .add_key_value(index::IndexKey(index_key.into()), value_key);
-    }
-
     /// Values of entries under `index_key` that have not expired, sorted by key.
     pub fn get_by_index_key<'a>(&'a self, index_key: &'a str) -> impl Iterator<Item = &'a T> {
-        let mut keys = self
-            .index
-            .get_by_index_key(&index::IndexKey(index_key.into()))
-            .collect::<Vec<_>>();
-        keys.sort();
-
         let now = Utc::now();
-        keys.into_iter().filter_map(move |value_key| {
-            let entry = self.data.get(&value_key.0)?;
+        self.index.get(index_key).filter_map(move |key| {
+            let entry = self.data.get(key)?;
             entry.expired_at.is_live(now).then_some(&entry.value)
         })
     }
 
-    /// Remove all values in database by index key
-    pub fn remove_by_index<'a>(&'a mut self, index_key: &'a str) -> usize {
-        // keys is cloned to avoid borrowing issues of mutable `self`
-        let keys: Vec<_> = self
-            .index
-            .get_by_index_key(&index::IndexKey(index_key.into()))
-            .cloned()
-            .collect();
-
-        keys.into_iter().filter_map(|key| self.pop(&key.0)).count()
+    /// Removes every entry under `index_key`, expired ones included, and returns how many.
+    pub fn remove_by_index(&mut self, index_key: &str) -> usize {
+        let keys = self.index.take(index_key);
+        keys.iter().filter_map(|key| self.pop(key)).count()
     }
 
     /// Empty the container. That is, remove all key-values and expiries.

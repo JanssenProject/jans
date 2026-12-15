@@ -45,10 +45,8 @@ impl MemoryLogger {
             max_ttl: log_ttl,
             max_items: config.max_items.unwrap_or(default_config.max_items),
             max_item_size: config.max_item_size.unwrap_or(default_config.max_item_size),
-            // Let SparKV evict the earliest-expiring entry on capacity overflow.
-            // Its `remove_last` skips stale heap entries; the previous in-logger
-            // single-shot eviction did not, so capacity failures could silently
-            // drop log entries (including DecisionLogEntry telemetry).
+            // When full, SparKV evicts the log that expires first, so a new log
+            // (decision telemetry included) is stored instead of dropped.
             earliest_expiration_eviction: true,
             ..Default::default()
         };
