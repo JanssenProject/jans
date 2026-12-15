@@ -101,21 +101,7 @@ New content must have no Vale warnings or errors. Vale checks the whole file, so
 
 ### Preview the documentation site
 
-Follow the steps below to preview the documentation site locally.
-
-Run the command below to checkout the documentation directory from Janssen Server.
-If you already have Janssen project checkout locally, then you can skip this step.
-
-```bash
-git clone --depth 100 --filter blob:none --no-checkout https://github.com/janssenproject/jans \
-    && cd jans \
-    && git sparse-checkout init --cone \
-    && git checkout main \
-    && git sparse-checkout add docs \
-    && git sparse-checkout add --skip-checks mkdocs.yml
-```
-
-To preview the site, run each command from the `docs` directory in the checkout. Changes reload automatically:
+To preview the site, run the command below from the project root directory. Changes reload automatically:
 
 ```bash
     cd docs \
