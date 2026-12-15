@@ -3,13 +3,14 @@
 //
 // Copyright (c) 2024, Gluu, Inc.
 
-use std::fmt::Debug;
 use std::num::NonZeroUsize;
 use std::sync::{Mutex, MutexGuard};
 
 use chrono::{Duration, Utc};
 
-use crate::sparkv::{BTreeSparKV, Config as ConfigSparKV, ExpiresAt};
+use crate::sparkv::{
+    BTreeSparKV, Config as ConfigSparKV, Error as SparKVError, ExpiresAt, InvalidTtl,
+};
 
 use super::LogLevel;
 use super::err_log_entry::ErrorLogEntry;
@@ -32,6 +33,15 @@ pub(crate) struct MemoryLogger {
     log_level: LogLevel,
     pdp_id: PdpID,
     app_name: Option<ApplicationName>,
+}
+
+/// Why a log was not stored in memory.
+#[derive(Debug, thiserror::Error)]
+enum NotStored {
+    #[error(transparent)]
+    Expiry(InvalidTtl),
+    #[error(transparent)]
+    Storage(SparKVError),
 }
 
 impl MemoryLogger {
@@ -72,30 +82,32 @@ impl MemoryLogger {
     }
 
     fn log_entry<T: Loggable>(&self, entry: &T) {
-        let expired_at = match ExpiresAt::after(Utc::now(), self.log_ttl) {
-            Ok(expired_at) => expired_at,
-            Err(err) => return self.log_not_stored(entry, err),
-        };
         let entry_id = entry.get_id().to_string();
         let index_keys = entry.get_index_keys();
         let json = LogJson::from_loggable(entry);
 
-        let err = {
+        let stored = {
             let mut storage = self.storage();
-            match storage.set(&entry_id, json, expired_at, index_keys) {
-                Ok(()) => return,
-                Err(err) => err,
-            }
+            // Read the clock under the lock, so `log_ttl` starts when the log is stored.
+            ExpiresAt::after(Utc::now(), self.log_ttl)
+                .map_err(NotStored::Expiry)
+                .and_then(|expired_at| {
+                    storage
+                        .set(&entry_id, json, expired_at, index_keys)
+                        .map_err(NotStored::Storage)
+                })
         };
-        self.log_not_stored(entry, err);
+        if let Err(err) = stored {
+            self.log_not_stored(entry, &err);
+        }
     }
 
     /// Surfaces the original entry's id and request id via `ErrorLogEntry`, so a
     /// dropped entry stays correlatable in fallback output.
-    fn log_not_stored<T: Loggable>(&self, entry: &T, err: impl Debug) {
+    fn log_not_stored<T: Loggable>(&self, entry: &T, err: &NotStored) {
         let err_entry = ErrorLogEntry::from_loggable(
             entry,
-            format!("could not store LogEntry to memory: {err:?}"),
+            format!("could not store LogEntry to memory: {err}"),
         );
         fallback::log(err_entry, &self.pdp_id, self.app_name.as_ref());
     }
@@ -592,6 +604,36 @@ mod tests {
                 "expected most-recent entry {id} to be retained after overflow"
             );
         }
+    }
+
+    #[test]
+    fn retention_starts_when_the_log_is_stored() {
+        let logger = MemoryLogger::new(
+            MemoryLogConfig {
+                log_ttl: LogTtl::from_secs(1),
+                max_items: None,
+                max_item_size: None,
+            },
+            LogLevel::TRACE,
+            PdpID::new(),
+            None,
+        );
+        let entry = LogEntry::new(BaseLogEntry::new_decision_opt_request_id(None));
+        let id = entry.get_id().to_string();
+
+        std::thread::scope(|scope| {
+            let storage = logger.storage();
+            scope.spawn(|| logger.log_any(entry));
+            // The write waits for the lock; its 1 s retention should start after it.
+            std::thread::sleep(std::time::Duration::from_millis(600));
+            drop(storage);
+        });
+        std::thread::sleep(std::time::Duration::from_millis(600));
+
+        assert!(
+            logger.get_log_by_id(&id).is_some(),
+            "the log should live log_ttl from when it was stored, not from the call"
+        );
     }
 
     /// Stores `entry` as `log_entry` does, but expiring after `ttl`: `log_ttl` is in
