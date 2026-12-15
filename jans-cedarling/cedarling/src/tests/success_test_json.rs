@@ -10,7 +10,7 @@ use crate::EntityData;
 use serde_json::json;
 use tokio::test;
 
-/// Test success scenario with authorization using `authorize_unsigned`.
+/// Test success scenario with authorization using `authorize`.
 #[test]
 async fn success_test_json() {
     // Use policy store that has UpdateForTestPrincipals and TestPrincipal types
@@ -48,7 +48,7 @@ async fn success_test_json() {
     );
 
     let result = cedarling
-        .authorize_unsigned(request)
+        .authorize(request)
         .await
         .expect("request should be parsed without errors");
 

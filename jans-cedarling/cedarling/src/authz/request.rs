@@ -204,7 +204,7 @@ fn empty_object() -> Value {
 pub struct BatchAuthorizeUnsignedRequest {
     /// Principal entity for the batch. When `None`, per-item evaluation runs
     /// via Cedar partial evaluation with the same fail-closed contract as
-    /// `authorize_unsigned`.
+    /// `authorize`.
     pub principal: Option<EntityData>,
     /// Items to authorize. Results are returned in the same order.
     pub items: Vec<BatchItem>,
