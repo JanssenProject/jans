@@ -9,8 +9,12 @@ use chrono::{DateTime, Duration, Utc};
 
 /// The instant an entry expires. Built only from a positive TTL, so a stored
 /// entry was live when it was written and a TTL cannot be passed in its place.
+/// Ordered by instant first; the TTL is kept so a limit is checked without reading the clock.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub(crate) struct ExpiresAt(DateTime<Utc>);
+pub(crate) struct ExpiresAt {
+    instant: DateTime<Utc>,
+    ttl: Duration,
+}
 
 /// Why a TTL gives no expiry.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
@@ -26,18 +30,22 @@ impl ExpiresAt {
         if ttl <= Duration::zero() {
             return Err(InvalidTtl::NotPositive);
         }
-        now.checked_add_signed(ttl)
-            .map(Self)
-            .ok_or(InvalidTtl::Overflow)
+        let instant = now.checked_add_signed(ttl).ok_or(InvalidTtl::Overflow)?;
+        Ok(Self { instant, ttl })
     }
 
     /// Live strictly before the expiry instant, gone from it on.
     pub(crate) fn is_live(self, now: DateTime<Utc>) -> bool {
-        now < self.0
+        now < self.instant
     }
 
     pub(crate) fn instant(self) -> DateTime<Utc> {
-        self.0
+        self.instant
+    }
+
+    /// The TTL the expiry was built from.
+    pub(crate) fn ttl(self) -> Duration {
+        self.ttl
     }
 }
 
@@ -57,6 +65,11 @@ mod tests {
             expires_at.instant(),
             now + Duration::seconds(10),
             "the expiry should be the TTL after now"
+        );
+        assert_eq!(
+            expires_at.ttl(),
+            Duration::seconds(10),
+            "the expiry should keep the TTL it was built from"
         );
     }
 

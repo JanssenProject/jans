@@ -1027,6 +1027,29 @@ macro_rules! sparkv_tests {
         }
 
         #[test]
+        fn max_ttl_checks_the_requested_ttl_not_the_clock() {
+            let config = Config {
+                max_ttl: Duration::minutes(5),
+                ..Config::new()
+            };
+            let mut sparkv = <$sparkv_type>::new(config);
+            // Built from a reading 1 s ahead of `set`'s, as after the clock steps back.
+            let built_at = Utc::now() + Duration::seconds(1);
+            let at_max = ExpiresAt::after(built_at, config.max_ttl).expect("a positive TTL");
+            let over_max = ExpiresAt::after(Utc::now(), config.max_ttl + Duration::seconds(1))
+                .expect("a positive TTL");
+
+            sparkv
+                .set("at_max", "v".into(), at_max, Vec::new())
+                .expect("a TTL of exactly max_ttl should be stored");
+            assert_eq!(
+                sparkv.set("over_max", "v".into(), over_max, Vec::new()),
+                Err(Error::TtlTooLong),
+                "a TTL over max_ttl should be refused"
+            );
+        }
+
+        #[test]
         fn overwrite_with_the_same_expiry_keeps_it() {
             let mut sparkv = <$sparkv_type>::default();
             let expired_at = later();

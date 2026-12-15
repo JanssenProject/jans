@@ -25,7 +25,7 @@ pub(crate) use item_size::ItemSize;
 use kventry::KvEntry;
 use map::{Inserted, Map};
 
-use chrono::{DateTime, Utc};
+use chrono::Utc;
 
 /// BTreeMap-backed `SparKV`. Provides sorted iteration for consumers like `MemoryLogger`.
 pub(crate) type BTreeSparKV<T> = SparKV<BTreeMap<String, KvEntry<T>>, T>;
@@ -98,7 +98,7 @@ where
     ) -> Result<(), Error> {
         self.clear_expired_if_auto();
         self.ensure_item_size(&value)?;
-        self.ensure_max_ttl(expired_at, Utc::now())?;
+        self.ensure_max_ttl(expired_at)?;
 
         if let Err(err) = self.ensure_capacity_ignore_key(key) {
             // check if we have no capacity and config parameter is active
@@ -296,8 +296,8 @@ where
         }
     }
 
-    fn ensure_max_ttl(&self, expired_at: ExpiresAt, now: DateTime<Utc>) -> Result<(), Error> {
-        if expired_at.instant() - now > self.config.max_ttl {
+    fn ensure_max_ttl(&self, expired_at: ExpiresAt) -> Result<(), Error> {
+        if expired_at.ttl() > self.config.max_ttl {
             return Err(Error::TtlTooLong);
         }
         Ok(())
