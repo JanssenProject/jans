@@ -318,6 +318,10 @@ impl Diagnostics {
     }
 }
 
+#[expect(
+    clippy::ref_option,
+    reason = "serde's `serialize_with` passes the field by reference"
+)]
 fn serialize_bundle_hash<S>(hash: &Option<Digest>, serializer: S) -> Result<S::Ok, S::Error>
 where
     S: serde::Serializer,
