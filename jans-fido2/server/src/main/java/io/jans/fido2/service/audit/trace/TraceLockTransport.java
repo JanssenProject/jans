@@ -257,7 +257,8 @@ public class TraceLockTransport {
 		if (result.status == HTTP_UNAUTHORIZED) {
 			// The token was rejected, most often because it expired or was revoked. Drop it so the next attempt uses a new one.
 			lockAuditTokenService.invalidateTraceAccessToken();
-		} else if (!isRetryable(result.status, result.body)) {
+		}
+		if (!isRetryable(result.status, result.body)) {
 			log.warn("Lock rejected TRACE record, status: {}", result.status);
 			return Attempt.done(Outcome.REJECTED);
 		}
@@ -301,10 +302,10 @@ public class TraceLockTransport {
 
 	/**
 	 * A {@code retryable} member in the Problem Details body wins when present (PRB-005). Without one,
-	 * 429 and 5xx are transient and other statuses are terminal.
+	 * 401 (retried with a new token), 429 and 5xx are transient and other statuses are terminal.
 	 */
 	static boolean isRetryable(int status, String body) {
-		return declaredRetryable(body).orElseGet(() -> status == 429 || status >= 500);
+		return declaredRetryable(body).orElseGet(() -> status == HTTP_UNAUTHORIZED || status == 429 || status >= 500);
 	}
 
 	/**

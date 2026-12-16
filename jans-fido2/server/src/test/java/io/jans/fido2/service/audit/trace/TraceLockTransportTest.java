@@ -9,6 +9,7 @@ package io.jans.fido2.service.audit.trace;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -19,6 +20,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.atomic.AtomicReference;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -330,12 +332,19 @@ class TraceLockTransportTest {
 
 	/** A 401 means the trace token was rejected: it must be dropped, and the record retried with a new one. */
 	@Test
-	void deliver_ifLockAnswers401_invalidatesTheTokenAndRetries() {
+	void deliver_ifLockAnswers401_invalidatesTheTokenAndRetriesWithTheReplacement() {
+		// Like the real cache: the old token is served until it is invalidated.
+		AtomicReference<String> currentToken = new AtomicReference<>("revoked-token");
+		when(lockAuditTokenService.getTraceAccessToken(any(), any(), any())).thenAnswer(inv -> currentToken.get());
+		doAnswer(inv -> {
+			currentToken.set("replacement-token");
+			return null;
+		}).when(lockAuditTokenService).invalidateTraceAccessToken();
 		responses.add(status(401));
 		responses.add(status(202));
 
 		assertEquals(TraceLockTransport.Outcome.ACCEPTED, transport.deliver(RECORD, identity()));
-		assertEquals(2, postCalls);
+		assertEquals(List.of("revoked-token", "replacement-token"), tokensSeen);
 		assertEquals(List.of(1_000L), sleeps);
 		verify(lockAuditTokenService).invalidateTraceAccessToken();
 	}
@@ -355,6 +364,17 @@ class TraceLockTransportTest {
 		responses.add(status(401, "3600"));
 
 		assertEquals(TraceLockTransport.Outcome.EXHAUSTED, transport.deliver(RECORD, identity()));
+		assertEquals(1, postCalls);
+		assertEquals(List.of(), sleeps);
+		verify(lockAuditTokenService).invalidateTraceAccessToken();
+	}
+
+	/** An explicit {@code retryable: false} wins over the 401 default, but the rejected token is still dropped. */
+	@Test
+	void deliver_ifLockAnswers401NotRetryable_invalidatesTheTokenAndRejects() {
+		responses.add(status(401, null, "{\"retryable\":false}"));
+
+		assertEquals(TraceLockTransport.Outcome.REJECTED, transport.deliver(RECORD, identity()));
 		assertEquals(1, postCalls);
 		assertEquals(List.of(), sleeps);
 		verify(lockAuditTokenService).invalidateTraceAccessToken();
