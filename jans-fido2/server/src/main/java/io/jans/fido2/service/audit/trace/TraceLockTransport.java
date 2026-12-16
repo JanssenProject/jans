@@ -71,7 +71,7 @@ public class TraceLockTransport {
 	public enum Outcome {
 		/** Lock answered 2xx. */
 		ACCEPTED,
-		/** Lock answered a terminal rejection (not retryable, for example 401, 403, 409). */
+		/** Lock answered a terminal rejection (not retryable, for example 400, 403, 409). */
 		REJECTED,
 		/** Retries ran out, or Retry-After asked for longer than the cap. The record is still the caller's to keep. */
 		EXHAUSTED,
@@ -247,9 +247,7 @@ public class TraceLockTransport {
 		if (result.status == HTTP_UNAUTHORIZED) {
 			// The token was rejected, most often because it expired or was revoked. Drop it so the next attempt uses a new one.
 			lockAuditTokenService.invalidateTraceAccessToken();
-			return Attempt.retry("status 401, trace token refreshed", jitteredDelay(attempt));
-		}
-		if (!isRetryable(result.status, result.body)) {
+		} else if (!isRetryable(result.status, result.body)) {
 			log.warn("Lock rejected TRACE record, status: {}", result.status);
 			return Attempt.done(Outcome.REJECTED);
 		}

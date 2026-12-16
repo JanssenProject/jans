@@ -14,6 +14,7 @@ import java.io.IOException;
 import java.io.OutputStream;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
+import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicReference;
 
@@ -37,19 +38,26 @@ class TraceLockTransportHttpTest {
 	private static final String RECORD = "{\"record_id\":\"rec-1\",\"event\":{}}";
 
 	private HttpServer server;
+	private ExecutorService executor;
 	private final AtomicReference<String> receivedAuthorization = new AtomicReference<>();
 	private final AtomicReference<String> receivedBody = new AtomicReference<>();
 
 	@BeforeEach
 	void startServer() throws IOException {
 		server = HttpServer.create(new InetSocketAddress("localhost", 0), 0);
-		server.setExecutor(Executors.newCachedThreadPool());
+		executor = Executors.newCachedThreadPool();
+		server.setExecutor(executor);
 		server.start();
 	}
 
 	@AfterEach
 	void stopServer() {
-		server.stop(0);
+		try {
+			server.stop(0);
+		} finally {
+			// stop() leaves the executor running; this also interrupts a handler that is still delaying its reply
+			executor.shutdownNow();
+		}
 	}
 
 	private String endpoint() {

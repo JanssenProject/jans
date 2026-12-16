@@ -335,6 +335,27 @@ class TraceLockTransportTest {
 
 		assertEquals(TraceLockTransport.Outcome.ACCEPTED, transport.deliver(RECORD));
 		assertEquals(2, postCalls);
+		assertEquals(List.of(1_000L), sleeps);
+		verify(lockAuditTokenService).invalidateTraceAccessToken();
+	}
+
+	@Test
+	void deliver_ifLockAnswers401WithRetryAfter_waitsForRetryAfter() {
+		responses.add(status(401, "60", "{\"retryable\":true}"));
+		responses.add(status(202));
+
+		assertEquals(TraceLockTransport.Outcome.ACCEPTED, transport.deliver(RECORD));
+		assertEquals(List.of(60_000L), sleeps);
+		verify(lockAuditTokenService).invalidateTraceAccessToken();
+	}
+
+	@Test
+	void deliver_ifLockAnswers401WithRetryAfterBeyondCap_invalidatesTheTokenAndGivesUp() {
+		responses.add(status(401, "3600"));
+
+		assertEquals(TraceLockTransport.Outcome.EXHAUSTED, transport.deliver(RECORD));
+		assertEquals(1, postCalls);
+		assertEquals(List.of(), sleeps);
 		verify(lockAuditTokenService).invalidateTraceAccessToken();
 	}
 }
