@@ -8,7 +8,6 @@ import io.jans.shibboleth.trust.activation.error.LeaseAlreadyHeld;
 import io.jans.shibboleth.trust.activation.error.NotLeaseHolder;
 import io.jans.kernel.RequiredValueMissing;
 import io.jans.shibboleth.trust.activation.error.StaleReport;
-import io.jans.shibboleth.trust.activation.error.WorkItemNotFound;
 import io.jans.shibboleth.trust.activation.error.WorkItemTransitionNotAllowed;
 import io.jans.shibboleth.trust.activation.error.WorkerNotAlive;
 import io.jans.shibboleth.trust.activation.lease.Lease;
