@@ -1,8 +1,8 @@
 // CedarlingMgmt.tsx - Main component
 import React from 'react';
 import AddCedarlingConfig from './AddCedarlingConfig';
-import { clearConfigSecrets } from '../services/traceSetupService';
-import { clearTraceReadClient, removeAllTraceEvidence } from '../services/traceEvidenceService';
+import { removeOrphanedConfigData } from '../services/configDataCleanup';
+import { localGet, localSet } from '../../../shared/extensionStorage';
 import UnsignedAuthzForm from './UnsignedAuthzForm';
 import MultiIssuerAuthzForm from './MultiIssuerAuthzForm';
 import TraceEvidenceList from './TraceEvidenceList';
@@ -25,19 +25,17 @@ function Row(props: { row: any; rowIndex: number; notifyOnDataChange: () => void
   };
 
   async function resetBootstrap() {
-    chrome.storage.local.get(['cedarlingConfig'], (result) => {
-      const cedarlingConfigArr = Array.isArray(result.cedarlingConfig)
-        ? result.cedarlingConfig.filter((_: unknown, index: number) => index !== rowIndex)
+    try {
+      const { cedarlingConfig } = await localGet<unknown[]>(['cedarlingConfig']);
+      const remaining = Array.isArray(cedarlingConfig)
+        ? cedarlingConfig.filter((config, index) => (row?.id ? (config as any)?.id !== row.id : index !== rowIndex))
         : [];
-      chrome.storage.local.set({ cedarlingConfig: cedarlingConfigArr }, async () => {
-        if (cedarlingConfigArr.length === 0) {
-          await clearConfigSecrets();
-          await clearTraceReadClient();
-          await removeAllTraceEvidence();
-        }
-        notifyOnDataChange();
-      });
-    });
+      await localSet({ cedarlingConfig: remaining });
+      await removeOrphanedConfigData();
+    } catch (err) {
+      console.error(`Could not delete the bootstrap configuration: ${err instanceof Error ? err.message : String(err)}`);
+    }
+    notifyOnDataChange();
   }
 
   return (
@@ -199,6 +197,12 @@ export default function CedarlingMgmt({ data, notifyOnDataChange, isLoggedIn }: 
   React.useEffect(() => {
     setCedarlingConfig(data?.cedarlingConfig ?? []);
   }, [data]);
+
+  React.useEffect(() => {
+    removeOrphanedConfigData().catch((err) =>
+      console.error(`Could not remove data of deleted bootstrap configurations: ${err instanceof Error ? err.message : String(err)}`)
+    );
+  }, []);
 
   const handleDialog = (isOpen: boolean) => {
     setModelOpen(isOpen);

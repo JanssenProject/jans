@@ -2,13 +2,14 @@ import axios from 'axios';
 import { v4 as uuidv4 } from 'uuid';
 import { assertSecureUrl } from '../../../shared/urlSecurity';
 import { ClientCredentialsToken, requestClientCredentialsToken } from '../../../shared/clientCredentialsToken';
-import { localGet, localRemove, localSet } from '../../../shared/extensionStorage';
+import { localGet, localSet } from '../../../shared/extensionStorage';
 
 export const TRACE_ADMIN_SCOPE = 'https://jans.io/oauth/lock/trace.admin';
 const DEFAULT_EXECUTION_AUTHORITY = 'tarp-chatbot.example.org';
 const SIGNING_KEY_STORAGE = 'cedarlingTraceSigningKey';
 const TRACE_CONTEXT_STORAGE = 'cedarlingTraceContext';
-const CONFIG_SECRETS_STORAGE = 'cedarlingConfigSecrets';
+const LEGACY_CONFIG_SECRETS_STORAGE = 'cedarlingConfigSecrets';
+const CONFIG_SECRETS_PREFIX = 'cedarlingConfigSecrets:';
 const REGISTRATIONS_STORAGE = 'cedarlingTraceKeyRegistrations';
 const AUTHORIZED_EVENT_KINDS = ['AUTHORIZATION_DECISION'];
 export const SECRET_PROPERTIES = ['CEDARLING_TRACE_SIGNING_KEY_PEM', 'CEDARLING_LOCK_SSA_JWT'] as const;
@@ -72,8 +73,6 @@ const storageGet = async <T>(key: string): Promise<T | undefined> => (await loca
 
 const storageSet = (key: string, value: unknown): Promise<void> => localSet({ [key]: value });
 
-const storageRemove = (key: string): Promise<void> => localRemove(key);
-
 export const loadTraceContextSettings = async (): Promise<TraceContextSettings | undefined> => {
   const stored = await storageGet<TraceContextSettings & { execution_id?: string }>(TRACE_CONTEXT_STORAGE);
   if (!stored) return undefined;
@@ -88,10 +87,22 @@ export const traceContextSettingsItems = (settings: TraceContextSettings): Recor
   [TRACE_CONTEXT_STORAGE]: settings,
 });
 
-export const loadConfigSecrets = async (): Promise<ConfigSecrets> =>
-  (await storageGet<ConfigSecrets>(CONFIG_SECRETS_STORAGE)) ?? {};
+export const configIdOf = (config: Record<string, unknown> | undefined): string | undefined =>
+  typeof config?.id === 'string' && config.id ? config.id : undefined;
 
-export const clearConfigSecrets = (): Promise<void> => storageRemove(CONFIG_SECRETS_STORAGE);
+export const isConfigSecretsKey = (key: string): boolean =>
+  key === LEGACY_CONFIG_SECRETS_STORAGE || key.startsWith(CONFIG_SECRETS_PREFIX);
+
+export const configSecretsOwner = (key: string): string | undefined =>
+  key.startsWith(CONFIG_SECRETS_PREFIX) ? key.slice(CONFIG_SECRETS_PREFIX.length) : undefined;
+
+export const configSecretsKey = (configId: string): string => CONFIG_SECRETS_PREFIX + configId;
+
+export const loadConfigSecrets = async (configId?: string): Promise<ConfigSecrets> => {
+  const keys = configId ? [configSecretsKey(configId), LEGACY_CONFIG_SECRETS_STORAGE] : [LEGACY_CONFIG_SECRETS_STORAGE];
+  const stored = await localGet<ConfigSecrets>(keys);
+  return (configId ? stored[configSecretsKey(configId)] : undefined) ?? stored[LEGACY_CONFIG_SECRETS_STORAGE] ?? {};
+};
 
 export const hasSecretValue = (value: unknown): value is string => typeof value === 'string' && value.trim() !== '';
 
@@ -115,16 +126,16 @@ export const redactSecrets = (config: Record<string, unknown>): Record<string, u
 };
 
 export const saveConfigWithSecrets = async (
-  config: Record<string, unknown>,
+  config: Record<string, unknown> & { id: string },
   relatedItems: Record<string, unknown> = {}
 ): Promise<Record<string, unknown>> => {
   const { publicConfig, secrets } = splitSecrets(config);
-  await localSet({ ...relatedItems, [CONFIG_SECRETS_STORAGE]: secrets, cedarlingConfig: [publicConfig] });
+  await localSet({ ...relatedItems, [configSecretsKey(config.id)]: secrets, cedarlingConfig: [publicConfig] });
   return publicConfig;
 };
 
 export const withStoredSecrets = async (config: Record<string, unknown>): Promise<Record<string, unknown>> => {
-  const secrets = await loadConfigSecrets();
+  const secrets = await loadConfigSecrets(configIdOf(config));
   const merged = { ...config };
   for (const property of SECRET_PROPERTIES) {
     if (!hasSecretValue(merged[property]) && hasSecretValue(secrets[property])) merged[property] = secrets[property];

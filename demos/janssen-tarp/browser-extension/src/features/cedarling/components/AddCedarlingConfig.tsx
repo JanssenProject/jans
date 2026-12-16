@@ -8,6 +8,7 @@ import TraceSetup from './TraceSetup';
 import {
   SECRET_PROPERTIES,
   TraceContextSettings,
+  configIdOf,
   isTraceEnabled,
   loadConfigSecrets,
   redactSecrets,
@@ -15,6 +16,7 @@ import {
   traceContextSettingsItems,
   withStoredSecrets,
 } from '../services/traceSetupService';
+import { removeOrphanedConfigData } from '../services/configDataCleanup';
 import { initTestInstance } from '../services/cedarlingRuntime';
 
 interface AddCedarlingConfigProps {
@@ -33,6 +35,7 @@ export default function AddCedarlingConfig({ isOpen, handleDialog, newData }: Ad
   const [snackbarMsg, setSnackbarMsg] = React.useState('');
   const [traceSetupOpen, setTraceSetupOpen] = React.useState(false);
   const [storedSecretNames, setStoredSecretNames] = React.useState<string[]>([]);
+  const [configId, setConfigId] = React.useState<string>(() => configIdOf(newData) ?? uuidv4());
 
   React.useEffect(() => {
     if (!isOpen) return;
@@ -40,8 +43,9 @@ export default function AddCedarlingConfig({ isOpen, handleDialog, newData }: Ad
     setLoading(false);
     setTraceSetupOpen(false);
     setStoredSecretNames([]);
+    setConfigId(configIdOf(newData) ?? uuidv4());
     if (!Utils.isEmpty(newData)) {
-      loadConfigSecrets().then((secrets) => setStoredSecretNames(SECRET_PROPERTIES.filter((p) => secrets[p])));
+      loadConfigSecrets(configIdOf(newData)).then((secrets) => setStoredSecretNames(SECRET_PROPERTIES.filter((p) => secrets[p])));
     }
     if (Utils.isEmpty(newData) || Object.keys(newData).length === 0) {
       setBootstrap({});
@@ -62,8 +66,14 @@ export default function AddCedarlingConfig({ isOpen, handleDialog, newData }: Ad
     handleDialog(false);
   };
 
-  const storeBootstrap = async (config: Record<string, unknown>): Promise<void> => {
-    await saveConfigWithSecrets({ ...config, id: uuidv4() });
+  const storeBootstrap = async (
+    config: Record<string, unknown>,
+    relatedItems: Record<string, unknown> = {}
+  ): Promise<void> => {
+    await saveConfigWithSecrets({ ...config, id: configId }, relatedItems);
+    await removeOrphanedConfigData().catch((err) =>
+      console.error(`Could not remove data of replaced bootstrap configurations: ${err instanceof Error ? err.message : String(err)}`)
+    );
   };
 
   const copyToClipboard = () => {
@@ -96,7 +106,7 @@ export default function AddCedarlingConfig({ isOpen, handleDialog, newData }: Ad
         setTraceSetupOpen(true);
         return;
       }
-      const config = Utils.isEmpty(newData) ? bootstrap : await withStoredSecrets(bootstrap);
+      const config = Utils.isEmpty(newData) ? bootstrap : await withStoredSecrets({ ...bootstrap, id: configId });
       const instance = await initTestInstance(config, false);
       await instance.shutDown();
       await storeBootstrap(config);
@@ -114,7 +124,7 @@ export default function AddCedarlingConfig({ isOpen, handleDialog, newData }: Ad
     settings: TraceContextSettings,
     relatedItems: Record<string, unknown>
   ) => {
-    await saveConfigWithSecrets({ ...config, id: uuidv4() }, { ...traceContextSettingsItems(settings), ...relatedItems });
+    await storeBootstrap(config, { ...traceContextSettingsItems(settings), ...relatedItems });
     handleClose();
   };
 
@@ -149,6 +159,7 @@ export default function AddCedarlingConfig({ isOpen, handleDialog, newData }: Ad
             <div className="px-8 py-4 pb-8">
               <TraceSetup
                 bootstrap={bootstrap}
+                configId={configId}
                 onBack={() => setTraceSetupOpen(false)}
                 onComplete={completeTraceSetup}
               />

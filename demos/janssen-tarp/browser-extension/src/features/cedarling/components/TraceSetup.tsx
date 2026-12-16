@@ -35,6 +35,7 @@ import {
 
 interface TraceSetupProps {
   bootstrap: Record<string, unknown>;
+  configId: string;
   onBack: () => void;
   onComplete: (
     bootstrap: Record<string, unknown>,
@@ -133,7 +134,7 @@ const loadSavedUnsignedRequest = (): Promise<Record<string, unknown> | undefined
     chrome.storage.local.get(['authzRequest_unsigned'], (result) => resolve(result?.authzRequest_unsigned))
   );
 
-export default function TraceSetup({ bootstrap, onBack, onComplete }: TraceSetupProps) {
+export default function TraceSetup({ bootstrap, configId, onBack, onComplete }: TraceSetupProps) {
   const [lockConfigUri, setLockConfigUri] = React.useState(str(bootstrap.CEDARLING_LOCK_SERVER_CONFIGURATION_URI));
   const [ssaJwt, setSsaJwt] = React.useState(str(bootstrap.CEDARLING_LOCK_SSA_JWT));
   const [configuredPem, setConfiguredPem] = React.useState(str(bootstrap.CEDARLING_TRACE_SIGNING_KEY_PEM));
@@ -155,7 +156,7 @@ export default function TraceSetup({ bootstrap, onBack, onComplete }: TraceSetup
   const [errorMessage, setErrorMessage] = React.useState('');
 
   React.useEffect(() => {
-    loadConfigSecrets().then((secrets) => {
+    loadConfigSecrets(configId).then((secrets) => {
       if (!str(bootstrap.CEDARLING_LOCK_SSA_JWT) && secrets.CEDARLING_LOCK_SSA_JWT) setSsaJwt(secrets.CEDARLING_LOCK_SSA_JWT);
       if (!str(bootstrap.CEDARLING_TRACE_SIGNING_KEY_PEM) && secrets.CEDARLING_TRACE_SIGNING_KEY_PEM)
         setConfiguredPem(secrets.CEDARLING_TRACE_SIGNING_KEY_PEM);
@@ -174,7 +175,7 @@ export default function TraceSetup({ bootstrap, onBack, onComplete }: TraceSetup
 
   React.useEffect(() => {
     let cancelled = false;
-    loadTraceReadClient(lockConfigUri.trim()).then((client) => !cancelled && setHasStoredClient(!!client));
+    loadTraceReadClient(lockConfigUri.trim(), configId).then((client) => !cancelled && setHasStoredClient(!!client));
     return () => {
       cancelled = true;
     };
@@ -272,7 +273,9 @@ export default function TraceSetup({ bootstrap, onBack, onComplete }: TraceSetup
         updateStep('discover', 'skipped', note);
         updateStep('token', 'skipped', note);
         updateStep('register', 'skipped', note);
-        if (await loadTraceReadClient(registration.lockConfigUri)) {
+        const storedClient = await loadTraceReadClient(registration.lockConfigUri, configId);
+        if (storedClient) {
+          readClient = storedClient;
           updateStep('readAccess', 'skipped', 'Using the stored client');
         } else {
           updateStep('readAccess', 'warning', 'No stored client for this Lock Server: TRACE records will not be fetched. Enter the client ID and secret to enable it.');
@@ -385,7 +388,7 @@ export default function TraceSetup({ bootstrap, onBack, onComplete }: TraceSetup
       current = 'save';
       updateStep('save', 'running');
       const clientItems =
-        readClient === undefined ? {} : await readClientItems(registration.lockConfigUri, readClient);
+        readClient === undefined ? {} : await readClientItems(configId, registration.lockConfigUri, readClient);
       await onComplete(finalBootstrap, settings, clientItems);
       updateStep('save', 'done');
     } catch (err) {

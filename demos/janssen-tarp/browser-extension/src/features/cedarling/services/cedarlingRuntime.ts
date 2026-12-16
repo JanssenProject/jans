@@ -1,5 +1,5 @@
 import initWasm, { init, Cedarling } from '@janssenproject/cedarling_wasm';
-import { TraceContext, isTraceEnabled, withStoredSecrets } from './traceSetupService';
+import { TraceContext, isConfigSecretsKey, isTraceEnabled, withStoredSecrets } from './traceSetupService';
 
 type CedarlingConfig = Record<string, unknown>;
 type Runtime = { key: string; config: CedarlingConfig; instance: Promise<Cedarling> };
@@ -59,7 +59,7 @@ export const getCedarling = async (): Promise<{ instance: Cedarling; config: Ced
 
 if (typeof chrome !== 'undefined' && chrome.storage?.onChanged) {
   chrome.storage.onChanged.addListener((changes, area) => {
-    if (area === 'local' && (changes.cedarlingConfig || changes.cedarlingConfigSecrets)) {
+    if (area === 'local' && Object.keys(changes).some((key) => key === 'cedarlingConfig' || isConfigSecretsKey(key))) {
       void shutDownCedarling();
     }
   });
