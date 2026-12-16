@@ -222,7 +222,7 @@ This renders as:
 Use relative links to other documents in the repository: `[text for the link](../where/the/link/goes.md)`.
 
 * Link to the `.md` file, not the published HTML page. Relative `.md` links work both on GitHub and on the documentation site
-* Link to `example.md` in the same directory with `[this link](./example.md)`
+* Link to the `example.md` file from other files in the same directory using `[this link](./example.md)`
 
 
 ### Tables
