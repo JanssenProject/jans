@@ -149,8 +149,9 @@ are cached per issuer and client, and a token is only used with the credentials 
 
 Delivery follows the GovOps TRACE Collector API, section 10.3.
 
-- Retried: network failures, HTTP `429`, HTTP `5xx`, and any response whose error body sets
+- Retried: network failures, HTTP `401`, HTTP `429`, HTTP `5xx`, and any response whose error body sets
   `"retryable": true`.
+- A `401` also drops the cached access token, so the next attempt requests a new one.
 - Not retried: any other `4xx`, and any response whose error body sets `"retryable": false`. A rejected record
   is not sent again.
 - A record gets at most 5 attempts. Before retry *k* the producer waits a random time between 0 and
@@ -167,4 +168,3 @@ stops the delivery, and nothing more is sent under the old settings.
 ### Current limits
 
 - Records are sent one at a time. Bulk and batched delivery are not implemented.
-- A `401` is not retried, so a token that Lock revokes stays rejected until the cached copy expires.
