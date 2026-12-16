@@ -74,10 +74,10 @@ public class WorkOrchestratorCancellationTests {
 
         TrustRelationshipRef tr = aTrustRelationship();
         WorkItemActivation pending = orchestrator.onActivationRequested(tr, PROCESS_AGGREGATE_METADATA).getValue();
-        orchestrator.claim(pending.id(), worker("w@host"));
+        WorkItemActivation assigned = orchestrator.claim(pending.id(), worker("w@host")).getValue();
         orchestrator.onActivationCancelled(tr);
 
-        Result<WorkItemActivation> result = orchestrator.report(pending.id(), diagnostics("w@host"));
+        Result<WorkItemActivation> result = orchestrator.report(assigned.id(), assigned.generation().getValue(), diagnostics("w@host"));
 
         assertThat(result.isFailure()).isTrue();
         assertThat(result.getError()).isInstanceOf(StaleReport.class);

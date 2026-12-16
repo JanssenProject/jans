@@ -384,7 +384,7 @@ public final class WorkOrchestrator {
         }
     }
 
-    public Result<WorkItemActivation> report(WorkItemId id, ActivationDiagnostics diagnostics) {
+    public Result<WorkItemActivation> report(WorkItemId id, LeaseGeneration generation, ActivationDiagnostics diagnostics) {
 
         Instant now = timeSource.now();
 
@@ -423,7 +423,8 @@ public final class WorkOrchestrator {
 
         Lease current = maxGeneration(existing.getValue());
 
-        if (current == null || !current.isLive(now) || !current.isHeldBy(reporter.getValue())) {
+        if (current == null || !current.isLive(now) || !current.isHeldBy(reporter.getValue())
+            || !current.generation().equals(generation)) {
 
             return Result.failure(NotLeaseHolder.instance());
         }

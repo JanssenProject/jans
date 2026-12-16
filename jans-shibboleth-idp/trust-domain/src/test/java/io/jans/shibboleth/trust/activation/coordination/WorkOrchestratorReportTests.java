@@ -69,7 +69,7 @@ public class WorkOrchestratorReportTests {
 
         WorkItemActivation assigned = assignedItem(worker("w@host", NOW));
 
-        WorkItemActivation completed = orchestrator.report(assigned.id(), diagnostics(ActivationStatus.SUCCEEDED, "w@host")).getValue();
+        WorkItemActivation completed = orchestrator.report(assigned.id(), assigned.generation().getValue(), diagnostics(ActivationStatus.SUCCEEDED, "w@host")).getValue();
 
         assertThat(completed.state()).isEqualTo(WorkItemState.COMPLETED);
         assertThat(finalizePort.count()).isEqualTo(1);
@@ -81,7 +81,7 @@ public class WorkOrchestratorReportTests {
 
         WorkItemActivation assigned = assignedItem(worker("w@host", NOW));
 
-        orchestrator.report(assigned.id(), diagnostics(ActivationStatus.SUCCEEDED, "w@host"));
+        orchestrator.report(assigned.id(), assigned.generation().getValue(), diagnostics(ActivationStatus.SUCCEEDED, "w@host"));
 
         assertThat(finalizePort.refs).containsExactly(assigned.trustRelationshipId());
     }
@@ -92,10 +92,10 @@ public class WorkOrchestratorReportTests {
 
         TrustRelationshipRef tr = aTrustRelationship();
         WorkItemActivation first = orchestrator.onActivationRequested(tr, PROCESS_AGGREGATE_METADATA).getValue();
-        orchestrator.claim(first.id(), worker("w1@host", NOW));
+        WorkItemActivation assigned = orchestrator.claim(first.id(), worker("w1@host", NOW)).getValue();
         orchestrator.onActivationRequested(tr, PROCESS_AGGREGATE_METADATA);
 
-        Result<WorkItemActivation> result = orchestrator.report(first.id(), diagnostics(ActivationStatus.SUCCEEDED, "w1@host"));
+        Result<WorkItemActivation> result = orchestrator.report(assigned.id(), assigned.generation().getValue(), diagnostics(ActivationStatus.SUCCEEDED, "w1@host"));
 
         assertThat(result.isFailure()).isTrue();
         assertThat(result.getError()).isInstanceOf(StaleReport.class);
@@ -108,11 +108,11 @@ public class WorkOrchestratorReportTests {
 
         TrustRelationshipRef tr = aTrustRelationship();
         WorkItemActivation episodeOne = orchestrator.onActivationRequested(tr, PROCESS_AGGREGATE_METADATA).getValue();
-        orchestrator.claim(episodeOne.id(), worker("w1@host", NOW));
+        WorkItemActivation firstClaim = orchestrator.claim(episodeOne.id(), worker("w1@host", NOW)).getValue();
         WorkItemActivation episodeTwo = orchestrator.onActivationRequested(tr, PROCESS_AGGREGATE_METADATA).getValue();
         orchestrator.claim(episodeTwo.id(), worker("w2@host", NOW));
 
-        Result<WorkItemActivation> result = orchestrator.report(episodeOne.id(), diagnostics(ActivationStatus.SUCCEEDED, "w1@host"));
+        Result<WorkItemActivation> result = orchestrator.report(firstClaim.id(), firstClaim.generation().getValue(), diagnostics(ActivationStatus.SUCCEEDED, "w1@host"));
 
         assertThat(result.isFailure()).isTrue();
         assertThat(finalizePort.count()).isZero();
@@ -124,13 +124,30 @@ public class WorkOrchestratorReportTests {
 
         TrustRelationshipRef tr = aTrustRelationship();
         WorkItemActivation pending = orchestrator.onActivationRequested(tr, PROCESS_AGGREGATE_METADATA).getValue();
-        orchestrator.claim(pending.id(), worker("w1@host", NOW));
+        WorkItemActivation firstClaim = orchestrator.claim(pending.id(), worker("w1@host", NOW)).getValue();
 
         clock.set(NOW.plusSeconds(31));
         orchestrator.sweepExpiredLeases();
         orchestrator.claim(pending.id(), worker("w2@host", NOW.plusSeconds(31)));
 
-        Result<WorkItemActivation> result = orchestrator.report(pending.id(), diagnostics(ActivationStatus.SUCCEEDED, "w1@host"));
+        Result<WorkItemActivation> result = orchestrator.report(firstClaim.id(), firstClaim.generation().getValue(), diagnostics(ActivationStatus.SUCCEEDED, "w1@host"));
+
+        assertThat(result.isFailure()).isTrue();
+        assertThat(result.getError()).isInstanceOf(NotLeaseHolder.class);
+        assertThat(finalizePort.count()).isZero();
+    }
+
+    @Test
+    @DisplayName("GIVEN a report from a superseded attempt of the same origin WHEN the same origin reclaimed after lease expiry THEN it is dropped by the generation fence")
+    public void shouldDropReport_whenSameOriginSupersededByReclaim() {
+
+        WorkItemActivation first = assignedItem(worker("w@host", NOW));
+
+        clock.set(NOW.plusSeconds(31));
+        orchestrator.sweepExpiredLeases();
+        orchestrator.claim(first.id(), worker("w@host", NOW.plusSeconds(31)));
+
+        Result<WorkItemActivation> result = orchestrator.report(first.id(), first.generation().getValue(), diagnostics(ActivationStatus.SUCCEEDED, "w@host"));
 
         assertThat(result.isFailure()).isTrue();
         assertThat(result.getError()).isInstanceOf(NotLeaseHolder.class);
@@ -142,9 +159,9 @@ public class WorkOrchestratorReportTests {
     public void shouldNotDoubleFinalize_whenLateIntraEpisodeReportSlipsThrough() {
 
         WorkItemActivation assigned = assignedItem(worker("w@host", NOW));
-        orchestrator.report(assigned.id(), diagnostics(ActivationStatus.SUCCEEDED, "w@host")).getValue();
+        orchestrator.report(assigned.id(), assigned.generation().getValue(), diagnostics(ActivationStatus.SUCCEEDED, "w@host")).getValue();
 
-        orchestrator.report(assigned.id(), diagnostics(ActivationStatus.SUCCEEDED, "w@host"));
+        orchestrator.report(assigned.id(), assigned.generation().getValue(), diagnostics(ActivationStatus.SUCCEEDED, "w@host"));
 
         assertThat(finalizePort.count()).isEqualTo(1);
     }
@@ -154,9 +171,9 @@ public class WorkOrchestratorReportTests {
     public void shouldDropReport_whenWorkItemAlreadyCompleted() {
 
         WorkItemActivation assigned = assignedItem(worker("w@host", NOW));
-        orchestrator.report(assigned.id(), diagnostics(ActivationStatus.SUCCEEDED, "w@host")).getValue();
+        orchestrator.report(assigned.id(), assigned.generation().getValue(), diagnostics(ActivationStatus.SUCCEEDED, "w@host")).getValue();
 
-        Result<WorkItemActivation> result = orchestrator.report(assigned.id(), diagnostics(ActivationStatus.SUCCEEDED, "w@host"));
+        Result<WorkItemActivation> result = orchestrator.report(assigned.id(), assigned.generation().getValue(), diagnostics(ActivationStatus.SUCCEEDED, "w@host"));
 
         assertThat(result.isFailure()).isTrue();
         assertThat(result.getError()).isInstanceOf(StaleReport.class);
@@ -168,8 +185,8 @@ public class WorkOrchestratorReportTests {
 
         WorkItemActivation assigned = assignedItem(worker("w@host", NOW));
 
-        orchestrator.report(assigned.id(), diagnostics(ActivationStatus.SUCCEEDED, "w@host"));
-        orchestrator.report(assigned.id(), diagnostics(ActivationStatus.SUCCEEDED, "w@host"));
+        orchestrator.report(assigned.id(), assigned.generation().getValue(), diagnostics(ActivationStatus.SUCCEEDED, "w@host"));
+        orchestrator.report(assigned.id(), assigned.generation().getValue(), diagnostics(ActivationStatus.SUCCEEDED, "w@host"));
 
         assertThat(finalizePort.count()).isEqualTo(1);
     }
@@ -180,7 +197,7 @@ public class WorkOrchestratorReportTests {
 
         WorkItemActivation assigned = assignedItem(worker("w@host", NOW));
 
-        WorkItemActivation after = orchestrator.report(assigned.id(), diagnostics(ActivationStatus.NO_DATA, "w@host")).getValue();
+        WorkItemActivation after = orchestrator.report(assigned.id(), assigned.generation().getValue(), diagnostics(ActivationStatus.NO_DATA, "w@host")).getValue();
 
         assertThat(after.state()).isNotEqualTo(WorkItemState.COMPLETED);
         assertThat(finalizePort.count()).isEqualTo(1);
@@ -192,7 +209,7 @@ public class WorkOrchestratorReportTests {
 
         WorkItemActivation assigned = assignedItem(worker("w@host", NOW));
 
-        orchestrator.report(assigned.id(), diagnostics(ActivationStatus.NO_DATA, "w@host"));
+        orchestrator.report(assigned.id(), assigned.generation().getValue(), diagnostics(ActivationStatus.NO_DATA, "w@host"));
 
         WorkItemActivation after = orchestrator.find(assigned.id()).getValue();
         assertThat(after.state()).isEqualTo(WorkItemState.ASSIGNED);

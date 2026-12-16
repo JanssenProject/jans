@@ -78,14 +78,14 @@ public class WorkOrchestratorLifecycleTests {
     public void shouldFinalizeEffectivelyOnce_despiteRetries() {
 
         WorkItemActivation pending = orchestrator.onActivationRequested(aTrustRelationship(), PROCESS_AGGREGATE_METADATA).getValue();
-        orchestrator.claim(pending.id(), worker("w1@host", NOW));
+        WorkItemActivation first = orchestrator.claim(pending.id(), worker("w1@host", NOW)).getValue();
 
         clock.set(NOW.plusSeconds(31));
         orchestrator.sweepExpiredLeases();
-        orchestrator.claim(pending.id(), worker("w2@host", NOW.plusSeconds(31)));
+        WorkItemActivation second = orchestrator.claim(pending.id(), worker("w2@host", NOW.plusSeconds(31))).getValue();
 
-        orchestrator.report(pending.id(), diagnostics("w2@host", ActivationStatus.SUCCEEDED));
-        orchestrator.report(pending.id(), diagnostics("w1@host", ActivationStatus.SUCCEEDED));
+        orchestrator.report(second.id(), second.generation().getValue(), diagnostics("w2@host", ActivationStatus.SUCCEEDED));
+        orchestrator.report(first.id(), first.generation().getValue(), diagnostics("w1@host", ActivationStatus.SUCCEEDED));
 
         assertThat(finalizePort.count()).isEqualTo(1);
     }
@@ -96,10 +96,10 @@ public class WorkOrchestratorLifecycleTests {
 
         Worker holder = worker("w@host", NOW);
         WorkItemActivation pending = orchestrator.onActivationRequested(aTrustRelationship(), PROCESS_AGGREGATE_METADATA).getValue();
-        orchestrator.claim(pending.id(), holder);
+        WorkItemActivation assigned = orchestrator.claim(pending.id(), holder).getValue();
         orchestrator.heartbeat(pending.id(), holder);
 
-        WorkItemActivation completed = orchestrator.report(pending.id(), diagnostics("w@host", ActivationStatus.SUCCEEDED)).getValue();
+        WorkItemActivation completed = orchestrator.report(assigned.id(), assigned.generation().getValue(), diagnostics("w@host", ActivationStatus.SUCCEEDED)).getValue();
 
         assertThat(completed.state()).isEqualTo(WorkItemState.COMPLETED);
         assertThat(finalizePort.count()).isEqualTo(1);
@@ -115,9 +115,9 @@ public class WorkOrchestratorLifecycleTests {
 
         clock.set(NOW.plusSeconds(31));
         orchestrator.sweepExpiredLeases();
-        orchestrator.claim(pending.id(), worker("w2@host", NOW.plusSeconds(31)));
+        WorkItemActivation second = orchestrator.claim(pending.id(), worker("w2@host", NOW.plusSeconds(31))).getValue();
 
-        orchestrator.report(pending.id(), diagnostics("w2@host", ActivationStatus.SUCCEEDED));
+        orchestrator.report(second.id(), second.generation().getValue(), diagnostics("w2@host", ActivationStatus.SUCCEEDED));
 
         assertThat(orchestrator.find(pending.id()).getValue().state()).isEqualTo(WorkItemState.COMPLETED);
         assertThat(finalizePort.count()).isEqualTo(1);
@@ -129,12 +129,12 @@ public class WorkOrchestratorLifecycleTests {
 
         TrustRelationshipRef tr = aTrustRelationship();
         WorkItemActivation first = orchestrator.onActivationRequested(tr, PROCESS_AGGREGATE_METADATA).getValue();
-        orchestrator.claim(first.id(), worker("w1@host", NOW));
-        orchestrator.report(first.id(), diagnostics("w1@host", ActivationStatus.FAILED));
+        WorkItemActivation firstAssigned = orchestrator.claim(first.id(), worker("w1@host", NOW)).getValue();
+        orchestrator.report(firstAssigned.id(), firstAssigned.generation().getValue(), diagnostics("w1@host", ActivationStatus.FAILED));
 
         WorkItemActivation second = orchestrator.onActivationRequested(tr, PROCESS_AGGREGATE_METADATA).getValue();
-        orchestrator.claim(second.id(), worker("w2@host", NOW));
-        WorkItemActivation completed = orchestrator.report(second.id(), diagnostics("w2@host", ActivationStatus.SUCCEEDED)).getValue();
+        WorkItemActivation secondAssigned = orchestrator.claim(second.id(), worker("w2@host", NOW)).getValue();
+        WorkItemActivation completed = orchestrator.report(secondAssigned.id(), secondAssigned.generation().getValue(), diagnostics("w2@host", ActivationStatus.SUCCEEDED)).getValue();
 
         assertThat(completed.state()).isEqualTo(WorkItemState.COMPLETED);
         assertThat(finalizePort.statuses).containsExactly(ActivationStatus.FAILED, ActivationStatus.SUCCEEDED);
