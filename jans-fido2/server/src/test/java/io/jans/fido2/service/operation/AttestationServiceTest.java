@@ -29,6 +29,7 @@ import io.jans.fido2.exception.Fido2NativeFailureException;
 import io.jans.fido2.model.audit.LockAuditEvent;
 import io.jans.fido2.model.auth.CredAndCounterData;
 import io.jans.fido2.model.conf.AppConfiguration;
+import io.jans.fido2.model.attestation.AttestationErrorResponseType;
 import io.jans.fido2.model.error.ErrorResponseFactory;
 import io.jans.fido2.model.trust.NativeFailureDiagnostic;
 import io.jans.fido2.service.ChallengeGenerator;
@@ -48,8 +49,10 @@ import io.jans.orm.model.fido2.Fido2RegistrationEntry;
 import io.jans.orm.model.fido2.Fido2RegistrationStatus;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import jakarta.ws.rs.WebApplicationException;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
@@ -187,6 +190,26 @@ class AttestationServiceTest {
 		assertEquals("DENY", captor.getValue().getDecisionResult());
 		// The hook passes the session captured right after lookup; a failure after that still records FAILURE.
 		verify(traceEmitter).emit(eq(TraceRecordBuilder.CeremonyType.REGISTRATION), eq(TraceRecordBuilder.Outcome.FAILURE), eq("sess-reg"), any(), any(), any());
+	}
+
+	/**
+	 * An unknown challenge leaves registrationData null. The catch block must still rethrow the
+	 * invalid-challenge rejection, not an NPE from building the partial attestation detail.
+	 */
+	@Test
+	void verify_ifChallengeIsUnknown_rethrowsTheInvalidChallengeRejection() {
+		when(commonVerifiers.verifyClientJSON(any())).thenReturn(mapper.createObjectNode());
+		when(commonVerifiers.getChallenge(any())).thenReturn("unknown");
+		when(registrationPersistenceService.findByChallenge("unknown")).thenReturn(List.of());
+		WebApplicationException rejection = new WebApplicationException("invalid challenge");
+		when(errorResponseFactory.badRequestException(eq(AttestationErrorResponseType.INVALID_CHALLENGE), any())).thenReturn(rejection);
+
+		try (MockedStatic<CommonUtilService> mockedStatic = mockStatic(CommonUtilService.class)) {
+			mockedStatic.when(() -> CommonUtilService.toJsonNode(any())).thenReturn(mapper.createObjectNode());
+
+			AttestationResult attestation = attestationResult();
+			assertSame(rejection, assertThrows(WebApplicationException.class, () -> attestationService.verify(attestation)));
+		}
 	}
 
 	/**

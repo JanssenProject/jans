@@ -659,14 +659,12 @@ public class AttestationService {
 	}
 
 	/**
-	 * The credential key algorithm must be one this server offered in pubKeyCredParams.
-	 */
-	/**
 	 * Attestation facts known when verification rejected: the format is set before any processor runs, and the
-	 * AAGUID and MDS outcome are recorded as they are parsed or looked up. Null when none is known.
+	 * AAGUID and MDS outcome are recorded as they are parsed or looked up. Null when none is known. {@code data}
+	 * is null when the challenge matched no registration entry.
 	 */
 	private static TraceAttestationDetail partialAttestationDetail(Fido2RegistrationData data) {
-		String format = data.getAttestationType();
+		String format = data != null ? data.getAttestationType() : null;
 		String aaguid = AttestationMdsStatus.currentAaguid();
 		String mdsStatus = AttestationMdsStatus.current();
 		if (format == null && aaguid == null && mdsStatus == null) {
@@ -675,6 +673,9 @@ public class AttestationService {
 		return new TraceAttestationDetail(format, aaguid, mdsStatus);
 	}
 
+	/**
+	 * The credential key algorithm must be one this server offered in pubKeyCredParams.
+	 */
 	private void verifyCredentialAlgorithmIsOffered(CredAndCounterData attestationData) {
 		String encodedCoseKey = attestationData.getUncompressedEcPoint();
 		if (StringHelper.isEmpty(encodedCoseKey)) {
