@@ -137,7 +137,7 @@ impl DataStore {
             Err(InvalidTtl::Overflow) => {
                 let err = DataError::TTLExceeded {
                     requested: effective_ttl,
-                    max: longest_ttl_from(now),
+                    max: longest_ttl_from(now).min(self.storage_max_ttl()),
                 };
                 self.metrics.record_error(&err);
                 return Err(err);
@@ -183,10 +183,7 @@ impl DataStore {
             }),
             Err(SparKVError::TtlTooLong) => Some(DataError::TTLExceeded {
                 requested: ttl.unwrap_or_default(),
-                max: self
-                    .config
-                    .max_ttl
-                    .unwrap_or(StdDuration::from_secs(MAX_TTL_SECS as u64)),
+                max: self.storage_max_ttl(),
             }),
         };
         if let Some(err) = refused {
@@ -196,6 +193,13 @@ impl DataStore {
 
         self.metrics.record_data_push();
         Ok(())
+    }
+
+    /// The longest TTL the storage accepts, as `new` configures it.
+    fn storage_max_ttl(&self) -> StdDuration {
+        self.config
+            .max_ttl
+            .unwrap_or(StdDuration::from_secs(MAX_TTL_SECS as u64))
     }
 
     /// Get a value from the store by key.
@@ -1368,6 +1372,33 @@ mod tests {
                     if *requested == StdDuration::from_secs(u64::MAX) && requested > max
             ),
             "expected TTLExceeded with the requested TTL as given, got {err:?}"
+        );
+    }
+
+    #[test]
+    fn overflowing_ttl_without_max_ttl_reports_the_store_limit() {
+        let config = DataStoreConfig {
+            max_ttl: None,
+            ..DataStoreConfig::default()
+        };
+        let metrics = Arc::new(MetricsCollector::new(MetricsMode::Local));
+        let store = DataStore::new(config, metrics).expect("should create store");
+
+        let err = store
+            .push(
+                "key",
+                json!("value"),
+                Some(StdDuration::from_secs(u64::MAX)),
+            )
+            .expect_err("no expiry can be that far ahead");
+        assert!(
+            matches!(
+                &err,
+                DataError::TTLExceeded { requested, max }
+                    if *requested == StdDuration::from_secs(u64::MAX)
+                        && *max == StdDuration::from_secs(MAX_TTL_SECS as u64)
+            ),
+            "expected TTLExceeded with the store's 10-year limit as max, got {err:?}"
         );
     }
 
