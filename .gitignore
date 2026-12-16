@@ -180,6 +180,9 @@ CLAUDE.md
 # Vale packages are downloaded; Jans contains project rules.
 /.github/vale/styles/*
 !/.github/vale/styles/Jans/
+!/.github/vale/styles/config/
+/.github/vale/styles/config/*
+!/.github/vale/styles/config/vocabularies/
 
 # integration-test build cache staged on the runner (see .github/workflows/test-integration.yml)
 /ci-cache/

@@ -26,7 +26,7 @@ This glossary keeps terms and their meanings consistent across the documentation
 
 ## Documentation style guide
 
-Janssen Project documentation uses Markdown and follows the [Google's developer documentation style guide](https://developers.google.com/style). Follow the Janssen Project rules below when they differ from Google's guide.
+Janssen Project documentation uses Markdown and follows [Google's developer documentation style guide](https://developers.google.com/style). Follow the Janssen Project rules below when they differ from Google's guide.
 
 Janssen documentation follows a direct, utilitarian engineering style that favors active voice, short explanations, and complete sentences.
 
@@ -222,7 +222,7 @@ This renders as:
 Use relative links to other documents in the repository: `[text for the link](../where/the/link/goes.md)`.
 
 * Link to the `.md` file, not the published HTML page. Relative `.md` links work both on GitHub and on the documentation site
-* Link text in the same directory to `example.md` with `[this link](./example.md)`
+* Link to `example.md` in the same directory with `[this link](./example.md)`
 
 
 ### Tables

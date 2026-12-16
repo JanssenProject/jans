@@ -1,22 +1,22 @@
-# Contributing to Janssen Project
+# Contributing to the project
 
 This guide provides the information and resources needed to contribute to the Janssen Project.
 
 Contributions are not limited to code. The project also needs documentation and guides, testing, answers on the forums and chat, PR reviews, DevOps and CI/CD work, usability feedback, and outreach. Sharing metrics from production and community test environments helps the project understand how the software performs.
 
-## Join the Community
+## Join the community
 
 * **Repo**: Watch and star the [Janssen repository](https://github.com/JanssenProject/jans) on GitHub
 * **Discussions**: Join the conversation at [GitHub Discussions](https://github.com/JanssenProject/jans/discussions)
 * **Chat**: Join the [community chat on Zulip](https://chat.gluu.org/join/wnsm743ho6byd57r4he2yihn/). Registration is free with a GitHub identity. Use the chat to collaborate with other community members, Janssen core team and get latest release updates.
 
-## First Time Contributors
+## First time contributors
 
 First-time contributors can start with the [good first issues list](https://github.com/JanssenProject/jans/issues?q=is%3Aissue+is%3Aopen++label%3A%22good+first+issue%22). Community members guide and support contributions to these issues.
 
 To install the Janssen Server for testing a fix, follow the [installation guide](janssen-server/install/README.md).
 
-## Contribution Guidelines
+## Contribution guidelines
 
 * [Code of Conduct](#code-of-conduct)
 * [Issues](#about-issues)
@@ -26,7 +26,7 @@ To install the Janssen Server for testing a fix, follow the [installation guide]
 * [Contributing to the Documentation](#contributing-to-the-documentation)
 * [Contribution Workflow](#contribution-workflow)
 
-### Code of Conduct
+### Code of conduct
 
 All contributors must follow the Janssen Project [Code of Conduct](CODE_OF_CONDUCT.md). Read it before interacting with the repository or the community.
 
@@ -59,7 +59,7 @@ Triaging an issue includes:
 
 See how the project [continuously triages](governance/triage.md) new issues and PRs.
 
-### Code Conventions and Guidelines
+### Code conventions and guidelines
 
 #### Commits
 
@@ -114,11 +114,11 @@ Prefix branch names with the component name, for example `jans-core-mybranch`.
 
 * Issue titles must follow [Conventional Commits v1.0.0](https://www.conventionalcommits.org/en/v1.0.0/)
 
-#### Backport Changes to a Different Version
+#### Backport changes to a different version
 
 A [backport workflow](https://github.com/zeebe-io/backport-action#backport-action) handles backports through labels prefixed with `backport/`. For example, to backport a PR to version `v1.0.0`, add the label `backport/v1.0.0` to that PR. The workflow creates a new branch, cherry-picks the changes from the original PR, and opens a new PR to merge them.
 
-#### License Header
+#### License header
 
 The Janssen Project uses the Apache-2.0 license. Every code file must start with the following license header. Replace `<year>` with the current year:
 
@@ -149,7 +149,7 @@ The current version of the CLA is available [for reference](governance/cla.md). 
 1. Send an email to `legal@jans.io` stating the intent to contribute and sign the CLA. Include the GitHub username used for contributions. When contributing on behalf of an organization, also include the job title and the organization's name
 1. Follow the instructions in the reply email to sign the CLA digitally
 
-## Project Maturity Stages
+## Project maturity stages
 
 **Graduated**
 
@@ -171,17 +171,17 @@ The current version of the CLA is available [for reference](governance/cla.md). 
 
 * Projects being retired. These components are no longer under active development
 
-## Contributing to the Documentation
+## Contributing to the documentation
 
 Follow the [documentation guidelines](./docs-contributing.md) and the instructions for AI tools in [AGENTS.md](AGENTS.md).
 
-## Contribution Workflow
+## Contribution workflow
 
-### Find Something to Work On
+### Find something to work on
 
 Browse the [open issues](https://github.com/JanssenProject/jans/issues). First-time contributors can start with the [good first issues list](https://github.com/JanssenProject/jans/issues?q=is%3Aopen+is%3Aissue+label%3A%22good+first+issue%22).
 
-### Start a Discussion
+### Start a discussion
 
 Start a [GitHub Discussion](https://github.com/JanssenProject/jans/discussions) about the planned contribution. Describe the feature or issue and the proposed solution or implementation approach. Janssen is a community-driven project, and community feedback helps shape contributions.
 
@@ -191,17 +191,17 @@ Write an issue with a clear summary and description. The outcome of the GitHub D
 
 The issue is often the first thing a reviewer reads to understand the proposal. The community also uses issues to learn which features and enhancements a release includes.
 
-### Implement the Change
+### Develop the change
 
 All contributions to the Janssen Project must be made through GitHub pull requests (PRs).
 
 > New to the PR workflow? Learn and practice it at [first-contributions](https://github.com/firstcontributions/first-contributions).
 
-#### Create a Fork
+#### Create a fork
 
 Fork the [Janssen repository](https://github.com/JanssenProject/jans) and clone the fork.
 
-#### Make the Change
+#### Make the change
 
 * Follow the [code conventions](#code-conventions-and-guidelines)
 * Use static code analysis and linting tools to keep code quality high
@@ -238,7 +238,7 @@ Fork the [Janssen repository](https://github.com/JanssenProject/jans) and clone 
 * GitHub assigns reviewers automatically based on the changed files and the [CODEOWNERS](https://github.com/JanssenProject/jans/blob/main/.github%2FCODEOWNERS) list
 * Make sure the PR passes all mandatory GitHub Actions checks. GitHub blocks the merge if any mandatory check fails
 
-### Follow Through
+### Follow through
 
 After raising the PR, wait for reviewers to start the review. To draw attention, leave a polite reminder in the PR comments.
 

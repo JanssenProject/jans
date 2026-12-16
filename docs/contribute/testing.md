@@ -83,7 +83,7 @@ links to that section.
     choco install vale
     ```
 
-    On Linux, download the binary from the [Vale releases page](https://github.com/errata-ai/vale/releases).
+    On Linux, download the binary from the [Vale releases page](https://github.com/vale-cli/vale/releases).
 
 1. From the repository root, download the configured styles:
 

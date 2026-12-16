@@ -5,6 +5,8 @@ These rules apply to all files under `docs/` and to any prose, guides, or `READM
 ## Writing style rules
 
 - Consult [CONTRIBUTING.md](CONTRIBUTING.md) before writing or editing documentation.
+- Verify commands, flags, property names, endpoints, and defaults against source code. Do not guess.
+- Include what readers need for the task. Do not repeat the title in an introduction or add a closing summary.
 - Use direct writing style.
     - Use 
       ```
