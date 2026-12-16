@@ -467,6 +467,8 @@ public final class WorkOrchestrator {
 
         if (saved.isFailure()) {
 
+            workItems.assignCurrentEpisode(item.trustRelationshipId(), id);
+
             return Result.failure(saved.getError());
         }
 

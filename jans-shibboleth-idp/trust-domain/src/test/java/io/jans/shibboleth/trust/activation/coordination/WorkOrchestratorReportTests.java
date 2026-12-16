@@ -19,6 +19,7 @@ import io.jans.shibboleth.trust.shared.Origin;
 import io.jans.shibboleth.trust.activation.support.FakeLeaseRepository;
 import io.jans.shibboleth.trust.activation.support.FakeWorkItemRepository;
 import io.jans.shibboleth.trust.activation.support.FakeWorkerRepository;
+import io.jans.shibboleth.trust.activation.support.FlakyWorkItemRepository;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -26,7 +27,9 @@ import org.junit.jupiter.api.Test;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;
 
@@ -241,6 +244,50 @@ public class WorkOrchestratorReportTests {
         assertThat(result.isFailure()).isTrue();
         assertThat(result.getError()).isInstanceOf(StaleReport.class);
         assertThat(finalizePort.count()).isZero();
+    }
+
+    @Test
+    @DisplayName("GIVEN finalization succeeded but the completion save failed WHEN the same report is retried THEN the retry completes the item without re-applying finalization")
+    public void shouldNotRefinalize_whenCompletionSaveFailsAndRetried() {
+
+        DeduplicatingFinalizePort finalizePort = new DeduplicatingFinalizePort();
+        FlakyWorkItemRepository items = new FlakyWorkItemRepository();
+        WorkOrchestrator local =
+            WorkOrchestrator.create(clock::get, LEASE_TTL, HEARTBEAT_TTL, NO_EVENTS, finalizePort,
+                items, new FakeLeaseRepository(), new FakeWorkerRepository()).getValue();
+
+        TrustRelationshipRef tr = aTrustRelationship();
+        WorkItemActivation pending = local.onActivationRequested(tr, PROCESS_AGGREGATE_METADATA).getValue();
+        WorkItemActivation assigned = local.claim(pending.id(), worker("w@host", NOW)).getValue();
+
+        items.failNextSave();
+
+        Result<WorkItemActivation> first = local.report(assigned.id(), assigned.generation().getValue(), diagnostics(ActivationStatus.SUCCEEDED, "w@host"));
+
+        assertThat(first.isFailure()).isTrue();
+        assertThat(finalizePort.effectiveCount()).isEqualTo(1);
+
+        Result<WorkItemActivation> retry = local.report(assigned.id(), assigned.generation().getValue(), diagnostics(ActivationStatus.SUCCEEDED, "w@host"));
+
+        assertThat(retry.isSuccess()).isTrue();
+        assertThat(retry.getValue().state()).isEqualTo(WorkItemState.COMPLETED);
+        assertThat(finalizePort.effectiveCount()).isEqualTo(1);
+    }
+
+    static final class DeduplicatingFinalizePort implements FinalizeActivationPort {
+
+        private final Set<WorkItemId> applied = new HashSet<>();
+
+        @Override
+        public void finalizeActivation(WorkItemId itemId, TrustRelationshipRef trustRelationshipId, ActivationDiagnostics activationDiagnostics) {
+
+            applied.add(itemId);
+        }
+
+        int effectiveCount() {
+
+            return applied.size();
+        }
     }
 
     static final class InstallingReplacementOnClearRepository implements WorkItemRepository {
