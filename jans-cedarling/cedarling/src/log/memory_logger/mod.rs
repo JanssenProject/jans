@@ -3,8 +3,6 @@
 //
 // Copyright (c) 2024, Gluu, Inc.
 
-use chrono::Duration;
-use serde_json::Value;
 use std::sync::Mutex;
 
 use crate::sparkv::{BTreeSparKV, Config as ConfigSparKV};
@@ -12,19 +10,17 @@ use crate::sparkv::{BTreeSparKV, Config as ConfigSparKV};
 use super::LogLevel;
 use super::err_log_entry::ErrorLogEntry;
 use super::interface::{LogStorage, LogWriter, Loggable, composite_key};
+use super::log_json::LogJson;
 use crate::app_types::{ApplicationName, PdpID};
 use crate::bootstrap_config::log_config::MemoryLogConfig;
 use crate::log::BaseLogEntry;
 use crate::log::loggable_fn::LoggableFn;
 
-mod memory_calc;
-use memory_calc::calculate_memory_usage;
-
 const STORAGE_MUTEX_EXPECT_MESSAGE: &str = "MemoryLogger storage mutex should unlock";
 
 /// A logger that store logs in-memory.
 pub(crate) struct MemoryLogger {
-    storage: Mutex<BTreeSparKV<serde_json::Value>>,
+    storage: Mutex<BTreeSparKV<LogJson>>,
     log_level: LogLevel,
     pdp_id: PdpID,
     app_name: Option<ApplicationName>,
@@ -38,13 +34,13 @@ impl MemoryLogger {
         app_name: Option<ApplicationName>,
     ) -> Self {
         let default_config: ConfigSparKV = ConfigSparKV::default();
+        let log_ttl = config.log_ttl.as_duration();
 
         let sparkv_config = ConfigSparKV {
-            default_ttl: Duration::new(
-                config.log_ttl.try_into().expect("u64 that fits in a i64"),
-                0,
-            )
-            .expect("a valid duration"),
+            // Every entry is stored with `log_ttl`, so it is also the longest TTL
+            // allowed; the sparkv default of one hour would reject longer ones.
+            default_ttl: log_ttl,
+            max_ttl: log_ttl,
             max_items: config.max_items.unwrap_or(default_config.max_items),
             max_item_size: config.max_item_size.unwrap_or(default_config.max_item_size),
             // Let SparKV evict the earliest-expiring entry on capacity overflow.
@@ -58,7 +54,7 @@ impl MemoryLogger {
         MemoryLogger {
             storage: Mutex::new(BTreeSparKV::with_config_and_sizer(
                 sparkv_config,
-                Some(calculate_memory_usage),
+                Some(|json: &LogJson| json.as_str().len()),
             )),
             log_level,
             pdp_id,
@@ -69,7 +65,7 @@ impl MemoryLogger {
     fn log_entry<T: Loggable>(&self, entry: &T) {
         let entry_id = entry.get_id().to_string();
         let index_keys = entry.get_index_keys();
-        let json = to_json_value(entry);
+        let json = LogJson::from_loggable(entry);
 
         let err = {
             let mut storage = self.storage.lock().expect(STORAGE_MUTEX_EXPECT_MESSAGE);
@@ -90,8 +86,8 @@ impl MemoryLogger {
     }
 }
 
-/// In case of failure in [`MemoryLogger`], log to stderr where supported.
-/// On WASM, stderr is not supported, so log to whatever the wasm logger uses.
+/// In case of failure in [`MemoryLogger`], log to stdout.
+/// On WASM, log to the browser console, as the WASM stdout logger does.
 mod fallback {
     use super::ErrorLogEntry;
     use crate::LogLevel;
@@ -126,17 +122,6 @@ mod fallback {
     }
 }
 
-fn to_json_value<T: Loggable>(entry: &T) -> Value {
-    match serde_json::to_value(entry) {
-        Ok(json) => json,
-        Err(err) => {
-            let err_msg = format!("failed to serialize log entry to JSON: {err}");
-            serde_json::to_value(ErrorLogEntry::from_loggable(entry, err_msg.clone()))
-                .expect(&err_msg)
-        },
-    }
-}
-
 // Implementation of LogWriter
 impl LogWriter for MemoryLogger {
     fn log_any<T: Loggable>(&self, entry: T) {
@@ -163,7 +148,7 @@ impl LogWriter for MemoryLogger {
 impl MemoryLogger {
     /// Locks the storage with expired entries purged, so reads that bypass
     /// sparkv's per-key expiry check (drain, keys, index lookups) honor `log_ttl`.
-    fn live_storage(&self) -> std::sync::MutexGuard<'_, BTreeSparKV<serde_json::Value>> {
+    fn live_storage(&self) -> std::sync::MutexGuard<'_, BTreeSparKV<LogJson>> {
         let mut storage = self.storage.lock().expect(STORAGE_MUTEX_EXPECT_MESSAGE);
         storage.clear_expired();
         storage
@@ -175,7 +160,7 @@ impl LogStorage for MemoryLogger {
     fn pop_logs(&self) -> Vec<serde_json::Value> {
         self.live_storage()
             .drain()
-            .map(|(_k, value)| value)
+            .map(|(_k, json)| json.to_value())
             .collect()
     }
 
@@ -184,7 +169,7 @@ impl LogStorage for MemoryLogger {
             .lock()
             .expect(STORAGE_MUTEX_EXPECT_MESSAGE)
             .get(id)
-            .cloned()
+            .map(LogJson::to_value)
     }
 
     fn get_log_ids(&self) -> Vec<String> {
@@ -194,14 +179,14 @@ impl LogStorage for MemoryLogger {
     fn get_logs_by_tag(&self, tag: &str) -> Vec<serde_json::Value> {
         self.live_storage()
             .get_by_index_key(tag)
-            .map(std::borrow::ToOwned::to_owned)
+            .map(LogJson::to_value)
             .collect()
     }
 
     fn get_logs_by_request_id(&self, request_id: &str) -> Vec<serde_json::Value> {
         self.live_storage()
             .get_by_index_key(request_id)
-            .map(std::borrow::ToOwned::to_owned)
+            .map(LogJson::to_value)
             .collect()
     }
 
@@ -214,7 +199,7 @@ impl LogStorage for MemoryLogger {
 
         self.live_storage()
             .get_by_index_key(&key)
-            .map(std::borrow::ToOwned::to_owned)
+            .map(LogJson::to_value)
             .collect()
     }
 }
@@ -224,13 +209,14 @@ mod tests {
     use super::super::interface::Indexed;
     use super::super::{AuthorizationLogInfo, LogEntry, LogType};
     use super::*;
+    use crate::bootstrap_config::log_config::LogTtl;
     use crate::log::gen_uuid7;
     use serde_json::json;
     use test_utils::assert_eq;
 
     fn create_memory_logger(pdp_id: PdpID, app_name: Option<ApplicationName>) -> MemoryLogger {
         let config = MemoryLogConfig {
-            log_ttl: 60,
+            log_ttl: LogTtl::from_secs(60),
             max_items: None,
             max_item_size: None,
         };
@@ -334,7 +320,7 @@ mod tests {
 
         let logger = MemoryLogger::new(
             MemoryLogConfig {
-                log_ttl: 10,
+                log_ttl: LogTtl::from_secs(10),
                 max_item_size: None,
                 max_items: None,
             },
@@ -411,7 +397,7 @@ mod tests {
         // Test default value when None
         let logger = MemoryLogger::new(
             MemoryLogConfig {
-                log_ttl: 10,
+                log_ttl: LogTtl::from_secs(10),
                 max_items: None,
                 max_item_size: None,
             },
@@ -427,7 +413,7 @@ mod tests {
         // Test disabled check when 0
         let logger = MemoryLogger::new(
             MemoryLogConfig {
-                log_ttl: 10,
+                log_ttl: LogTtl::from_secs(10),
                 max_items: Some(0),
                 max_item_size: None,
             },
@@ -440,7 +426,7 @@ mod tests {
         // Test custom value
         let logger = MemoryLogger::new(
             MemoryLogConfig {
-                log_ttl: 10,
+                log_ttl: LogTtl::from_secs(10),
                 max_items: Some(500),
                 max_item_size: None,
             },
@@ -458,7 +444,7 @@ mod tests {
         // Test default value when None
         let logger = MemoryLogger::new(
             MemoryLogConfig {
-                log_ttl: 10,
+                log_ttl: LogTtl::from_secs(10),
                 max_items: None,
                 max_item_size: None,
             },
@@ -474,7 +460,7 @@ mod tests {
         // Test disabled check when 0
         let logger = MemoryLogger::new(
             MemoryLogConfig {
-                log_ttl: 10,
+                log_ttl: LogTtl::from_secs(10),
                 max_items: None,
                 max_item_size: Some(0),
             },
@@ -487,7 +473,7 @@ mod tests {
         // Test custom value
         let logger = MemoryLogger::new(
             MemoryLogConfig {
-                log_ttl: 10,
+                log_ttl: LogTtl::from_secs(10),
                 max_items: None,
                 max_item_size: Some(10_000),
             },
@@ -499,6 +485,69 @@ mod tests {
     }
 
     #[test]
+    fn max_item_size_counts_json_length() {
+        let entry = LogEntry::new(BaseLogEntry::new_decision_opt_request_id(None))
+            .set_message("some message".to_string());
+        let json_len = json!(entry).to_string().len();
+        let logger_with_max_item_size = |max_item_size| {
+            MemoryLogger::new(
+                MemoryLogConfig {
+                    log_ttl: LogTtl::from_secs(60),
+                    max_items: None,
+                    max_item_size: Some(max_item_size),
+                },
+                LogLevel::TRACE,
+                PdpID::new(),
+                None,
+            )
+        };
+        let id = entry.get_id().to_string();
+
+        let logger = logger_with_max_item_size(json_len);
+        logger.log_any(entry.clone());
+        assert_eq!(
+            logger.get_log_by_id(&id),
+            Some(json!(entry)),
+            "an entry as long as max_item_size should be stored"
+        );
+
+        let logger = logger_with_max_item_size(json_len - 1);
+        logger.log_any(entry);
+        assert_eq!(
+            logger.get_log_by_id(&id),
+            None,
+            "an entry longer than max_item_size should not be stored"
+        );
+    }
+
+    #[test]
+    fn keeps_logs_with_ttl_above_one_hour() {
+        // u64::MAX is capped to 10 years, so the expiry time cannot overflow.
+        for secs in [3601, 86_400, u64::MAX] {
+            let logger = MemoryLogger::new(
+                MemoryLogConfig {
+                    log_ttl: LogTtl::from_secs(secs),
+                    max_items: None,
+                    max_item_size: None,
+                },
+                LogLevel::TRACE,
+                PdpID::new(),
+                None,
+            );
+            let entry = LogEntry::new(BaseLogEntry::new_decision_opt_request_id(None));
+            let id = entry.get_id().to_string();
+
+            logger.log_any(entry.clone());
+
+            assert_eq!(
+                logger.get_log_by_id(&id),
+                Some(json!(entry)),
+                "an entry logged with log_ttl={secs} should be stored"
+            );
+        }
+    }
+
+    #[test]
     fn test_capacity_overflow_evicts_oldest_and_keeps_logging() {
         // Regression: prior to enabling earliest_expiration_eviction in SparKV,
         // a manual single-shot eviction in MemoryLogger could no-op against
@@ -506,7 +555,7 @@ mod tests {
         let max_items = 3;
         let logger = MemoryLogger::new(
             MemoryLogConfig {
-                log_ttl: 60,
+                log_ttl: LogTtl::from_secs(60),
                 max_items: Some(max_items),
                 max_item_size: None,
             },

@@ -15,7 +15,6 @@ import jakarta.inject.Singleton;
 import java.lang.annotation.Annotation;
 import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
-import java.lang.ClassCastException;
 import java.util.HashSet;
 import java.util.Set;
 
@@ -55,7 +54,7 @@ public class ManagedBeanService {
             }
         }
         if (beanClass != null) {
-            qualifiers.remove(new AnnotationLiteral<Any>() {});
+            qualifiers.remove(new AnnotationLiteral<Any>() { });
             logger.debug("Qualifiers found in class {}: {}", beanClass.getSimpleName(), qualifiers);
         }
         return new Pair<>(beanClass, qualifiers);

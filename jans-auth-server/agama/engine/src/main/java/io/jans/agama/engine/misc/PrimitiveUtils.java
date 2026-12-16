@@ -20,10 +20,10 @@ public class PrimitiveUtils {
         private final Class<?> wrapperCls;
         private final Class<?> primitiveCls;
         
-        private final static Map<Class<?>, Primitive> mapW = Arrays.stream(values())
+        private static final Map<Class<?>, Primitive> mapW = Arrays.stream(values())
                 .collect(Collectors.toMap(p -> p.wrapperCls, p -> p));
         
-        private final static Map<Class<?>, Primitive> mapP = Arrays.stream(values())
+        private static final Map<Class<?>, Primitive> mapP = Arrays.stream(values())
                 .collect(Collectors.toMap(p -> p.primitiveCls, p -> p));
                 
         Primitive(Class<?> wrapperCls, Class<?> primitiveCls) {

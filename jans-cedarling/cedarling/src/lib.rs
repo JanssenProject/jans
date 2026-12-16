@@ -5,7 +5,9 @@
 
 #![deny(missing_docs)]
 #![warn(unreachable_pub)]
-#![allow(clippy::missing_errors_doc)]
+// The WASM-unsafe calls banned in clippy.toml are fine in unit tests, which only run natively.
+// The non-test build is still linted, so production code cannot rely on this.
+#![cfg_attr(test, allow(clippy::disallowed_methods))]
 
 //! # Cedarling
 //! The Cedarling is a performant local authorization service that runs the Rust Cedar Engine.
@@ -15,18 +17,17 @@
 //! For example, why display form fields that a user is not authorized to see?
 //! The Cedarling is a more productive and flexible way to handle authorization.
 
-mod async_sleep;
 mod authz;
 mod bootstrap_config;
 mod common;
 mod context_data_api;
 mod entity_builder;
 mod http;
-mod http_utils;
 mod init;
 mod jwt;
 mod lock;
 mod log;
+mod rt;
 mod trace;
 // is reexported in hidden bindings module
 #[doc(hidden)]
@@ -40,6 +41,12 @@ pub mod blocking;
 #[cfg(test)]
 mod tests;
 
+// Linked only to turn on the `js`/`wasm_js` backend of the `getrandom`
+// versions that dependencies pull in; no code calls them directly.
+#[cfg(target_arch = "wasm32")]
+use getrandom_02 as _;
+#[cfg(target_arch = "wasm32")]
+use getrandom_03 as _;
 use std::collections::{HashMap, HashSet};
 use std::{fmt::Write, sync::Arc};
 
@@ -74,7 +81,7 @@ pub use common::policy_store::validate::{
     Diagnostic, LevelResult, ValidateInfraError, ValidationReport,
 };
 pub use common::policy_store::{PolicyEffect, PolicyMetadata};
-pub use http::HttpClientConfig;
+pub use http::{HttpClientConfig, HttpRequestError};
 use init::ServiceFactory;
 use init::policy_store::{LoadOptions, LoadedPolicyStore, load_policy_store};
 use init::policy_store_refresh::{
@@ -85,18 +92,14 @@ use init::policy_store_signature::ArchiveVerifier;
 use init::service_config::{ServiceConfig, ServiceConfigError};
 use init::service_factory::ServiceFactoryParams;
 use init::service_factory::ServiceInitError;
-#[cfg(not(target_arch = "wasm32"))]
 use init::service_factory::StartTraceError;
-#[cfg(not(target_arch = "wasm32"))]
 pub use init::service_factory::{InvalidTraceKeyError, LoadProducerKeyError};
 use lock::InitLockServiceError;
 use lock::health_registry::HealthStatus;
 use log::interface::LogWriter;
 use log::{BaseLogEntry, LogEntry};
 pub use log::{LogLevel, LogStorage};
-#[cfg(not(target_arch = "wasm32"))]
 use trace::EmitterHandle;
-#[cfg(not(target_arch = "wasm32"))]
 pub use trace::EmitterInitError;
 pub use trace::{ParseProducerIdError, ParseTraceSigningKidError, ProducerId, TraceSigningKid};
 
@@ -116,7 +119,7 @@ pub mod bindings {
     pub use super::log::{
         AuthorizationLogInfo, Decision, Diagnostics, LogEntry, PolicyEvaluationError,
     };
-    pub use crate::http::spawn_task;
+    pub use crate::rt::spawn_task;
     pub use crate::sparkv;
     pub use serde_json;
     pub use serde_saphyr;
@@ -150,16 +153,13 @@ pub enum InitCedarlingError {
     #[error(transparent)]
     TraceSetup(#[from] TraceSetupError),
     /// Error returned when TRACE is enabled but its signing key cannot be loaded.
-    #[cfg(not(target_arch = "wasm32"))]
     #[error(transparent)]
     TraceKey(#[from] LoadProducerKeyError),
     /// Error returned when TRACE is enabled but its emitter cannot start.
-    #[cfg(not(target_arch = "wasm32"))]
     #[error(transparent)]
     TraceEmitter(#[from] EmitterInitError),
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 impl From<StartTraceError> for InitCedarlingError {
     fn from(err: StartTraceError) -> Self {
         match err {
@@ -201,7 +201,6 @@ pub struct Cedarling {
     /// Signs and sends TRACE records; `None` when TRACE is disabled or Lock has
     /// no TRACE endpoint. Stopped by [`Self::shut_down`] before the log, as it
     /// writes to the log and sends with the Lock token.
-    #[cfg(not(target_arch = "wasm32"))]
     trace_emitter: Option<Arc<EmitterHandle>>,
 }
 
@@ -232,8 +231,13 @@ impl Cedarling {
         let app_name = (!config.application_name.is_empty())
             .then(|| ApplicationName::from(config.application_name.clone()));
 
-        let telemetry_active = config
+        // One config for the metrics mode and the workers, so a zero telemetry
+        // interval neither starts a ticker nor takes the metrics from the host.
+        let lock_config = config
             .lock_config
+            .as_ref()
+            .map(LockServiceConfig::with_zero_intervals_disabled);
+        let telemetry_active = lock_config
             .as_ref()
             .is_some_and(|c| c.telemetry_interval.is_some());
         let metrics_mode = resolve_metrics_mode(
@@ -246,7 +250,7 @@ impl Cedarling {
             &config.log_config,
             pdp_id,
             app_name,
-            config.lock_config.as_ref(),
+            lock_config.as_ref(),
             metrics.clone(),
             config.http_client_config,
             config
@@ -294,13 +298,10 @@ impl Cedarling {
             log_service: log.clone(),
             data_store: data.clone(),
             metrics: metrics.clone(),
-            #[cfg(not(target_arch = "wasm32"))]
             trace_sink: initialized.trace_sink,
-            #[cfg(not(target_arch = "wasm32"))]
             pdp_id,
         });
 
-        #[cfg(not(target_arch = "wasm32"))]
         let trace_emitter = service_factory.start_trace().await?;
 
         // Log policy store metadata if available (new format only)
@@ -349,7 +350,6 @@ impl Cedarling {
             data,
             metrics,
             _refresh_handle: refresh_handle,
-            #[cfg(not(target_arch = "wasm32"))]
             trace_emitter,
         })
     }
@@ -562,7 +562,6 @@ impl Cedarling {
 
     /// Closes the connections to the Lock Server and pushes all available logs.
     pub async fn shut_down(&self) {
-        #[cfg(not(target_arch = "wasm32"))]
         if let Some(emitter) = &self.trace_emitter {
             emitter.shut_down().await;
         }
@@ -711,21 +710,16 @@ fn policy_store_http_client(
     else {
         return Ok(None);
     };
-    let Some(token) = log.policy_store_bearer_for(source.url()) else {
+    let Some(auth_header) = log.policy_store_bearer_for(source.url()) else {
         return Ok(None);
     };
-    let Ok(mut auth_header) = reqwest::header::HeaderValue::from_str(&format!("Bearer {token}"))
-    else {
-        return Ok(None);
-    };
-    auth_header.set_sensitive(true);
     let mut headers = reqwest::header::HeaderMap::new();
     headers.insert(reqwest::header::AUTHORIZATION, auth_header);
     let client = http::HttpClient::new_with_builder(
         reqwest::Client::builder().default_headers(headers),
         config.http_client_config,
     )?;
-    Ok(Some(client))
+    Ok(Some(client.retrying_unauthorized()))
 }
 
 /// Spawn the background policy-store refresh worker if the source is a remote
@@ -1072,7 +1066,7 @@ impl Cedarling {
                 );
 
                 match e {
-                    PolicyStoreLoadError::FetchFromLockServer(_)
+                    PolicyStoreLoadError::Fetch(_)
                     | PolicyStoreLoadError::Archive(_)
                     | PolicyStoreLoadError::Directory(_) => {
                         Err(ValidateInfraError::Io(std::io::Error::other(err_str)))
@@ -1125,30 +1119,17 @@ impl Cedarling {
                 // Parse succeeded! Now run schema and metadata independently.
 
                 // Schema Level
-                let schema_res = if let Some(schema) = &loaded.store.store.schema {
-                    let validator = cedar_policy::Validator::new(schema.schema.clone());
-                    let result = validator.validate(
+                let schema_validation = match &loaded.store.store.schema {
+                    Some(schema) => validate_schema(
+                        schema.schema.clone(),
                         loaded.store.store.policies.get_set(),
-                        cedar_policy::ValidationMode::Strict,
-                    );
-                    if result.validation_passed() {
-                        LevelResult::Ok
-                    } else {
-                        let errors = result
-                            .validation_errors()
-                            .map(|e| Diagnostic {
-                                file: e.policy_id().to_string(),
-                                line: None,
-                                column: None,
-                                message: e.to_string(),
-                            })
-                            .collect();
-                        LevelResult::Failed { errors }
-                    }
-                } else {
-                    LevelResult::Skipped {
-                        reason: "no schema present".into(),
-                    }
+                    ),
+                    None => SchemaValidation {
+                        result: LevelResult::Skipped {
+                            reason: "no schema present".into(),
+                        },
+                        warnings: Vec::new(),
+                    },
                 };
 
                 // Metadata Level
@@ -1194,11 +1175,12 @@ impl Cedarling {
                         column: None,
                         message: warning.to_string(),
                     })
+                    .chain(schema_validation.warnings)
                     .collect();
 
                 Ok(ValidationReport {
                     parse: LevelResult::Ok,
-                    schema: schema_res,
+                    schema: schema_validation.result,
                     metadata: metadata_res,
                     warnings,
                     unknown_fields: loaded
@@ -1210,5 +1192,58 @@ impl Cedarling {
                 })
             },
         }
+    }
+}
+
+/// Outcome of checking the policies against the schema: the level result plus
+/// Cedar's non-fatal findings, which belong in the report's `warnings`.
+#[cfg(feature = "tools")]
+struct SchemaValidation {
+    result: LevelResult,
+    warnings: Vec<Diagnostic>,
+}
+
+/// Validates `policies` against `schema` in strict mode.
+///
+/// Cedar reports some real problems only as warnings, such as a policy whose
+/// action can never apply to its principal and resource types, so they are kept
+/// rather than dropped when validation passes.
+#[cfg(feature = "tools")]
+fn validate_schema(
+    schema: cedar_policy::Schema,
+    policies: &cedar_policy::PolicySet,
+) -> SchemaValidation {
+    let result = cedar_policy::Validator::new(schema)
+        .validate(policies, cedar_policy::ValidationMode::Strict);
+
+    let warnings = result
+        .validation_warnings()
+        .map(|w| Diagnostic {
+            file: w.policy_id().to_string(),
+            line: None,
+            column: None,
+            message: w.to_string(),
+        })
+        .collect();
+
+    let level = if result.validation_passed() {
+        LevelResult::Ok
+    } else {
+        LevelResult::Failed {
+            errors: result
+                .validation_errors()
+                .map(|e| Diagnostic {
+                    file: e.policy_id().to_string(),
+                    line: None,
+                    column: None,
+                    message: e.to_string(),
+                })
+                .collect(),
+        }
+    };
+
+    SchemaValidation {
+        result: level,
+        warnings,
     }
 }

@@ -38,7 +38,7 @@ ATTRIBUTE CHANGES:
 {{- $casaIngress := .Values.casa.ingress }}
 {{- $fido2Ingress := .Values.fido2.ingress }}
 {{- $scimIngress := .Values.scim.ingress }}
-{{- $legacy := dict "lockConfigEnabled" $authIngress.lockConfigEnabled "lockAuditEnabled" $authIngress.lockAuditEnabled "lockTraceEnabled" $authIngress.lockTraceEnabled "lockTraceAdminEnabled" $authIngress.lockTraceAdminEnabled "casaEnabled" $casaIngress.casaEnabled "fido2Enabled" $fido2Ingress.fido2Enabled "fido2ConfigEnabled" $fido2Ingress.fido2ConfigEnabled "fido2WebauthnEnabled" $fido2Ingress.fido2WebauthnEnabled "scimEnabled" $scimIngress.scimEnabled "scimConfigEnabled" $scimIngress.scimConfigEnabled }}
+{{- $legacy := dict "lockConfigEnabled" $authIngress.lockConfigEnabled "govopsTraceConfigEnabled" (and (index .Values "auth-server" "lockEnabled") $authIngress.govopsTraceConfigEnabled) "casaEnabled" $casaIngress.casaEnabled "fido2Enabled" $fido2Ingress.fido2Enabled "fido2ConfigEnabled" $fido2Ingress.fido2ConfigEnabled "fido2WebauthnEnabled" $fido2Ingress.fido2WebauthnEnabled "scimEnabled" $scimIngress.scimEnabled "scimConfigEnabled" $scimIngress.scimConfigEnabled }}
 {{- $stale := list }}
 {{- range $flag, $legacyValue := $legacy }}
 {{- if and $legacyValue (not (index $routes $flag)) }}
@@ -72,4 +72,34 @@ deprecated.
 
 *********************************************************************************
 {{- end }}
+{{- end }}
+
+{{- $authIngressRemoved := index .Values "auth-server" "ingress" }}
+{{- $removedGrpcFlags := dict "lockAuditEnabled" $authIngressRemoved.lockAuditEnabled "lockTraceEnabled" $authIngressRemoved.lockTraceEnabled "lockTraceAdminEnabled" $authIngressRemoved.lockTraceAdminEnabled }}
+{{- $removedGrpcSet := list }}
+{{- range $flag, $val := $removedGrpcFlags }}
+{{- if $val }}
+{{- $removedGrpcSet = append $removedGrpcSet $flag }}
+{{- end }}
+{{- end }}
+{{- if $removedGrpcSet }}
+*********************************************************************************
+***     NOTICE: LOCK GRPC INGRESS FLAGS REMOVED / NO LONGER RENDER ROUTES     ***
+*********************************************************************************
+
+The following `auth-server.ingress.*` flags have been removed and no longer
+render any Ingress or Gateway API route:
+{{ range $removedGrpcSet }}
+  - {{ . }}
+{{- end }}
+
+Lock gRPC routes are supported on Gateway API only. To enable them, set the
+corresponding flags under `gateway-api.routes`, and make sure
+`gateway-api.enabled` and `auth-server.lockEnabled` are true:
+
+  gateway-api:
+    routes:{{ range $removedGrpcSet }}
+      {{ . }}: true{{ end }}
+
+*********************************************************************************
 {{- end }}

@@ -403,6 +403,42 @@ class TraceRetrievalRestTest extends BaseLockServiceTest {
 	}
 
 	@Test
+	void testGetRecord_RecordWithoutExecution_Returns200() throws Exception {
+		traceStore.insertRecord(StoredTraceRecordFactory.builder().domainId("domain-a").producerId("producer-1")
+				.recordId("auth-record-1").withoutExecution().eventKind("AUTHENTICATION_EVENT")
+				.contentDigest("sha256:" + "3".repeat(64)).build());
+		boundToDomain("domain-a");
+
+		Response response = impl.getRecord("auth-record-1", null);
+
+		assertEquals(200, response.getStatus());
+		TraceRecordResponse dto = (TraceRecordResponse) response.getEntity();
+		assertEquals("producer-1", dto.getProducerId());
+		assertEquals("auth-record-1", dto.getRecordId());
+		assertEquals("sha256:" + "3".repeat(64), dto.getContentDigest());
+		assertNotNull(dto.getIngestion());
+	}
+
+	@Test
+	void testGetExecution_RecordWithoutExecution_NeverReturned() throws Exception {
+		traceStore.insertRecord(StoredTraceRecordFactory.builder().domainId("domain-a")
+				.executionAuthority("spiffe://example.org/agent/planner").traceExecutionId("exec-1")
+				.recordId("record-1").receiptSequence(1L).contentDigest("sha256:" + "1".repeat(64)).build());
+		traceStore.insertRecord(StoredTraceRecordFactory.builder().domainId("domain-a").recordId("auth-record-1")
+				.receiptSequence(2L).withoutExecution().eventKind("AUTHENTICATION_EVENT")
+				.contentDigest("sha256:" + "3".repeat(64)).build());
+		boundToDomain("domain-a");
+
+		TraceExecutionResponse dto = (TraceExecutionResponse) impl.getExecution("exec-1", null, 0, 100).getEntity();
+
+		assertEquals(1, dto.getRecords().size());
+		assertEquals("record-1", dto.getRecords().get(0).getRecordId());
+		WebApplicationException ex = assertThrows(WebApplicationException.class,
+				() -> impl.getExecution("auth-record-1", null, 0, 100));
+		assertEquals(404, ex.getResponse().getStatus());
+	}
+
+	@Test
 	void testGetExecution_BareExecutionIdTwoAuthorities_Returns409() throws Exception {
 		traceStore.insertRecord(StoredTraceRecordFactory.builder().domainId("domain-a")
 				.executionAuthority("spiffe://example.org/agent/a").traceExecutionId("exec-1").recordId("record-1")

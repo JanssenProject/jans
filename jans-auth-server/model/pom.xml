@@ -11,10 +11,6 @@
 		<version>0.0.0-nightly</version>
 	</parent>
 
-	<properties>
-		<sonar.cpd.exclusions>src/main/java/io/jans/as/model/config/adminui/*</sonar.cpd.exclusions>
-	</properties>
-
 	<prerequisites>
 		<maven>${maven.min-version}</maven>
 	</prerequisites>

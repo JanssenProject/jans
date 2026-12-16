@@ -10,7 +10,7 @@ This section covers configuring your Janssen deployment, including identity mana
 
 ## Configuration Tools
 
-Janssen provides multiple tools for configuration:
+Janssen Server provides multiple tools for configuration:
 
 - **TUI (Text-Based UI)** - Interactive terminal interface for configuration
 - **CLI (Command Line)** - Scriptable command-line configuration tool

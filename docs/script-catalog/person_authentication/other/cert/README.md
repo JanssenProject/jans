@@ -18,12 +18,16 @@ The module has a few properties:
    Example: true
 
 4) crl_max_response_size - Specify maximum allowed size of CRL response
-   Allowed values: integer value greater that 0
+   Allowed values: integer value greater than 0
    Example: 10485760
    Default value: 5242880
 
 5) credentials_file - Patch to file with reCAPTCHA credentials.
    Example: '/etc/certs/cert_credentials.json'
+
+6) trust_client_cert_header - Read the client certificate from the `X-ClientCert` header. Enable only behind a trusted proxy that verifies the client certificate and overwrites this header; deployments that rely on the header must set it before upgrading.
+   Allowed values: true/false
+   Default value: false
 
 ## Generating Certificates Without Configuration
 
@@ -157,7 +161,7 @@ OCSP;URI.0 = http://pki.gluu.org/ocsp/
 OCSP;URI.1 = http://pki.backup.com/ocsp/
 
 ```
-#### 1.4. Create a few files where the CA will store it's serials:
+#### 1.4. Create a few files where the CA will store its serials:
 
 ```
 touch certindex

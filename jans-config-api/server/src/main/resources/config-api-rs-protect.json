@@ -2903,7 +2903,7 @@
       ]
     },
     {
-      "path": "/jans-config-api/admin-ui/license/isActive",
+      "path": "/jans-config-api/admin-ui/license/check",
       "conditions": [
         {
           "httpMethods": [
@@ -3840,6 +3840,33 @@
             {
               "inum": "1800.03.2",
               "name": "https://jans.io/oauth/config/write-all"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "path": "/jans-config-api/api/v1/health/server-stat",
+      "conditions": [
+        {
+          "httpMethods": [
+            "GET"
+          ],
+          "scopes": [
+            {
+              "inum": "1800.01.90",
+              "name": "https://jans.io/oauth/config/data.readonly"
+            }
+          ],
+          "groupScopes": [],
+          "superScopes": [
+            {
+              "inum": "1800.05.30",
+              "name": "https://jans.io/oauth/config/health.admin"
+            },
+            {
+              "inum": "1800.03.1",
+              "name": "https://jans.io/oauth/config/read-all"
             }
           ]
         }
@@ -4833,6 +4860,96 @@
               "name": "https://jans.io/oauth/config/read-all"
             }
           ]
+        }
+      ]
+    },
+    {
+      "path": "/jans-config-api/lock/audit/trace/records",
+      "conditions": [
+        {
+          "httpMethods": [
+            "GET"
+          ],
+          "scopes": [
+            {
+              "inum": "4000.01.4",
+              "name": "https://jans.io/oauth/lock/trace.readonly"
+            }
+          ],
+          "groupScopes": [],
+          "superScopes": []
+        }
+      ]
+    },
+    {
+      "path": "/jans-config-api/lock/audit/trace/records/{record_id}",
+      "conditions": [
+        {
+          "httpMethods": [
+            "GET"
+          ],
+          "scopes": [
+            {
+              "inum": "4000.01.4",
+              "name": "https://jans.io/oauth/lock/trace.readonly"
+            }
+          ],
+          "groupScopes": [],
+          "superScopes": []
+        }
+      ]
+    },
+    {
+      "path": "/jans-config-api/lock/audit/trace/executions/{trace_execution_id}",
+      "conditions": [
+        {
+          "httpMethods": [
+            "GET"
+          ],
+          "scopes": [
+            {
+              "inum": "4000.01.4",
+              "name": "https://jans.io/oauth/lock/trace.readonly"
+            }
+          ],
+          "groupScopes": [],
+          "superScopes": []
+        }
+      ]
+    },
+    {
+      "path": "/jans-config-api/lock/audit/trace/executions",
+      "conditions": [
+        {
+          "httpMethods": [
+            "GET"
+          ],
+          "scopes": [
+            {
+              "inum": "4000.01.9",
+              "name": "https://jans.io/oauth/lock/trace.investigate"
+            }
+          ],
+          "groupScopes": [],
+          "superScopes": []
+        }
+      ]
+    },
+    {
+      "path": "/jans-config-api/lock/audit/trace/invocations",
+      "conditions": [
+        {
+          "httpMethods": [
+            "GET"
+          ],
+          "scopes": [
+            {
+              "inum": "4000.01.9",
+              "name": "https://jans.io/oauth/lock/trace.investigate"
+            }
+          ],
+          "groupScopes": [],
+          "superScopes": []
         }
       ]
     }

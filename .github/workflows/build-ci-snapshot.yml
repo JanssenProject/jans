@@ -50,6 +50,8 @@ jobs:
           user_data=$(cat <<EOF
           #!/bin/bash
           set -euxo pipefail
+          # cloud-init runs user-data without HOME; git config --global and rustup need it.
+          export HOME=/root
           export DEBIAN_FRONTEND=noninteractive
           apt-get -o DPkg::Lock::Timeout=600 update -qq
           apt-get -o DPkg::Lock::Timeout=600 install -y -qq \

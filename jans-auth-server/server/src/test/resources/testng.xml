@@ -21,6 +21,7 @@
 
             <class name="io.jans.as.server.service.MTLSServiceTest" />
             <class name="io.jans.as.server.service.ScopeServiceTest" />
+            <class name="io.jans.as.server.service.ServerCryptoProviderTest" />
             <class name="io.jans.as.server.service.SpontaneousScopeServiceTest" />
             <class name="io.jans.as.server.service.RedirectionUriServiceTest" />
             <class name="io.jans.as.server.service.external.ExternalAuthenticationServiceTest" />
@@ -92,6 +93,7 @@
             <class name="io.jans.as.server.ssa.ws.rs.SsaJsonServiceTest" />
 
             <!-- Rate Limit -->
+            <class name="io.jans.as.server.rate.RateLimitFilterTest" />
             <class name="io.jans.as.server.rate.RateLimitServiceTest" />
 
             <!-- UTIL -->

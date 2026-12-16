@@ -12,26 +12,26 @@ deployment.
 
 1. **Auth Server**: This component is the OAuth Authorization Server, the OpenID
 Connect Provider, and the UMA Authorization Server--this is the main Internet-facing
-component of Janssen. It's the service that returns tokens, JWTs, and identity
+component of Janssen Server. It's the service that returns tokens, JWTs, and identity
 assertions. This service must be Internet-facing.
 
-1. **Database**: Like most IAM platforms, Janssen requires some kind of
+1. **Database**: Like most IAM platforms, Janssen Server requires some kind of
 persistence service to store configuration and other entity data (client,
 person, scope, attribute, FIDO device, etc.) As different databases are
-good for different deployments, Janssen supports MySQL and Postgres.
+good for different deployments, Janssen Server supports MySQL and Postgres.
 
 
 1. **Cache**: Getting data from a disk is still the slowest part of any
 web platform. If you want higher transaction speeds, one strategy is to
-use a memory cache instead of the disk (i.e. database). Janssen was designed
+use a memory cache instead of the disk (i.e. database). Janssen Server was designed
 to store short-lived objects in the cache, like the `code` in the OpenID code
 flow (which is only used one time) or access tokens, which only live for a few
-minutes. Currently, Janssen has three options for cache: `in-memory`, which is
+minutes. Currently, Janssen Server has three options for cache: `in-memory`, which is
 suitable only for one node VM deployments; `redis` which is probably your best
 option; and `memcached` which you should use if a Redis cache service is not
 available (and tends to have more cache misses under high volume).
 
-1. **Key Management** Janssen does a lot of cryptographic signing and
+1. **Key Management** Janssen Server does a lot of cryptographic signing and
 encryption. Where you store the private keys has an impact on the security of
 your Janssen platform. For cloud deployments, many providers are providing
 key storage as a service. You could also use the file system or an HSM.
@@ -39,7 +39,7 @@ key storage as a service. You could also use the file system or an HSM.
 1. **FIDO2**:  This component provides the server side endpoints to enroll and
 validate devices that use FIDO. It provides both FIDO U2F (register,
 authenticate) and FIDO 2 (attestation, assertion) endpoints, and is the basis of
-Janssen's [passkey support](passwordless-auth.md#passkeys-with-janssen). This service must
+Janssen Server's [passkey support](passwordless-auth.md#passkeys-with-janssen-server). This service must
 be internet facing.
 
 1. **Config API**: The API to configure the auth-server and other components is
@@ -69,7 +69,7 @@ projects. You will most likely need this project when you build other Janssen
 components.
 
 1. **Jans ORM**: This is the library for persistence and caching implementations
-in Janssen. Currently,only RDBMS is supported. 
+in Janssen Server. Currently,only RDBMS is supported. 
 
 1. **Agama**: The Agama module offers an alternative way to build authentication
 flows in Janssen Server. With Agama, flows are coded in a DSL (domain specific

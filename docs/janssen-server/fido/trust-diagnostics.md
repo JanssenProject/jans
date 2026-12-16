@@ -13,7 +13,7 @@ as a generic registration failure. An authenticator that was working yesterday s
 and nothing in the response says why.
 
 The FIDO2 server exposes read-only endpoints that make the trust state visible. They are diagnostics
-only — they never change attestation behaviour.
+only — they never change attestation behavior.
 
 ## Attestation configuration
 
@@ -50,7 +50,7 @@ only — they never change attestation behaviour.
 `attestationMode` is set in the [FIDO2 configuration](./fido2-server-properties-config.md) and defaults
 to `monitor`.
 
-| Mode | Behaviour |
+| Mode | Behavior |
 | --- | --- |
 | `disabled` | Attestation is not validated. |
 | `monitor` | Attestation is validated and logged, but a failure does **not** reject the registration. |
@@ -70,7 +70,7 @@ to `monitor`.
     `enforced`.
 
 `attestationModeRecognized` is `false` when the configured value is not one of the three modes above —
-for example a typo such as `Enforce`. An unrecognised value leaves the server in lenient behaviour, so
+for example a typo such as `Enforce`. An unrecognized value leaves the server in lenient behavior, so
 this flag is worth checking when enforcement appears not to be taking effect.
 
 `metadataServiceDisabled` reflects the `disableMetadataService` setting. When it is `true`, attestation
@@ -243,7 +243,7 @@ attestation format the mode does not permit, for instance — appear in `reasonC
 ## Troubleshooting
 
 **Enforcement does not seem to apply.** Check `attestationMode` and `attestationModeRecognized`. An
-unrecognised mode value silently leaves the server lenient.
+unrecognized mode value silently leaves the server lenient.
 
 **Unapproved authenticators are being registered.** The default `monitor` mode does not reject them.
 Check `unattestedAuthenticatorsAllowed`; only `enforced` will keep them out.

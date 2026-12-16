@@ -10,12 +10,20 @@
 use std::collections::{HashMap, HashSet};
 
 use crate::common::app_types::{ApplicationName, PdpID};
+#[cfg(feature = "grpc")]
+use crate::lock::LockAccessToken;
 use crate::lock::health_registry::HealthStatus;
 use crate::lock::transport::mapping::LockServerHealthEntry;
 use crate::lock::transport::{AuditItem, AuditPayload};
 use crate::log::{
     BaseLogEntry, Decision, DecisionLogEntry, DiagnosticsSummary, LogTokensInfo, MetricsLogEntry,
 };
+
+/// The token transport tests send, `Bearer test-token`.
+#[cfg(feature = "grpc")]
+pub(crate) fn test_token() -> LockAccessToken {
+    LockAccessToken::new("test-token").expect("a plain token is a valid header value")
+}
 
 /// Wrap a [`DecisionLogEntry`] into an [`AuditItem`].
 pub(crate) fn decision_audit_item(
@@ -53,6 +61,7 @@ pub(crate) fn sample_log_item() -> AuditItem {
         base,
         policystore_id: "store".into(),
         policystore_version: "1.0".into(),
+        bundle_hash: None,
         principal: vec!["Jans::User".into()],
         lock_client_id: None,
         action: "Test".to_string(),
@@ -103,6 +112,7 @@ pub(crate) fn malformed_log_item() -> AuditItem {
         base,
         policystore_id: "store".into(),
         policystore_version: "1.0".into(),
+        bundle_hash: None,
         principal: vec!["Jans::User".into()],
         lock_client_id: None,
         action: String::new(),

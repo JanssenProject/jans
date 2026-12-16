@@ -1,8 +1,8 @@
 
 
-## Integrating DUO's Universal Prompt as an authentication method in Janssen server
+## Integrating Duo's Universal Prompt as an authentication method in Janssen Server
 
-[Duo Security](https://duosecurity.com) is a SaaS authentication provider. This document will explain how to use Janssen's [Duo interception script](https://github.com/JanssenProject/jans/blob/vreplace-janssen-version/docs/script-catalog/person_authentication/duo-external-authenticator/DuoExternalAuthenticator.py) to configure the Janssen Server for a two-step authentication process with username and password as the first step, and Duo as the second step. The script invokes the Universal Prompt which is a redesign of Duo’s traditional authentication prompt.
+[Duo Security](https://duosecurity.com) is a SaaS authentication provider. This document will explain how to use Janssen Server's [Duo interception script](https://github.com/JanssenProject/jans/blob/vreplace-janssen-version/docs/script-catalog/person_authentication/duo-external-authenticator/DuoExternalAuthenticator.py) to configure the Janssen Server for a two-step authentication process with username and password as the first step, and Duo as the second step. The script invokes the Universal Prompt which is a redesign of Duo’s traditional authentication prompt.
 
 ## Authentication flow
 ```mermaid
@@ -33,7 +33,7 @@ Jans AS->>RP: 10. write Jans session cookie
 - An account with [Duo Security](https://duo.com/).   
 
 ## User prerequisites
-- Users should download the [DUO mobile app](https://duo.com/product/multi-factor-authentication-mfa/duo-mobile-app)
+- Users should download the [Duo mobile app](https://duo.com/product/multi-factor-authentication-mfa/duo-mobile-app)
 
 ## Configure Duo Account
 
@@ -77,8 +77,8 @@ The dependencies have to be added separately as mentioned in the steps below. Us
      |	Property	|Status		|	Description	|	Example		|
      |-----------------------|---------------|-----------------------|-----------------------|
      |api_hostname		|Mandatory     |URL of the Duo API Server|api-random.duosecurity.com|
-     |client_id		|Mandatory    |Value from the Duo application using Web SDK 4 that was registered using DUO Admin console|DI3ICTTJKLL8PPPNGH7YI|
-     |client_secret	|Mandatory|Value from the Duo application using Web SDK 4 that was registered using DUO Admin console|eEbJdi3hg42zxyFYbHArU5RuioPP|   
+     |client_id		|Mandatory    |Value from the Duo application using Web SDK 4 that was registered using Duo Admin console|DI3ICTTJKLL8PPPNGH7YI|
+     |client_secret	|Mandatory|Value from the Duo application using Web SDK 4 that was registered using Duo Admin console|eEbJdi3hg42zxyFYbHArU5RuioPP|   
 
   *  `name` field should reflect the use case
   *  `script_type` should be `PERSON_AUTHENTICATION`

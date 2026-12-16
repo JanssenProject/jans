@@ -259,7 +259,7 @@ when the browser supports conditional mediation. Currently supported browsers:
 
 ## Fallback Strategies
 
-When Conditional UI is unavailable or fails, Janssen provides a layered fallback hierarchy.
+When Conditional UI is unavailable or fails, Janssen Server provides a layered fallback hierarchy.
 
 ### Fallback 1 — Browser Does Not Support Conditional UI
 
@@ -492,7 +492,7 @@ Each fallback reduces the security level. Consider the following mitigations:
 
 ### Attestation and Authenticator Trust
 
-Janssen supports three attestation modes (configured in `attestationMode`):
+Janssen Server supports three attestation modes (configured in `attestationMode`):
 
 - `disabled`: No attestation validation — accept any authenticator
 - `monitor`: Validate if available, but do not block if attestation is absent
@@ -632,7 +632,7 @@ This means the `fido2_form` was not submitted via the Conditional UI path. Check
 
 ### High Fallback Rate in Metrics
 
-If the Fido2 metrics service reports a high fallback rate, investigate:
+If the FIDO2 metrics service reports a high fallback rate, investigate:
 1. Browser compatibility — are users on unsupported browsers?
 2. Cookie persistence — are cookies being blocked or cleared?
 3. Registration success rate — are enrollments completing successfully?

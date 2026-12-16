@@ -27,7 +27,7 @@ The following tables summarize the available endpoints. All URLs are relative to
 |-|-|
 |Purpose|Retrieve a list of deployments in the server. This is not a search, just a paged listing|
 |Method|GET|
-|Query params|`start` and `count` helps paginating results. `start` is 0-index based. Both params optional|
+|Query params|`start` and `count` help paginate results. `start` is 0-index based. Both params optional|
 |Output|Existing deployments (regardless they are thoroughly processed or still being deployed). They are listed and sorted by deployment date|
 |Sample output|`{"start":...,"totalEntriesCount":...,"entriesCount":...,"entries":[ ... ]}`|
 |Status|200 (OK)|
@@ -47,7 +47,7 @@ The following tables summarize the available endpoints. All URLs are relative to
 |dn|Distinguished name|`jansId=123,ou=deployments,ou=agama,o=jans`|
 |id|Identifier of deployment (generated automatically)|`115276`|
 |createdAt|Datetime (in UTC) of the instant the deployment task was created (POSTed)|`2022-12-07T21:47:42`|
-|taskActive|Boolean value indicating if the deployment task is being currently processed, ie. the `gama` file is being scanned, flows analysed, etc.|`false`|
+|taskActive|Boolean value indicating if the deployment task is being currently processed, i.e. the `gama` file is being scanned, flows analyzed, etc.|`false`|
 |finishedAt|Datetime (in UTC) representing the instant when the deployment task was finished, or `null` if it hasn't ended|`2022-12-07T21:48:42`|
 |details|Extra details, see below|
 
@@ -92,7 +92,7 @@ The following tables summarize the available endpoints. All URLs are relative to
 
 |Endpoint -> |`/agama-deployment/{name}`|
 |-|-|
-|Purpose|Undeploy an Agama project from the server. Entails removing flows and assets initally supplied|
+|Purpose|Undeploy an Agama project from the server. Entails removing flows and assets initially supplied|
 |Method|DELETE|
 |Path params|`name` (the project's name)|
 |Status|204 (scheduled for removal), 409 (the project is being deployed currently), 404 (unknown project)|
@@ -125,7 +125,7 @@ Then a transfer of templates and assets from `web` directory followed by copying
 
 - Developers are required to restart the authentication server for the classes in jar files to be effectively picked up
 - Steps 3 and 4 are carried out only if all flows passed transpilation successfully
-- In Cloud Native environments only one node takes charge of processing a given deployment thoroughly. Other nodes will automatically sync with regards to the files of step 4.
+- In Cloud Native environments only one node takes charge of processing a given deployment thoroughly. Other nodes will automatically sync with regard to the files of step 4.
 
 The API also offers undeployment capabilities. Here is how it works:
 

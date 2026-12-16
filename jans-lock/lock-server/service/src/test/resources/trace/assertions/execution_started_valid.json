@@ -1,0 +1,66 @@
+{
+  "producer": "jans-auth-server",
+  "kid": "jans-auth-server-2026-01",
+  "record_id": "8c1e4d2a-6b7f-4a35-9d10-2e5f3b6c7a22",
+  "trace": {
+    "eat_profile": "tag:jans.io,2026:trace-v1",
+    "event_kind": "EXECUTION_STARTED",
+    "signed_at": 1700000000,
+    "trace_execution_id": "exec-01JABCXYZQK8P5N9F2C7R3T4V6",
+    "execution_authority": "spiffe://example.org/agent/planner",
+    "session_id": "7f3c9a",
+    "session_issuer": "https://idp.example.org",
+    "subject": {
+      "workload_id": "spiffe://example.org/agent/agent-17",
+      "human_sponsor": {
+        "issuer": "https://idp.example.org",
+        "sub": "7f3c9a"
+      }
+    },
+    "event": {
+      "bootstrap": {
+        "source_token_fingerprint": "sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "source_token_ref": {
+          "issuer": "https://idp.example.org",
+          "token_type": "id-jag",
+          "jti": "2d6a8f0e-5b1c-4c3a-9e47-7a1b2c3d4e51"
+        },
+        "upstream_token_ref": {
+          "issuer": "https://idp.example.org",
+          "token_type": "id_token",
+          "jti": "3e7b9a1f-6c2d-4d4b-8f58-8b2c3d4e5f62"
+        },
+        "issued_token_ref": {
+          "issuer": "https://idp.example.org",
+          "token_type": "access_token",
+          "jti": "4f8c0b2a-7d3e-4e5c-9a69-9c3d4e5f6a73"
+        },
+        "initial_capability_constraints": {
+          "capabilities": [
+            "reports.read"
+          ],
+          "resources": [
+            "https://reports.example.org/reports"
+          ],
+          "audiences": [
+            "https://reports.example.org"
+          ],
+          "expiration": 1700000300
+        },
+        "exchange_context": {
+          "grant_type": "urn:ietf:params:oauth:grant-type:jwt-bearer",
+          "requested_token_type": "urn:ietf:params:oauth:token-type:access_token",
+          "exchange_service_id": "jans-auth"
+        }
+      }
+    }
+  },
+  "producer_chain": {
+    "producer_id": "jans-auth-server",
+    "producer_instance_id": "auth-001",
+    "producer_chain_id": "chain-03JABC9Z0K",
+    "sequence_number": 1,
+    "prev_record_hash": "sha256:84fd9bac333ad79154348296204fa7f8c537a96e08983e5f73b3f5aca8e8edf7"
+  },
+  "signature": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8gISIjJCUmJygpKissLS4vMDEyMzQ1Njc4OTo7PD0-Pw"
+}

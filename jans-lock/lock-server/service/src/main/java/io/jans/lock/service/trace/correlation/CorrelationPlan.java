@@ -43,6 +43,8 @@ public final class CorrelationPlan {
 
 	private final List<String> warnings;
 
+	private final List<String> indexKeys;
+
 	public CorrelationPlan(IngestionFlags flags, ChainPosition position, ExecutionIdentity execution,
 			List<String> tokenKeys, List<RecordIdentity> equivocationPeers,
 			List<StoredTraceRecord> successors, List<String> warnings) {
@@ -56,9 +58,20 @@ public final class CorrelationPlan {
 	public CorrelationPlan(IngestionFlags flags, ChainPosition position, ExecutionIdentity execution,
 			List<String> tokenKeys, List<RecordIdentity> equivocationPeers, List<StoredTraceRecord> successors,
 			List<StoredTraceRecord> positionRows, List<String> warnings) {
+		this(flags, position, execution, tokenKeys, equivocationPeers, successors, positionRows, warnings,
+				Collections.emptyList());
+	}
+
+	/**
+	 * @param indexKeys the {@code sess}/{@code init}/{@code res} keys of the record, deduplicated
+	 */
+	public CorrelationPlan(IngestionFlags flags, ChainPosition position, ExecutionIdentity execution,
+			List<String> tokenKeys, List<RecordIdentity> equivocationPeers, List<StoredTraceRecord> successors,
+			List<StoredTraceRecord> positionRows, List<String> warnings, List<String> indexKeys) {
+		this.indexKeys = unmodifiable(indexKeys);
 		this.flags = new IngestionFlags(Objects.requireNonNull(flags, "flags"));
 		this.position = Objects.requireNonNull(position, "position");
-		this.execution = Objects.requireNonNull(execution, "execution");
+		this.execution = execution;
 		this.tokenKeys = unmodifiable(tokenKeys);
 		this.equivocationPeers = unmodifiable(equivocationPeers);
 		this.successors = unmodifiable(successors);
@@ -77,6 +90,9 @@ public final class CorrelationPlan {
 		return position;
 	}
 
+	/**
+	 * @return the execution the record belongs to, or {@code null} for a record without an execution pair
+	 */
 	public ExecutionIdentity getExecution() {
 		return execution;
 	}
@@ -87,6 +103,14 @@ public final class CorrelationPlan {
 	 */
 	public List<String> getTokenKeys() {
 		return tokenKeys;
+	}
+
+	/**
+	 * @return the derived session, initiator and resource keys for this record, deduplicated with
+	 *         order preserved; never {@code null}
+	 */
+	public List<String> getIndexKeys() {
+		return indexKeys;
 	}
 
 	/**

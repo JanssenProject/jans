@@ -5,8 +5,6 @@ import logging.config
 import pathlib
 import os
 from collections import namedtuple
-from datetime import datetime
-from datetime import UTC
 
 from jans.pycloudlib import get_manager
 from jans.pycloudlib.persistence.sql import SqlClient
@@ -15,9 +13,9 @@ from jans.pycloudlib.persistence.utils import PersistenceMapper
 from jans.pycloudlib.utils import as_boolean
 from jans.pycloudlib.utils import get_random_chars
 from jans.pycloudlib.utils import generate_base64_contents
+from jans.pycloudlib.utils import utcnow
 
 from settings import LOGGING_CONFIG
-from utils import parse_lock_swagger_file
 
 logging.config.dictConfig(LOGGING_CONFIG)
 logger = logging.getLogger("jans-auth")
@@ -81,6 +79,20 @@ def _transform_lock_dynamic_config(conf, manager):
             "maxBulkRecords": 100,
             "maxBulkRequestBytes": 4194304,
         }),
+        ("metricAggregationConfiguration", {
+            "enabled": True,
+            "runIntervalSeconds": 300,
+            "maxBucketsPerRun": 48,
+            "recomputeHourly": 2,
+            "recomputeDaily": 1,
+            "recomputeWeekly": 1,
+            "recomputeMonthly": 1,
+            "keepHourlyDays": 90,
+            "keepDailyDays": 730,
+            "keepWeeklyDays": 1825,
+            "keepMonthlyDays": 3650,
+            "leaseSeconds": 600
+        }),
     ]:
         if missing_key not in conf:
             conf[missing_key] = value
@@ -128,6 +140,8 @@ def _transform_lock_dynamic_config(conf, manager):
         ("policyReleaseRetentionDays", 30),
         ("correlationRetryLimit", 3),
         ("chainRegistrationMode", "PRE_REGISTERED"),
+        ("investigationSearchRetentionDays", 90),
+        ("investigationMaxPageSize", 1000),
     ]:
         if tconf_k not in conf["traceConfiguration"]:
             conf["traceConfiguration"][tconf_k] = tconf_v
@@ -184,7 +198,6 @@ class Upgrade:
 
         if as_boolean(os.environ.get("CN_LOCK_ENABLED", "false")):
             self.update_lock_dynamic_config()
-            self.update_lock_client_scopes()
             self.update_lock_error_config()
             self.update_lock_static_config()
             self.update_lock_policy_config()
@@ -216,47 +229,6 @@ class Upgrade:
             entry.attrs["jansId"]: entry.attrs.get("dn") or entry.id
             for entry in entries
         }
-
-    def update_lock_client_scopes(self):
-        kwargs = {"table_name": "jansClnt"}
-        client_id = self.manager.config.get("lock_client_id")
-        id_ = doc_id_from_dn(f"inum={client_id},ou=clients,o=jans")
-
-        entry = self.backend.get_entry(id_, **kwargs)
-
-        if not entry:
-            return
-
-        if not self.backend.client.use_simple_json:
-            client_scopes = entry.attrs["jansScope"]["v"]
-        else:
-            client_scopes = entry.attrs.get("jansScope") or []
-
-        if not isinstance(client_scopes, list):
-            client_scopes = [client_scopes]
-
-        # all scopes mapping from persistence
-        all_scopes = self.get_all_scopes()
-
-        # all potential scopes for client
-        new_client_scopes = []
-
-        # extract config_api scopes within range of jansId defined in swagger
-        swagger = parse_lock_swagger_file()
-        lock_jans_ids = list(swagger["components"]["securitySchemes"]["oauth2"]["flows"]["clientCredentials"]["scopes"].keys())
-        lock_scopes = list({
-            dn for jid, dn in all_scopes.items()
-            if jid in lock_jans_ids
-        })
-        new_client_scopes += lock_scopes
-
-        # find missing scopes from the client
-        if diff := list(set(new_client_scopes).difference(client_scopes)):
-            if not self.backend.client.use_simple_json:
-                entry.attrs["jansScope"]["v"] = client_scopes + diff
-            else:
-                entry.attrs["jansScope"] = client_scopes + diff
-            self.backend.modify_entry(entry.id, entry.attrs, **kwargs)
 
     def update_lock_error_config(self):
         kwargs = {"table_name": "jansAppConf"}
@@ -333,7 +305,7 @@ class Upgrade:
             plc_id = os.urandom(22).hex()
             policy_mapping["policy_stores"][ctx["policy_store_id"]]["policies"][plc_id] = {
                 "description": f"Policy for {plc.stem}",
-                "creation_date": datetime.now(UTC).isoformat(),
+                "creation_date": utcnow().isoformat(),
                 "policy_content": generate_base64_contents(plc.read_text(), num_spaces=0)
             }
 

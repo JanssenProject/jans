@@ -19,7 +19,7 @@ In the JWT case, the issuer is vouching for the validity of the data coming from
 
 **Note:** The means by which the client chooses an authorization server is out of scope.  In some cases, the issuer identifier may be manually configured into the client.  In other cases, it may be dynamically discovered, for instance, through the use of [WebFinger](https://datatracker.ietf.org/doc/html/rfc7033).
 
-Discovery script allows to modify response of OpenID Connect Discovery [RFC8414](https://datatracker.ietf.org/doc/html/rfc8414).
+Discovery script allows modifying response of OpenID Connect Discovery [RFC8414](https://datatracker.ietf.org/doc/html/rfc8414).
 
 ### Methods
 
@@ -27,7 +27,7 @@ The discovery interception script extends the base script type with the methods 
 
 | Method | Method description |
 |:-----|:------|
-| `def init(self, customScript, configurationAttributes)` | **Inherited Method** This method is only called once during the script initialization. It can be used for global script initialization, initiate objects etc |
+| `def init(self, customScript, configurationAttributes)` | **Inherited Method** This method is only called once during the script initialization. It can be used for global script initialization, initiate objects etc. |
 | `def destroy(self, configurationAttributes)` | **Inherited Method** This method is called once to destroy events. It can be used to free resource and objects created in the `init()` method |
 | `def getApiVersion(self, configurationAttributes, customScript)` | **Inherited Method** The getApiVersion method allows API changes in order to do transparent migration from an old script to a new API. Only include the customScript variable if the value for getApiVersion is greater than 10 |
 | `def modifyResponse(self, responseAsJsonObject, context)` | This method is called after discovery response is ready. This method can modify discovery response.<br/>`responseAsJsonObject` is `org.codehaus.jettison.json.JSONObject`<br/> `context` is `io.jans.as.server.model.common.ExecutionContext` |

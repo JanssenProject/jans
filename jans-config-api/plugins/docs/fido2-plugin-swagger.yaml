@@ -1922,6 +1922,12 @@ components:
           type: boolean
         fido2TraceEndpoint:
           type: string
+        fido2TraceKeyStorePath:
+          type: string
+        fido2TraceKeyAlias:
+          type: string
+        fido2TraceKeyStorePassword:
+          type: string
         nativeReadinessEnabled:
           type: boolean
         nativeReadinessAllowExternalFetch:
@@ -2000,6 +2006,10 @@ components:
         lastUpdated:
           type: string
           format: date-time
+        performanceMetrics:
+          type: object
+          additionalProperties:
+            type: object
         metricsData:
           type: object
           additionalProperties:
@@ -2049,10 +2059,6 @@ components:
           additionalProperties:
             type: integer
             format: int64
-        performanceMetrics:
-          type: object
-          additionalProperties:
-            type: object
         baseDn:
           type: string
     Fido2MetricsAggregationPagedResult:

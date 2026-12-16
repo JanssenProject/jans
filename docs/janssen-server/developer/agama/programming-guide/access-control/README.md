@@ -44,7 +44,7 @@ When iterations is 3
     ...
 ```
 
-is used to determine if three wrong attempts to lookup the username occurred. In such case, the flow just finishes with failure, otherwise a value like the below is returned to the caller:
+is used to determine if three wrong attempts to look up the username occurred. In such case, the flow just finishes with failure, otherwise a value like the below is returned to the caller:
 
 ```
 { success: true, data: { userId: "...", givenName: "...",  phone: "..." } }
@@ -93,7 +93,7 @@ If the user passes the SMS challenge, the flow finishes with `userData.userId` w
 { success: true, data: { userId: userData.userId } }
 ```
 
-This is a common way to end flows that succeed in the context of authentication flows. Here, a reference to the user that should be authenticated is [passed](../../../../../agama/language-reference.md#flow-finish). If this flow is tested in Janssen Server, access would be granted as long as the `userId` is known by the server. For example, if `jsmith` is an existing, active user in Jans, then he would be successfully authenticated.
+This is a common way to end flows that succeed in the context of authentication flows. Here, a reference to the user that should be authenticated is [passed](../../../../../agama/language-reference.md#flow-finish). If this flow is tested in Janssen Server, access would be granted as long as the `userId` is known by the server. For example, if `jsmith` is an existing, active user in Janssen Server, then he would be successfully authenticated.
 
 ## Abuse and control
 
@@ -105,7 +105,7 @@ Regarding `com.acme.workaday.smsChallenge`, the situation is not better. This is
 
 Attention need to be paid to the kind of functionalities flows expose. Sometimes this can be mitigated following a stricter flow design philosophy, however, this is not always doable, and there has to be a way to block certain flows to be launched directly.
 
-[`project.json`](../../../../../agama/language-reference.md#metadata) metadata descriptor allows developers  control these situations. Via `noDirectLaunch` property, it can be explicitly set what cannot be launched freely. Try editing this project's [descriptor](https://github.com/JanssenProject/jans/blob/main/docs/janssen-server/developer/agama/programming-guide/access-control/project/project.json) with the following:
+[`project.json`](../../../../../agama/gama-format.md#metadata) metadata descriptor allows developers  control these situations. Via `noDirectLaunch` property, it can be explicitly set what cannot be launched freely. Try editing this project's [descriptor](https://github.com/JanssenProject/jans/blob/main/docs/janssen-server/developer/agama/programming-guide/access-control/project/project.json) with the following:
 
 ```json
 {

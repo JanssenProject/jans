@@ -49,7 +49,7 @@ public class WellKnownConfiguration extends HttpServlet {
     private transient Logger log;
 
     @Inject
-    private transient ConfigurationService configurationService;
+    protected transient ConfigurationService configurationService;
 
     @Inject
     private transient ApplicationAuditLogger applicationAuditLogger;
@@ -68,13 +68,17 @@ public class WellKnownConfiguration extends HttpServlet {
         boolean success = false;
     	httpResponse.setContentType("application/json");
         try (PrintWriter out = httpResponse.getWriter()) {
-            ObjectNode responde = configurationService.getLockConfiguration();
+            ObjectNode responde = getConfiguration();
             out.println(ServerUtil.toPrettyJson(responde).replace("\\/", "/"));
             success = true;
         } catch (Exception e) {
             log.error(e.getMessage(), e);
         }
         applicationAuditLogger.log(auditLogEntry, success);
+    }
+
+    protected ObjectNode getConfiguration() {
+        return configurationService.getLockConfiguration();
     }
 
     /**

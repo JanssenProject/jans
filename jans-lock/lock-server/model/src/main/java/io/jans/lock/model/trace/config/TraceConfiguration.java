@@ -26,6 +26,9 @@ public class TraceConfiguration {
     public static final int DEFAULT_LATENESS_THRESHOLD_SECONDS = 300;
     public static final int DEFAULT_POLICY_MISMATCH_GRACE_SECONDS = 300;
     public static final int DEFAULT_POLICY_RELEASE_RETENTION_DAYS = 30;
+    public static final int DEFAULT_INVESTIGATION_SEARCH_RETENTION_DAYS = 90;
+    public static final int DEFAULT_INVESTIGATION_MAX_PAGE_SIZE = 1000;
+    public static final int MAX_INVESTIGATION_MAX_PAGE_SIZE = 1000;
     public static final int DEFAULT_MAX_FUTURE_SKEW_SECONDS = 300;
     public static final int DEFAULT_MAX_REQUEST_BYTES = 262144;
     public static final int DEFAULT_MAX_JSON_DEPTH = 32;
@@ -81,6 +84,14 @@ public class TraceConfiguration {
     @Schema(description = "Days a policy store release no node serves any more is kept for the policy release check before it is deleted; never less than the check's acceptance window")
     private int policyReleaseRetentionDays = DEFAULT_POLICY_RELEASE_RETENTION_DAYS;
 
+    @DocProperty(description = "Days back from now an investigation search returns index entries; older entries are not returned", defaultValue = "90")
+    @Schema(description = "Days back from now an investigation search returns index entries; older entries are not returned")
+    private int investigationSearchRetentionDays = DEFAULT_INVESTIGATION_SEARCH_RETENTION_DAYS;
+
+    @DocProperty(description = "Maximum count accepted by the investigation endpoints, 1-1000", defaultValue = "1000")
+    @Schema(description = "Maximum count accepted by the investigation endpoints, 1-1000")
+    private int investigationMaxPageSize = DEFAULT_INVESTIGATION_MAX_PAGE_SIZE;
+
     @DocProperty(description = "Seconds a signed_at may be ahead of Lock's clock before the record is rejected", defaultValue = "300")
     @Schema(description = "Seconds a signed_at may be ahead of Lock's clock before the record is rejected")
     private int maxFutureSkewSeconds = DEFAULT_MAX_FUTURE_SKEW_SECONDS;
@@ -129,8 +140,8 @@ public class TraceConfiguration {
     @Schema(description = "Threads that verify the elements of one batch in parallel when batchIngestEnabled is true; 0 verifies them one after another in the request thread; clamped to 64")
     private int batchVerifyThreads = DEFAULT_BATCH_VERIFY_THREADS;
 
-    @DocProperty(description = "Threads that update the derived flags of neighboring records after a batch commit when batchIngestEnabled is true, so the response does not wait for them; 0 updates them in the request thread before the response; clamped to 64", defaultValue = "0")
-    @Schema(description = "Threads that update the derived flags of neighboring records after a batch commit when batchIngestEnabled is true, so the response does not wait for them; 0 updates them in the request thread before the response; clamped to 64")
+    @DocProperty(description = "Threads that update the derived flags of neighboring records after a batch commit when batchIngestEnabled is true, so the response normally does not wait for them, though a task runs in the request thread when the pool queue is full; 0 updates them in the request thread before the response; clamped to 64", defaultValue = "0")
+    @Schema(description = "Threads that update the derived flags of neighboring records after a batch commit when batchIngestEnabled is true, so the response normally does not wait for them, though a task runs in the request thread when the pool queue is full; 0 updates them in the request thread before the response; clamped to 64")
     private int postCommitCorrelationThreads = DEFAULT_POST_COMMIT_CORRELATION_THREADS;
 
     @DocProperty(description = "Maximum retries when a correlation neighbor update hits a version conflict", defaultValue = "3")
@@ -215,6 +226,25 @@ public class TraceConfiguration {
 
     public void setPolicyReleaseRetentionDays(int policyReleaseRetentionDays) {
         this.policyReleaseRetentionDays = policyReleaseRetentionDays;
+    }
+
+    public int getInvestigationSearchRetentionDays() {
+        return investigationSearchRetentionDays > 0 ? investigationSearchRetentionDays : DEFAULT_INVESTIGATION_SEARCH_RETENTION_DAYS;
+    }
+
+    public void setInvestigationSearchRetentionDays(int investigationSearchRetentionDays) {
+        this.investigationSearchRetentionDays = investigationSearchRetentionDays;
+    }
+
+    public int getInvestigationMaxPageSize() {
+        if (investigationMaxPageSize <= 0) {
+            return DEFAULT_INVESTIGATION_MAX_PAGE_SIZE;
+        }
+        return Math.min(investigationMaxPageSize, MAX_INVESTIGATION_MAX_PAGE_SIZE);
+    }
+
+    public void setInvestigationMaxPageSize(int investigationMaxPageSize) {
+        this.investigationMaxPageSize = investigationMaxPageSize;
     }
 
     public int getMaxFutureSkewSeconds() {
@@ -399,6 +429,8 @@ public class TraceConfiguration {
                 + ", defaultAllowedProducerIds=" + defaultAllowedProducerIds + ", clientDomainBindings=" + clientDomainBindings + ", latenessThresholdSeconds="
                 + getLatenessThresholdSeconds() + ", policyMismatchGraceSeconds=" + getPolicyMismatchGraceSeconds()
                 + ", policyReleaseRetentionDays=" + getPolicyReleaseRetentionDays()
+                + ", investigationSearchRetentionDays=" + getInvestigationSearchRetentionDays()
+                + ", investigationMaxPageSize=" + getInvestigationMaxPageSize()
                 + ", maxFutureSkewSeconds=" + getMaxFutureSkewSeconds()
                 + ", maxRequestBytes=" + getMaxRequestBytes() + ", maxJsonDepth="
                 + getMaxJsonDepth() + ", maxStringLength=" + getMaxStringLength() + ", maxArrayLength="

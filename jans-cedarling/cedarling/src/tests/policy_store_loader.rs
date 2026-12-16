@@ -254,7 +254,7 @@ fn create_jwt_cedarling_config_with_loader(
         lock_config: None,
         max_default_entities: None,
         data_store_config: DataStoreConfig::default(),
-        http_client_config: crate::HttpClientConfig::default(),
+        http_client_config: crate::http::test_support::fast_retries(),
         trace_config: None,
     }
 }
@@ -407,6 +407,16 @@ async fn test_load_from_directory_and_authorize_success() {
     assert!(
         result.decision,
         "Read action should be allowed by the allow-read policy"
+    );
+
+    let decision_log = cedarling
+        .pop_logs()
+        .into_iter()
+        .find(|entry| entry["log_kind"] == "Decision" && entry.get("decision").is_some())
+        .expect("Authorization decision should be logged");
+    assert!(
+        decision_log.get("bundle_hash").is_none(),
+        "Directory-backed decision logs should omit bundle_hash"
     );
 }
 

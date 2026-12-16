@@ -82,14 +82,15 @@ public class MetricUtil {
 	}
 
     /**
-     * Rejects negative paging inputs before they reach the persistence layer, where a negative
+     * Rejects invalid paging inputs before they reach the persistence layer, where a negative
      * startIndex/count would otherwise surface as an internal error instead of a 400. limit is also
      * clamped to the configured max record count rather than rejected, since an oversized value is a
      * request for "as much as allowed", not a malformed one.
      */
     public int validatePagination(int limit, int startIndex) {
-        if (limit < 0 || startIndex < 0) {
-            throwBadRequestException("limit and startIndex must not be negative.", "INVALID_PAGINATION");
+        // Persistence backends treat a zero count as unlimited.
+        if (limit <= 0 || startIndex < 0) {
+            throwBadRequestException("limit must be positive and startIndex must not be negative.", "INVALID_PAGINATION");
         }
         int maxCount = getRecordMaxCount();
         return limit > maxCount ? maxCount : limit;
@@ -102,6 +103,24 @@ public class MetricUtil {
         try {
             LocalDateTime parsed = MetricDateUtil.parseDateTime(value);
             return MetricDateUtil.toDate(parsed);
+        } catch (DateTimeParseException dtpe) {
+            throwBadRequestException(
+                    "Invalid '" + paramName + "' value '" + value + "'. " + MetricDateUtil.ACCEPTED_FORMATS_MESSAGE,
+                    "INVALID_DATE");
+            return null;
+        }
+    }
+
+    /**
+     * Parses an end_date parameter as an inclusive bound, see
+     * {@link MetricDateUtil#parseEndDateTime(String)}.
+     */
+    public Date parseEndDateParam(String value, String paramName) {
+        if (StringUtils.isBlank(value)) {
+            return null;
+        }
+        try {
+            return MetricDateUtil.toDate(MetricDateUtil.parseEndDateTime(value));
         } catch (DateTimeParseException dtpe) {
             throwBadRequestException(
                     "Invalid '" + paramName + "' value '" + value + "'. " + MetricDateUtil.ACCEPTED_FORMATS_MESSAGE,

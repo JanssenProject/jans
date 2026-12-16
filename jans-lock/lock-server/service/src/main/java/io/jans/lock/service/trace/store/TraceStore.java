@@ -21,6 +21,7 @@ import io.jans.lock.service.trace.error.TraceStorageException;
 import io.jans.lock.service.trace.model.ChainIdentity;
 import io.jans.lock.service.trace.model.ChainPosition;
 import io.jans.lock.service.trace.model.ExecutionIdentity;
+import io.jans.lock.service.trace.model.IndexPosition;
 import io.jans.lock.service.trace.model.IngestionFlags;
 import io.jans.lock.service.trace.model.PolicyRecordQuery;
 import io.jans.lock.service.trace.model.ReceiptHead;
@@ -90,6 +91,13 @@ public interface TraceStore {
 	List<StoredTraceRecord> findRecordsByExecution(ExecutionIdentity exec, int start, int count);
 
 	/**
+	 * @return records of the given execution (same domain, same execution key) whose event kind equals
+	 *         {@code eventKind}, ordered by {@code receiptSequence} ascending, at most {@code limit};
+	 *         empty when {@code limit} is not positive or nothing matches
+	 */
+	List<StoredTraceRecord> findRecordsByExecutionAndKind(ExecutionIdentity exec, String eventKind, int limit);
+
+	/**
 	 * Bare-{@code trace_execution_id} lookup, ignoring {@code execution_authority} — distinct
 	 * authorities that have used this execution id in the domain (design §14).
 	 */
@@ -122,6 +130,24 @@ public interface TraceStore {
 	Map<ChainPosition, List<StoredTraceRecord>> findRecordsByChainPositions(Collection<ChainPosition> positions);
 
 	List<StoredTraceRecord> findRecordsByToken(String domainId, TokenRef token);
+
+	/**
+	 * Keyset page over the {@code jansTraceIdxKeys} column.
+	 *
+	 * @param indexKey a {@code sess}, {@code init} or {@code res} key from {@link TraceKeys}, already
+	 *                 domain-scoped
+	 * @param fromSecInclusive lower bound of {@code signed_at}, in seconds, inclusive
+	 * @param toSecExclusive upper bound of {@code signed_at}, in seconds, exclusive
+	 * @param after the position of the last row of the previous page, or {@code null} for the first
+	 *              page; only rows strictly after it in {@code (signed_at, record key)} order are returned
+	 * @return at most {@code limit} records of the domain whose index key column holds {@code indexKey}
+	 *         and whose {@code signed_at} lies in {@code [from, to)}, ordered by {@code signed_at}
+	 *         ascending and, for equal values, by record key ascending; empty when {@code limit} is
+	 *         not positive
+	 * @throws TraceStorageException on a persistence failure
+	 */
+	List<StoredTraceRecord> findRecordsByIndexKey(String domainId, String indexKey, long fromSecInclusive,
+			long toSecExclusive, IndexPosition after, int limit);
 
 	/**
 	 * @return records in the domain whose indexed {@code trace.policy} release matches

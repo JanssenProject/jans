@@ -59,7 +59,7 @@ class OrmTraceStoreTest extends TraceStoreContractTest {
 			String chainProducerId, String chainInstanceId, String chainId, long seq, long receiptSeq,
 			List<TokenRef> tokenRefs) {
 		RecordIdentity identity = new RecordIdentity(DOMAIN, producerId, recordId);
-		ExecutionIdentity execution = new ExecutionIdentity(DOMAIN, execAuthority, execId);
+		ExecutionIdentity execution = execId == null ? null : new ExecutionIdentity(DOMAIN, execAuthority, execId);
 		ChainIdentity chainIdentity = new ChainIdentity(DOMAIN, chainProducerId, chainInstanceId, chainId);
 		ChainPosition chainPosition = new ChainPosition(chainIdentity, seq);
 		VerificationResult verification = new VerificationResult(true, "kid-1", 1000L, "Ed25519");

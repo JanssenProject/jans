@@ -15,6 +15,12 @@ gap or an altered record between records it has seen. It cannot by itself show t
 missing: detecting tail loss needs an independently trusted checkpoint or an expected chain head. This page
 covers the configuration properties and what a record contains.
 
+!!! note "Lock dependency"
+    The producer's key must be registered on Lock with `FIDO_CEREMONY` in its `authorized_event_kinds`. The
+    current Lock Server does not define that event kind, so the key cannot be registered for it and Lock does not
+    accept the records. Until Lock adds support, setting `fido2TraceEnabled` to `true` builds, signs and sends
+    records, but none are stored on Lock.
+
 ## Configuration
 
 All properties are set in the `fido2Configuration` object, the same place as the Lock audit properties in
@@ -23,11 +29,11 @@ All properties are set in the `fido2Configuration` object, the same place as the
 | Property | Type | Default | Description |
 |---|---|---|---|
 | `fido2TraceEnabled` | Boolean | `false` | Master switch. When `false`, nothing is emitted. |
-| `fido2TraceProducerId` | String | derived | Stable producer ID. Leave empty to derive it from the server ID and version; the derived value can change on upgrade, so set an explicit ID for continuity. |
-| `fido2TraceChainGenesis` | String | `first_observed` | `pre_registered` if Lock knows each node's chain genesis in advance, otherwise `first_observed`. |
-| `fido2TraceIncludeCredentialIdHash` | Boolean | `true` | Include `credential_id_hash`, a hash of the credential ID, rather than the raw credential ID. |
-| `fido2TraceIncludeAttestationDetail` | Boolean | `false` | Include optional signed attestation and MDS trust detail in each record. |
-| `fido2TraceEndpoint` | String | discovered | Lock Server ingestion endpoint, `/jans-lock/api/v1/audit/trace`. |
+| `fido2TraceProducerId` | String | none | Stable producer ID. Required when `fido2TraceEnabled` is `true`; records are not sent without it. Changing it may need new Lock producer authorization. |
+| `fido2TraceChainGenesis` | String | `first_observed` | Not used by the server yet. `pre_registered` if Lock knows each node's chain genesis in advance, otherwise `first_observed`. |
+| `fido2TraceIncludeCredentialIdHash` | Boolean | `false` | Include `credential_id_hash`, a hash of the credential ID, rather than the raw credential ID. |
+| `fido2TraceIncludeAttestationDetail` | Boolean | `false` | Planned. Include optional signed attestation and MDS trust detail in each record. |
+| `fido2TraceEndpoint` | String | none | Lock Server ingestion endpoint, `/jans-lock/api/v1/audit/trace` on your Lock host. Required, must use `https`, and not discovered. |
 | `fido2TraceKeyStorePath` | String | — | Path to a BCFKS keystore file that holds the Ed25519 producer signing key. The key stays in the file and is never stored in configuration. |
 | `fido2TraceKeyAlias` | String | — | Alias of the Ed25519 signing key inside `fido2TraceKeyStorePath`. |
 | `fido2TraceKeyStorePassword` | String | — | Keystore password, encrypted at rest like other client secrets. |
@@ -47,25 +53,27 @@ record an allow or deny judgement.
 | `record_id` | Producer-generated UUID. Unique per record. |
 | `producer` | Equal to `producer_chain.producer_id`. |
 | `producer_chain.producer_id` | The stable producer ID (`fido2TraceProducerId`). |
-| `producer_chain.producer_instance_id` | The node that wrote the record. |
+| `producer_chain.producer_instance_id` | Currently the same value as `producer_chain.producer_id`. |
 | `trace.eat_profile` | Always `tag:jans.io,2026:trace-v1`. |
 | `trace.event_kind` | Always `FIDO_CEREMONY`. |
 | `trace.signed_at` | Epoch seconds at which the record was built. |
 | `trace.session_id` | Required. The session the ceremony belongs to. |
 | `trace.session_issuer` | Required. The issuer of that session: `https`, or `http` for `localhost` only. |
 | `trace.event.ceremony_type` | `REGISTRATION` or `ASSERTION`. |
-| `trace.event.ceremony_outcome` | `SUCCESS`, `FAILURE`, or `ABANDONED`. |
+| `trace.event.ceremony_outcome` | `SUCCESS`, `FAILURE`, or `ABANDONED`. `ABANDONED` is currently reported for assertions only. |
+| `trace.event.authenticator_attachment` | Optional. `platform` or `cross-platform`. Omitted when it is not known. |
+| `trace.event.credential_id_hash` | Optional. `sha256:` followed by the lowercase hex SHA-256 of the raw credential ID. Present only when `fido2TraceIncludeCredentialIdHash` is `true` and the credential ID is known. |
 
 The producer adds the chain fields (`producer_chain.producer_chain_id`, `sequence_number`, `prev_record_hash`,
 and `chain_link` on the first record) and the `signature` when it signs the record. See [Chains](#chains) and
 [Signing](#signing).
 
-Records never contain a policy decision, a policy invocation, a username, credential material, or a raw
-attestation. A ceremony with no session does not produce a record.
+Records never contain a policy decision, a policy invocation, a username, a raw credential ID, key material, or a
+raw attestation. A ceremony with no session does not produce a record.
 
 ### Example: successful assertion
 
-The unsigned record as built by the producer:
+The unsigned record as built by the producer, without the optional members:
 
 ```json
 {
@@ -73,7 +81,7 @@ The unsigned record as built by the producer:
   "producer" : "fido2-prod-1",
   "producer_chain" : {
     "producer_id" : "fido2-prod-1",
-    "producer_instance_id" : "node-a"
+    "producer_instance_id" : "fido2-prod-1"
   },
   "trace" : {
     "eat_profile" : "tag:jans.io,2026:trace-v1",
@@ -97,7 +105,7 @@ The unsigned record as built by the producer:
   "producer" : "fido2-prod-1",
   "producer_chain" : {
     "producer_id" : "fido2-prod-1",
-    "producer_instance_id" : "node-a"
+    "producer_instance_id" : "fido2-prod-1"
   },
   "trace" : {
     "eat_profile" : "tag:jans.io,2026:trace-v1",
@@ -115,8 +123,8 @@ The unsigned record as built by the producer:
 
 ## Chains
 
-Each FIDO Server node keeps its own chain. A chain is a sequence of signed records that share one
-`producer_chain_id`. Each record carries:
+Each FIDO Server node keeps its own chain, provided it has its own state file (see [Clusters](#clusters)). A chain
+is a sequence of signed records that share one `producer_chain_id`. Each record carries:
 
 - `producer_chain.producer_chain_id`: the chain the record belongs to.
 - `producer_chain.sequence_number`: the position in the chain. The first record is `1`, and each record after it is
@@ -134,14 +142,14 @@ Lock calls `content_digest`, so a producer and Lock compute the same value for e
 
 ### Restart
 
-On startup a node resumes its existing chain when the saved state is usable: it belongs to this node and holds a
-chain id, a next sequence number of at least 1, and a well-formed previous hash. The node then continues with the
-next sequence number and the saved previous hash.
+On startup a node resumes its existing chain when the saved state is usable: it was saved under the same
+`fido2TraceProducerId` and holds a chain id, a next sequence number of at least 1, and a well-formed previous hash.
+The node then continues with the next sequence number and the saved previous hash.
 
-When the state is missing, corrupt, malformed, or belongs to another node, the node starts a new chain:
+When the state is missing, malformed, or was saved under a different producer ID, the node starts a new chain:
 
 - It gets a new `producer_chain_id`, and its first record has `sequence_number` 1 and the zero sentinel.
-- If the previous chain id for this node is still known, the genesis record carries `chain_link` pointing to it.
+- If the previous chain id for this producer ID is still known, the genesis record carries `chain_link` pointing to it.
   If it is not known, for example after the state file is corrupted, the new genesis has no `chain_link`.
 
 ```mermaid
@@ -163,27 +171,34 @@ The link is therefore a claim in the signed record, not something Lock has verif
 Each node has its own chain, so N nodes produce N independent chains. Lock verifies each chain on its own: gaps,
 broken `prev_record_hash` links, and conflicting records at the same position (equivocation) are reported per chain.
 
-Each node needs its own state file. Do not copy one node's state file to another node. The copy names a different
-node, so the receiving node rejects it and starts a new chain. Two running nodes that write to the same state file
-would produce records with the same sequence numbers, which Lock reports as equivocation.
+Each node needs its own state file, so do not put the keystore directory on storage that nodes share, and do not
+copy one node's state file to another node. The state file is matched by producer ID only: two nodes with the same
+`fido2TraceProducerId` that use the same state, shared or copied, continue the same chain and produce records with
+the same sequence numbers, which Lock reports as equivocation.
 
 ### Where state lives and what a crash loses
 
-The producer keeps its chain state in a small file, written atomically: it writes a temporary file, flushes it to
-disk, and renames it over the old one. It writes the next state before it returns a signed record, so:
+The producer keeps its chain state in `trace-chain-state.json`, in the same directory as `fido2TraceKeyStorePath`.
+The server needs write access to that directory. The file is written atomically: the producer writes a temporary
+file, flushes it to disk, and renames it over the old one. It writes the next state before it returns a signed
+record, so:
 
 - A crash before the state is written loses nothing that was sent. The next start reissues the same sequence number.
 - A crash after the state is written but before the record is sent leaves a gap in the sequence. Lock reports the gap
   with `coverage_gap_flag`, and the chain continues after it.
 - A lost or corrupt state file starts a new chain. Records already sent on the old chain remain valid.
-
+- A state file that exists but cannot be read, for example because of its permissions, is left untouched. No record
+  is sent until it can be read.
 
 ### Interaction with chain genesis
 
-- With `fido2TraceChainGenesis` set to `first_observed`, a new chain starts with a genesis record that Lock accepts
-  and registers. This is the normal case after a restart without usable state.
-- With `pre_registered`, Lock must know the new chain before its first record is accepted. A restart that opens a new
-  chain therefore needs that chain registered first. The procedure is covered in the pre-registered genesis runbook.
+The registration mode is set on Lock. The FIDO Server does not use `fido2TraceChainGenesis` yet, so changing it has
+no effect.
+
+- With `FIRST_OBSERVED`, a new chain starts with a genesis record that Lock accepts and registers.
+- With `PRE_REGISTERED`, the default on Lock, Lock must know the new chain before its first record is accepted. A restart that opens a new
+  chain therefore needs that chain registered first. See
+  [Register a producer chain](../lock/trace.md#register-a-producer-chain).
 
 See [Chain registration modes](../lock/trace.md#chain-registration-modes) for how Lock treats genesis records.
 
@@ -233,7 +248,8 @@ openssl pkey -pubin -in trace-producer.pem -outform DER | tail -c 32 | base64 | 
 ```
 
 Register the result with `{"kty": "OKP", "crv": "Ed25519", "x": "<output>"}` as described in
-[Register a key](../lock/trace.md#register-a-key).
+[Register a key](../lock/trace.md#register-a-key). Lock does not yet define the `FIDO_CEREMONY` event kind, so
+registration with that kind cannot succeed until Lock adds it.
 
 ### Rotating the signing key
 
@@ -249,7 +265,7 @@ Lock accepts a new key only under a new `kid`, and it never changes a registered
 
 !!! warning "FIPS builds"
     Ed25519 signs and verifies under the BC-FIPS 1.0.2.7 provider that the FIPS build uses. When BC-FIPS
-    approved-only mode is enabled, Ed25519 is rejected. Jans does not enable that mode, so TRACE signing works
+    approved-only mode is enabled, Ed25519 is rejected. Janssen Server does not enable that mode, so TRACE signing works
     in the FIPS build but is not FIPS-approved. Do not describe TRACE signing as FIPS-approved until this changes.
 
 !!! note "Lock compatibility"
@@ -259,5 +275,36 @@ Lock accepts a new key only under a new `kid`, and it never changes a registered
 
 ## Delivery
 
-Records are sent asynchronously and in batches, never one HTTP call per ceremony, and they are kept off the
-ceremony's hot path. Delivery is retried on transport failure.
+Each record is sent to `fido2TraceEndpoint` with a `POST`. The body is the signed JSON, sent unchanged, so Lock
+receives the same bytes on every attempt. The request carries a `trace.write` access token in the
+`Authorization` header.
+
+### Access token
+
+The token is requested with the client-credentials grant from the issuer's token endpoint, using
+`lockAuditClientId` and `lockAuditClientPassword`. That client must have the `trace.write` scope on Lock. Tokens
+are cached per issuer and client, and a token is only used with the credentials it was issued for.
+
+### Retry
+
+Delivery follows the GovOps TRACE Collector API, section 10.3.
+
+- Retried: network failures, HTTP `429`, HTTP `5xx`, and any response whose error body sets
+  `"retryable": true`.
+- Not retried: any other `4xx`, and any response whose error body sets `"retryable": false`. A rejected record
+  is not sent again.
+- A record gets at most 5 attempts. Before retry *k* the producer waits a random time between 0 and
+  `min(1 s × 2^(k-1), 5 min)`.
+- A `Retry-After` header raises the wait to at least its value. A `Retry-After` longer than 5 min ends the
+  delivery without waiting.
+
+### Outcomes
+
+A record is accepted, rejected, or not delivered after its attempts run out. The producer does not store a record
+that was not delivered; the caller decides what happens to it. A reload of the configuration during delivery
+stops the delivery, and nothing more is sent under the old settings.
+
+### Current limits
+
+- Records are sent one at a time. Bulk and batched delivery are not implemented.
+- A `401` is not retried, so a token that Lock revokes stays rejected until the cached copy expires.

@@ -53,7 +53,7 @@ curl https://raw.githubusercontent.com/JanssenProject/jans/vreplace-janssen-vers
    ```
 
    Installer can be run with all the arguments provided via command-line
-   at the time of invocking the install script. This enables prompt-less
+   at the time of invoking the install script. This enables prompt-less
    installation. For example, see the command below:
 
    ```bash

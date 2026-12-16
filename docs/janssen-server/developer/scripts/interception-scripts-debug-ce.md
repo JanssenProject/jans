@@ -89,7 +89,7 @@ if REMOTE_DEBUG:
 11. To check if the script works, update the default authentication method to Basic Authentication. Use jans-cli.
 
 12. Open another browser or session and try to log in. Make sure to keep the first session open in order to disable the Basic Authentication method in case the script doesn't work as expected.
-13. After executing `pydevd.settrace` the script will transfer execution control to the PyDev server in Eclipse. You can use any debug commands. For example: Step Over (F6), Resume (F8), etc
+13. After executing `pydevd.settrace` the script will transfer execution control to the PyDev server in Eclipse. You can use any debug commands. For example: Step Over (F6), Resume (F8), etc.
 14. After debugging is finished, resume script execution to transfer execution control back to jans-auth
 
 ### Useful link : https://www.pydev.org/manual_adv_remote_debugger.html
@@ -111,7 +111,7 @@ cp -f /root/.Xauthority-jans /root/.Xauthority
 sudo su $(logname) -c "xhost +local:
 ```
 ### Unable to access x11
-If Eclipse is unable to access X11, run the following command from the host to check if it has the necessary permissisons:
+If Eclipse is unable to access X11, run the following command from the host to check if it has the necessary permissions:
 ```
 user@u144:~$ xhost +local:
 non-network local connections being added to access control list

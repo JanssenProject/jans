@@ -87,6 +87,14 @@
       "`jansAggregationType`, `jansAppTyp`, `jansMetricTyp`, `jansStartDate`"
     ]
   },
+  "jansClusterLock": {
+    "fields": [
+      "jansType"
+    ],
+    "custom": [
+      "`del`, `exp`"
+    ]
+  },
   "jansToken": {
     "fields": [
       "authzCode",
@@ -277,7 +285,10 @@
       "jansTraceExecId",
       "jansTraceChainPosKey",
       "jansTraceReceiptSeq",
+      "jansTraceSignedAt",
+      "jansTraceRetentionKeyMs",
       "jansTraceTokenKeys",
+      "jansTraceIdxKeys",
       "jansTracePolicyStoreId",
       "jansTracePolicyStoreVersion",
       "jansTraceBundleHash"

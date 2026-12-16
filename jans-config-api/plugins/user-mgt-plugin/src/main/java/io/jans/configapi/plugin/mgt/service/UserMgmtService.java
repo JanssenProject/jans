@@ -19,6 +19,7 @@ import io.jans.configapi.service.auth.DatabaseService;
 import io.jans.model.JansAttribute;
 import io.jans.model.SearchRequest;
 import io.jans.orm.PersistenceEntryManager;
+import io.jans.orm.exception.VersionMismatchException;
 import io.jans.orm.model.AttributeType;
 import io.jans.orm.model.PagedResult;
 import io.jans.orm.model.SortOrder;
@@ -34,6 +35,7 @@ import org.apache.commons.beanutils.BeanUtils;
 import org.apache.commons.beanutils.BeanUtilsBean;
 import org.apache.commons.collections.CollectionUtils;
 import org.apache.commons.lang3.StringUtils;
+import org.apache.commons.lang3.Strings;
 import org.slf4j.Logger;
 
 import java.io.IOException;
@@ -81,9 +83,12 @@ public class UserMgmtService {
 
     private static final String BIRTH_DATE = "birthdate";
     private static final String MOBILE = "mobile";
+    public static final String ADMIN_UI_ROLE = "jansAdminUIRole";
+    static final int MAX_UPDATE_ATTEMPTS = 5;
 
     /**
-     * Obtain the base Distinguished Name (DN) under which people (user) entries are stored.
+     * Obtain the base Distinguished Name (DN) under which people (user) entries are
+     * stored.
      *
      * @return the base DN for people entries
      */
@@ -94,21 +99,40 @@ public class UserMgmtService {
     /**
      * Builds and executes a paged user search based on the provided SearchRequest.
      *
-     * Constructs substring OR-filters from assertion values across displayName, description, mail, uid,
-     * givenName, middleName, nickname, sn, inum and mobile (mobile is treated as a multi-valued attribute),
-     * and combines them with per-field filters from the request's fieldValueMap (fields typed as `jsonb` and
-     * the mobile field are treated as multi-valued). The search is executed under the people base DN using
-     * the requested sorting and pagination. Inactive custom attributes are removed from resulting users
-     * before returning.
+     * Constructs substring OR-filters from assertion values across displayName,
+     * description, mail, uid, givenName, middleName, nickname, sn, inum and mobile
+     * (mobile is treated as a multi-valued attribute), and combines them with
+     * per-field filters from the request's fieldValueMap (fields typed as `jsonb`
+     * and the mobile field are treated as multi-valued). The search is executed
+     * under the people base DN using the requested sorting and pagination. Inactive
+     * custom attributes are removed from resulting users before returning.
      *
-     * @param searchRequest the search parameters including assertion values, field-value map, sorting and pagination
-     * @return a paged result of User objects whose custom attributes have been filtered to exclude inactive attributes
+     * @param searchRequest the search parameters including assertion values,
+     *                      field-value map, sorting and pagination
+     * @return a paged result of User objects whose custom attributes have been
+     *         filtered to exclude inactive attributes
      */
     public PagedResult<User> searchUsers(SearchRequest searchRequest) {
+        return searchUsers(searchRequest, null);
+    }
+
+    /**
+     * Search users, optionally limited to the single entry identified by
+     * {@code restrictToInum}.
+     *
+     * @param searchRequest  the search parameters
+     * @param restrictToInum when not blank, only the user with this inum can match
+     * @return a paged result of matching users
+     */
+    public PagedResult<User> searchUsers(SearchRequest searchRequest, String restrictToInum) {
         if (logger.isInfoEnabled()) {
             logger.info("Search Users with searchRequest:{}, getPeopleBaseDn():{}", escapeLog(searchRequest),
                     getPeopleBaseDn());
         }
+
+        // Persistence backends treat a zero count as unlimited, so fetch one entry to
+        // get the total and drop it.
+        boolean countOnly = searchRequest.getCount() != null && searchRequest.getCount() <= 0;
 
         boolean useLowercaseFilter = configurationService.isLowercaseFilter(userService.getPeopleBaseDn());
         logger.info("For searching user user useLowercaseFilter?:{}", useLowercaseFilter);
@@ -145,32 +169,30 @@ public class UserMgmtService {
 
         logger.debug("User pattern searchFilter:{}, searchRequest.getFieldValueMap():{}", searchFilter,
                 searchRequest.getFieldValueMap());
-        List<Filter> fieldValueFilters = new ArrayList<>();
-        if (searchRequest.getFieldValueMap() != null && !searchRequest.getFieldValueMap().isEmpty()) {
-            for (Map.Entry<String, String> entry : searchRequest.getFieldValueMap().entrySet()) {
 
-                logger.debug("User entry.getKey():{}, entry.getValue():{}", entry.getKey(), entry.getValue());
-                String[] valueArr = new String[] { entry.getValue() };
-                String attributeType = this.getAttributeType(entry.getKey());
-                logger.trace("User field entry.getKey():{}, attributeType:{}", entry.getKey(), attributeType);
-                Filter dataFilter = Filter.createSubstringFilter(entry.getKey(), null, valueArr, null);
-                if ((entry.getKey() != null && entry.getKey().equalsIgnoreCase(MOBILE))
-                        || (attributeType != null && attributeType.equalsIgnoreCase("jsonb"))) {
-                    dataFilter = Filter.createSubstringFilter(entry.getKey(), null, valueArr, null).multiValued(3);
-                }
-
-                logger.debug("User dataFilter:{}", dataFilter);
-                fieldValueFilters.add(Filter.createANDFilter(dataFilter));
-            }
+        List<Filter> fieldValueFilters = getFieldValueFilters(searchRequest);
+        logger.debug("User pattern fieldValueFilters:{}", fieldValueFilters);
+        if (fieldValueFilters.isEmpty()) {
             searchFilter = Filter.createANDFilter(Filter.createORFilter(filters),
                     Filter.createANDFilter(fieldValueFilters));
+        }
+        if (StringUtils.isNotBlank(restrictToInum)) {
+            Filter inumEqualityFilter = Filter.createEqualityFilter(AttributeConstants.INUM, restrictToInum);
+            searchFilter = searchFilter == null ? inumEqualityFilter
+                    : Filter.createANDFilter(searchFilter, inumEqualityFilter);
         }
 
         logger.info("Users searchFilter:{}", searchFilter);
         PagedResult<User> pagedResult = persistenceEntryManager.findPagedEntries(userService.getPeopleBaseDn(),
                 User.class, searchFilter, null, searchRequest.getSortBy(),
                 SortOrder.getByValue(searchRequest.getSortOrder()), searchRequest.getStartIndex(),
-                searchRequest.getCount(), searchRequest.getMaxCount());
+                countOnly ? 1 : searchRequest.getCount(), searchRequest.getMaxCount());
+
+        if (countOnly) {
+            pagedResult.setEntries(new ArrayList<>());
+            pagedResult.setEntriesCount(0);
+            return pagedResult;
+        }
 
         // remove inactive claims
         List<User> users = this.verifyCustomAttributes(pagedResult.getEntries());
@@ -182,7 +204,8 @@ public class UserMgmtService {
      * Retrieve users matching the specified uid that are marked active.
      *
      * @param name the uid (login name) to search for
-     * @return the list of matching active User objects, or `null` if an error occurs
+     * @return the list of matching active User objects, or `null` if an error
+     *         occurs
      */
     public List<User> getUserByName(String name) {
         logger.info("Get user by name:{} ", name);
@@ -223,6 +246,11 @@ public class UserMgmtService {
     }
 
     public User patchUser(String inum, UserPatchRequest userPatchRequest) throws JsonPatchException, IOException {
+        return patchUser(inum, userPatchRequest, true);
+    }
+
+    public User patchUser(String inum, UserPatchRequest userPatchRequest, boolean allowRoleChange)
+            throws JsonPatchException, IOException {
         if (logger.isInfoEnabled()) {
             logger.info("Details to patch user  inum:{}, UserPatchRequest:{} ", escapeLog(inum),
                     escapeLog(userPatchRequest));
@@ -231,18 +259,55 @@ public class UserMgmtService {
             return null;
         }
 
-        User user = userService.getUserByInum(inum);
-        if (user == null) {
-            return null;
+        boolean setsStatus = patchSetsStatus(userPatchRequest);
+        GluuStatus readStatus = null;
+        VersionMismatchException conflict = null;
+        for (int attempt = 1;; attempt++) {
+            User user = userService.getUserByInum(inum);
+            if (user == null) {
+                return null;
+            }
+            if (conflict == null) {
+                readStatus = user.getStatus();
+            } else if (setsStatus && user.getStatus() != readStatus) {
+                // the requested status was chosen against the first read; don't let it override a newer one
+                throw conflict;
+            }
+            user = applyPatch(user, userPatchRequest, allowRoleChange);
+            try {
+                return saveWithVersion(user);
+            } catch (VersionMismatchException ex) {
+                checkRetry(user, attempt, ex);
+                conflict = ex;
+            }
         }
+    }
 
+    private boolean patchSetsStatus(UserPatchRequest userPatchRequest) {
+        if (StringUtils.isNotEmpty(userPatchRequest.getJsonPatchString())
+                && Jackson.isFieldPresent(userPatchRequest.getJsonPatchString(), "status")) {
+            return true;
+        }
+        List<CustomObjectAttribute> customAttributes = userPatchRequest.getCustomAttributes();
+        return customAttributes != null && customAttributes.stream()
+                .anyMatch(attribute -> attribute != null && AttributeConstants.JANS_STATUS.equalsIgnoreCase(attribute.getName()));
+    }
+
+    private User applyPatch(User user, UserPatchRequest userPatchRequest, boolean allowRoleChange)
+            throws JsonPatchException, IOException {
         logger.debug("User to be patched- user:{}", user);
+        Set<String> rolesBeforePatch = getAdminUIRoles(user);
+        final String dnBeforePatch = user.getDn();
+        final String inumBeforePatch = user.getAttribute("inum");
+        // version is @JsonIgnore, so the JSON patch round trip drops it; also stops a patch from setting it
+        final Long versionRead = user.getVersion();
         // apply direct patch for basic attributes
         if (StringUtils.isNotEmpty(userPatchRequest.getJsonPatchString())) {
             logger.debug("Patch basic attributes");
             user = Jackson.applyPatch(userPatchRequest.getJsonPatchString(), user);
             logger.debug("User after patching basic attributes - user:{}", user);
         }
+        user.setVersion(versionRead);
 
         // patch for customAttributes
         if (userPatchRequest.getCustomAttributes() != null && !userPatchRequest.getCustomAttributes().isEmpty()) {
@@ -252,21 +317,32 @@ public class UserMgmtService {
 
         logger.debug("User before patch user:{}", user);
 
-        // persist user
-        ignoreCustomObjectClassesForNonLDAP(user);
-        user = userService.updateUser(user);
-
-        // remove inactive claims
-        if (user != null) {
-            List<User> users = new ArrayList<>();
-            users.add(user);
-            users = this.verifyCustomAttributes(users);
-            user = users.get(0);
+        // patch must not retarget the write to another entry
+        if (!Strings.CI.equals(dnBeforePatch, user.getDn())
+                || !Strings.CI.equals(inumBeforePatch, user.getAttribute("inum"))) {
+            throw new InvalidAttributeException("Changing 'dn' or 'inum' is not allowed");
         }
 
-        logger.info("User after patch user:{}", user);
-        return user;
+        if (!allowRoleChange && !rolesBeforePatch.equals(getAdminUIRoles(user))) {
+            throw new InvalidAttributeException("Not authorized to change '" + ADMIN_UI_ROLE + "'");
+        }
 
+        ignoreCustomObjectClassesForNonLDAP(user);
+        return user;
+    }
+
+    public Set<String> getAdminUIRoles(User user) {
+        Set<String> roles = new HashSet<>();
+        if (user == null || user.getCustomAttributes() == null) {
+            return roles;
+        }
+        for (CustomObjectAttribute attribute : user.getCustomAttributes()) {
+            if (attribute != null && ADMIN_UI_ROLE.equalsIgnoreCase(attribute.getName())
+                    && attribute.getValues() != null) {
+                attribute.getValues().stream().filter(Objects::nonNull).map(String::valueOf).forEach(roles::add);
+            }
+        }
+        return roles;
     }
 
     public User getUserBasedOnInum(String inum) {
@@ -286,50 +362,6 @@ public class UserMgmtService {
             logger.error("Failed to load user entry", ex);
         }
         return result;
-    }
-
-    private User updateCustomAttributes(User user, List<CustomObjectAttribute> customAttributes) {
-        logger.info("Custom Attributes to update for - user:{} ", user);
-
-        if (customAttributes == null || customAttributes.isEmpty()) {
-            return user;
-        }
-        // validate custom attribute validation
-        validateAttributes(customAttributes);
-
-        StringBuilder attributeAdded = new StringBuilder();
-        StringBuilder attributeEdited = new StringBuilder();
-        StringBuilder attributeDeleted = new StringBuilder();
-
-        for (CustomObjectAttribute attribute : customAttributes) {
-            CustomObjectAttribute existingAttribute = userService.getCustomAttribute(user, attribute.getName());
-            logger.debug("Existing CustomAttributes with existingAttribute:{} ", existingAttribute);
-
-            // add
-            if (existingAttribute == null) {
-                boolean result = userService.addUserAttribute(user, attribute.getName(), attribute.getValues(),
-                        attribute.isMultiValued());
-                attributeAdded.append(attribute.getName()).append(",");
-                logger.debug("Result of adding CustomAttributes attribute.getName():{} , result:{} ",
-                        attribute.getName(), result);
-            }
-            // remove attribute
-            else if (attribute.getValue() == null || attribute.getValues() == null) {
-                user.removeAttribute(attribute.getName());
-                attributeDeleted.append(attribute.getName()).append(",");
-            }
-            // replace attribute
-            else {
-                existingAttribute.setMultiValued(attribute.isMultiValued());
-                existingAttribute.setValues(attribute.getValues());
-                attributeEdited.append(attribute.getName()).append(",");
-            }
-        }
-
-        logger.info(" *** Attribute added - {} {}", attributeAdded, "***");
-        logger.info(" *** Attribute edited - {} {}", attributeEdited, "***");
-        logger.info(" *** Attribute removed - {} {}", attributeDeleted, "***");
-        return user;
     }
 
     public List<User> excludeAttributes(List<User> users, String commaSeparatedString)
@@ -449,19 +481,9 @@ public class UserMgmtService {
         return missingAttributes.toString();
     }
 
-    private boolean isExcludedAttribute(List<String> excludeAttributes, String attribute) {
-        logger.debug(" Is attribute:{} in excludeAttributeList:{} ", attribute, excludeAttributes);
-
-        if (excludeAttributes == null || excludeAttributes.isEmpty()) {
-            return false;
-        }
-
-        return excludeAttributes.stream().anyMatch(e -> e.equals(attribute));
-    }
-
     public User parseBirthDateAttribute(User user) {
         logger.info("user:{}", user);
-        if (user!=null && user.getAttributeObjectValues(BIRTH_DATE) != null) {
+        if (user != null && user.getAttributeObjectValues(BIRTH_DATE) != null) {
             logger.info("user.getAttributeObjectValues(BIRTH_DATE):{}", user.getAttributeObjectValues(BIRTH_DATE));
             Optional<Object> optionalBithdate = user.getAttributeObjectValues(BIRTH_DATE).stream().findFirst();
 
@@ -474,7 +496,8 @@ public class UserMgmtService {
             if (date == null) {
                 date = persistenceEntryManager.decodeTime(null, optionalBithdate.get().toString());
             }
-            logger.info("date:{}, user.getAttributeObjectValues(BIRTH_DATE):{}",date, user.getAttributeObjectValues(BIRTH_DATE));
+            logger.info("date:{}, user.getAttributeObjectValues(BIRTH_DATE):{}", date,
+                    user.getAttributeObjectValues(BIRTH_DATE));
             user.getCustomAttributes().remove(new CustomObjectAttribute(BIRTH_DATE));
             user.getCustomAttributes().add(new CustomObjectAttribute(BIRTH_DATE, date));
         }
@@ -527,19 +550,75 @@ public class UserMgmtService {
     }
 
     public User updateUser(User user) {
+        return updateUser(user, userService.getUserByDn(user.getDn()), true, user.getStatus() == null);
+    }
+
+    /**
+     * Replace the stored user with {@code user}, conditional on the version of {@code read}, the
+     * caller's read of the entry. {@code keepStoredStatus} writes the stored status instead of the
+     * one on {@code user}. On a concurrent write the entry is re-read and the write retried on its
+     * version, unless the request sets a status and the stored status changed since {@code read}:
+     * that conflict is thrown.
+     */
+    public User updateUser(User user, User read, boolean allowRoleChange, boolean keepStoredStatus) {
         logger.info("\n Updating user:{}", user);
-        user = userService.updateUser(user);
-        logger.info("Updated user:{} \n", user);
-        // remove inactive claims
-        if (user != null) {
-            List<User> users = new ArrayList<>();
-            users.add(user);
-            users = this.verifyCustomAttributes(users);
-            if (users != null && !users.isEmpty()) {
-                user = users.get(0);
+        if (read == null) {
+            return null;
+        }
+        User base = read;
+        for (int attempt = 1;; attempt++) {
+            user.setVersion(base.getVersion());
+            if (keepStoredStatus) {
+                user.setStatus(base.getStatus());
+            }
+            if (!allowRoleChange && !getAdminUIRoles(base).equals(getAdminUIRoles(user))) {
+                throw new InvalidAttributeException("Not authorized to change '" + ADMIN_UI_ROLE + "'");
+            }
+            try {
+                return saveWithVersion(user);
+            } catch (VersionMismatchException ex) {
+                base = reReadForRetry(user, read, keepStoredStatus, attempt, ex);
+                if (base == null) {
+                    return null;
+                }
             }
         }
-        return user;
+    }
+
+    private User reReadForRetry(User user, User read, boolean keepStoredStatus, int attempt,
+            VersionMismatchException ex) {
+        checkRetry(user, attempt, ex);
+        User current = userService.getUserByDn(user.getDn());
+        // the requested status was chosen against the read; don't let it override a newer one
+        if (current != null && !keepStoredStatus && current.getStatus() != read.getStatus()) {
+            throw ex;
+        }
+        return current;
+    }
+
+    private User saveWithVersion(User user) {
+        user.setUpdatedAt(new Date());
+        try {
+            persistenceEntryManager.updateWithVersion(user);
+        } catch (io.jans.orm.exception.UnsupportedOperationException ex) {
+            logger.debug("Versioned update not supported, falling back to merge: {}", ex.getMessage());
+            persistenceEntryManager.merge(user);
+        }
+        User updated = userService.getUserByDn(user.getDn());
+        logger.info("Updated user:{} \n", updated);
+        // remove inactive claims
+        if (updated != null) {
+            removeInActiveCustomAttribute(updated.getCustomAttributes());
+        }
+        return updated;
+    }
+
+    private void checkRetry(User user, int attempt, VersionMismatchException ex) {
+        if (attempt >= MAX_UPDATE_ATTEMPTS) {
+            logger.warn("User:{} still changing after {} update attempts", user.getDn(), attempt);
+            throw ex;
+        }
+        logger.debug("User:{} changed since read (attempt {}), retrying", user.getDn(), attempt);
     }
 
     public List<User> verifyCustomAttributes(List<User> users) {
@@ -617,14 +696,6 @@ public class UserMgmtService {
         return jansAttributeNameList;
     }
 
-    private String getDnForAttribute(String inum) {
-        String attributesDn = staticConfiguration.getBaseDn().getAttributes();
-        if (StringHelper.isEmpty(inum)) {
-            return attributesDn;
-        }
-        return String.format("inum=%s,%s", inum, attributesDn);
-    }
-
     public void validateAttributes(List<CustomObjectAttribute> customAttributes) {
         if (customAttributes == null || customAttributes.isEmpty()) {
             return;
@@ -654,6 +725,49 @@ public class UserMgmtService {
             throw new InvalidAttributeException(sb.toString());
         }
 
+    }
+
+    public String getAttributeType(String attributeName) {
+        logger.info(" Validate attributeName:{}, getPersistenceType():{}, appConfiguration:{}", attributeName,
+                getPersistenceType(), appConfiguration);
+        String type = null;
+        try {
+
+            logger.info(
+                    "attributeName:{}, persistenceEntryManager.getAttributeType(ou=people,o=jans, User.class,attributeName)():{}",
+                    attributeName,
+                    persistenceEntryManager.getAttributeType("ou=people,o=jans", User.class, attributeName));
+            AttributeType attributeType = persistenceEntryManager.getAttributeType("ou=people,o=jans", User.class,
+                    attributeName);
+            logger.info("\n attributeName:{}, attributeType():{}", attributeName, attributeType);
+
+            if (attributeType != null) {
+                type = attributeType.getType();
+            }
+        } catch (Exception ex) {
+            throw new InvalidAttributeException("(" + attributeName + ") is invalid");
+        }
+        return type;
+    }
+
+    /* Helper methods */
+
+    private String getDnForAttribute(String inum) {
+        String attributesDn = staticConfiguration.getBaseDn().getAttributes();
+        if (StringHelper.isEmpty(inum)) {
+            return attributesDn;
+        }
+        return String.format("inum=%s,%s", inum, attributesDn);
+    }
+
+    private boolean isExcludedAttribute(List<String> excludeAttributes, String attribute) {
+        logger.debug(" Is attribute:{} in excludeAttributeList:{} ", attribute, excludeAttributes);
+
+        if (excludeAttributes == null || excludeAttributes.isEmpty()) {
+            return false;
+        }
+
+        return excludeAttributes.stream().anyMatch(e -> e.equals(attribute));
     }
 
     private String validateCustomAttributes(CustomObjectAttribute customObjectAttribute,
@@ -690,8 +804,9 @@ public class UserMgmtService {
                 sb.append(",must be less than " + maxValue + " characters");
             }
 
-            // regexpValue
-            if (StringUtils.isNotBlank(regexpValue)) {
+            // regexpValue; skipped for values already rejected so oversized input never
+            // reaches the regex engine
+            if (sb.length() == 0 && StringUtils.isNotBlank(regexpValue)) {
                 Pattern pattern = Pattern.compile(regexpValue);
                 Matcher matcher = pattern.matcher(attributeValue);
                 if (!matcher.matches()) {
@@ -710,26 +825,75 @@ public class UserMgmtService {
         return sb.toString();
     }
 
-    public String getAttributeType(String attributeName) {
-        logger.info(" Validate attributeName:{}, getPersistenceType():{}, appConfiguration:{}", attributeName,
-                getPersistenceType(), appConfiguration);
-        String type = null;
-        try {
+    private User updateCustomAttributes(User user, List<CustomObjectAttribute> customAttributes) {
+        logger.info("Custom Attributes to update for - user:{} ", user);
 
-            logger.info(
-                    "attributeName:{}, persistenceEntryManager.getAttributeType(ou=people,o=jans, User.class,attributeName)():{}",
-                    attributeName,
-                    persistenceEntryManager.getAttributeType("ou=people,o=jans", User.class, attributeName));
-            AttributeType attributeType = persistenceEntryManager.getAttributeType("ou=people,o=jans", User.class,
-                    attributeName);
-            logger.info("\n attributeName:{}, attributeType():{}", attributeName, attributeType);
-
-            if (attributeType != null) {
-                type = attributeType.getType();
-            }
-        } catch (Exception ex) {
-            throw new InvalidAttributeException("(" + attributeName + ") is invalid");
+        if (customAttributes == null || customAttributes.isEmpty()) {
+            return user;
         }
-        return type;
+        // validate custom attribute validation
+        validateAttributes(customAttributes);
+
+        StringBuilder attributeAdded = new StringBuilder();
+        StringBuilder attributeEdited = new StringBuilder();
+        StringBuilder attributeDeleted = new StringBuilder();
+
+        for (CustomObjectAttribute attribute : customAttributes) {
+            CustomObjectAttribute existingAttribute = userService.getCustomAttribute(user, attribute.getName());
+            logger.debug("Existing CustomAttributes with existingAttribute:{} ", existingAttribute);
+
+            // add
+            if (existingAttribute == null) {
+                boolean result = userService.addUserAttribute(user, attribute.getName(), attribute.getValues(),
+                        attribute.isMultiValued());
+                attributeAdded.append(attribute.getName()).append(",");
+                logger.debug("Result of adding CustomAttributes attribute.getName():{} , result:{} ",
+                        attribute.getName(), result);
+            }
+            // remove attribute
+            else if (attribute.getValue() == null || attribute.getValues() == null) {
+                user.removeAttribute(attribute.getName());
+                attributeDeleted.append(attribute.getName()).append(",");
+            }
+            // replace attribute
+            else {
+                existingAttribute.setMultiValued(attribute.isMultiValued());
+                existingAttribute.setValues(attribute.getValues());
+                attributeEdited.append(attribute.getName()).append(",");
+            }
+        }
+
+        logger.info(" *** Attribute added - {} {}", attributeAdded, "***");
+        logger.info(" *** Attribute edited - {} {}", attributeEdited, "***");
+        logger.info(" *** Attribute removed - {} {}", attributeDeleted, "***");
+        return user;
     }
+
+    private List<Filter> getFieldValueFilters(SearchRequest searchRequest) {
+        if (logger.isInfoEnabled()) {
+            logger.info("Search Users FieldValueFilters with searchRequest:{}", escapeLog(searchRequest));
+        }
+
+        List<Filter> fieldValueFilters = new ArrayList<>();
+        if (searchRequest.getFieldValueMap() != null && !searchRequest.getFieldValueMap().isEmpty()) {
+            for (Map.Entry<String, String> entry : searchRequest.getFieldValueMap().entrySet()) {
+
+                logger.debug("User entry.getKey():{}, entry.getValue():{}", entry.getKey(), entry.getValue());
+                String[] valueArr = new String[] { entry.getValue() };
+                String attributeType = this.getAttributeType(entry.getKey());
+                logger.trace("User field entry.getKey():{}, attributeType:{}", entry.getKey(), attributeType);
+                Filter dataFilter = Filter.createSubstringFilter(entry.getKey(), null, valueArr, null);
+                if ((entry.getKey() != null && entry.getKey().equalsIgnoreCase(MOBILE))
+                        || (attributeType != null && attributeType.equalsIgnoreCase("jsonb"))) {
+                    dataFilter = Filter.createSubstringFilter(entry.getKey(), null, valueArr, null).multiValued(3);
+                }
+
+                logger.debug("User dataFilter:{}", dataFilter);
+                fieldValueFilters.add(Filter.createANDFilter(dataFilter));
+            }
+        }
+
+        return fieldValueFilters;
+    }
+
 }

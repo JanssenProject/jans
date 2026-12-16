@@ -12,7 +12,7 @@ tags:
 The `config` job creates a set of configurations (contains `secrets` and `configmaps`) used by all Janssen services.
 
 !!! Note
-    We assume Janssen is installed in a namespace called `jans`
+    We assume Janssen Server is installed in a namespace called `jans`
 
 ## Configmaps
 

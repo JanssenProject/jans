@@ -20,7 +20,7 @@ To enable authentication requests to be signed and optionally encrypted, the aut
 | `request` | Enables OpenID Connect requests to be passed in a single, self-contained parameter and to be optionally signed and/or encrypted. The parameter value is a Request Object: a JWT whose claims are the request parameters. | Optional |
 | `request_uri` | Enables OpenID Connect requests to be passed by reference, rather than by value. The `request_uri` value is a URL using the `https` scheme that references a resource containing a Request Object JWT. | Optional |
 
-Janssen advertises support for these parameters in OpenID Provider Metadata (`request_parameter_supported`, `request_uri_parameter_supported`). If a parameter is disabled in server configuration, Janssen returns `request_not_supported` or `request_uri_not_supported` respectively.
+Janssen Server advertises support for these parameters in OpenID Provider Metadata (`request_parameter_supported`, `request_uri_parameter_supported`). If a parameter is disabled in server configuration, Janssen Server returns `request_not_supported` or `request_uri_not_supported` respectively.
 
 ## Request Object by Value
 
@@ -85,13 +85,13 @@ https://janssen.example.com/jans-auth/restv1/authorize?
   &request=eyJhbGciOiJSUzI1NiIsImtpZCI6ImsyYmRjIn0...
 ```
 
-When the Request Object includes OIDC scopes, Janssen still requires the `scope` parameter in the authorization URL and it must include the `openid` value (per OpenID Connect rules enforced in `AuthzRequestService`).
+When the Request Object includes OIDC scopes, Janssen Server still requires the `scope` parameter in the authorization URL and it must include the `openid` value (per OpenID Connect rules enforced in `AuthzRequestService`).
 
 ## Request Object by Reference
 
-The `request_uri` authorization request parameter passes the Request Object by reference. Janssen fetches the JWT from the HTTPS URL and processes it the same way as the `request` parameter, except the JWT is retrieved from the referenced resource.
+The `request_uri` authorization request parameter passes the Request Object by reference. Janssen Server fetches the JWT from the HTTPS URL and processes it the same way as the `request` parameter, except the JWT is retrieved from the referenced resource.
 
-The `request_uri_parameter_supported` discovery value indicates whether the OP supports this parameter. If Janssen has [requestUriParameterSupported](../../reference/json/properties/janssenauthserver-properties.md#requesturiparametersupported) set to `false` and the RP sends `request_uri`, Janssen returns `request_uri_not_supported`.
+The `request_uri_parameter_supported` discovery value indicates whether the OP supports this parameter. If Janssen Server has [requestUriParameterSupported](../../reference/json/properties/janssenauthserver-properties.md#requesturiparametersupported) set to `false` and the RP sends `request_uri`, Janssen Server returns `request_uri_not_supported`.
 
 When `request_uri` is used, claims in the fetched JWT supersede URL parameters. As with `request`, URL parameters may still be supplied for values that change per request (for example `state` and `nonce`).
 
@@ -99,11 +99,11 @@ For a valid OAuth 2.0 authorization request, `response_type` and `client_id` mus
 
 ### URL Referencing the Request Object
 
-The client stores the Request Object at a URL Janssen can access. That URL is the Request URI (`request_uri`).
+The client stores the Request Object at a URL Janssen Server can access. That URL is the Request URI (`request_uri`).
 
 If the Request Object contains sensitive claims, it must not be exposed to parties other than the authorization server. The `request_uri` should have sufficient entropy for its lifetime. It is recommended to remove or expire the resource after use unless access controls protect it.
 
-When [requestUriHashVerificationEnabled](../../reference/json/properties/janssenauthserver-properties.md#requesturihashverificationenabled) is enabled, the URL may include a fragment with the base64url-encoded SHA-256 hash of the JWT content (per RFC 9101). Janssen verifies the hash after fetching the resource.
+When [requestUriHashVerificationEnabled](../../reference/json/properties/janssenauthserver-properties.md#requesturihashverificationenabled) is enabled, the URL may include a fragment with the base64url-encoded SHA-256 hash of the JWT content (per RFC 9101). Janssen Server verifies the hash after fetching the resource.
 
 Non-normative example Request URI:
 
@@ -132,13 +132,13 @@ code challenge method. When using a Request Object, include
 must send the corresponding `code_verifier` when exchanging the
 authorization code at the token endpoint.
 
-Janssen additionally validates `request_uri` against the client's pre-registered `request_uris` (when configured) and against [requestUriBlockList](../../reference/json/properties/janssenauthserver-properties.md#requesturiblocklist) (for example to block `localhost`).
+Janssen Server additionally validates `request_uri` against the client's pre-registered `request_uris` (when configured) and against [requestUriBlockList](../../reference/json/properties/janssenauthserver-properties.md#requesturiblocklist) (for example to block `localhost`).
 
 ## Signing and Encryption
 
 If both signing and encryption are used, the Request Object is **signed first, then encrypted**, producing a nested JWT (JWE wrapping a nested JWS).
 
-Janssen behavior:
+Janssen Server behavior:
 
 - **JWS**: Signature is verified using the client's `request_object_signing_alg`, client JWKS, or client secret (for HMAC).
 - **JWE**: The outer token is decrypted using the OP private key (RSA) or client secret (symmetric). The payload must contain a **nested signed JWT**; plain JSON inside JWE is rejected.
@@ -188,7 +188,7 @@ Configure global Request Object settings using the [Janssen TUI](../../config-gu
 - Use `requestUriBlockList` to prevent SSRF-style fetches to internal endpoints.
 - Combine with [fapiCompatibility](../../reference/json/properties/janssenauthserver-properties.md#fapicompatibility) and [requirePar](../../reference/json/properties/janssenauthserver-properties.md#requirepar) for FAPI-style deployments.
 
-When [fapiCompatibility](../../reference/json/properties/janssenauthserver-properties.md#fapicompatibility) is enabled, Janssen enforces additional checks on Request Objects (for example `aud`, `exp`, `nbf`, `nonce`, `scope`, and `redirect_uri` in the JWT, and restrictions on `RS256` / `none` for JWS).
+When [fapiCompatibility](../../reference/json/properties/janssenauthserver-properties.md#fapicompatibility) is enabled, Janssen Server enforces additional checks on Request Objects (for example `aud`, `exp`, `nbf`, `nonce`, `scope`, and `redirect_uri` in the JWT, and restrictions on `RS256` / `none` for JWS).
 
 ### Client metadata
 
@@ -199,7 +199,7 @@ Configure per-client Request Object behavior via TUI (`Auth Server` -> `Clients`
 | `request_object_signing_alg` | JWS algorithm that must be used to sign Request Objects sent to the OP. Request Objects signed with another algorithm are rejected. Used for both `request` and `request_uri`. The value `none` may be used unless server policy forbids it. |
 | `request_object_encryption_alg` | JWE `alg` the RP may use to encrypt Request Objects. Include this when symmetric encryption is used so the OP can derive the key from `client_secret`. If both signing and encryption are used, the object is signed then encrypted (nested JWT). |
 | `request_object_encryption_enc` | JWE `enc` algorithm. If `request_object_encryption_alg` is set, `request_object_encryption_enc` should also be provided (default in spec: `A128CBC-HS256`). |
-| `request_uris` | Pre-registered `request_uri` values. When the client defines this list, Janssen only accepts `request_uri` values that match. When discovery claim `require_request_uri_registration` is `true` (controlled by [requireRequestUriRegistration](../../reference/json/properties/janssenauthserver-properties.md#requirerequesturiregistration)), pre-registration is required. If request file contents can change, include the base64url SHA-256 hash of the file as the URI fragment. |
+| `request_uris` | Pre-registered `request_uri` values. When the client defines this list, Janssen Server only accepts `request_uri` values that match. When discovery claim `require_request_uri_registration` is `true` (controlled by [requireRequestUriRegistration](../../reference/json/properties/janssenauthserver-properties.md#requirerequesturiregistration)), pre-registration is required. If request file contents can change, include the base64url SHA-256 hash of the file as the URI fragment. |
 
 
 Example client registration fragment:

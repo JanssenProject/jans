@@ -12,7 +12,7 @@ tags:
    This guide shows how to store and retrieve jans `configmaps` and `secrets` externally in `AWS Secrets Manager`, `GCP Secret Manager` and `Vault`.
 
 !!! Note
-    Configmaps and Secrets are stored as a collection of key-value pairs. A secret in AWS/GCP Secret Manager has a max size of 65536 bytes. So the collection of key-value pairs is splitted between secrets, and thus note that during secrets [retrieval](#retrieve-secrets) it's possible that a single key-value pair is to be splitted between 2 AWS/GCP secrets.
+    Configmaps and Secrets are stored as a collection of key-value pairs. A secret in AWS/GCP Secret Manager has a max size of 65536 bytes. So the collection of key-value pairs is split between secrets, and thus note that during secrets [retrieval](#retrieve-secrets) it's possible that a single key-value pair is to be split between 2 AWS/GCP secrets.
 
 ##  Create Secrets
 
@@ -26,7 +26,7 @@ There are 2 types of Secrets in AWS:
 
 `Configmaps` are stored in a single `String Secret`. It follows the naming convention of `janssen_configs`
 
-`Secrets` are splitted and stored in multiple `Binary Secrets` due to the max size limitation.
+`Secrets` are split and stored in multiple `Binary Secrets` due to the max size limitation.
 
  - `Secrets` follows the naming convention of `janssen_secrets`, `janssen_secrets_1`, `janssen_secrets_2`..etc
 
@@ -84,7 +84,7 @@ helm upgrade <helm-release-name> janssen/janssen -f override.yaml -n <namespace>
   kubectl get secret -n <namespace> cn -o json 
   ```
 
-- Secrets in AWS are **splitted** across multiple `BinarySecrets` which is created and retrieved using the CLI/SDK
+- Secrets in AWS are **split** across multiple `BinarySecrets` which is created and retrieved using the CLI/SDK
 
 - Assuming the json is stored in a file named `binary-secrets.json`:
   ```bash
@@ -188,9 +188,9 @@ done < "versions_to_destroy.txt"
         # -- Vault AppRole SecretID.
         cnVaultSecretId: ""
         # -- Base URL of Vault.
-        cnVaultAddr: http://localhost:8200
-        # -- Verify connection to Vault.
-        cnVaultVerify: false
+        cnVaultAddr: https://localhost:8200
+        # -- Verify connection to Vault. The CA cert is read from /etc/certs/vault_ca.crt (CN_SECRET_VAULT_CACERT_FILE).
+        cnVaultVerify: true
         # -- Path to file contains Vault AppRole role ID.
         cnVaultRoleIdFile: /etc/certs/vault_role_id
         # -- Path to file contains Vault AppRole secret ID.

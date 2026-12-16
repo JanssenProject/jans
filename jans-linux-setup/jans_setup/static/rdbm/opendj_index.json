@@ -369,6 +369,13 @@
     },
 
     {
+        "attribute": "jansTraceIdxKeys",
+        "type": "string",
+        "index": ["equality"],
+        "backend": ["userRoot"]
+    },
+
+    {
         "attribute": "jansRequestId",
         "type": "string",
         "index": ["equality"],
@@ -425,6 +432,13 @@
     },
 
     {
+        "attribute": "jansTraceSignedAt",
+        "type": "integer",
+        "index": ["equality", "ordering"],
+        "backend": ["userRoot"]
+    },
+
+    {
         "attribute": "jansTraceReceiptState",
         "type": "string",
         "index": ["equality"],
@@ -442,6 +456,13 @@
         "attribute": "jansTraceReceivedAtMs",
         "type": "integer",
         "index": ["ordering"],
+        "backend": ["userRoot"]
+    },
+
+    {
+        "attribute": "jansTraceRetentionKeyMs",
+        "type": "integer",
+        "index": ["equality", "ordering"],
         "backend": ["userRoot"]
     }
 ]

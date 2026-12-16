@@ -20,16 +20,16 @@ def get_config_api_scope_mapping(path="/app/templates/jans-config-api/config-api
         scope_defs = json.loads(f.read())
 
     for resource in scope_defs["resources"]:
-        for condition in resource["conditions"]:
+        for condition in resource.get("conditions", []):
             for scope_level in scope_levels:
-                scope_mapping.update({
-                    scope["inum"]: {
-                        "name": scope["name"],
-                        "level": scope_level,
-                    }
+                # extracted scope mapping (based on level) that need to be added to global scope mapping;
+                # note that the scope with same inum shouldn't overwrite the existing one
+                scope_level_mapping = {
+                    scope["inum"]: {"name": scope["name"], "level": scope_level}
                     for scope in condition.get(scope_level, [])
-                    if scope.get("inum") and scope.get("name")
-                })
+                    if all([scope.get("inum"), scope.get("name"), scope.get("inum") not in scope_mapping])
+                }
+                scope_mapping.update(scope_level_mapping)
     return scope_mapping
 
 

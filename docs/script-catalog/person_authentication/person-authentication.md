@@ -35,7 +35,7 @@ Typically, a `PersonAuthenticationType` script can be used to:
 - Offer Social logins
 - Proactively perform fraud detection and block a fraudulent user
 
-Authentication mechanisms offered by Jans can be confirmed by checking the
+Authentication mechanisms offered by Janssen Server can be confirmed by checking the
 Janssen Server OP configuration URL:
 
 ```
@@ -46,7 +46,7 @@ under the claim `acr_values_supported`.
 
 ## Building blocks of an authentication workflow
 
-Jans-auth server comprises of a number of beans, configuration files and
+Jans-auth server consists of a number of beans, configuration files and
 Facelets (JSF) views, packaged as a WAR module. That means custom scripts and
 custom pages (JSF facelets) can make use of business logic already encapsulated
 in the Weld managed beans.
@@ -134,10 +134,10 @@ the form of authentication specified in this field.
 
 #### Internal ACR
 
-If a default ACR is not specified, Janssen will determine it based on enabled
+If a default ACR is not specified, Janssen Server will determine it based on enabled
 scripts and the internal user/password ACR. This internal ACR,
 `simple_password_auth`, is set to level -1. This means that it has lower
-priority than any scripts, so Janssen server will use it only if no other
+priority than any scripts, so Janssen Server will use it only if no other
 authentication method is set.
 
 Use the jans-cli to [update / look-up the default authentication method](https://github.com/JanssenProject/jans-cli/edit/main/docs/cli/cli-default-authentication-method.md).
@@ -149,7 +149,7 @@ A client may also specify `default_acr_values` during registration
 
 #### Multiple Authentication Mechanisms
 
-The Jans Server can concurrently support multiple authentication mechanisms,
+The Janssen Server can concurrently support multiple authentication mechanisms,
 enabling Web and mobile apps (clients) to request a specific type of
 authentication using the standard OpenID Connect request parameter: `acr_values`.
 Learn more about acr_values in the [OpenID Connect core spec](http://openid.net/specs/openid-connect-core-1_0.html#acrSemantics).
@@ -175,10 +175,10 @@ web and mobile clients can request any enabled authentication mechanism**.
 Each authentication mechanism (script) has a "Level" assigned to it which
 describes how secure and reliable it is. **The higher the "Level", higher is
 the reliability represented by the script.** Though several mechanisms can be
-enabled at the same Janssen server instance at the same time, for any specific
+enabled at the same Janssen Server instance at the same time, for any specific
 user's session only one of them can be set as the current one (and will be
 returned as `acr` claim of id_token for them). If after initial session is
-created a new authorization request from a RP comes in specifying another
+created a new authorization request from an RP comes in specifying another
 authentication method, its "Level" will be compared to that of the method
 currently associated with this session. If requested method's "Level" is
 lower or equal to it, nothing is changed and the usual SSO behavior is observed.
@@ -195,7 +195,7 @@ enrollment and authentication flows. And after enrollment it needs to store
 data into user entry for later use in authentication flow.
 To search by enrolled authenticator there is another multi-valued
 attribute `jansExtUid`. This attribute has default DB index to quick search.
-Both attributes are recommended to use in Jans since 1.1.1 version for better
+Both attributes are recommended to use in Janssen Server since 1.1.1 version for better
 compatibility in future.
 
 
@@ -296,7 +296,7 @@ It provides next API methods:
 
 All these methods update both `jansAuthenticator` and `jansExtUid` attributes
 without persisting changes to DB. After calling these methods script should
-persist user entry. It's expected behaviour because script might update other
+persist user entry. It's expected behavior because script might update other
 fields too. Hence it's better to persist all changes in one update request to DB.
 
 

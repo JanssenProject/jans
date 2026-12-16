@@ -6,7 +6,7 @@ tags:
 
 # Sidecar Overview
 
-The sidecar is a containerized Flask project that uses the `cedarling_python` binding and implements the [AuthZen](https://openid.github.io/authzen/) specification. This image can run alongside another service and uses cedarling to validate evaluation requests against a policy store.
+The sidecar is a containerized Flask project that uses the `cedarling_python` binding and implements the [AuthZen](https://openid.github.io/authzen/) specification. This image can run alongside another service and uses Cedarling to validate evaluation requests against a policy store.
 
 ## Docker setup
 
@@ -39,7 +39,7 @@ The sidecar is a containerized Flask project that uses the `cedarling_python` bi
 
 ## Usage
 
-The sidecar has one endpoint: `/cedarling/evaluation`.
+The sidecar has one endpoint: `/access/v1/evaluation`.
 
 Example request to the evaluation endpoint:
 
@@ -109,7 +109,7 @@ Example request to the evaluation endpoint:
 
 Cedarling requires OpenID tokens from one or more trusted issuers to perform authorization, as described [Cedarling authorization reference](../reference/cedarling-authz.md). These values are sent in the subject field's properties. A more detailed example of creating an AuthZen request can be seen in the [gateway example](./cedarling-sidecar-tutorial.md#setup-test-gateway).
 
-Upon creating the principal, action, resource, and context entities, cedarling will evaluate these entities against the policies defined in the policy store. Then it will return a true/false decision. If the decision is false, the sidecar will analyze cedarling diagnostics and provide additional information for the admin.
+Upon creating the principal, action, resource, and context entities, Cedarling will evaluate these entities against the policies defined in the policy store. Then it will return a true/false decision. If the decision is false, the sidecar will analyze Cedarling diagnostics and provide additional information for the admin.
 
 Example of `true` case:
 
@@ -137,7 +137,7 @@ In this example the evaluation was `DENY`, so the decision was false. Additional
 
 ### TRACE correlation
 
-Callers that take part in Lock TRACE can send the correlation fields as headers on `/cedarling/evaluation`. The sidecar passes them to Cedarling as the request's [TRACE context](../reference/cedarling-authz.md#authorize-options-and-trace-context):
+Callers that take part in Lock TRACE can send the correlation fields as headers on `/access/v1/evaluation`. The sidecar passes them to Cedarling as the request's [TRACE context](../reference/cedarling-authz.md#authorize-options-and-trace-context):
 
 | Header | TRACE field |
 | --- | --- |

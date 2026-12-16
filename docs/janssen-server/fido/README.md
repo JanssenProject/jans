@@ -8,11 +8,11 @@ tags:
 
 # FIDO & Passkeys Administration Guide
 
-Janssen’s FIDO2 server enables relying parties (RPs) to register and authenticate users via hardware security keys, platform authenticators (e.g., Apple Touch ID, Windows Hello), and synced passkeys.
+Janssen Server’s FIDO2 server enables relying parties (RPs) to register and authenticate users via hardware security keys, platform authenticators (e.g., Apple Touch ID, Windows Hello), and synced passkeys.
 
 ## Ecosystem Component Map
 
-Janssen’s FIDO2 architecture is comprised of several interacting components:
+Janssen Server’s FIDO2 architecture is comprised of several interacting components:
 
 1. **Janssen FIDO2 Server**: A standalone component in the Janssen Project that hosts the REST endpoints for WebAuthn attestation (registration) and assertion (authentication) processes. It verifies FIDO credentials against trust roots and caches metadata.
 2. **FIDO Interception Scripts**: Flexible [custom scripts](#interception-scripts) that manage the user journey, linking standard username/password authentication with FIDO-based multi-factor authentication (MFA) or passwordless/usernameless flows.
@@ -28,10 +28,10 @@ For details on the technical architecture of the FIDO ecosystem, see the [FIDO2 
 ## Feature Highlights
 
 ### Passkeys Support
-Janssen provides native, out-of-the-box support for passkeys, offering users seamless cross-device synchronization and platform-level biometrics. To get started with passkey deployment, refer to the [Passkeys Implementation Guide](../recipes/passkey-impl-guide.md).
+Janssen Server provides native, out-of-the-box support for passkeys, offering users seamless cross-device synchronization and platform-level biometrics. To get started with passkey deployment, refer to the [Passkeys Implementation Guide](../recipes/passkey-impl-guide.md).
 
 ### FIDO Metric API 
-Janssen server provides [FIDO Metric API](https://gluu.org/swagger-ui/?url=https://raw.githubusercontent.com/JanssenProject/jans/vreplace-janssen-version/jans-fido2/docs/jansFido2Swagger.yaml). These APIs enable collection of vital operational metrics such as:
+Janssen Server provides [FIDO Metric API](https://gluu.org/swagger-ui/?url=https://raw.githubusercontent.com/JanssenProject/jans/vreplace-janssen-version/jans-fido2/docs/jansFido2Swagger.yaml). These APIs enable collection of vital operational metrics such as:
 
 - Number of active registrations
 - Registration requests
@@ -40,7 +40,7 @@ Janssen server provides [FIDO Metric API](https://gluu.org/swagger-ui/?url=https
 This information helps system administrators to monitor the health and adoption rate of MFA methods. See [Passkey Telemetry & Metrics](passkey-telemetry.md) for what is collected, how aggregation and retention work, and how to consume the data.
 
 ### Interception Scripts
-Custom scripts drive Janssen's extensibility. Developers can hook into attestation and assertion cycles (start and finish hooks) to perform custom user validations, query risk engines, modify returned assertion/attestation parameters, or integrate external authorization rules during WebAuthn sessions.
+Custom scripts drive Janssen Server's extensibility. Developers can hook into attestation and assertion cycles (start and finish hooks) to perform custom user validations, query risk engines, modify returned assertion/attestation parameters, or integrate external authorization rules during WebAuthn sessions.
 
 * **[Passkey Interception Script](../../script-catalog/person_authentication/passkey/README.md)**: Custom authentication interception logic for MFA and passwordless flows.
 * **[FIDO2 Extension Script](../../script-catalog/fido2_extension/fido2-extension.md)**: Customize WebAuthn registration/authentication assertions directly within server cycles.
