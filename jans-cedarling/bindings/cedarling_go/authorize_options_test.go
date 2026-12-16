@@ -39,11 +39,11 @@ func TestAuthorizeUnsignedWithTraceOptions(t *testing.T) {
 				Options:   options,
 			}
 		}
-		plain, err := instance.AuthorizeUnsigned(request(nil))
+		plain, err := instance.Authorize(request(nil))
 		if err != nil {
 			t.Fatalf("plain authorization failed: %v", err)
 		}
-		traced, err := instance.AuthorizeUnsigned(request(traceOptions()))
+		traced, err := instance.Authorize(request(traceOptions()))
 		if err != nil {
 			t.Fatalf("authorization with options failed: %v", err)
 		}
@@ -67,7 +67,7 @@ func TestAuthorizeBatchWithTraceOptions(t *testing.T) {
 	}
 	defer unsigned.ShutDown()
 
-	unsignedResponse, err := unsigned.AuthorizeUnsignedBatch(BatchAuthorizeUnsignedRequest{
+	unsignedResponse, err := unsigned.AuthorizeBatch(BatchAuthorizeUnsignedRequest{
 		Principal: unsignedPrincipal(true),
 		Items:     []BatchItem{unsignedBatchItem()},
 		Options:   traceOptions(),

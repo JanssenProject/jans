@@ -254,7 +254,7 @@ async fn acceptance_1_disabled_is_unchanged() {
         .expect("Cedarling should start without TRACE");
 
     cedarling
-        .authorize_unsigned(unsigned(with_trace()))
+        .authorize(unsigned(with_trace()))
         .await
         .expect("the decision should be made");
     cedarling.shut_down().await;
@@ -291,7 +291,7 @@ async fn acceptance_2_one_record_per_decision() {
     let mut request_ids = Vec::new();
     for _ in 0..3 {
         let result = cedarling
-            .authorize_unsigned(unsigned(with_trace()))
+            .authorize(unsigned(with_trace()))
             .await
             .expect("the decision should be made");
         request_ids.push(result.request_id);
@@ -346,11 +346,11 @@ async fn acceptance_3_missing_context() {
         .expect("Cedarling should start without TRACE");
 
     let result = traced
-        .authorize_unsigned(unsigned(AuthorizeOptions::default()))
+        .authorize(unsigned(AuthorizeOptions::default()))
         .await
         .expect("the decision should be made");
     let expected = untraced
-        .authorize_unsigned(unsigned(AuthorizeOptions::default()))
+        .authorize(unsigned(AuthorizeOptions::default()))
         .await
         .expect("the decision should be made");
     traced.shut_down().await;
@@ -433,7 +433,7 @@ async fn acceptance_6_one_bit_breaks_signature() {
         .expect("Cedarling should start with TRACE");
 
     cedarling
-        .authorize_unsigned(unsigned(with_trace()))
+        .authorize(unsigned(with_trace()))
         .await
         .expect("the decision should be made");
     cedarling.shut_down().await;
@@ -463,7 +463,7 @@ async fn no_trace_bulk_endpoint_starts_with_no_endpoint_status() {
         .expect("Cedarling should start when Lock publishes no TRACE endpoint");
 
     cedarling
-        .authorize_unsigned(unsigned(with_trace()))
+        .authorize(unsigned(with_trace()))
         .await
         .expect("the decision should be made");
     cedarling.shut_down().await;

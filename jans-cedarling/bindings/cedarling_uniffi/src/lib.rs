@@ -484,9 +484,10 @@ impl Cedarling {
         Ok(Self { inner: cedarling })
     }
 
-    // Handles authorization for unsigned requests
+    /// Authorize a request whose principal (optional), action, resource and
+    /// context the caller supplies as entity data.
     #[uniffi::method(default(options = None))]
-    pub fn authorize_unsigned(
+    pub fn authorize(
         &self,
         principal: Option<Arc<EntityData>>,
         action: String,
@@ -508,12 +509,27 @@ impl Cedarling {
             options: options_to_core(options),
         };
 
-        let result = self.inner.authorize_unsigned(core_request).map_err(|e| {
+        let result = self.inner.authorize(core_request).map_err(|e| {
             AuthorizeError::AuthorizationFailed {
                 error_msg: e.to_string(),
             }
         })?;
         Ok(result.into())
+    }
+
+    /// Old name of `authorize`.
+    ///
+    /// Deprecated since 2.8.0, removed in 2.10.0: use `authorize`
+    #[uniffi::method(default(options = None))]
+    pub fn authorize_unsigned(
+        &self,
+        principal: Option<Arc<EntityData>>,
+        action: String,
+        resource: Arc<EntityData>,
+        context: JsonValue,
+        options: Option<AuthorizeOptions>,
+    ) -> Result<AuthorizeResult, AuthorizeError> {
+        self.authorize(principal, action, resource, context, options)
     }
 
     // Handles multi-issuer authorization request
@@ -559,7 +575,8 @@ impl Cedarling {
         Ok(result.into())
     }
 
-    /// Authorize a batch of unsigned requests against one shared principal.
+    /// Authorize a batch of requests against one shared principal, with entity
+    /// data supplied by the caller.
     ///
     /// Setup work (principal build + pushed-data snapshot) runs once and each
     /// item is evaluated in input order. Returns a
@@ -567,7 +584,7 @@ impl Cedarling {
     /// Batch-level failures reject the whole call; per-item failures are returned
     /// as `BatchItemError` entries that callers must inspect without affecting other items.
     #[uniffi::method(default(options = None))]
-    pub fn authorize_unsigned_batch(
+    pub fn authorize_batch(
         &self,
         principal: Option<Arc<EntityData>>,
         items: Vec<BatchItem>,
@@ -582,13 +599,26 @@ impl Cedarling {
             items: core_items,
             options: options_to_core(options),
         };
-        let response = self
-            .inner
-            .authorize_unsigned_batch(core_request)
-            .map_err(|e| AuthorizeError::AuthorizationFailed {
+        let response = self.inner.authorize_batch(core_request).map_err(|e| {
+            AuthorizeError::AuthorizationFailed {
                 error_msg: e.to_string(),
-            })?;
+            }
+        })?;
         Ok(response.into())
+    }
+
+    /// Old name of `authorize_batch`.
+    ///
+    /// Deprecated since 2.8.0, removed in 2.10.0: use `authorize_batch`
+    /// (`authorizeBatch` in Kotlin and Swift)
+    #[uniffi::method(default(options = None))]
+    pub fn authorize_unsigned_batch(
+        &self,
+        principal: Option<Arc<EntityData>>,
+        items: Vec<BatchItem>,
+        options: Option<AuthorizeOptions>,
+    ) -> Result<BatchAuthorizeUnsignedResponse, AuthorizeError> {
+        self.authorize_batch(principal, items, options)
     }
 
     /// Authorize a batch of multi-issuer requests against one shared token set.

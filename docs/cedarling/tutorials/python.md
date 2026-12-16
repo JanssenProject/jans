@@ -265,10 +265,10 @@ request = RequestUnsigned(
 
 **6. Perform Authorization**
 
-Finally, call the `authorize_unsigned` function to check whether the principal is allowed to perform the specified action on the resource.
+Finally, call the `authorize` function to check whether the principal is allowed to perform the specified action on the resource.
 
 ```py
-result = cedarling.authorize_unsigned(request)
+result = cedarling.authorize(request)
 ```
 
 #### Multi-Issuer Authorization
@@ -352,7 +352,7 @@ else:
 
 **Key Differences between authorization methods**:
 
-| Feature         | authorize_unsigned                              | authorize_multi_issuer                    |
+| Feature         | authorize                              | authorize_multi_issuer                    |
 | --------------- | ----------------------------------------------- | ----------------------------------------- |
 | Principal Model | Directly provided entities                      | Token-derived (from `trusted-issuers.json`) |
 | Token Sources   | No tokens required                              | Multiple issuers supported                |
@@ -373,7 +373,7 @@ items = [
 ]
 
 request = BatchAuthorizeUnsignedRequest(items=items, principal=principal)
-response = cedarling.authorize_unsigned_batch(request)
+response = cedarling.authorize_batch(request)
 
 print(f"batch_id: {response.batch_id}")
 for i, r in enumerate(response.results):

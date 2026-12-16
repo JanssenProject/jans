@@ -55,6 +55,10 @@ pub trait G2RCall {
     fn new_with_env_instance(boostrap_config_raw_json: String) -> ResultInstance;
     fn drop_instance(instance_id: usize);
 
+    // `authorize_unsigned*` back `Cedarling.Authorize` and `AuthorizeBatch`. The names
+    // are C symbols: cedarling_opa pins an older cedarling_go module but links the
+    // library built from this tree, so renaming them breaks that link. Rename them
+    // together with removing the deprecated Go methods in 2.10.0.
     fn authorize_unsigned(instance_id: usize, request_json: String) -> Result;
     fn authorize_multi_issuer(instance_id: usize, request_json: String) -> Result;
     fn authorize_unsigned_batch(instance_id: usize, request_json: String) -> Result;

@@ -50,7 +50,7 @@ async fn test_metrics_snapshot_enabled_collects_and_resets() {
     );
 
     let after_authz = cedarling
-        .authorize_unsigned(request)
+        .authorize(request)
         .await
         .expect("authorization should succeed");
     assert!(after_authz.decision, "authorization should be allowed");

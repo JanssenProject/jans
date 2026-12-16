@@ -343,7 +343,7 @@ fn bench_authorization_with_data(c: &mut Criterion) {
 
     // Validate that the authorization request executes correctly before benchmarking
     let validation_result = runtime
-        .block_on(cedarling.authorize_unsigned(request.clone()))
+        .block_on(cedarling.authorize(request.clone()))
         .expect("authorization validation should succeed");
     assert!(
         validation_result.decision,
@@ -361,7 +361,7 @@ fn bench_authorization_with_data(c: &mut Criterion) {
                 |cloned_request| async {
                     black_box(
                         cedarling
-                            .authorize_unsigned(black_box(cloned_request))
+                            .authorize(black_box(cloned_request))
                             .await
                             .expect("authorization should succeed"),
                     )
@@ -418,7 +418,7 @@ fn bench_authorization_varying_data_size(c: &mut Criterion) {
 
         // Validate that the authorization request executes correctly before benchmarking
         let validation_result = runtime
-            .block_on(cedarling.authorize_unsigned(request.clone()))
+            .block_on(cedarling.authorize(request.clone()))
             .expect("authorization validation should succeed");
         assert!(
             validation_result.decision,
@@ -431,7 +431,7 @@ fn bench_authorization_varying_data_size(c: &mut Criterion) {
                 for _ in 0..call_count {
                     black_box(
                         cedarling
-                            .authorize_unsigned(black_box(request.clone()))
+                            .authorize(black_box(request.clone()))
                             .await
                             .expect("authorization should succeed"),
                     );

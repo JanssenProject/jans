@@ -171,7 +171,7 @@ func TestAuthorizeUnsignedSinglePrincipalAllow(t *testing.T) {
 		Context:   nil,
 	}
 
-	result, err := instance.AuthorizeUnsigned(request)
+	result, err := instance.Authorize(request)
 	if err != nil {
 		t.Fatalf("Authorization failed: %v", err)
 	}
@@ -201,7 +201,7 @@ func TestAuthorizeUnsignedNoPrincipalPublicActionAllow(t *testing.T) {
 		Context:   nil,
 	}
 
-	result, err := instance.AuthorizeUnsigned(request)
+	result, err := instance.Authorize(request)
 	if err != nil {
 		t.Fatalf("Authorization failed: %v", err)
 	}
@@ -231,7 +231,7 @@ func TestAuthorizeUnsignedNoPrincipalPrincipalDependentDeny(t *testing.T) {
 		Context:   nil,
 	}
 
-	result, err := instance.AuthorizeUnsigned(request)
+	result, err := instance.Authorize(request)
 	if err != nil {
 		t.Fatalf("Authorization failed: %v", err)
 	}
@@ -273,7 +273,7 @@ func ExampleNewCedarlingWithEnv() {
 	instance.ShutDown()
 }
 
-func ExampleCedarling_AuthorizeUnsigned() {
+func ExampleCedarling_Authorize() {
 	// load bootstrap configuration
 	config, err := loadTestConfig(nil)
 	if err != nil {
@@ -313,7 +313,7 @@ func ExampleCedarling_AuthorizeUnsigned() {
 		// will be mapped to {}
 		Context: nil,
 	}
-	result, err := instance.AuthorizeUnsigned(request)
+	result, err := instance.Authorize(request)
 	if err != nil {
 		fmt.Printf("Authorization failed: %v\n", err)
 	}
@@ -898,5 +898,71 @@ func TestSigstoreEnforceRejectsCjarWithoutBundle(t *testing.T) {
 	}
 	if !strings.Contains(err.Error(), "store.cjar.sigstore.json") {
 		t.Errorf("error should name the missing bundle, got: %v", err)
+	}
+}
+
+// TestAuthorizeSinglePrincipalAllow checks that Authorize, the primary name for
+// authorization with caller-supplied entities, allows a principal satisfying
+// the `is_ok` guard.
+func TestAuthorizeSinglePrincipalAllow(t *testing.T) {
+	config, err := loadUnsignedTestConfig()
+	if err != nil {
+		t.Fatalf("Failed to load test config: %v", err)
+	}
+	instance, err := NewCedarling(config)
+	if err != nil {
+		t.Fatalf("Failed to create Cedarling instance: %v", err)
+	}
+	defer instance.ShutDown()
+
+	request := RequestUnsigned{
+		Principal: unsignedPrincipal(true),
+		Action:    "Jans::Action::\"UpdateForTestPrincipals\"",
+		Resource:  unsignedTestResource(),
+	}
+
+	result, err := instance.Authorize(request)
+	if err != nil {
+		t.Fatalf("Authorization failed: %v", err)
+	}
+	if !result.Decision {
+		t.Errorf("Expected allow decision, got %v", result.Decision)
+	}
+}
+
+// TestDeprecatedAuthorizeUnsignedMatchesAuthorize checks that the deprecated
+// AuthorizeUnsigned gives the same decision as Authorize for allow and deny.
+func TestDeprecatedAuthorizeUnsignedMatchesAuthorize(t *testing.T) {
+	config, err := loadUnsignedTestConfig()
+	if err != nil {
+		t.Fatalf("Failed to load test config: %v", err)
+	}
+	instance, err := NewCedarling(config)
+	if err != nil {
+		t.Fatalf("Failed to create Cedarling instance: %v", err)
+	}
+	defer instance.ShutDown()
+
+	for _, isOk := range []bool{true, false} {
+		request := RequestUnsigned{
+			Principal: unsignedPrincipal(isOk),
+			Action:    "Jans::Action::\"UpdateForTestPrincipals\"",
+			Resource:  unsignedTestResource(),
+		}
+
+		old, err := instance.AuthorizeUnsigned(request) //nolint:staticcheck // checks the deprecated name
+		if err != nil {
+			t.Fatalf("Deprecated authorization failed for is_ok=%v: %v", isOk, err)
+		}
+		current, err := instance.Authorize(request)
+		if err != nil {
+			t.Fatalf("Authorization failed for is_ok=%v: %v", isOk, err)
+		}
+		if old.Decision != isOk {
+			t.Errorf("Deprecated call for is_ok=%v decided %v", isOk, old.Decision)
+		}
+		if old.Decision != current.Decision {
+			t.Errorf("Deprecated and new calls disagree for is_ok=%v: %v vs %v", isOk, old.Decision, current.Decision)
+		}
 	}
 }

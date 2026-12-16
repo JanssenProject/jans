@@ -178,7 +178,7 @@ impl cedarling_interface::G2RCall for cedarling_interface::G2RCallImpl {
     fn authorize_unsigned(instance_id: usize, request_json: String) -> Result {
         let request = from_json_str!(request_json);
         let instance = get_instance!(instance_id);
-        execute_in_runtime!(instance.authorize_unsigned(request))
+        execute_in_runtime!(instance.authorize(request))
     }
 
     fn authorize_multi_issuer(instance_id: usize, request_json: String) -> Result {
@@ -190,7 +190,7 @@ impl cedarling_interface::G2RCall for cedarling_interface::G2RCallImpl {
     fn authorize_unsigned_batch(instance_id: usize, request_json: String) -> Result {
         let request = from_json_str!(request_json);
         let instance = get_instance!(instance_id);
-        execute_in_runtime!(instance.authorize_unsigned_batch(request))
+        execute_in_runtime!(instance.authorize_batch(request))
     }
 
     fn authorize_multi_issuer_batch(instance_id: usize, request_json: String) -> Result {
