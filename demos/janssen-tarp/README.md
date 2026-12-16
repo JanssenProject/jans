@@ -244,7 +244,7 @@ Cedarling sends records in the background, so a delivery error of a request can 
 
 ### 7.4 View and remove TRACE evidence
 
-Open **TRACE Evidence** on the **Cedarling** tab. Tarp stores an entry for each authorization request sent with a TRACE context: the request type, decision, `trace_execution_id`, producer ID, kid and the request. Token values in the request are replaced with `[REDACTED]`. Tarp keeps the last 100 entries.
+Open **TRACE Evidence** on the **Cedarling** tab. Tarp stores an entry for each authorization request sent with a TRACE context: the request type, decision, `trace_execution_id`, producer ID, kid and the request. Token values in the request are replaced with `[REDACTED]`. Tarp keeps the entries of the last 5 requests and deletes the oldest entry when a new one is added.
 
 ![TRACE Evidence list with a scheduled fetch](docs/images/16-trace-evidence-scheduled.jpg)
 
