@@ -8,8 +8,7 @@ Contributions are not limited to code. The project also needs documentation and 
 
 * **Repo**: Watch and star the [Janssen repository](https://github.com/JanssenProject/jans) on GitHub
 * **Discussions**: Join the conversation at [GitHub Discussions](https://github.com/JanssenProject/jans/discussions)
-* **Chat**: Join the [community chat on Zulip](https://chat.gluu.org/join/wnsm743ho6byd57r4he2yihn/). Registration is free with a GitHub identity
-* **X**: Follow [Janssen on X](https://twitter.com/janssen_project) for release announcements and news
+* **Chat**: Join the [community chat on Zulip](https://chat.gluu.org/join/wnsm743ho6byd57r4he2yihn/). Registration is free with a GitHub identity. Use the chat to collaborate with other community members, Janssen core team and get latest release updates.
 
 ## First Time Contributors
 
