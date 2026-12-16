@@ -4,6 +4,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 
+import io.jans.shibboleth.trust.activation.error.EpisodeFinalizing;
 import io.jans.shibboleth.trust.activation.error.LeaseAlreadyHeld;
 import io.jans.shibboleth.trust.activation.error.NotLeaseHolder;
 import io.jans.kernel.RequiredValueMissing;
@@ -13,6 +14,7 @@ import io.jans.shibboleth.trust.activation.error.WorkerNotAlive;
 import io.jans.shibboleth.trust.activation.lease.Lease;
 import io.jans.shibboleth.trust.activation.lease.LeaseGeneration;
 import io.jans.shibboleth.trust.activation.model.ClaimOutcome;
+import io.jans.shibboleth.trust.activation.model.Finalization;
 import io.jans.shibboleth.trust.activation.model.TrustRelationshipRef;
 import io.jans.shibboleth.trust.activation.model.WorkItem;
 import io.jans.shibboleth.trust.activation.model.WorkItemActivation;
@@ -131,6 +133,11 @@ public final class WorkOrchestrator {
         Result<Void> assigned = workItems.assignCurrentEpisode(trustRelationshipId, saved.getValue().id());
 
         if (assigned.isFailure()) {
+
+            if (assigned.getError() instanceof EpisodeFinalizing) {
+
+                workItems.delete(saved.getValue().id());
+            }
 
             return Result.failure(assigned.getError());
         }
@@ -367,6 +374,80 @@ public final class WorkOrchestrator {
         return WorkItemActivation.assigned(found.getValue(), saved.getValue());
     }
 
+    public void sweepDanglingFinalizations() {
+
+        Instant now = timeSource.now();
+
+        Result<List<Finalization>> pending = workItems.findFinalizing();
+
+        if (pending.isFailure()) {
+
+            return;
+        }
+
+        for (Finalization finalization : pending.getValue()) {
+
+            resumeFinalization(finalization, now);
+        }
+    }
+
+    private void resumeFinalization(Finalization finalization, Instant now) {
+
+        Result<WorkItem> found = workItems.findById(finalization.itemId());
+
+        if (found.isFailure()) {
+
+            workItems.settleFinalization(finalization.trustRelationshipId(), finalization.itemId());
+
+            return;
+        }
+
+        WorkItem item = found.getValue();
+
+        if (item.isTerminal()) {
+
+            workItems.settleFinalization(finalization.trustRelationshipId(), finalization.itemId());
+
+            cleanupLeases(finalization.itemId());
+
+            return;
+        }
+
+        finalizePort.finalizeActivation(finalization.itemId(), finalization.trustRelationshipId(), finalization.diagnostics());
+
+        Result<WorkItem> completed = item.complete(now);
+
+        if (completed.isFailure()) {
+
+            workItems.settleFinalization(finalization.trustRelationshipId(), finalization.itemId());
+
+            return;
+        }
+
+        Result<WorkItem> saved = workItems.save(completed.getValue());
+
+        if (saved.isFailure()) {
+
+            return;
+        }
+
+        workItems.settleFinalization(finalization.trustRelationshipId(), finalization.itemId());
+
+        cleanupLeases(finalization.itemId());
+    }
+
+    private void cleanupLeases(WorkItemId id) {
+
+        Result<List<Lease>> existing = leases.findByWorkItem(id);
+
+        if (existing.isFailure() || existing.getValue().isEmpty()) {
+
+            return;
+        }
+
+        leases.delete(maxGeneration(existing.getValue()));
+    }
+
     public void sweepExpiredLeases() {
 
         Instant now = timeSource.now();
@@ -465,14 +546,14 @@ public final class WorkOrchestrator {
             return WorkItemActivation.assigned(item, current);
         }
 
-        Result<Boolean> episodeWon = workItems.clearCurrentEpisode(item.trustRelationshipId(), id);
+        Result<Boolean> begun = workItems.beginFinalization(item.trustRelationshipId(), id, diagnostics);
 
-        if (episodeWon.isFailure()) {
+        if (begun.isFailure()) {
 
-            return Result.failure(episodeWon.getError());
+            return Result.failure(begun.getError());
         }
 
-        if (!episodeWon.getValue()) {
+        if (!begun.getValue()) {
 
             return Result.failure(StaleReport.instance());
         }
@@ -490,10 +571,10 @@ public final class WorkOrchestrator {
 
         if (saved.isFailure()) {
 
-            workItems.assignCurrentEpisode(item.trustRelationshipId(), id);
-
             return Result.failure(saved.getError());
         }
+
+        workItems.settleFinalization(item.trustRelationshipId(), id);
 
         leases.delete(current);
 
@@ -503,6 +584,18 @@ public final class WorkOrchestrator {
     public Result<WorkItemActivation> onActivationCancelled(TrustRelationshipRef trustRelationshipId) {
 
         Instant now = timeSource.now();
+
+        Result<Boolean> inFlight = workItems.finalizingInProgress(trustRelationshipId);
+
+        if (inFlight.isFailure()) {
+
+            return Result.failure(inFlight.getError());
+        }
+
+        if (inFlight.getValue()) {
+
+            return Result.failure(EpisodeFinalizing.instance());
+        }
 
         Result<WorkItemId> currentId = workItems.currentEpisode(trustRelationshipId);
 

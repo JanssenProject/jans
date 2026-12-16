@@ -6,7 +6,9 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
+import io.jans.shibboleth.trust.activation.error.EpisodeFinalizing;
 import io.jans.shibboleth.trust.activation.error.WorkItemNotFound;
+import io.jans.shibboleth.trust.activation.model.Finalization;
 import io.jans.shibboleth.trust.activation.model.TrustRelationshipRef;
 import io.jans.shibboleth.trust.activation.model.WorkItem;
 import io.jans.shibboleth.trust.activation.model.WorkItemId;
@@ -14,6 +16,7 @@ import io.jans.shibboleth.trust.activation.model.WorkItemType;
 import io.jans.shibboleth.trust.activation.repository.WorkItemRepository;
 import io.jans.kernel.RequiredValueMissing;
 import io.jans.kernel.Result;
+import io.jans.shibboleth.trust.shared.diagnostics.ActivationDiagnostics;
 
 /**
  * In-memory {@link WorkItemRepository} for domain tests. {@code findClaimableCandidates} filters to
@@ -23,6 +26,7 @@ public final class FakeWorkItemRepository implements WorkItemRepository {
 
     private final Map<WorkItemId, WorkItem> items = new LinkedHashMap<>();
     private final Map<TrustRelationshipRef, WorkItemId> currentByTr = new LinkedHashMap<>();
+    private final Map<TrustRelationshipRef, Finalization> finalizingByTr = new LinkedHashMap<>();
 
     @Override
     public Result<WorkItem> save(WorkItem workItem) {
@@ -74,9 +78,77 @@ public final class FakeWorkItemRepository implements WorkItemRepository {
     @Override
     public Result<Void> assignCurrentEpisode(TrustRelationshipRef trustRelationshipId, WorkItemId workItemId) {
 
+        if (finalizingByTr.containsKey(trustRelationshipId)) {
+
+            return Result.failure(EpisodeFinalizing.instance());
+        }
+
         currentByTr.put(trustRelationshipId, workItemId);
 
         return Result.success(null);
+    }
+
+    @Override
+    public Result<Boolean> beginFinalization(TrustRelationshipRef trustRelationshipId, WorkItemId workItemId,
+                                             ActivationDiagnostics activationDiagnostics) {
+
+        if (workItemId == null) {
+
+            return Result.failure(RequiredValueMissing.forField(WorkItemRepository.class, "workItemId"));
+        }
+
+        if (activationDiagnostics == null) {
+
+            return Result.failure(RequiredValueMissing.forField(WorkItemRepository.class, "activationDiagnostics"));
+        }
+
+        Finalization inFlight = finalizingByTr.get(trustRelationshipId);
+
+        if (inFlight != null) {
+
+            return Result.success(inFlight.itemId().equals(workItemId));
+        }
+
+        if (!workItemId.equals(currentByTr.get(trustRelationshipId))) {
+
+            return Result.success(false);
+        }
+
+        currentByTr.remove(trustRelationshipId);
+
+        finalizingByTr.put(trustRelationshipId, Finalization.of(trustRelationshipId, workItemId, activationDiagnostics).getValue());
+
+        return Result.success(true);
+    }
+
+    @Override
+    public Result<Void> settleFinalization(TrustRelationshipRef trustRelationshipId, WorkItemId workItemId) {
+
+        if (workItemId == null) {
+
+            return Result.failure(RequiredValueMissing.forField(WorkItemRepository.class, "workItemId"));
+        }
+
+        Finalization inFlight = finalizingByTr.get(trustRelationshipId);
+
+        if (inFlight != null && inFlight.itemId().equals(workItemId)) {
+
+            finalizingByTr.remove(trustRelationshipId);
+        }
+
+        return Result.success(null);
+    }
+
+    @Override
+    public Result<Boolean> finalizingInProgress(TrustRelationshipRef trustRelationshipId) {
+
+        return Result.success(finalizingByTr.containsKey(trustRelationshipId));
+    }
+
+    @Override
+    public Result<List<Finalization>> findFinalizing() {
+
+        return Result.success(new ArrayList<>(finalizingByTr.values()));
     }
 
     @Override
@@ -85,6 +157,13 @@ public final class FakeWorkItemRepository implements WorkItemRepository {
         WorkItemId current = currentByTr.get(trustRelationshipId);
 
         if (current == null) {
+
+            Finalization inFlight = finalizingByTr.get(trustRelationshipId);
+
+            if (inFlight != null) {
+
+                return Result.success(inFlight.itemId());
+            }
 
             return Result.failure(WorkItemNotFound.instance());
         }
@@ -98,6 +177,11 @@ public final class FakeWorkItemRepository implements WorkItemRepository {
         if (expectedWorkItemId == null) {
 
             return Result.failure(RequiredValueMissing.forField(WorkItemRepository.class, "expectedWorkItemId"));
+        }
+
+        if (finalizingByTr.containsKey(trustRelationshipId)) {
+
+            return Result.success(false);
         }
 
         boolean cleared = expectedWorkItemId.equals(currentByTr.get(trustRelationshipId));

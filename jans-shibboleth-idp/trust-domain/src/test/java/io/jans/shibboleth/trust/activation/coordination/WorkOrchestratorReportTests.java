@@ -2,6 +2,7 @@ package io.jans.shibboleth.trust.activation.coordination;
 
 import io.jans.shibboleth.trust.activation.error.NotLeaseHolder;
 import io.jans.shibboleth.trust.activation.error.StaleReport;
+import io.jans.shibboleth.trust.activation.model.Finalization;
 import io.jans.shibboleth.trust.activation.model.TrustRelationshipRef;
 import io.jans.shibboleth.trust.activation.model.WorkItem;
 import io.jans.shibboleth.trust.activation.model.WorkItemActivation;
@@ -226,7 +227,7 @@ public class WorkOrchestratorReportTests {
     @DisplayName("GIVEN a report that passes the early episode check WHEN a newer episode is installed before finalization THEN the report is rejected as StaleReport and the finalizer is not invoked")
     public void shouldNotFinalize_whenEpisodeSupersededBetweenCheckAndCall() {
 
-        InstallingReplacementOnClearRepository items = new InstallingReplacementOnClearRepository();
+        InstallingReplacementOnBeginRepository items = new InstallingReplacementOnBeginRepository();
         WorkOrchestrator local =
             WorkOrchestrator.create(clock::get, LEASE_TTL, HEARTBEAT_TTL, NO_EVENTS, finalizePort,
                 items, new FakeLeaseRepository(), new FakeWorkerRepository()).getValue();
@@ -236,7 +237,7 @@ public class WorkOrchestratorReportTests {
         WorkItemActivation assigned = local.claim(pending.id(), worker("w@host", NOW)).getValue();
 
         WorkItem replacement = WorkItem.create(PROCESS_AGGREGATE_METADATA, tr, NOW).getValue();
-        items.installOnClear(replacement);
+        items.installOnBegin(replacement);
         items.save(replacement);
 
         Result<WorkItemActivation> result = local.report(assigned.id(), assigned.generation().getValue(), diagnostics(ActivationStatus.SUCCEEDED, "w@host"));
@@ -290,12 +291,12 @@ public class WorkOrchestratorReportTests {
         }
     }
 
-    static final class InstallingReplacementOnClearRepository implements WorkItemRepository {
+    static final class InstallingReplacementOnBeginRepository implements WorkItemRepository {
 
         private final FakeWorkItemRepository delegate = new FakeWorkItemRepository();
         private WorkItem replacement;
 
-        void installOnClear(WorkItem replacement) {
+        void installOnBegin(WorkItem replacement) {
             this.replacement = replacement;
         }
 
@@ -325,15 +326,36 @@ public class WorkOrchestratorReportTests {
         }
 
         @Override
+        public Result<Boolean> beginFinalization(TrustRelationshipRef trustRelationshipId, WorkItemId workItemId,
+                                                 ActivationDiagnostics activationDiagnostics) {
+
+            delegate.assignCurrentEpisode(trustRelationshipId, replacement.id());
+
+            return delegate.beginFinalization(trustRelationshipId, workItemId, activationDiagnostics);
+        }
+
+        @Override
+        public Result<Void> settleFinalization(TrustRelationshipRef trustRelationshipId, WorkItemId workItemId) {
+            return delegate.settleFinalization(trustRelationshipId, workItemId);
+        }
+
+        @Override
+        public Result<Boolean> finalizingInProgress(TrustRelationshipRef trustRelationshipId) {
+            return delegate.finalizingInProgress(trustRelationshipId);
+        }
+
+        @Override
+        public Result<List<Finalization>> findFinalizing() {
+            return delegate.findFinalizing();
+        }
+
+        @Override
         public Result<WorkItemId> currentEpisode(TrustRelationshipRef trustRelationshipId) {
             return delegate.currentEpisode(trustRelationshipId);
         }
 
         @Override
         public Result<Boolean> clearCurrentEpisode(TrustRelationshipRef trustRelationshipId, WorkItemId expectedWorkItemId) {
-
-            delegate.assignCurrentEpisode(trustRelationshipId, replacement.id());
-
             return delegate.clearCurrentEpisode(trustRelationshipId, expectedWorkItemId);
         }
     }

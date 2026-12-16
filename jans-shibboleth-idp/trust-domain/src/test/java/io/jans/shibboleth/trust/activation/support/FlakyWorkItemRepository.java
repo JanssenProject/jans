@@ -4,12 +4,14 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
+import io.jans.shibboleth.trust.activation.model.Finalization;
 import io.jans.shibboleth.trust.activation.model.TrustRelationshipRef;
 import io.jans.shibboleth.trust.activation.model.WorkItem;
 import io.jans.shibboleth.trust.activation.model.WorkItemId;
 import io.jans.shibboleth.trust.activation.model.WorkItemType;
 import io.jans.shibboleth.trust.activation.repository.WorkItemRepository;
 import io.jans.kernel.Result;
+import io.jans.shibboleth.trust.shared.diagnostics.ActivationDiagnostics;
 
 public final class FlakyWorkItemRepository implements WorkItemRepository {
 
@@ -18,6 +20,10 @@ public final class FlakyWorkItemRepository implements WorkItemRepository {
     private static final String DELETE = "delete";
     private static final String FIND_CLAIMABLE_CANDIDATES = "findClaimableCandidates";
     private static final String ASSIGN_CURRENT_EPISODE = "assignCurrentEpisode";
+    private static final String BEGIN_FINALIZATION = "beginFinalization";
+    private static final String SETTLE_FINALIZATION = "settleFinalization";
+    private static final String FINALIZING_IN_PROGRESS = "finalizingInProgress";
+    private static final String FIND_FINALIZING = "findFinalizing";
     private static final String CURRENT_EPISODE = "currentEpisode";
     private static final String CLEAR_CURRENT_EPISODE = "clearCurrentEpisode";
 
@@ -50,6 +56,18 @@ public final class FlakyWorkItemRepository implements WorkItemRepository {
 
     public FlakyWorkItemRepository failNextAssignCurrentEpisode() {
         return failNext(ASSIGN_CURRENT_EPISODE, 1);
+    }
+
+    public FlakyWorkItemRepository failNextBeginFinalization() {
+        return failNext(BEGIN_FINALIZATION, 1);
+    }
+
+    public FlakyWorkItemRepository failNextSettleFinalization() {
+        return failNext(SETTLE_FINALIZATION, 1);
+    }
+
+    public FlakyWorkItemRepository failNextFindFinalizing() {
+        return failNext(FIND_FINALIZING, 1);
     }
 
     public FlakyWorkItemRepository failNextCurrentEpisode() {
@@ -132,6 +150,51 @@ public final class FlakyWorkItemRepository implements WorkItemRepository {
         }
 
         return delegate.assignCurrentEpisode(trustRelationshipId, workItemId);
+    }
+
+    @Override
+    public Result<Boolean> beginFinalization(TrustRelationshipRef trustRelationshipId, WorkItemId workItemId,
+                                             ActivationDiagnostics activationDiagnostics) {
+
+        if (trips(BEGIN_FINALIZATION)) {
+
+            return Result.failure(TestStorageError.instance());
+        }
+
+        return delegate.beginFinalization(trustRelationshipId, workItemId, activationDiagnostics);
+    }
+
+    @Override
+    public Result<Void> settleFinalization(TrustRelationshipRef trustRelationshipId, WorkItemId workItemId) {
+
+        if (trips(SETTLE_FINALIZATION)) {
+
+            return Result.failure(TestStorageError.instance());
+        }
+
+        return delegate.settleFinalization(trustRelationshipId, workItemId);
+    }
+
+    @Override
+    public Result<Boolean> finalizingInProgress(TrustRelationshipRef trustRelationshipId) {
+
+        if (trips(FINALIZING_IN_PROGRESS)) {
+
+            return Result.failure(TestStorageError.instance());
+        }
+
+        return delegate.finalizingInProgress(trustRelationshipId);
+    }
+
+    @Override
+    public Result<List<Finalization>> findFinalizing() {
+
+        if (trips(FIND_FINALIZING)) {
+
+            return Result.failure(TestStorageError.instance());
+        }
+
+        return delegate.findFinalizing();
     }
 
     @Override
