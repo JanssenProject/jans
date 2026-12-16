@@ -12,6 +12,7 @@ import io.jans.shibboleth.trust.activation.model.WorkItem;
 import io.jans.shibboleth.trust.activation.model.WorkItemId;
 import io.jans.shibboleth.trust.activation.model.WorkItemType;
 import io.jans.shibboleth.trust.activation.repository.WorkItemRepository;
+import io.jans.kernel.RequiredValueMissing;
 import io.jans.kernel.Result;
 
 /**
@@ -92,9 +93,17 @@ public final class FakeWorkItemRepository implements WorkItemRepository {
     }
 
     @Override
-    public Result<Void> clearCurrentEpisode(TrustRelationshipRef trustRelationshipId) {
+    public Result<Void> clearCurrentEpisode(TrustRelationshipRef trustRelationshipId, WorkItemId expectedWorkItemId) {
 
-        currentByTr.remove(trustRelationshipId);
+        if (expectedWorkItemId == null) {
+
+            return Result.failure(RequiredValueMissing.forField(WorkItemRepository.class, "expectedWorkItemId"));
+        }
+
+        if (expectedWorkItemId.equals(currentByTr.get(trustRelationshipId))) {
+
+            currentByTr.remove(trustRelationshipId);
+        }
 
         return Result.success(null);
     }

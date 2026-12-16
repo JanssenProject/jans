@@ -503,7 +503,7 @@ public final class WorkOrchestrator {
             }
         }
 
-        workItems.clearCurrentEpisode(trustRelationshipId);
+        workItems.clearCurrentEpisode(trustRelationshipId, currentId.getValue());
 
         return WorkItemActivation.unassigned(saved.getValue());
     }

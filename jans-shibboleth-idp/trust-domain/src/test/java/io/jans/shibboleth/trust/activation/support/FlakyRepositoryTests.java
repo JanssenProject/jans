@@ -90,7 +90,7 @@ public class FlakyRepositoryTests {
             .extracting(WorkItem::id).containsExactly(item.id());
         assertThat(items.assignCurrentEpisode(tr, item.id()).isSuccess()).isTrue();
         assertThat(items.currentEpisode(tr).getValue()).isEqualTo(item.id());
-        assertThat(items.clearCurrentEpisode(tr).isSuccess()).isTrue();
+        assertThat(items.clearCurrentEpisode(tr, item.id()).isSuccess()).isTrue();
         assertThat(items.currentEpisode(tr).isFailure()).isTrue();
     }
 
@@ -118,12 +118,12 @@ public class FlakyRepositoryTests {
         items.save(item);
         items.assignCurrentEpisode(tr, item.id());
 
-        Result<Void> failedClear = items.clearCurrentEpisode(tr);
+        Result<Void> failedClear = items.clearCurrentEpisode(tr, item.id());
 
         assertThat(failedClear.isFailure()).isTrue();
         assertThat(failedClear.getError()).isInstanceOf(TestStorageError.class);
         assertThat(items.currentEpisode(tr).getValue()).isEqualTo(item.id());
-        assertThat(items.clearCurrentEpisode(tr).isSuccess()).isTrue();
+        assertThat(items.clearCurrentEpisode(tr, item.id()).isSuccess()).isTrue();
         assertThat(items.currentEpisode(tr).isFailure()).isTrue();
     }
 
