@@ -18,6 +18,7 @@ import io.jans.shibboleth.trust.activation.model.TrustRelationshipRef;
 import io.jans.shibboleth.trust.activation.model.WorkItem;
 import io.jans.shibboleth.trust.activation.model.WorkItemActivation;
 import io.jans.shibboleth.trust.activation.model.WorkItemId;
+import io.jans.shibboleth.trust.activation.model.WorkItemState;
 import io.jans.shibboleth.trust.activation.model.WorkItemType;
 import io.jans.shibboleth.trust.activation.repository.LeaseRepository;
 import io.jans.shibboleth.trust.activation.repository.WorkItemRepository;
@@ -518,33 +519,57 @@ public final class WorkOrchestrator {
             return Result.failure(found.getError());
         }
 
-        Result<WorkItem> cancelled = found.getValue().cancel(now);
+        WorkItem item = found.getValue();
 
-        if (cancelled.isFailure()) {
+        WorkItem cancelled;
 
-            return Result.failure(cancelled.getError());
-        }
+        if (item.state() == WorkItemState.CANCELLED) {
 
-        Result<WorkItem> saved = workItems.save(cancelled.getValue());
+            cancelled = item;
+        } else {
 
-        if (saved.isFailure()) {
+            Result<WorkItem> transitioned = item.cancel(now);
 
-            return Result.failure(saved.getError());
+            if (transitioned.isFailure()) {
+
+                return Result.failure(transitioned.getError());
+            }
+
+            Result<WorkItem> saved = workItems.save(transitioned.getValue());
+
+            if (saved.isFailure()) {
+
+                return Result.failure(saved.getError());
+            }
+
+            cancelled = saved.getValue();
         }
 
         Result<List<Lease>> existing = leases.findByWorkItem(currentId.getValue());
 
-        if (existing.isSuccess()) {
+        if (existing.isFailure()) {
 
-            for (Lease lease : existing.getValue()) {
+            return Result.failure(existing.getError());
+        }
 
-                leases.delete(lease);
+        for (Lease lease : existing.getValue()) {
+
+            Result<Void> deleted = leases.delete(lease);
+
+            if (deleted.isFailure()) {
+
+                return Result.failure(deleted.getError());
             }
         }
 
-        workItems.clearCurrentEpisode(trustRelationshipId, currentId.getValue());
+        Result<Boolean> cleared = workItems.clearCurrentEpisode(trustRelationshipId, currentId.getValue());
 
-        return WorkItemActivation.unassigned(saved.getValue());
+        if (cleared.isFailure()) {
+
+            return Result.failure(cleared.getError());
+        }
+
+        return WorkItemActivation.unassigned(cancelled);
     }
 
     public boolean isCurrent(WorkItem item) {

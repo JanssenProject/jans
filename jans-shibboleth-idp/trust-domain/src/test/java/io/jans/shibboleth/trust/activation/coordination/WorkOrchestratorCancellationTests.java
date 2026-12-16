@@ -14,6 +14,9 @@ import io.jans.shibboleth.trust.shared.Origin;
 import io.jans.shibboleth.trust.activation.support.FakeLeaseRepository;
 import io.jans.shibboleth.trust.activation.support.FakeWorkItemRepository;
 import io.jans.shibboleth.trust.activation.support.FakeWorkerRepository;
+import io.jans.shibboleth.trust.activation.support.FlakyLeaseRepository;
+import io.jans.shibboleth.trust.activation.support.FlakyWorkItemRepository;
+import io.jans.shibboleth.trust.activation.support.TestStorageError;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -96,5 +99,66 @@ public class WorkOrchestratorCancellationTests {
 
         assertThat(second.id()).isNotEqualTo(first.id());
         assertThat(orchestrator.isCurrent(second)).isTrue();
+    }
+
+    @Test
+    @DisplayName("GIVEN clearing the current episode fails once WHEN cancellation is retried THEN the retry resumes cleanup without re-running the cancel transition")
+    public void shouldResumeCleanup_whenPointerClearFailsOnce() {
+
+        FlakyWorkItemRepository items = new FlakyWorkItemRepository();
+        WorkOrchestrator local = WorkOrchestrator.create(CLOCK, LEASE_TTL, HEARTBEAT_TTL, NO_EVENTS, (itemId, ref, diagnostics) -> finalizeCount++, items, new FakeLeaseRepository(), new FakeWorkerRepository()).getValue();
+        TrustRelationshipRef tr = aTrustRelationship();
+        WorkItemActivation pending = local.onActivationRequested(tr, PROCESS_AGGREGATE_METADATA).getValue();
+        local.claim(pending.id(), worker("w@host"));
+
+        items.failNextClearCurrentEpisode();
+
+        Result<WorkItemActivation> first = local.onActivationCancelled(tr);
+
+        assertThat(first.isFailure()).isTrue();
+        assertThat(first.getError()).isInstanceOf(TestStorageError.class);
+        assertThat(local.isCurrent(pending)).isTrue();
+
+        Result<WorkItemActivation> retry = local.onActivationCancelled(tr);
+
+        assertThat(retry.isSuccess()).isTrue();
+        assertThat(retry.getValue().state()).isEqualTo(WorkItemState.CANCELLED);
+        assertThat(local.isCurrent(pending)).isFalse();
+    }
+
+    @Test
+    @DisplayName("GIVEN a lease delete failure during cancellation WHEN cancellation is invoked THEN the failure is surfaced")
+    public void shouldSurfaceLeaseDeleteFailure_whenCancelling() {
+
+        FlakyLeaseRepository leases = new FlakyLeaseRepository();
+        WorkOrchestrator local = WorkOrchestrator.create(CLOCK, LEASE_TTL, HEARTBEAT_TTL, NO_EVENTS, (itemId, ref, diagnostics) -> finalizeCount++, new FakeWorkItemRepository(), leases, new FakeWorkerRepository()).getValue();
+        TrustRelationshipRef tr = aTrustRelationship();
+        WorkItemActivation pending = local.onActivationRequested(tr, PROCESS_AGGREGATE_METADATA).getValue();
+        local.claim(pending.id(), worker("w@host"));
+
+        leases.failNextDelete();
+
+        Result<WorkItemActivation> result = local.onActivationCancelled(tr);
+
+        assertThat(result.isFailure()).isTrue();
+        assertThat(result.getError()).isInstanceOf(TestStorageError.class);
+    }
+
+    @Test
+    @DisplayName("GIVEN a lease lookup failure during cancellation WHEN cancellation is invoked THEN the failure is surfaced")
+    public void shouldSurfaceLeaseLookupFailure_whenCancelling() {
+
+        FlakyLeaseRepository leases = new FlakyLeaseRepository();
+        WorkOrchestrator local = WorkOrchestrator.create(CLOCK, LEASE_TTL, HEARTBEAT_TTL, NO_EVENTS, (itemId, ref, diagnostics) -> finalizeCount++, new FakeWorkItemRepository(), leases, new FakeWorkerRepository()).getValue();
+        TrustRelationshipRef tr = aTrustRelationship();
+        WorkItemActivation pending = local.onActivationRequested(tr, PROCESS_AGGREGATE_METADATA).getValue();
+        local.claim(pending.id(), worker("w@host"));
+
+        leases.failNextFindByWorkItem();
+
+        Result<WorkItemActivation> result = local.onActivationCancelled(tr);
+
+        assertThat(result.isFailure()).isTrue();
+        assertThat(result.getError()).isInstanceOf(TestStorageError.class);
     }
 }
