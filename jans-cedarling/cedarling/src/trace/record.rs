@@ -62,7 +62,7 @@ pub(crate) struct DecisionFacts {
     pub(crate) action: String,
     pub(crate) resource_type: String,
     pub(crate) outcome: Outcome,
-    /// Empty for `authorize_unsigned`, which uses no tokens.
+    /// Empty for `authorize`, which uses no tokens.
     pub(crate) tokens: Arc<[TokenRef]>,
 }
 

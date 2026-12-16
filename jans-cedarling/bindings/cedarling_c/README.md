@@ -4,7 +4,7 @@ C bindings for the Jans Cedarling authorization engine, providing policy-based a
 
 ## Features
 
-- Custom principal authorization (`cedarling_authorize_unsigned`)
+- Custom principal authorization (`cedarling_authorize`)
 - Multi-issuer authorization (`cedarling_authorize_multi_issuer`)
 - Comprehensive logging capabilities
 - Flexible configuration via JSON
@@ -105,7 +105,7 @@ cedarling_free_instance_result(&result);
 
 ### Unsigned Authorization
 
-Use `cedarling_authorize_unsigned` when you have custom principals (not derived from JWTs):
+Use `cedarling_authorize` when you have custom principals (not derived from JWTs):
 
 ```c
 const char* request = "{"
@@ -123,7 +123,7 @@ const char* request = "{"
 "}";
 
 CedarlingResult auth_result;
-ret = cedarling_authorize_unsigned(instance_id, request, &auth_result);
+ret = cedarling_authorize(instance_id, request, &auth_result);
 
 if (ret == 0) {
     printf("Authorization result: %s\n", (char*)auth_result.data);
@@ -370,7 +370,7 @@ cedarling_clear_last_error();
 
 | Function | Description |
 |----------|-------------|
-| `cedarling_authorize_unsigned(instance_id, request, result)` | Authorize with custom principals |
+| `cedarling_authorize(instance_id, request, result)` | Authorize with custom principals |
 | `cedarling_authorize_multi_issuer(instance_id, request, result)` | Authorize with JWT tokens |
 
 ### Trusted Issuer Loading Info

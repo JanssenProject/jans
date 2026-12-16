@@ -217,7 +217,7 @@ See [Multi-Issuer Authorization](../reference/cedarling-multi-issuer.md) for mor
 
 #### Unsigned Authorization
 
-For unsigned authorization, use `authorizeUnsigned` (JSON principal string, nullable for no asserted principal) or `authorizeUnsignedEntity` (optional `EntityData`) directly without JWTs.
+For unsigned authorization, use `authorize` (JSON principal string, nullable for no asserted principal) or `authorizeEntity` (optional `EntityData`) directly without JWTs.
 
 **1. Define the resource**
 
@@ -260,14 +260,14 @@ val principal = EntityData.Companion.fromJson(
         .put("client_id", "my_client")
         .toString()
 )
-// Pass null to authorizeUnsignedEntity / null principal JSON to authorizeUnsigned
+// Pass null to authorizeEntity / null principal JSON to authorize
 // for partial evaluation without an asserted principal.
 ```
 
 **5. Authorize**
 
 ```kotlin
-val result = adapter.authorizeUnsignedEntity(principal, action, resource, context)
+val result = adapter.authorizeEntity(principal, action, resource, context)
 
 if (result.decision) {
     println("Access granted")
@@ -282,7 +282,7 @@ if (result.decision) {
 
 Each entry in `results` is a `BatchItemUnsignedOutcome` sealed class — pattern-match on `Success` / `Failed` to distinguish a Cedar decision from a build failure. Positional mapping to `items[i]` is preserved for both branches; the shared `batch_id` (UUIDv7) is stamped on every per-item decision-log entry.
 
-Use `adapter.batchItemFromJson(resource, action, context)` to build items without importing UniFFI types, then call `authorizeUnsignedBatch` (JSON principal, nullable) or `authorizeUnsignedBatchEntity` (`EntityData` principal):
+Use `adapter.batchItemFromJson(resource, action, context)` to build items without importing UniFFI types, then call `authorizeBatch` (JSON principal, nullable) or `authorizeBatchEntity` (`EntityData` principal):
 
 ```kotlin
 val items = listOf(
@@ -290,7 +290,7 @@ val items = listOf(
     adapter.batchItemFromJson(doc2Resource, """Jans::Action::"View"""", JSONObject()),
 )
 
-val response = adapter.authorizeUnsignedBatch(principalJson, items)
+val response = adapter.authorizeBatch(principalJson, items)
 
 println("batch_id: ${response.batchId}")
 response.results.forEachIndexed { i, r ->

@@ -318,20 +318,6 @@ impl Diagnostics {
     }
 }
 
-#[expect(
-    clippy::ref_option,
-    reason = "serde's `serialize_with` passes the field by reference"
-)]
-fn serialize_bundle_hash<S>(hash: &Option<Digest>, serializer: S) -> Result<S::Ok, S::Error>
-where
-    S: serde::Serializer,
-{
-    match hash {
-        Some(hash) => serializer.collect_str(hash),
-        None => serializer.serialize_none(),
-    }
-}
-
 /// log entry for decision
 #[derive(Debug, Clone, PartialEq, serde::Serialize)]
 pub(crate) struct DecisionLogEntry {
@@ -344,10 +330,7 @@ pub(crate) struct DecisionLogEntry {
     /// version of policy store
     pub policystore_version: SmolStr,
     /// SHA-256 digest of the policy archive used for this decision.
-    #[serde(
-        skip_serializing_if = "Option::is_none",
-        serialize_with = "serialize_bundle_hash"
-    )]
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub bundle_hash: Option<Digest>,
     /// describe what principal was active on authorization request
     pub principal: Vec<SmolStr>,

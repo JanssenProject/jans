@@ -50,20 +50,29 @@ impl Cedarling {
             })
     }
 
-    /// Authorize request with unsigned data.
-    /// makes authorization decision based on the [`RequestUnverified`]
+    /// Authorize a request with entity data supplied by the caller. See
+    /// [`crate::Cedarling::authorize`] for full semantics.
     #[allow(clippy::needless_pass_by_value)] // to respect the ownership of the request in the async version
+    pub fn authorize(&self, request: RequestUnsigned) -> Result<AuthorizeResult, AuthorizeError> {
+        self.instance.authz.load().authorize_unsigned(&request)
+    }
+
+    /// Old name of [`Cedarling::authorize`].
+    #[deprecated(
+        since = "2.8.0",
+        note = "Deprecated since 2.8.0, removed in 2.10.0: use `authorize`"
+    )]
     pub fn authorize_unsigned(
         &self,
         request: RequestUnsigned,
     ) -> Result<AuthorizeResult, AuthorizeError> {
-        self.instance.authz.load().authorize_unsigned(&request)
+        self.authorize(request)
     }
 
-    /// Authorize a batch of unsigned requests. See
-    /// [`crate::Cedarling::authorize_unsigned_batch`] for full semantics.
+    /// Authorize a batch of requests with entity data supplied by the caller.
+    /// See [`crate::Cedarling::authorize_batch`] for full semantics.
     #[allow(clippy::needless_pass_by_value)]
-    pub fn authorize_unsigned_batch(
+    pub fn authorize_batch(
         &self,
         request: BatchAuthorizeUnsignedRequest,
     ) -> Result<BatchAuthorizeResponse<Result<AuthorizeResult, BatchItemError>>, AuthorizeError>
@@ -72,6 +81,19 @@ impl Cedarling {
             .authz
             .load()
             .authorize_unsigned_batch(&request)
+    }
+
+    /// Old name of [`Cedarling::authorize_batch`].
+    #[deprecated(
+        since = "2.8.0",
+        note = "Deprecated since 2.8.0, removed in 2.10.0: use `authorize_batch`"
+    )]
+    pub fn authorize_unsigned_batch(
+        &self,
+        request: BatchAuthorizeUnsignedRequest,
+    ) -> Result<BatchAuthorizeResponse<Result<AuthorizeResult, BatchItemError>>, AuthorizeError>
+    {
+        self.authorize_batch(request)
     }
 
     /// Authorize multi-issuer request.

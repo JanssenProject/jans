@@ -109,14 +109,14 @@ int main() {
     printf("   Using custom principals (TestPrincipal1, TestPrincipal2)\n");
     
     CedarlingResult auth_result;
-    result = cedarling_authorize_unsigned(instance_id, REQUEST_JSON, &auth_result);
+    result = cedarling_authorize(instance_id, REQUEST_JSON, &auth_result);
 
     if (result != 0) {
         printf("   Authorization failed (return=%d, error_code=%d)\n", result,
                (int)auth_result.error_code);
         printf("   %s\n",
                auth_result.error_message ? auth_result.error_message : "(no message)");
-        print_error("cedarling_authorize_unsigned");
+        print_error("cedarling_authorize");
         cedarling_free_result(&auth_result);
         cedarling_drop(instance_id);
         return 1;

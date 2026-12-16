@@ -119,7 +119,7 @@ async fn run_single_authorization_baseline(
 
     for i in 0..iterations {
         let start = Instant::now();
-        let _result = cedarling.authorize_unsigned(single_doc.clone()).await?;
+        let _result = cedarling.authorize(single_doc.clone()).await?;
         let duration = start.elapsed();
         total_time += duration.as_micros();
 
@@ -149,7 +149,7 @@ async fn run_batch_authorization_test(
 
     for (i, doc) in documents.iter().enumerate() {
         let auth_start = Instant::now();
-        match cedarling.authorize_unsigned(doc.clone()).await {
+        match cedarling.authorize(doc.clone()).await {
             Ok(result) => {
                 if result.decision {
                     successful_auths += 1;
@@ -199,7 +199,7 @@ async fn run_batch_size_simulation(cedarling: &Cedarling, documents: &[RequestUn
         let batch_start = Instant::now();
 
         for doc in &batch_docs {
-            let _ = cedarling.authorize_unsigned((*doc).clone()).await;
+            let _ = cedarling.authorize((*doc).clone()).await;
         }
 
         let batch_duration = batch_start.elapsed();
@@ -227,7 +227,7 @@ async fn run_memory_usage_analysis(
     let _results: Vec<_> = futures::future::join_all(
         large_batch
             .iter()
-            .map(|doc| cedarling.authorize_unsigned((*doc).clone())),
+            .map(|doc| cedarling.authorize((*doc).clone())),
     )
     .await
     .into_iter()

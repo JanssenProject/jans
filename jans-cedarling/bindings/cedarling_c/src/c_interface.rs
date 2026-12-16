@@ -276,10 +276,10 @@ where
     }
 }
 
-/// Authorize an unsigned request
+/// Authorize a request with entity data supplied by the caller
 pub fn authorize_unsigned(instance_id: u64, request_json: &str) -> CedarlingResult {
     authorize_json(instance_id, request_json, "Authorization", |i, r| {
-        i.authorize_unsigned(r)
+        i.authorize(r)
     })
 }
 
@@ -290,10 +290,10 @@ pub fn authorize_multi_issuer(instance_id: u64, request_json: &str) -> Cedarling
     })
 }
 
-/// Authorize a batch of unsigned requests
+/// Authorize a batch of requests with entity data supplied by the caller
 pub fn authorize_unsigned_batch(instance_id: u64, request_json: &str) -> CedarlingResult {
     authorize_json(instance_id, request_json, "Batch authorization", |i, r| {
-        i.authorize_unsigned_batch(r)
+        i.authorize_batch(r)
     })
 }
 

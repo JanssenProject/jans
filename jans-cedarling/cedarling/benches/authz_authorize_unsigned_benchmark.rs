@@ -98,7 +98,7 @@ policy_stores:
 
 async fn validate_cedarling_works(cedarling: &Cedarling, request: &RequestUnsigned) {
     let result = cedarling
-        .authorize_unsigned(request.clone())
+        .authorize(request.clone())
         .await
         .expect("authorization call failed");
     assert!(result.decision, "expected allow for benchmark validation");
@@ -120,7 +120,7 @@ fn authorize_unsigned_benchmark(c: &mut Criterion) {
         &runtime,
         |b, rt| {
             b.to_async(rt)
-                .iter(|| cedarling.authorize_unsigned(black_box(request.clone())));
+                .iter(|| cedarling.authorize(black_box(request.clone())));
         },
     );
 }

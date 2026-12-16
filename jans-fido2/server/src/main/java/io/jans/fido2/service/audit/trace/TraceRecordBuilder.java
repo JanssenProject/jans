@@ -51,6 +51,9 @@ public final class TraceRecordBuilder {
     static final String FIELD_CEREMONY_TYPE = "ceremony_type";
     static final String FIELD_AUTHENTICATOR_ATTACHMENT = "authenticator_attachment";
     static final String FIELD_CREDENTIAL_ID_HASH = "credential_id_hash";
+    static final String FIELD_ATTESTATION_FORMAT = "attestation_format";
+    static final String FIELD_AAGUID = "aaguid";
+    static final String FIELD_MDS_STATUS = "mds_status";
     static final String FIELD_CEREMONY_OUTCOME = "ceremony_outcome";
 
     /** Ceremony type: registration or assertion. */
@@ -72,6 +75,7 @@ public final class TraceRecordBuilder {
         private final String sessionIssuer;
         private final String authenticatorAttachment;
         private final String credentialId;
+        private final TraceAttestationDetail attestation;
 
         /**
          * @param type registration or assertion
@@ -90,6 +94,15 @@ public final class TraceRecordBuilder {
          */
         public Ceremony(CeremonyType type, Outcome outcome, String sessionId, String sessionIssuer,
                 String authenticatorAttachment, String credentialId) {
+            this(type, outcome, sessionId, sessionIssuer, authenticatorAttachment, credentialId, null);
+        }
+
+        /**
+         * @param attestation the registration's attestation detail; null for assertions and when not reported
+         */
+        public Ceremony(CeremonyType type, Outcome outcome, String sessionId, String sessionIssuer,
+                String authenticatorAttachment, String credentialId, TraceAttestationDetail attestation) {
+            this.attestation = attestation;
             this.type = Objects.requireNonNull(type, "type");
             this.outcome = Objects.requireNonNull(outcome, "outcome");
             this.sessionId = requireNonBlank(sessionId, "session_id");
@@ -104,6 +117,10 @@ public final class TraceRecordBuilder {
 
         String getAuthenticatorAttachment() {
             return authenticatorAttachment;
+        }
+
+        TraceAttestationDetail getAttestation() {
+            return attestation;
         }
 
         String getCredentialId() {
@@ -159,6 +176,7 @@ public final class TraceRecordBuilder {
     private final Clock clock;
     private final Supplier<String> recordIds;
     private final boolean includeCredentialIdHash;
+    private final boolean includeAttestationDetail;
 
     /**
      * @param producerId stable producer identifier
@@ -175,11 +193,21 @@ public final class TraceRecordBuilder {
      */
     public TraceRecordBuilder(String producerId, String producerInstanceId, Clock clock, Supplier<String> recordIds,
             boolean includeCredentialIdHash) {
+        this(producerId, producerInstanceId, clock, recordIds, includeCredentialIdHash, false);
+    }
+
+    /**
+     * @param includeAttestationDetail whether registration records carry attestation_format, aaguid and mds_status
+     *        (fido2TraceIncludeAttestationDetail)
+     */
+    public TraceRecordBuilder(String producerId, String producerInstanceId, Clock clock, Supplier<String> recordIds,
+            boolean includeCredentialIdHash, boolean includeAttestationDetail) {
         this.producerId = requireNonBlankArg(producerId, "producerId");
         this.producerInstanceId = requireNonBlankArg(producerInstanceId, "producerInstanceId");
         this.clock = Objects.requireNonNull(clock, "clock");
         this.recordIds = Objects.requireNonNull(recordIds, "recordIds");
         this.includeCredentialIdHash = includeCredentialIdHash;
+        this.includeAttestationDetail = includeAttestationDetail;
     }
 
     /**
@@ -224,7 +252,19 @@ public final class TraceRecordBuilder {
                 event.put(FIELD_CREDENTIAL_ID_HASH, TraceHashes.sha256Prefixed(raw));
             }
         }
+        if (includeAttestationDetail && ceremony.getAttestation() != null) {
+            TraceAttestationDetail attestation = ceremony.getAttestation();
+            putIfPresent(event, FIELD_ATTESTATION_FORMAT, attestation.getFormat());
+            putIfPresent(event, FIELD_AAGUID, attestation.getAaguid());
+            putIfPresent(event, FIELD_MDS_STATUS, attestation.getMdsStatus());
+        }
         return record;
+    }
+
+    private static void putIfPresent(ObjectNode node, String field, String value) {
+        if (value != null) {
+            node.put(field, value);
+        }
     }
 
     /** @return the raw credential ID, or null if the value is not base64url (the field is then omitted, not guessed). */

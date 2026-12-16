@@ -128,9 +128,9 @@ static void emit_ok(const char *id, long long *samples, int iter) {
 typedef int (*authorize_fn_t)(uint64_t, const char *, CedarlingResult *);
 
 static authorize_fn_t pick_authorize_fn(const char *kind) {
-    if (strcmp(kind, "unsigned") == 0) return cedarling_authorize_unsigned;
+    if (strcmp(kind, "unsigned") == 0) return cedarling_authorize;
     if (strcmp(kind, "multi_issuer") == 0) return cedarling_authorize_multi_issuer;
-    if (strcmp(kind, "unsigned_batch") == 0) return cedarling_authorize_unsigned_batch;
+    if (strcmp(kind, "unsigned_batch") == 0) return cedarling_authorize_batch;
     if (strcmp(kind, "multi_issuer_batch") == 0) return cedarling_authorize_multi_issuer_batch;
     return NULL;
 }
