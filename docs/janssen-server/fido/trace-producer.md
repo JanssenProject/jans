@@ -32,7 +32,7 @@ All properties are set in the `fido2Configuration` object, the same place as the
 | `fido2TraceProducerId` | String | none | Stable producer ID. Required when `fido2TraceEnabled` is `true`; records are not sent without it. Changing it may need new Lock producer authorization. |
 | `fido2TraceChainGenesis` | String | `first_observed` | Not used by the server yet. `pre_registered` if Lock knows each node's chain genesis in advance, otherwise `first_observed`. |
 | `fido2TraceIncludeCredentialIdHash` | Boolean | `false` | Include `credential_id_hash`, a hash of the credential ID, rather than the raw credential ID. |
-| `fido2TraceIncludeAttestationDetail` | Boolean | `false` | Planned. Include optional signed attestation and MDS trust detail in each record. |
+| `fido2TraceIncludeAttestationDetail` | Boolean | `false` | Registration records only. Include `attestation_format`, `aaguid` and `mds_status`, the MDS lookup outcome (not a trust verdict). `mds_status` is omitted when no lookup ran. Assertion records never include these fields. |
 | `fido2TraceEndpoint` | String | none | Lock Server ingestion endpoint, `/jans-lock/api/v1/audit/trace` on your Lock host. Required, must use `https`, and not discovered. |
 | `fido2TraceKeyStorePath` | String | — | Path to a BCFKS keystore file that holds the Ed25519 producer signing key. The key stays in the file and is never stored in configuration. |
 | `fido2TraceKeyAlias` | String | — | Alias of the Ed25519 signing key inside `fido2TraceKeyStorePath`. |
@@ -63,6 +63,9 @@ record an allow or deny judgement.
 | `trace.event.ceremony_outcome` | `SUCCESS`, `FAILURE`, or `ABANDONED`. `ABANDONED` is currently reported for assertions only. |
 | `trace.event.authenticator_attachment` | Optional. `platform` or `cross-platform`. Omitted when it is not known. |
 | `trace.event.credential_id_hash` | Optional. `sha256:` followed by the lowercase hex SHA-256 of the raw credential ID. Present only when `fido2TraceIncludeCredentialIdHash` is `true` and the credential ID is known. |
+| `trace.event.attestation_format` | Optional, registrations only, when `fido2TraceIncludeAttestationDetail` is `true`. The attestation format, for example `packed` or `none`. |
+| `trace.event.aaguid` | Optional, registrations only, when `fido2TraceIncludeAttestationDetail` is `true`. The authenticator AAGUID. |
+| `trace.event.mds_status` | Optional, registrations only, when `fido2TraceIncludeAttestationDetail` is `true`. `verified`, `not_in_mds`, `unavailable` or `disabled`. Omitted when no MDS lookup ran. |
 
 The producer adds the chain fields (`producer_chain.producer_chain_id`, `sequence_number`, `prev_record_hash`,
 and `chain_link` on the first record) and the `signature` when it signs the record. See [Chains](#chains) and
@@ -289,8 +292,9 @@ are cached per issuer and client, and a token is only used with the credentials 
 
 Delivery follows the GovOps TRACE Collector API, section 10.3.
 
-- Retried: network failures, HTTP `429`, HTTP `5xx`, and any response whose error body sets
+- Retried: network failures, HTTP `401`, HTTP `429`, HTTP `5xx`, and any response whose error body sets
   `"retryable": true`.
+- A `401` also drops the cached access token, so the next attempt requests a new one.
 - Not retried: any other `4xx`, and any response whose error body sets `"retryable": false`. A rejected record
   is not sent again.
 - A record gets at most 5 attempts. Before retry *k* the producer waits a random time between 0 and
@@ -307,4 +311,3 @@ stops the delivery, and nothing more is sent under the old settings.
 ### Current limits
 
 - Records are sent one at a time. Bulk and batched delivery are not implemented.
-- A `401` is not retried, so a token that Lock revokes stays rejected until the cached copy expires.
