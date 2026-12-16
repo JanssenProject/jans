@@ -29,6 +29,8 @@ Test all documentation changes locally with [Vale](https://vale.sh). Install Val
 
 Apply these guidelines when writing documentation. They summarize selected Vale checks.
 
+The list mirrors the `ai-tells` package v1.37.0 configured in `.vale.ini`. Regenerate the list when that package version changes.
+
 - Check claims stated without exceptions. Use absolute wording when evidence supports it.
 - Replace vague this or that references with the specific subject, then state what it does.
 - Remove stock affirmations and state the actual point without celebratory framing.
@@ -60,7 +62,7 @@ Apply these guidelines when writing documentation. They summarize selected Vale 
 - Remove modifiers that do not add meaning. Keep the concrete noun they describe.
 - Remove empty modifiers and keep the concrete noun they describe.
 - State which behavior the check rejects or allows instead of using enforcement imagery.
-- Explain what the check missed and why.
+- State what the check missed and why instead of using evasion metaphors such as `slipped past` or `went unnoticed`.
 - Replace headings that announce an explanation with the actual topic.
 - Open with the point itself rather than telling readers an explanation is coming.
 - State a clear position or remove a hedge that implies unsupported balance.
@@ -68,13 +70,13 @@ Apply these guidelines when writing documentation. They summarize selected Vale 
 - Describe the cause and effect directly rather than saying one thing breeds another.
 - State what a component contains or entails without using a carrying metaphor.
 - State the doubt or effect directly rather than using a figurative casting verb.
-- Say that validation passed.
-- Say what the work needs directly.
+- Say that the check passed instead of saying the change `cleared` it.
+- Say that the work requires attention or care instead of saying it `demands` them.
 - Describe what the thing is and how it differs from what it resembles. Avoid figurative descriptions of disguise.
 - State the source of a result or the basis for a comparison directly.
 - Describe what an operation returns or requires without using a wage metaphor.
-- State the shortfall or category directly.
-- Say that a rule matches or reports a condition.
+- State the shortfall or the category directly instead of using `falls short` or `falls under`.
+- Say that a rule matches or reports instead of saying it `fires`.
 - Present the comparison or claim directly without saying it holds.
 - Replace an idiom with the literal outcome or operation it describes.
 - Explain how the mechanism changes an item instead of saying it keeps a state.
@@ -82,25 +84,25 @@ Apply these guidelines when writing documentation. They summarize selected Vale 
 - State what a feature adds or enables.
 - Identify the file or component that defines an item.
 - Describe the observable behavior instead of calling emphasis loud.
-- Say that a system creates an identifier or requests a token.
+- Say that a system creates an identifier or requests a token instead of saying it `mints` one.
 - Explain which concrete object or operation a figurative noun represents.
 - Identify the file that defines an item or the tool that writes it.
 - State the measurable benefit or cost instead of using a payment metaphor.
-- Give a measured count or a plain quantity.
+- Replace quantity metaphors such as `a handful` or `a slew of` with the count, `a few`, or `many`.
 - Describe the observable lack of activity instead of calling it quiet.
 - Say which resource a component uses or which fallback it selects.
 - Describe the dependency or mechanism instead of saying a feature rides on it.
 - Describe the component's actual operation instead of using a figurative running verb.
 - Describe observable activity directly. Name who uses the feature or what changed.
-- Give a conclusion with its evidence, or describe the stable state.
+- Replace settlement metaphors such as `settled the question` with the conclusion and its evidence, or with the stable state.
 - Specify the structure, format, dimensions, or pattern meant by the metaphor.
 - State where a value sits or which component contains it.
 - State what a value does not change or describe the behavior it avoids.
 - State the effect or tradeoff directly instead of using a striking metaphor.
-- State who reported the problem and when.
+- Say what reported the problem and when instead of saying the problem `surfaced`.
 - Specify which records or values the operation removes or replaces.
 - Describe data movement by stating where it goes or gets copied.
-- Say that input matches a condition.
+- Say that the input matches the check instead of saying it `trips` the check.
 - State the result or benefit directly instead of calling it a win.
 - Describe what something does or costs instead of judging its value.
 - Remove intensifiers that do not provide evidence or precision.
