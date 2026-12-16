@@ -34,6 +34,15 @@ impl LockLogEntry {
         }
     }
 
+    /// Helper function to create a [`LogLevel::DEBUG`] entry.
+    pub(super) fn debug(msg: impl Into<String>) -> Self {
+        Self {
+            message: msg.into(),
+            level: LogLevel::DEBUG,
+            id: gen_uuid7(),
+        }
+    }
+
     /// Helper function to create a [`LogLevel::WARN`] entry.
     pub(super) fn warn(msg: impl Into<String>) -> Self {
         Self {

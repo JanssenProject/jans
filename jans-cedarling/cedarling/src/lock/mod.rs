@@ -942,6 +942,10 @@ impl DiscoverSink for PendingTraceSink {
             match trace_sink::discovered_trace_endpoint(govops, None, &origin) {
                 Ok(target) => Attempt::Done(target.url),
                 Err(reason @ trace_sink::NoTraceEndpoint::Unavailable { .. }) => {
+                    // The startup WARN says discovery continues; each try says why it failed.
+                    self.logger
+                        .clone()
+                        .log_any(LockLogEntry::debug(ErrorChain(&reason).to_string()));
                     Attempt::Retryable {
                         error: reason,
                         wait_at_least: None,
@@ -972,8 +976,8 @@ impl DiscoverSink for PendingTraceSink {
             },
         };
         logger.cloned().log_any(LockLogEntry::info(format!(
-            "govops-trace-configuration on {} publishes trace_bulk_endpoint again: TRACE \
-             records of decisions from now on are sent",
+            "govops-trace-configuration on {} can be read now and publishes \
+             trace_bulk_endpoint: TRACE records of decisions from now on are sent",
             origin.ascii_serialization()
         )));
         Some(sink)
@@ -2065,11 +2069,28 @@ mod test {
         outage.assert_async().await;
         published.assert_async().await;
         assert!(sink.is_some(), "the published endpoint should give a sink");
-        let infos = messages(&log, "INFO");
+        let logs = {
+            use crate::LogStorage;
+            log.pop_logs()
+        };
+        let at = |level: &str| -> Vec<String> {
+            logs.iter()
+                .filter(|entry| entry["level"] == level)
+                .filter_map(|entry| entry["message"].as_str().map(str::to_string))
+                .collect()
+        };
+        let debugs = at("DEBUG");
+        assert!(
+            debugs.iter().any(|msg| {
+                msg.contains("govops-trace-configuration can be read") && msg.contains("503")
+            }),
+            "the failed try should be logged with its cause, got {debugs:?}"
+        );
+        let infos = at("INFO");
         assert!(
             infos
                 .iter()
-                .any(|msg| msg.contains("publishes trace_bulk_endpoint again")),
+                .any(|msg| msg.contains("can be read now and publishes trace_bulk_endpoint")),
             "finding the endpoint should be logged, got {infos:?}"
         );
     }

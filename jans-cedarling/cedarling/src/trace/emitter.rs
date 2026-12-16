@@ -31,7 +31,7 @@ use uuid7::Uuid;
 use super::ProducerId;
 use super::chain::{AppendError, ProducerChain};
 use super::record::RecordDraft;
-use super::recorder::DraftQueue;
+use super::recorder::{DraftQueue, QueueOpener};
 use super::status::EmitterEvent;
 use crate::authz::metrics::MetricsCollector;
 use crate::bootstrap_config::TraceConfig;
@@ -136,8 +136,7 @@ enum Start {
     Ready(Arc<dyn BulkSink>),
     Pending {
         discovery: Box<dyn DiscoverSink>,
-        tx: mpsc::Sender<RecordDraft>,
-        drafts: DraftQueue,
+        opener: QueueOpener,
     },
 }
 
@@ -146,17 +145,13 @@ impl Start {
     async fn sink(self, cancel: &CancellationToken) -> Option<Arc<dyn BulkSink>> {
         match self {
             Self::Ready(sink) => Some(sink),
-            Self::Pending {
-                discovery,
-                tx,
-                drafts,
-            } => {
+            Self::Pending { discovery, opener } => {
                 let sink = tokio::select! {
                     biased;
                     () = cancel.cancelled() => None,
                     sink = discovery.discover() => sink,
                 }?;
-                drafts.open(tx);
+                opener.open();
                 Some(sink)
             },
         }
@@ -183,17 +178,14 @@ pub(crate) fn spawn_emitter(
     let cancel = CancellationToken::new();
     let log = params.log.clone();
     let handle_log = params.log.clone();
-    let drafts = DraftQueue::default();
+    let opener = QueueOpener::new(tx);
+    let drafts = opener.queue();
     let start = match sink {
         SinkSource::Ready(sink) => {
-            drafts.open(tx);
+            opener.open();
             Start::Ready(sink)
         },
-        SinkSource::Pending(discovery) => Start::Pending {
-            discovery,
-            tx,
-            drafts: drafts.clone(),
-        },
+        SinkSource::Pending(discovery) => Start::Pending { discovery, opener },
     };
     let run_cancel = cancel.clone();
     let run = AssertUnwindSafe(async move {

@@ -491,7 +491,7 @@ async fn endpoint_found_after_a_failed_startup_discovery_gets_later_records() {
         .await
         .expect("the decision before rediscovery should be made");
     let mut statuses = decision_statuses(&cedarling);
-    // `get_config` retries 10 ms apart, so rediscovery takes milliseconds.
+    // Startup took the one `503`; rediscovery asks at once and gets the document.
     for _ in 0..500 {
         tokio::time::sleep(std::time::Duration::from_millis(10)).await;
         cedarling

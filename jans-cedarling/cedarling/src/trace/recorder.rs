@@ -55,10 +55,31 @@ impl DraftQueue {
     pub(super) fn sender(&self) -> Option<&mpsc::Sender<RecordDraft>> {
         self.0.get()
     }
+}
 
-    /// Only the emitter that made the queue opens it, once it has an endpoint.
-    pub(super) fn open(&self, tx: mpsc::Sender<RecordDraft>) {
-        self.0.get_or_init(|| tx);
+/// The only way to fill a [`DraftQueue`]. Opening consumes it, so the queue opens
+/// at most once, and only with the sender it was made for.
+pub(super) struct QueueOpener {
+    tx: mpsc::Sender<RecordDraft>,
+    queue: DraftQueue,
+}
+
+impl QueueOpener {
+    pub(super) fn new(tx: mpsc::Sender<RecordDraft>) -> Self {
+        Self {
+            tx,
+            queue: DraftQueue::default(),
+        }
+    }
+
+    /// The queue for the recorders, empty until [`Self::open`].
+    pub(super) fn queue(&self) -> DraftQueue {
+        self.queue.clone()
+    }
+
+    pub(super) fn open(self) {
+        let Self { tx, queue } = self;
+        queue.0.get_or_init(|| tx);
     }
 }
 
