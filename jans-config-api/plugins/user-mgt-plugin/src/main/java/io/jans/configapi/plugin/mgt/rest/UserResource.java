@@ -815,11 +815,14 @@ public class UserResource extends BaseResource {
 
     private boolean canChangeAdminUIRole(String httpRequestMethod, HttpServletRequest servletRequest) {
 
-        if (!authUtil.isUserRolePermissionValidationEnabled()) {
+        String loggedInUserInum = this.getContextUserInum(servletRequest);
+        String clientId = this.getContextClientId(servletRequest);
+        logger.info(" UserResource::canChangeAdminUIRole() - loggedInUserInum:{}, clientId:{}, isRolePermissionExemptClient(clientId):{} ", loggedInUserInum, clientId, isRolePermissionExemptClient(clientId));
+
+        if (!authUtil.isUserRolePermissionValidationEnabled() || isRolePermissionExemptClient(clientId)) {
             return true;
         }
 
-        String loggedInUserInum = this.getContextUserInum(servletRequest);
         if (StringUtils.isBlank(loggedInUserInum)) {
             return true;
         }
@@ -846,10 +849,10 @@ public class UserResource extends BaseResource {
 
         String loggedInUserInum = this.getContextUserInum(servletRequest);
         String clientId = this.getContextClientId(servletRequest);
-        logger.info(" loggedInUserInum:{}, clientId:{} ", loggedInUserInum, clientId);
+        logger.info(" loggedInUserInum:{}, clientId:{}, isRolePermissionExemptClient(clientId):{} ", loggedInUserInum, clientId, isRolePermissionExemptClient(clientId));
 
         // If user excluded from role-permission check then return
-        if (isRolePermissionExemptClient(clientId)) {
+        if (StringUtils.isBlank(loggedInUserInum) ||  StringUtils.isBlank(clientId) || isRolePermissionExemptClient(clientId)) {
             return;
         }
 
