@@ -7,6 +7,8 @@ import java.util.Map;
 
 import io.jans.shibboleth.trust.activation.error.LeaseAlreadyHeld;
 import io.jans.shibboleth.trust.activation.error.LeaseNotPresent;
+import io.jans.shibboleth.trust.activation.error.LeaseSuperseded;
+import io.jans.shibboleth.trust.activation.error.NotLeaseHolder;
 import io.jans.shibboleth.trust.activation.lease.Lease;
 import io.jans.shibboleth.trust.activation.model.WorkItemId;
 import io.jans.shibboleth.trust.activation.repository.LeaseRepository;
@@ -57,9 +59,25 @@ public final class FakeLeaseRepository implements LeaseRepository {
 
         String key = identity(lease.workItemId(), lease.generation().getValue());
 
-        if (!leasesByIdentity.containsKey(key)) {
+        Lease stored = leasesByIdentity.get(key);
+
+        if (stored == null) {
 
             return Result.failure(LeaseNotPresent.instance());
+        }
+
+        for (Lease other : leasesByIdentity.values()) {
+
+            if (other.workItemId().equals(lease.workItemId())
+                && other.generation().isAfter(lease.generation())) {
+
+                return Result.failure(LeaseSuperseded.instance());
+            }
+        }
+
+        if (!stored.isHeldBy(lease.holder())) {
+
+            return Result.failure(NotLeaseHolder.instance());
         }
 
         leasesByIdentity.put(key, lease);
