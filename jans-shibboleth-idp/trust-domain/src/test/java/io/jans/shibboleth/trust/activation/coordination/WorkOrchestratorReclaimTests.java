@@ -14,6 +14,8 @@ import io.jans.shibboleth.trust.shared.Origin;
 import io.jans.shibboleth.trust.activation.support.FakeLeaseRepository;
 import io.jans.shibboleth.trust.activation.support.FakeWorkItemRepository;
 import io.jans.shibboleth.trust.activation.support.FakeWorkerRepository;
+import io.jans.shibboleth.trust.activation.support.FlakyLeaseRepository;
+import io.jans.shibboleth.trust.activation.support.TestStorageError;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -155,6 +157,24 @@ public class WorkOrchestratorReclaimTests {
 
         assertThat(emitted).doesNotHaveAnyElementsOfTypes(WorkItemLeaseExpired.class);
         assertThat(local.find(assigned.id()).getValue().isAssigned()).isTrue();
+    }
+
+    @Test
+    @DisplayName("GIVEN a lease lookup failure WHEN find is called THEN it propagates the failure instead of returning unassigned")
+    public void shouldPropagateLeaseLookupFailure_whenFindingItem() {
+
+        FlakyLeaseRepository leases = new FlakyLeaseRepository();
+        WorkOrchestrator local =
+            WorkOrchestrator.create(clock::get, LEASE_TTL, HEARTBEAT_TTL, emitted::add, NO_FINALIZE,
+                new FakeWorkItemRepository(), leases, new FakeWorkerRepository()).getValue();
+        WorkItemActivation pending = local.onActivationRequested(aTrustRelationship(), PROCESS_AGGREGATE_METADATA).getValue();
+
+        leases.failNextFindByWorkItem();
+
+        Result<WorkItemActivation> result = local.find(pending.id());
+
+        assertThat(result.isFailure()).isTrue();
+        assertThat(result.getError()).isInstanceOf(TestStorageError.class);
     }
 
     static final class RenewOnReReadLeaseRepository implements LeaseRepository {

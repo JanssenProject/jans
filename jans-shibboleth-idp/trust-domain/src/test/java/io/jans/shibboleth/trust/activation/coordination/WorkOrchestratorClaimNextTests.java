@@ -204,4 +204,23 @@ public class WorkOrchestratorClaimNextTests {
         assertThat(result.isFailure()).isTrue();
         assertThat(result.getError()).isInstanceOf(TestStorageError.class);
     }
+
+    @Test
+    @DisplayName("GIVEN a lease lookup failure while inspecting a candidate WHEN claimNext scans THEN it propagates the failure instead of returning empty")
+    public void shouldPropagateLeaseLookupFailure_whenInspectingCandidate() {
+
+        FlakyLeaseRepository leases = new FlakyLeaseRepository();
+        WorkOrchestrator local =
+            WorkOrchestrator.create(clock, LEASE_TTL, HEARTBEAT_TTL, emitted::add, NO_FINALIZE,
+                new FakeWorkItemRepository(), leases, new FakeWorkerRepository()).getValue();
+        local.onActivationRequested(TrustRelationshipRef.of(UUID.randomUUID()).getValue(), PROCESS_AGGREGATE_METADATA).getValue();
+        Worker worker = Worker.register(WorkerId.of(Origin.of("w@host")).getValue(), now).getValue();
+
+        leases.failNextFindByWorkItem();
+
+        Result<ClaimOutcome> result = local.claimNext(PROCESS_AGGREGATE_METADATA, worker);
+
+        assertThat(result.isFailure()).isTrue();
+        assertThat(result.getError()).isInstanceOf(TestStorageError.class);
+    }
 }

@@ -149,10 +149,17 @@ public final class WorkOrchestrator {
             return Result.failure(found.getError());
         }
 
-        Lease current = currentLiveLease(id, now);
+        Result<Lease> current = currentLiveLease(id, now);
 
-        return current != null
-            ? WorkItemActivation.assigned(found.getValue(), current)
+        if (current.isFailure()) {
+
+            return Result.failure(current.getError());
+        }
+
+        Lease lease = current.getValue();
+
+        return lease != null
+            ? WorkItemActivation.assigned(found.getValue(), lease)
             : WorkItemActivation.unassigned(found.getValue());
     }
 
@@ -287,7 +294,14 @@ public final class WorkOrchestrator {
 
         for (WorkItem candidate : candidates.getValue()) {
 
-            if (currentLiveLease(candidate.id(), now) != null) {
+            Result<Lease> current = currentLiveLease(candidate.id(), now);
+
+            if (current.isFailure()) {
+
+                return current.propagate();
+            }
+
+            if (current.getValue() != null) {
 
                 continue;
             }
@@ -545,18 +559,18 @@ public final class WorkOrchestrator {
         return isCurrent(activation.workItem());
     }
 
-    private Lease currentLiveLease(WorkItemId id, Instant now) {
+    private Result<Lease> currentLiveLease(WorkItemId id, Instant now) {
 
         Result<List<Lease>> existing = leases.findByWorkItem(id);
 
         if (existing.isFailure()) {
 
-            return null;
+            return existing.propagate();
         }
 
         Lease current = maxGeneration(existing.getValue());
 
-        return current != null && current.isLive(now) ? current : null;
+        return Result.success(current != null && current.isLive(now) ? current : null);
     }
 
     private static Lease maxGeneration(List<Lease> leasesForItem) {
