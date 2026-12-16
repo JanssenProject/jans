@@ -35,6 +35,7 @@ from main.domain.entities.authzen import (
     Decision,
     Resource,
     TraceCorrelation,
+    Context,
 )
 
 DictType = _t.Dict[str, _t.Any]
@@ -157,7 +158,6 @@ class CedarlingInstance:
         )
 
     def authorize(self, request: CedarlingRequest) -> Decision:
-        result_dict = {}
         action_entity = request.action
         resource = request.resource
         resource_entity = self.generate_resource(resource)
@@ -178,10 +178,10 @@ class CedarlingInstance:
             )
             authorize_result = self._cedarling.authorize_multi_issuer(cedarling_request)
         except Exception as e:
-            result_dict["decision"] = False
-            result_dict["context"] = {"id": "-1", "reason_admin": {"Exception": f"{e}"}}
+            if self.debug_response:
+                context_dict = {"id": "-1", "reason_admin": {"Exception": f"{e}"}}
             logger.info(f"Exception during cedarling authorize: {e}")
-            return Decision(**result_dict)
+            return Decision(decision=False, context=context_dict)
         request_id = None
         policy_store_id = None
         policy_store_version = None
@@ -209,32 +209,24 @@ class CedarlingInstance:
         except Exception as e:
             logger.warning(f"Failed to retrieve logs: {e}")
         authorize_bool = authorize_result.is_allowed()
-        result_dict["context"] = {}
-        if authorize_bool:
-            result_dict["decision"] = True
-        else:
-            result_dict["decision"] = False
+        context_dict = {}
         if self.debug_response:
             authorize_reason = self.generate_report(authorize_result, "reason")
             authorize_error = self.generate_report(authorize_result, "error")
-            result_dict["context"] = {
-                "reason_admin": {
-                    "authorize_reason": authorize_reason,
-                    "authorize_error": authorize_error,
-                }
+            context_dict["reason_admin"] = {
+                "authorize_reason": authorize_reason,
+                "authorize_error": authorize_error,
             }
-        logger.info(f"Cedarling evaluation result: {result_dict}")
+        logger.info(f"Cedarling evaluation result: {authorize_bool}")
         if request_id is not None:
-            result_dict["context"]["request_id"] = request_id
+            context_dict["request_id"] = request_id
         if policy_store_id is not None:
-            result_dict["context"]["policy_store_id"] = str(policy_store_id)
+            context_dict["policy_store_id"] = str(policy_store_id)
         if policy_store_version is not None:
-            result_dict["context"]["policy_store_version"] = str(policy_store_version)
+            context_dict["policy_store_version"] = str(policy_store_version)
         if request.trace is not None:
-            result_dict["context"]["trace_execution_id"] = (
-                request.trace.trace_execution_id
-            )
+            context_dict["trace_execution_id"] = request.trace.trace_execution_id
         if trace_record_status is not None:
-            result_dict["context"]["trace_record_status"] = str(trace_record_status)
-        result = Decision(**result_dict)
+            context_dict["trace_record_status"] = str(trace_record_status)
+        result = Decision(decision=authorize_bool, context=context_dict)
         return result
