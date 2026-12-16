@@ -4,7 +4,7 @@ package infra.terraform
 default allow := false
 
 # Delegate the authorization decision to Cedarling via the unsigned interface.
-result := cedarling.opa.authorize_unsigned(input)
+result := cedarling.opa.authorize(input)
 
 # allow is true only when Cedarling returns a positive decision.
 allow if {

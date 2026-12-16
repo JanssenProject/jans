@@ -52,9 +52,9 @@ use std::time::Duration;
 ///
 ///     :param config: A `BootstrapConfig` object with startup settings.
 ///
-/// .. method:: authorize_unsigned(self, request: RequestUnsigned) -> AuthorizeResult
+/// .. method:: authorize(self, request: RequestUnsigned) -> AuthorizeResult
 ///
-///     Authorize request with unsigned data.
+///     Authorize a request with entity data supplied by the caller.
 ///     :param request: RequestUnsigned struct for authorize.
 ///
 /// .. method:: authorize_multi_issuer(self, request: AuthorizeMultiIssuerRequest) -> MultiIssuerAuthorizeResult
@@ -203,16 +203,25 @@ impl Cedarling {
         Ok(Self { inner })
     }
 
-    /// Authorize request with unsigned data.
+    /// Authorize a request with entity data supplied by the caller.
+    fn authorize(&self, request: Bound<'_, RequestUnsigned>) -> Result<AuthorizeResult, PyErr> {
+        let cedarling_instance = self
+            .inner
+            .authorize(request.borrow().to_cedarling()?)
+            .map_err(authorize_error_to_py)?;
+        Ok(cedarling_instance.into())
+    }
+
+    /// Old name of `authorize`.
+    #[pyo3(warn(
+        message = "Deprecated since 2.8.0, removed in 2.10.0: use authorize",
+        category = pyo3::exceptions::PyDeprecationWarning
+    ))]
     fn authorize_unsigned(
         &self,
         request: Bound<'_, RequestUnsigned>,
     ) -> Result<AuthorizeResult, PyErr> {
-        let cedarling_instance = self
-            .inner
-            .authorize_unsigned(request.borrow().to_cedarling()?)
-            .map_err(authorize_error_to_py)?;
-        Ok(cedarling_instance.into())
+        self.authorize(request)
     }
 
     /// Authorize multi-issuer request.
@@ -228,7 +237,8 @@ impl Cedarling {
         Ok(cedarling_instance.into())
     }
 
-    /// Authorize a batch of unsigned requests against one shared principal.
+    /// Authorize a batch of requests against one shared principal, with entity
+    /// data supplied by the caller.
     ///
     /// Setup work (principal build + pushed-data snapshot) runs once and each
     /// item is evaluated in input order. Returns a `BatchAuthorizeUnsignedResponse`
@@ -236,15 +246,27 @@ impl Cedarling {
     ///
     /// Batch-level failures (validation, principal parse) raise; per-item
     /// failures are returned as `BatchItemError` entries that callers must inspect.
-    fn authorize_unsigned_batch(
+    fn authorize_batch(
         &self,
         request: Bound<'_, BatchAuthorizeUnsignedRequest>,
     ) -> Result<BatchAuthorizeUnsignedResponse, PyErr> {
         let response = self
             .inner
-            .authorize_unsigned_batch(request.borrow().to_cedarling()?)
+            .authorize_batch(request.borrow().to_cedarling()?)
             .map_err(authorize_error_to_py)?;
         Python::attach(|py| BatchAuthorizeUnsignedResponse::from_cedarling(py, response))
+    }
+
+    /// Old name of `authorize_batch`.
+    #[pyo3(warn(
+        message = "Deprecated since 2.8.0, removed in 2.10.0: use authorize_batch",
+        category = pyo3::exceptions::PyDeprecationWarning
+    ))]
+    fn authorize_unsigned_batch(
+        &self,
+        request: Bound<'_, BatchAuthorizeUnsignedRequest>,
+    ) -> Result<BatchAuthorizeUnsignedResponse, PyErr> {
+        self.authorize_batch(request)
     }
 
     /// Authorize a batch of multi-issuer requests against one shared token set.

@@ -65,7 +65,7 @@ async function main() {
   let instance = await init(BOOTSTRAP_CONFIG);
   // authorize calls take the request as a JSON string: it crosses the
   // JS/WASM boundary as one string copy parsed by serde_json
-  let result = await instance.authorizeUnsigned(JSON.stringify(REQUEST_UNSIGNED));
+  let result = await instance.authorize(JSON.stringify(REQUEST_UNSIGNED));
   console.log("result:", result);
 }
 main().catch(console.error);
