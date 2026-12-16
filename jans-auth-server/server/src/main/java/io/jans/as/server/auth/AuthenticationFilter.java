@@ -639,7 +639,7 @@ public class AuthenticationFilter implements Filter {
             dPoPService.validateDpopValuesCount(servletRequest);
 
             String dpopStr = servletRequest.getHeader(TokenRequestParam.DPOP);
-            if (!dPoPService.validateDpop(dpopStr)) {
+            if (!dPoPService.validateDpop(dpopStr, servletRequest)) {
                 sendInvalidDPoPError(servletResponse, null);
                 return;
             }

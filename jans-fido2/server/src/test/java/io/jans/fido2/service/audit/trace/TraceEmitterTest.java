@@ -10,6 +10,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.times;
@@ -112,7 +113,7 @@ class TraceEmitterTest {
 		emitter.emit(TraceRecordBuilder.CeremonyType.ASSERTION, TraceRecordBuilder.Outcome.FAILURE, "sess-1");
 
 		ArgumentCaptor<String> captor = ArgumentCaptor.forClass(String.class);
-		verify(transport).deliver(captor.capture());
+		verify(transport).deliver(captor.capture(), any());
 		String json = captor.getValue();
 		assertTrue(json.contains("\"event_kind\":\"FIDO_CEREMONY\""), json);
 		assertTrue(json.contains("\"session_id\":\"sess-1\""), json);
@@ -175,7 +176,7 @@ class TraceEmitterTest {
 		emitter.delivery = Runnable::run;
 		emitter.emit(TraceRecordBuilder.CeremonyType.REGISTRATION, TraceRecordBuilder.Outcome.SUCCESS, "sess-A");
 		ArgumentCaptor<String> sent = ArgumentCaptor.forClass(String.class);
-		verify(transport).deliver(sent.capture());
+		verify(transport).deliver(sent.capture(), any());
 		ObjectNode recordA = parse(sent.getValue());
 
 		List<Runnable> queued = new ArrayList<>();
@@ -191,7 +192,7 @@ class TraceEmitterTest {
 
 		emitter.delivery = Runnable::run;
 		emitter.emit(TraceRecordBuilder.CeremonyType.REGISTRATION, TraceRecordBuilder.Outcome.SUCCESS, "sess-C");
-		verify(transport, times(2)).deliver(sent.capture());
+		verify(transport, times(2)).deliver(sent.capture(), any());
 		ObjectNode recordC = parse(sent.getAllValues().get(sent.getAllValues().size() - 1));
 
 		long sequenceA = recordA.path("producer_chain").path("sequence_number").asLong();
@@ -216,7 +217,7 @@ class TraceEmitterTest {
 			started.countDown();
 			release.await(30, TimeUnit.SECONDS);
 			return TraceLockTransport.Outcome.ACCEPTED;
-		}).when(transport).deliver(anyString());
+		}).when(transport).deliver(anyString(), any());
 		try {
 			emitter.emit(TraceRecordBuilder.CeremonyType.REGISTRATION, TraceRecordBuilder.Outcome.SUCCESS, "sess-0");
 			assertTrue(started.await(10, TimeUnit.SECONDS));
@@ -256,7 +257,7 @@ class TraceEmitterTest {
 
 		queued.forEach(Runnable::run);
 
-		verify(transport).deliver(anyString());
+		verify(transport).deliver(anyString(), any());
 	}
 
 	@Test

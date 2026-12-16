@@ -74,6 +74,6 @@ language tags are added to Client Metadata member names, delimited by a
 `#` character. For example, the value for `tos_uri#ja-Hani-JP` would direct the
 subject to the terms of service agreement in Japanese.
 
-Janssen does not [yet](https://github.com/JanssenProject/jans/issues/2776)
+Janssen Server does not [yet](https://github.com/JanssenProject/jans/issues/2776)
 support languages syntax for OpenID user claims, as
 described in [OpenID Core Section 5.2, Claims Languages and Scripts](https://openid.net/specs/openid-connect-core-1_0.html#ClaimsLanguagesAndScripts).

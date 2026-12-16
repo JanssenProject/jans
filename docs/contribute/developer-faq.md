@@ -15,7 +15,7 @@ to enable and configure logging for CLI and TUI tools:
 
 - Log in as root user
 - open config file for editing `~/.config/jans-cli.ini`
-- Update value for `debug` to `true` and add new entry for `log_dir` key with value pointing to directory where logs need to be generated. e.g 
+- Update value for `debug` to `true` and add new entry for `log_dir` key with value pointing to directory where logs need to be generated. e.g. 
   ```
   debug = true
   log_dir = /opt/jans

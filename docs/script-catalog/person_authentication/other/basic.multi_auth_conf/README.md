@@ -6,7 +6,7 @@ This list of steps needed to do to enable Basic Multi person authentication modu
 
 <!--
 1. This module depends on python libraries. In order to use it we need to install Jython. Please use next articles to proper Jython installation:
-    - Installation notest: http://ox.gluu.org/doku.php?id=oxtauth:customauthscript#jython_installation_optional
+    - Installation notes: http://ox.gluu.org/doku.php?id=oxtauth:customauthscript#jython_installation_optional
     - Jython integration: http://ox.gluu.org/doku.php?id=oxtauth:customauthscript#jython_python_integration
 
 2. Copy shared required python libraries from ../shared_libs folder to $CATALINA_HOME/conf/python folder.
@@ -18,7 +18,7 @@ This list of steps needed to do to enable Basic Multi person authentication modu
   - bindPassword: password for bindDN
     - 'bindPassword' should be the base64 encoded of password text
     - You can take the advantage of 'encode.py' script to encode/decode your password.
-    - 'encode.py' is available inside Jans ( location: /opt/jans/bin/ )
+    - 'encode.py' is available inside Janssen Server ( location: /opt/jans/bin/ )
   - useSSL: for 1636/636, it will be "true", otherwise "false"
   - maxConnections: total number of concurrent connection to LDAP/AD servers.
   - baseDN: where users are located.
@@ -80,4 +80,4 @@ This list of steps needed to do to enable Basic Multi person authentication modu
 
  3. Test
 
-  Jans Tarp can be easily used to test new ACR. Here is a howto video: https://www.loom.com/share/6bfe8c5556a94abea05467e3deead8a2?sid=b65c81d9-c1a1-475c-b89b-c105887d31ad
+  Jans Tarp can be easily used to test new ACR. Here is a how-to video: https://www.loom.com/share/6bfe8c5556a94abea05467e3deead8a2?sid=b65c81d9-c1a1-475c-b89b-c105887d31ad

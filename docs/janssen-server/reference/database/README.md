@@ -7,17 +7,17 @@ tags:
 
 # Database Guide
 
-Modern systems can work with different DB. Jans is also not exception from this rule. Currently it can work with different DB types and also can work in hybrid environment where application can use the strong power of each DB. This part is based on [jans-orm](https://github.com/JanssenProject/jans/tree/main/jans-orm) layer. It has pluggable architecture which allows to add support for more DB in future.
+Modern systems can work with different DB. Janssen Server is also not exception to this rule. Currently it can work with different DB types and also can work in hybrid environment where application can use the strong power of each DB. This part is based on [jans-orm](https://github.com/JanssenProject/jans/tree/main/jans-orm) layer. It has pluggable architecture which allows adding support for more DB in future.
 
 One of the main target of ORM module is to provide simple lightweight layer to access DB. Also it provides abstractions which hide dependency to specific DB.
 
 ## Supported DB
 
-Jans has next persistence modules out-of-the-box:
+Janssen Server has next persistence modules out-of-the-box:
 
 -  [MySQL](./mysql-config.md)
 -  [PostgreSQL](./pgsql-config.md)
--  [Hybrid](./pgsql-config.md). This is virtual DB layer which allows to combine few DB types based on record type.
+-  [Hybrid](./pgsql-config.md). This is virtual DB layer which allows combining few DB types based on record type.
 
 ## Configuration
 
@@ -140,7 +140,7 @@ directory which contains config files for Janssen modules. For example
 
 ## Architecture
 
-Jans ORM has modular architecture. The are few layers in this implementation
+Jans ORM has modular architecture. There are few layers in this implementation
 
 1. **jans-orm-core**: This is base layer with next functionality:
 
@@ -271,9 +271,9 @@ The ORM developed with perspective to simplify to add new DB support. New ORM im
 
 1. Extend `public interface DbOperationService extends PersistenceOperationService` interface to define list of CRUD method which `DbEntryManager` can use.
 
-1. Implement abstract methods `DbEntryManager extends BaseEntryManager<DbOperationService>`. This define DB specific methods to work with DB low layer.
+1. Implement abstract methods `DbEntryManager extends BaseEntryManager<DbOperationService>`. This defines DB specific methods to work with DB low layer.
 
-1. Implement `public class DbEntryManagerFactory implements PersistenceEntryManagerFactory`. This CDI `@ApplicationScoped` needed to allow integrate new DB module into application.
+1. Implement `public class DbEntryManagerFactory implements PersistenceEntryManagerFactory`. This CDI `@ApplicationScoped` needed to allow integrating new DB module into application.
 
 1. Put into final jar file `/META-INF/beans.xml` to allow CDI framework automatically find *DbEntryManagerFactory* from previous point.
 
@@ -288,3 +288,29 @@ schema [file](https://github.com/JanssenProject/jans/blob/main/jans-linux-setup/
 It's possible to override default generation rules. For this case there is next [file](https://github.com/JanssenProject/jans/blob/main/jans-linux-setup/jans_setup/static/rdbm/sql_data_types.json).
 
 Default indexes defined in next files: [couchbase_index.json](https://github.com/JanssenProject/jans/blob/main/jans-linux-setup/jans_setup/static/couchbase/index.json), [mysql_index.json](https://github.com/JanssenProject/jans/blob/main/jans-linux-setup/jans_setup/static/rdbm/mysql_index.json), [pgsql_index.json](https://github.com/JanssenProject/jans/blob/main/jans-linux-setup/jans_setup/static/rdbm/pgsql_index.json)
+
+### Binary columns for statistics, status lists, documents, and Agama
+
+The SQL schema includes the nullable columns below. For an existing database
+whose schema is managed manually, add the columns in the schema that contains
+these tables before starting the updated services.
+
+| Table | Columns to add | MySQL or MariaDB | PostgreSQL |
+|---|---|---|---|
+| `jansStatEntry` | `datBin` | `BLOB` | `BYTEA` |
+| `jansLockStatEntry` | `datBin`, `clntDatBin` | `BLOB` | `BYTEA` |
+| `jansStatusIdxPool` | `datBin` | `BLOB` | `BYTEA` |
+| `jansDocument` | `jansDocumentBin` | `MEDIUMBLOB` | `BYTEA` |
+| `adsPrjDeployment` | `adsPrjAssetsBin` | `LONGBLOB` | `BYTEA` |
+| `agmFlowRun` | `agFlowCont` | `MEDIUMBLOB` | `BYTEA` |
+
+Use the table and column casing shown above. PostgreSQL requires double quotes
+around these identifiers. Existing Base64 records are read from their original
+columns. Plain-text documents continue to use `jansDocument.document`.
+
+Coordinate the upgrade of services sharing these tables. Older versions only
+read the original columns and can publish incomplete token status lists or
+return incomplete statistics after an updated node writes binary records.
+Upgrade Config API and all Auth Server nodes that share Agama tables together.
+Older nodes read deployment archives and paused flow state from the original
+Base64 columns only.

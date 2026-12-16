@@ -22,7 +22,7 @@ customizing the login page to show the organization's logo and align styling to
 meet the branding of the organization.
 
 All of the above need some amount of custom assets, like custom CSS stylesheets,
-logo images, etc to be available on the Janssen Server. All these are called
+logo images, etc. to be available on the Janssen Server. All these are called
 `Custom Assets`.
 
 ## Custom Assets Accepted by Module

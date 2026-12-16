@@ -54,9 +54,14 @@ public class TraceMvp1TargetTest {
 
 	private TraceTestHarness harness;
 
+	/** Override to run the same suite over another ingest path or crypto provider. */
+	protected TraceTestHarness newHarness() {
+		return new TraceTestHarness();
+	}
+
 	@BeforeEach
 	void setUp() {
-		harness = new TraceTestHarness();
+		harness = newHarness();
 	}
 
 	// -- fixtures -----------------------------------------------------------------------------------

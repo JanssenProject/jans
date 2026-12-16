@@ -19,7 +19,7 @@ Supporting a new authentication mechanisms consists of two tasks: coding an Agam
 
 Authentication in Casa is implemented through an Agama project called _casa_ - in TUI you can see it listed in the Agama management screen. As a first step, the user is requested to enter the username and password combination, then depending on how the application is configured, personal user settings,  and access policies defined, a second factor may be requested.
 
-The _casa_ project allows to onboard new types of second factors (authentication mechanisms) and also provides a user experience that supports backtracking: if a user is asked to present a specific credential and that credential is not currently available or is not working, he can choose an alternative method for authentication where a different type of credential will be prompted. Users can backtrack several times.
+The _casa_ project allows onboarding new types of second factors (authentication mechanisms) and also provides a user experience that supports backtracking: if a user is asked to present a specific credential and that credential is not currently available or is not working, he can choose an alternative method for authentication where a different type of credential will be prompted. Users can backtrack several times.
 
 ### Flow requisites
 
@@ -72,7 +72,7 @@ When data.skipped is ""
     Finish false
 ```
 
-The above means your flow can finish with `false` not only if the authentication did not succeed but also when users wants to backtrack.
+The above means your flow can finish with `false` not only if the authentication did not succeed but also when users want to backtrack.
 
 #### The selector page
 

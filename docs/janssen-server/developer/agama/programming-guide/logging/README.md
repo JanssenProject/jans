@@ -2,7 +2,7 @@
 
 `printf`-style instructions are present in most, if not all programming languages. Agama is not the exception, however it deviates a bit from the canon in favor of simplicity. Also instead of printing to standard output (stdout), messages are appended to a log. This log refers to a server log given the fact Agama flows run on a server-side engine.
 
-How to check this log depends on the concrete engine used. For the case of Janssen, find more details [here](../running.md#logs-location).
+How to check this log depends on the concrete engine used. For the case of Janssen Server, find more details [here](../running.md#logs-location).
 
 **Note**: It is recommended to see this example in [action](../running.md), however, logging in Agama is simple enough to follow just by reading the code.
 

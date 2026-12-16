@@ -1,0 +1,12 @@
+extends: existence
+message: "'%s' hedges the claim. Say what happens."
+link: https://docs.jans.io/head/CONTRIBUTING/#tone-and-ai-assisted-writing
+level: warning
+ignorecase: true
+tokens:
+  - may potentially
+  - could potentially
+  - might potentially
+  - can help to
+  - may help to
+  - might be able to

@@ -47,7 +47,16 @@ FROM ${JANS_CASA_IMAGE} AS jans-casa-src
 # app
 # ===
 
+# glibc zlib for the glibc JDK, which otherwise loads Alpine's musl libz (crashes on arm64)
+FROM debian:bookworm-slim@sha256:e67eeead736ff7bbe258ef088bff683635c561b1fcfefad0806c1df4ab49ce0e AS glibc-zlib
+# hadolint ignore=DL3008,DL3009
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends --only-upgrade zlib1g \
+    && cp -L "/usr/lib/$(uname -m)-linux-gnu/libz.so.1" /libz.so.1
+
 FROM bellsoft/liberica-openjdk-alpine:17.0.21@sha256:d2a7df63eacdba722b47e628cafb3b433c4a2f7369d73db6f3925fa8b2b49d03
+
+COPY --from=glibc-zlib /libz.so.1 /usr/lib/jvm/jdk/lib/libz.so.1
 
 # hadolint ignore=DL3018
 RUN apk update \
@@ -59,7 +68,7 @@ RUN apk update \
 # Assets sync
 # ===========
 
-ARG JANS_SOURCE_VERSION=59cf1466eb4bff14ce6018a9e99847095fcd052d
+ARG JANS_SOURCE_VERSION=b156983ec653c48b17bef26c80cc9a92f6f169d2
 ENV JANS_SOURCE_VERSION=${JANS_SOURCE_VERSION}
 
 # note that as we're pulling from a monorepo (with multiple project in it)

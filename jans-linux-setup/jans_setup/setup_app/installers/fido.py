@@ -37,7 +37,7 @@ class FidoInstaller(JettyInstaller):
         self.fido2_error_json = os.path.join(self.output_folder, 'jans-fido2-errors.json')
         self.fido2_static_conf_json = os.path.join(self.output_folder, 'static-conf.json')
         self.ldif_fido2 = os.path.join(self.output_folder, 'fido2.ldif')
-        self.ldif_fido2_documents = os.path.join(self.output_folder, 'docuemts.ldif')
+        self.ldif_fido2_documents = os.path.join(self.output_folder, 'documents.ldif')
 
         self.fido_document_certs_dir = os.path.join(self.fido2ConfigFolder, 'mds/cert')
         self.fido_document_tocs_dir = os.path.join(self.fido2ConfigFolder, 'mds/toc')

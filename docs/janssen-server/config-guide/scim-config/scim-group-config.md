@@ -255,7 +255,7 @@ jans cli -scim --operation-id update-group-by-id \
 }
 ```
 
-> **Please remember one thing, this update method just replace the data. If you want to add members instead of replacing then you must try [patch-group-by-id](#patch-group).**
+> **Please remember one thing, this update method just replaces the data. If you want to add members instead of replacing then you must try [patch-group-by-id](#patch-group).**
 
 ### Delete Group by ID
 

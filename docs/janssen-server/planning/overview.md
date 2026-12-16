@@ -28,7 +28,7 @@ Documents in this section broadly cover the following areas of planning:
 - [Overview of Janssen components](./components.md)
 
 ### Deployment & Infrastructure
-- [Deploying Janssen with Kubernetes](./kubernetes.md)
+- [Deploying Janssen Server with Kubernetes](./kubernetes.md)
 - [Deploying with a VM cluster](./vm-cluster.md)
 - [Deploying on a single VM instance](./vm-single-instance.md)
 - [Load balancers and HTTP ingress](./load-balancers.md)

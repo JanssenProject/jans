@@ -103,12 +103,12 @@ public class AccessEvaluationService {
             // When short-circuiting, add reason to the last response's context
             if (EvaluationOptions.DENY_ON_FIRST_DENY.equals(semantic) && !response.isDecision()) {
                 log.debug("Batch evaluation short-circuited: deny_on_first_deny triggered");
-                addShortCircuitReason(response, EvaluationOptions.DENY_ON_FIRST_DENY);
+                results.set(results.size() - 1, withShortCircuitReason(response, EvaluationOptions.DENY_ON_FIRST_DENY));
                 break;
             }
             if (EvaluationOptions.PERMIT_ON_FIRST_PERMIT.equals(semantic) && response.isDecision()) {
                 log.debug("Batch evaluation short-circuited: permit_on_first_permit triggered");
-                addShortCircuitReason(response, EvaluationOptions.PERMIT_ON_FIRST_PERMIT);
+                results.set(results.size() - 1, withShortCircuitReason(response, EvaluationOptions.PERMIT_ON_FIRST_PERMIT));
                 break;
             }
         }
@@ -144,17 +144,33 @@ public class AccessEvaluationService {
     }
 
     /**
-     * Add short-circuit reason to response context per AuthZEN spec.
+     * Returns a copy of the response with the short-circuit reason in its context, per AuthZEN spec.
      * When batch evaluation short-circuits, the last response should include
      * context with reason indicating why processing stopped.
+     * <p>
+     * The response from the script is not modified: a script may return a shared instance,
+     * such as {@link AccessEvaluationResponse#FALSE}, and the reason must not reach other responses.
      */
-    protected void addShortCircuitReason(AccessEvaluationResponse response, String reason) {
-        AccessEvaluationResponseContext context = response.getContext();
-        if (context == null) {
-            context = new AccessEvaluationResponseContext();
-            response.setContext(context);
-        }
+    protected AccessEvaluationResponse withShortCircuitReason(AccessEvaluationResponse response, String reason) {
+        AccessEvaluationResponseContext context = copyOf(response.getContext());
         context.setReason(reason);
+        return new AccessEvaluationResponse(response.isDecision(), context);
+    }
+
+    private static AccessEvaluationResponseContext copyOf(AccessEvaluationResponseContext context) {
+        AccessEvaluationResponseContext copy = new AccessEvaluationResponseContext();
+        if (context == null) {
+            return copy;
+        }
+        copy.setId(context.getId())
+                .setCode(context.getCode())
+                .setReason(context.getReason())
+                .setError(context.getError())
+                .setReasonAdmin(context.getReasonAdmin())
+                .setReasonUser(context.getReasonUser())
+                .setMetadata(context.getMetadata());
+        context.getExtra().forEach(copy::putExtra);
+        return copy;
     }
 
     public void validateAuthorization(String authorization) {

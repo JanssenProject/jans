@@ -186,11 +186,11 @@ navigate via `Auth Server`->`Properties`.
 - [introspectionAccessTokenMustHaveIntrospectionScope](../../reference/json/properties/janssenauthserver-properties.md#introspectionaccesstokenmusthaveintrospectionscope)
 - [introspectionResponseScopesBackwardCompatibility](../../reference/json/properties/janssenauthserver-properties.md#introspectionresponsescopesbackwardcompatibility)
 
-There difference between `introspectionAccessTokenMustHaveUmaProtectionScope` and `introspectionAccessTokenMustHaveIntrospectionScope` is that `uma_protection` scope is enabled for Dynamic Client Registration while `introspection` scope is not. Thus if set `introspectionAccessTokenMustHaveIntrospectionScope` to `true` value allows disable access to Introspection Endpoint to all clients which does not have explicitly granted `introspection` scope.
+The difference between `introspectionAccessTokenMustHaveUmaProtectionScope` and `introspectionAccessTokenMustHaveIntrospectionScope` is that `uma_protection` scope is enabled for Dynamic Client Registration while `introspection` scope is not. Thus if set `introspectionAccessTokenMustHaveIntrospectionScope` to `true` value allows you to disable access to Introspection Endpoint to all clients which does not have explicitly granted `introspection` scope.
 
-## Customising Introspection Endpoint Behaviour using Custom script:
+## Customizing Introspection Endpoint Behavior using Custom script:
 
-Customizing certain aspects of endpoint behaviour, for example, one can modify claims of an access token as JWT, using
+Customizing certain aspects of endpoint behavior, for example, one can modify claims of an access token as JWT, using
 [introspection scripts](../../../script-catalog/introspection/README.md). Use
 [update token](../../../script-catalog/update_token/update-token.md) introspection script for transformation of claims and values in
 id-token and access-token.

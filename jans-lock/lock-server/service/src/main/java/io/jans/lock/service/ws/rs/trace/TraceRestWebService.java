@@ -170,10 +170,10 @@ public interface TraceRestWebService {
 	Response investigateExecutions(
 			@Parameter(description = "Issuer of the person identity", required = true) @QueryParam("person_issuer") String personIssuer,
 			@Parameter(description = "Subject of the person identity", required = true) @QueryParam("person_sub") String personSub,
-			@Parameter(description = "Start of the period, RFC 3339, inclusive") @QueryParam("from") String from,
-			@Parameter(description = "End of the period, RFC 3339, exclusive") @QueryParam("to") String to,
+			@Parameter(description = "Start of the period, RFC 3339, inclusive", required = true) @QueryParam("from") String from,
+			@Parameter(description = "End of the period, RFC 3339, exclusive", required = true) @QueryParam("to") String to,
 			@Parameter(description = "Opaque cursor returned as next_cursor by the previous page") @QueryParam("cursor") String cursor,
-			@Parameter(description = "Page size, 1-1000") @QueryParam("count") @DefaultValue("100") int count);
+			@Parameter(description = "Page size, at most traceConfiguration.investigationMaxPageSize (default 1000, never above 1000), default 100") @QueryParam("count") @DefaultValue("100") int count);
 
 	@Operation(summary = "Find TRACE invocations of a resource", description = "Capability invocations on the given resource whose signed_at lies in [from, to), with the status of the links to the decision, bootstrap and authentication records, ordered by time and record identity. Requires the trace.investigate scope", tags = {
 			"Lock - Audit Trace" }, security = @SecurityRequirement(name = "oauth2", scopes = {
@@ -192,9 +192,9 @@ public interface TraceRestWebService {
 	Response investigateInvocations(
 			@Parameter(description = "Type of the resource", required = true) @QueryParam("resource_type") String resourceType,
 			@Parameter(description = "Id of the resource", required = true) @QueryParam("resource_id") String resourceId,
-			@Parameter(description = "Start of the period, RFC 3339, inclusive") @QueryParam("from") String from,
-			@Parameter(description = "End of the period, RFC 3339, exclusive") @QueryParam("to") String to,
+			@Parameter(description = "Start of the period, RFC 3339, inclusive", required = true) @QueryParam("from") String from,
+			@Parameter(description = "End of the period, RFC 3339, exclusive", required = true) @QueryParam("to") String to,
 			@Parameter(description = "Opaque cursor returned as next_cursor by the previous page") @QueryParam("cursor") String cursor,
-			@Parameter(description = "Page size, 1-1000") @QueryParam("count") @DefaultValue("100") int count);
+			@Parameter(description = "Page size, at most traceConfiguration.investigationMaxPageSize (default 1000, never above 1000), default 100") @QueryParam("count") @DefaultValue("100") int count);
 
 }

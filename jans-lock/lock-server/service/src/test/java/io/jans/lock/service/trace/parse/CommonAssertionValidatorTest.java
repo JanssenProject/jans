@@ -913,15 +913,27 @@ class CommonAssertionValidatorTest extends BaseLockServiceTest {
 	}
 
 	@Test
-	void testValidate_mvpKindSessionIdLongerThanExecutionIdLimit_stillAccepted() throws IOException {
+	void testValidate_mvpKindSessionIdLongerThanExecutionIdLimit_throwsLength() throws IOException {
 		ObjectNode root = loadFixture();
-		set(root, TextNode.valueOf("s".repeat(300)), "trace", "session_id");
+		set(root, TextNode.valueOf("s".repeat(256)), "trace", "session_id");
+		set(root, TextNode.valueOf("https://idp.example.org"), "trace", "session_issuer");
+		ParsedAssertion assertion = assertionOf(root);
+
+		TraceValidationException ex = assertThrows(TraceValidationException.class, () -> validator.validate(assertion));
+
+		assertEquals("length:trace.session_id", ex.getReason());
+	}
+
+	@Test
+	void testValidate_mvpKindSessionIdAtExecutionIdLimit_accepted() throws IOException {
+		ObjectNode root = loadFixture();
+		set(root, TextNode.valueOf("s".repeat(255)), "trace", "session_id");
 		set(root, TextNode.valueOf("https://idp.example.org"), "trace", "session_issuer");
 		ParsedAssertion assertion = assertionOf(root);
 
 		validator.validate(assertion);
 
-		assertEquals(300, assertion.getSessionId().length());
+		assertEquals(255, assertion.getSessionId().length());
 		assertEquals("https://idp.example.org", assertion.getSessionIssuer());
 	}
 

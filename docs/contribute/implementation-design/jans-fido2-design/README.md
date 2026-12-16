@@ -14,20 +14,20 @@ Janssen's FIDO2 server - a component inside the Janssen project enables users of
 2. The FIDO2 server implements the [FIDO Metadata Service (MDS3)](https://fidoalliance.org/metadata/metadata-service-overview/) defined by FIDO Alliance.
 3. The FIDO2 server stores user data into the same persistence store as the Jans-Auth server. (PostgreSQL, MySQL etc.)
 
-### Components of the FIDO2 ecosystem in Janssen
+### Components of the FIDO2 ecosystem in Janssen Server
 
 
 ![FIDO2 ecosystem](../../../assets/fido2-components.png)
 
 [Diagram reference](../../../assets/fido2-components.drawio)
 
- 1. **User**: User of an application, the one who possesses the Authenticator and who's role is to pass the Test of User Presence (TUP) (touch device, look, speak etc.).
+ 1. **User**: User of an application, the one who possesses the Authenticator and whose role is to pass the Test of User Presence (TUP) (touch device, look, speak etc.).
 
  2. **WebAuthn API**:
     * A global web standard for password-less FIDO2 authentication, implemented by most browsers (Google Chrome, Mozilla Firefox, Microsoft Edge, Apple Safari, Opera, Microsoft edge).
     * It provides clients access to the underlying capabilities of the Authenticator.
     * WebAuthn offers a very good user experience, there is no need for any additional browser plugin to be installed.
-    * WebAuthn API: enables clients to make requests to authenticators with regards to :
+    * WebAuthn API: enables clients to make requests to authenticators with regard to :
        - creation of a new key-pair
        - provide an assertion about a key
        - report capabilities (capability exists but not offered in Janssen's FIDO2 offering)
@@ -66,7 +66,7 @@ Response:
     2. Assertion
     The authenticator credentials obtained after querying the WebAuthn API is forwarded to the FIDO2 server for attestation or assertion.
 
- 7. **Interception script** : In the Janssen ecosystem, the authentication flow that comprises of the calls to WebAuthn API and the FIDO server is achieved using an interception script, details of it can be found in the [Passkey Interception Script guide](../../../script-catalog/person_authentication/passkey/README.md).
+ 7. **Interception script** : In the Janssen ecosystem, the authentication flow that consists of the calls to WebAuthn API and the FIDO server is achieved using an interception script, details of it can be found in the [Passkey Interception Script guide](../../../script-catalog/person_authentication/passkey/README.md).
 
 
 ### Attestation formats supported by Janssen's FIDO server

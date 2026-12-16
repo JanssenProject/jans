@@ -7,10 +7,12 @@
 package io.jans.lock.service.trace.investigate;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
+import java.util.function.Function;
 
-import io.jans.lock.service.trace.TraceConstants;
+import io.jans.lock.service.trace.model.IndexPosition;
 import io.jans.lock.service.trace.model.StoredTraceRecord;
 import io.jans.lock.service.trace.store.TraceKeys;
 import io.jans.lock.service.trace.store.TraceStore;
@@ -19,8 +21,9 @@ import jakarta.inject.Inject;
 
 /**
  * Builds the item views of the two investigation queries (MVP+1 §7.4, LOCK-21, LOCK-22) from the
- * indexes and {@link TraceLinkResolver}. The REST layer adds parameter checks, the period, paging and
- * the wire shape; this class keeps the store order {@code (signed_at, record key)}. Links are computed
+ * indexes and {@link TraceLinkResolver}. The REST layer adds parameter checks, the period, the cursor
+ * encoding and the wire shape; this class pages by keyset in the store order
+ * {@code (signed_at, record key)}. Links are computed
  * per item with their own store lookups (N+1, shortcut С6 of the plan); the demo pages hold few items.
  *
  * @author Yuriy Movchan
@@ -47,39 +50,49 @@ public class TraceInvestigationService {
 	}
 
 	/**
-	 * Executions started by a person (LOCK-21): the {@code EXECUTION_STARTED} records found through the
-	 * initiator index of {@code (issuer, sub)}, with {@code signed_at} in
-	 * {@code [fromSecInclusive, toSecExclusive)}, in store order, at most {@code limit}.
+	 * Executions started by a person (LOCK-21): the records found through the initiator index of
+	 * {@code (issuer, sub)}, with {@code signed_at} in {@code [fromSecInclusive, toSecExclusive)},
+	 * strictly after {@code after} when it is not {@code null}, in store order, at most {@code limit}
+	 * per page. The initiator index is written only for {@code EXECUTION_STARTED} records.
 	 */
-	public List<ExecutionItem> findExecutionsByInitiator(String domainId, String issuer, String sub,
-			long fromSecInclusive, long toSecExclusive, int limit) {
+	public InvestigationPage<ExecutionItem> findExecutionsByInitiator(String domainId, String issuer, String sub,
+			long fromSecInclusive, long toSecExclusive, IndexPosition after, int limit) {
 		String key = traceKeys.initiatorKey(domainId, issuer, sub);
-		List<ExecutionItem> items = new ArrayList<>();
-		for (StoredTraceRecord record : traceStore.findRecordsByIndexKey(domainId, key, fromSecInclusive,
-				toSecExclusive, limit)) {
-			if (TraceConstants.EVENT_KIND_EXECUTION_STARTED.equals(record.getEventKind())) {
-				items.add(buildExecutionItem(record));
-			}
-		}
-		return items;
+		return page(domainId, key, fromSecInclusive, toSecExclusive, after, limit, this::buildExecutionItem);
 	}
 
 	/**
-	 * Invocations on a resource (LOCK-22): the {@code CAPABILITY_INVOKED} records found through the
-	 * resource index of {@code (resourceType, resourceId)}, with {@code signed_at} in
-	 * {@code [fromSecInclusive, toSecExclusive)}, in store order, at most {@code limit}.
+	 * Invocations on a resource (LOCK-22): the records found through the resource index of
+	 * {@code (resourceType, resourceId)}, with {@code signed_at} in
+	 * {@code [fromSecInclusive, toSecExclusive)}, strictly after {@code after} when it is not
+	 * {@code null}, in store order, at most {@code limit} per page. The resource index is written only
+	 * for {@code CAPABILITY_INVOKED} records.
 	 */
-	public List<InvocationItem> findInvocationsByResource(String domainId, String resourceType, String resourceId,
-			long fromSecInclusive, long toSecExclusive, int limit) {
+	public InvestigationPage<InvocationItem> findInvocationsByResource(String domainId, String resourceType,
+			String resourceId, long fromSecInclusive, long toSecExclusive, IndexPosition after, int limit) {
 		String key = traceKeys.resourceKey(domainId, resourceType, resourceId);
-		List<InvocationItem> items = new ArrayList<>();
-		for (StoredTraceRecord record : traceStore.findRecordsByIndexKey(domainId, key, fromSecInclusive,
-				toSecExclusive, limit)) {
-			if (TraceConstants.EVENT_KIND_CAPABILITY_INVOKED.equals(record.getEventKind())) {
-				items.add(buildInvocationItem(record));
-			}
+		return page(domainId, key, fromSecInclusive, toSecExclusive, after, limit, this::buildInvocationItem);
+	}
+
+	private <T> InvestigationPage<T> page(String domainId, String indexKey, long fromSecInclusive,
+			long toSecExclusive, IndexPosition after, int limit, Function<StoredTraceRecord, T> itemBuilder) {
+		if (limit <= 0) {
+			return new InvestigationPage<>(Collections.emptyList(), null, false);
 		}
-		return items;
+		List<StoredTraceRecord> records = traceStore.findRecordsByIndexKey(domainId, indexKey, fromSecInclusive,
+				toSecExclusive, after, limit + 1);
+		boolean hasMore = records.size() > limit;
+		List<StoredTraceRecord> pageRecords = hasMore ? records.subList(0, limit) : records;
+		List<T> items = new ArrayList<>(pageRecords.size());
+		for (StoredTraceRecord record : pageRecords) {
+			items.add(itemBuilder.apply(record));
+		}
+		IndexPosition last = null;
+		if (!pageRecords.isEmpty()) {
+			StoredTraceRecord lastRecord = pageRecords.get(pageRecords.size() - 1);
+			last = new IndexPosition(lastRecord.getSignedAt(), traceKeys.recordKey(lastRecord.getIdentity()));
+		}
+		return new InvestigationPage<>(items, last, hasMore);
 	}
 
 	/** @param bootstrap an {@code EXECUTION_STARTED} record */

@@ -114,7 +114,6 @@ impl MockLock {
                         "log_endpoint": format!("{base}/audit/log"),
                         "health_endpoint": format!("{base}/audit/health"),
                         "telemetry_endpoint": format!("{base}/audit/telemetry"),
-                        "trace_bulk_endpoint": format!("{base}{BULK_PATH}"),
                     },
                     "config": {
                         "config_endpoint": format!("{base}/config"),
@@ -123,6 +122,18 @@ impl MockLock {
                         "schema_endpoint": format!("{base}/config/schema"),
                         "sse_endpoint": format!("{base}/sse"),
                     },
+                })
+                .to_string(),
+            )
+            .create_async()
+            .await;
+        server
+            .mock("GET", "/.well-known/govops-trace-configuration")
+            .with_body(
+                json!({
+                    "version": "1.0",
+                    "issuer": base,
+                    "audit": { "trace_bulk_endpoint": format!("{base}{BULK_PATH}") },
                 })
                 .to_string(),
             )

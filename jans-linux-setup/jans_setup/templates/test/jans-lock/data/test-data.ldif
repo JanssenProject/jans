@@ -30,6 +30,7 @@ jansTrustedClnt: FALSE
 jansScope: inum=4000.01.3,ou=scopes,o=jans
 jansScope: inum=4000.01.4,ou=scopes,o=jans
 jansScope: inum=4000.01.5,ou=scopes,o=jans
+jansScope: inum=4000.01.9,ou=scopes,o=jans
 
 dn: inum=%(lock_audit_test_client_id)s,ou=clients,o=jans
 objectClass: jansClnt

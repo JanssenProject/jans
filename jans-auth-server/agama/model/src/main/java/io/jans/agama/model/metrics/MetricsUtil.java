@@ -30,7 +30,9 @@ public class MetricsUtil {
             }
             
             int fmsLen = fms.size();
-            if (fmsLen == 0) continue;
+            if (fmsLen == 0) {
+                continue;
+            }
             
             FlowMetrics acc = new FlowMetrics();            
             IntHMap tv = acc.getTemplateViews();
@@ -129,7 +131,9 @@ public class MetricsUtil {
         Set<Integer> keys = map.keySet();
         int sz = keys.size();
         
-        if (sz <= cap) return map;
+        if (sz <= cap) {
+            return map;
+        }
         
         IntHMap frequent = new IntHMap();
         int chunk = sz / cap;       //chunk is greater than zero

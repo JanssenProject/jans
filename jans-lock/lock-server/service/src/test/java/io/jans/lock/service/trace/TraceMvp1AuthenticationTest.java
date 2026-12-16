@@ -620,6 +620,28 @@ public class TraceMvp1AuthenticationTest {
 		assertEquals(kind, harness.getRecord(DOMAIN, recordId, PRODUCER).getEventKind());
 	}
 
+	@ParameterizedTest
+	@ValueSource(strings = { "AUTHORIZATION_DECISION", "CAPABILITY_INVOKED", "RUNTIME_EFFECT" })
+	void lock5_mvpKindSessionIdLongerThan255_rejected(String kind) {
+		KeyPair keyPair = registerProducer();
+		String json = mvpBuilder(kind).sessionId("s".repeat(256)).sessionIssuer(SESSION_ISSUER).genesis()
+				.sign(keyPair.getPrivate());
+
+		assertRejectedInvalidAssertion(json, "length:trace.session_id");
+	}
+
+	@ParameterizedTest
+	@ValueSource(strings = { "AUTHORIZATION_DECISION", "CAPABILITY_INVOKED", "RUNTIME_EFFECT" })
+	void lock5_mvpKindSessionIdOfExactly255_accepted(String kind) {
+		KeyPair keyPair = registerProducer();
+		String recordId = TraceRecordBuilder.freshRecordId();
+		String json = mvpBuilder(kind).recordId(recordId).sessionId("s".repeat(255)).sessionIssuer(SESSION_ISSUER)
+				.genesis().sign(keyPair.getPrivate());
+
+		assertTrue(harness.ingest(json, ctx()).isAccepted());
+		assertEquals(kind, harness.getRecord(DOMAIN, recordId, PRODUCER).getEventKind());
+	}
+
 	private static TraceRecordBuilder mvpBuilder(String kind) {
 		TraceRecordBuilder builder;
 		switch (kind) {

@@ -15,7 +15,6 @@ import jakarta.inject.Singleton;
 import java.lang.annotation.Annotation;
 import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
-import java.lang.ClassCastException;
 import java.util.HashSet;
 import java.util.Set;
 

@@ -191,9 +191,8 @@ public final class StoredTraceRecord {
 
 	/**
 	 * @return the derived session, initiator and resource index keys computed at ingestion, as an
-	 *         unmodifiable list, never {@code null}. Records read back from the database carry an
-	 *         empty list: the keys live only in the indexed column and are never part of
-	 *         {@link #getTokenRefs()}
+	 *         unmodifiable list, never {@code null}. They are stored in their own column and are
+	 *         never part of {@link #getTokenRefs()}
 	 */
 	public List<String> getIndexKeys() {
 		return indexKeys;
