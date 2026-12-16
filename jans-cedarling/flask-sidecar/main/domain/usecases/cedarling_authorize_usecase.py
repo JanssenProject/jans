@@ -66,20 +66,24 @@ class CedarlingAuthorizeUseCase:
         self.authzen_service = authzen_service
 
     def execute(self, input_port: CedarlingAuthorizeInputPort) -> Decision:
-        if "properties" not in input_port.subject:
-            abort(422, message="No token mapping provided")
-        if "properties" not in input_port.resource:
-            abort(422, message="No resource data provided")
-        resource = input_port.resource["properties"]
-        tokens = input_port.subject["properties"]["tokens"]
+        tokens = (input_port.subject.get("properties") or {}).get("tokens")
+        if tokens is None:
+            tokens = []
+        props = input_port.resource.get("properties") or {}
+        mapping = props.get("cedar_entity_mapping")
+        if mapping is None:
+            mapping = {
+                "entity_type": input_port.resource["type_field"],
+                "id": input_port.resource["id"],
+            }
+        resource = resource_from_data({**props, "cedar_entity_mapping": mapping})
         action = input_port.action["name"]
         context = input_port.context if input_port.context else {}
         token_list = [Token(**i) for i in tokens]
-        resource_class = resource_from_data(resource)
         cedarling_request = CedarlingRequest(
             token_list,
             action,
-            resource_class,
+            resource,
             context,
             trace_correlation_from_headers(input_port.trace_headers),
         )
