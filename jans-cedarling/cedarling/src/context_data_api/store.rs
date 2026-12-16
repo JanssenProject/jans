@@ -61,10 +61,7 @@ impl DataStore {
 
         let sparkv_config = SparKVConfig {
             max_items: config.max_entries,
-            max_ttl: config.max_ttl.map_or_else(
-                || ChronoDuration::seconds(MAX_TTL_SECS),
-                std_duration_to_chrono_duration,
-            ),
+            max_ttl: std_duration_to_chrono_duration(config.effective_max_ttl()),
             auto_clear_expired: true,
             earliest_expiration_eviction: false,
         };
@@ -137,7 +134,7 @@ impl DataStore {
             Err(InvalidTtl::Overflow) => {
                 let err = DataError::TTLExceeded {
                     requested: effective_ttl,
-                    max: longest_ttl_from(now).min(self.storage_max_ttl()),
+                    max: longest_ttl_from(now).min(self.config.effective_max_ttl()),
                 };
                 self.metrics.record_error(&err);
                 return Err(err);
@@ -181,9 +178,10 @@ impl DataStore {
                 size: entry_size,
                 max: self.config.max_entry_size,
             }),
+            // Only an explicit TTL gets here: `validate` keeps `default_ttl` within the limit.
             Err(SparKVError::TtlTooLong) => Some(DataError::TTLExceeded {
                 requested: ttl.unwrap_or_default(),
-                max: self.storage_max_ttl(),
+                max: self.config.effective_max_ttl(),
             }),
         };
         if let Some(err) = refused {
@@ -193,13 +191,6 @@ impl DataStore {
 
         self.metrics.record_data_push();
         Ok(())
-    }
-
-    /// The longest TTL the storage accepts, as `new` configures it.
-    fn storage_max_ttl(&self) -> StdDuration {
-        self.config
-            .max_ttl
-            .unwrap_or(StdDuration::from_secs(MAX_TTL_SECS as u64))
     }
 
     /// Get a value from the store by key.
