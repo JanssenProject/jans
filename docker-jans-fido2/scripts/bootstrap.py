@@ -221,7 +221,7 @@ class PersistenceSetup:
     def ldif_files(self) -> list[str]:
         return [
             "/app/templates/jans-fido2/fido2.ldif",
-            "/app/templates/jans-fido2/docuemts.ldif",
+            "/app/templates/jans-fido2/documents.ldif",
         ]
 
     def import_ldif_files(self) -> None:
