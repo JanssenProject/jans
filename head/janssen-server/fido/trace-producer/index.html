@@ -2556,8 +2556,9 @@ are cached per issuer and client, and a token is only used with the credentials 
 <h3 id="retry">Retry<a class="headerlink" href="#retry" title="Permanent link">#</a></h3>
 <p>Delivery follows the GovOps TRACE Collector API, section 10.3.</p>
 <ul>
-<li>Retried: network failures, HTTP <code>429</code>, HTTP <code>5xx</code>, and any response whose error body sets
+<li>Retried: network failures, HTTP <code>401</code>, HTTP <code>429</code>, HTTP <code>5xx</code>, and any response whose error body sets
   <code>"retryable": true</code>.</li>
+<li>A <code>401</code> also drops the cached access token, so the next attempt requests a new one.</li>
 <li>Not retried: any other <code>4xx</code>, and any response whose error body sets <code>"retryable": false</code>. A rejected record
   is not sent again.</li>
 <li>A record gets at most 5 attempts. Before retry <em>k</em> the producer waits a random time between 0 and
@@ -2572,7 +2573,6 @@ stops the delivery, and nothing more is sent under the old settings.</p>
 <h3 id="current-limits">Current limits<a class="headerlink" href="#current-limits" title="Permanent link">#</a></h3>
 <ul>
 <li>Records are sent one at a time. Bulk and batched delivery are not implemented.</li>
-<li>A <code>401</code> is not retried, so a token that Lock revokes stays rejected until the cached copy expires.</li>
 </ul>
 
 
