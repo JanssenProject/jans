@@ -24,6 +24,9 @@ pub(crate) const MAX_EXPONENTIAL_DELAY: Duration = Duration::from_secs(300);
 pub(crate) enum Backoff {
     /// Doubles from `base` up to `cap`.
     Exponential { base: Duration, cap: Duration },
+    /// As `Exponential`, but each delay is a random half to all of it, so PDPs that
+    /// failed together do not retry together.
+    Jittered { base: Duration, cap: Duration },
 }
 
 impl Backoff {
@@ -39,13 +42,27 @@ impl Backoff {
         Self::Exponential { base, cap }
     }
 
+    /// The same doubling, each delay cut at random to between half and all of it.
+    pub(crate) const fn jittered(self) -> Self {
+        match self {
+            Self::Exponential { base, cap } | Self::Jittered { base, cap } => {
+                Self::Jittered { base, cap }
+            },
+        }
+    }
+
     /// The delay before retry number `retry`, `0` being the first.
     pub(crate) fn delay(self, retry: u32) -> Duration {
-        match self {
-            Self::Exponential { base, cap } => 2u32
-                .checked_pow(retry)
+        let doubled = |base: Duration, cap: Duration| {
+            2u32.checked_pow(retry)
                 .and_then(|factor| base.checked_mul(factor))
-                .map_or(cap, |delay| delay.min(cap)),
+                .map_or(cap, |delay| delay.min(cap))
+        };
+        match self {
+            Self::Exponential { base, cap } => doubled(base, cap),
+            Self::Jittered { base, cap } => {
+                doubled(base, cap).mul_f64(rand::random_range(0.5..=1.0))
+            },
         }
     }
 }
@@ -262,6 +279,27 @@ mod tests {
             Duration::from_secs(600),
             "a base longer than the cap is the cap"
         );
+    }
+
+    #[test]
+    fn jittered_delay_is_half_to_all_of_the_exponential_one() {
+        let exponential = Backoff::exponential(Duration::from_secs(10));
+        let jittered = exponential.jittered();
+        for retry in [0, 3, 8] {
+            let full = exponential.delay(retry);
+            let delays: Vec<Duration> = (0..50).map(|_| jittered.delay(retry)).collect();
+            assert!(
+                delays
+                    .iter()
+                    .all(|delay| full / 2 <= *delay && *delay <= full),
+                "retry {retry}: every delay should be between {:?} and {full:?}, got {delays:?}",
+                full / 2
+            );
+            assert!(
+                delays.iter().any(|delay| *delay != delays[0]),
+                "retry {retry}: PDPs should not all wait the same, got {delays:?}"
+            );
+        }
     }
 
     #[tokio::test]

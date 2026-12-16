@@ -934,7 +934,8 @@ impl DiscoverSink for PendingTraceSink {
         let policy = RetryPolicy {
             backoff: Backoff::exponential(
                 self.setup.http_conf.retry_delay.max(MIN_REDISCOVERY_DELAY),
-            ),
+            )
+            .jittered(),
             max_retries: u32::MAX,
         };
         let found = retry(policy, || async {
