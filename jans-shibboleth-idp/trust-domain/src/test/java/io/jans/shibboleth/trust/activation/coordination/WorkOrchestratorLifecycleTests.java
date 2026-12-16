@@ -2,6 +2,7 @@ package io.jans.shibboleth.trust.activation.coordination;
 
 import io.jans.shibboleth.trust.activation.model.TrustRelationshipRef;
 import io.jans.shibboleth.trust.activation.model.WorkItemActivation;
+import io.jans.shibboleth.trust.activation.model.WorkItemId;
 import io.jans.shibboleth.trust.activation.model.WorkItemState;
 import io.jans.shibboleth.trust.activation.workers.Worker;
 import io.jans.shibboleth.trust.activation.workers.WorkerId;
@@ -145,7 +146,7 @@ public class WorkOrchestratorLifecycleTests {
         final List<ActivationStatus> statuses = new ArrayList<>();
 
         @Override
-        public void finalizeActivation(TrustRelationshipRef trustRelationshipId, ActivationDiagnostics diagnostics) {
+        public void finalizeActivation(WorkItemId itemId, TrustRelationshipRef trustRelationshipId, ActivationDiagnostics diagnostics) {
 
             statuses.add(diagnostics.getStatus());
         }

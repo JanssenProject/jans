@@ -145,7 +145,7 @@ public final class FlakyWorkItemRepository implements WorkItemRepository {
     }
 
     @Override
-    public Result<Void> clearCurrentEpisode(TrustRelationshipRef trustRelationshipId, WorkItemId expectedWorkItemId) {
+    public Result<Boolean> clearCurrentEpisode(TrustRelationshipRef trustRelationshipId, WorkItemId expectedWorkItemId) {
 
         if (trips(CLEAR_CURRENT_EPISODE)) {
             return Result.failure(TestStorageError.instance());

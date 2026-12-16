@@ -435,12 +435,26 @@ public final class WorkOrchestrator {
             return Result.failure(NotLeaseHolder.instance());
         }
 
-        finalizePort.finalizeActivation(item.trustRelationshipId(), diagnostics);
-
         if (diagnostics.getStatus() == ActivationStatus.NO_DATA) {
+
+            finalizePort.finalizeActivation(id, item.trustRelationshipId(), diagnostics);
 
             return WorkItemActivation.assigned(item, current);
         }
+
+        Result<Boolean> episodeWon = workItems.clearCurrentEpisode(item.trustRelationshipId(), id);
+
+        if (episodeWon.isFailure()) {
+
+            return Result.failure(episodeWon.getError());
+        }
+
+        if (!episodeWon.getValue()) {
+
+            return Result.failure(StaleReport.instance());
+        }
+
+        finalizePort.finalizeActivation(id, item.trustRelationshipId(), diagnostics);
 
         Result<WorkItem> completed = item.complete(now);
 

@@ -42,7 +42,7 @@ public interface WorkItemRepository {
     /**
      * Clear the current-episode pointer for a trust relationship only when it still points at the expected
      * work item. Idempotent: succeeds when the pointer is already absent or names another work item, without
-     * removing a replacement pointer.
+     * removing a replacement pointer. The returned boolean reports whether the pointer was actually cleared.
      */
-    Result<Void> clearCurrentEpisode(TrustRelationshipRef trustRelationshipId, WorkItemId expectedWorkItemId);
+    Result<Boolean> clearCurrentEpisode(TrustRelationshipRef trustRelationshipId, WorkItemId expectedWorkItemId);
 }

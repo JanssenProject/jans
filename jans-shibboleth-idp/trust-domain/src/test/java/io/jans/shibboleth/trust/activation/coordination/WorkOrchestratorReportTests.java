@@ -3,8 +3,12 @@ package io.jans.shibboleth.trust.activation.coordination;
 import io.jans.shibboleth.trust.activation.error.NotLeaseHolder;
 import io.jans.shibboleth.trust.activation.error.StaleReport;
 import io.jans.shibboleth.trust.activation.model.TrustRelationshipRef;
+import io.jans.shibboleth.trust.activation.model.WorkItem;
 import io.jans.shibboleth.trust.activation.model.WorkItemActivation;
+import io.jans.shibboleth.trust.activation.model.WorkItemId;
 import io.jans.shibboleth.trust.activation.model.WorkItemState;
+import io.jans.shibboleth.trust.activation.model.WorkItemType;
+import io.jans.shibboleth.trust.activation.repository.WorkItemRepository;
 import io.jans.kernel.Result;
 import io.jans.shibboleth.trust.activation.workers.Worker;
 import io.jans.shibboleth.trust.activation.workers.WorkerId;
@@ -215,13 +219,85 @@ public class WorkOrchestratorReportTests {
         assertThat(after.state()).isEqualTo(WorkItemState.ASSIGNED);
     }
 
+    @Test
+    @DisplayName("GIVEN a report that passes the early episode check WHEN a newer episode is installed before finalization THEN the report is rejected as StaleReport and the finalizer is not invoked")
+    public void shouldNotFinalize_whenEpisodeSupersededBetweenCheckAndCall() {
+
+        InstallingReplacementOnClearRepository items = new InstallingReplacementOnClearRepository();
+        WorkOrchestrator local =
+            WorkOrchestrator.create(clock::get, LEASE_TTL, HEARTBEAT_TTL, NO_EVENTS, finalizePort,
+                items, new FakeLeaseRepository(), new FakeWorkerRepository()).getValue();
+
+        TrustRelationshipRef tr = aTrustRelationship();
+        WorkItemActivation pending = local.onActivationRequested(tr, PROCESS_AGGREGATE_METADATA).getValue();
+        WorkItemActivation assigned = local.claim(pending.id(), worker("w@host", NOW)).getValue();
+
+        WorkItem replacement = WorkItem.create(PROCESS_AGGREGATE_METADATA, tr, NOW).getValue();
+        items.installOnClear(replacement);
+        items.save(replacement);
+
+        Result<WorkItemActivation> result = local.report(assigned.id(), assigned.generation().getValue(), diagnostics(ActivationStatus.SUCCEEDED, "w@host"));
+
+        assertThat(result.isFailure()).isTrue();
+        assertThat(result.getError()).isInstanceOf(StaleReport.class);
+        assertThat(finalizePort.count()).isZero();
+    }
+
+    static final class InstallingReplacementOnClearRepository implements WorkItemRepository {
+
+        private final FakeWorkItemRepository delegate = new FakeWorkItemRepository();
+        private WorkItem replacement;
+
+        void installOnClear(WorkItem replacement) {
+            this.replacement = replacement;
+        }
+
+        @Override
+        public Result<WorkItem> save(WorkItem workItem) {
+            return delegate.save(workItem);
+        }
+
+        @Override
+        public Result<WorkItem> findById(WorkItemId id) {
+            return delegate.findById(id);
+        }
+
+        @Override
+        public Result<Void> delete(WorkItemId id) {
+            return delegate.delete(id);
+        }
+
+        @Override
+        public Result<List<WorkItem>> findClaimableCandidates(WorkItemType type) {
+            return delegate.findClaimableCandidates(type);
+        }
+
+        @Override
+        public Result<Void> assignCurrentEpisode(TrustRelationshipRef trustRelationshipId, WorkItemId workItemId) {
+            return delegate.assignCurrentEpisode(trustRelationshipId, workItemId);
+        }
+
+        @Override
+        public Result<WorkItemId> currentEpisode(TrustRelationshipRef trustRelationshipId) {
+            return delegate.currentEpisode(trustRelationshipId);
+        }
+
+        @Override
+        public Result<Boolean> clearCurrentEpisode(TrustRelationshipRef trustRelationshipId, WorkItemId expectedWorkItemId) {
+
+            delegate.assignCurrentEpisode(trustRelationshipId, replacement.id());
+
+            return delegate.clearCurrentEpisode(trustRelationshipId, expectedWorkItemId);
+        }
+    }
+
     static final class RecordingFinalizePort implements FinalizeActivationPort {
 
         final List<TrustRelationshipRef> refs = new ArrayList<>();
         final List<ActivationDiagnostics> diagnostics = new ArrayList<>();
 
         @Override
-        public void finalizeActivation(TrustRelationshipRef trustRelationshipId, ActivationDiagnostics activationDiagnostics) {
+        public void finalizeActivation(WorkItemId itemId, TrustRelationshipRef trustRelationshipId, ActivationDiagnostics activationDiagnostics) {
 
             refs.add(trustRelationshipId);
             diagnostics.add(activationDiagnostics);

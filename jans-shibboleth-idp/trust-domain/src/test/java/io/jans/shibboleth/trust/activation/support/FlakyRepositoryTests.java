@@ -118,7 +118,7 @@ public class FlakyRepositoryTests {
         items.save(item);
         items.assignCurrentEpisode(tr, item.id());
 
-        Result<Void> failedClear = items.clearCurrentEpisode(tr, item.id());
+        Result<Boolean> failedClear = items.clearCurrentEpisode(tr, item.id());
 
         assertThat(failedClear.isFailure()).isTrue();
         assertThat(failedClear.getError()).isInstanceOf(TestStorageError.class);

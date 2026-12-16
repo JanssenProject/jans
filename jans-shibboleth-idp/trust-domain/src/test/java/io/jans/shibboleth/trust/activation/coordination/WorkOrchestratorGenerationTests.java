@@ -32,7 +32,7 @@ public class WorkOrchestratorGenerationTests {
     private static final Duration LEASE_TTL = Duration.ofSeconds(30);
     private static final Duration HEARTBEAT_TTL = Duration.ofSeconds(30);
     private static final ActivationEventSink NO_EVENTS = event -> { };
-    private static final FinalizeActivationPort NO_FINALIZE = (ref, diagnostics) -> { };
+    private static final FinalizeActivationPort NO_FINALIZE = (itemId, ref, diagnostics) -> { };
 
     private final AtomicReference<Instant> clock = new AtomicReference<>(NOW);
     private final FakeWorkItemRepository workItems = new FakeWorkItemRepository();

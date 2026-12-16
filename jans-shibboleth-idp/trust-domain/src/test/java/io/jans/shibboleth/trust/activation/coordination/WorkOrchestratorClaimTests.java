@@ -34,7 +34,7 @@ public class WorkOrchestratorClaimTests {
     private static final TimeSource CLOCK = () -> NOW;
     private static final Duration LEASE_TTL = Duration.ofSeconds(30);
     private static final Duration HEARTBEAT_TTL = Duration.ofSeconds(30);
-    private static final FinalizeActivationPort NO_FINALIZE = (ref, diagnostics) -> { };
+    private static final FinalizeActivationPort NO_FINALIZE = (itemId, ref, diagnostics) -> { };
 
     private final List<ActivationEvent> emitted = new ArrayList<>();
     private final WorkOrchestrator orchestrator = WorkOrchestrator.create(CLOCK, LEASE_TTL, HEARTBEAT_TTL, emitted::add, NO_FINALIZE, new FakeWorkItemRepository(), new FakeLeaseRepository(), new FakeWorkerRepository()).getValue();

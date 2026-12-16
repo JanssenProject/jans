@@ -93,18 +93,20 @@ public final class FakeWorkItemRepository implements WorkItemRepository {
     }
 
     @Override
-    public Result<Void> clearCurrentEpisode(TrustRelationshipRef trustRelationshipId, WorkItemId expectedWorkItemId) {
+    public Result<Boolean> clearCurrentEpisode(TrustRelationshipRef trustRelationshipId, WorkItemId expectedWorkItemId) {
 
         if (expectedWorkItemId == null) {
 
             return Result.failure(RequiredValueMissing.forField(WorkItemRepository.class, "expectedWorkItemId"));
         }
 
-        if (expectedWorkItemId.equals(currentByTr.get(trustRelationshipId))) {
+        boolean cleared = expectedWorkItemId.equals(currentByTr.get(trustRelationshipId));
+
+        if (cleared) {
 
             currentByTr.remove(trustRelationshipId);
         }
 
-        return Result.success(null);
+        return Result.success(cleared);
     }
 }
