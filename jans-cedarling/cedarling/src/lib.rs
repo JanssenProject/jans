@@ -28,10 +28,8 @@ mod jwt;
 mod lock;
 mod log;
 mod rt;
+mod sparkv;
 mod trace;
-// is reexported in hidden bindings module
-#[doc(hidden)]
-pub mod sparkv;
 
 #[cfg(not(target_arch = "wasm32"))]
 #[cfg(feature = "blocking")]
@@ -120,7 +118,6 @@ pub mod bindings {
         AuthorizationLogInfo, Decision, Diagnostics, LogEntry, PolicyEvaluationError,
     };
     pub use crate::rt::spawn_task;
-    pub use crate::sparkv;
     pub use serde_json;
     pub use serde_saphyr;
 }
