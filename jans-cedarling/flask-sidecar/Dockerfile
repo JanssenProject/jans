@@ -38,6 +38,10 @@ COPY --from=deps --chown=1000:1000 /api /api
 COPY --chown=1000:1000 docker-entrypoint.sh /
 RUN chmod +x /docker-entrypoint.sh
 
+ARG GUNICORN_LOG_LEVEL
+ARG CEDARLING_BOOTSTRAP_CONFIG_FILE
+ARG SIDECAR_DEBUG_RESPONSE
+ARG APP_MODE
 
 ENV PATH="/opt/venv/bin:$PATH" \
     FLASK_APP=main.core:app \

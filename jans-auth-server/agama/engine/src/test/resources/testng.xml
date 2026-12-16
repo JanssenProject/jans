@@ -4,6 +4,13 @@
 
     <parameter name="propertiesFile" value="target/test-classes/testng.properties" />
 
+    <test name="binary-persistence">
+        <classes>
+            <class name="io.jans.ads.DeployerArchiveTest" />
+            <class name="io.jans.agama.engine.service.AgamaPersistenceServiceTest" />
+        </classes>
+    </test>
+
     <test name="math" enabled="true">
         <classes>
             <class name="io.jans.agama.test.MathFlowTest" />

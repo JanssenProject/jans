@@ -21,6 +21,12 @@
         </classes>
     </test>
 
+    <test name="Agama Deployment Storage">
+        <classes>
+            <class name="io.jans.configapi.service.auth.AgamaDeploymentsServiceTest" />
+        </classes>
+    </test>
+
 	<test name="Auth Server Config" enabled="true">
         <classes>
             <class name="io.jans.configapi.test.auth.AuthConfigResourceTest" />

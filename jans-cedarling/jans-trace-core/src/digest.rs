@@ -74,6 +74,13 @@ impl fmt::Display for Digest {
     }
 }
 
+/// Serializes as the `sha256:` text, the only form TRACE documents and logs carry.
+impl serde::Serialize for Digest {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.collect_str(self)
+    }
+}
+
 impl FromStr for Digest {
     type Err = ParseDigestError;
 
@@ -112,6 +119,15 @@ mod tests {
 
     const EMPTY_SHA256: &str =
         "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855";
+
+    #[test]
+    fn serializes_as_its_text_form() {
+        assert_eq!(
+            serde_json::to_value(Digest::sha256(b"")).expect("a digest should serialize"),
+            serde_json::Value::from(EMPTY_SHA256),
+            "a digest should serialize as its sha256: text"
+        );
+    }
 
     #[test]
     fn formats_sha256_with_prefix_and_lowercase_hex() {
