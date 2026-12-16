@@ -5,6 +5,7 @@ import io.jans.as.common.service.AttributeService;
 import io.jans.as.model.common.*;
 import io.jans.as.model.configuration.AppConfiguration;
 import io.jans.as.model.util.Util;
+import io.jans.as.server.attestation.AttestationService;
 import io.jans.as.persistence.model.Scope;
 import io.jans.as.persistence.model.ScopeAttributes;
 import io.jans.as.server.authzen.ws.rs.AccessEvaluationDiscoveryService;
@@ -238,6 +239,13 @@ public class DiscoveryService {
         // SSA
         if (appConfiguration.isFeatureEnabled(FeatureFlagType.SSA) && appConfiguration.getSsaConfiguration() != null) {
             jsonObj.put(SSA_ENDPOINT, appConfiguration.getSsaConfiguration().getSsaEndpoint());
+        }
+
+        // Attestation endpoint (hardware-anchored agent identity)
+        if (appConfiguration.isFeatureEnabled(FeatureFlagType.ATTESTATION)) {
+            jsonObj.put(ATTESTATION_ENDPOINT, endpointUrl(AttestationService.ATTESTATION_PATH));
+            jsonObj.put(ATTESTATION_CHALLENGE_ENDPOINT, endpointUrl(AttestationService.CHALLENGE_PATH));
+            Util.putArray(jsonObj, appConfiguration.getAttestationEvidenceFormatsSupported(), ATTESTATION_EVIDENCE_FORMATS_SUPPORTED);
         }
 
         // Client ID Metadata Document (CIMD)

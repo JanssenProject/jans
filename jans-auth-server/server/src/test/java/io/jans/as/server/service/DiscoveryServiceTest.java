@@ -168,4 +168,30 @@ public class DiscoveryServiceTest {
         assertTrue(json.has(ConfigurationResponseClaim.AUTHORIZATION_RESPONSE_ISS_PARAMETER_SUPPORTED));
         assertEquals(Boolean.FALSE, json.optBoolean(ConfigurationResponseClaim.AUTHORIZATION_RESPONSE_ISS_PARAMETER_SUPPORTED));
     }
+
+    @Test
+    public void process_whenAttestationFeatureIsEnabled_shouldReturnAttestationEndpoints() {
+        lenient().when(appConfiguration.isFeatureEnabled(any())).thenReturn(false);
+        lenient().when(appConfiguration.isFeatureEnabled(FeatureFlagType.ATTESTATION)).thenReturn(true);
+        lenient().when(appConfiguration.getEndSessionEndpoint()).thenReturn("https://as.com/jans-auth/restv1/end_session");
+        lenient().when(appConfiguration.getAttestationEvidenceFormatsSupported()).thenReturn(java.util.Arrays.asList("eat+jwt", "azure-cvm-sev-snp+json"));
+
+        final JSONObject json = discoveryService.process();
+
+        assertEquals(json.optString(ConfigurationResponseClaim.ATTESTATION_ENDPOINT), "https://as.com/jans-auth/restv1/attestation");
+        assertEquals(json.optString(ConfigurationResponseClaim.ATTESTATION_CHALLENGE_ENDPOINT), "https://as.com/jans-auth/restv1/attestation/challenge");
+        assertEquals(json.getJSONArray(ConfigurationResponseClaim.ATTESTATION_EVIDENCE_FORMATS_SUPPORTED).length(), 2);
+    }
+
+    @Test
+    public void process_whenAttestationFeatureIsDisabled_shouldNotReturnAttestationEndpoints() {
+        lenient().when(appConfiguration.isFeatureEnabled(any())).thenReturn(false);
+        lenient().when(appConfiguration.getEndSessionEndpoint()).thenReturn("https://as.com/jans-auth/restv1/end_session");
+
+        final JSONObject json = discoveryService.process();
+
+        assertFalse(json.has(ConfigurationResponseClaim.ATTESTATION_ENDPOINT));
+        assertFalse(json.has(ConfigurationResponseClaim.ATTESTATION_CHALLENGE_ENDPOINT));
+        assertFalse(json.has(ConfigurationResponseClaim.ATTESTATION_EVIDENCE_FORMATS_SUPPORTED));
+    }
 }
