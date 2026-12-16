@@ -11,6 +11,7 @@ export type TraceStatus = {
   issues: string[];
   counters: Record<string, number>;
   hints: string[];
+  evidenceError?: string;
 };
 
 let runtime: Runtime | null = null;

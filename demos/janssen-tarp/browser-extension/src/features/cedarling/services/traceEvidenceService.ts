@@ -1,14 +1,21 @@
 import { v4 as uuidv4 } from 'uuid';
 import { assertSecureUrl } from '../../../shared/urlSecurity';
 import { requestClientCredentialsToken } from '../../../shared/clientCredentialsToken';
+import { StorageError, localGet, localRemove, localSet } from '../../../shared/extensionStorage';
 
 const EVIDENCE_PREFIX = 'traceEvidence:';
 const ALARM_PREFIX = 'traceFetch:';
-const READ_CLIENT_STORAGE = 'cedarlingTraceReadClient';
+const READ_CLIENTS_STORAGE = 'cedarlingTraceReadClients';
 export const TRACE_READ_SCOPE = 'https://jans.io/oauth/lock/trace.readonly';
 const FETCH_DELAY_MINUTES = 2;
 const MAX_ENTRIES = 100;
 const STALE_FETCH_MS = 60_000;
+const KIB = 1024;
+const EVIDENCE_BUDGET_BYTES = 5 * KIB * KIB;
+const MAX_STORED_REQUEST_BYTES = 64 * KIB;
+const MAX_STORED_EXECUTION_BYTES = 512 * KIB;
+const EXECUTION_PAGE_SIZE = 1000;
+const MAX_EXECUTION_PAGES = 100;
 
 export type TraceReadClient = {
   clientId: string;
@@ -30,6 +37,7 @@ export type TraceEvidence = {
   recordStatus?: string;
   producerId?: string;
   kid?: string;
+  lockConfigUri?: string;
   trace: {
     execution_id: string;
     execution_authority: string;
@@ -48,26 +56,42 @@ export type TraceEvidence = {
 
 type NewEvidence = Omit<TraceEvidence, 'id' | 'createdAt' | 'fetch'>;
 
-const storageGet = <T>(keys: string[] | null): Promise<Record<string, T>> =>
-  new Promise((resolve) => chrome.storage.local.get(keys, (result) => resolve((result ?? {}) as Record<string, T>)));
+type ReadClients = Record<string, TraceReadClient>;
 
-const storageSet = (items: Record<string, unknown>): Promise<void> =>
-  new Promise((resolve) => chrome.storage.local.set(items, () => resolve()));
+const loadReadClients = async (): Promise<ReadClients> =>
+  (await localGet<ReadClients>([READ_CLIENTS_STORAGE]))[READ_CLIENTS_STORAGE] ?? {};
 
-const storageRemove = (keys: string | string[]): Promise<void> =>
-  new Promise((resolve) => chrome.storage.local.remove(keys, () => resolve()));
+export const readClientItems = async (
+  lockConfigUri: string,
+  client: TraceReadClient | null
+): Promise<Record<string, unknown>> => {
+  const { [lockConfigUri]: _replaced, ...others } = await loadReadClients();
+  return { [READ_CLIENTS_STORAGE]: client ? { ...others, [lockConfigUri]: client } : others };
+};
 
-export const saveTraceReadClient = (client: TraceReadClient): Promise<void> => storageSet({ [READ_CLIENT_STORAGE]: client });
+export const loadTraceReadClient = async (lockConfigUri: string): Promise<TraceReadClient | undefined> =>
+  (await loadReadClients())[lockConfigUri];
 
-export const loadTraceReadClient = async (): Promise<TraceReadClient | undefined> =>
-  (await storageGet<TraceReadClient>([READ_CLIENT_STORAGE]))[READ_CLIENT_STORAGE];
+export const clearTraceReadClient = async (lockConfigUri?: string): Promise<void> => {
+  if (lockConfigUri === undefined) return localRemove(READ_CLIENTS_STORAGE);
+  return localSet(await readClientItems(lockConfigUri, null));
+};
 
-export const clearTraceReadClient = (): Promise<void> => storageRemove(READ_CLIENT_STORAGE);
+const byteSize = (value: unknown): number => new TextEncoder().encode(JSON.stringify(value) ?? '').length;
+
+const formatKib = (bytes: number): string => `${Math.ceil(bytes / KIB)} KiB`;
+
+const limitForStorage = <T>(value: T, maxBytes: number, what: string): T | { omitted: string } => {
+  const size = byteSize(value);
+  return size <= maxBytes
+    ? value
+    : { omitted: `${what} is ${formatKib(size)}; Tarp stores at most ${formatKib(maxBytes)}, so it was not stored.` };
+};
 
 export const isTraceEvidenceKey = (key: string): boolean => key.startsWith(EVIDENCE_PREFIX);
 
 export const listTraceEvidence = async (): Promise<TraceEvidence[]> => {
-  const all = await storageGet<TraceEvidence>(null);
+  const all = await localGet<TraceEvidence>(null);
   return Object.entries(all)
     .filter(([key]) => isTraceEvidenceKey(key))
     .map(([, value]) => value)
@@ -75,15 +99,36 @@ export const listTraceEvidence = async (): Promise<TraceEvidence[]> => {
 };
 
 const getEvidence = async (id: string): Promise<TraceEvidence | undefined> =>
-  (await storageGet<TraceEvidence>([EVIDENCE_PREFIX + id]))[EVIDENCE_PREFIX + id];
+  (await localGet<TraceEvidence>([EVIDENCE_PREFIX + id]))[EVIDENCE_PREFIX + id];
 
-const putEvidence = (entry: TraceEvidence): Promise<void> => storageSet({ [EVIDENCE_PREFIX + entry.id]: entry });
+const putEvidence = async (entry: TraceEvidence): Promise<void> => {
+  const needed = byteSize(entry);
+  const others = (await listTraceEvidence()).filter((e) => e.id !== entry.id);
+  let total = others.reduce((sum, e) => sum + byteSize(e), 0);
+  const evict: string[] = [];
+  for (let i = others.length - 1; i >= 0; i--) {
+    if (others.length - evict.length < MAX_ENTRIES && total + needed <= EVIDENCE_BUDGET_BYTES) break;
+    evict.push(others[i].id);
+    total -= byteSize(others[i]);
+  }
+  if (evict.length > 0) await removeTraceEvidence(evict);
+  try {
+    await localSet({ [EVIDENCE_PREFIX + entry.id]: entry });
+  } catch (err) {
+    if (err instanceof StorageError && err.quotaExceeded) {
+      throw new Error(`Extension storage is full. Remove stored TRACE evidence or other data. (${err.message})`);
+    }
+    throw err;
+  }
+};
 
 const updateFetch = async (id: string, fetch: Partial<TraceEvidence['fetch']>): Promise<void> => {
   const entry = await getEvidence(id);
   if (!entry) return;
   await putEvidence({ ...entry, fetch: { ...entry.fetch, ...fetch } });
 };
+
+const errorMessage = (err: unknown): string => (err instanceof Error ? err.message : String(err));
 
 const scheduleFetch = (id: string, delayMinutes: number) => {
   if (chrome.alarms?.create) {
@@ -108,21 +153,20 @@ const recordTraceEvidence = async (evidence: NewEvidence): Promise<void> => {
   const now = Date.now();
   const entry: TraceEvidence = {
     ...evidence,
-    request: redactRequestTokens(evidence.request),
+    request: limitForStorage(redactRequestTokens(evidence.request), MAX_STORED_REQUEST_BYTES, 'The request') as Record<
+      string,
+      unknown
+    >,
     id: uuidv4(),
     createdAt: new Date(now).toISOString(),
     fetch: { status: 'scheduled', fetchAfter: new Date(now + FETCH_DELAY_MINUTES * 60_000).toISOString() },
   };
   await putEvidence(entry);
-  const existing = await listTraceEvidence();
-  if (existing.length > MAX_ENTRIES) {
-    await removeTraceEvidence(existing.slice(MAX_ENTRIES).map((e) => e.id));
-  }
   scheduleFetch(entry.id, FETCH_DELAY_MINUTES);
 };
 
 export const removeTraceEvidence = async (ids: string[]): Promise<void> => {
-  await storageRemove(ids.map((id) => EVIDENCE_PREFIX + id));
+  await localRemove(ids.map((id) => EVIDENCE_PREFIX + id));
   if (chrome.alarms?.clear) ids.forEach((id) => chrome.alarms.clear(ALARM_PREFIX + id));
 };
 
@@ -138,49 +182,118 @@ export const getTraceReadToken = async (
 export const fetchTraceEvidence = async (id: string): Promise<void> => {
   const entry = await getEvidence(id);
   if (!entry) return;
-  await updateFetch(id, { status: 'fetching', startedAt: new Date().toISOString(), error: undefined });
   try {
-    const client = await loadTraceReadClient();
+    await updateFetch(id, { status: 'fetching', startedAt: new Date().toISOString(), error: undefined });
+    if (!entry.lockConfigUri) {
+      throw new Error('This entry does not record which Lock Server it was sent to, so Tarp does not fetch its records.');
+    }
+    const client = await loadTraceReadClient(entry.lockConfigUri);
     if (!client) {
-      throw new Error('No stored client to fetch TRACE records. Run TRACE setup again with the client ID and secret.');
+      throw new Error(
+        `No stored client for ${entry.lockConfigUri}, the Lock Server this evidence was sent to. Run TRACE setup for that Lock Server with the client ID and secret, and keep the client stored.`
+      );
     }
     assertSecureUrl(client.executionsEndpoint, 'Lock TRACE executions endpoint');
     const token = await getTraceReadToken(client);
-    const url = new URL(`${client.executionsEndpoint.replace(/\/+$/, '')}/${encodeURIComponent(entry.trace.execution_id)}`);
-    url.searchParams.set('execution_authority', entry.trace.execution_authority);
-    url.searchParams.set('start', '0');
-    url.searchParams.set('count', '100');
-    const response = await fetch(url.toString(), { headers: { Authorization: `Bearer ${token}` } });
-    const body = await response.json().catch(() => undefined);
-    if (response.status === 404) {
-      await updateFetch(id, { status: 'not-found', fetchedAt: new Date().toISOString(), execution: body });
+    const execution = await fetchExecutionRecords(client.executionsEndpoint, token, entry.trace);
+    const fetchedAt = new Date().toISOString();
+    if (!execution) {
+      await updateFetch(id, { status: 'not-found', fetchedAt, execution: undefined });
       return;
     }
+    const own = execution.records.filter((r) => isRecord(r) && r.record_id === entry.cedarlingRequestId);
+    const total = execution.records.length;
+    await updateFetch(id, {
+      status: own.length > 0 ? 'fetched' : 'not-found',
+      fetchedAt,
+      error:
+        own.length > 0
+          ? undefined
+          : `Lock Server has ${total} records for this execution, but none with record_id ${entry.cedarlingRequestId}, the request_id of this authorization.`,
+      execution: executionForStorage(execution, own),
+    });
+  } catch (err) {
+    try {
+      await updateFetch(id, { status: 'error', error: errorMessage(err), execution: undefined });
+    } catch (storeErr) {
+      console.error(`Could not store the TRACE fetch result of ${id}: ${errorMessage(storeErr)}`);
+    }
+  }
+};
+
+type ExecutionRecords = { trace_execution_id: string; execution_authority?: string; records: unknown[] };
+
+const isRecord = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object';
+
+const fetchExecutionRecords = async (
+  executionsEndpoint: string,
+  token: string,
+  trace: TraceEvidence['trace']
+): Promise<ExecutionRecords | undefined> => {
+  const records: unknown[] = [];
+  let executionAuthority: string | undefined;
+  for (let page = 0; page < MAX_EXECUTION_PAGES; page++) {
+    const url = new URL(`${executionsEndpoint.replace(/\/+$/, '')}/${encodeURIComponent(trace.execution_id)}`);
+    url.searchParams.set('execution_authority', trace.execution_authority);
+    url.searchParams.set('start', String(page * EXECUTION_PAGE_SIZE));
+    url.searchParams.set('count', String(EXECUTION_PAGE_SIZE));
+    const response = await fetch(url.toString(), { headers: { Authorization: `Bearer ${token}` } });
+    const body = await response.json().catch(() => undefined);
+    if (response.status === 404 && page === 0) return undefined;
     if (!response.ok) {
       throw new Error(`HTTP ${response.status} from ${url.origin}${url.pathname}: ${JSON.stringify(body)}`);
     }
-    const records = Array.isArray(body?.records) ? body.records : [];
-    await updateFetch(id, {
-      status: records.length > 0 ? 'fetched' : 'not-found',
-      fetchedAt: new Date().toISOString(),
-      execution: body,
-    });
-  } catch (err) {
-    await updateFetch(id, { status: 'error', error: err instanceof Error ? err.message : String(err) });
+    const pageRecords: unknown[] = Array.isArray(body?.records) ? body.records : [];
+    executionAuthority ??= typeof body?.execution_authority === 'string' ? body.execution_authority : undefined;
+    records.push(...pageRecords);
+    if (pageRecords.length < EXECUTION_PAGE_SIZE) {
+      return { trace_execution_id: trace.execution_id, execution_authority: executionAuthority, records };
+    }
   }
+  throw new Error(
+    `The execution has more than ${MAX_EXECUTION_PAGES * EXECUTION_PAGE_SIZE} records; Tarp stopped reading it.`
+  );
+};
+
+const executionForStorage = (execution: ExecutionRecords, own: unknown[]): unknown => {
+  const full = { ...execution, total_records: execution.records.length };
+  if (byteSize(full) <= MAX_STORED_EXECUTION_BYTES) return full;
+  return limitForStorage(
+    {
+      ...full,
+      records: own,
+      omitted: `The execution has ${execution.records.length} records (${formatKib(byteSize(execution))}), over the ${formatKib(MAX_STORED_EXECUTION_BYTES)} Tarp stores, so only the record of this authorization is stored.`,
+    },
+    MAX_STORED_EXECUTION_BYTES,
+    'The record of this authorization'
+  );
 };
 
 export const processDueTraceFetches = async (): Promise<void> => {
   const now = Date.now();
-  const due = (await listTraceEvidence()).filter(
+  let entries: TraceEvidence[];
+  try {
+    entries = await listTraceEvidence();
+  } catch (err) {
+    console.error(`Could not read stored TRACE evidence: ${errorMessage(err)}`);
+    return;
+  }
+  const due = entries.filter(
     (e) =>
       (e.fetch.status === 'scheduled' && Date.parse(e.fetch.fetchAfter) <= now) ||
       (e.fetch.status === 'fetching' && now - Date.parse(e.fetch.startedAt ?? e.fetch.fetchAfter) > STALE_FETCH_MS)
   );
   for (const entry of due) {
-    await fetchTraceEvidence(entry.id);
+    try {
+      await fetchTraceEvidence(entry.id);
+    } catch (err) {
+      console.error(`Could not fetch TRACE records for ${entry.id}: ${errorMessage(err)}`);
+    }
   }
 };
+
+export const evidenceFailureMessage = (err: unknown): string =>
+  `The authorization ran, but its TRACE evidence was not stored, and Tarp will not fetch its records from Lock Server: ${errorMessage(err)}`;
 
 export const isTraceFetchAlarm = (name: string): boolean => name.startsWith(ALARM_PREFIX);
 
@@ -203,6 +316,7 @@ export const recordAuthorizationEvidence = async (params: {
     recordStatus: params.recordStatus,
     producerId: str(params.config.CEDARLING_TRACE_PRODUCER_ID) ?? str(params.config.CEDARLING_APPLICATION_NAME),
     kid: str(params.config.CEDARLING_TRACE_SIGNING_KID),
+    lockConfigUri: str(params.config.CEDARLING_LOCK_SERVER_CONFIGURATION_URI)?.trim(),
     trace: params.trace,
   });
 };

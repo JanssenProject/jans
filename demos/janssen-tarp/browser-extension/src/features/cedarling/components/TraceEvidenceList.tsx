@@ -27,8 +27,9 @@ const STATUS_LABELS: Record<TraceEvidence['fetch']['status'], string> = {
 };
 
 const recordCount = (entry: TraceEvidence): number => {
-  const records = (entry.fetch.execution as { records?: unknown[] } | undefined)?.records;
-  return Array.isArray(records) ? records.length : 0;
+  const execution = entry.fetch.execution as { records?: unknown[]; total_records?: number } | undefined;
+  if (typeof execution?.total_records === 'number') return execution.total_records;
+  return Array.isArray(execution?.records) ? execution.records.length : 0;
 };
 
 const JsonBlock = ({ title, value }: { title: string; value: unknown }) => (
@@ -48,7 +49,7 @@ const JsonBlock = ({ title, value }: { title: string; value: unknown }) => (
   </div>
 );
 
-const EvidenceRow = ({ entry }: { entry: TraceEvidence }) => {
+const EvidenceRow = ({ entry, run }: { entry: TraceEvidence; run: (action: () => Promise<void>) => void }) => {
   const [expanded, setExpanded] = React.useState(false);
   const { fetch: fetchState } = entry;
   const sentEvidence = {
@@ -58,13 +59,19 @@ const EvidenceRow = ({ entry }: { entry: TraceEvidence }) => {
     trace_record_status: entry.recordStatus,
     producer_id: entry.producerId,
     kid: entry.kid,
+    lock_server_configuration_uri: entry.lockConfigUri,
     trace: entry.trace,
     request: entry.request,
   };
   return (
     <li className="border border-gray-200 rounded-xl">
       <div className="flex items-center gap-3 px-4 py-3">
-        <button onClick={() => setExpanded(!expanded)} className="text-gray-400 hover:text-gray-600">
+        <button
+          onClick={() => setExpanded(!expanded)}
+          aria-label={expanded ? 'Hide evidence details' : 'Show evidence details'}
+          aria-expanded={expanded}
+          className="text-gray-400 hover:text-gray-600"
+        >
           <ChevronRight size={18} className={`transition-transform ${expanded ? 'rotate-90' : ''}`} />
         </button>
         <div className="flex-1 min-w-0 text-xs">
@@ -88,7 +95,7 @@ const EvidenceRow = ({ entry }: { entry: TraceEvidence }) => {
           {fetchState.error && <div className="text-red-600 break-all">{fetchState.error}</div>}
         </div>
         <button
-          onClick={() => void fetchTraceEvidence(entry.id)}
+          onClick={() => run(() => fetchTraceEvidence(entry.id))}
           disabled={fetchState.status === 'fetching'}
           title="Fetch from Lock Server now"
           className="p-1.5 rounded-lg text-gray-500 hover:bg-gray-100 disabled:opacity-40"
@@ -96,7 +103,7 @@ const EvidenceRow = ({ entry }: { entry: TraceEvidence }) => {
           <RefreshCw size={16} />
         </button>
         <button
-          onClick={() => void removeTraceEvidence([entry.id])}
+          onClick={() => run(() => removeTraceEvidence([entry.id]))}
           title="Remove"
           className="p-1.5 rounded-lg text-red-500 hover:bg-red-50"
         >
@@ -118,9 +125,15 @@ const EvidenceRow = ({ entry }: { entry: TraceEvidence }) => {
 export default function TraceEvidenceList() {
   const [entries, setEntries] = React.useState<TraceEvidence[]>([]);
   const [confirmClear, setConfirmClear] = React.useState(false);
+  const [actionError, setActionError] = React.useState('');
+
+  const run = React.useCallback((action: () => Promise<void>) => {
+    setActionError('');
+    action().catch((err: unknown) => setActionError(err instanceof Error ? err.message : String(err)));
+  }, []);
 
   React.useEffect(() => {
-    const refresh = () => listTraceEvidence().then(setEntries);
+    const refresh = () => run(async () => setEntries(await listTraceEvidence()));
     refresh();
     void processDueTraceFetches();
     const onChanged = (changes: Record<string, chrome.storage.StorageChange>, area: string) => {
@@ -128,12 +141,13 @@ export default function TraceEvidenceList() {
     };
     chrome.storage.onChanged.addListener(onChanged);
     return () => chrome.storage.onChanged.removeListener(onChanged);
-  }, []);
+  }, [run]);
 
-  const clearAll = async () => {
-    await removeAllTraceEvidence();
-    setConfirmClear(false);
-  };
+  const clearAll = () =>
+    run(async () => {
+      await removeAllTraceEvidence();
+      setConfirmClear(false);
+    });
 
   return (
     <div className="space-y-4">
@@ -168,12 +182,17 @@ export default function TraceEvidenceList() {
             </button>
           ))}
       </div>
+      {actionError && (
+        <p role="alert" className="text-red-500 text-sm font-medium bg-red-50 p-3 rounded-lg border border-red-100 break-all">
+          {actionError}
+        </p>
+      )}
       {entries.length === 0 ? (
         <p className="text-sm text-gray-500">No TRACE evidence stored.</p>
       ) : (
         <ul className="space-y-2">
           {entries.map((entry) => (
-            <EvidenceRow key={entry.id} entry={entry} />
+            <EvidenceRow key={entry.id} entry={entry} run={run} />
           ))}
         </ul>
       )}

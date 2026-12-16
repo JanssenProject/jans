@@ -2,6 +2,7 @@ import axios from 'axios';
 import { v4 as uuidv4 } from 'uuid';
 import { assertSecureUrl } from '../../../shared/urlSecurity';
 import { ClientCredentialsToken, requestClientCredentialsToken } from '../../../shared/clientCredentialsToken';
+import { localGet, localRemove, localSet } from '../../../shared/extensionStorage';
 
 export const TRACE_ADMIN_SCOPE = 'https://jans.io/oauth/lock/trace.admin';
 const DEFAULT_EXECUTION_AUTHORITY = 'tarp-chatbot.example.org';
@@ -43,6 +44,7 @@ type ProducerKey = {
   kid: string;
   public_key_jwk?: Record<string, string>;
   revoked_at?: string | null;
+  valid_from?: string | null;
   valid_until?: string | null;
   authorized_event_kinds?: string[];
 };
@@ -66,14 +68,11 @@ export const buildTraceContext = (settings: TraceContextSettings): TraceContext 
   ...(settings.workload_instance_id ? { workload_instance_id: settings.workload_instance_id } : {}),
 });
 
-const storageGet = <T>(key: string): Promise<T | undefined> =>
-  new Promise((resolve) => chrome.storage.local.get([key], (result) => resolve(result?.[key] as T | undefined)));
+const storageGet = async <T>(key: string): Promise<T | undefined> => (await localGet<T>([key]))[key];
 
-const storageSet = (key: string, value: unknown): Promise<void> =>
-  new Promise((resolve) => chrome.storage.local.set({ [key]: value }, () => resolve()));
+const storageSet = (key: string, value: unknown): Promise<void> => localSet({ [key]: value });
 
-const storageRemove = (key: string): Promise<void> =>
-  new Promise((resolve) => chrome.storage.local.remove(key, () => resolve()));
+const storageRemove = (key: string): Promise<void> => localRemove(key);
 
 export const loadTraceContextSettings = async (): Promise<TraceContextSettings | undefined> => {
   const stored = await storageGet<TraceContextSettings & { execution_id?: string }>(TRACE_CONTEXT_STORAGE);
@@ -85,8 +84,9 @@ export const loadTraceContextSettings = async (): Promise<TraceContextSettings |
   return stored;
 };
 
-export const saveTraceContextSettings = (settings: TraceContextSettings): Promise<void> =>
-  storageSet(TRACE_CONTEXT_STORAGE, settings);
+export const traceContextSettingsItems = (settings: TraceContextSettings): Record<string, unknown> => ({
+  [TRACE_CONTEXT_STORAGE]: settings,
+});
 
 export const loadConfigSecrets = async (): Promise<ConfigSecrets> =>
   (await storageGet<ConfigSecrets>(CONFIG_SECRETS_STORAGE)) ?? {};
@@ -114,10 +114,12 @@ export const redactSecrets = (config: Record<string, unknown>): Record<string, u
   return redacted;
 };
 
-export const saveConfigWithSecrets = async (config: Record<string, unknown>): Promise<Record<string, unknown>> => {
+export const saveConfigWithSecrets = async (
+  config: Record<string, unknown>,
+  relatedItems: Record<string, unknown> = {}
+): Promise<Record<string, unknown>> => {
   const { publicConfig, secrets } = splitSecrets(config);
-  await storageSet(CONFIG_SECRETS_STORAGE, secrets);
-  await storageSet('cedarlingConfig', [publicConfig]);
+  await localSet({ ...relatedItems, [CONFIG_SECRETS_STORAGE]: secrets, cedarlingConfig: [publicConfig] });
   return publicConfig;
 };
 
@@ -318,6 +320,9 @@ export const registerProducerKey = async (
     const now = new Date();
     if (existing.revoked_at && new Date(existing.revoked_at) <= now) {
       throw new Error(`Key "${kid}" of producer "${producerId}" is revoked. Use a new CEDARLING_TRACE_SIGNING_KID.`);
+    }
+    if (existing.valid_from && new Date(existing.valid_from) > now) {
+      throw new Error(`Key "${kid}" of producer "${producerId}" is not valid until ${existing.valid_from}, so Lock Server rejects its records until then. Use a new CEDARLING_TRACE_SIGNING_KID.`);
     }
     if (existing.valid_until && new Date(existing.valid_until) <= now) {
       throw new Error(`Key "${kid}" of producer "${producerId}" expired at ${existing.valid_until}. Use a new CEDARLING_TRACE_SIGNING_KID.`);

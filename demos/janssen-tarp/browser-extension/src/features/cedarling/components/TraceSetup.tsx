@@ -28,16 +28,19 @@ import { checkTestDelivery, initTestInstance } from '../services/cedarlingRuntim
 import {
   TRACE_READ_SCOPE,
   TraceReadClient,
-  clearTraceReadClient,
   getTraceReadToken,
   loadTraceReadClient,
-  saveTraceReadClient,
+  readClientItems,
 } from '../services/traceEvidenceService';
 
 interface TraceSetupProps {
   bootstrap: Record<string, unknown>;
   onBack: () => void;
-  onComplete: (bootstrap: Record<string, unknown>, settings: TraceContextSettings) => Promise<void>;
+  onComplete: (
+    bootstrap: Record<string, unknown>,
+    settings: TraceContextSettings,
+    relatedItems: Record<string, unknown>
+  ) => Promise<void>;
 }
 
 type StepStatus = 'pending' | 'running' | 'done' | 'skipped' | 'warning' | 'error';
@@ -144,7 +147,7 @@ export default function TraceSetup({ bootstrap, onBack, onComplete }: TraceSetup
   const [clientSecret, setClientSecret] = React.useState('');
   const [recordedAt, setRecordedAt] = React.useState<string | undefined>();
   const [storeClient, setStoreClient] = React.useState(true);
-  const [storedClientUri, setStoredClientUri] = React.useState<string | undefined>();
+  const [hasStoredClient, setHasStoredClient] = React.useState(false);
   const [sendTestRecord, setSendTestRecord] = React.useState(false);
   const [testRequest, setTestRequest] = React.useState('');
   const [steps, setSteps] = React.useState<Step[]>(INITIAL_STEPS);
@@ -158,7 +161,6 @@ export default function TraceSetup({ bootstrap, onBack, onComplete }: TraceSetup
         setConfiguredPem(secrets.CEDARLING_TRACE_SIGNING_KEY_PEM);
     });
     loadTraceContextSettings().then((stored) => stored && setContextSettings(stored));
-    loadTraceReadClient().then((client) => setStoredClientUri(client?.lockConfigUri));
     if (!str(bootstrap.CEDARLING_TRACE_SIGNING_KID)) {
       lastRecordedKid().then((last) => setKid(last ?? `${defaultProducerId()}-${new Date().toISOString().slice(0, 10)}`));
     }
@@ -169,6 +171,14 @@ export default function TraceSetup({ bootstrap, onBack, onComplete }: TraceSetup
       }
     });
   }, [bootstrap]);
+
+  React.useEffect(() => {
+    let cancelled = false;
+    loadTraceReadClient(lockConfigUri.trim()).then((client) => !cancelled && setHasStoredClient(!!client));
+    return () => {
+      cancelled = true;
+    };
+  }, [lockConfigUri]);
 
   React.useEffect(() => {
     let cancelled = false;
@@ -262,8 +272,7 @@ export default function TraceSetup({ bootstrap, onBack, onComplete }: TraceSetup
         updateStep('discover', 'skipped', note);
         updateStep('token', 'skipped', note);
         updateStep('register', 'skipped', note);
-        const stored = await loadTraceReadClient();
-        if (stored?.lockConfigUri === registration.lockConfigUri) {
+        if (await loadTraceReadClient(registration.lockConfigUri)) {
           updateStep('readAccess', 'skipped', 'Using the stored client');
         } else {
           updateStep('readAccess', 'warning', 'No stored client for this Lock Server: TRACE records will not be fetched. Enter the client ID and secret to enable it.');
@@ -360,23 +369,24 @@ export default function TraceSetup({ bootstrap, onBack, onComplete }: TraceSetup
 
       current = 'init';
       updateStep('init', 'running');
-      const instance = await initTestInstance(finalBootstrap, !!request);
+      const instance = await initTestInstance(finalBootstrap, false);
+      await instance.shutDown();
       updateStep('init', 'done');
 
       current = 'deliver';
       if (request) {
         updateStep('deliver', 'running');
-        updateStep('deliver', 'done', await checkTestDelivery(instance, request, buildTraceContext(settings)));
+        const testInstance = await initTestInstance(finalBootstrap, true);
+        updateStep('deliver', 'done', await checkTestDelivery(testInstance, request, buildTraceContext(settings)));
       } else {
-        await instance.shutDown();
         updateStep('deliver', 'skipped', 'Test record not requested');
       }
 
       current = 'save';
       updateStep('save', 'running');
-      await onComplete(finalBootstrap, settings);
-      if (readClient) await saveTraceReadClient(readClient);
-      if (readClient === null) await clearTraceReadClient();
+      const clientItems =
+        readClient === undefined ? {} : await readClientItems(registration.lockConfigUri, readClient);
+      await onComplete(finalBootstrap, settings, clientItems);
       updateStep('save', 'done');
     } catch (err) {
       const msg = describeHttpError(err);
@@ -487,7 +497,7 @@ export default function TraceSetup({ bootstrap, onBack, onComplete }: TraceSetup
             TRACE records after each authorization, the client also needs <code>{TRACE_READ_SCOPE}</code>.
             {recordedAt &&
               ` This key was recorded as registered on ${recordedAt}. Credentials are optional: give them to check the key in Lock Server again or to change the stored client.`}
-            {storedClientUri && ` A client is stored for ${storedClientUri}.`}
+            {hasStoredClient && ' A client is stored for this Lock Server.'}
           </p>
           <div className="grid grid-cols-2 gap-3 mt-2">
             <Field label="Client ID" value={clientId} onChange={setClientId} />

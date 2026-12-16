@@ -254,6 +254,8 @@ Open **TRACE Evidence** on the **Cedarling** tab. Tarp stores an entry for each 
 - Click the refresh icon to fetch the records again now.
 - Click the trash icon to remove an entry, or **Remove all** to remove every entry.
 
+Deleting the last bootstrap configuration also removes all TRACE evidence entries, the stored `CEDARLING_LOCK_SSA_JWT` and `CEDARLING_TRACE_SIGNING_KEY_PEM` values, and the stored client ID and secret. A key that Tarp generated stays stored, so the next configuration reuses the registered producer key.
+
 ![TRACE Evidence entry with the records from Lock Server](docs/images/17-trace-evidence-fetched.jpg)
 
 ## 8. Troubleshooting

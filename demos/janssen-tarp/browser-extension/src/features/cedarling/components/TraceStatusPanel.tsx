@@ -13,7 +13,7 @@ const COUNTER_LABELS: Record<string, string> = {
 export default function TraceStatusPanel({ status }: { status: TraceStatus | null }) {
   if (!status) return null;
   const counters = Object.entries(status.counters);
-  const healthy = status.issues.length === 0 && (!status.recordStatus || status.recordStatus === 'emitted');
+  const healthy = !status.evidenceError && status.issues.length === 0 && (!status.recordStatus || status.recordStatus === 'emitted');
   return (
     <div
       className={`rounded-xl border p-4 text-xs space-y-2 ${healthy ? 'border-gray-200 bg-gray-50/50' : 'border-amber-200 bg-amber-50'}`}
@@ -33,6 +33,11 @@ export default function TraceStatusPanel({ status }: { status: TraceStatus | nul
         <p>
           <span className="font-semibold">Since this page opened:</span>{' '}
           {counters.map(([key, value]) => `${COUNTER_LABELS[key] ?? key} ${value}`).join(' · ')}
+        </p>
+      )}
+      {status.evidenceError && (
+        <p role="alert" className="text-red-700 font-semibold break-all">
+          {status.evidenceError}
         </p>
       )}
       {status.issues.length > 0 && (

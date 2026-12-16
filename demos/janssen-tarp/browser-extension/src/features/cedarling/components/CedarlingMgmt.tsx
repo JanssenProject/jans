@@ -2,7 +2,7 @@
 import React from 'react';
 import AddCedarlingConfig from './AddCedarlingConfig';
 import { clearConfigSecrets } from '../services/traceSetupService';
-import { clearTraceReadClient } from '../services/traceEvidenceService';
+import { clearTraceReadClient, removeAllTraceEvidence } from '../services/traceEvidenceService';
 import UnsignedAuthzForm from './UnsignedAuthzForm';
 import MultiIssuerAuthzForm from './MultiIssuerAuthzForm';
 import TraceEvidenceList from './TraceEvidenceList';
@@ -33,6 +33,7 @@ function Row(props: { row: any; rowIndex: number; notifyOnDataChange: () => void
         if (cedarlingConfigArr.length === 0) {
           await clearConfigSecrets();
           await clearTraceReadClient();
+          await removeAllTraceEvidence();
         }
         notifyOnDataChange();
       });

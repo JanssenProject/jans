@@ -8,7 +8,7 @@ import Utils from '../../../options/Utils';
 import { withTraceOptions } from '../services/traceSetupService';
 import { TraceStatus, collectTraceStatus, getCedarling } from '../services/cedarlingRuntime';
 import TraceStatusPanel from './TraceStatusPanel';
-import { recordAuthorizationEvidence } from '../services/traceEvidenceService';
+import { evidenceFailureMessage, recordAuthorizationEvidence } from '../services/traceEvidenceService';
 
 interface CedarlingMultiIssuerAuthzProps {
   data: any;
@@ -89,15 +89,20 @@ export default function MultiIssuerAuthzForm({ data }: CedarlingMultiIssuerAuthz
       setAuthzResult(result.jsonString());
       const status = collectTraceStatus(instance, cedarling.config, result.request_id, trace);
       setTraceStatus(status);
-      await recordAuthorizationEvidence({
-        requestType: 'multi-issuer',
-        config: cedarling.config,
-        request: reqObj,
-        cedarlingRequestId: result.request_id,
-        decision: result.decision,
-        trace,
-        recordStatus: status?.recordStatus,
-      });
+      try {
+        await recordAuthorizationEvidence({
+          requestType: 'multi-issuer',
+          config: cedarling.config,
+          request: reqObj,
+          cedarlingRequestId: result.request_id,
+          decision: result.decision,
+          trace,
+          recordStatus: status?.recordStatus,
+        });
+      } catch (evidenceErr) {
+        const evidenceError = evidenceFailureMessage(evidenceErr);
+        setTraceStatus((prev) => (prev ? { ...prev, evidenceError } : prev));
+      }
       setDroppedTokens(
         result.droppedTokens().map((t) => ({
           index: t.index,

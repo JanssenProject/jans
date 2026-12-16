@@ -6,7 +6,7 @@ import Utils from '../../../options/Utils';
 import { withTraceOptions } from '../services/traceSetupService';
 import { TraceStatus, collectTraceStatus, getCedarling } from '../services/cedarlingRuntime';
 import TraceStatusPanel from './TraceStatusPanel';
-import { recordAuthorizationEvidence } from '../services/traceEvidenceService';
+import { evidenceFailureMessage, recordAuthorizationEvidence } from '../services/traceEvidenceService';
 
 interface UnsignedAuthzFormProps {
   data: any;
@@ -63,15 +63,20 @@ export default function UnsignedAuthzForm({ data }: UnsignedAuthzFormProps) {
       setAuthzResult(result.jsonString());
       const status = collectTraceStatus(instance, cedarling.config, result.request_id, trace);
       setTraceStatus(status);
-      await recordAuthorizationEvidence({
-        requestType: 'unsigned',
-        config: cedarling.config,
-        request: reqObj,
-        cedarlingRequestId: result.request_id,
-        decision: result.decision,
-        trace,
-        recordStatus: status?.recordStatus,
-      });
+      try {
+        await recordAuthorizationEvidence({
+          requestType: 'unsigned',
+          config: cedarling.config,
+          request: reqObj,
+          cedarlingRequestId: result.request_id,
+          decision: result.decision,
+          trace,
+          recordStatus: status?.recordStatus,
+        });
+      } catch (evidenceErr) {
+        const evidenceError = evidenceFailureMessage(evidenceErr);
+        setTraceStatus((prev) => (prev ? { ...prev, evidenceError } : prev));
+      }
       if (logs.length !== 0) {
         setAuthzLogs(logs.map((log: unknown) => JSON.stringify(log, null, 2)).toString());
       }

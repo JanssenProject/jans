@@ -12,7 +12,7 @@ import {
   loadConfigSecrets,
   redactSecrets,
   saveConfigWithSecrets,
-  saveTraceContextSettings,
+  traceContextSettingsItems,
   withStoredSecrets,
 } from '../services/traceSetupService';
 import { initTestInstance } from '../services/cedarlingRuntime';
@@ -109,9 +109,12 @@ export default function AddCedarlingConfig({ isOpen, handleDialog, newData }: Ad
     }
   };
 
-  const completeTraceSetup = async (config: Record<string, unknown>, settings: TraceContextSettings) => {
-    await saveTraceContextSettings(settings);
-    await storeBootstrap(config);
+  const completeTraceSetup = async (
+    config: Record<string, unknown>,
+    settings: TraceContextSettings,
+    relatedItems: Record<string, unknown>
+  ) => {
+    await saveConfigWithSecrets({ ...config, id: uuidv4() }, { ...traceContextSettingsItems(settings), ...relatedItems });
     handleClose();
   };
 
