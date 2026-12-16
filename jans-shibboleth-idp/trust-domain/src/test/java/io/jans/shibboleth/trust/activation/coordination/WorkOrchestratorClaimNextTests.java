@@ -3,6 +3,7 @@ package io.jans.shibboleth.trust.activation.coordination;
 import io.jans.shibboleth.trust.activation.error.WorkerNotAlive;
 import io.jans.shibboleth.trust.activation.model.ClaimOutcome;
 import io.jans.shibboleth.trust.activation.model.TrustRelationshipRef;
+import io.jans.shibboleth.trust.activation.model.WorkItem;
 import io.jans.shibboleth.trust.activation.model.WorkItemActivation;
 import io.jans.shibboleth.trust.activation.model.WorkItemState;
 import io.jans.shibboleth.trust.activation.model.WorkItemType;
@@ -15,6 +16,9 @@ import io.jans.kernel.Result;
 import io.jans.shibboleth.trust.activation.support.FakeLeaseRepository;
 import io.jans.shibboleth.trust.activation.support.FakeWorkItemRepository;
 import io.jans.shibboleth.trust.activation.support.FakeWorkerRepository;
+import io.jans.shibboleth.trust.activation.support.FlakyLeaseRepository;
+import io.jans.shibboleth.trust.activation.support.SequentialTimeSource;
+import io.jans.shibboleth.trust.activation.support.TestStorageError;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -159,5 +163,45 @@ public class WorkOrchestratorClaimNextTests {
 
         assertThat(result.isFailure()).isTrue();
         assertThat(result.getError()).isInstanceOf(RequiredValueMissing.class);
+    }
+
+    @Test
+    @DisplayName("GIVEN a Worker whose liveness lapses during the scan WHEN a candidate exists THEN claimNext propagates WorkerNotAlive instead of returning empty")
+    public void shouldPropagateWorkerNotAlive_whenLivenessExpiresDuringScan() {
+
+        Instant aliveAt = now;
+        FakeWorkItemRepository items = new FakeWorkItemRepository();
+        items.save(WorkItem.create(PROCESS_AGGREGATE_METADATA,
+            TrustRelationshipRef.of(UUID.randomUUID()).getValue(), aliveAt).getValue());
+
+        SequentialTimeSource clock = new SequentialTimeSource(aliveAt, aliveAt.plusSeconds(31));
+        WorkOrchestrator local =
+            WorkOrchestrator.create(clock, LEASE_TTL, HEARTBEAT_TTL, emitted::add, NO_FINALIZE,
+                items, new FakeLeaseRepository(), new FakeWorkerRepository()).getValue();
+        Worker worker = Worker.register(WorkerId.of(Origin.of("w@host")).getValue(), aliveAt).getValue();
+
+        Result<ClaimOutcome> result = local.claimNext(PROCESS_AGGREGATE_METADATA, worker);
+
+        assertThat(result.isFailure()).isTrue();
+        assertThat(result.getError()).isInstanceOf(WorkerNotAlive.class);
+    }
+
+    @Test
+    @DisplayName("GIVEN a storage failure while claiming a candidate WHEN claimNext scans THEN it propagates the failure instead of returning empty")
+    public void shouldPropagateStorageFailure_whenClaimCreateFails() {
+
+        FlakyLeaseRepository leases = new FlakyLeaseRepository();
+        WorkOrchestrator local =
+            WorkOrchestrator.create(clock, LEASE_TTL, HEARTBEAT_TTL, emitted::add, NO_FINALIZE,
+                new FakeWorkItemRepository(), leases, new FakeWorkerRepository()).getValue();
+        local.onActivationRequested(TrustRelationshipRef.of(UUID.randomUUID()).getValue(), PROCESS_AGGREGATE_METADATA).getValue();
+        Worker worker = Worker.register(WorkerId.of(Origin.of("w@host")).getValue(), now).getValue();
+
+        leases.failNextCreate();
+
+        Result<ClaimOutcome> result = local.claimNext(PROCESS_AGGREGATE_METADATA, worker);
+
+        assertThat(result.isFailure()).isTrue();
+        assertThat(result.getError()).isInstanceOf(TestStorageError.class);
     }
 }

@@ -4,6 +4,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 
+import io.jans.shibboleth.trust.activation.error.LeaseAlreadyHeld;
 import io.jans.shibboleth.trust.activation.error.NotLeaseHolder;
 import io.jans.kernel.RequiredValueMissing;
 import io.jans.shibboleth.trust.activation.error.StaleReport;
@@ -297,6 +298,14 @@ public final class WorkOrchestrator {
 
                 return Result.success(ClaimOutcome.of(claimed.getValue()));
             }
+
+            if (claimed.getError() instanceof WorkItemTransitionNotAllowed
+                || claimed.getError() instanceof LeaseAlreadyHeld) {
+
+                continue;
+            }
+
+            return claimed.propagate();
         }
 
         return Result.success(ClaimOutcome.none());
