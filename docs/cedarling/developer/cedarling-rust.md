@@ -249,7 +249,7 @@ pub struct CedarEntityMapping {
 Initialize a new Cedarling instance.
 
 ```rust
-pub async fn new(config: &BootstrapConfig) -> Result<Self, CedarlingError>
+pub async fn new(config: &BootstrapConfig) -> Result<Self, InitCedarlingError>
 ```
 
 #### `authorize()`
@@ -257,7 +257,7 @@ pub async fn new(config: &BootstrapConfig) -> Result<Self, CedarlingError>
 Perform unsigned authorization with an optional directly-provided principal.
 
 ```rust
-pub async fn authorize(&self, request: RequestUnsigned) -> Result<AuthorizeResult, CedarlingError>
+pub async fn authorize(&self, request: RequestUnsigned) -> Result<AuthorizeResult, AuthorizeError>
 ```
 
 #### `authorize_multi_issuer()`

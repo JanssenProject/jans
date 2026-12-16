@@ -214,7 +214,7 @@ See [Multi-Issuer Authorization](../reference/cedarling-multi-issuer.md) for mor
 
 #### Unsigned Authorization
 
-For unsigned authorization, use `authorize` (JSON principal string, nullable for no asserted principal) or `authorizeEntity` (optional `EntityData`) directly without JWTs.
+For unsigned authorization, use `authorize` directly without JWTs. The principal is an optional `EntityData`; pass `nil` for no asserted principal.
 
 **1. Define the resource**
 
@@ -269,7 +269,7 @@ let principal = EntityData.fromJson(principalJson)
 
 ```swift
 do {
-    let result = try adapter.authorizeEntity(
+    let result = try adapter.authorize(
         principal: principal,
         action: action,
         resource: resource,
