@@ -168,6 +168,7 @@ class CedarlingInstance:
             payload = token.payload
             token_input = TokenInput(mapping=mapping, payload=payload)
             tokens.append(token_input)
+        context_dict = {}
         try:
             cedarling_request = AuthorizeMultiIssuerRequest(
                 tokens=tokens,
@@ -179,7 +180,8 @@ class CedarlingInstance:
             authorize_result = self._cedarling.authorize_multi_issuer(cedarling_request)
         except Exception as e:
             if self.debug_response:
-                context_dict = {"id": "-1", "reason_admin": {"Exception": f"{e}"}}
+                context_dict["id"] = "-1"
+                context_dict["reason_admin"] = {"Exception": f"{e}"}
             logger.info(f"Exception during cedarling authorize: {e}")
             return Decision(decision=False, context=context_dict)
         request_id = None
