@@ -88,7 +88,14 @@ public final class FakeLeaseRepository implements LeaseRepository {
     @Override
     public Result<Void> delete(Lease lease) {
 
-        leasesByIdentity.remove(identity(lease.workItemId(), lease.generation().getValue()));
+        String key = identity(lease.workItemId(), lease.generation().getValue());
+
+        Lease stored = leasesByIdentity.get(key);
+
+        if (stored != null && stored.expiresAt().equals(lease.expiresAt())) {
+
+            leasesByIdentity.remove(key);
+        }
 
         return Result.success(null);
     }

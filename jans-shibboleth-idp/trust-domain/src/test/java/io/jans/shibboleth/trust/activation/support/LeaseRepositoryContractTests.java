@@ -100,4 +100,46 @@ public class LeaseRepositoryContractTests {
         assertThat(result.isFailure()).isTrue();
         assertThat(result.getError()).isInstanceOf(NotLeaseHolder.class);
     }
+
+    @Test
+    @DisplayName("GIVEN the observed lease still matches the stored row WHEN it is deleted THEN the row is removed")
+    public void deletes_whenObservedRowUnchanged() {
+
+        FakeLeaseRepository leases = new FakeLeaseRepository();
+        WorkItemId item = anItem();
+        Lease lease = granted(item, LeaseGeneration.first(), WORKER_A, EXPIRES);
+        assertThat(leases.create(lease).isSuccess()).isTrue();
+
+        assertThat(leases.delete(lease).isSuccess()).isTrue();
+        assertThat(leases.findByWorkItem(item).getValue()).isEmpty();
+    }
+
+    @Test
+    @DisplayName("GIVEN the lease was renewed after it was observed WHEN the original is deleted THEN the renewal is preserved")
+    public void deleteIsNoOp_whenLeaseRenewedAfterObservation() {
+
+        FakeLeaseRepository leases = new FakeLeaseRepository();
+        WorkItemId item = anItem();
+        Lease original = granted(item, LeaseGeneration.first(), WORKER_A, EXPIRES);
+        assertThat(leases.create(original).isSuccess()).isTrue();
+
+        Lease renewed = original.renew(EXPIRES.plusSeconds(30)).getValue();
+        assertThat(leases.renew(renewed).isSuccess()).isTrue();
+
+        assertThat(leases.delete(original).isSuccess()).isTrue();
+
+        Lease remaining = leases.findByWorkItem(item).getValue().get(0);
+
+        assertThat(remaining.expiresAt()).isEqualTo(EXPIRES.plusSeconds(30));
+    }
+
+    @Test
+    @DisplayName("GIVEN no lease exists for the identity WHEN it is deleted THEN the delete is an idempotent success")
+    public void deleteIsIdempotent_whenLeaseAbsent() {
+
+        FakeLeaseRepository leases = new FakeLeaseRepository();
+        WorkItemId item = anItem();
+
+        assertThat(leases.delete(granted(item, LeaseGeneration.first(), WORKER_A, EXPIRES)).isSuccess()).isTrue();
+    }
 }

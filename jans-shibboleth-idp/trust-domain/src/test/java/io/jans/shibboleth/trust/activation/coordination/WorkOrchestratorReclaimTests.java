@@ -1,10 +1,14 @@
 package io.jans.shibboleth.trust.activation.coordination;
 
+import io.jans.shibboleth.trust.activation.lease.Lease;
 import io.jans.shibboleth.trust.activation.model.TrustRelationshipRef;
 import io.jans.shibboleth.trust.activation.model.WorkItemActivation;
+import io.jans.shibboleth.trust.activation.model.WorkItemId;
 import io.jans.shibboleth.trust.activation.model.WorkItemState;
+import io.jans.shibboleth.trust.activation.repository.LeaseRepository;
 import io.jans.shibboleth.trust.activation.workers.Worker;
 import io.jans.shibboleth.trust.activation.workers.WorkerId;
+import io.jans.kernel.Result;
 import io.jans.shibboleth.trust.shared.Origin;
 
 import io.jans.shibboleth.trust.activation.support.FakeLeaseRepository;
@@ -50,6 +54,7 @@ public class WorkOrchestratorReclaimTests {
     private WorkItemActivation assignedItem(Worker holder) {
 
         WorkItemActivation pending = orchestrator.onActivationRequested(aTrustRelationship(), PROCESS_AGGREGATE_METADATA).getValue();
+
         return orchestrator.claim(pending.id(), holder).getValue();
     }
 
@@ -131,5 +136,75 @@ public class WorkOrchestratorReclaimTests {
 
         assertThat(orchestrator.find(first.id()).getValue().state()).isEqualTo(WorkItemState.PENDING);
         assertThat(orchestrator.find(second.id()).getValue().state()).isEqualTo(WorkItemState.PENDING);
+    }
+
+    @Test
+    @DisplayName("GIVEN a lease renewed while the sweeper is scanning WHEN the sweeper re-checks the store THEN no spurious WorkItemLeaseExpired is emitted and the item stays ASSIGNED")
+    public void shouldNotEmitLeaseExpired_whenRenewalWinsDuringSweep() {
+
+        RenewOnReReadLeaseRepository leases = new RenewOnReReadLeaseRepository(LEASE_TTL);
+        List<ActivationEvent> emitted = new ArrayList<>();
+        WorkOrchestrator local =
+            WorkOrchestrator.create(clock::get, LEASE_TTL, HEARTBEAT_TTL, emitted::add, NO_FINALIZE,
+                new FakeWorkItemRepository(), leases, new FakeWorkerRepository()).getValue();
+        WorkItemActivation pending = local.onActivationRequested(aTrustRelationship(), PROCESS_AGGREGATE_METADATA).getValue();
+        WorkItemActivation assigned = local.claim(pending.id(), worker("w@host", NOW)).getValue();
+
+        clock.set(NOW.plusSeconds(31));
+        local.sweepExpiredLeases();
+
+        assertThat(emitted).doesNotHaveAnyElementsOfTypes(WorkItemLeaseExpired.class);
+        assertThat(local.find(assigned.id()).getValue().isAssigned()).isTrue();
+    }
+
+    static final class RenewOnReReadLeaseRepository implements LeaseRepository {
+
+        private final FakeLeaseRepository delegate = new FakeLeaseRepository();
+        private final Duration extension;
+        private boolean sawLeases = false;
+
+        RenewOnReReadLeaseRepository(Duration extension) {
+            this.extension = extension;
+        }
+
+        @Override
+        public Result<Lease> create(Lease lease) {
+            return delegate.create(lease);
+        }
+
+        @Override
+        public Result<List<Lease>> findByWorkItem(WorkItemId workItemId) {
+
+            Result<List<Lease>> found = delegate.findByWorkItem(workItemId);
+
+            if (found.isFailure() || found.getValue().isEmpty()) {
+
+                return found;
+            }
+
+            if (!sawLeases) {
+
+                sawLeases = true;
+
+                return found;
+            }
+
+            for (Lease lease : found.getValue()) {
+
+                delegate.renew(lease.renew(lease.expiresAt().plus(extension)).getValue());
+            }
+
+            return delegate.findByWorkItem(workItemId);
+        }
+
+        @Override
+        public Result<Lease> renew(Lease lease) {
+            return delegate.renew(lease);
+        }
+
+        @Override
+        public Result<Void> delete(Lease lease) {
+            return delegate.delete(lease);
+        }
     }
 }

@@ -378,7 +378,13 @@ public final class WorkOrchestrator {
                         }
                     }
 
-                    events.emit(WorkItemLeaseExpired.of(item.id()));
+                    Result<List<Lease>> after = leases.findByWorkItem(item.id());
+
+                    if (!after.isFailure()
+                        && (after.getValue().isEmpty() || maxGeneration(after.getValue()).isExpired(now))) {
+
+                        events.emit(WorkItemLeaseExpired.of(item.id()));
+                    }
                 }
             }
         }
