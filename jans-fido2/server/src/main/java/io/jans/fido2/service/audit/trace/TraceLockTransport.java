@@ -65,13 +65,14 @@ public class TraceLockTransport {
 	private static final String ERROR_MEMBER = "error";
 	private static final String RETRYABLE_MEMBER = "retryable";
 	private static final String RETRY_AFTER_HEADER = "Retry-After";
+	static final int HTTP_UNAUTHORIZED = 401;
 
 	private static final ObjectMapper MAPPER = new ObjectMapper();
 
 	public enum Outcome {
 		/** Lock answered 2xx. */
 		ACCEPTED,
-		/** Lock answered a terminal rejection (not retryable, for example 401, 403, 409). */
+		/** Lock answered a terminal rejection (not retryable, for example 400, 403, 409). */
 		REJECTED,
 		/** Retries ran out, or Retry-After asked for longer than the cap. The record is still the caller's to keep. */
 		EXHAUSTED,
@@ -253,6 +254,10 @@ public class TraceLockTransport {
 			log.debug("TRACE record accepted by Lock, status: {}, attempt: {}", result.status, attempt);
 			return Attempt.done(Outcome.ACCEPTED);
 		}
+		if (result.status == HTTP_UNAUTHORIZED) {
+			// The token was rejected, most often because it expired or was revoked. Drop it so the next attempt uses a new one.
+			lockAuditTokenService.invalidateTraceAccessToken();
+		}
 		if (!isRetryable(result.status, result.body)) {
 			log.warn("Lock rejected TRACE record, status: {}", result.status);
 			return Attempt.done(Outcome.REJECTED);
@@ -297,10 +302,10 @@ public class TraceLockTransport {
 
 	/**
 	 * A {@code retryable} member in the Problem Details body wins when present (PRB-005). Without one,
-	 * 429 and 5xx are transient and other statuses are terminal.
+	 * 401 (retried with a new token), 429 and 5xx are transient and other statuses are terminal.
 	 */
 	static boolean isRetryable(int status, String body) {
-		return declaredRetryable(body).orElseGet(() -> status == 429 || status >= 500);
+		return declaredRetryable(body).orElseGet(() -> status == HTTP_UNAUTHORIZED || status == 429 || status >= 500);
 	}
 
 	/**
@@ -369,7 +374,8 @@ public class TraceLockTransport {
 		}
 	}
 
-	private PostResult httpPost(String endpoint, String accessToken, String recordJson) {
+	/** Package-visible so the HTTP behaviour can be tested against a real server. */
+	PostResult httpPost(String endpoint, String accessToken, String recordJson) {
 		Client client = ClientBuilder.newBuilder()
 				.connectTimeout(CONNECT_TIMEOUT_SECONDS, TimeUnit.SECONDS)
 				.readTimeout(READ_TIMEOUT_SECONDS, TimeUnit.SECONDS)
