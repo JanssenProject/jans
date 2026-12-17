@@ -447,14 +447,10 @@ fn spawn_jwks_refresh(
 ) {
     let notify = Arc::new(Notify::new());
 
-    let initial_interval = Duration::from_secs(
-        loader
-            .jwt_config
-            .jwks_refresh_interval
-            .unwrap_or(DEFAULT_JWKS_REFRESH_INTERVAL_SECS),
-    );
     let min_interval = Duration::from_secs(loader.jwt_config.jwks_refresh_min_interval);
     let config_override = loader.jwt_config.jwks_refresh_interval;
+    let initial_interval =
+        config_override.map_or_else(|| max_jwks_interval(min_interval), Duration::from_secs);
 
     {
         let mut notifiers = loader
@@ -544,13 +540,28 @@ struct JwksRefreshParams {
     fetched_at: DateTime<Utc>,
 }
 
+/// Upper bound on any server-driven JWKS refresh interval, and the fallback used
+/// before any freshness hint is seen. The server may ask us to refresh *more*
+/// often (down to `min_interval`) but never *less* often than the 1-hour default,
+/// so a long `max-age` cannot leave revoked keys trusted for longer than that.
+///
+/// `max(DEFAULT, min_interval)` keeps the cap at or above the floor: a configured
+/// minimum larger than the default would otherwise invert the clamp range and
+/// panic.
+fn max_jwks_interval(min_interval: Duration) -> Duration {
+    Duration::from_secs(DEFAULT_JWKS_REFRESH_INTERVAL_SECS).max(min_interval)
+}
+
 /// Selects the next JWKS refresh interval after a successful fetch.
 ///
 /// - `config_override` (operator-set `CEDARLING_JWKS_REFRESH_INTERVAL`) always
-///   wins when present.
+///   wins when present, used as-is: an explicit operator choice is trusted.
 /// - otherwise the server's freshness hint (`fresh_for`, already `Age`-adjusted
-///   by [`CacheHeadersState`](crate::http::cache_headers::CacheHeadersState)) drives it: a zero hint (`max-age=0`, or already
-///   stale) clamps to `min_interval`; a positive hint is used directly.
+///   by [`CacheHeadersState`](crate::http::cache_headers::CacheHeadersState))
+///   drives it, clamped into `[min_interval, max_jwks_interval(min_interval)]`: a
+///   hint below the minimum (`max-age=1`, or a zero hint from `max-age=0` or an
+///   already-stale response) is raised to `min_interval`; one above the 1-hour
+///   default is capped there.
 /// - a `None` hint (no parseable `max-age`/`Expires`, or `no-cache`/`no-store`
 ///   suppressed it) keeps the `current` interval unchanged.
 fn next_jwks_interval(
@@ -563,8 +574,7 @@ fn next_jwks_interval(
         return Duration::from_secs(secs);
     }
     match fresh_for {
-        Some(d) if d.is_zero() => min_interval,
-        Some(d) => d,
+        Some(d) => d.clamp(min_interval, max_jwks_interval(min_interval)),
         None => current,
     }
 }
@@ -720,17 +730,86 @@ mod test {
     }
 
     #[test]
-    fn next_jwks_interval_uses_positive_server_hint() {
+    fn next_jwks_interval_in_bounds_hint_used_directly() {
+        // A hint within [min, 1h] drives the next interval unchanged.
         let d = next_jwks_interval(
             None,
-            Some(Duration::from_secs(50)),
+            Some(Duration::from_secs(300)),
+            Duration::from_secs(100),
+            Duration::from_secs(60),
+        );
+        assert_eq!(
+            d,
+            Duration::from_secs(300),
+            "a hint within [min, 1h] must be used as the next interval",
+        );
+    }
+
+    #[test]
+    fn next_jwks_interval_hint_below_min_clamps_up() {
+        // max-age=1 is below the 60 s minimum → raised to it, so a tiny server
+        // hint cannot make every instance re-fetch each second.
+        let d = next_jwks_interval(
+            None,
+            Some(Duration::from_secs(1)),
             Duration::from_secs(300),
             Duration::from_secs(60),
         );
         assert_eq!(
             d,
-            Duration::from_secs(50),
-            "a positive server hint must be selected when no override is set",
+            Duration::from_secs(60),
+            "a sub-minimum hint must clamp up to min_interval",
+        );
+    }
+
+    #[test]
+    fn next_jwks_interval_hint_above_default_caps_at_one_hour() {
+        // max-age=31536000 (a year) must not leave revoked keys trusted that
+        // long; it caps at the 1-hour default.
+        let d = next_jwks_interval(
+            None,
+            Some(Duration::from_secs(31_536_000)),
+            Duration::from_secs(300),
+            Duration::from_secs(30),
+        );
+        assert_eq!(
+            d,
+            Duration::from_secs(DEFAULT_JWKS_REFRESH_INTERVAL_SECS),
+            "an over-long hint must cap at the 1-hour default",
+        );
+    }
+
+    #[test]
+    fn next_jwks_interval_min_above_default_does_not_panic() {
+        // A configured minimum above the 1-hour default must not invert the clamp
+        // range (`clamp(lo, hi)` panics when lo > hi). The minimum then wins as
+        // both floor and cap, for every hint.
+        let min = Duration::from_secs(7200);
+        for hint in [1u64, 100, 10_000, 31_536_000] {
+            let d = next_jwks_interval(
+                None,
+                Some(Duration::from_secs(hint)),
+                Duration::from_secs(300),
+                min,
+            );
+            assert_eq!(
+                d, min,
+                "with min {min:?} above the default, hint {hint}s must resolve to min",
+            );
+        }
+    }
+
+    #[test]
+    fn max_jwks_interval_is_default_unless_min_is_larger() {
+        assert_eq!(
+            max_jwks_interval(Duration::from_secs(30)),
+            Duration::from_secs(DEFAULT_JWKS_REFRESH_INTERVAL_SECS),
+            "a sub-default minimum leaves the cap at the 1-hour default",
+        );
+        assert_eq!(
+            max_jwks_interval(Duration::from_secs(7200)),
+            Duration::from_secs(7200),
+            "a minimum above the default raises the cap to it, so the range never inverts",
         );
     }
 
