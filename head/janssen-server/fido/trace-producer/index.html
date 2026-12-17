@@ -2519,15 +2519,19 @@ prompts for the keystore and key passwords, so do not pass them on the command l
 openssl<span class="w"> </span>x509<span class="w"> </span>-inform<span class="w"> </span>DER<span class="w"> </span>-in<span class="w"> </span>trace-producer.der<span class="w"> </span>-pubkey<span class="w"> </span>-noout<span class="w"> </span>&gt;<span class="w"> </span>trace-producer.pem
 openssl<span class="w"> </span>pkey<span class="w"> </span>-pubin<span class="w"> </span>-in<span class="w"> </span>trace-producer.pem<span class="w"> </span>-outform<span class="w"> </span>DER<span class="w"> </span><span class="p">|</span><span class="w"> </span>tail<span class="w"> </span>-c<span class="w"> </span><span class="m">32</span><span class="w"> </span><span class="p">|</span><span class="w"> </span>base64<span class="w"> </span><span class="p">|</span><span class="w"> </span>tr<span class="w"> </span><span class="s1">&#39;+/&#39;</span><span class="w"> </span><span class="s1">&#39;-_&#39;</span><span class="w"> </span><span class="p">|</span><span class="w"> </span>tr<span class="w"> </span>-d<span class="w"> </span><span class="s1">&#39;=&#39;</span>
 </code></pre></div>
+<p>Every record carries a signed <code>kid</code> member that tells Lock which registered key to use. Its value is
+<code>fido2TraceKeyAlias</code>, so register the key with that exact value as <code>kid</code>. With any other <code>kid</code>, Lock rejects the
+records with <code>400 unknown_producer_key</code>.</p>
 <p>Register the result with <code>{"kty": "OKP", "crv": "Ed25519", "x": "&lt;output&gt;"}</code> as described in
 <a href="../../lock/trace/#register-a-key">Register a key</a>. Lock does not yet define the <code>FIDO_CEREMONY</code> event kind, so
 registration with that kind cannot succeed until Lock adds it.</p>
 <h3 id="rotating-the-signing-key">Rotating the signing key<a class="headerlink" href="#rotating-the-signing-key" title="Permanent link">#</a></h3>
 <p>Lock accepts a new key only under a new <code>kid</code>, and it never changes a registered key. To rotate:</p>
 <ol>
-<li>Create a new key with a new alias, or in a new keystore file.</li>
-<li>Register its public key on Lock under a new <code>kid</code>, as described in <a href="../../lock/trace/#register-a-key">Register a key</a>.</li>
-<li>Set <code>fido2TraceKeyAlias</code> or <code>fido2TraceKeyStorePath</code> to the new key.</li>
+<li>Create a new key with a new alias, in the same keystore file or in a new one. The alias must be new, because it is
+   the <code>kid</code>.</li>
+<li>Register its public key on Lock with the new alias as <code>kid</code>, as described in <a href="../../lock/trace/#register-a-key">Register a key</a>.</li>
+<li>Set <code>fido2TraceKeyAlias</code> to the new alias, and <code>fido2TraceKeyStorePath</code> if the keystore file changed.</li>
 <li>Revoke the old key on Lock once its records no longer need to be verified, as described in
    <a href="../../lock/trace/#revoke-a-key">Revoke a key</a>.</li>
 <li>Decide whether the producer chain continues or starts a new one. See
@@ -2637,7 +2641,7 @@ stops the delivery, and nothing more is sent under the old settings.</p>
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    December 16, 2026
+    December 17, 2026
   </span>
 
     

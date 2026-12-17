@@ -31732,6 +31732,10 @@ openssl x509 -inform DER -in trace-producer.der -pubkey -noout > trace-producer.
 openssl pkey -pubin -in trace-producer.pem -outform DER | tail -c 32 | base64 | tr '+/' '-_' | tr -d '='
 ```
 
+Every record carries a signed `kid` member that tells Lock which registered key to use. Its value is
+`fido2TraceKeyAlias`, so register the key with that exact value as `kid`. With any other `kid`, Lock rejects the
+records with `400 unknown_producer_key`.
+
 Register the result with `{"kty": "OKP", "crv": "Ed25519", "x": "<output>"}` as described in
 [Register a key](../lock/trace.md#register-a-key). Lock does not yet define the `FIDO_CEREMONY` event kind, so
 registration with that kind cannot succeed until Lock adds it.
@@ -31740,9 +31744,10 @@ registration with that kind cannot succeed until Lock adds it.
 
 Lock accepts a new key only under a new `kid`, and it never changes a registered key. To rotate:
 
-1. Create a new key with a new alias, or in a new keystore file.
-2. Register its public key on Lock under a new `kid`, as described in [Register a key](../lock/trace.md#register-a-key).
-3. Set `fido2TraceKeyAlias` or `fido2TraceKeyStorePath` to the new key.
+1. Create a new key with a new alias, in the same keystore file or in a new one. The alias must be new, because it is
+   the `kid`.
+2. Register its public key on Lock with the new alias as `kid`, as described in [Register a key](../lock/trace.md#register-a-key).
+3. Set `fido2TraceKeyAlias` to the new alias, and `fido2TraceKeyStorePath` if the keystore file changed.
 4. Revoke the old key on Lock once its records no longer need to be verified, as described in
    [Revoke a key](../lock/trace.md#revoke-a-key).
 5. Decide whether the producer chain continues or starts a new one. See
