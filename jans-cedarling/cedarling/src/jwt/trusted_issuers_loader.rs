@@ -543,9 +543,11 @@ struct JwksRefreshParams {
 /// Upper bound on any server-driven JWKS refresh interval, and the fallback used
 /// before any freshness hint is seen: `max(3600 seconds, min_interval)`. The
 /// server may ask us to refresh *more* often (down to `min_interval`) but never
-/// *less* often than the 1-hour default, so a long `max-age` cannot leave revoked
-/// keys trusted for longer than that. A minimum above an hour raises the bound to
-/// the minimum.
+/// *less* often than the 1-hour default, so a long `max-age` cannot schedule
+/// refreshes further apart than that. This bounds the wait between refresh
+/// attempts, not how long keys stay trusted: a failed refresh keeps the
+/// previously loaded keys until a later attempt succeeds. A minimum above an
+/// hour raises the bound to the minimum.
 ///
 /// Keeping the cap at or above the floor also stops a configured minimum larger
 /// than the default from inverting the clamp range and panicking.
