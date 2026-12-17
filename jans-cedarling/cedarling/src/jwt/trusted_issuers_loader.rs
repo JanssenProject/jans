@@ -751,7 +751,7 @@ mod test {
 
     #[test]
     fn next_jwks_interval_hint_below_min_clamps_up() {
-        // max-age=1 is below the 60 s minimum → raised to it, so a tiny server
+        // max-age=1 is below the 60 s minimum --> raised to it, so a tiny server
         // hint cannot make every instance re-fetch each second.
         let d = next_jwks_interval(
             None,
@@ -768,8 +768,8 @@ mod test {
 
     #[test]
     fn next_jwks_interval_hint_above_default_caps_at_one_hour() {
-        // max-age=31536000 (a year) must not leave revoked keys trusted that
-        // long; it caps at the 1-hour default.
+        // max-age=31536000 (a year) must not push the next refresh a year away;
+        // it caps at one hour.
         let d = next_jwks_interval(
             None,
             Some(Duration::from_secs(31_536_000)),
@@ -819,7 +819,7 @@ mod test {
 
     #[test]
     fn next_jwks_interval_zero_hint_clamps_to_min() {
-        // max-age=0 (or Age ≥ lifetime) → fresh_for=0 → minimum interval.
+        // max-age=0 (or Age >= lifetime) --> fresh_for=0 --> minimum interval.
         let d = next_jwks_interval(
             None,
             Some(Duration::ZERO),
