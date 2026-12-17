@@ -28,7 +28,7 @@ use crate::{
         status_list::{InitForIssArgs, start_status_list},
         validation::JwtValidator,
     },
-    jwt_config::{DEFAULT_JWKS_REFRESH_INTERVAL_SECS, TrustedIssuerLoaderConfig},
+    jwt_config::TrustedIssuerLoaderConfig,
     log::{BaseLogEntry, LogEntry, LogWriter, Logger},
     rt::sleep,
 };
@@ -38,6 +38,11 @@ use crate::rt::spawn_task;
 /// How a failed JWKS refresh is retried: soon (10 s), then backing off, so a short
 /// outage recovers quickly without hammering an endpoint that stays down.
 const REFRESH_RETRY_BACKOFF: Backoff = Backoff::exponential(Duration::from_secs(10));
+
+/// JWKS refresh interval until a server freshness hint arrives, and the longest
+/// interval a hint can set: the server may shorten it but never lengthen it. See
+/// [`max_jwks_interval`].
+const DEFAULT_JWKS_REFRESH_INTERVAL: Duration = Duration::from_secs(3600);
 
 #[derive(Error, Debug)]
 pub(crate) enum TrustedIssuerLoaderError {
@@ -552,7 +557,7 @@ struct JwksRefreshParams {
 /// Keeping the cap at or above the floor also stops a configured minimum larger
 /// than the default from inverting the clamp range and panicking.
 fn max_jwks_interval(min_interval: Duration) -> Duration {
-    Duration::from_secs(DEFAULT_JWKS_REFRESH_INTERVAL_SECS).max(min_interval)
+    DEFAULT_JWKS_REFRESH_INTERVAL.max(min_interval)
 }
 
 /// Selects the next JWKS refresh interval after a successful fetch.
@@ -777,8 +782,7 @@ mod test {
             Duration::from_secs(30),
         );
         assert_eq!(
-            d,
-            Duration::from_secs(DEFAULT_JWKS_REFRESH_INTERVAL_SECS),
+            d, DEFAULT_JWKS_REFRESH_INTERVAL,
             "an over-long hint must cap at the 1-hour default",
         );
     }
@@ -807,7 +811,7 @@ mod test {
     fn max_jwks_interval_is_default_unless_min_is_larger() {
         assert_eq!(
             max_jwks_interval(Duration::from_secs(30)),
-            Duration::from_secs(DEFAULT_JWKS_REFRESH_INTERVAL_SECS),
+            DEFAULT_JWKS_REFRESH_INTERVAL,
             "a sub-default minimum leaves the cap at the 1-hour default",
         );
         assert_eq!(
@@ -891,10 +895,8 @@ mod test {
 
     #[test]
     fn failed_jwks_refresh_is_retried_soon_then_backs_off() {
-        let mut schedule = RefreshSchedule::after_load(
-            Duration::from_secs(DEFAULT_JWKS_REFRESH_INTERVAL_SECS),
-            REFRESH_RETRY_BACKOFF,
-        );
+        let mut schedule =
+            RefreshSchedule::after_load(DEFAULT_JWKS_REFRESH_INTERVAL, REFRESH_RETRY_BACKOFF);
         schedule.record_failure();
         assert_eq!(
             schedule.next_wait(),
