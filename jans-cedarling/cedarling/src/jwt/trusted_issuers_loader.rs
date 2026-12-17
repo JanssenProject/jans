@@ -541,13 +541,14 @@ struct JwksRefreshParams {
 }
 
 /// Upper bound on any server-driven JWKS refresh interval, and the fallback used
-/// before any freshness hint is seen. The server may ask us to refresh *more*
-/// often (down to `min_interval`) but never *less* often than the 1-hour default,
-/// so a long `max-age` cannot leave revoked keys trusted for longer than that.
+/// before any freshness hint is seen: `max(3600 seconds, min_interval)`. The
+/// server may ask us to refresh *more* often (down to `min_interval`) but never
+/// *less* often than the 1-hour default, so a long `max-age` cannot leave revoked
+/// keys trusted for longer than that. A minimum above an hour raises the bound to
+/// the minimum.
 ///
-/// `max(DEFAULT, min_interval)` keeps the cap at or above the floor: a configured
-/// minimum larger than the default would otherwise invert the clamp range and
-/// panic.
+/// Keeping the cap at or above the floor also stops a configured minimum larger
+/// than the default from inverting the clamp range and panicking.
 fn max_jwks_interval(min_interval: Duration) -> Duration {
     Duration::from_secs(DEFAULT_JWKS_REFRESH_INTERVAL_SECS).max(min_interval)
 }
@@ -558,10 +559,11 @@ fn max_jwks_interval(min_interval: Duration) -> Duration {
 ///   wins when present, used as-is: an explicit operator choice is trusted.
 /// - otherwise the server's freshness hint (`fresh_for`, already `Age`-adjusted
 ///   by [`CacheHeadersState`](crate::http::cache_headers::CacheHeadersState))
-///   drives it, clamped into `[min_interval, max_jwks_interval(min_interval)]`: a
+///   drives it, clamped into `[min_interval, max(3600 seconds, min_interval)]`: a
 ///   hint below the minimum (`max-age=1`, or a zero hint from `max-age=0` or an
-///   already-stale response) is raised to `min_interval`; one above the 1-hour
-///   default is capped there.
+///   already-stale response) is raised to `min_interval`; one above the ceiling is
+///   capped there, which is the 1-hour default unless a minimum above an hour
+///   raises it.
 /// - a `None` hint (no parseable `max-age`/`Expires`, or `no-cache`/`no-store`
 ///   suppressed it) keeps the `current` interval unchanged.
 fn next_jwks_interval(
