@@ -604,7 +604,7 @@ jobs:
         AMO_SECRET: ${{ secrets.MOZILLA_API_SECRET }}
       run: |
         # Unexported copies: only web-ext sign sees the AMO creds.
-        amo_key="$AMO_KEY" amo_secret="$AMO_SECRET"
+        amo_key=$AMO_KEY amo_secret=$AMO_SECRET
         unset AMO_KEY AMO_SECRET
         sudo apt-get update
         sudo apt-get install -y zip jq
