@@ -165,6 +165,37 @@ A record is accepted, rejected, or not delivered after its attempts run out. The
 that was not delivered; the caller decides what happens to it. A reload of the configuration during delivery
 stops the delivery, and nothing more is sent under the old settings.
 
+### Monitoring
+
+TRACE delivery has no metrics. Watch the FIDO Server log for these messages:
+
+| Message | Level | Meaning |
+|---|---|---|
+| `TRACE record accepted by Lock` | `DEBUG` | The record was delivered. |
+| `TRACE record <record_id> not delivered to Lock, outcome <outcome>` | `ERROR` | The record is lost, and Lock will show a coverage gap in the chain. The outcome is `REJECTED`, `EXHAUSTED` or `NOT_CONFIGURED`. |
+| `Lock rejected TRACE record, status: <status>` | `WARN` | Lock refused the record and it is not retried. |
+| `TRACE record not delivered after 5 attempts, last failure: <failure>` | `WARN` | All attempts failed. |
+| `TRACE record dropped: the delivery queue is full or the emitter is shut down; dropped so far <count>` | `ERROR` | The record was never signed, so there is no coverage gap. The count starts again at 0 when the server restarts. |
+| `Failed to build or sign a TRACE record, record not sent` | `ERROR` | Usually a problem with the keystore, the key alias or the chain state file. The log entry includes the exception. |
+| `Failed to obtain Lock TRACE access token` | `ERROR` | The token endpoint refused the client credentials or the scope. |
+
+One thread sends the records, in order, so a record that is being retried delays the ones behind it. Up to 1000
+records can wait. If Lock is unreachable for long enough to fill the queue, new records are dropped.
+
+### Troubleshooting
+
+| Symptom | Likely cause | What to do |
+|---|---|---|
+| Nothing is sent and nothing is logged | `fido2TraceEnabled` is `false`, or the ceremonies have no session (logged at `DEBUG`) | Enable the property, and send `session_id` in the options request. |
+| `fido2TraceProducerId is required` | The producer ID is empty | Set `fido2TraceProducerId`. |
+| `fido2TraceEndpoint is not configured` or `is not usable` | The endpoint is empty or does not use `https` | Set it to `https://<lock host>/jans-lock/api/v1/audit/trace`. |
+| Status `401` on every attempt | Lock does not accept the token | Check that Lock trusts the issuer that the FIDO Server uses. |
+| Status `403` | The client has no `trace.write` scope, is not bound to an evidence domain (`client_not_bound`), or may not submit for this producer (`producer_not_allowed`) | Grant the scope to `lockAuditClientId`, then add the client and the producer ID to `clientDomainBindings` on Lock. See [Lock TRACE configuration](../lock/trace.md#configuration). |
+| Status `400` | Lock refused the content of the record. The FIDO Server logs only the status | See [Current limits](#current-limits) and the causes in the Lock [Error catalog](../lock/trace.md#error-catalog). |
+| Accepted, with `late_flag` set | The record reached Lock more than `latenessThresholdSeconds` after it was signed | Check for retries, and compare the clocks. A late record is still stored. |
+
 ### Current limits
 
+- Records do not contain the `kid` member that Lock requires, so Lock rejects them with `400 invalid_assertion` even
+  after it supports the `FIDO_CEREMONY` event kind.
 - Records are sent one at a time. Bulk and batched delivery are not implemented.

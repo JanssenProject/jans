@@ -162,6 +162,9 @@ credential registered at one permitted origin of an RP can be used from a differ
 later. A failed authentication records only the exception's class name, never its message, since some
 authentication failure messages embed the username or challenge.
 
+For signed and hash-chained records of the same ceremonies, see [TRACE producer](trace-producer.md). It is a separate
+delivery path with its own properties.
+
 ### Per-relying-party policy
 
 An entry under `rp` may carry a `policy` object overriding the corresponding global setting for that
