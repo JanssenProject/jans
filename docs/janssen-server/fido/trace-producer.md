@@ -168,3 +168,45 @@ stops the delivery, and nothing more is sent under the old settings.
 ### Current limits
 
 - Records are sent one at a time. Bulk and batched delivery are not implemented.
+
+## Abandoned ceremonies
+
+An assertion that was started but never finished produces a record with `ceremony_outcome` `ABANDONED`. This happens
+when the user cancels, closes the page or gives up, so that no response reaches the server.
+
+A background sweep finds these ceremonies. The same sweep is described in
+[The outcomes of an authentication ceremony](passkey-telemetry.md#the-outcomes-of-an-authentication-ceremony). It
+emits a record when all of these are true:
+
+- The ceremony is an assertion. Unfinished registrations are not reported.
+- The ceremony was started for a named user. Usernameless ceremonies are offered on every login page load, so the
+  server cannot tell an abandoned one from one that nobody used.
+- The options request that started it had a `session_id`.
+- `recordAbandonedAssertions` is `true`, which is the default.
+
+An `ABANDONED` record does not contain `authenticator_attachment` or `credential_id_hash`, because no credential was
+used.
+
+### Timing
+
+| Property | Default | Effect |
+|---|---|---|
+| `unfinishedRequestExpiration` | `120` | Seconds a ceremony stays open before it counts as abandoned. |
+| `abandonedRequestSweepInterval` | `30` | Seconds between sweeps. Values below 1, or above half of `unfinishedRequestExpiration`, are replaced with half of `unfinishedRequestExpiration`. |
+| `recordAbandonedAssertions` | `true` | Set to `false` to turn off the sweep, and with it these records. |
+
+With the defaults, the record is created between 120 and about 150 seconds after the ceremony started.
+
+`trace.signed_at` is the time at which the record was built after the sweep, not the time at which the user left. Lock
+sets `late_flag` by comparing `signed_at` with the time it receives the record, so the wait for the sweep does not by
+itself make an `ABANDONED` record late. See `latenessThresholdSeconds` in
+[Lock TRACE configuration](../lock/trace.md#configuration).
+
+### Clusters and repeated records
+
+Nodes run the sweep independently. Any node can report a ceremony that another node started, so a node that stops does
+not prevent the record. If two nodes sweep the same ceremony at the same moment, both emit a record, each with its own
+`record_id` on its own chain. Treat `ABANDONED` records as at-least-once when you count them. With a single node, each
+ceremony is reported once.
+
+If a response arrives after the sweep, the server rejects it and emits a `FAILURE` record as well.
