@@ -133,6 +133,44 @@ Lock accepts a new key only under a new `kid`, and it never changes a registered
     canonicalizer does not do this, so records with such integers fail verification on Lock. Tracked in
     [#15703](https://github.com/JanssenProject/jans/issues/15703).
 
+## When a record is emitted
+
+The server creates a record when it finishes verifying a registration or assertion that belongs to a session. The
+session is the `session_id` sent in the options request that started the ceremony.
+
+| Ceremony | Outcome | When |
+|---|---|---|
+| Registration | `SUCCESS` | The new credential was stored. |
+| Registration | `FAILURE` | The server rejected the attestation response before the credential was stored. |
+| Assertion | `SUCCESS` | The authentication was stored. |
+| Assertion | `FAILURE` | The server rejected the assertion response before the authentication was stored. This includes a response that arrives after the ceremony expired or was already finished. |
+
+The outcome follows what was stored, not what the client received. If a later step fails, for example a custom script
+that runs after the credential was stored, the client gets an error but the record says `SUCCESS`.
+
+`FAILURE` always means that the server rejected a response it received. A user who cancels, or an authenticator that
+fails on the device, sends nothing to the server and does not produce a `FAILURE` record. See
+[The outcomes of an authentication ceremony](passkey-telemetry.md#the-outcomes-of-an-authentication-ceremony).
+
+### What does not produce a record
+
+- A ceremony whose options request had no `session_id`.
+- A response whose challenge is missing or matches no stored request, because the server then knows no session.
+- A repeated response for a registration that already succeeded. Its session is cleared when it completes.
+- A request for registration or assertion options, whether it succeeds or fails.
+- Any ceremony while `fido2TraceEnabled` is `false` or `fido2TraceProducerId` is empty.
+
+A record can also be created and then lost: see [Delivery](#delivery). For these reasons, a missing record does not
+show that no ceremony took place.
+
+### Effect on the ceremony
+
+The ceremony does not wait for the record. Records are built, signed and sent on a separate thread, from a queue that
+holds up to 1000 records. When the queue is full, the new record is dropped and an error is logged. A failure to
+build, sign or send a record is logged and does not change the response to the client.
+
+`trace.signed_at` is the time at which that thread built the record, so it can be later than the ceremony.
+
 ## Delivery
 
 Each record is sent to `fido2TraceEndpoint` with a `POST`. The body is the signed JSON, sent unchanged, so Lock
