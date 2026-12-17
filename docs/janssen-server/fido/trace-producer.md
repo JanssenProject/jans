@@ -62,6 +62,62 @@ Each record is a `FIDO_CEREMONY` event.
 Records do not contain policy decisions, invocations, or capability IDs. TRACE records describe what happened
 in a ceremony, and they do not affect how the ceremony is decided.
 
+## Optional fields and privacy
+
+Two members of `trace.event` describe the authenticator and the credential. Each is left out when its value is not
+known.
+
+### `authenticator_attachment`
+
+The value is `platform` or `cross-platform`. Any other value is left out.
+
+| Record | Source of the value |
+|---|---|
+| Registration, `SUCCESS` | The value the client reported. If it reported none: `platform` when the transports include `internal`, otherwise `cross-platform`. |
+| Registration, `FAILURE` | Often the value requested in the registration options, because the response was rejected before its own value was read. Left out when the options requested none. |
+| Assertion | The value stored when the credential was registered. Left out when the credential was not found. |
+| `ABANDONED` | Left out. No credential was used. |
+
+### `credential_id_hash`
+
+This member is included only when `fido2TraceIncludeCredentialIdHash` is `true`. The default is `false`.
+
+The value is `sha256:` followed by the lowercase hex SHA-256 digest of the raw credential ID. The raw ID is the bytes
+that you get by decoding the base64url `id` that WebAuthn uses, not the base64url text. The hash has no salt. For a
+credential ID of `Y3JlZC0x`, which decodes to `cred-1`:
+
+```bash
+printf 'cred-1' | sha256sum
+# d9b90742146dc28626b7ac4ea88a3e2edfa2ad73830cf226e4b327375a13dcf1
+```
+
+It is left out of `ABANDONED` records, of assertions with an unknown credential, and of registrations rejected before
+the credential ID was verified.
+
+With both members present, `trace.event` looks like this:
+
+```json
+{
+  "ceremony_type": "REGISTRATION",
+  "ceremony_outcome": "SUCCESS",
+  "authenticator_attachment": "platform",
+  "credential_id_hash": "sha256:d9b90742146dc28626b7ac4ea88a3e2edfa2ad73830cf226e4b327375a13dcf1"
+}
+```
+
+### Privacy
+
+`credential_id_hash` is a pseudonym. It does not make the records anonymous:
+
+- The same credential always has the same hash, so anyone who can read the records can link all ceremonies of one
+  credential, also across sessions.
+- Anyone who knows a credential ID can compute its hash and find its records. This includes the relying party and
+  anyone with access to the FIDO2 registration entries.
+- Records already stored on Lock keep the hash after you turn the property off. Include them in your data retention
+  rules.
+
+Turn the property on only if you need to link ceremonies of the same credential.
+
 ## Signing
 
 A record is signed as follows:
