@@ -65,11 +65,14 @@ Three independent checks apply. Do not confuse them:
 | `https://jans.io/oauth/lock/trace.write` | `POST /audit/trace`, `POST /audit/trace/bulk` |
 | `https://jans.io/oauth/lock/trace.readonly` | `GET /audit/trace/records`, `GET /audit/trace/records/{record_id}`, `GET /audit/trace/executions/{trace_execution_id}` |
 | `https://jans.io/oauth/lock/trace.investigate` | `GET /audit/trace/executions`, `GET /audit/trace/invocations` (see [Investigation queries](#investigation-queries)) |
+| `https://jans.io/oauth/lock/trace.export` | `GET /audit/trace/export` (see [Bulk export](#bulk-export)) |
 | `https://jans.io/oauth/lock/trace.admin` | `/audit/trace/admin/*` (producer keys and chains) |
 
 The scope for the two investigation endpoints is separate from `trace.readonly`. A token that has only `trace.readonly` gets `403` on both endpoints, and a token that has only `trace.investigate` gets `403` on the record and execution retrieval endpoints. The Lock endpoint policy for the investigation endpoints is `trace_investigate.cedar` (policy id `lock_audit_trace_investigate`) in the Lock policy store. It permits `GET` when the access token carries the `trace.investigate` scope. `GET /audit/trace/executions/{trace_execution_id}` keeps its `trace.readonly` scope and its own policy.
 
-The client created by the Lock setup script receives scopes from the config-api Lock plugin, not from the Lock Server's own OpenAPI file. A client that uses TRACE needs the scopes it uses granted to it explicitly. An investigation client needs `trace.investigate`.
+The scope of the export endpoint is also separate. `GET /audit/trace/export` returns `403` to a token without `trace.export`, also when the token has `trace.readonly` or `trace.investigate`. A token with `trace.export` and no other TRACE scope gets `403` on the record, execution, and investigation endpoints. The Lock endpoint policy is `trace_export.cedar` (policy id `lock_audit_trace_export`). It permits `GET` when the access token contains the `trace.export` scope.
+
+The client created by the Lock setup script receives scopes from the config-api Lock plugin, not from the Lock Server's own OpenAPI file. A client that uses TRACE needs the scopes it uses granted to it explicitly. An investigation client needs `trace.investigate`. An export client needs `trace.export`.
 
 ### Evidence domains
 
@@ -561,7 +564,7 @@ Errors use the structured body `{"error": "<id>", "error_description": "<text>",
 
 | Error id | HTTP | When |
 |---|---|---|
-| `invalid_request` | 400 | Malformed JSON, a limit exceeded, an unreadable body, bad query parameters, TRACE disabled (`trace_disabled`), or a bulk envelope problem such as `bulk_mixed_producers` (see [Bulk submission](#bulk-submission)). The investigation queries add the reasons `missing:<parameter>`, `invalid:from`, `invalid:to`, `invalid:interval`, `invalid:cursor` and `count_out_of_range` (see [Investigation queries](#investigation-queries)). |
+| `invalid_request` | 400 | Malformed JSON, a limit exceeded, an unreadable body, bad query parameters, TRACE turned off (`trace_disabled`), or a bulk envelope problem such as `bulk_mixed_producers` (see [Bulk submission](#bulk-submission)). The investigation queries add the reasons `missing:<parameter>`, `invalid:from`, `invalid:to`, `invalid:interval`, `invalid:cursor` and `count_out_of_range` (see [Investigation queries](#investigation-queries)). The export endpoint uses `invalid:cursor` and `count_out_of_range` too (see [Bulk export](#bulk-export)). |
 | `invalid_assertion` | 400 | A schema violation in the assertion. `reason` names the field. A `signed_at` ahead of Lock's clock by more than `maxFutureSkewSeconds` has reason `signed_at_in_future`. A `RUNTIME_EFFECT` without a valid `effect_status` has a reason from [Event kinds](#event-kinds). The new kinds and `target` add reasons such as `missing:trace.session_id`, `invalid:trace.session_issuer`, `missing:trace.subject.human_principal`, `invalid:parent_record_ids[<index>].relationship_type` and `invalid:trace.event.target.resource_type`. |
 | `unsupported_profile` | 400 | `trace.eat_profile` is not `tag:jans.io,2026:trace-v1`. |
 | `producer_mismatch` | 400 | `producer` does not equal `producer_chain.producer_id`. |
@@ -691,6 +694,108 @@ curl -s "$API/records?policy_store_id=https%3A%2F%2Fexample.org%2Fpolicy-stores%
 At least one of `policy_store_id` or `bundle_hash` is required; otherwise Lock returns `400 invalid_request` with reason `missing:policy_store_id`. The response is `{"ordering": "receipt_sequence", "records": [...]}` with record envelopes in receipt order. No match returns `200` with an empty list. Only records that carry `trace.policy` (`AUTHORIZATION_DECISION`, and `CAPABILITY_INVOKED` when present) are indexed. Records stored before this index existed are not returned.
 
 The execution response carries `execution_authority`, `trace_execution_id`, `"ordering": "receipt_sequence"`, `"completeness": "not_assessed"`, and `records`, ordered by Lock receipt sequence. `start` (default 0) and `count` (default 100, maximum 1000) page the list. The execution view contains the directly associated records only. It claims no global event order, does not traverse child executions, and does not assess completeness.
+
+### Bulk export
+
+`GET /audit/trace/export` returns the records of the caller's evidence domain, of any event kind, in receipt order, one page at a time. It needs the `trace.export` scope. Use it to copy the evidence chain to another system, such as the training pipeline of a model that detects anomalies.
+
+Search by policy store release needs a release and skips records without `trace.policy`. The [investigation queries](#investigation-queries) need a person or a resource and return execution and invocation summaries.
+
+```bash
+API=https://lock.example.org/jans-lock/api/v1/audit/trace
+
+# First page.
+curl -s -G "$API/export" \
+  --data-urlencode "count=500" \
+  -H "Authorization: Bearer $EXPORT_TOKEN"
+
+# Next page. Pass the next_cursor of the previous response unchanged.
+curl -s -G "$API/export" \
+  --data-urlencode "cursor=$NEXT_CURSOR" \
+  --data-urlencode "count=500" \
+  -H "Authorization: Bearer $EXPORT_TOKEN"
+```
+
+| Parameter | Meaning |
+|---|---|
+| `cursor` | Position from the `next_cursor` of an earlier response. Omit it to start with the first record. |
+| `count` | Page size, from `1` to `1000`. The default is `100`. |
+
+The response has the following members:
+
+```json
+{
+  "ordering": "receipt_sequence",
+  "records": [ { "...": "one record response, as in Retrieval" } ],
+  "next_cursor": "<opaque cursor>",
+  "has_more": true
+}
+```
+
+| Field | Meaning |
+|---|---|
+| `ordering` | Always `receipt_sequence`. |
+| `records` | The record responses described in [Retrieval](#retrieval), with the same members as `GET /audit/trace/records/{record_id}`. They are in ascending `ingestion.receipt_sequence` order. The list is empty when Lock has no record to return. |
+| `next_cursor` | The position of the last record in `records`. On an empty page it repeats the `cursor` of the request. Lock omits it when the request had no `cursor`. |
+| `has_more` | `true` when Lock can return more records right now. |
+
+#### Paging and tail mode
+
+- Send the first request without `cursor`. Send each later request with the `next_cursor` of the previous response, unchanged. Do not read or build the cursor. `count` can differ between requests.
+- Request the next page when `has_more` is `true`.
+- When `has_more` is `false`, Lock has no more records to return at that moment. Store `next_cursor` and send it again later to get the records that Lock stored since (tail mode). A client can store `next_cursor` after every call, because an empty page repeats the cursor it received.
+- A cursor that Lock did not issue returns `400 invalid_request` with reason `invalid:cursor`. This includes the cursor of an investigation query.
+- Receipt sequence numbers can have gaps, because a `VOID` receipt has no record (see [Receipt states](#receipt-states)). A gap alone does not mean that a record is missing.
+
+#### Stable upper bound
+
+Per-record submissions claim a receipt as `PENDING`, store the record, then settle the receipt (see [Receipt chain](#receipt-chain)). Separate nodes can claim consecutive positions, and the record of the later position can become readable first. An export whose cursor moved past the later record would never return the earlier one.
+
+To prevent this, each request reads the receipt head first. It then looks for the lowest `PENDING` receipt at or below the head and ends the page below that receipt. When no receipt is `PENDING`, the limit is the head. The receipts below the limit are `COMMITTED` or `VOID`, so their records are readable.
+
+- An export waits behind a `PENDING` receipt. The page ends before it, and the next request with the same cursor continues after Lock settles the receipt. When the submitting node stopped, the repair timer settles the receipt after `pendingReceiptTimeoutSeconds`. See [Deployment constraints](#deployment-constraints) for the full delay. While the export waits, a page can be short or empty.
+- Records submitted in a [batch](#batch-ingest) never cause a wait. Lock writes their receipts as `COMMITTED` in the same transaction as the records.
+
+#### Flags are a snapshot
+
+Each record contains the flags it has when Lock reads it for the page. Flags can change later: `coverage_gap_flag` clears when the missing predecessor arrives (see [Flags explained](#flags-explained)). Export does not return a record a second time. `GET /audit/trace/records/{record_id}` returns the current flags of an exported record, and its signed assertion stays the same.
+
+#### Records stored under a VOID receipt
+
+A record stored by a [late insert after VOID](#late-insert-after-void) keeps its receipt sequence, and its `ingestion.receipt_state` is `VOID`. The producer gets the error `receipt_void_after_insert` (see the [error catalog](#error-catalog)). Export reads records by receipt sequence. The result depends on the export cursor:
+
+- The cursor has not passed the receipt sequence of the record. Export returns the record with `receipt_state` `VOID`. The client decides whether to use it.
+- The cursor has already passed that receipt sequence. Export never returns the record.
+
+The response has no marker for the second case. To find such a record, search the Lock log for the `ERROR` line `TRACE record stored under a VOID receipt`. It contains the `record_id`, the producer and the `receipt_sequence`. Compare `receipt_sequence` with the position of your export, and read the record with `GET /audit/trace/records/{record_id}` if you need it.
+
+#### Limits
+
+- Export is not limited by `investigationSearchRetentionDays`. It returns the records that Lock stored, whatever their age.
+- Export has no filter by event kind or time. A client can filter on `assertion.trace.event_kind`.
+- `count` is from `1` to `1000` and defaults to `100`. `investigationMaxPageSize` does not apply. A `count` outside the range returns `400 invalid_request` with reason `count_out_of_range`.
+
+#### Access checks, errors, and audit
+
+A token without `trace.export` gets `403`. When TRACE is off, Lock returns `400 invalid_request` with reason `trace_disabled`. Lock then validates `count` and `cursor` and derives the evidence domain from the client, as for the other retrieval endpoints. A client with no domain binding gets `403 client_not_bound`. A domain without records gets `200` with an empty `records` list and `has_more` set to `false`. Errors use the structured body that the [Error catalog](#error-catalog) describes.
+
+The call writes one audit entry with the action `TRACE_RECORD_READ`, the same action as for reading a record. Lock also writes one `INFO` log line per call with the client ID, `cursor`, `count`, the number of records returned and `has_more`. It never contains the content of the records.
+
+#### Index for existing installations
+
+Export reads the records of a domain by receipt sequence. The setup script creates the composite index on `("jansTraceDomainId", "jansTraceReceiptSeq")` of the table `jansTraceRecord` for a new installation. The script creates indexes during installation and never on upgrade. An existing installation needs the index added once. Run the statement for your database before the first export.
+
+For PostgreSQL, replace `public` with your schema if it differs. Like the setup script, the statement leaves the index name to PostgreSQL:
+
+```sql
+CREATE INDEX ON public."jansTraceRecord" ("jansTraceDomainId", "jansTraceReceiptSeq");
+```
+
+For MySQL, replace `jansdb` with your database name. The name is the one the setup script gives the first custom index of a table:
+
+```sql
+CREATE INDEX `jansTraceRecord_CustomIdx1` ON jansdb.jansTraceRecord (`jansTraceDomainId`, `jansTraceReceiptSeq`);
+```
 
 ### Investigation queries
 
@@ -1112,7 +1217,7 @@ Send the access token in the `authorization: Bearer <token>` metadata entry. The
 - **Bulk results.** `BulkResultEntry.flags` and `receipt_sequence` are set only for accepted entries, and `error` only for rejected ones.
 - **Message size.** Lock accepts inbound gRPC messages of up to `maxBulkRequestBytes` (4 MiB by default, at most 16 MiB) plus 64 KiB of envelope. The server reads the value at startup, so restart Lock after you change it. The limit applies to every gRPC method, including the audit service. The servlet bridge (`bridge` mode) accepts at least 10 MiB. A bulk body over `maxBulkRequestBytes` but inside the transport limit fails with `INVALID_ARGUMENT`; a larger message is rejected by gRPC with `RESOURCE_EXHAUSTED`.
 
-The investigation endpoints (`GET /audit/trace/executions` and `GET /audit/trace/invocations`) have no gRPC counterpart. `TraceService` has no method for them. Use the REST endpoints.
+The investigation endpoints (`GET /audit/trace/executions` and `GET /audit/trace/invocations`) and the [bulk export](#bulk-export) endpoint (`GET /audit/trace/export`) have no gRPC counterpart. `TraceService` has no method for them, and the config-api Lock plugin does not proxy the export endpoint. Use the REST endpoints.
 
 Errors use the gRPC status code that matches the HTTP status of the REST error. The status description is the structured JSON error body described in the [error catalog](#error-catalog).
 

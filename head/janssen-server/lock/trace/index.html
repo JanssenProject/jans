@@ -1893,6 +1893,100 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#bulk-export" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Bulk export
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Bulk export">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#paging-and-tail-mode" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Paging and tail mode
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#stable-upper-bound" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Stable upper bound
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#flags-are-a-snapshot" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Flags are a snapshot
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#records-stored-under-a-void-receipt" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Records stored under a VOID receipt
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#limits" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Limits
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#access-checks-errors-and-audit" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Access checks, errors, and audit
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#index-for-existing-installations" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Index for existing installations
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#investigation-queries" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -2757,6 +2851,100 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#bulk-export" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Bulk export
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Bulk export">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#paging-and-tail-mode" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Paging and tail mode
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#stable-upper-bound" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Stable upper bound
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#flags-are-a-snapshot" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Flags are a snapshot
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#records-stored-under-a-void-receipt" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Records stored under a VOID receipt
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#limits" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Limits
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#access-checks-errors-and-audit" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Access checks, errors, and audit
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#index-for-existing-installations" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Index for existing installations
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#investigation-queries" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -3330,13 +3518,18 @@
 <td><code>GET /audit/trace/executions</code>, <code>GET /audit/trace/invocations</code> (see <a href="#investigation-queries">Investigation queries</a>)</td>
 </tr>
 <tr>
+<td><code>https://jans.io/oauth/lock/trace.export</code></td>
+<td><code>GET /audit/trace/export</code> (see <a href="#bulk-export">Bulk export</a>)</td>
+</tr>
+<tr>
 <td><code>https://jans.io/oauth/lock/trace.admin</code></td>
 <td><code>/audit/trace/admin/*</code> (producer keys and chains)</td>
 </tr>
 </tbody>
 </table>
 <p>The scope for the two investigation endpoints is separate from <code>trace.readonly</code>. A token that has only <code>trace.readonly</code> gets <code>403</code> on both endpoints, and a token that has only <code>trace.investigate</code> gets <code>403</code> on the record and execution retrieval endpoints. The Lock endpoint policy for the investigation endpoints is <code>trace_investigate.cedar</code> (policy id <code>lock_audit_trace_investigate</code>) in the Lock policy store. It permits <code>GET</code> when the access token carries the <code>trace.investigate</code> scope. <code>GET /audit/trace/executions/{trace_execution_id}</code> keeps its <code>trace.readonly</code> scope and its own policy.</p>
-<p>The client created by the Lock setup script receives scopes from the config-api Lock plugin, not from the Lock Server's own OpenAPI file. A client that uses TRACE needs the scopes it uses granted to it explicitly. An investigation client needs <code>trace.investigate</code>.</p>
+<p>The scope of the export endpoint is also separate. <code>GET /audit/trace/export</code> returns <code>403</code> to a token without <code>trace.export</code>, also when the token has <code>trace.readonly</code> or <code>trace.investigate</code>. A token with <code>trace.export</code> and no other TRACE scope gets <code>403</code> on the record, execution, and investigation endpoints. The Lock endpoint policy is <code>trace_export.cedar</code> (policy id <code>lock_audit_trace_export</code>). It permits <code>GET</code> when the access token contains the <code>trace.export</code> scope.</p>
+<p>The client created by the Lock setup script receives scopes from the config-api Lock plugin, not from the Lock Server's own OpenAPI file. A client that uses TRACE needs the scopes it uses granted to it explicitly. An investigation client needs <code>trace.investigate</code>. An export client needs <code>trace.export</code>.</p>
 <h3 id="evidence-domains">Evidence domains<a class="headerlink" href="#evidence-domains" title="Permanent link">#</a></h3>
 <p>An evidence domain is the isolation boundary inside one Lock deployment. Lock derives it from the authenticated OAuth client and that client's configured binding. A producer never chooses the domain in the record.</p>
 <ul>
@@ -3992,7 +4185,7 @@ curl<span class="w"> </span>-s<span class="w"> </span><span class="s2">&quot;</s
 <tr>
 <td><code>invalid_request</code></td>
 <td>400</td>
-<td>Malformed JSON, a limit exceeded, an unreadable body, bad query parameters, TRACE disabled (<code>trace_disabled</code>), or a bulk envelope problem such as <code>bulk_mixed_producers</code> (see <a href="#bulk-submission">Bulk submission</a>). The investigation queries add the reasons <code>missing:&lt;parameter&gt;</code>, <code>invalid:from</code>, <code>invalid:to</code>, <code>invalid:interval</code>, <code>invalid:cursor</code> and <code>count_out_of_range</code> (see <a href="#investigation-queries">Investigation queries</a>).</td>
+<td>Malformed JSON, a limit exceeded, an unreadable body, bad query parameters, TRACE turned off (<code>trace_disabled</code>), or a bulk envelope problem such as <code>bulk_mixed_producers</code> (see <a href="#bulk-submission">Bulk submission</a>). The investigation queries add the reasons <code>missing:&lt;parameter&gt;</code>, <code>invalid:from</code>, <code>invalid:to</code>, <code>invalid:interval</code>, <code>invalid:cursor</code> and <code>count_out_of_range</code> (see <a href="#investigation-queries">Investigation queries</a>). The export endpoint uses <code>invalid:cursor</code> and <code>count_out_of_range</code> too (see <a href="#bulk-export">Bulk export</a>).</td>
 </tr>
 <tr>
 <td><code>invalid_assertion</code></td>
@@ -4275,6 +4468,115 @@ curl<span class="w"> </span>-s<span class="w"> </span><span class="s2">&quot;</s
 </table>
 <p>At least one of <code>policy_store_id</code> or <code>bundle_hash</code> is required; otherwise Lock returns <code>400 invalid_request</code> with reason <code>missing:policy_store_id</code>. The response is <code>{"ordering": "receipt_sequence", "records": [...]}</code> with record envelopes in receipt order. No match returns <code>200</code> with an empty list. Only records that carry <code>trace.policy</code> (<code>AUTHORIZATION_DECISION</code>, and <code>CAPABILITY_INVOKED</code> when present) are indexed. Records stored before this index existed are not returned.</p>
 <p>The execution response carries <code>execution_authority</code>, <code>trace_execution_id</code>, <code>"ordering": "receipt_sequence"</code>, <code>"completeness": "not_assessed"</code>, and <code>records</code>, ordered by Lock receipt sequence. <code>start</code> (default 0) and <code>count</code> (default 100, maximum 1000) page the list. The execution view contains the directly associated records only. It claims no global event order, does not traverse child executions, and does not assess completeness.</p>
+<h3 id="bulk-export">Bulk export<a class="headerlink" href="#bulk-export" title="Permanent link">#</a></h3>
+<p><code>GET /audit/trace/export</code> returns the records of the caller's evidence domain, of any event kind, in receipt order, one page at a time. It needs the <code>trace.export</code> scope. Use it to copy the evidence chain to another system, such as the training pipeline of a model that detects anomalies.</p>
+<p>Search by policy store release needs a release and skips records without <code>trace.policy</code>. The <a href="#investigation-queries">investigation queries</a> need a person or a resource and return execution and invocation summaries.</p>
+<div class="highlight"><pre><span></span><code><span class="nv">API</span><span class="o">=</span>https://lock.example.org/jans-lock/api/v1/audit/trace
+
+<span class="c1"># First page.</span>
+curl<span class="w"> </span>-s<span class="w"> </span>-G<span class="w"> </span><span class="s2">&quot;</span><span class="nv">$API</span><span class="s2">/export&quot;</span><span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--data-urlencode<span class="w"> </span><span class="s2">&quot;count=500&quot;</span><span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>-H<span class="w"> </span><span class="s2">&quot;Authorization: Bearer </span><span class="nv">$EXPORT_TOKEN</span><span class="s2">&quot;</span>
+
+<span class="c1"># Next page. Pass the next_cursor of the previous response unchanged.</span>
+curl<span class="w"> </span>-s<span class="w"> </span>-G<span class="w"> </span><span class="s2">&quot;</span><span class="nv">$API</span><span class="s2">/export&quot;</span><span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--data-urlencode<span class="w"> </span><span class="s2">&quot;cursor=</span><span class="nv">$NEXT_CURSOR</span><span class="s2">&quot;</span><span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--data-urlencode<span class="w"> </span><span class="s2">&quot;count=500&quot;</span><span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>-H<span class="w"> </span><span class="s2">&quot;Authorization: Bearer </span><span class="nv">$EXPORT_TOKEN</span><span class="s2">&quot;</span>
+</code></pre></div>
+<table>
+<thead>
+<tr>
+<th>Parameter</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>cursor</code></td>
+<td>Position from the <code>next_cursor</code> of an earlier response. Omit it to start with the first record.</td>
+</tr>
+<tr>
+<td><code>count</code></td>
+<td>Page size, from <code>1</code> to <code>1000</code>. The default is <code>100</code>.</td>
+</tr>
+</tbody>
+</table>
+<p>The response has the following members:</p>
+<div class="highlight"><pre><span></span><code><span class="p">{</span>
+<span class="w">  </span><span class="nt">&quot;ordering&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;receipt_sequence&quot;</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;records&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nt">&quot;...&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;one record response, as in Retrieval&quot;</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="p">],</span>
+<span class="w">  </span><span class="nt">&quot;next_cursor&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;&lt;opaque cursor&gt;&quot;</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;has_more&quot;</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span>
+<span class="p">}</span>
+</code></pre></div>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>ordering</code></td>
+<td>Always <code>receipt_sequence</code>.</td>
+</tr>
+<tr>
+<td><code>records</code></td>
+<td>The record responses described in <a href="#retrieval">Retrieval</a>, with the same members as <code>GET /audit/trace/records/{record_id}</code>. They are in ascending <code>ingestion.receipt_sequence</code> order. The list is empty when Lock has no record to return.</td>
+</tr>
+<tr>
+<td><code>next_cursor</code></td>
+<td>The position of the last record in <code>records</code>. On an empty page it repeats the <code>cursor</code> of the request. Lock omits it when the request had no <code>cursor</code>.</td>
+</tr>
+<tr>
+<td><code>has_more</code></td>
+<td><code>true</code> when Lock can return more records right now.</td>
+</tr>
+</tbody>
+</table>
+<h4 id="paging-and-tail-mode">Paging and tail mode<a class="headerlink" href="#paging-and-tail-mode" title="Permanent link">#</a></h4>
+<ul>
+<li>Send the first request without <code>cursor</code>. Send each later request with the <code>next_cursor</code> of the previous response, unchanged. Do not read or build the cursor. <code>count</code> can differ between requests.</li>
+<li>Request the next page when <code>has_more</code> is <code>true</code>.</li>
+<li>When <code>has_more</code> is <code>false</code>, Lock has no more records to return at that moment. Store <code>next_cursor</code> and send it again later to get the records that Lock stored since (tail mode). A client can store <code>next_cursor</code> after every call, because an empty page repeats the cursor it received.</li>
+<li>A cursor that Lock did not issue returns <code>400 invalid_request</code> with reason <code>invalid:cursor</code>. This includes the cursor of an investigation query.</li>
+<li>Receipt sequence numbers can have gaps, because a <code>VOID</code> receipt has no record (see <a href="#receipt-states">Receipt states</a>). A gap alone does not mean that a record is missing.</li>
+</ul>
+<h4 id="stable-upper-bound">Stable upper bound<a class="headerlink" href="#stable-upper-bound" title="Permanent link">#</a></h4>
+<p>Per-record submissions claim a receipt as <code>PENDING</code>, store the record, then settle the receipt (see <a href="#receipt-chain">Receipt chain</a>). Separate nodes can claim consecutive positions, and the record of the later position can become readable first. An export whose cursor moved past the later record would never return the earlier one.</p>
+<p>To prevent this, each request reads the receipt head first. It then looks for the lowest <code>PENDING</code> receipt at or below the head and ends the page below that receipt. When no receipt is <code>PENDING</code>, the limit is the head. The receipts below the limit are <code>COMMITTED</code> or <code>VOID</code>, so their records are readable.</p>
+<ul>
+<li>An export waits behind a <code>PENDING</code> receipt. The page ends before it, and the next request with the same cursor continues after Lock settles the receipt. When the submitting node stopped, the repair timer settles the receipt after <code>pendingReceiptTimeoutSeconds</code>. See <a href="#deployment-constraints">Deployment constraints</a> for the full delay. While the export waits, a page can be short or empty.</li>
+<li>Records submitted in a <a href="#batch-ingest">batch</a> never cause a wait. Lock writes their receipts as <code>COMMITTED</code> in the same transaction as the records.</li>
+</ul>
+<h4 id="flags-are-a-snapshot">Flags are a snapshot<a class="headerlink" href="#flags-are-a-snapshot" title="Permanent link">#</a></h4>
+<p>Each record contains the flags it has when Lock reads it for the page. Flags can change later: <code>coverage_gap_flag</code> clears when the missing predecessor arrives (see <a href="#flags-explained">Flags explained</a>). Export does not return a record a second time. <code>GET /audit/trace/records/{record_id}</code> returns the current flags of an exported record, and its signed assertion stays the same.</p>
+<h4 id="records-stored-under-a-void-receipt">Records stored under a VOID receipt<a class="headerlink" href="#records-stored-under-a-void-receipt" title="Permanent link">#</a></h4>
+<p>A record stored by a <a href="#late-insert-after-void">late insert after VOID</a> keeps its receipt sequence, and its <code>ingestion.receipt_state</code> is <code>VOID</code>. The producer gets the error <code>receipt_void_after_insert</code> (see the <a href="#error-catalog">error catalog</a>). Export reads records by receipt sequence. The result depends on the export cursor:</p>
+<ul>
+<li>The cursor has not passed the receipt sequence of the record. Export returns the record with <code>receipt_state</code> <code>VOID</code>. The client decides whether to use it.</li>
+<li>The cursor has already passed that receipt sequence. Export never returns the record.</li>
+</ul>
+<p>The response has no marker for the second case. To find such a record, search the Lock log for the <code>ERROR</code> line <code>TRACE record stored under a VOID receipt</code>. It contains the <code>record_id</code>, the producer and the <code>receipt_sequence</code>. Compare <code>receipt_sequence</code> with the position of your export, and read the record with <code>GET /audit/trace/records/{record_id}</code> if you need it.</p>
+<h4 id="limits">Limits<a class="headerlink" href="#limits" title="Permanent link">#</a></h4>
+<ul>
+<li>Export is not limited by <code>investigationSearchRetentionDays</code>. It returns the records that Lock stored, whatever their age.</li>
+<li>Export has no filter by event kind or time. A client can filter on <code>assertion.trace.event_kind</code>.</li>
+<li><code>count</code> is from <code>1</code> to <code>1000</code> and defaults to <code>100</code>. <code>investigationMaxPageSize</code> does not apply. A <code>count</code> outside the range returns <code>400 invalid_request</code> with reason <code>count_out_of_range</code>.</li>
+</ul>
+<h4 id="access-checks-errors-and-audit">Access checks, errors, and audit<a class="headerlink" href="#access-checks-errors-and-audit" title="Permanent link">#</a></h4>
+<p>A token without <code>trace.export</code> gets <code>403</code>. When TRACE is off, Lock returns <code>400 invalid_request</code> with reason <code>trace_disabled</code>. Lock then validates <code>count</code> and <code>cursor</code> and derives the evidence domain from the client, as for the other retrieval endpoints. A client with no domain binding gets <code>403 client_not_bound</code>. A domain without records gets <code>200</code> with an empty <code>records</code> list and <code>has_more</code> set to <code>false</code>. Errors use the structured body that the <a href="#error-catalog">Error catalog</a> describes.</p>
+<p>The call writes one audit entry with the action <code>TRACE_RECORD_READ</code>, the same action as for reading a record. Lock also writes one <code>INFO</code> log line per call with the client ID, <code>cursor</code>, <code>count</code>, the number of records returned and <code>has_more</code>. It never contains the content of the records.</p>
+<h4 id="index-for-existing-installations">Index for existing installations<a class="headerlink" href="#index-for-existing-installations" title="Permanent link">#</a></h4>
+<p>Export reads the records of a domain by receipt sequence. The setup script creates the composite index on <code>("jansTraceDomainId", "jansTraceReceiptSeq")</code> of the table <code>jansTraceRecord</code> for a new installation. The script creates indexes during installation and never on upgrade. An existing installation needs the index added once. Run the statement for your database before the first export.</p>
+<p>For PostgreSQL, replace <code>public</code> with your schema if it differs. Like the setup script, the statement leaves the index name to PostgreSQL:</p>
+<div class="highlight"><pre><span></span><code><span class="k">CREATE</span><span class="w"> </span><span class="k">INDEX</span><span class="w"> </span><span class="k">ON</span><span class="w"> </span><span class="k">public</span><span class="p">.</span><span class="ss">&quot;jansTraceRecord&quot;</span><span class="w"> </span><span class="p">(</span><span class="ss">&quot;jansTraceDomainId&quot;</span><span class="p">,</span><span class="w"> </span><span class="ss">&quot;jansTraceReceiptSeq&quot;</span><span class="p">);</span>
+</code></pre></div>
+<p>For MySQL, replace <code>jansdb</code> with your database name. The name is the one the setup script gives the first custom index of a table:</p>
+<div class="highlight"><pre><span></span><code><span class="k">CREATE</span><span class="w"> </span><span class="k">INDEX</span><span class="w"> </span><span class="o">`</span><span class="n">jansTraceRecord_CustomIdx1</span><span class="o">`</span><span class="w"> </span><span class="k">ON</span><span class="w"> </span><span class="n">jansdb</span><span class="p">.</span><span class="n">jansTraceRecord</span><span class="w"> </span><span class="p">(</span><span class="o">`</span><span class="n">jansTraceDomainId</span><span class="o">`</span><span class="p">,</span><span class="w"> </span><span class="o">`</span><span class="n">jansTraceReceiptSeq</span><span class="o">`</span><span class="p">);</span>
+</code></pre></div>
 <h3 id="investigation-queries">Investigation queries<a class="headerlink" href="#investigation-queries" title="Permanent link">#</a></h3>
 <p>Two endpoints answer the investigation questions in <a href="#purpose">Purpose</a>. Both need the <code>trace.investigate</code> scope, read only the caller's evidence domain, and return one page of items with the status of the links in the evidence chain.</p>
 <div class="highlight"><pre><span></span><code><span class="nv">API</span><span class="o">=</span>https://lock.example.org/jans-lock/api/v1/audit/trace
@@ -4986,7 +5288,7 @@ curl<span class="w"> </span>-s<span class="w"> </span>-G<span class="w"> </span>
 <li><strong>Bulk results.</strong> <code>BulkResultEntry.flags</code> and <code>receipt_sequence</code> are set only for accepted entries, and <code>error</code> only for rejected ones.</li>
 <li><strong>Message size.</strong> Lock accepts inbound gRPC messages of up to <code>maxBulkRequestBytes</code> (4 MiB by default, at most 16 MiB) plus 64 KiB of envelope. The server reads the value at startup, so restart Lock after you change it. The limit applies to every gRPC method, including the audit service. The servlet bridge (<code>bridge</code> mode) accepts at least 10 MiB. A bulk body over <code>maxBulkRequestBytes</code> but inside the transport limit fails with <code>INVALID_ARGUMENT</code>; a larger message is rejected by gRPC with <code>RESOURCE_EXHAUSTED</code>.</li>
 </ul>
-<p>The investigation endpoints (<code>GET /audit/trace/executions</code> and <code>GET /audit/trace/invocations</code>) have no gRPC counterpart. <code>TraceService</code> has no method for them. Use the REST endpoints.</p>
+<p>The investigation endpoints (<code>GET /audit/trace/executions</code> and <code>GET /audit/trace/invocations</code>) and the <a href="#bulk-export">bulk export</a> endpoint (<code>GET /audit/trace/export</code>) have no gRPC counterpart. <code>TraceService</code> has no method for them, and the config-api Lock plugin does not proxy the export endpoint. Use the REST endpoints.</p>
 <p>Errors use the gRPC status code that matches the HTTP status of the REST error. The status description is the structured JSON error body described in the <a href="#error-catalog">error catalog</a>.</p>
 <table>
 <thead>
@@ -5433,7 +5735,7 @@ curl<span class="w"> </span>-s<span class="w"> </span>-G<span class="w"> </span>
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    December 04, 2026
+    December 17, 2026
   </span>
 
     
