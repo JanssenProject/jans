@@ -47,6 +47,45 @@ The TRACE properties are separate from the `lockAudit*` properties. Enabling one
 The client that sends records uses the `trace.write` scope, requested when the FIDO Server registers as a client
 through the SSA-to-DCR client-credentials flow.
 
+### Attestation detail
+
+When `fido2TraceIncludeAttestationDetail` is `true`, registration records also carry these members in `trace.event`.
+Each one is left out when its value is not known, for example when a registration fails before the value was read.
+
+| Member | Value |
+|---|---|
+| `attestation_format` | The attestation statement format, for example `packed`, `tpm`, `fido-u2f` or `none`. |
+| `aaguid` | The AAGUID of the authenticator model, in lowercase `8-4-4-4-12` form. An authenticator that does not disclose its model reports all zeros. |
+| `mds_status` | The result of the FIDO Metadata Service (MDS) lookup. See the next table. |
+
+| `mds_status` | Meaning |
+|---|---|
+| `verified` | The authenticator has an entry in the MDS data, and the entry passed the server's check. |
+| `not_in_mds` | The MDS data has no entry for this authenticator. This is also the result when the MDS data is missing or expired. See [MDS health](trust-diagnostics.md#mds-health). |
+| `unavailable` | The lookup failed for another reason, for example because the MDS data lists an unacceptable status for the authenticator, such as `REVOKED`. |
+| `disabled` | MDS was not consulted, because `disableMetadataService` or `enterpriseAttestation` is `true`. |
+| left out | No lookup ran, for example because the format is `none` or [`attestationMode`](trust-diagnostics.md#attestation-modes) is `disabled`. |
+
+`mds_status` is the result of a lookup. It does not say whether the server trusted the attestation. In `monitor` mode
+a registration can have the outcome `SUCCESS` with `not_in_mds` or `unavailable`. To find out why a lookup failed, see
+[Trust Diagnostics](trust-diagnostics.md). For MDS setup, see [Vendor Metadata Service](vendor-metadata.md).
+
+For example, `trace.event` for a `packed` attestation:
+
+```json
+{
+  "ceremony_type": "REGISTRATION",
+  "ceremony_outcome": "SUCCESS",
+  "authenticator_attachment": "platform",
+  "attestation_format": "packed",
+  "aaguid": "adce0002-35bc-c60a-648b-0b25f1f05503",
+  "mds_status": "verified"
+}
+```
+
+These members add less than 200 bytes to a record, far below the default Lock limit of 262144 bytes
+(`maxRequestBytes`). The raw attestation is never included.
+
 ## What a record contains
 
 Each record is a `FIDO_CEREMONY` event.
