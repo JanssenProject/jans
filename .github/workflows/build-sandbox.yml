@@ -149,7 +149,7 @@ jobs:
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
           repository: GluuFederation/easycloud
-          token: ${{ secrets.MOAUTO_WORKFLOW_TOKEN }}
+          token: ${{ secrets.GLUU_WORKFLOW_TOKEN }}
           fetch-depth: 0
 
       - name: Download .deb artifact
@@ -180,22 +180,22 @@ jobs:
           rm -f "terraform_${ver}_linux_amd64.zip" "terraform_${ver}_SHA256SUMS"
 
       - name: Configure Git
+        env:
+          LOGIN_TOKEN: ${{ secrets.GLUU_WORKFLOW_TOKEN }}
         run: |
           git config --global user.name "mo-auto"
           git config --global user.email "54212639+mo-auto@users.noreply.github.com"
           git config --global user.signingkey "${{ steps.import_gpg.outputs.keyid }}"
           git config --global --add --bool push.autoSetupRemote true
-          echo "${{ secrets.MOAUTO_WORKFLOW_TOKEN }}" > token.txt
-          gh auth login --with-token < token.txt
-          rm token.txt
+          gh auth login --with-token <<< "$LOGIN_TOKEN"
 
       # Bare VM (USER_DATA=false): easycloud skips its flex cloud-init; we install jans ourselves below.
       - name: Create ephemeral DO VM
         id: create_env
         env:
-          GH_TOKEN: ${{ secrets.MOAUTO_WORKFLOW_TOKEN }}
+          GH_TOKEN: ${{ secrets.GLUU_WORKFLOW_TOKEN }}
           DO_TOKEN: ${{ secrets.DO_TOKEN }}
-          BOT_TOKEN: ${{ secrets.MOAUTO_WORKFLOW_TOKEN }}
+          BOT_TOKEN: ${{ secrets.GLUU_WORKFLOW_TOKEN }}
           TERMINATION_IN: ${{ inputs.instance_lifetime }}
           USER_DATA: "false"
           REF: ${{ inputs.ref }}
