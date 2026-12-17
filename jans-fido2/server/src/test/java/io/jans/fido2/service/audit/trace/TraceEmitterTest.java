@@ -18,6 +18,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.KeyPair;
 import java.security.KeyPairGenerator;
@@ -274,5 +275,38 @@ class TraceEmitterTest {
 		queued.forEach(Runnable::run);
 
 		verifyNoInteractions(transport);
+	}
+
+	@Test
+	void emit_ifPreRegisteredAndNoRegisteredChain_sendsNothingUntilTheChainIsProvisioned() throws Exception {
+		configuration.setFido2TraceChainGenesis("pre_registered");
+
+		emitter.emit(TraceRecordBuilder.CeremonyType.REGISTRATION, TraceRecordBuilder.Outcome.SUCCESS, "sess-1");
+
+		verifyNoInteractions(transport);
+		verify(log).error(anyString(), any(IllegalStateException.class));
+
+		Files.writeString(dir.resolve(TraceEmitter.CHAIN_STATE_FILE_NAME),
+				"{\"node_id\":\"fido-node-1\",\"producer_chain_id\":\"chain-registered\",\"next_sequence\":1,"
+						+ "\"prev_record_hash\":\"" + TraceChainState.ZERO_HASH + "\"}");
+		emitter.emit(TraceRecordBuilder.CeremonyType.REGISTRATION, TraceRecordBuilder.Outcome.SUCCESS, "sess-2");
+
+		ArgumentCaptor<String> sent = ArgumentCaptor.forClass(String.class);
+		verify(transport).deliver(sent.capture(), any());
+		ObjectNode record = parse(sent.getValue());
+		assertEquals("chain-registered", record.path("producer_chain").path("producer_chain_id").asText());
+		assertEquals(1, record.path("producer_chain").path("sequence_number").asLong());
+		assertTrue(signatureValid(record, keyPair.getPublic()));
+	}
+
+	@Test
+	void emit_ifChainGenesisIsUnknown_sendsNothingAndCreatesNoChain() {
+		configuration.setFido2TraceChainGenesis("preregistered");
+
+		emitter.emit(TraceRecordBuilder.CeremonyType.REGISTRATION, TraceRecordBuilder.Outcome.SUCCESS, "sess-1");
+
+		verifyNoInteractions(transport);
+		verify(log).error(anyString(), any(IllegalStateException.class));
+		assertFalse(Files.exists(dir.resolve(TraceEmitter.CHAIN_STATE_FILE_NAME)));
 	}
 }
