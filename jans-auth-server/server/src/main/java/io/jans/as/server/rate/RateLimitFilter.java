@@ -22,7 +22,9 @@ import java.io.PrintWriter;
         filterName = "RateLimitFilter",
         asyncSupported = true,
         urlPatterns = {
-                "/restv1/register"
+                "/restv1/register",
+                "/restv1/attestation",
+                "/restv1/attestation/challenge"
         },
         displayName = "RateLimitFilter")
 @Priority(Priorities.AUTHENTICATION)
