@@ -654,8 +654,7 @@ jobs:
         git config user.name "mo-auto"
         git config user.email "54212639+mo-auto@users.noreply.github.com"
         # signingkey + commit.gpgsign are set globally by the import GPG step.
-        git remote set-url origin \
-          "https://mo-auto:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+        gh auth setup-git
         git checkout -b "$branch"
         git add "$doc"
         # -s adds the DCO Signed-off-by trailer; commit.gpgsign adds the GPG signature.
