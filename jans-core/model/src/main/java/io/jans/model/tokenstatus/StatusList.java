@@ -46,6 +46,12 @@ public class StatusList {
         return newList;
     }
 
+    public static StatusList fromCompressed(byte[] compressed, int bits) throws IOException {
+        StatusList list = new StatusList(bits);
+        list.decodeCompressed(compressed, DEFAULT_MAX_DECODED_BYTES);
+        return list;
+    }
+
     public String encodeAsString() throws IOException {
         byte[] byteArray = toByteArray();
         byte[] zipped = compress(byteArray);
@@ -81,8 +87,11 @@ public class StatusList {
 
     public void decode(String input, int maxDecodedBytes) throws IOException {
         byte[] zipped = Base64.getUrlDecoder().decode(input + "=".repeat((4 - input.length() % 4) % 4));
-//        System.out.println("decode - zipped: " + new String(zipped));
-        byte[] bytes = decompress(zipped, maxDecodedBytes);
+        decodeCompressed(zipped, maxDecodedBytes);
+    }
+
+    private void decodeCompressed(byte[] compressed, int maxDecodedBytes) throws IOException {
+        byte[] bytes = decompress(compressed, maxDecodedBytes);
         this.list = BitSet.valueOf(bytes);
         this.size = bytes.length * divisor;
     }

@@ -18,7 +18,6 @@ import io.jans.orm.model.SortOrder;
 import io.jans.orm.search.filter.Filter;
 import jakarta.annotation.PostConstruct;
 import jakarta.inject.Inject;
-import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
 
 import static io.jans.as.server.service.cluster.ClusterNodeService.LOCK_KEY;
@@ -197,13 +196,16 @@ public abstract class AbstractStatusIndexPoolService<T extends AbstractIndexPool
             T loadedPool = getPoolByDn(poolDn);
 
             int bitSize = getStatusListBitSize();
-            StatusList statusList = StringUtils.isNotBlank(loadedPool.getData()) ? StatusList.fromEncoded(loadedPool.getData(), bitSize) : new StatusList(bitSize);
+            StatusList statusList = loadedPool.readStatusList(bitSize);
+            if (statusList == null) {
+                statusList = new StatusList(bitSize);
+            }
             for (Integer index : indexes) {
                 statusList.set(index, status.getValue());
             }
 
             loadedPool.setLockKey(LOCK_KEY);
-            loadedPool.setData(statusList.getLst());
+            storeStatusList(loadedPool, statusList);
             loadedPool.setLastUpdate(new Date());
 
             updateData(loadedPool);
@@ -396,6 +398,8 @@ public abstract class AbstractStatusIndexPoolService<T extends AbstractIndexPool
      *
      * @param pool pool with updated data
      */
+    protected abstract void storeStatusList(T pool, StatusList statusList) throws IOException;
+
     public abstract void updateData(T pool);
 
     public abstract String logPrefix();

@@ -9,6 +9,7 @@ use tokio::test;
 use super::utils::*;
 use crate::log::interface::LogStorage;
 use crate::{
+    RequestUnsigned,
     tests::utils::cedarling_util::get_cedarling_with_callback,
     tests::utils::test_helpers::{create_test_principal, create_test_unsigned_request},
 };
@@ -40,7 +41,7 @@ async fn test_authorize_unsigned_single_principal_allow() {
     );
 
     let result = cedarling
-        .authorize_unsigned(request)
+        .authorize(request)
         .await
         .expect("request should be parsed without errors");
 
@@ -76,7 +77,7 @@ async fn test_authorize_unsigned_single_principal_deny() {
     );
 
     let result = cedarling
-        .authorize_unsigned(request)
+        .authorize(request)
         .await
         .expect("request should be parsed without errors");
 
@@ -86,6 +87,76 @@ async fn test_authorize_unsigned_single_principal_deny() {
         Decision::Deny,
         "cedar response should deny"
     );
+}
+
+fn unsigned_request_with_is_ok(is_ok: bool) -> RequestUnsigned {
+    create_test_unsigned_request(
+        "Jans::Action::\"UpdateForTestPrincipals\"",
+        Some(
+            create_test_principal("Jans::TestPrincipal1", "id1", json!({"is_ok": is_ok}))
+                .expect("principal should build"),
+        ),
+        create_test_principal(
+            "Jans::Issue",
+            "random_id",
+            json!({"org_id": "some_long_id", "country": "US"}),
+        )
+        .expect("resource should build"),
+    )
+}
+
+/// `authorize` is the primary name for authorization with caller-supplied entities.
+#[test]
+async fn test_authorize_single_principal_allow() {
+    let cedarling = get_cedarling_with_callback(
+        PolicyStoreSource::Yaml(POLICY_STORE_RAW_YAML.to_string()),
+        |_| {},
+    )
+    .await;
+
+    let result = cedarling
+        .authorize(unsigned_request_with_is_ok(true))
+        .await
+        .expect("request should be parsed without errors");
+
+    assert!(result.decision, "request result should be allowed");
+    assert_eq!(
+        result.response.decision(),
+        Decision::Allow,
+        "cedar response should allow"
+    );
+}
+
+/// The deprecated `authorize_unsigned` gives the same decision as `authorize`.
+#[test]
+#[allow(deprecated)]
+async fn test_deprecated_authorize_unsigned_matches_authorize() {
+    let cedarling = get_cedarling_with_callback(
+        PolicyStoreSource::Yaml(POLICY_STORE_RAW_YAML.to_string()),
+        |_| {},
+    )
+    .await;
+
+    for (case, is_ok) in [("allow", true), ("deny", false)] {
+        let request = unsigned_request_with_is_ok(is_ok);
+        let old = cedarling
+            .authorize_unsigned(request.clone())
+            .await
+            .expect("deprecated call should be parsed without errors");
+        let new = cedarling
+            .authorize(request)
+            .await
+            .expect("new call should be parsed without errors");
+
+        assert_eq!(
+            old.decision, is_ok,
+            "deprecated call should match the expected decision in the {case} case"
+        );
+        assert_eq!(
+            old.decision, new.decision,
+            "deprecated and new calls should agree in the {case} case"
+        );
+    }
 }
 
 /// No principal, partial-eval concretizes because the policy does not depend
@@ -110,7 +181,7 @@ async fn test_authorize_unsigned_no_principal_partial_eval() {
     );
 
     let result = cedarling
-        .authorize_unsigned(request)
+        .authorize(request)
         .await
         .expect("request should be parsed without errors");
 
@@ -143,7 +214,7 @@ async fn test_authorize_unsigned_no_principal_residual_denies() {
     );
 
     let result = cedarling
-        .authorize_unsigned(request)
+        .authorize(request)
         .await
         .expect("request should be parsed without errors");
 
@@ -234,7 +305,7 @@ async fn test_annotations_of_determining_policies() {
     );
 
     let result = cedarling
-        .authorize_unsigned(request)
+        .authorize(request)
         .await
         .expect("request should be parsed without errors");
     assert!(result.decision, "request result should be allowed");
@@ -298,7 +369,7 @@ async fn test_policy_evaluation_errors_logging_unsigned() {
         create_test_unsigned_request("Jans::Action::\"AlwaysDeny\"", Some(principal), resource);
 
     let result = cedarling
-        .authorize_unsigned(request)
+        .authorize(request)
         .await
         .expect("request should be parsed without errors");
 
@@ -387,7 +458,7 @@ async fn test_unsigned_authz_works_without_trusted_issuers() {
     );
 
     let result = cedarling
-        .authorize_unsigned(request)
+        .authorize(request)
         .await
         .expect("unsigned authorization should work without trusted issuers");
 

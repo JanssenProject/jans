@@ -1,0 +1,23 @@
+{
+  "record_id": "rec-1",
+  "producer": "fido-node-1",
+  "producer_chain": {
+    "producer_id": "fido-node-1",
+    "producer_instance_id": "fido-node-1"
+  },
+  "trace": {
+    "eat_profile": "tag:jans.io,2026:trace-v1",
+    "event_kind": "FIDO_CEREMONY",
+    "signed_at": 1796896800,
+    "session_id": "sess-1",
+    "session_issuer": "https://issuer.example.com",
+    "event": {
+      "ceremony_type": "REGISTRATION",
+      "ceremony_outcome": "SUCCESS",
+      "authenticator_attachment": "platform",
+      "attestation_format": "fido-u2f",
+      "aaguid": "fa2b99dc-9e39-4257-8f92-4a30d23c4118",
+      "mds_status": "not_in_mds"
+    }
+  }
+}

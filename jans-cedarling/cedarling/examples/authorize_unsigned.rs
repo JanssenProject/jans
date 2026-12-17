@@ -61,7 +61,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     };
 
     let result = cedarling
-        .authorize_unsigned(RequestUnsigned {
+        .authorize(RequestUnsigned {
             principal: Some(principal),
             action: "Jans::Action::\"Update\"".to_string(),
             context: serde_json::json!({}),

@@ -211,7 +211,7 @@ See [Multi-Issuer Authorization](../reference/cedarling-multi-issuer.md) for mor
 
 #### Unsigned Authorization
 
-For unsigned authorization, use `authorizeUnsigned` (JSON principal string, nullable for no asserted principal) or `authorizeUnsignedEntity` (optional `EntityData`) directly without JWTs.
+For unsigned authorization, use `authorize` (JSON principal string, nullable for no asserted principal) or `authorizeEntity` (optional `EntityData`) directly without JWTs.
 
 **1. Define the resource:**
 
@@ -252,14 +252,14 @@ EntityData principal =
             .put("id", "workload_123"))
         .put("client_id", "my_client")
         .toString());
-// Or pass null to `authorizeUnsignedEntity` / null principal JSON to `authorizeUnsigned`
+// Or pass null to `authorizeEntity` / null principal JSON to `authorize`
 // when using partial evaluation without an asserted principal.
 ```
 
 **5. Authorize**
 
 ```java
-AuthorizeResult result = adapter.authorizeUnsignedEntity(principal, action, resource, context);
+AuthorizeResult result = adapter.authorizeEntity(principal, action, resource, context);
 if(result.getDecision()) {
     System.out.println("Access granted");
 } else {
@@ -278,7 +278,7 @@ List<BatchItem> items = List.of(
 );
 
 BatchAuthorizeUnsignedResponse response =
-    adapter.authorizeUnsignedBatchEntity(principal, items);
+    adapter.authorizeBatchEntity(principal, items);
 
 System.out.println("batch_id: " + response.getBatchId());
 for (int i = 0; i < response.getResults().size(); i++) {

@@ -227,7 +227,7 @@ impl From<Result<core::MultiIssuerAuthorizeResult, core::BatchItemError>>
     }
 }
 
-/// Result of `Cedarling.authorize_unsigned_batch`. Carries a shared `batch_id`
+/// Result of `Cedarling.authorize_batch`. Carries a shared `batch_id`
 /// (`UUIDv7`) alongside per-item outcomes. `results[i]` corresponds to the
 /// `items[i]` supplied in the request.
 #[derive(Debug, uniffi::Record)]

@@ -293,9 +293,9 @@ Methods
 
     :param config: A `BootstrapConfig` object with startup settings.
 
-.. method:: authorize_unsigned(self, request: RequestUnsigned) -> AuthorizeResult
+.. method:: authorize(self, request: RequestUnsigned) -> AuthorizeResult
 
-    Authorize request with unsigned data.
+    Authorize a request with entity data supplied by the caller.
     :param request: RequestUnsigned struct for authorize.
 
 .. method:: authorize_multi_issuer(self, request: AuthorizeMultiIssuerRequest) -> MultiIssuerAuthorizeResult

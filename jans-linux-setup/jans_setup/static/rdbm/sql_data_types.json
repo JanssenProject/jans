@@ -17,6 +17,14 @@
       "type": "TEXT"
     }
   },
+  "clntDatBin": {
+    "mysql": {
+      "type": "BLOB"
+    },
+    "pgsql": {
+      "type": "BYTEA"
+    }
+  },
   "description": {
     "mysql": {
       "size": 768,
@@ -547,6 +555,14 @@
       "type": "TEXT"
     }
   },
+  "agFlowCont": {
+    "mysql": {
+      "type": "MEDIUMBLOB"
+    },
+    "pgsql": {
+      "type": "BYTEA"
+    }
+  },
   "agFlowMeta": {
     "mysql": {
       "type": "TEXT"
@@ -587,6 +603,14 @@
     },
     "pgsql": {
       "type": "TEXT"
+    }
+  },
+  "adsPrjAssetsBin": {
+    "mysql": {
+      "type": "LONGBLOB"
+    },
+    "pgsql": {
+      "type": "BYTEA"
     }
   },
   "adsPrjDeplDetails": {
@@ -709,6 +733,14 @@
     },
     "pgsql": {
       "type": "TEXT"
+    }
+  },
+  "jansDocumentBin": {
+    "mysql": {
+      "type": "MEDIUMBLOB"
+    },
+    "pgsql": {
+      "type": "BYTEA"
     }
   },
   "jansValidation": {

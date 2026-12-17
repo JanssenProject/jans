@@ -169,7 +169,7 @@ errored was a `forbid`, the matching `permit` still stands and the result is an 
 while the condition that should have blocked it never ran. An enforcement point that acts on the
 decision has to check `errors()` first and refuse, or retry, when it is not empty.
 
-A fifth case fills `reason()` with policies that did not fire at all. `authorize_unsigned` with no
+A fifth case fills `reason()` with policies that did not fire at all. `authorize` with no
 principal runs Cedar's partial evaluation, and when some policies remain undecided, Cedarling
 returns a `Deny` whose `reason()` holds the IDs of those undecided policies. Those policies were
 neither satisfied nor rejected: the request lacked what they needed to decide. Their labels describe
@@ -234,13 +234,13 @@ application handles them the same way. The `@id` still tells them apart in the d
 
 ### The Lookup Is Independent of the Authorization Method
 
-Every pattern here is written against `authorize_unsigned`, but nothing in the mechanism depends on
+Every pattern here is written against `authorize`, but nothing in the mechanism depends on
 it. `authorize_multi_issuer` reports the determining policies the same way, and the same three
 lookup methods resolve their annotations. Only the principal and context construction differ.
 
 ### Only the Principal and the Resource Are Entities
 
-`authorize_unsigned` builds two entities, the principal and the resource, and evaluates the request
+`authorize` builds two entities, the principal and the resource, and evaluates the request
 against those two alone. An attribute whose type is another entity, such as an agent's
 `operated_by: User`, cannot be built: Cedarling rejects the request because the referenced entity
 was never supplied. Put what the policies need on the principal or the resource directly, as the
