@@ -1402,10 +1402,10 @@ trusted IDPs and to publish a policy store to a GitHub repository.
 
 There are no mandatory entity types — your schema depends on which authorization interface you use:
 
-- **`authorize_unsigned`**: Define any principal, resource, and action types your application needs. Entity types and attributes are entirely up to you.
+- **`authorize`**: Define any principal, resource, and action types your application needs. Entity types and attributes are entirely up to you.
 - **`authorize_multi_issuer`**: Token entities require specific attributes and `tags Set<String>` declaration. See [Schema Requirements for Multi-Issuer](#schema-requirements-for-multi-issuer).
 
-Here is an example of a minimal schema for `authorize_unsigned`:
+Here is an example of a minimal schema for `authorize`:
 
 ```cedarschema
 // Jans namespace: shared infrastructure types used across namespaces.

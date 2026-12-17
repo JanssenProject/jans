@@ -263,7 +263,7 @@ request := cedarling_go.RequestUnsigned{
 **3. Authorize:**
 
 ```go
-result, err := instance.AuthorizeUnsigned(request)
+result, err := instance.Authorize(request)
 if err != nil {
     // Handle error
 }
@@ -404,7 +404,7 @@ request := cedarling_go.BatchAuthorizeUnsignedRequest{
     },
 }
 
-response, err := instance.AuthorizeUnsignedBatch(request)
+response, err := instance.AuthorizeBatch(request)
 if err != nil {
     // Batch-level failure: validation, principal parse, engine unavailable.
     return

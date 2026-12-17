@@ -10,7 +10,7 @@ This page is the starting point for gating Terraform operations with Cedar polic
 | **Signature validation** | None — `CEDARLING_JWT_SIG_VALIDATION: "disabled"` | Cryptographic — Cedarling fetches GitHub's JWKS and verifies every token |
 | **Trusted issuer config** | Not required — no `trusted-issuers/` directory needed | Required — `policy-store/trusted-issuers/github-actions.json` must declare the issuer endpoint |
 | **Principal model** | `Infra::User` with asserted `role` attribute | `CI::GitHubWorkflow` with verified JWT claims (`repository`, `ref`, `environment`) |
-| **Cedarling built-in** | `authorize_unsigned` | `authorize_multi_issuer` |
+| **Cedarling built-in** | `authorize` | `authorize_multi_issuer` |
 | **Secret management** | Requires `TF_USER_ID` / `TF_USER_ROLES` set by the operator | No secrets — GitHub issues the OIDC token automatically |
 | **Production approval gate** | Role-based policy only | `environment` JWT claim proves GitHub Environment approval by a human reviewer |
 | **Best suited for** | Local development, human operators, simple setups | CI/CD pipelines (GitHub Actions), automated deployments requiring cryptographic identity |
@@ -54,5 +54,5 @@ Both demos are built on the same foundation:
 
 ## Next steps
 
-- **[Unsigned Terraform authorization guide](./terraform-authz.md)** — role-based access control for human operators using `authorize_unsigned`.
+- **[Unsigned Terraform authorization guide](./terraform-authz.md)** — role-based access control for human operators using `authorize`.
 - **[JWT Terraform authorization guide](./terraform-authz-jwt.md)** — cryptographic identity for CI/CD pipelines using `authorize_multi_issuer` with GitHub Actions OIDC tokens.

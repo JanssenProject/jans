@@ -1938,7 +1938,7 @@
 <thead>
 <tr>
 <th>Entity Type</th>
-<th><code>authorize_unsigned</code></th>
+<th><code>authorize</code></th>
 <th><code>authorize_multi_issuer</code></th>
 </tr>
 </thead>
@@ -1982,7 +1982,7 @@
 </ul>
 <p>Issuers that share one <code>iss</code> each get their own entity, in their own namespace. Custom (non-JWT) issuers have no <code>TrustedIssuer</code> entity.</p>
 <h2 id="principal-entities">Principal Entities<a class="headerlink" href="#principal-entities" title="Permanent link">#</a></h2>
-<p>Principals are created only in the <code>authorize_unsigned</code> interface. The caller optionally provides a single principal as <code>EntityData</code>, specifying the Cedar entity type, ID, and attributes explicitly.</p>
+<p>Principals are created only in the <code>authorize</code> interface. The caller optionally provides a single principal as <code>EntityData</code>, specifying the Cedar entity type, ID, and attributes explicitly.</p>
 <p>There is no fixed set of principal types -- any entity type defined in the Cedar schema can be used as a principal. Common examples include <code>User</code> and <code>Workload</code>, but these are just conventions defined in your schema.</p>
 <p>The principal is optional. When omitted, Cedarling evaluates the request using Cedar's partial evaluator. See <a href=".././cedarling-authz/#optional-principal-and-partial-evaluation">Optional principal and partial evaluation</a> in the authorization reference for the full semantics.</p>
 <h3 id="entitydata-structure">EntityData Structure<a class="headerlink" href="#entitydata-structure" title="Permanent link">#</a></h3>
@@ -2004,7 +2004,7 @@
 <li><em>Entity Attributes:</em> Cedarling checks the Cedar schema and maps the provided attributes to the entity's schema shape.</li>
 </ul>
 <h3 id="example-user-principal">Example: User Principal<a class="headerlink" href="#example-user-principal" title="Permanent link">#</a></h3>
-<p>Given the following <code>authorize_unsigned</code> request with a User principal:</p>
+<p>Given the following <code>authorize</code> request with a User principal:</p>
 <div class="highlight"><pre><span></span><code><span class="p">{</span>
 <span class="w">  </span><span class="nt">&quot;principal&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
 <span class="w">    </span><span class="nt">&quot;cedar_mapping&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
@@ -2256,7 +2256,7 @@ namespace MyApp {
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    November 09, 2026
+    December 16, 2026
   </span>
 
     

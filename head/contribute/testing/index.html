@@ -1348,6 +1348,34 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Contributing to the Documentation">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#check-documentation-with-vale" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Check documentation with Vale
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#preview-the-documentation-site" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Preview the documentation site
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -1976,6 +2004,34 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Contributing to the Documentation">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#check-documentation-with-vale" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Check documentation with Vale
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#preview-the-documentation-site" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Preview the documentation site
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -2298,22 +2354,41 @@ the <a href="https://security.communitybridge.org">Linux Foundation Community Br
 Project <a href="https://jans.io/docs/">documentation</a> it is important
 to ensure the following.</p>
 <ul>
-<li>Changes adhere to the <a href="../../CONTRIBUTING/#documentation-style-guide">style guidelines</a> </li>
+<li>Changes adhere to the <a href="../../docs-contributing/#documentation-style-guide">style guidelines</a></li>
+<li>Changes have no Vale warnings or errors</li>
 <li>Changes have been proofread to remove any typographical or grammatical errors</li>
 <li>If section titles are being updated or removed, check and update any reference
 links to that section.</li>
 <li>Changes render correctly on the documentation static site</li>
 </ul>
-<p>The command below will check out the documentation and deploy the static site
-locally. Any changes made to the local documentation will be live reloaded
-on the locally deployed static site.</p>
-<div class="highlight"><pre><span></span><code>git<span class="w"> </span>clone<span class="w"> </span>--depth<span class="w"> </span><span class="m">100</span><span class="w"> </span>--filter<span class="w"> </span>blob:none<span class="w"> </span>--no-checkout<span class="w"> </span>https://github.com/janssenproject/jans<span class="w"> </span><span class="se">\</span>
-<span class="w">    </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nb">cd</span><span class="w"> </span>jans<span class="w"> </span><span class="se">\</span>
-<span class="w">    </span><span class="o">&amp;&amp;</span><span class="w"> </span>git<span class="w"> </span>sparse-checkout<span class="w"> </span>init<span class="w"> </span>--cone<span class="w"> </span><span class="se">\</span>
-<span class="w">    </span><span class="o">&amp;&amp;</span><span class="w"> </span>git<span class="w"> </span>checkout<span class="w"> </span>main<span class="w"> </span><span class="se">\</span>
-<span class="w">    </span><span class="o">&amp;&amp;</span><span class="w"> </span>git<span class="w"> </span>sparse-checkout<span class="w"> </span>add<span class="w"> </span>docs<span class="w"> </span><span class="se">\</span>
-<span class="w">    </span><span class="o">&amp;&amp;</span><span class="w"> </span>git<span class="w"> </span>sparse-checkout<span class="w"> </span>add<span class="w"> </span>--skip-checks<span class="w"> </span>mkdocs.yml<span class="w"> </span><span class="se">\</span>
-<span class="w">    </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nb">cd</span><span class="w"> </span>docs<span class="w"> </span><span class="se">\</span>
+<h3 id="check-documentation-with-vale">Check documentation with Vale<a class="headerlink" href="#check-documentation-with-vale" title="Permanent link">#</a></h3>
+<p><a href="https://vale.sh">Vale</a> checks documentation against the style rules configured in <code>.vale.ini</code> at the repository root.</p>
+<ol>
+<li>
+<p>Install Vale using a method in the <a href="https://vale.sh/docs/install">Vale installation guide</a>:</p>
+<div class="highlight"><pre><span></span><code><span class="c1"># macOS</span>
+brew<span class="w"> </span>install<span class="w"> </span>vale
+
+<span class="c1"># Windows</span>
+choco<span class="w"> </span>install<span class="w"> </span>vale
+</code></pre></div>
+<p>On Linux, download the binary from the <a href="https://github.com/vale-cli/vale/releases">Vale releases page</a>.</p>
+</li>
+<li>
+<p>From the repository root, download the configured styles:</p>
+<div class="highlight"><pre><span></span><code>vale<span class="w"> </span>sync
+</code></pre></div>
+</li>
+<li>
+<p>Check each changed file:</p>
+<div class="highlight"><pre><span></span><code>vale<span class="w"> </span>docs/path/to/file.md
+</code></pre></div>
+</li>
+</ol>
+<p>New content must have no Vale warnings or errors. Vale checks the whole file, so leave alerts on unchanged text alone unless editing that text.</p>
+<h3 id="preview-the-documentation-site">Preview the documentation site<a class="headerlink" href="#preview-the-documentation-site" title="Permanent link">#</a></h3>
+<p>To preview the site, run the command below from the project root directory. Changes reload automatically:</p>
+<div class="highlight"><pre><span></span><code><span class="w">    </span><span class="nb">cd</span><span class="w"> </span>docs<span class="w"> </span><span class="se">\</span>
 <span class="w">    </span><span class="o">&amp;&amp;</span><span class="w"> </span>poetry<span class="w"> </span>install<span class="w"> </span>--no-root<span class="w"> </span><span class="se">\</span>
 <span class="w">    </span><span class="o">&amp;&amp;</span><span class="w"> </span>poetry<span class="w"> </span>run<span class="w"> </span>zensical<span class="w"> </span>serve<span class="w"> </span>-f<span class="w"> </span>../mkdocs.yml
 </code></pre></div>
@@ -2482,7 +2557,7 @@ of checkpoints to make sure release candidate (RC) build is healthy and function
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    December 04, 2026
+    December 17, 2026
   </span>
 
     

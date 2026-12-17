@@ -2104,7 +2104,7 @@ on macOS or Windows.</p>
 <p>See <a href="../../reference/cedarling-multi-issuer/">Multi-Issuer Authorization</a> for more details.</p>
 <hr />
 <h4 id="unsigned-authorization">Unsigned Authorization<a class="headerlink" href="#unsigned-authorization" title="Permanent link">#</a></h4>
-<p>For unsigned authorization, use <code>authorizeUnsigned</code> (JSON principal string, nullable for no asserted principal) or <code>authorizeUnsignedEntity</code> (optional <code>EntityData</code>) directly without JWTs.</p>
+<p>For unsigned authorization, use <code>authorize</code> (JSON principal string, nullable for no asserted principal) or <code>authorizeEntity</code> (optional <code>EntityData</code>) directly without JWTs.</p>
 <p><strong>1. Define the resource</strong></p>
 <p>This represents the <em>resource</em> that the action will be performed on, such as a protected API endpoint or file.</p>
 <div class="highlight"><pre><span></span><code><span class="kd">val</span><span class="w"> </span><span class="nv">resource</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">JSONObject</span><span class="p">().</span><span class="na">apply</span><span class="w"> </span><span class="p">{</span>
@@ -2132,11 +2132,11 @@ on macOS or Windows.</p>
 <span class="w">        </span><span class="p">.</span><span class="na">put</span><span class="p">(</span><span class="s">&quot;client_id&quot;</span><span class="p">,</span><span class="w"> </span><span class="s">&quot;my_client&quot;</span><span class="p">)</span>
 <span class="w">        </span><span class="p">.</span><span class="na">toString</span><span class="p">()</span>
 <span class="p">)</span>
-<span class="c1">// Pass null to authorizeUnsignedEntity / null principal JSON to authorizeUnsigned</span>
+<span class="c1">// Pass null to authorizeEntity / null principal JSON to authorize</span>
 <span class="c1">// for partial evaluation without an asserted principal.</span>
 </code></pre></div>
 <p><strong>5. Authorize</strong></p>
-<div class="highlight"><pre><span></span><code><span class="kd">val</span><span class="w"> </span><span class="nv">result</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">adapter</span><span class="p">.</span><span class="na">authorizeUnsignedEntity</span><span class="p">(</span><span class="n">principal</span><span class="p">,</span><span class="w"> </span><span class="n">action</span><span class="p">,</span><span class="w"> </span><span class="n">resource</span><span class="p">,</span><span class="w"> </span><span class="n">context</span><span class="p">)</span>
+<div class="highlight"><pre><span></span><code><span class="kd">val</span><span class="w"> </span><span class="nv">result</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">adapter</span><span class="p">.</span><span class="na">authorizeEntity</span><span class="p">(</span><span class="n">principal</span><span class="p">,</span><span class="w"> </span><span class="n">action</span><span class="p">,</span><span class="w"> </span><span class="n">resource</span><span class="p">,</span><span class="w"> </span><span class="n">context</span><span class="p">)</span>
 
 <span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">result</span><span class="p">.</span><span class="na">decision</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
 <span class="w">    </span><span class="n">println</span><span class="p">(</span><span class="s">&quot;Access granted&quot;</span><span class="p">)</span>
@@ -2147,13 +2147,13 @@ on macOS or Windows.</p>
 <hr />
 <h4 id="batch-authorization">Batch Authorization<a class="headerlink" href="#batch-authorization" title="Permanent link">#</a></h4>
 <p>Each entry in <code>results</code> is a <code>BatchItemUnsignedOutcome</code> sealed class — pattern-match on <code>Success</code> / <code>Failed</code> to distinguish a Cedar decision from a build failure. Positional mapping to <code>items[i]</code> is preserved for both branches; the shared <code>batch_id</code> (UUIDv7) is stamped on every per-item decision-log entry.</p>
-<p>Use <code>adapter.batchItemFromJson(resource, action, context)</code> to build items without importing UniFFI types, then call <code>authorizeUnsignedBatch</code> (JSON principal, nullable) or <code>authorizeUnsignedBatchEntity</code> (<code>EntityData</code> principal):</p>
+<p>Use <code>adapter.batchItemFromJson(resource, action, context)</code> to build items without importing UniFFI types, then call <code>authorizeBatch</code> (JSON principal, nullable) or <code>authorizeBatchEntity</code> (<code>EntityData</code> principal):</p>
 <div class="highlight"><pre><span></span><code><span class="kd">val</span><span class="w"> </span><span class="nv">items</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">listOf</span><span class="p">(</span>
 <span class="w">    </span><span class="n">adapter</span><span class="p">.</span><span class="na">batchItemFromJson</span><span class="p">(</span><span class="n">doc1Resource</span><span class="p">,</span><span class="w"> </span><span class="s">&quot;&quot;&quot;Jans::Action::&quot;View&quot;&quot;&quot;&quot;, JSONObject()),</span>
 <span class="s">    adapter.batchItemFromJson(doc2Resource, &quot;&quot;&quot;</span><span class="n">Jans</span><span class="o">::</span><span class="n">Action</span><span class="o">::</span><span class="s">&quot;View&quot;&quot;&quot;&quot;, JSONObject()),</span>
 <span class="s">)</span>
 
-<span class="s">val response = adapter.authorizeUnsignedBatch(principalJson, items)</span>
+<span class="s">val response = adapter.authorizeBatch(principalJson, items)</span>
 
 <span class="s">println(&quot;batch_id: </span><span class="si">${</span><span class="n">response</span><span class="p">.</span><span class="na">batchId</span><span class="si">}</span><span class="s">&quot;)</span>
 <span class="s">response.results.forEachIndexed { i, r -&gt;</span>
@@ -2239,7 +2239,7 @@ on macOS or Windows.</p>
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    November 01, 2026
+    December 16, 2026
   </span>
 
     
