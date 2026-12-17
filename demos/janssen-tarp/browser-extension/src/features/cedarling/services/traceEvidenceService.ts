@@ -51,6 +51,7 @@ export type TraceEvidence = {
     status: FetchStatus;
     fetchAfter: string;
     startedAt?: string;
+    claimId?: string;
     fetchedAt?: string;
     error?: string;
     execution?: unknown;
@@ -103,8 +104,15 @@ const limitForStorage = <T>(value: T, maxBytes: number, what: string): T | { omi
 
 export const traceEvidenceKeyId = (key: string): string => key.slice(EVIDENCE_PREFIX.length);
 
-export const clearTraceFetchAlarms = (ids: string[]): void => {
-  if (chrome.alarms?.clear) ids.forEach((id) => chrome.alarms.clear(ALARM_PREFIX + id));
+export const clearTraceFetchAlarms = async (ids: string[]): Promise<void> => {
+  if (!chrome.alarms?.clear) return;
+  await Promise.all(ids.map((id) => new Promise<void>((resolve) => {
+    chrome.alarms.clear(ALARM_PREFIX + id, () => {
+      const error = chrome.runtime.lastError;
+      if (error) console.error(`Could not clear the TRACE fetch alarm for ${id}: ${error.message}`);
+      resolve();
+    });
+  })));
 };
 
 export const isTraceEvidenceKey = (key: string): boolean => key.startsWith(EVIDENCE_PREFIX);
@@ -134,7 +142,7 @@ const getEvidence = async (id: string): Promise<TraceEvidence | undefined> =>
 
 const removeEvidenceKeys = async (ids: string[]): Promise<void> => {
   await localRemove(ids.map((id) => EVIDENCE_PREFIX + id));
-  clearTraceFetchAlarms(ids);
+  await clearTraceFetchAlarms(ids);
 };
 
 const putEvidence = async (entry: TraceEvidence): Promise<void> => {
@@ -158,12 +166,12 @@ const putEvidence = async (entry: TraceEvidence): Promise<void> => {
   }
 };
 
-const updateFetch = (id: string, fetch: Partial<TraceEvidence['fetch']>): Promise<void> =>
+const updateFetch = (id: string, claimId: string, fetch: Partial<TraceEvidence['fetch']>): Promise<void> =>
   withEvidenceLock(async () => {
     const entry = await getEvidence(id);
-    if (!entry) return;
-    await putEvidence({ ...entry, fetch: { ...entry.fetch, ...fetch } });
-    clearTraceFetchAlarms([id]);
+    if (entry?.fetch.claimId !== claimId) return;
+    await putEvidence({ ...entry, fetch: { ...entry.fetch, ...fetch, claimId: undefined } });
+    await clearTraceFetchAlarms([id]);
   });
 
 const errorMessage = (err: unknown): string => (err instanceof Error ? err.message : String(err));
@@ -221,22 +229,24 @@ export const getTraceReadToken = async (
     .accessToken;
 
 export const fetchTraceEvidence = async (id: string, dueOnly = false): Promise<void> => {
-  const entry = await withEvidenceLock(async () => {
+  const claim = await withEvidenceLock(async () => {
     const current = await getEvidence(id);
     if (!current) return;
     const now = Date.now();
     const when = nextFetchTime(current);
     if (dueOnly && (when === undefined || when > now)) return;
     if (current.fetch.status === 'fetching' && when !== undefined && when > now) return;
+    const claimId = uuidv4();
     // Arm recovery before committing the claim, even if this context disappears mid-request.
     await scheduleFetch(id, now + STALE_FETCH_MS);
     await putEvidence({
       ...current,
-      fetch: { ...current.fetch, status: 'fetching', startedAt: new Date(now).toISOString(), error: undefined },
+      fetch: { ...current.fetch, status: 'fetching', startedAt: new Date(now).toISOString(), claimId, error: undefined },
     });
-    return current;
+    return { entry: current, claimId };
   });
-  if (!entry) return;
+  if (!claim) return;
+  const { entry, claimId } = claim;
   const controller = new AbortController();
   const deadline = setTimeout(() => controller.abort(new Error('TRACE fetch timed out')), FETCH_TIMEOUT_MS);
   try {
@@ -254,12 +264,12 @@ export const fetchTraceEvidence = async (id: string, dueOnly = false): Promise<v
     const execution = await fetchExecutionRecords(client.executionsEndpoint, token, entry.trace, controller.signal);
     const fetchedAt = new Date().toISOString();
     if (!execution) {
-      await updateFetch(id, { status: 'not-found', fetchedAt, execution: undefined });
+      await updateFetch(id, claimId, { status: 'not-found', fetchedAt, execution: undefined });
       return;
     }
     const sameRecordId = execution.records.filter((r) => isRecord(r) && r.record_id === entry.cedarlingRequestId);
     const own = entry.producerId ? sameRecordId.filter((r) => isRecord(r) && r.producer_id === entry.producerId) : [];
-    await updateFetch(id, {
+    await updateFetch(id, claimId, {
       status: own.length > 0 ? 'fetched' : 'not-found',
       fetchedAt,
       error: own.length > 0 ? undefined : notFoundMessage(entry, execution.records.length, sameRecordId),
@@ -267,7 +277,7 @@ export const fetchTraceEvidence = async (id: string, dueOnly = false): Promise<v
     });
   } catch (err) {
     try {
-      await updateFetch(id, { status: 'error', error: errorMessage(err) });
+      await updateFetch(id, claimId, { status: 'error', error: errorMessage(err) });
     } catch (storeErr) {
       console.error(`Could not store the TRACE fetch result of ${id}: ${errorMessage(storeErr)}`);
     }

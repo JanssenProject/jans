@@ -50,5 +50,5 @@ const removeOrphans = async (): Promise<void> => {
   }
   if (keys.length === 0) return;
   await localRemove(keys);
-  clearTraceFetchAlarms(evidenceIds);
+  await clearTraceFetchAlarms(evidenceIds);
 };

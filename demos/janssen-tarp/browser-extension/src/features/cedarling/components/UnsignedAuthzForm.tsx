@@ -13,6 +13,8 @@ interface UnsignedAuthzFormProps {
 }
 
 export default function UnsignedAuthzForm({ data }: UnsignedAuthzFormProps) {
+  const submitting = React.useRef(false);
+  const [pending, setPending] = React.useState(false);
   const [logType, setLogType] = React.useState('Decision');
   const [authzResult, setAuthzResult] = React.useState('');
   const [authzLogs, setAuthzLogs] = React.useState('');
@@ -45,13 +47,16 @@ export default function UnsignedAuthzForm({ data }: UnsignedAuthzFormProps) {
   }, []);
 
   const triggerCedarlingAuthzRequest = async () => {
+    if (submitting.current) return;
+    submitting.current = true;
+    setPending(true);
     setAuthzResult('');
     setAuthzLogs('');
     setTraceStatus(null);
-    const reqObj = await createCedarlingAuthzRequestObj();
     let instance: Cedarling | null = null;
     let release: (() => void) | undefined;
     try {
+      const reqObj = await createCedarlingAuthzRequestObj();
       const cedarling = await getCedarling();
       if (!cedarling) {
         setAuthzResult('Error: No Cedarling configuration found.');
@@ -91,6 +96,8 @@ export default function UnsignedAuthzForm({ data }: UnsignedAuthzFormProps) {
         }
       }
     } finally {
+      submitting.current = false;
+      setPending(false);
       release?.();
     }
   };
@@ -231,6 +238,7 @@ export default function UnsignedAuthzForm({ data }: UnsignedAuthzFormProps) {
             <div className="flex items-center gap-3">
               <button
                 onClick={triggerCedarlingAuthzRequest}
+                disabled={pending}
                 className="px-5 py-2.5 bg-green-600 hover:bg-green-700 text-white text-sm font-medium rounded-lg transition-colors"
               >
                 Cedarling Authz Request

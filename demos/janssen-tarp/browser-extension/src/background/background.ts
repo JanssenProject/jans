@@ -12,5 +12,8 @@ chrome.alarms?.onAlarm.addListener((alarm) => {
     }
 });
 
+// Start the background context even if the browser did not retain any alarms.
+chrome.runtime.onStartup.addListener(() => void processDueTraceFetches(true));
+
 // A service worker can restart independently of browser startup.
 void processDueTraceFetches(true);
