@@ -11,6 +11,7 @@ use serde_json::value::{RawValue, to_raw_value};
 
 use super::err_log_entry::ErrorLogEntry;
 use super::interface::Loggable;
+use crate::sparkv::ItemSize;
 
 /// Written when neither the entry nor its [`ErrorLogEntry`] can be serialized,
 /// so that a log call always produces a line.
@@ -60,6 +61,12 @@ impl LogJson {
     /// [`Value::String`] holding its JSON text, so it is not lost.
     pub(super) fn to_value(&self) -> Value {
         serde_json::from_str(self.as_str()).unwrap_or_else(|_| Value::String(self.as_str().into()))
+    }
+}
+
+impl ItemSize for LogJson {
+    fn item_size(&self) -> usize {
+        self.as_str().len()
     }
 }
 

@@ -7,8 +7,10 @@ use std::collections::HashMap;
 use std::sync::{Arc, RwLock};
 use std::time::Duration as StdDuration;
 
-use crate::sparkv::{Config as SparKVConfig, Error as SparKVError, HashMapSparKV};
-use chrono::{Duration as ChronoDuration, Utc};
+use crate::sparkv::{
+    Config as SparKVConfig, Error as SparKVError, ExpiresAt, HashMapSparKV, InvalidTtl,
+};
+use chrono::{DateTime, Duration as ChronoDuration, Utc};
 use serde_json::Value;
 
 use crate::authz::metrics::MetricsCollector;
@@ -59,28 +61,14 @@ impl DataStore {
 
         let sparkv_config = SparKVConfig {
             max_items: config.max_entries,
-            max_item_size: config.max_entry_size,
-            max_ttl: config.max_ttl.map_or_else(
-                || ChronoDuration::seconds(MAX_TTL_SECS),
-                std_duration_to_chrono_duration,
-            ),
-            default_ttl: config.default_ttl.map_or_else(
-                || ChronoDuration::seconds(MAX_TTL_SECS),
-                std_duration_to_chrono_duration,
-            ),
+            max_ttl: std_duration_to_chrono_duration(config.effective_max_ttl()),
             auto_clear_expired: true,
             earliest_expiration_eviction: false,
         };
 
-        // Calculate size based on the serialized DataEntry
-        let size_calculator: Option<fn(&DataEntry) -> usize> =
-            Some(|entry| serde_json::to_string(entry).map_or(0, |s| s.len()));
-
+        // No sparkv item-size limit: `push` checks `max_entry_size` on the JSON it builds.
         Ok(Self {
-            storage: RwLock::new(HashMapSparKV::with_config_and_sizer(
-                sparkv_config,
-                size_calculator,
-            )),
+            storage: RwLock::new(HashMapSparKV::new(sparkv_config)),
             config,
             metrics,
         })
@@ -127,17 +115,33 @@ impl DataStore {
         }
 
         // Calculate effective TTL using the helper function
-        let effective_ttl_chrono =
-            get_effective_ttl(ttl, self.config.default_ttl, self.config.max_ttl);
+        let effective_ttl = get_effective_ttl(ttl, self.config.default_ttl, self.config.max_ttl);
 
-        // Convert back to StdDuration for DataEntry::new, preserving sub-second precision
-        let effective_ttl_std = effective_ttl_chrono.to_std().unwrap_or({
-            // Handle negative or out-of-range durations by clamping to zero
-            StdDuration::ZERO
-        });
+        let now = Utc::now();
+        let expired_at = match ExpiresAt::after(now, std_duration_to_chrono_duration(effective_ttl))
+        {
+            Ok(expired_at) => expired_at,
+            // A zero TTL expires the entry at once: the previous value goes and
+            // nothing takes capacity.
+            Err(InvalidTtl::NotPositive) => {
+                self.storage
+                    .write()
+                    .expect(RWLOCK_EXPECT_MESSAGE)
+                    .remove(key);
+                self.metrics.record_data_push();
+                return Ok(());
+            },
+            Err(InvalidTtl::Overflow) => {
+                let err = DataError::TTLExceeded {
+                    requested: effective_ttl,
+                    max: longest_ttl_from(now).min(self.config.effective_max_ttl()),
+                };
+                self.metrics.record_error(&err);
+                return Err(err);
+            },
+        };
 
-        // Create DataEntry with metadata using effective TTL
-        let entry = DataEntry::new(key.to_string(), value, Some(effective_ttl_std));
+        let entry = DataEntry::new(key.to_string(), value, now, expired_at.instant());
 
         // Check entry size before storing (including metadata)
         let entry_size = serde_json::to_string(&entry)
@@ -157,33 +161,33 @@ impl DataStore {
             return Err(err);
         }
 
-        let chrono_ttl = effective_ttl_chrono;
-
         let mut storage = self.storage.write().expect(RWLOCK_EXPECT_MESSAGE);
 
         // Use empty index keys since we don't need indexing for data store
-        storage
-            .set_with_ttl(key, entry, chrono_ttl, &[])
-            .map_err(|e| {
-                let err = match e {
-                    SparKVError::CapacityExceeded => DataError::StorageLimitExceeded {
-                        max: self.config.max_entries,
-                    },
-                    SparKVError::ItemSizeExceeded => DataError::ValueTooLarge {
-                        size: entry_size,
-                        max: self.config.max_entry_size,
-                    },
-                    SparKVError::TTLTooLong => DataError::TTLExceeded {
-                        requested: ttl.unwrap_or_default(),
-                        max: self
-                            .config
-                            .max_ttl
-                            .unwrap_or(StdDuration::from_secs(MAX_TTL_SECS as u64)),
-                    },
-                };
-                self.metrics.record_error(&err);
-                err
-            })?;
+        let refused = match storage.set(key, entry, expired_at, Vec::new()) {
+            Ok(()) => None,
+            // Expired before it was stored: as with a zero TTL, the previous value goes.
+            Err(SparKVError::Expired) => {
+                storage.remove(key);
+                None
+            },
+            Err(SparKVError::CapacityExceeded) => Some(DataError::StorageLimitExceeded {
+                max: self.config.max_entries,
+            }),
+            Err(SparKVError::ItemSizeExceeded) => Some(DataError::ValueTooLarge {
+                size: entry_size,
+                max: self.config.max_entry_size,
+            }),
+            // Only an explicit TTL gets here: `validate` keeps `default_ttl` within the limit.
+            Err(SparKVError::TtlTooLong) => Some(DataError::TTLExceeded {
+                requested: ttl.unwrap_or_default(),
+                max: self.config.effective_max_ttl(),
+            }),
+        };
+        if let Some(err) = refused {
+            self.metrics.record_error(&err);
+            return Err(err);
+        }
 
         self.metrics.record_data_push();
         Ok(())
@@ -200,62 +204,19 @@ impl DataStore {
     /// Get a data entry with full metadata by key.
     ///
     /// Returns `None` if the key doesn't exist or the entry has expired.
-    /// If metrics are enabled, increments the access count for the entry.
-    /// When metrics are enabled, uses write lock up-front to avoid TOCTOU issues.
+    /// With metrics on, the access count rises in place, so the expiry stays as stored.
     pub(crate) fn get_entry(&self, key: &str) -> Option<DataEntry> {
-        if self.config.enable_metrics {
-            // Acquire write lock up-front when metrics are enabled to avoid TOCTOU
+        let entry = if self.config.enable_metrics {
             let mut storage = self.storage.write().expect(RWLOCK_EXPECT_MESSAGE);
-            let mut entry = storage.get(key)?.clone();
-
-            // Check if entry has expired
-            let now = chrono::Utc::now();
-            if let Some(expires_at) = entry.expires_at
-                && now > expires_at
-            {
-                storage.pop(key);
-                return None;
-            }
-
+            let entry = storage.get_mut(key)?;
             entry.increment_access();
-
-            // Calculate remaining TTL to preserve expiration
-            let remaining_ttl = if let Some(expires_at) = entry.expires_at {
-                expires_at
-                    .signed_duration_since(now)
-                    .to_std()
-                    .ok()
-                    .map_or_else(
-                        || {
-                            // Entry has expired (negative duration), should not happen here
-                            // but handle gracefully by returning zero TTL
-                            std_duration_to_chrono_duration(StdDuration::ZERO)
-                        },
-                        std_duration_to_chrono_duration,
-                    )
-            } else {
-                // No expiration, use effective TTL
-                get_effective_ttl(None, self.config.default_ttl, self.config.max_ttl)
-            };
-
-            let _ = storage.set_with_ttl(key, entry.clone(), remaining_ttl, &[]);
-            self.metrics.record_data_get();
-            Some(entry)
+            entry.clone()
         } else {
-            // Fast path: use read lock when metrics are disabled
             let storage = self.storage.read().expect(RWLOCK_EXPECT_MESSAGE);
-            let entry = storage.get(key)?.clone();
-
-            // Check if entry has expired
-            if let Some(expires_at) = entry.expires_at
-                && chrono::Utc::now() > expires_at
-            {
-                return None;
-            }
-
-            self.metrics.record_data_get();
-            Some(entry)
-        }
+            storage.get(key)?.clone()
+        };
+        self.metrics.record_data_get();
+        Some(entry)
     }
 
     /// Remove a value from the store by key.
@@ -264,7 +225,7 @@ impl DataStore {
     /// Uses write lock for exclusive access.
     pub(crate) fn remove(&self, key: &str) -> bool {
         let mut storage = self.storage.write().expect(RWLOCK_EXPECT_MESSAGE);
-        let removed = storage.pop(key).is_some();
+        let removed = storage.remove(key).is_some();
         if removed {
             self.metrics.record_data_remove();
         }
@@ -278,23 +239,17 @@ impl DataStore {
         storage.clear();
     }
 
-    /// Get the number of entries currently in the store.
-    /// Uses read lock for concurrent access.
-    /// Filters out expired entries to match `get_all()/list_entries()` behavior.
+    /// The number of live entries; the storage counts expired ones until it purges them.
     pub(crate) fn count(&self) -> usize {
         let storage = self.storage.read().expect(RWLOCK_EXPECT_MESSAGE);
-        let now = chrono::Utc::now();
-        storage
-            .iter()
-            .filter(|(_, entry)| !entry.is_expired(now))
-            .count()
+        storage.iter().count()
     }
 
     /// Get all active (non-expired) entries as a `HashMap`.
     ///
     /// This is used for context injection during authorization.
-    /// Returns only the values, not the metadata.
-    /// Filters out expired entries to prevent leaking expired items into authorization contexts.
+    /// Returns only the values, not the metadata. The storage leaves out expired
+    /// entries, so none reaches an authorization context.
     pub(crate) fn get_all(&self) -> HashMap<String, Value> {
         let storage = self.storage.read().expect(RWLOCK_EXPECT_MESSAGE);
 
@@ -303,14 +258,9 @@ impl DataStore {
             return HashMap::new();
         }
 
-        let now = chrono::Utc::now();
-        // Collect with size hint to reduce reallocations
-        // Note: We can't use with_capacity on the iterator, but collect() will
-        // use the size_hint from the iterator chain
         storage
             .iter()
-            .filter(|(_, entry)| !entry.is_expired(now))
-            .map(|(k, entry)| (k.clone(), entry.value.clone()))
+            .map(|stored| (stored.key.to_owned(), stored.value.value.clone()))
             .collect()
     }
 
@@ -323,13 +273,7 @@ impl DataStore {
             return Vec::new();
         }
 
-        let now = Utc::now();
-        // Use iterator chain - compiler optimizes this well
-        storage
-            .iter()
-            .filter(|(_, entry)| !entry.is_expired(now))
-            .map(|(_, entry)| entry.clone())
-            .collect()
+        storage.iter().map(|stored| stored.value.clone()).collect()
     }
 
     /// Get the configuration for this store.
@@ -339,15 +283,12 @@ impl DataStore {
 
     /// Calculate the total size of all entries in bytes.
     ///
-    /// Size is computed based on JSON serialization of each entry.
-    /// Filters out expired entries to match `get_all()/list_entries()` behavior.
+    /// Size is computed based on JSON serialization of each live entry.
     pub(crate) fn total_size(&self) -> usize {
         let storage = self.storage.read().expect(RWLOCK_EXPECT_MESSAGE);
-        let now = chrono::Utc::now();
         storage
             .iter()
-            .filter(|(_, entry)| !entry.is_expired(now))
-            .map(|(_, entry)| serde_json::to_string(entry).map_or(0, |s| s.len()))
+            .map(|stored| serde_json::to_string(stored.value).map_or(0, |s| s.len()))
             .sum()
     }
 }
@@ -356,7 +297,7 @@ impl DataStore {
 ///
 /// Uses saturating conversion to prevent overflow for very large durations.
 /// Durations exceeding `i64::MAX` seconds will be capped at a safe maximum.
-pub(super) fn std_duration_to_chrono_duration(d: StdDuration) -> ChronoDuration {
+fn std_duration_to_chrono_duration(d: StdDuration) -> ChronoDuration {
     let secs = d.as_secs();
     let nanos = d.subsec_nanos();
 
@@ -369,6 +310,13 @@ pub(super) fn std_duration_to_chrono_duration(d: StdDuration) -> ChronoDuration 
     let secs_i64 = secs_capped as i64;
 
     ChronoDuration::seconds(secs_i64) + ChronoDuration::nanoseconds(i64::from(nanos))
+}
+
+/// The longest TTL that still gives an expiry from `now`.
+fn longest_ttl_from(now: DateTime<Utc>) -> StdDuration {
+    (DateTime::<Utc>::MAX_UTC - now)
+        .to_std()
+        .unwrap_or_default()
 }
 
 /// Get the effective TTL to use, respecting `max_ttl` constraints.
@@ -386,7 +334,7 @@ fn get_effective_ttl(
     ttl: Option<StdDuration>,
     default_ttl: Option<StdDuration>,
     max_ttl: Option<StdDuration>,
-) -> ChronoDuration {
+) -> StdDuration {
     // Determine the requested TTL
     let requested_ttl = ttl.or(default_ttl);
 
@@ -394,13 +342,11 @@ fn get_effective_ttl(
     let effective = requested_ttl.unwrap_or(StdDuration::from_secs(MAX_TTL_SECS as u64));
 
     // Respect max_ttl if set, capping the result
-    let capped = if let Some(max) = max_ttl {
+    if let Some(max) = max_ttl {
         effective.min(max)
     } else {
         effective
-    };
-
-    std_duration_to_chrono_duration(capped)
+    }
 }
 
 #[cfg(test)]
@@ -1353,5 +1299,161 @@ mod tests {
         for handle in handles {
             handle.join().expect("thread should not panic");
         }
+    }
+
+    #[test]
+    fn zero_ttl_push_removes_the_key() {
+        let store = create_test_store();
+        store
+            .push("key", json!("old"), None)
+            .expect("the first value should be stored");
+
+        store
+            .push("key", json!("new"), Some(StdDuration::ZERO))
+            .expect("a zero TTL should be accepted as 'expires at once'");
+
+        assert_eq!(store.get("key"), None, "the key should hold nothing");
+        assert_eq!(store.count(), 0, "the key should not be counted");
+        assert_eq!(
+            store.storage.read().expect(RWLOCK_EXPECT_MESSAGE).len(),
+            0,
+            "a dead entry should not take capacity"
+        );
+    }
+
+    #[test]
+    fn ttl_that_runs_out_before_storing_drops_the_old_value() {
+        let store = create_test_store();
+        store
+            .push("key", json!("old"), Some(StdDuration::from_secs(60)))
+            .expect("the old value should be stored");
+
+        store
+            .push("key", json!("new"), Some(StdDuration::from_nanos(1)))
+            .expect("a TTL that runs out before storing acts like a zero TTL");
+
+        assert_eq!(store.get("key"), None, "the key should hold nothing");
+        assert_eq!(
+            store.storage.read().expect(RWLOCK_EXPECT_MESSAGE).len(),
+            0,
+            "a dead entry should not take capacity"
+        );
+    }
+
+    #[test]
+    fn ttl_past_the_latest_expiry_is_refused() {
+        let config = DataStoreConfig {
+            max_ttl: Some(StdDuration::from_secs(u64::MAX)),
+            ..DataStoreConfig::default()
+        };
+        let metrics = Arc::new(MetricsCollector::new(MetricsMode::Local));
+        let store = DataStore::new(config, metrics).expect("should create store");
+
+        let err = store
+            .push(
+                "key",
+                json!("value"),
+                Some(StdDuration::from_secs(u64::MAX)),
+            )
+            .expect_err("no expiry can be that far ahead");
+        assert!(
+            matches!(
+                &err,
+                DataError::TTLExceeded { requested, max }
+                    if *requested == StdDuration::from_secs(u64::MAX) && requested > max
+            ),
+            "expected TTLExceeded with the requested TTL as given, got {err:?}"
+        );
+    }
+
+    #[test]
+    fn overflowing_ttl_without_max_ttl_reports_the_store_limit() {
+        let config = DataStoreConfig {
+            max_ttl: None,
+            ..DataStoreConfig::default()
+        };
+        let metrics = Arc::new(MetricsCollector::new(MetricsMode::Local));
+        let store = DataStore::new(config, metrics).expect("should create store");
+
+        let err = store
+            .push(
+                "key",
+                json!("value"),
+                Some(StdDuration::from_secs(u64::MAX)),
+            )
+            .expect_err("no expiry can be that far ahead");
+        assert!(
+            matches!(
+                &err,
+                DataError::TTLExceeded { requested, max }
+                    if *requested == StdDuration::from_secs(u64::MAX)
+                        && *max == StdDuration::from_secs(MAX_TTL_SECS as u64)
+            ),
+            "expected TTLExceeded with the store's 10-year limit as max, got {err:?}"
+        );
+    }
+
+    /// The instant the storage expires `key` at.
+    fn stored_expiry(store: &DataStore, key: &str) -> DateTime<Utc> {
+        store
+            .storage
+            .read()
+            .expect(RWLOCK_EXPECT_MESSAGE)
+            .expiry_of(key)
+            .expect("the entry should be live")
+            .instant()
+    }
+
+    #[test]
+    fn entry_expires_when_the_storage_drops_it() {
+        let store = create_test_store();
+        store
+            .push("key", json!("value"), Some(StdDuration::from_secs(60)))
+            .expect("the value should be stored");
+
+        let entry = store.get_entry("key").expect("the entry should be live");
+
+        assert_eq!(
+            entry.expires_at,
+            Some(stored_expiry(&store, "key")),
+            "the entry should report the instant the storage drops it"
+        );
+        assert_eq!(
+            entry.expires_at,
+            Some(entry.created_at + ChronoDuration::seconds(60)),
+            "the expiry should be the TTL after creation"
+        );
+    }
+
+    #[test]
+    fn metric_reads_keep_the_expiry() {
+        let config = DataStoreConfig {
+            enable_metrics: true,
+            ..Default::default()
+        };
+        let store = DataStore::new(config, Arc::new(MetricsCollector::new(MetricsMode::Local)))
+            .expect("should create store");
+        store
+            .push("key", json!("value"), Some(StdDuration::from_secs(60)))
+            .expect("the value should be stored");
+        let pushed = stored_expiry(&store, "key");
+
+        for _ in 0..3 {
+            store.get_entry("key").expect("the entry should be live");
+        }
+
+        assert_eq!(
+            stored_expiry(&store, "key"),
+            pushed,
+            "reads should not move the expiry"
+        );
+        let stored = store
+            .storage
+            .read()
+            .expect(RWLOCK_EXPECT_MESSAGE)
+            .get("key")
+            .expect("the entry should be live")
+            .access_count;
+        assert_eq!(stored, 3, "each read should count in the stored entry");
     }
 }

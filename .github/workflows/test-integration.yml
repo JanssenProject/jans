@@ -104,6 +104,9 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
+env:
+  INPUT_AIO_IMAGE: ${{ inputs.aio_image }}
+
 jobs:
   setup:
     runs-on: ubuntu-latest
@@ -433,7 +436,7 @@ jobs:
           "${SSH[@]}" "cd /root/jans && \
             JANS_FQDN='$JANS_FQDN' \
             JANS_PERSISTENCE='${{ matrix.persistence }}' \
-            AIO_IMAGE='${{ inputs.aio_image }}' \
+            AIO_IMAGE='${INPUT_AIO_IMAGE}' \
             LOG_LEVEL='${{ inputs.log_level }}' \
             TEST_MODULES='${{ steps.mods.outputs.modules }}' \
             SCRIPT_CATALOG='${{ steps.catalog.outputs.run }}' \
