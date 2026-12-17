@@ -91,7 +91,10 @@ jobs:
             echo "Failed: No open issues referenced in your PR ($PR_NUMBER)" >&2
             echo "Creating an issue..."
 
-            if ISSUE_NUMBER="$( echo "{ \"title\": \"fix: $PR_TITLE -autocreated \", \"body\": \"This issue was created because no open issues were referenced in your PR (#$PR_NUMBER).\" }" \
+            # GITHUB_TOKEN-created issues don't trigger ops-label, so label here.
+            if ISSUE_NUMBER="$( jq -n --arg t "fix: $PR_TITLE -autocreated " \
+                --arg b "This issue was created because no open issues were referenced in your PR (#$PR_NUMBER)." \
+                '{title: $t, body: $b, labels: ["kind-bug"]}' \
                 | gh api "repos/$REPO_FULL_NAME/issues" \
                 -X POST \
                 -H "Content-Type: application/json" \

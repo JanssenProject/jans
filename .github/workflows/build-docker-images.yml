@@ -537,8 +537,9 @@ jobs:
           AIO_IMAGE: ${{ steps.aio.outputs.image }}
         run: |
           set -euo pipefail
-          GH_TOKEN="$TF_GH_TOKEN" gh workflow run test-terraform-provider.yml -R "$GITHUB_REPOSITORY" --ref "$REF" \
-            -f aio_image_tag="$AIO_IMAGE"
+          # Pentest first: it uses GITHUB_TOKEN, so a TF token failure can't skip it.
           gh workflow run scan-pentest.yml -R "$GITHUB_REPOSITORY" --ref "$REF" \
             -f aio_image_tag="$AIO_IMAGE" \
             -f release_tag="$REF"
+          GH_TOKEN="$TF_GH_TOKEN" gh workflow run test-terraform-provider.yml -R "$GITHUB_REPOSITORY" --ref "$REF" \
+            -f aio_image_tag="$AIO_IMAGE"
