@@ -34,7 +34,7 @@ All properties are set in the `fido2Configuration` object, the same place as the
 |---|---|---|---|
 | `fido2TraceEnabled` | Boolean | `false` | Planned. Master switch. When `false`, nothing is emitted. |
 | `fido2TraceProducerId` | String | none | Stable producer ID. Required when `fido2TraceEnabled` is `true`; records are not sent without it. Changing it may need new Lock producer authorization. |
-| `fido2TraceChainGenesis` | String | `first_observed` | Planned. `pre_registered` if Lock knows each node's chain genesis in advance, otherwise `first_observed`. |
+| `fido2TraceChainGenesis` | String | `first_observed` | `first_observed`: the node creates its own chain. `pre_registered`: the node uses only a chain registered on Lock beforehand, and sends nothing without one. See [Register a chain in advance](#register-a-chain-in-advance). |
 | `fido2TraceIncludeCredentialIdHash` | Boolean | `false` | Include `credential_id_hash`, a hash of the credential ID, rather than the raw credential ID. |
 | `fido2TraceIncludeAttestationDetail` | Boolean | `false` | Registration records only. Include `attestation_format`, `aaguid` and `mds_status`, the MDS lookup outcome (not a trust verdict). `mds_status` is omitted when no lookup ran. Assertion records never include these fields. |
 | `fido2TraceEndpoint` | String | none | Planned. Lock Server ingestion endpoint, `/jans-lock/api/v1/audit/trace` on your Lock host. Required, must use `https`, and not discovered. |
@@ -110,6 +110,66 @@ openssl pkey -pubin -in trace-producer.pem -outform DER | tail -c 32 | base64 | 
 Register the result with `{"kty": "OKP", "crv": "Ed25519", "x": "<output>"}` as described in
 [Register a key](../lock/trace.md#register-a-key). Lock does not yet define the `FIDO_CEREMONY` event kind, so
 registration with that kind cannot succeed until Lock adds it.
+
+### Register a chain in advance
+
+By default (`fido2TraceChainGenesis` is `first_observed`) a node creates its own chain, and Lock registers it from the
+first record. That needs `chainRegistrationMode` `FIRST_OBSERVED` on Lock. Lock's own default is `PRE_REGISTERED`: it
+rejects a record from a chain that an administrator has not registered.
+
+With `fido2TraceChainGenesis` set to `pre_registered`, the FIDO Server never creates a chain. It uses only a chain that
+you registered on Lock and wrote to the node's state file. Do this for each node, with a different chain ID for each:
+
+1. Create the signing key and register it on Lock, as described above.
+2. Choose a chain ID and register it on Lock. `$API` and `$TOKEN` are set as in
+   [Registering producer keys and chains](../lock/trace.md#registering-producer-keys-and-chains); the token needs the
+   `trace.admin` scope. `producer_id` and `producer_instance_id` are both the value of `fido2TraceProducerId`:
+
+    ```bash
+    curl -s -X POST "$API/admin/producer-chains" \
+      -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+      -d '{
+        "producer_id": "fido2-prod-1",
+        "producer_instance_id": "fido2-prod-1",
+        "producer_chain_id": "chain-fido2-prod-1-2026-01"
+      }'
+    ```
+
+    Lock answers `201` with `"genesis_kind": "pre_registered_genesis"`.
+
+3. On the node, write `trace-chain-state.json` in the same directory as `fido2TraceKeyStorePath`. `node_id` is the
+   value of `fido2TraceProducerId`, and `prev_record_hash` is `sha256:` followed by 64 zeros:
+
+    ```json
+    {
+      "node_id": "fido2-prod-1",
+      "producer_chain_id": "chain-fido2-prod-1-2026-01",
+      "next_sequence": 1,
+      "prev_record_hash": "sha256:0000000000000000000000000000000000000000000000000000000000000000"
+    }
+    ```
+
+    The server updates this file after each record, so its user needs write access to the file and the directory.
+
+4. Set `fido2TraceChainGenesis` to `pre_registered`.
+
+The first record is then the genesis of the registered chain, with `sequence_number` 1. A node that already has a
+usable state file keeps its current chain when you change the mode.
+
+!!! warning "Do not reuse a chain ID"
+    Write the state file once for each chain, and do not edit it while the server is running. If you write it again
+    with the same chain ID and `next_sequence` 1, the node signs different records at positions it has already used,
+    and Lock flags them as equivocation.
+
+| Situation | What happens | What to do |
+|---|---|---|
+| The state file is missing or malformed, or its `node_id` is not the configured producer ID | No record is sent, the file is left unchanged, and an error is logged for each ceremony. Ceremonies are not affected. | Register a new chain on Lock and write it to the state file. Sending starts with the next ceremony; no restart is needed. |
+| The state file is lost after records were sent | Same as above. The server does not open a new chain by itself. | Register a chain with a new ID. To link it to the old one, add `"chain_link_previous": "<old chain ID>"` to the state file. |
+| The chain in the state file is not registered on Lock | Lock rejects each record with `400 chain_not_registered`. Each one still uses a sequence number. | Register the chain on Lock. The records that were rejected show as a coverage gap. |
+| `fido2TraceChainGenesis` is neither `first_observed` nor `pre_registered` | No record is sent and an error is logged. | Correct the value. |
+
+To go back, set `fido2TraceChainGenesis` to `first_observed`. The node keeps its current chain. If it later needs a new
+one, it creates it, and Lock accepts that chain only in `FIRST_OBSERVED` mode.
 
 ### Rotating the signing key
 
