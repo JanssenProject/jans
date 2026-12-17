@@ -532,7 +532,7 @@ jobs:
       - name: Dispatch image consumers
         env:
           GH_TOKEN: ${{ github.token }}
-          TF_GH_TOKEN: ${{ secrets.MOAUTO2_WORKFLOW_TOKEN || secrets.MOAUTO_WORKFLOW_TOKEN }}
+          TF_GH_TOKEN: ${{ secrets.MOAUTO2_WORKFLOW_TOKEN }}
           REF: ${{ github.event.workflow_run.head_branch }}
           AIO_IMAGE: ${{ steps.aio.outputs.image }}
         run: |

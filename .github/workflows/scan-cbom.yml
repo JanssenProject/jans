@@ -453,7 +453,7 @@ jobs:
     - name: Upload CBOM to the release
       if: steps.tag.outputs.upload == 'true'
       env:
-        GH_TOKEN: ${{ secrets.MOAUTO2_WORKFLOW_TOKEN || secrets.MOAUTO_WORKFLOW_TOKEN }}
+        GH_TOKEN: ${{ secrets.MOAUTO2_WORKFLOW_TOKEN }}
       run: |
         for i in $(seq 1 20); do
           gh release view "${RELEASE_TAG}" -R "${GITHUB_REPOSITORY}" > /dev/null 2>&1 && break
