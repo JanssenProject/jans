@@ -17,6 +17,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.OptionalLong;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -460,6 +461,24 @@ public class OrmTraceStore implements TraceStore {
 	}
 
 	@Override
+	public List<StoredTraceRecord> findRecordsByReceiptRange(String domainId, long afterExclusive, long upToInclusive,
+			int limit) {
+		if (limit <= 0 || afterExclusive >= upToInclusive) {
+			return Collections.emptyList();
+		}
+		Filter filter = Filter.createANDFilter(Filter.createEqualityFilter(ATTR_DOMAIN_ID, domainId),
+				Filter.createGreaterOrEqualFilter(ATTR_RECEIPT_SEQ, afterExclusive + 1),
+				Filter.createLessOrEqualFilter(ATTR_RECEIPT_SEQ, upToInclusive));
+		try {
+			List<TraceRecordEntry> entries = persistenceEntryManager.findEntries(recordsBase(), TraceRecordEntry.class,
+					filter, null, ATTR_RECEIPT_SEQ, SortOrder.ASCENDING, 0, limit, limit);
+			return toStoredList(domainId, entries);
+		} catch (BasePersistenceException e) {
+			throw new TraceStorageException("read_failed", "Failed to read records by receipt range", e);
+		}
+	}
+
+	@Override
 	public List<StoredTraceRecord> findRecordsByPolicy(String domainId, PolicyRecordQuery query, int start, int count) {
 		if (count <= 0) {
 			return Collections.emptyList();
@@ -709,6 +728,24 @@ public class OrmTraceStore implements TraceStore {
 		TraceReceiptEntry entity = heads.get(0);
 		return Optional.of(new ReceiptHead(entity.getReceiptSeq() == null ? 0L : entity.getReceiptSeq(),
 				entity.getReceiptHash()));
+	}
+
+	@Override
+	public OptionalLong findLowestPendingReceiptSequence(String domainId, long upToInclusive) {
+		Filter filter = Filter.createANDFilter(Filter.createEqualityFilter(ATTR_DOMAIN_ID, domainId),
+				Filter.createEqualityFilter(ATTR_RECEIPT_STATE, TraceReceiptState.PENDING.name()),
+				Filter.createLessOrEqualFilter(ATTR_RECEIPT_SEQ, upToInclusive));
+		try {
+			List<TraceReceiptEntry> lowest = persistenceEntryManager.findEntries(receiptsBase(),
+					TraceReceiptEntry.class, filter, new String[] { ATTR_DOMAIN_ID, ATTR_RECEIPT_SEQ },
+					ATTR_RECEIPT_SEQ, SortOrder.ASCENDING, 0, 1, 1);
+			if (lowest.isEmpty() || lowest.get(0).getReceiptSeq() == null) {
+				return OptionalLong.empty();
+			}
+			return OptionalLong.of(lowest.get(0).getReceiptSeq());
+		} catch (BasePersistenceException e) {
+			throw new TraceStorageException("read_failed", "Failed to read the lowest pending receipt", e);
+		}
 	}
 
 	@Override

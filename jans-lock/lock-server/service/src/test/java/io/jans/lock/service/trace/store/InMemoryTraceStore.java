@@ -17,6 +17,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.OptionalLong;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CountDownLatch;
@@ -410,6 +411,17 @@ public class InMemoryTraceStore implements TraceStore {
 	}
 
 	@Override
+	public List<StoredTraceRecord> findRecordsByReceiptRange(String domainId, long afterExclusive, long upToInclusive,
+			int limit) {
+		return recordsByKey.values().stream()
+				.filter(r -> r.getIdentity().getDomainId().equals(domainId)
+						&& r.getReceipt().getReceiptSequence() > afterExclusive
+						&& r.getReceipt().getReceiptSequence() <= upToInclusive)
+				.sorted(Comparator.comparingLong(r -> r.getReceipt().getReceiptSequence())).limit(Math.max(0, limit))
+				.map(StoredTraceRecord::copy).collect(Collectors.toList());
+	}
+
+	@Override
 	public long countRecords(String domainId) {
 		return recordsByKey.values().stream().filter(r -> r.getIdentity().getDomainId().equals(domainId)).count();
 	}
@@ -554,6 +566,14 @@ public class InMemoryTraceStore implements TraceStore {
 		return receiptsByKey.values().stream().filter(r -> r.getDomainId().equals(domainId))
 				.max(Comparator.comparingLong(TraceReceiptEntry::getReceiptSeq))
 				.map(r -> new ReceiptHead(r.getReceiptSeq(), r.getReceiptHash()));
+	}
+
+	@Override
+	public OptionalLong findLowestPendingReceiptSequence(String domainId, long upToInclusive) {
+		return receiptsByKey.values().stream()
+				.filter(r -> r.getDomainId().equals(domainId) && r.getReceiptStateEnum() == TraceReceiptState.PENDING
+						&& r.getReceiptSeq() <= upToInclusive)
+				.mapToLong(TraceReceiptEntry::getReceiptSeq).min();
 	}
 
 	@Override
