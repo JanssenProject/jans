@@ -487,7 +487,7 @@ async fn endpoint_found_after_a_failed_startup_discovery_gets_later_records() {
         .expect("Cedarling should start while govops-trace-configuration is unavailable");
 
     cedarling
-        .authorize_unsigned(unsigned(with_trace()))
+        .authorize(unsigned(with_trace()))
         .await
         .expect("the decision before rediscovery should be made");
     let mut statuses = decision_statuses(&cedarling);
@@ -495,7 +495,7 @@ async fn endpoint_found_after_a_failed_startup_discovery_gets_later_records() {
     for _ in 0..500 {
         tokio::time::sleep(std::time::Duration::from_millis(10)).await;
         cedarling
-            .authorize_unsigned(unsigned(with_trace()))
+            .authorize(unsigned(with_trace()))
             .await
             .expect("the decision should be made");
         statuses.extend(decision_statuses(&cedarling));
