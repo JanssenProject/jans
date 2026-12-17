@@ -39,6 +39,14 @@ jobs:
         with:
           egress-policy: audit
 
+      - name: Checkout labeler
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          persist-credentials: false
+          sparse-checkout: |
+            automation/github-labels
+
       - name: Wait for 25 seconds so that GH can attach issue to the PR if already mentioned by author
         run: sleep 25s
         shell: bash
@@ -91,10 +99,10 @@ jobs:
             echo "Failed: No open issues referenced in your PR ($PR_NUMBER)" >&2
             echo "Creating an issue..."
 
-            # GITHUB_TOKEN-created issues don't trigger ops-label, so label here.
-            if ISSUE_NUMBER="$( jq -n --arg t "fix: $PR_TITLE -autocreated " \
+            ISSUE_TITLE="fix: $PR_TITLE -autocreated "
+            if ISSUE_NUMBER="$( jq -n --arg t "$ISSUE_TITLE" \
                 --arg b "This issue was created because no open issues were referenced in your PR (#$PR_NUMBER)." \
-                '{title: $t, body: $b, labels: ["kind-bug"]}' \
+                '{title: $t, body: $b}' \
                 | gh api "repos/$REPO_FULL_NAME/issues" \
                 -X POST \
                 -H "Content-Type: application/json" \
@@ -102,6 +110,9 @@ jobs:
                 --jq '.number'
             )"; then
               echo "Issue number $ISSUE_NUMBER created"
+              # GITHUB_TOKEN-created issues don't trigger ops-label, so label here.
+              python3 ./automation/github-labels/label.py "$ISSUE_NUMBER" NONE NONE issue "$ISSUE_TITLE" \
+                || echo "::warning::Labeling issue $ISSUE_NUMBER failed"
             else
               echo "Error: Failed to create an issue" >&2
               exit 1

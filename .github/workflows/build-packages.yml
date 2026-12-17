@@ -600,9 +600,12 @@ jobs:
       continue-on-error: true
       env:
         GH_TOKEN: ${{ secrets.MOAUTO2_WORKFLOW_TOKEN }}
-        WEB_EXT_API_KEY: ${{ secrets.MOZILLA_API_KEY }}
-        WEB_EXT_API_SECRET: ${{ secrets.MOZILLA_API_SECRET }}
+        AMO_KEY: ${{ secrets.MOZILLA_API_KEY }}
+        AMO_SECRET: ${{ secrets.MOZILLA_API_SECRET }}
       run: |
+        # Unexported copies: only web-ext sign sees the AMO creds.
+        amo_key="$AMO_KEY" amo_secret="$AMO_SECRET"
+        unset AMO_KEY AMO_SECRET
         sudo apt-get update
         sudo apt-get install -y zip jq
         cd demos
@@ -642,7 +645,7 @@ jobs:
         npm install
         npm run build
         cd ./dist/firefox
-        web-ext sign --channel=unlisted || echo "Sign your extension for self-distribution to mozilla failed"
+        WEB_EXT_API_KEY="$amo_key" WEB_EXT_API_SECRET="$amo_secret" web-ext sign --channel=unlisted || echo "Sign your extension for self-distribution to mozilla failed"
         cd ../..
         npm run pack
         mv ./release/janssen-tarp-chrome-*.zip ../demo-janssen-tarp-chrome-$VER.zip
