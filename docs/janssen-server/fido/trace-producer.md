@@ -191,11 +191,9 @@ records can wait. If Lock is unreachable for long enough to fill the queue, new 
 | `fido2TraceEndpoint is not configured` or `is not usable` | The endpoint is empty or does not use `https` | Set it to `https://<lock host>/jans-lock/api/v1/audit/trace`. |
 | Status `401` on every attempt | Lock does not accept the token | Check that Lock trusts the issuer that the FIDO Server uses. |
 | Status `403` | The client has no `trace.write` scope, is not bound to an evidence domain (`client_not_bound`), or may not submit for this producer (`producer_not_allowed`) | Grant the scope to `lockAuditClientId`, then add the client and the producer ID to `clientDomainBindings` on Lock. See [Lock TRACE configuration](../lock/trace.md#configuration). |
-| Status `400` | Lock refused the content of the record. The FIDO Server logs only the status | See [Current limits](#current-limits) and the causes in the Lock [Error catalog](../lock/trace.md#error-catalog). |
+| Status `400` | Lock refused the content of the record. The FIDO Server logs only the status | See [Register the public key on Lock](#register-the-public-key-on-lock) and the causes in the Lock [Error catalog](../lock/trace.md#error-catalog). |
 | Accepted, with `late_flag` set | The record reached Lock more than `latenessThresholdSeconds` after it was signed | Check for retries, and compare the clocks. A late record is still stored. |
 
 ### Current limits
 
-- Records do not contain the `kid` member that Lock requires, so Lock rejects them with `400 invalid_assertion` even
-  after it supports the `FIDO_CEREMONY` event kind.
 - Records are sent one at a time. Bulk and batched delivery are not implemented.
