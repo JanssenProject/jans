@@ -40,7 +40,7 @@ interface TraceSetupProps {
   onComplete: (
     bootstrap: Record<string, unknown>,
     settings: TraceContextSettings,
-    relatedItems: Record<string, unknown>
+    getClientItems: () => Promise<Record<string, unknown>>
   ) => Promise<void>;
 }
 
@@ -273,12 +273,9 @@ export default function TraceSetup({ bootstrap, configId, onBack, onComplete }: 
         updateStep('discover', 'skipped', note);
         updateStep('token', 'skipped', note);
         updateStep('register', 'skipped', note);
-        const storedClient = await loadTraceReadClient(registration.lockConfigUri, configId);
-        if (storedClient) {
-          readClient = storedClient;
-          updateStep('readAccess', 'skipped', 'Using the stored client');
-        } else {
-          updateStep('readAccess', 'warning', 'No stored client for this Lock Server: TRACE records will not be fetched. Enter the client ID and secret to enable it.');
+        if (!storeClient) {
+          readClient = null;
+          updateStep('readAccess', 'skipped', 'Credentials are not stored, so TRACE records are not fetched');
         }
       } else {
         current = 'discover';
@@ -387,9 +384,18 @@ export default function TraceSetup({ bootstrap, configId, onBack, onComplete }: 
 
       current = 'save';
       updateStep('save', 'running');
-      const clientItems =
-        readClient === undefined ? {} : await readClientItems(configId, registration.lockConfigUri, readClient);
-      await onComplete(finalBootstrap, settings, clientItems);
+      await onComplete(finalBootstrap, settings, async () => {
+        // Resolve reuse under the save lock so a concurrent opt-out cannot be undone.
+        if (recorded && !hasCredentials && storeClient) {
+          readClient = await loadTraceReadClient(registration.lockConfigUri, configId);
+          if (readClient) {
+            updateStep('readAccess', 'skipped', 'Using the stored client');
+          } else {
+            updateStep('readAccess', 'warning', 'No stored client for this Lock Server: TRACE records will not be fetched. Enter the client ID and secret to enable it.');
+          }
+        }
+        return readClient === undefined ? {} : readClientItems(configId, registration.lockConfigUri, readClient);
+      });
       updateStep('save', 'done');
     } catch (err) {
       const msg = describeHttpError(err);

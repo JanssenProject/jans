@@ -1,3 +1,4 @@
+import { withEvidenceLock } from './traceEvidenceService';
 import axios from 'axios';
 import { v4 as uuidv4 } from 'uuid';
 import { assertSecureUrl } from '../../../shared/urlSecurity';
@@ -127,12 +128,16 @@ export const redactSecrets = (config: Record<string, unknown>): Record<string, u
 
 export const saveConfigWithSecrets = async (
   config: Record<string, unknown> & { id: string },
-  relatedItems: Record<string, unknown> = {}
-): Promise<Record<string, unknown>> => {
-  const { publicConfig, secrets } = splitSecrets(config);
-  await localSet({ ...relatedItems, [configSecretsKey(config.id)]: secrets, cedarlingConfig: [publicConfig] });
-  return publicConfig;
-};
+  related: Record<string, unknown> | (() => Promise<Record<string, unknown>>) = {},
+  signal?: AbortSignal
+): Promise<Record<string, unknown>> =>
+  withEvidenceLock(async () => {
+    const { publicConfig, secrets } = splitSecrets(config);
+    const relatedItems = typeof related === 'function' ? await related() : related;
+    signal?.throwIfAborted();
+    await localSet({ ...relatedItems, [configSecretsKey(config.id)]: secrets, cedarlingConfig: [publicConfig] });
+    return publicConfig;
+  });
 
 export const withStoredSecrets = async (config: Record<string, unknown>): Promise<Record<string, unknown>> => {
   const secrets = await loadConfigSecrets(configIdOf(config));
@@ -295,7 +300,9 @@ export const discoverLockEndpoints = async (lockConfigUri: string): Promise<Lock
   executionsEndpoint ||= `${traceEndpoint.replace(/\/+$/, '')}/executions`;
   assertSecureUrl(executionsEndpoint, 'Lock TRACE executions endpoint');
 
-  const { data: oidc } = await axios.get(issuerToOidcUrl(lockConfig.issuer));
+  const oidcUrl = issuerToOidcUrl(lockConfig.issuer);
+  assertSecureUrl(oidcUrl, 'OpenID configuration URL');
+  const { data: oidc } = await axios.get(oidcUrl);
   if (!oidc?.token_endpoint) {
     throw new Error('OpenID configuration of the Lock Server issuer has no token_endpoint');
   }

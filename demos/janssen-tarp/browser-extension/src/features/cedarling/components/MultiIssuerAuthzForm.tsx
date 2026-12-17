@@ -76,6 +76,7 @@ export default function MultiIssuerAuthzForm({ data }: CedarlingMultiIssuerAuthz
     setIsSubmitting(true);
     const reqObj = await createCedarlingAuthzRequestObj();
     let instance: Cedarling | null = null;
+    let release: (() => void) | undefined;
     try {
       const cedarling = await getCedarling();
       if (!cedarling) {
@@ -83,6 +84,7 @@ export default function MultiIssuerAuthzForm({ data }: CedarlingMultiIssuerAuthz
         setUiMessage('No Cedarling configuration found. Add a bootstrap configuration first.');
         return;
       }
+      release = cedarling.release;
       instance = cedarling.instance;
       const { request, trace } = await withTraceOptions(cedarling.config, reqObj);
       const result: MultiIssuerAuthorizeResult = await instance.authorizeMultiIssuer(JSON.stringify(request));
@@ -129,6 +131,7 @@ export default function MultiIssuerAuthzForm({ data }: CedarlingMultiIssuerAuthz
       }
       setUiMessage('Authorization failed. Check the error output.');
     } finally {
+      release?.();
       setIsSubmitting(false);
     }
   };

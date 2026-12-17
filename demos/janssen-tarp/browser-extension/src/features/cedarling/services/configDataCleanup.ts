@@ -1,4 +1,4 @@
-import { localGet, localRemove } from '../../../shared/extensionStorage';
+import { localGet, localRemove, localSet } from '../../../shared/extensionStorage';
 import { configIdOf, configSecretsKey, configSecretsOwner, isConfigSecretsKey } from './traceSetupService';
 import {
   TraceEvidence,
@@ -11,6 +11,17 @@ import {
 } from './traceEvidenceService';
 
 export const removeOrphanedConfigData = (): Promise<void> => withEvidenceLock(removeOrphans);
+
+export const deleteConfig = (id: string | undefined, rowIndex: number): Promise<void> =>
+  withEvidenceLock(async () => {
+    const { cedarlingConfig } = await localGet<Record<string, unknown>[]>(['cedarlingConfig']);
+    if (!Array.isArray(cedarlingConfig)) return;
+    const remaining = cedarlingConfig.filter((config, index) =>
+      id ? config?.id !== id : index !== rowIndex || !!configIdOf(config)
+    );
+    await localSet({ cedarlingConfig: remaining });
+    await removeOrphans();
+  });
 
 const removeOrphans = async (): Promise<void> => {
   const all = await localGet<unknown>(null);

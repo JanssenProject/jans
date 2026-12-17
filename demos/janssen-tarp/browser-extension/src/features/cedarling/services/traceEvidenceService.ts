@@ -10,6 +10,7 @@ const READ_CLIENTS_PREFIX = 'cedarlingTraceReadClients:';
 export const TRACE_READ_SCOPE = 'https://jans.io/oauth/lock/trace.readonly';
 const FETCH_DELAY_MINUTES = 2;
 const MAX_ENTRIES = 5;
+const FETCH_TIMEOUT_MS = 25_000;
 const STALE_FETCH_MS = 60_000;
 const KIB = 1024;
 const EVIDENCE_BUDGET_BYTES = 5 * KIB * KIB;
@@ -162,16 +163,20 @@ const updateFetch = (id: string, fetch: Partial<TraceEvidence['fetch']>): Promis
     const entry = await getEvidence(id);
     if (!entry) return;
     await putEvidence({ ...entry, fetch: { ...entry.fetch, ...fetch } });
+    clearTraceFetchAlarms([id]);
   });
 
 const errorMessage = (err: unknown): string => (err instanceof Error ? err.message : String(err));
 
-const scheduleFetch = (id: string, delayMinutes: number) => {
-  if (chrome.alarms?.create) {
-    chrome.alarms.create(ALARM_PREFIX + id, { delayInMinutes: delayMinutes });
-  }
+const nextFetchTime = ({ fetch }: TraceEvidence): number | undefined => {
+  if (fetch.status === 'scheduled') return Date.parse(fetch.fetchAfter);
+  if (fetch.status === 'fetching') return Date.parse(fetch.startedAt ?? fetch.fetchAfter) + STALE_FETCH_MS;
+};
+
+const scheduleFetch = async (id: string, when: number) => {
+  await chrome.alarms?.create(ALARM_PREFIX + id, { when });
   if (typeof window !== 'undefined') {
-    window.setTimeout(() => void processDueTraceFetches(), delayMinutes * 60_000 + 5_000);
+    window.setTimeout(() => void processDueTraceFetches(), when - Date.now() + 5_000);
   }
 };
 
@@ -197,8 +202,10 @@ const recordTraceEvidence = async (evidence: NewEvidence): Promise<void> => {
     createdAt: new Date(now).toISOString(),
     fetch: { status: 'scheduled', fetchAfter: new Date(now + FETCH_DELAY_MINUTES * 60_000).toISOString() },
   };
-  await withEvidenceLock(() => putEvidence(entry));
-  scheduleFetch(entry.id, FETCH_DELAY_MINUTES);
+  await withEvidenceLock(async () => {
+    await scheduleFetch(entry.id, Date.parse(entry.fetch.fetchAfter));
+    await putEvidence(entry);
+  });
 };
 
 export const removeTraceEvidence = (ids: string[]): Promise<void> => withEvidenceLock(() => removeEvidenceKeys(ids));
@@ -207,16 +214,32 @@ export const removeAllTraceEvidence = (): Promise<void> =>
   withEvidenceLock(async () => removeEvidenceKeys((await listTraceEvidence()).map((e) => e.id)));
 
 export const getTraceReadToken = async (
-  client: Pick<TraceReadClient, 'clientId' | 'clientSecret' | 'tokenEndpoint'>
+  client: Pick<TraceReadClient, 'clientId' | 'clientSecret' | 'tokenEndpoint'>,
+  signal?: AbortSignal
 ): Promise<string> =>
-  (await requestClientCredentialsToken(client.tokenEndpoint, client.clientId, client.clientSecret, TRACE_READ_SCOPE))
+  (await requestClientCredentialsToken(client.tokenEndpoint, client.clientId, client.clientSecret, TRACE_READ_SCOPE, signal))
     .accessToken;
 
-export const fetchTraceEvidence = async (id: string): Promise<void> => {
-  const entry = await getEvidence(id);
+export const fetchTraceEvidence = async (id: string, dueOnly = false): Promise<void> => {
+  const entry = await withEvidenceLock(async () => {
+    const current = await getEvidence(id);
+    if (!current) return;
+    const now = Date.now();
+    const when = nextFetchTime(current);
+    if (dueOnly && (when === undefined || when > now)) return;
+    if (current.fetch.status === 'fetching' && when !== undefined && when > now) return;
+    // Arm recovery before committing the claim, even if this context disappears mid-request.
+    await scheduleFetch(id, now + STALE_FETCH_MS);
+    await putEvidence({
+      ...current,
+      fetch: { ...current.fetch, status: 'fetching', startedAt: new Date(now).toISOString(), error: undefined },
+    });
+    return current;
+  });
   if (!entry) return;
+  const controller = new AbortController();
+  const deadline = setTimeout(() => controller.abort(new Error('TRACE fetch timed out')), FETCH_TIMEOUT_MS);
   try {
-    await updateFetch(id, { status: 'fetching', startedAt: new Date().toISOString(), error: undefined });
     if (!entry.lockConfigUri) {
       throw new Error('This entry does not record which Lock Server it was sent to, so Tarp does not fetch its records.');
     }
@@ -227,8 +250,8 @@ export const fetchTraceEvidence = async (id: string): Promise<void> => {
       );
     }
     assertSecureUrl(client.executionsEndpoint, 'Lock TRACE executions endpoint');
-    const token = await getTraceReadToken(client);
-    const execution = await fetchExecutionRecords(client.executionsEndpoint, token, entry.trace);
+    const token = await getTraceReadToken(client, controller.signal);
+    const execution = await fetchExecutionRecords(client.executionsEndpoint, token, entry.trace, controller.signal);
     const fetchedAt = new Date().toISOString();
     if (!execution) {
       await updateFetch(id, { status: 'not-found', fetchedAt, execution: undefined });
@@ -248,6 +271,8 @@ export const fetchTraceEvidence = async (id: string): Promise<void> => {
     } catch (storeErr) {
       console.error(`Could not store the TRACE fetch result of ${id}: ${errorMessage(storeErr)}`);
     }
+  } finally {
+    clearTimeout(deadline);
   }
 };
 
@@ -258,7 +283,8 @@ const isRecord = (value: unknown): value is Record<string, unknown> => !!value &
 const fetchExecutionRecords = async (
   executionsEndpoint: string,
   token: string,
-  trace: TraceEvidence['trace']
+  trace: TraceEvidence['trace'],
+  signal: AbortSignal
 ): Promise<ExecutionRecords | undefined> => {
   const records: unknown[] = [];
   let executionAuthority: string | undefined;
@@ -267,8 +293,9 @@ const fetchExecutionRecords = async (
     url.searchParams.set('execution_authority', trace.execution_authority);
     url.searchParams.set('start', String(page * EXECUTION_PAGE_SIZE));
     url.searchParams.set('count', String(EXECUTION_PAGE_SIZE));
-    const response = await fetch(url.toString(), { headers: { Authorization: `Bearer ${token}` } });
+    const response = await fetch(url.toString(), { signal, headers: { Authorization: `Bearer ${token}` } });
     const body = await response.json().catch(() => undefined);
+    signal.throwIfAborted();
     if (response.status === 404 && page === 0) return undefined;
     if (!response.ok) {
       throw new Error(`HTTP ${response.status} from ${url.origin}${url.pathname}: ${JSON.stringify(body)}`);
@@ -311,25 +338,28 @@ const executionForStorage = (execution: ExecutionRecords, own: unknown[]): unkno
   );
 };
 
-export const processDueTraceFetches = async (): Promise<void> => {
-  const now = Date.now();
-  let entries: TraceEvidence[];
+export const processDueTraceFetches = async (reconcile = false): Promise<void> => {
+  let due: string[];
   try {
-    entries = await listTraceEvidence();
+    due = await withEvidenceLock(async () => {
+      const ids: string[] = [];
+      for (const entry of await listTraceEvidence()) {
+        const when = nextFetchTime(entry);
+        if (when === undefined) continue;
+        if (when <= Date.now()) ids.push(entry.id);
+        else if (reconcile) await scheduleFetch(entry.id, when);
+      }
+      return ids;
+    });
   } catch (err) {
     console.error(`Could not read stored TRACE evidence: ${errorMessage(err)}`);
     return;
   }
-  const due = entries.filter(
-    (e) =>
-      (e.fetch.status === 'scheduled' && Date.parse(e.fetch.fetchAfter) <= now) ||
-      (e.fetch.status === 'fetching' && now - Date.parse(e.fetch.startedAt ?? e.fetch.fetchAfter) > STALE_FETCH_MS)
-  );
-  for (const entry of due) {
+  for (const id of due) {
     try {
-      await fetchTraceEvidence(entry.id);
+      await fetchTraceEvidence(id, true);
     } catch (err) {
-      console.error(`Could not fetch TRACE records for ${entry.id}: ${errorMessage(err)}`);
+      console.error(`Could not fetch TRACE records for ${id}: ${errorMessage(err)}`);
     }
   }
 };

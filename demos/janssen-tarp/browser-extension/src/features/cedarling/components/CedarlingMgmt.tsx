@@ -1,8 +1,7 @@
 // CedarlingMgmt.tsx - Main component
 import React from 'react';
 import AddCedarlingConfig from './AddCedarlingConfig';
-import { removeOrphanedConfigData } from '../services/configDataCleanup';
-import { localGet, localSet } from '../../../shared/extensionStorage';
+import { deleteConfig, removeOrphanedConfigData } from '../services/configDataCleanup';
 import UnsignedAuthzForm from './UnsignedAuthzForm';
 import MultiIssuerAuthzForm from './MultiIssuerAuthzForm';
 import TraceEvidenceList from './TraceEvidenceList';
@@ -26,12 +25,7 @@ function Row(props: { row: any; rowIndex: number; notifyOnDataChange: () => void
 
   async function resetBootstrap() {
     try {
-      const { cedarlingConfig } = await localGet<unknown[]>(['cedarlingConfig']);
-      const remaining = Array.isArray(cedarlingConfig)
-        ? cedarlingConfig.filter((config, index) => (row?.id ? (config as any)?.id !== row.id : index !== rowIndex))
-        : [];
-      await localSet({ cedarlingConfig: remaining });
-      await removeOrphanedConfigData();
+      await deleteConfig(row?.id, rowIndex);
     } catch (err) {
       console.error(`Could not delete the bootstrap configuration: ${err instanceof Error ? err.message : String(err)}`);
     }

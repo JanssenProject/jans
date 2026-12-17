@@ -50,12 +50,14 @@ export default function UnsignedAuthzForm({ data }: UnsignedAuthzFormProps) {
     setTraceStatus(null);
     const reqObj = await createCedarlingAuthzRequestObj();
     let instance: Cedarling | null = null;
+    let release: (() => void) | undefined;
     try {
       const cedarling = await getCedarling();
       if (!cedarling) {
         setAuthzResult('Error: No Cedarling configuration found.');
         return;
       }
+      release = cedarling.release;
       instance = cedarling.instance;
       const { request, trace } = await withTraceOptions(cedarling.config, reqObj);
       const result: AuthorizeResult = await instance.authorizeUnsigned(JSON.stringify(request));
@@ -88,6 +90,8 @@ export default function UnsignedAuthzForm({ data }: UnsignedAuthzFormProps) {
           setAuthzLogs(logs.map((log: unknown) => JSON.stringify(log, null, 2)).toString());
         }
       }
+    } finally {
+      release?.();
     }
   };
 

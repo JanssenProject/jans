@@ -2,7 +2,7 @@ import initWasm, { init, Cedarling } from '@janssenproject/cedarling_wasm';
 import { TraceContext, isConfigSecretsKey, isTraceEnabled, withStoredSecrets } from './traceSetupService';
 
 type CedarlingConfig = Record<string, unknown>;
-type Runtime = { key: string; config: CedarlingConfig; instance: Promise<Cedarling> };
+type Runtime = { key: string; config: CedarlingConfig; instance: Promise<Cedarling>; borrowers: number };
 type LogEntry = { id?: string; msg?: string; level?: string; trace_record_status?: string };
 
 export type TraceStatus = {
@@ -31,7 +31,10 @@ const shutDownCedarling = async (): Promise<void> => {
   runtime = null;
   seenLogIds = new Set();
   traceCounters = {};
-  if (!current) return;
+  if (current && !current.borrowers) await stopRuntime(current);
+};
+
+const stopRuntime = async (current: Runtime): Promise<void> => {
   try {
     await (await current.instance).shutDown();
   } catch {
@@ -39,7 +42,9 @@ const shutDownCedarling = async (): Promise<void> => {
   }
 };
 
-export const getCedarling = async (): Promise<{ instance: Cedarling; config: CedarlingConfig } | null> => {
+type BorrowedCedarling = { instance: Cedarling; config: CedarlingConfig; release: () => void };
+
+export const getCedarling = async (): Promise<BorrowedCedarling | null> => {
   const saved = await loadSavedConfig();
   if (!saved) return null;
   const config = await withStoredSecrets(saved);
@@ -47,14 +52,27 @@ export const getCedarling = async (): Promise<{ instance: Cedarling; config: Ced
   if (runtime?.key !== key) {
     const previous = shutDownCedarling();
     const instance = previous.then(ensureWasm).then(() => init(config));
-    const created: Runtime = { key, config, instance };
+    const created: Runtime = { key, config, instance, borrowers: 0 };
     runtime = created;
     instance.catch(() => {
       if (runtime === created) runtime = null;
     });
   }
   const current = runtime as Runtime;
-  return { instance: await current.instance, config: current.config };
+  // Reserve before awaiting initialization: storage can change while it is pending.
+  current.borrowers++;
+  let released = false;
+  const release = () => {
+    if (released) return;
+    released = true;
+    if (--current.borrowers === 0 && runtime !== current) void stopRuntime(current);
+  };
+  try {
+    return { instance: await current.instance, config: current.config, release };
+  } catch (err) {
+    release();
+    throw err;
+  }
 };
 
 if (typeof chrome !== 'undefined' && chrome.storage?.onChanged) {

@@ -12,4 +12,5 @@ chrome.alarms?.onAlarm.addListener((alarm) => {
     }
 });
 
-chrome.runtime.onStartup?.addListener(() => void processDueTraceFetches());
+// A service worker can restart independently of browser startup.
+void processDueTraceFetches(true);

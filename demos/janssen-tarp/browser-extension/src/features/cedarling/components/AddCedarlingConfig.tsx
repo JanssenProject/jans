@@ -33,7 +33,8 @@ export default function AddCedarlingConfig({ isOpen, handleDialog, newData }: Ad
   const [showConfiguration, setShowConfiguration] = React.useState(false);
   const [showConfigurationButton, setShowConfigurationButton] = React.useState(true);
   const [snackbarMsg, setSnackbarMsg] = React.useState('');
-  const [traceSetupOpen, setTraceSetupOpen] = React.useState(false);
+  const [traceSession, setTraceSession] = React.useState<AbortController | null>(null);
+  React.useLayoutEffect(() => () => traceSession?.abort(), [traceSession, isOpen, newData]);
   const [storedSecretNames, setStoredSecretNames] = React.useState<string[]>([]);
   const [configId, setConfigId] = React.useState<string>(() => configIdOf(newData) ?? uuidv4());
 
@@ -41,7 +42,7 @@ export default function AddCedarlingConfig({ isOpen, handleDialog, newData }: Ad
     if (!isOpen) return;
     setErrorMessage('');
     setLoading(false);
-    setTraceSetupOpen(false);
+    setTraceSession(null);
     setStoredSecretNames([]);
     setConfigId(configIdOf(newData) ?? uuidv4());
     if (!Utils.isEmpty(newData)) {
@@ -61,16 +62,18 @@ export default function AddCedarlingConfig({ isOpen, handleDialog, newData }: Ad
   if (!isOpen) return null;
 
   const handleClose = () => {
+    traceSession?.abort();
     setInputSelection('json');
-    setTraceSetupOpen(false);
+    setTraceSession(null);
     handleDialog(false);
   };
 
   const storeBootstrap = async (
     config: Record<string, unknown>,
-    relatedItems: Record<string, unknown> = {}
+    getRelatedItems?: () => Promise<Record<string, unknown>>,
+    signal?: AbortSignal
   ): Promise<void> => {
-    await saveConfigWithSecrets({ ...config, id: configId }, relatedItems);
+    await saveConfigWithSecrets({ ...config, id: configId }, getRelatedItems, signal);
     await removeOrphanedConfigData().catch((err) =>
       console.error(`Could not remove data of replaced bootstrap configurations: ${err instanceof Error ? err.message : String(err)}`)
     );
@@ -103,7 +106,7 @@ export default function AddCedarlingConfig({ isOpen, handleDialog, newData }: Ad
       setLoading(true);
       if (!(await isJsonValid(bootstrap))) return;
       if (isTraceEnabled(bootstrap)) {
-        setTraceSetupOpen(true);
+        setTraceSession(new AbortController());
         return;
       }
       const config = Utils.isEmpty(newData) ? bootstrap : await withStoredSecrets({ ...bootstrap, id: configId });
@@ -122,10 +125,14 @@ export default function AddCedarlingConfig({ isOpen, handleDialog, newData }: Ad
   const completeTraceSetup = async (
     config: Record<string, unknown>,
     settings: TraceContextSettings,
-    relatedItems: Record<string, unknown>
+    getClientItems: () => Promise<Record<string, unknown>>
   ) => {
-    await storeBootstrap(config, { ...traceContextSettingsItems(settings), ...relatedItems });
-    handleClose();
+    if (!traceSession || traceSession.signal.aborted) return;
+    await storeBootstrap(config, async () => ({
+      ...traceContextSettingsItems(settings),
+      ...(await getClientItems()),
+    }), traceSession.signal);
+    if (!traceSession.signal.aborted) handleClose();
   };
 
   return (
@@ -147,7 +154,7 @@ export default function AddCedarlingConfig({ isOpen, handleDialog, newData }: Ad
           <div className="flex items-center justify-between px-8 pt-8 pb-2 shrink-0">
             <div>
               <h2 className="text-2xl font-bold text-[#002B49]">Add Cedarling Configuration</h2>
-              <p className="text-sm text-gray-500 mt-1">{traceSetupOpen ? 'TRACE setup' : 'Submit below details'}</p>
+              <p className="text-sm text-gray-500 mt-1">{traceSession ? 'TRACE setup' : 'Submit below details'}</p>
             </div>
             <button onClick={handleClose} className="text-gray-400 hover:text-gray-600 transition-colors">
               <X size={24} />
@@ -155,12 +162,12 @@ export default function AddCedarlingConfig({ isOpen, handleDialog, newData }: Ad
           </div>
 
           <div className="flex-1 min-h-0 overflow-y-auto">
-          {traceSetupOpen ? (
+          {traceSession ? (
             <div className="px-8 py-4 pb-8">
               <TraceSetup
                 bootstrap={bootstrap}
                 configId={configId}
-                onBack={() => setTraceSetupOpen(false)}
+                onBack={() => setTraceSession(null)}
                 onComplete={completeTraceSetup}
               />
             </div>
