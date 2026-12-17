@@ -574,8 +574,7 @@ public class AuthenticationService {
 
         final boolean successAlreadyReported = isSuccessMetricReportedInSession(extractSessionId());
 
-        com.codahale.metrics.Timer.Context timerContext = successAlreadyReported ? null : metricService
-                .getTimer(MetricType.USER_AUTHENTICATION_RATE).time();
+        final long startNanos = System.nanoTime();
         String userId = null;
         try {
             User user = userService.getUserByInum(userInum);
@@ -591,8 +590,9 @@ public class AuthenticationService {
                 authenticated = true;
             }
         } finally {
-            if (timerContext != null) {
-                timerContext.stop();
+            if (!(authenticated && successAlreadyReported)) {
+                metricService.getTimer(MetricType.USER_AUTHENTICATION_RATE)
+                        .update(System.nanoTime() - startNanos, java.util.concurrent.TimeUnit.NANOSECONDS);
             }
         }
 
