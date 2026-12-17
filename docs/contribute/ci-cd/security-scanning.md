@@ -96,11 +96,13 @@ Flow:
    become findings in the
    report alongside DAST, so one document covers DAST + SAST + SCA + container image
    + supply-chain.
-5. **Analysis (optional)** — if `PENTEST_AI_ENDPOINT` / `PENTEST_AI_TOKEN` secrets
-   are configured, the consolidated findings (all dimensions) and ingested context
-   are sent to a Messages API endpoint for prioritization; the model returns a
-   `{ "findings": [...] }` object. Absent the secrets, the report keeps the
-   tool-derived findings only.
+5. **Analysis (optional)** — when the `ANTHROPIC_FEDERATION_RULE_ID` variable
+   exists, the job exchanges its GitHub OIDC token for a short-lived Anthropic
+   access token through Workload Identity Federation and sends the
+   consolidated findings (all dimensions) and ingested context to the Messages API
+   for prioritization. The model returns a `{ "findings": [...] }` object. Without
+   the variable, or when the exchange fails, the report contains the tool-derived
+   findings and no model analysis.
 6. **Report** — `scripts/pentest_report.py` merges every backend and every ingested
    source into `pentest-report.{pdf,json,md,sarif}`, laid out like a professional
    assessment: cover (logo, CONFIDENTIAL, run metadata, automated-DAST disclaimer),
@@ -122,8 +124,10 @@ Flow:
 |---|---|---|
 | `PENTEST_AGE_KEY` (secret) | **required** | age identity; artifacts are encrypted to its public key. Without it the run fails before scanning |
 | `PENTEST_AGE_RECIPIENTS` (var) | optional | extra age recipients, one per line; must be the same kind as the key (PQ or classic) |
-| `PENTEST_AI_ENDPOINT` (secret) | optional | Messages API URL, e.g. `https://api.anthropic.com/v1/messages`; step skipped if unset |
-| `PENTEST_AI_TOKEN` (secret) | optional | API key, sent as the `x-api-key` header |
+| `ANTHROPIC_FEDERATION_RULE_ID` (var) | optional | Anthropic WIF federation rule; analysis step skipped if unset |
+| `ANTHROPIC_ORGANIZATION_ID` (var) | with rule | Anthropic organization ID |
+| `ANTHROPIC_SERVICE_ACCOUNT_ID` (var) | with rule | service account the rule targets |
+| `ANTHROPIC_WORKSPACE_ID` (var) | with rule | workspace the rule targets |
 | `PENTEST_AI_MODEL` (var) | optional | model id (default `claude-opus-5`) |
 | `PENTEST_AI_API_VERSION` (var) | optional | `anthropic-version` header (default `2023-06-01`) |
 | `ZULIP_API_KEY` (secret) | optional | post the PDF + run link to Zulip `#bot_reporter` / `pen-test`; skipped if unset |

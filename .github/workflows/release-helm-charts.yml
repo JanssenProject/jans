@@ -49,6 +49,8 @@ jobs:
 
       - name: Checkout
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
 
       - name: Resolve release tag
         id: tag
@@ -105,7 +107,7 @@ jobs:
       - name: Upload chart to release
         if: ${{ !inputs.dry_run }}
         env:
-          GH_TOKEN: ${{ secrets.MOAUTO2_WORKFLOW_TOKEN || secrets.MOAUTO_WORKFLOW_TOKEN }}
+          GH_TOKEN: ${{ secrets.MOAUTO2_WORKFLOW_TOKEN }}
           CHART: ${{ steps.package.outputs.chart }}
           TAG: ${{ steps.tag.outputs.tag }}
         run: |
@@ -200,7 +202,7 @@ jobs:
           merge-multiple: true
       - name: Upload provenance to release
         env:
-          GH_TOKEN: ${{ secrets.MOAUTO2_WORKFLOW_TOKEN || secrets.MOAUTO_WORKFLOW_TOKEN }}
+          GH_TOKEN: ${{ secrets.MOAUTO2_WORKFLOW_TOKEN }}
           TAG: ${{ needs.collect-chart-digests.outputs.tag }}
         run: |
           shopt -s nullglob

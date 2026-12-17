@@ -135,13 +135,16 @@ jobs:
         uses: sigstore/cosign-installer@cad07c2e89fa2edd6e2d7bab4c1aa38e53f76003 # v4.1.1
 
       - name: Configure Git
+        env:
+          LOGIN_TOKEN: ${{ secrets.MOAUTO_WORKFLOW_TOKEN }}
         run: |
           git config --global user.name "mo-auto"
           git config --global user.email "54212639+mo-auto@users.noreply.github.com"
           git config --global user.signingkey "${{ steps.import_gpg.outputs.keyid }}"
           # Keep pulls fast-forward-only (e.g. gh-pages) so they never open a merge.
           git config --global pull.ff only
-          echo "${{ secrets.MOAUTO_WORKFLOW_TOKEN }}" | gh auth login --with-token
+          gh auth login --with-token <<< "$LOGIN_TOKEN"
+          gh auth setup-git
 
       - name: Check release is published
         id: release
@@ -160,7 +163,7 @@ jobs:
           JANS_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
          mkdir temp && cd temp
-         git clone  https://mo-auto:${{ secrets.MOAUTO_WORKFLOW_TOKEN }}@github.com/JanssenProject/jans.git
+         git clone https://github.com/JanssenProject/jans.git
          cd jans
          git checkout -b cn-jans-update-auto-generated-docs
 
@@ -276,7 +279,7 @@ jobs:
       - name: Retire documentation past the retention window
         if: steps.target.outputs.publish == 'true'
         env:
-          GH_TOKEN: ${{ secrets.MOAUTO2_WORKFLOW_TOKEN || secrets.MOAUTO_WORKFLOW_TOKEN }}
+          GH_TOKEN: ${{ secrets.MOAUTO2_WORKFLOW_TOKEN }}
         run: |
           poetry run python automation/docs/publish-docs.py prune \
             --keep-releases 4 --keep v1.16.0 --archive-dir ../docs-archives

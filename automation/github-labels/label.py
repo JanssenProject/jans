@@ -82,12 +82,17 @@ def auto_label(operation="pr", issue_or_pr_number=None, pr_modified_file_paths=N
 
     # removes duplicate labels and joins them by comma
     string_of_labels = ",".join(list(dict.fromkeys(labels)))
+    if not string_of_labels:
+        print(f"No labels matched for {operation} {issue_or_pr_number}")
+        return True
     try:
         print(f"gh {operation} edit {issue_or_pr_number} --add-label '{string_of_labels}'")
         # f"--add-project janssen-issue-dashboard") add when project beta are official and can be added
-        exec_cmd(f"gh {operation} edit {issue_or_pr_number} --add-label '{string_of_labels}'")
+        _, _, retcode = exec_cmd(f"gh {operation} edit {issue_or_pr_number} --add-label '{string_of_labels}'")
+        return retcode == 0
     except Exception as e:
         print(f"Couldn't add the label to the PR {issue_or_pr_number} because {e}")
+        return False
 
 
 def check_title(title, label, title_prefixes, label_paths):
@@ -170,7 +175,8 @@ def main():
     print(f"Detected the following head branch {pr_branch}")
     print(f"Detected the following title {title}")
     create_labels()
-    auto_label(operation, issue_or_pr_number, changed_files, pr_branch, title)
+    if not auto_label(operation, issue_or_pr_number, changed_files, pr_branch, title):
+        sys.exit(1)
 
 
 if __name__ == "__main__":
