@@ -82,7 +82,7 @@ public class UnsignedAuthzTest {
 
     @Test
     public void testAuthorizeWithPrincipalsList() throws Exception {
-        AuthorizeResult result = adapter.authorizeUnsignedEntity(
+        AuthorizeResult result = adapter.authorizeEntity(
                 createPrincipalsList(), action, resource, context);
 
         assertNotNull(result, "Result should not be null");
@@ -92,7 +92,7 @@ public class UnsignedAuthzTest {
 
     @Test
     public void testAuthorizeWithJsonString() throws Exception {
-        AuthorizeResult result = adapter.authorizeUnsigned(
+        AuthorizeResult result = adapter.authorize(
                 principalsString, action, resource, context);
 
         assertNotNull(result);
@@ -102,8 +102,33 @@ public class UnsignedAuthzTest {
     @Test(expectedExceptions = EntityException.class)
     public void testAuthorizeDeniedInvalidPrincipals() throws AuthorizeException, EntityException {
         String invalidPrincipals = "{}";
-        adapter.authorizeUnsigned(
+        adapter.authorize(
                 invalidPrincipals, action, resource, context);
+    }
+
+    @Test
+    public void testAuthorizeWithNullPrincipal() throws Exception {
+        AuthorizeResult byJson = adapter.authorize(null, action, resource, context);
+        AuthorizeResult byEntity = adapter.authorizeEntity(null, action, resource, context);
+
+        assertNotNull(byJson, "authorize with a null principal should return a result");
+        assertEquals(byJson.getDecision(), byEntity.getDecision(),
+                "authorize and authorizeEntity should agree for a null principal");
+    }
+
+    @Test
+    @SuppressWarnings("removal")
+    public void testDeprecatedAuthorizeUnsignedMatchesAuthorize() throws Exception {
+        AuthorizeResult current = adapter.authorize(principalsString, action, resource, context);
+        AuthorizeResult old = adapter.authorizeUnsigned(principalsString, action, resource, context);
+        AuthorizeResult oldEntity = adapter.authorizeUnsignedEntity(
+                createPrincipalsList(), action, resource, context);
+
+        assertTrue(current.getDecision(), "authorize should ALLOW");
+        assertEquals(old.getDecision(), current.getDecision(),
+                "authorizeUnsigned and authorize should agree");
+        assertEquals(oldEntity.getDecision(), current.getDecision(),
+                "authorizeUnsignedEntity and authorize should agree");
     }
 
     // ---------------------------

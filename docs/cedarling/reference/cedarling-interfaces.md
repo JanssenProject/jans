@@ -70,9 +70,21 @@ These methods are called to create an authorization request, run authorization, 
   - `resource`: The resource entity being accessed (required)
   - `context`: Optional additional context for policy evaluation
 
-- `authorize_unsigned(request)`
+- `authorize(request)`
 
     Runs unsigned authorization against the provided `RequestUnsigned` object. A trusted issuer is not required for this call.
+
+    The old method names are deprecated since 2.8.0 and removed in 2.10.0:
+
+    | Binding | Old name | New name |
+    |---------|----------|----------|
+    | Rust, Python | `authorize_unsigned`, `authorize_unsigned_batch` | `authorize`, `authorize_batch` |
+    | Kotlin, Swift | `authorizeUnsigned`, `authorizeUnsignedBatch` | `authorize`, `authorizeBatch` |
+    | Java adapter | `authorizeUnsigned`, `authorizeUnsignedEntity`, `authorizeUnsignedBatch`, `authorizeUnsignedBatchEntity` | `authorize`, `authorizeEntity`, `authorizeBatch`, `authorizeBatchEntity` |
+    | JavaScript (WASM) | `authorizeUnsigned`, `authorizeUnsignedBatch` | `authorize`, `authorizeBatch` |
+    | Go | `AuthorizeUnsigned`, `AuthorizeUnsignedBatch` | `Authorize`, `AuthorizeBatch` |
+    | C | `cedarling_authorize_unsigned`, `cedarling_authorize_unsigned_batch` | `cedarling_authorize`, `cedarling_authorize_batch` |
+    | OPA | `cedarling.opa.authorize_unsigned` | `cedarling.opa.authorize` |
 
 - `authorize_multi_issuer(request)`
 
@@ -170,7 +182,7 @@ In Rust the methods take any iterator of `&PolicyId` (re-exported as `cedarling:
 #### Example (Rust)
 
 ```rust
-let result = cedarling.authorize_unsigned(request).await?;
+let result = cedarling.authorize(request).await?;
 let reason: Vec<_> = result.response.diagnostics().reason().collect();
 
 // e.g. { "redirect": "/upgrade", "tier": "premium" }
@@ -186,7 +198,7 @@ let by_policy = cedarling.annotations_by_policy(reason.iter().copied());
 #### Example (Python)
 
 ```python
-result = cedarling.authorize_unsigned(request)
+result = cedarling.authorize(request)
 reason = list(result.response.diagnostics.reason)
 
 merged = cedarling.annotations_map(reason)
@@ -197,7 +209,7 @@ by_policy = cedarling.annotations_by_policy(reason)
 #### Example (JavaScript)
 
 ```javascript
-const result = await cedarling.authorizeUnsigned(JSON.stringify(request));
+const result = await cedarling.authorize(JSON.stringify(request));
 const reason = result.response.diagnostics.reason;
 
 const merged = cedarling.annotationsMap(reason);
@@ -209,7 +221,7 @@ const byPolicy = cedarling.annotationsByPolicy(reason);
 
 The following methods are called on the result obtained from the authorization call to view and analyze results, reasons and possible errors.
 
-#### AuthorizeResult (for `authorize_unsigned`)
+#### AuthorizeResult (for `authorize`)
 
 - `decision`
 

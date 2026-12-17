@@ -63,7 +63,7 @@ async function loadRuntime(generated) {
 
 function generatedClient(events, label) {
   return {
-    async authorizeUnsigned() {
+    async authorize() {
       events.push(label + ":authorize");
       return {
         decision: true,
@@ -130,7 +130,7 @@ test("automatic initialization returns generated clients unchanged", async (t) =
   assert.strictEqual(actualArchived, archived);
   assert.equal(typeof actualOrdinary.free, "function");
   assert.equal(typeof actualOrdinary.shutDown, "function");
-  const result = await actualOrdinary.authorizeUnsigned("{}");
+  const result = await actualOrdinary.authorize("{}");
   assert.equal(typeof result.free, "function");
   assert.equal(typeof result.jsonString, "function");
   assert.deepEqual(events, ["ordinary:authorize"]);

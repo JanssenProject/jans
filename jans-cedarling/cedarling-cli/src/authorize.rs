@@ -100,7 +100,7 @@ pub async fn run(config: cedarling::BootstrapConfig, args: AuthorizeArgs) -> Res
     };
 
     let result = cedarling
-        .authorize_unsigned(req)
+        .authorize(req)
         .await
         .context("authorization failed")?;
 

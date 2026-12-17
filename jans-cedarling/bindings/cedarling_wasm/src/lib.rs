@@ -331,8 +331,8 @@ impl Cedarling {
         Self::new(&conf_object).await
     }
 
-    /// Authorize an unsigned request carrying an optional single principal.
-    /// Makes an authorization decision based on the [`RequestUnsigned`].
+    /// Authorize a request whose principal (optional), action, resource and
+    /// context the caller supplies as entity data.
     ///
     /// When `principal` is omitted / `null` on the JS side the core uses Cedar
     /// partial evaluation; residual-dependent requests fail closed with
@@ -346,18 +346,26 @@ impl Cedarling {
     /// # Example
     ///
     /// ```javascript
-    /// const result = await cedarling.authorizeUnsigned(JSON.stringify(request));
+    /// const result = await cedarling.authorize(JSON.stringify(request));
     /// ```
-    #[wasm_bindgen(js_name = authorizeUnsigned)]
-    pub async fn authorize_unsigned(&self, request: &str) -> Result<AuthorizeResult, Error> {
+    #[wasm_bindgen(js_name = authorize)]
+    pub async fn authorize(&self, request: &str) -> Result<AuthorizeResult, Error> {
         let cedar_request: RequestUnsigned = serde_json::from_str(request)
             .map_err(|e| Error::new(format!("invalid request JSON: {e}")))?;
         let result = self
             .instance
-            .authorize_unsigned(cedar_request)
+            .authorize(cedar_request)
             .await
             .map_err(Error::new)?;
         Ok(result.into())
+    }
+
+    /// Old name of `authorize`.
+    ///
+    /// @deprecated Deprecated since 2.8.0, removed in 2.10.0: use authorize
+    #[wasm_bindgen(js_name = authorizeUnsigned)]
+    pub async fn authorize_unsigned(&self, request: &str) -> Result<AuthorizeResult, Error> {
+        self.authorize(request).await
     }
 
     /// Authorize multi-issuer request.
@@ -387,7 +395,8 @@ impl Cedarling {
         Ok(result.into())
     }
 
-    /// Authorize a batch of unsigned requests against one shared principal.
+    /// Authorize a batch of requests against one shared principal, with entity
+    /// data supplied by the caller.
     ///
     /// Setup work (principal build + pushed-data snapshot) runs once and each
     /// item is evaluated in input order. Results are returned inside a
@@ -403,10 +412,10 @@ impl Cedarling {
     /// # Example
     ///
     /// ```javascript
-    /// const result = await cedarling.authorizeUnsignedBatch(JSON.stringify(batchRequest));
+    /// const result = await cedarling.authorizeBatch(JSON.stringify(batchRequest));
     /// ```
-    #[wasm_bindgen(js_name = authorizeUnsignedBatch)]
-    pub async fn authorize_unsigned_batch(
+    #[wasm_bindgen(js_name = authorizeBatch)]
+    pub async fn authorize_batch(
         &self,
         request: &str,
     ) -> Result<BatchAuthorizeUnsignedResponse, Error> {
@@ -414,10 +423,21 @@ impl Cedarling {
             .map_err(|e| Error::new(format!("invalid request JSON: {e}")))?;
         let response = self
             .instance
-            .authorize_unsigned_batch(cedar_request)
+            .authorize_batch(cedar_request)
             .await
             .map_err(Error::new)?;
         Ok(response.into())
+    }
+
+    /// Old name of `authorizeBatch`.
+    ///
+    /// @deprecated Deprecated since 2.8.0, removed in 2.10.0: use authorizeBatch
+    #[wasm_bindgen(js_name = authorizeUnsignedBatch)]
+    pub async fn authorize_unsigned_batch(
+        &self,
+        request: &str,
+    ) -> Result<BatchAuthorizeUnsignedResponse, Error> {
+        self.authorize_batch(request).await
     }
 
     /// Authorize a batch of multi-issuer requests against one shared token set.
