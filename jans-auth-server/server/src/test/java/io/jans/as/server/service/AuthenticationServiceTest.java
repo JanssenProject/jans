@@ -159,6 +159,54 @@ public class AuthenticationServiceTest {
         verify(metricService, never()).incCounter(MetricType.USER_AUTHENTICATION_FAILURES);
     }
 
+    @Test
+    public void authenticateByUserInum_successAlreadyReportedInSession_doesNotCountLoginTwice() {
+        SessionId session = newSession();
+        session.getSessionAttributes().put(JwtClaimName.AUTHENTICATION_CONTEXT_CLASS_REFERENCE, "agama");
+        when(sessionIdService.getSessionId()).thenReturn(session);
+        when(credentials.getUsername()).thenReturn("testuser");
+        when(appConfiguration.getUpdateUserLastLogonTime()).thenReturn(false);
+
+        Timer timer = Mockito.mock(Timer.class);
+        when(timer.time()).thenReturn(Mockito.mock(Timer.Context.class));
+        when(metricService.getTimer(MetricType.USER_AUTHENTICATION_RATE)).thenReturn(timer);
+
+        User user = new User();
+        user.setUserId("testuser");
+        user.setStatus(GluuStatus.ACTIVE);
+        when(userService.getUser("testuser")).thenReturn(user);
+        when(userService.getUserByInum("inum1")).thenReturn(user);
+
+        assertTrue(newService().authenticate("testuser"));
+        assertTrue(newService().authenticateByUserInum("inum1"));
+
+        verify(metricService, times(1)).incCounter(MetricType.USER_AUTHENTICATION_SUCCESS);
+        verify(metricService, times(1)).incCounter(MetricType.USER_AUTHENTICATION_SUCCESS, "agama");
+        verify(timer, times(1)).time();
+    }
+
+    @Test
+    public void authenticateByUserInum_noPriorSuccessInSession_countsLogin() {
+        SessionId session = newSession();
+        when(sessionIdService.getSessionId()).thenReturn(session);
+        when(credentials.getUsername()).thenReturn("testuser");
+        when(appConfiguration.getUpdateUserLastLogonTime()).thenReturn(false);
+
+        Timer timer = Mockito.mock(Timer.class);
+        when(timer.time()).thenReturn(Mockito.mock(Timer.Context.class));
+        when(metricService.getTimer(MetricType.USER_AUTHENTICATION_RATE)).thenReturn(timer);
+
+        User user = new User();
+        user.setUserId("testuser");
+        user.setStatus(GluuStatus.ACTIVE);
+        when(userService.getUserByInum("inum1")).thenReturn(user);
+
+        assertTrue(newService().authenticateByUserInum("inum1"));
+
+        verify(metricService, times(1)).incCounter(MetricType.USER_AUTHENTICATION_SUCCESS);
+        verify(timer, times(1)).time();
+    }
+
     private AuthenticationService newService() {
         AuthenticationService service = new AuthenticationService();
         setField(service, "log", log);

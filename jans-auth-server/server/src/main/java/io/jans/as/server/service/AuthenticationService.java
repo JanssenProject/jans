@@ -226,6 +226,10 @@ public class AuthenticationService {
     private void incUserAuthenticationMetric(boolean authenticated, SessionId sessionId) {
         userAuthenticationMetricReported = true;
 
+        if (authenticated && isSuccessMetricReportedInSession(sessionId)) {
+            return;
+        }
+
         MetricType metricType;
         if (authenticated) {
             metricType = MetricType.USER_AUTHENTICATION_SUCCESS;
@@ -568,7 +572,9 @@ public class AuthenticationService {
         boolean authenticated = false;
         boolean protectionServiceEnabled = authenticationProtectionService.isEnabled();
 
-        com.codahale.metrics.Timer.Context timerContext = metricService
+        final boolean successAlreadyReported = isSuccessMetricReportedInSession(extractSessionId());
+
+        com.codahale.metrics.Timer.Context timerContext = successAlreadyReported ? null : metricService
                 .getTimer(MetricType.USER_AUTHENTICATION_RATE).time();
         String userId = null;
         try {
@@ -585,7 +591,9 @@ public class AuthenticationService {
                 authenticated = true;
             }
         } finally {
-            timerContext.stop();
+            if (timerContext != null) {
+                timerContext.stop();
+            }
         }
 
         SessionId sessionId = extractSessionId();
