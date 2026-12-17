@@ -31,6 +31,6 @@ jobs:
         with:
           version: 3.30.0
           files: docs
-          sync: false
+          sync: true
           filter_mode: added
           fail_level: none
