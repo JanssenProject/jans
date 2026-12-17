@@ -201,6 +201,16 @@ class TestDataLoader:
             return "TINYTEXT" if self.client.dialect == "mysql" else "TEXT"
         return "TEXT"
 
+    def _resolve_column_type(self, attr, syntax, table):
+        # sql_data_types overrides the syntax type, e.g. multivalued attributes stored as JSON
+        if type_def := self.client.sql_data_types.get(f"{table}:{attr}") or self.client.sql_data_types.get(attr):
+            type_ = type_def.get(self.client.dialect) or type_def["mysql"]
+            type_ = type_.get("tables", {}).get(table, type_)
+            if "size" in type_:
+                return f"{type_['type']}({type_['size']})"
+            return type_["type"]
+        return self._resolve_data_type(syntax)
+
     def create_test_tables(self):
         """Create the test-only tables declared in ``jans_test_schema.json`` (idempotent)."""
         if not os.path.isfile(TEST_SCHEMA_JSON):
@@ -245,7 +255,7 @@ class TestDataLoader:
                     continue
 
                 try:
-                    data_type = self._resolve_data_type(syntax)
+                    data_type = self._resolve_column_type(attr, syntax, table)
                 except KeyError:
                     logger.warning("Unknown syntax %s for %s.%s; skipping", syntax, table, attr)
                     continue

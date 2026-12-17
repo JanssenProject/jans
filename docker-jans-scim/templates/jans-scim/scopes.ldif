@@ -99,3 +99,14 @@ jansId: https://jans.io/scim/bulk
 jansScopeTyp: oauth
 objectClass: top
 objectClass: jansScope
+
+dn: inum=1200.5C3E1B,ou=scopes,o=jans
+description: List and revoke user tokens
+displayName: SCIM https://jans.io/scim/tokens
+inum: 1200.5C3E1B
+jansDefScope: false
+jansId: https://jans.io/scim/tokens
+jansScopeTyp: oauth
+objectClass: top
+objectClass: jansScope
+jansAttrs: {"spontaneousClientId":null,"spontaneousClientScopes":null,"showInConfigurationEndpoint":true}
