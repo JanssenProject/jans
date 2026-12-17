@@ -16,14 +16,13 @@ limitations under the License.
 
 from datetime import datetime
 import logging
-import orjson
 
 from structlog import (
     configure,
     get_logger,
     stdlib,
     processors,
-    BytesLoggerFactory,
+    PrintLoggerFactory,
     make_filtering_bound_logger,
     contextvars,
 )
@@ -37,9 +36,9 @@ configure(
         processors.add_log_level,
         processors.format_exc_info,
         processors.TimeStamper(fmt="iso", utc=True),
-        processors.JSONRenderer(serializer=orjson.dumps),
+        processors.JSONRenderer(),
     ],
-    logger_factory=BytesLoggerFactory(),
+    logger_factory=PrintLoggerFactory(),
 )
 
 logger: stdlib.BoundLogger = get_logger()
