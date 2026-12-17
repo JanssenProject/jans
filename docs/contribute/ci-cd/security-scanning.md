@@ -128,7 +128,6 @@ Flow:
 | `ANTHROPIC_ORGANIZATION_ID` (var) | with rule | Anthropic organization ID |
 | `ANTHROPIC_SERVICE_ACCOUNT_ID` (var) | with rule | service account the rule targets |
 | `ANTHROPIC_WORKSPACE_ID` (var) | with rule | workspace the rule targets |
-| `PENTEST_AI_ENDPOINT` (var) | optional | Messages API URL (default `https://api.anthropic.com/v1/messages`) |
 | `PENTEST_AI_MODEL` (var) | optional | model id (default `claude-opus-5`) |
 | `PENTEST_AI_API_VERSION` (var) | optional | `anthropic-version` header (default `2023-06-01`) |
 | `ZULIP_API_KEY` (secret) | optional | post the PDF + run link to Zulip `#bot_reporter` / `pen-test`; skipped if unset |
