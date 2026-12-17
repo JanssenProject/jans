@@ -6,9 +6,13 @@
 
 package io.jans.lock.service.trace.retrieve;
 
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.OptionalLong;
 import java.util.stream.Collectors;
 
 import org.apache.commons.lang3.StringUtils;
@@ -19,6 +23,7 @@ import io.jans.lock.service.trace.error.TraceConflictException;
 import io.jans.lock.service.trace.error.TraceValidationException;
 import io.jans.lock.service.trace.model.ExecutionIdentity;
 import io.jans.lock.service.trace.model.PolicyRecordQuery;
+import io.jans.lock.service.trace.model.ReceiptHead;
 import io.jans.lock.service.trace.model.RecordIdentity;
 import io.jans.lock.service.trace.model.StoredTraceRecord;
 import io.jans.lock.service.trace.store.TraceStore;
@@ -136,6 +141,42 @@ public class TraceRetrievalService {
 		return traceStore.findRecordsByPolicy(domainId, query, start, count);
 	}
 
+	/**
+	 * One page of the domain's records for bulk export, ascending by receipt sequence, any event kind.
+	 * The page never reaches past the stable upper bound: the receipt head, lowered to just below the
+	 * lowest {@code PENDING} receipt at or under it. Every receipt up to that bound is settled, so
+	 * every record there is already visible and a cursor that moves past it cannot skip a record. A
+	 * stuck {@code PENDING} receipt holds the export until the repair timer settles it. A record stored
+	 * under a {@code VOID} receipt after the cursor passed its sequence is never returned.
+	 *
+	 * @param afterSeq the receipt sequence of the last record already exported, {@code 0} for the first
+	 *                 page
+	 * @param count    page size, at least 1
+	 * @return up to {@code count} records with receipt sequence above {@code afterSeq}; {@code hasMore}
+	 *         is {@code true} when more records are stable right now
+	 * @throws IllegalArgumentException when {@code count} is below 1
+	 */
+	public ExportPage exportRecords(String domainId, long afterSeq, int count) {
+		if (count < 1) {
+			throw new IllegalArgumentException("count must be at least 1: " + count);
+		}
+		Optional<ReceiptHead> head = traceStore.findReceiptHead(domainId);
+		if (!head.isPresent()) {
+			return ExportPage.EMPTY;
+		}
+		long headSeq = head.get().getReceiptSequence();
+		OptionalLong lowestPending = traceStore.findLowestPendingReceiptSequence(domainId, headSeq);
+		long upper = lowestPending.isPresent() ? lowestPending.getAsLong() - 1 : headSeq;
+		if (afterSeq >= upper) {
+			return ExportPage.EMPTY;
+		}
+		List<StoredTraceRecord> records = traceStore.findRecordsByReceiptRange(domainId, afterSeq, upper, count + 1);
+		if (records.size() > count) {
+			return new ExportPage(new ArrayList<>(records.subList(0, count)), true);
+		}
+		return new ExportPage(records, false);
+	}
+
 	private String resolveSoleAuthority(String domainId, String traceExecutionId) {
 		List<String> authorities = traceStore.findExecutionAuthorities(domainId, traceExecutionId);
 		if (authorities.isEmpty()) {
@@ -165,6 +206,30 @@ public class TraceRetrievalService {
 
 		public List<StoredTraceRecord> getRecords() {
 			return records;
+		}
+
+	}
+
+	/** A page of {@link #exportRecords}: the records in receipt order and whether more are stable now. */
+	public static final class ExportPage {
+
+		static final ExportPage EMPTY = new ExportPage(Collections.emptyList(), false);
+
+		private final List<StoredTraceRecord> records;
+
+		private final boolean hasMore;
+
+		public ExportPage(List<StoredTraceRecord> records, boolean hasMore) {
+			this.records = records;
+			this.hasMore = hasMore;
+		}
+
+		public List<StoredTraceRecord> getRecords() {
+			return records;
+		}
+
+		public boolean isHasMore() {
+			return hasMore;
 		}
 
 	}

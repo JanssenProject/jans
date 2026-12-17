@@ -895,6 +895,13 @@
       "essentialPermissionInAdminUI": false
     },
     {
+      "tag": "lock_trace",
+      "permission": "https://jans.io/oauth/lock/trace.export",
+      "description": "",
+      "defaultPermissionInToken": false,
+      "essentialPermissionInAdminUI": false
+    },
+    {
       "tag": "token",
       "permission": "https://jans.io/oauth/config/token.readonly",
       "description": "",
