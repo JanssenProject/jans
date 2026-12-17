@@ -330,7 +330,7 @@ async fn test_trace_signs_with_inline_key_in_browser() {
                 "workload_id": "browser-test"
             }},
         });
-        if let Err(err) = cedarling.authorize_unsigned(&request.to_string()).await {
+        if let Err(err) = cedarling.authorize(&request.to_string()).await {
             panic!("decision {index} must succeed: {err:?}");
         }
     }
@@ -549,9 +549,9 @@ async fn test_run_cedarling() {
         serde_json::to_string(&request).expect("RequestUnsigned should serialize to JSON");
 
     let result = instance
-        .authorize_unsigned(&request_str)
+        .authorize(&request_str)
         .await
-        .expect("authorize_unsigned request should be executed");
+        .expect("authorize request should be executed");
 
     assert!(result.decision, "decision should be allowed");
 }
@@ -618,9 +618,9 @@ async fn test_authorize_unsigned_js_shaped_payload() {
     );
 
     let result = instance
-        .authorize_unsigned(&request_str)
+        .authorize(&request_str)
         .await
-        .expect("authorize_unsigned should accept a JSON.stringify'd JS object");
+        .expect("authorize should accept a JSON.stringify'd JS object");
 
     assert!(result.decision, "decision should be allowed");
 }
@@ -693,9 +693,9 @@ async fn test_memory_log_interface() {
         serde_json::to_string(&request).expect("RequestUnsigned should serialize to JSON");
 
     let _result = instance
-        .authorize_unsigned(&request_str)
+        .authorize(&request_str)
         .await
-        .expect("authorize_unsigned request should be executed");
+        .expect("authorize request should be executed");
 
     let js_log_ids = instance.get_log_ids();
     let logs_count = js_log_ids.length();
@@ -739,7 +739,7 @@ async fn test_memory_log_interface() {
     );
 }
 
-/// Test `authorize_unsigned` with a concrete single principal satisfying the
+/// Test `authorize` with a concrete single principal satisfying the
 /// `principal.is_ok` guard of policy 5 in `policy-store_no_trusted_issuers.yaml`.
 #[wasm_bindgen_test]
 async fn test_authorize_unsigned_single_principal_allow() {
@@ -778,11 +778,9 @@ async fn test_authorize_unsigned_single_principal_allow() {
     };
 
     let result = instance
-        .authorize_unsigned(
-            &serde_json::to_string(&request).expect("request should serialize to JSON"),
-        )
+        .authorize(&serde_json::to_string(&request).expect("request should serialize to JSON"))
         .await
-        .expect("authorize_unsigned should be executed successfully");
+        .expect("authorize should be executed successfully");
 
     assert!(result.decision, "decision should be Allow");
     assert!(
@@ -833,11 +831,9 @@ async fn test_annotations_of_determining_policies() {
     };
 
     let result = instance
-        .authorize_unsigned(
-            &serde_json::to_string(&request).expect("request should serialize to JSON"),
-        )
+        .authorize(&serde_json::to_string(&request).expect("request should serialize to JSON"))
         .await
-        .expect("authorize_unsigned should be executed successfully");
+        .expect("authorize should be executed successfully");
     assert!(result.decision, "decision should be Allow");
 
     let reasons = result.response.diagnostics().reason();
@@ -912,11 +908,9 @@ async fn test_authorize_unsigned_no_principal_public_action_allow() {
     };
 
     let result = instance
-        .authorize_unsigned(
-            &serde_json::to_string(&request).expect("request should serialize to JSON"),
-        )
+        .authorize(&serde_json::to_string(&request).expect("request should serialize to JSON"))
         .await
-        .expect("authorize_unsigned should be executed successfully");
+        .expect("authorize should be executed successfully");
 
     assert!(
         result.decision,
@@ -955,11 +949,9 @@ async fn test_authorize_unsigned_no_principal_principal_dependent_deny() {
     };
 
     let result = instance
-        .authorize_unsigned(
-            &serde_json::to_string(&request).expect("request should serialize to JSON"),
-        )
+        .authorize(&serde_json::to_string(&request).expect("request should serialize to JSON"))
         .await
-        .expect("authorize_unsigned should be executed successfully");
+        .expect("authorize should be executed successfully");
 
     assert!(
         !result.decision,
@@ -1881,9 +1873,9 @@ async fn test_authorize_unsigned_batch_allow_ordered() {
         serde_json::to_string(&batch_request).expect("batch request should serialize to JSON");
 
     let response = instance
-        .authorize_unsigned_batch(&js_request)
+        .authorize_batch(&js_request)
         .await
-        .expect("authorize_unsigned_batch should succeed");
+        .expect("authorize_batch should succeed");
 
     let results = response.results();
     assert_eq!(results.len(), 3, "N=3 items produce N=3 results");
@@ -1938,7 +1930,7 @@ async fn test_authorize_unsigned_batch_empty_items_rejected() {
     let js_request =
         serde_json::to_string(&batch_request).expect("batch request should serialize to JSON");
     let err = instance
-        .authorize_unsigned_batch(&js_request)
+        .authorize_batch(&js_request)
         .await
         .expect_err("empty items must be rejected at validate-time");
     let msg = format!("{err:?}");
@@ -2152,9 +2144,9 @@ async fn test_drain_metrics_local_mode_snapshot_and_reset() {
     let request_str =
         serde_json::to_string(&request).expect("RequestUnsigned should serialize to JSON");
     let result = instance
-        .authorize_unsigned(&request_str)
+        .authorize(&request_str)
         .await
-        .expect("authorize_unsigned request should be executed");
+        .expect("authorize request should be executed");
     assert!(result.decision, "decision should be allowed");
 
     let snapshot_after = instance
@@ -2301,11 +2293,11 @@ async fn authorize_unsigned_accepts_options_field() {
 
     for is_ok in [true, false] {
         let plain = instance
-            .authorize_unsigned(&unsigned_request_json(is_ok, None))
+            .authorize(&unsigned_request_json(is_ok, None))
             .await
             .expect("request without options should be authorized");
         let traced = instance
-            .authorize_unsigned(&unsigned_request_json(is_ok, Some(options.clone())))
+            .authorize(&unsigned_request_json(is_ok, Some(options.clone())))
             .await
             .expect("request with options should be authorized");
         assert_eq!(
@@ -2330,11 +2322,147 @@ async fn invalid_trace_context_in_json_is_error() {
     }});
 
     let err = instance
-        .authorize_unsigned(&unsigned_request_json(true, Some(options)))
+        .authorize(&unsigned_request_json(true, Some(options)))
         .await
         .expect_err("trace context without workload_id should be rejected");
     assert!(
         err.to_string().contains("workload_id"),
         "error should name the missing member, got: {err}"
     );
+}
+
+fn test_principal(is_ok: bool) -> EntityData {
+    EntityData::deserialize(json!({
+        "cedar_entity_mapping": { "entity_type": "Jans::TestPrincipal1", "id": "1" },
+        "is_ok": is_ok,
+    }))
+    .expect("principal EntityData should build")
+}
+
+fn test_issue(id: &str) -> EntityData {
+    EntityData::deserialize(json!({
+        "cedar_entity_mapping": { "entity_type": "Jans::Issue", "id": id },
+        "org_id": "some_long_id",
+        "country": "US",
+    }))
+    .expect("resource EntityData should build")
+}
+
+fn request_json_with_is_ok(is_ok: bool) -> String {
+    let request = RequestUnsigned {
+        principal: Some(test_principal(is_ok)),
+        action: "Jans::Action::\"UpdateForTestPrincipals\"".to_string(),
+        resource: test_issue("random_id"),
+        context: json!({}),
+        options: AuthorizeOptions::default(),
+    };
+    serde_json::to_string(&request).expect("request should serialize to JSON")
+}
+
+fn batch_json_with_is_ok(is_ok: bool) -> String {
+    let items = ["a", "b"]
+        .into_iter()
+        .map(|id| BatchItem {
+            resource: test_issue(id),
+            action: "Jans::Action::\"UpdateForTestPrincipals\"".to_string(),
+            context: json!({}),
+        })
+        .collect();
+    let request = BatchAuthorizeUnsignedRequest::new(Some(test_principal(is_ok)), items);
+    serde_json::to_string(&request).expect("batch request should serialize to JSON")
+}
+
+fn batch_decisions(response: &BatchAuthorizeUnsignedResponse) -> Vec<bool> {
+    response
+        .results()
+        .iter()
+        .map(|r| r.unwrap().expect("batch item should be Ok").decision)
+        .collect()
+}
+
+/// `authorize` is the primary name for authorization with caller-supplied entities.
+#[wasm_bindgen_test]
+async fn test_authorize_single_principal_allow() {
+    let instance = no_issuers_instance().await;
+
+    let result = instance
+        .authorize(&request_json_with_is_ok(true))
+        .await
+        .expect("authorize should be executed successfully");
+
+    assert!(result.decision, "decision should be Allow");
+}
+
+/// The deprecated `authorizeUnsigned` gives the same decision as `authorize`.
+#[wasm_bindgen_test]
+async fn test_deprecated_authorize_unsigned_matches_authorize() {
+    let instance = no_issuers_instance().await;
+
+    for is_ok in [true, false] {
+        let request = request_json_with_is_ok(is_ok);
+        let old = instance
+            .authorize_unsigned(&request)
+            .await
+            .expect("deprecated call should be executed successfully");
+        let new = instance
+            .authorize(&request)
+            .await
+            .expect("new call should be executed successfully");
+
+        assert_eq!(
+            old.decision, is_ok,
+            "deprecated call should decide {is_ok} for is_ok={is_ok}"
+        );
+        assert_eq!(
+            old.decision, new.decision,
+            "deprecated and new calls should agree for is_ok={is_ok}"
+        );
+    }
+}
+
+/// `authorizeBatch` is the primary name for batch authorization with caller-supplied entities.
+#[wasm_bindgen_test]
+async fn test_authorize_batch_allow() {
+    let instance = no_issuers_instance().await;
+
+    let response = instance
+        .authorize_batch(&batch_json_with_is_ok(true))
+        .await
+        .expect("authorize_batch should succeed");
+
+    assert_eq!(
+        batch_decisions(&response),
+        vec![true, true],
+        "both items should allow"
+    );
+}
+
+/// The deprecated `authorizeBatch` gives the same per-item decisions as
+/// `authorizeBatch`.
+#[wasm_bindgen_test]
+async fn test_deprecated_authorize_unsigned_batch_matches_authorize_batch() {
+    let instance = no_issuers_instance().await;
+
+    for is_ok in [true, false] {
+        let request = batch_json_with_is_ok(is_ok);
+        let old = instance
+            .authorize_unsigned_batch(&request)
+            .await
+            .expect("deprecated batch should succeed");
+        let new = instance
+            .authorize_batch(&request)
+            .await
+            .expect("new batch should succeed");
+
+        assert_eq!(
+            batch_decisions(&old),
+            vec![is_ok, is_ok],
+            "deprecated batch should decide {is_ok} for every item"
+        );
+        assert_eq!(
+            batch_decisions(&old),
+            batch_decisions(&new),
+            "deprecated and new batch calls should agree for is_ok={is_ok}"
+        );
+    }
 }

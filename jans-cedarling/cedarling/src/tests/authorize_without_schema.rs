@@ -23,7 +23,7 @@ static POLICY_STORE_WITH_SCHEMA: &str =
 static POLICY_STORE_MULTI_ISSUER_NO_SCHEMA: &str =
     include_str!("../../../test_files/policy-store-multi-issuer-no-schema.yaml");
 
-// ── authorize_unsigned without schema ──────────────────────────
+// ── authorize without schema ──────────────────────────
 
 /// Schemaless: single principal, Allow
 #[test]
@@ -47,7 +47,7 @@ async fn test_unsigned_without_schema_allow() {
     );
 
     let result = cedarling
-        .authorize_unsigned(request)
+        .authorize(request)
         .await
         .expect("request should succeed without schema");
 
@@ -81,7 +81,7 @@ async fn test_unsigned_without_schema_deny() {
     );
 
     let result = cedarling
-        .authorize_unsigned(request)
+        .authorize(request)
         .await
         .expect("request should succeed without schema");
 
@@ -119,7 +119,7 @@ async fn test_unsigned_schema_present_flag_false() {
     );
 
     let result = cedarling
-        .authorize_unsigned(request)
+        .authorize(request)
         .await
         .expect("request should succeed with schema present and strict=false");
 
@@ -166,7 +166,7 @@ async fn test_unsigned_no_principal_without_schema() {
     );
 
     let result = cedarling
-        .authorize_unsigned(request)
+        .authorize(request)
         .await
         .expect("no-principal request should succeed without schema");
 

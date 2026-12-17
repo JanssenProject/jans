@@ -22,7 +22,8 @@ docker compose up
 The `opa-cedarling` service uses the pre-built image published at
 [`ghcr.io/janssenproject/jans/cedarling-opa`](https://github.com/JanssenProject/jans/pkgs/container/jans%2Fcedarling-opa).
 To pin to a specific release instead of `latest`, edit the `image:` line in
-`docker-compose.yml` (e.g. `ghcr.io/janssenproject/jans/cedarling-opa:2.0.0-1`).
+`docker-compose.yml`. The demo policies call the `cedarling.opa.authorize` builtin,
+so pin a release from 2.8.0 on; older images only have `cedarling.opa.authorize_unsigned`.
 
 OPA will be available at `http://localhost:8181`. Once the server is healthy, jump
 straight to [step 3 (Query OPA directly)](#3-query-opa-directly-with-curl) below.

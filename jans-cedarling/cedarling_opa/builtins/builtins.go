@@ -5,6 +5,7 @@ import (
 )
 
 func Register() {
-	rego.RegisterBuiltin1(authorizeUnsignedBuiltinDecl, authorizeUnsignedBuiltinImpl)
 	rego.RegisterBuiltin1(authorizeBuiltinDecl, authorizeBuiltinImpl)
+	rego.RegisterBuiltin1(authorizeUnsignedBuiltinDecl, authorizeBuiltinImpl)
+	rego.RegisterBuiltin1(authorizeMultiIssuerBuiltinDecl, authorizeMultiIssuerBuiltinImpl)
 }

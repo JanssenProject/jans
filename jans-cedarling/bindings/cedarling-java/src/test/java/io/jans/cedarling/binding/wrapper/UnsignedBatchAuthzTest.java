@@ -32,7 +32,7 @@ import static org.testng.Assert.expectThrows;
 
 
 /**
- * Tests for {@code authorizeUnsignedBatch}. Reuses the same policy store and
+ * Tests for {@code authorizeBatch}. Reuses the same policy store and
  * principals fixture as {@link UnsignedAuthzTest}, so a batch of N=3 items
  * with the same allowing principal must all Allow, mirror the single-item
  * result exactly, and return a non-empty {@code batch_id}.
@@ -95,7 +95,7 @@ public class UnsignedBatchAuthzTest {
         items.add(sameItem());
 
         BatchAuthorizeUnsignedResponse response =
-                adapter.authorizeUnsignedBatch(principalsString, items);
+                adapter.authorizeBatch(principalsString, items);
 
         assertNotNull(response, "response should not be null");
         assertNotNull(response.getBatchId(), "batch_id should not be null");
@@ -109,9 +109,9 @@ public class UnsignedBatchAuthzTest {
 
     @Test
     public void batchMatchesSingleItemResult() throws Exception {
-        AuthorizeResult single = adapter.authorizeUnsigned(principalsString, action, resource, context);
+        AuthorizeResult single = adapter.authorize(principalsString, action, resource, context);
         BatchAuthorizeUnsignedResponse batch =
-                adapter.authorizeUnsignedBatch(principalsString, List.of(sameItem()));
+                adapter.authorizeBatch(principalsString, List.of(sameItem()));
 
         assertEquals(batch.getResults().size(), 1);
         assertTrue(CedarlingAdapter.isOk(batch.getResults().get(0)));
@@ -122,10 +122,31 @@ public class UnsignedBatchAuthzTest {
     }
 
     @Test
+    @SuppressWarnings("removal")
+    public void testAuthorizeBatchMatchesDeprecated() throws Exception {
+        BatchAuthorizeUnsignedResponse current =
+                adapter.authorizeBatch(principalsString, List.of(sameItem(), sameItem()));
+        BatchAuthorizeUnsignedResponse old =
+                adapter.authorizeUnsignedBatch(principalsString, List.of(sameItem(), sameItem()));
+        BatchAuthorizeUnsignedResponse oldEntity = adapter.authorizeUnsignedBatchEntity(
+                EntityData.Companion.fromJson(principalsString), List.of(sameItem(), sameItem()));
+
+        assertEquals(current.getResults().size(), 2, "N=2 items produce N=2 results");
+        for (int i = 0; i < 2; i++) {
+            boolean decision = CedarlingAdapter.unwrap(current.getResults().get(i)).getDecision();
+            assertTrue(decision, "item " + i + " should allow");
+            assertEquals(CedarlingAdapter.unwrap(old.getResults().get(i)).getDecision(), decision,
+                    "authorizeUnsignedBatch and authorizeBatch should agree on item " + i);
+            assertEquals(CedarlingAdapter.unwrap(oldEntity.getResults().get(i)).getDecision(), decision,
+                    "authorizeUnsignedBatchEntity and authorizeBatch should agree on item " + i);
+        }
+    }
+
+    @Test
     public void batchWithNullContextItemUsesDefault() throws Exception {
         BatchItem item = adapter.batchItemFromJson(resource, action, null);
         BatchAuthorizeUnsignedResponse response =
-                adapter.authorizeUnsignedBatch(principalsString, List.of(item));
+                adapter.authorizeBatch(principalsString, List.of(item));
 
         assertEquals(response.getResults().size(), 1);
         assertTrue(CedarlingAdapter.isOk(response.getResults().get(0)));
@@ -136,7 +157,7 @@ public class UnsignedBatchAuthzTest {
     public void batchEmptyItemsRejected() throws EntityException {
         AuthorizeException err = expectThrows(
                 AuthorizeException.class,
-                () -> adapter.authorizeUnsignedBatch(principalsString, new ArrayList<>()));
+                () -> adapter.authorizeBatch(principalsString, new ArrayList<>()));
         assertNotNull(err.getMessage(), "error message should be present");
         assertTrue(
                 err.getMessage().toLowerCase().contains("empty"),
@@ -160,7 +181,7 @@ public class UnsignedBatchAuthzTest {
         items.add(sameItem());
 
         BatchAuthorizeUnsignedResponse response =
-                adapter.authorizeUnsignedBatch(principalsString, items);
+                adapter.authorizeBatch(principalsString, items);
 
         assertEquals(response.getResults().size(), 3, "N=3 items → N=3 results");
         assertTrue(CedarlingAdapter.isOk(response.getResults().get(0)), "item 0 must be Ok");

@@ -10,6 +10,20 @@ import (
 	"github.com/open-policy-agent/opa/v1/types"
 )
 
+// authorizeBuiltinDecl evaluates a request whose principal (optional), action,
+// resource and context the caller supplies as entity data.
+var authorizeBuiltinDecl = &rego.Function{
+	Name: "cedarling.opa.authorize",
+	Decl: types.NewFunction(
+		types.Args(types.A),
+		types.A,
+	),
+}
+
+// authorizeUnsignedBuiltinDecl is the old name of cedarling.opa.authorize and
+// shares its implementation.
+//
+// Deprecated since 2.8.0, removed in 2.10.0: use cedarling.opa.authorize
 var authorizeUnsignedBuiltinDecl = &rego.Function{
 	Name: "cedarling.opa.authorize_unsigned",
 	Decl: types.NewFunction(
@@ -18,13 +32,14 @@ var authorizeUnsignedBuiltinDecl = &rego.Function{
 	),
 }
 
-func authorizeUnsignedBuiltinImpl(bctx rego.BuiltinContext, input *ast.Term) (*ast.Term, error) {
+func authorizeBuiltinImpl(bctx rego.BuiltinContext, input *ast.Term) (*ast.Term, error) {
 	var in cedarling_go.RequestUnsigned
 	if err := ast.As(input.Value, &in); err != nil {
 		return nil, err
 	}
 	var result cedarling_go.AuthorizeResult
 	err := cedarlingopa.WithCedarlingInstance(func(instance cedarlingopa.Cedarling) error {
+		// Stays on AuthorizeUnsigned until go.mod pins a cedarling_go that has Authorize.
 		res, err := instance.AuthorizeUnsigned(in)
 		if err != nil {
 			return err

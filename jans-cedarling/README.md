@@ -214,7 +214,7 @@ The `cedarling-cli` is a local test runner and debug utility for Cedarling polic
 
 ## Configuration
 
-For complete configuration documentation, see [cedarling-properties.md](../docs/cedarling/cedarling-properties.md).
+For complete configuration documentation, see [cedarling-properties.md](../docs/cedarling/reference/cedarling-properties.md).
 
 ## Benchmarks
 

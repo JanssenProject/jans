@@ -19,6 +19,7 @@ import io.jans.configapi.core.model.adminui.AUIConfiguration;
 import io.jans.configapi.util.ApiConstants;
 import io.jans.model.SearchRequest;
 import io.jans.orm.PersistenceEntryManager;
+import io.jans.orm.PersistenceEntryManager.PERSITENCE_TYPES;
 import io.jans.orm.model.PagedResult;
 import io.jans.orm.model.SortOrder;
 import io.jans.orm.search.filter.Filter;
@@ -63,8 +64,7 @@ import static io.jans.configapi.core.util.Util.escapeLog;
  *
  * <p>This service interacts with:
  * <ul>
- *     <li>The Jans persistence layer, where policy stores are persisted (the Cedar
- *         archive is held as a base64-encoded document)</li>
+ *     <li>The Jans persistence layer, where policy stores are persisted</li>
  *     <li>Admin UI role and permission configuration</li>
  * </ul>
  *
@@ -156,7 +156,7 @@ public class AdminUISecurityService {
      */
     public GenericResponse uploadPolicyStore(AdminUIPolicyStore adminUIPolicyStore) throws ApplicationException {
         try {
-            validateRequest(adminUIPolicyStore);
+            byte[] archive = validateRequest(adminUIPolicyStore);
 
             log.info("Uploading policy-store : {}", adminUIPolicyStore.getDisplayname());
             String inum = UUID.randomUUID().toString();
@@ -167,6 +167,11 @@ public class AdminUISecurityService {
             adminUIPolicyStore.setCreationDate(now);
             adminUIPolicyStore.setJansLastUpd(now);
             adminUIPolicyStore.setJansStatus(AppConstants.STATUS_INACTIVE);
+            boolean sql = PERSITENCE_TYPES.sql.name().equals(entryManager.getPersistenceType(adminUIPolicyStore.getDn()));
+            adminUIPolicyStore.setBinaryPolicyStore(sql ? archive : null);
+            if (sql) {
+                adminUIPolicyStore.setPolicyStore(null);
+            }
             entryManager.persist(adminUIPolicyStore);
 
             return CommonUtils.createGenericResponse(true, 200,
@@ -380,10 +385,11 @@ public class AdminUISecurityService {
      * configured Admin UI web-server host before Cedarling is initialized.</p>
      *
      * @param adminUIPolicyStore the policy store to validate
+     * @return the validated archive bytes
      * @throws ApplicationException with HTTP 400 if the request is missing/malformed, not a zip,
      *                              Cedarling cannot initialize with it, or an issuer endpoint does not match the configured host
      */
-    private void validateRequest(AdminUIPolicyStore adminUIPolicyStore) throws ApplicationException {
+    private byte[] validateRequest(AdminUIPolicyStore adminUIPolicyStore) throws ApplicationException {
         if (adminUIPolicyStore == null) {
             log.error(ErrorResponse.BAD_REQUEST_IN_POLICY_STORE_UPLOAD.getDescription());
             throw new ApplicationException(
@@ -455,6 +461,7 @@ public class AdminUISecurityService {
                     ErrorResponse.POLICY_STORE_INITIALIZATION_ERROR.getDescription() + ": " + e.getMessage()
             );
         }
+        return zipBytes;
     }
 
     /**
@@ -666,9 +673,9 @@ public class AdminUISecurityService {
                 throw new ApplicationException(Response.Status.BAD_REQUEST.getStatusCode(),
                         "Invalid input data for synchronization");
             }
-            // Fetch the active policy-store from the database (its document is stored as base64).
             AdminUIPolicyStore activePolicyStore = getActivePolicyStore();
-            if (activePolicyStore == null || Strings.isNullOrEmpty(activePolicyStore.getPolicyStore())) {
+            if (activePolicyStore == null || (activePolicyStore.getBinaryPolicyStore() == null
+                    && Strings.isNullOrEmpty(activePolicyStore.getPolicyStore()))) {
                 log.error(ErrorResponse.NO_ACTIVE_POLICY_STORE_FOUND.getDescription());
                 throw new ApplicationException(Response.Status.NOT_FOUND.getStatusCode(),
                         ErrorResponse.NO_ACTIVE_POLICY_STORE_FOUND.getDescription());
@@ -749,7 +756,7 @@ public class AdminUISecurityService {
     }
 
     /**
-     * Decodes the base64 policy-store document into a temporary .cjar archive and derives
+     * Writes the policy-store document to a temporary .cjar archive and derives
      * principal-to-scope mappings from it. The temporary file is always removed afterwards.
      *
      * @param policyStore        the active policy-store whose document should be parsed
@@ -762,7 +769,10 @@ public class AdminUISecurityService {
         Path tempFile = null;
         Path tempDirectory = null;
         try {
-            byte[] zipBytes = Base64.getDecoder().decode(policyStore.getPolicyStore());
+            byte[] zipBytes = policyStore.getBinaryPolicyStore();
+            if (zipBytes == null) {
+                zipBytes = Base64.getDecoder().decode(policyStore.getPolicyStore());
+            }
             tempFile = createSecureTempFile("adminui-policy-store-", ".cjar");
             tempDirectory = tempFile.getParent();
             Files.write(tempFile, zipBytes);
