@@ -150,6 +150,7 @@ jobs:
           fetch-depth: 0
           sparse-checkout: |
             docker-jans-${{ matrix.docker-images }}
+            .github/requirements
             automation
             demos
             jans-cedarling
@@ -238,8 +239,7 @@ jobs:
       - name: Install dependencies
         if: steps.build_docker_image.outputs.build
         run: |
-            python3 -m pip install --upgrade pip --user
-            python3 -m pip install -r ./automation/requirements.txt --user
+            python3 -m pip install --require-hashes -r ./.github/requirements/automation.txt --user
 
       - name: Prepare
         if: steps.build_docker_image.outputs.build
@@ -334,9 +334,7 @@ jobs:
         if: github.event_name == 'workflow_dispatch' && matrix.docker-images != 'loadtesting-jmeter'
         run: |
           sudo apt-get update
-          sudo python3 -m pip install --upgrade pip || echo "Failed to upgrade pip"
-          sudo pip3 install --ignore-installed setuptools --upgrade
-          sudo pip3 install --ignore-installed -r ./automation/requirements.txt
+          sudo pip3 install --ignore-installed --require-hashes -r ./.github/requirements/automation.txt
           sudo apt-get update
           sudo apt-get install jq
 
