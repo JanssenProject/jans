@@ -8,7 +8,7 @@
   "userRolePermissionValidationEnabled": true,
   "validateUserInumInIntrospectionFlag": true,
   "fetchUserRoleInIntrospectionFlag": true,
-  "userRolePermissionExcludedClients": [],
+  "userRolePermissionExcludedClients": ["${userRolePermissionExcludedClients}"],
   "jwtIntrospectionEnabled": true,
   "disableAuditLogger": false,
   "customAttributeValidationEnabled": true,
