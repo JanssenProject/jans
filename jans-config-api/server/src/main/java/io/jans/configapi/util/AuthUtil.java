@@ -755,9 +755,27 @@ public class AuthUtil {
         if (scopeMap == null || scopeMap.isEmpty()) {
             return scopeList;
         }
+        
+        scopeList = scopeMap.values().stream()
+                .filter(Objects::nonNull)
+                .flatMap(List::stream)
+                .collect(Collectors.toList());
+        
+        log.debug("Get all scopeList:{} ", scopeList);
+        return scopeList;
+
+    }
+    
+    public List<String> getScopeList(Map<ProtectionScopeType, List<String>> scopeMap) {
+        List<String> scopeList = new ArrayList<>();
+        log.debug("getScopeList() - scopeMap:{} ", scopeMap);
+        if (scopeMap == null || scopeMap.isEmpty()) {
+            return scopeList;
+        }
 
         scopeList = scopeMap.get(ProtectionScopeType.SCOPE);
-        log.debug("Get all scopeList:{} ", scopeList);
+        
+        log.debug("getScopeList() - scopeList:{} ", scopeList);
         return scopeList;
 
     }

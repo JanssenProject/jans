@@ -149,7 +149,8 @@ public class UserResource extends BaseResource {
 
         UserPagedResult result = null;
         try {
-            logger.error(" getSelfOnlyInum(ApiConstants.READ_REQUEST, servletRequest):{}", getSelfOnlyInum(ApiConstants.READ_REQUEST, servletRequest));
+            logger.error(" getUsers(ApiConstants.READ_REQUEST, servletRequest):{}",
+                    getUsers(ApiConstants.READ_REQUEST, servletRequest));
             result = this.doSearch(searchReq, true, getSelfOnlyInum(ApiConstants.READ_REQUEST, servletRequest));
         } catch (IllegalAccessException | InvocationTargetException ex) {
             throw ex;
@@ -195,12 +196,12 @@ public class UserResource extends BaseResource {
         CustomUser customUser = null;
         try {
 
+            // validate user role-permission
+            validateUserPermission(inum, ApiConstants.READ_REQUEST, servletRequest);
+
             User user = userMgmtSrv.getUserBasedOnInum(inum);
             checkResourceNotNull(user, USER);
             logger.debug(USER_PLACEHOLDER, user);
-
-            // validate user role-permission
-            validateUserPermission(inum, ApiConstants.READ_REQUEST, servletRequest);
 
             // excludedAttributes
             user = excludeUserAttributes(user);
@@ -766,16 +767,23 @@ public class UserResource extends BaseResource {
      */
     private String getSelfOnlyInum(String httpRequestMethod, HttpServletRequest servletRequest)
             throws ApiApplicationException {
-        logger.error("\n\n UserResource::getSelfOnlyInum() - authUtil.isUserRolePermissionValidationEnabled():{}", authUtil.isUserRolePermissionValidationEnabled());
-        if (!authUtil.isUserRolePermissionValidationEnabled()) {
+        logger.error("\n\n UserResource::getSelfOnlyInum() - authUtil.isUserRolePermissionValidationEnabled():{}",
+                authUtil.isUserRolePermissionValidationEnabled());
+
+        boolean performUserRoleCheck = performUserRoleCheck(servletRequest);
+        logger.error("\n\n UserResource::getSelfOnlyInum() - performUserRoleCheck:{}", performUserRoleCheck);
+        if (performUserRoleCheck) {
             return null;
         }
+
         String loggedInUserInum = this.getContextUserInum(servletRequest);
         logger.error("\n\n UserResource::getSelfOnlyInum() - loggedInUserInum:{}", loggedInUserInum);
         if (StringUtils.isBlank(loggedInUserInum)) {
             return null;
         }
-        logger.error("\n\n UserResource::getSelfOnlyInum() - isAdminUser(loggedInUserInum, httpRequestMethod, servletRequest):{}", isAdminUser(loggedInUserInum, httpRequestMethod, servletRequest));
+        logger.error(
+                "\n\n UserResource::getSelfOnlyInum() - isAdminUser(loggedInUserInum, httpRequestMethod, servletRequest):{}",
+                isAdminUser(loggedInUserInum, httpRequestMethod, servletRequest));
         return isAdminUser(loggedInUserInum, httpRequestMethod, servletRequest) ? null : loggedInUserInum;
     }
 
@@ -810,14 +818,16 @@ public class UserResource extends BaseResource {
         }
         throw new ApiApplicationException(Response.Status.BAD_REQUEST.getStatusCode(),
                 String.format(ApiErrorResponse.GENERAL_ERROR.getDescription(),
-                        "Not authorized to change '" + UserMgmtService.ADMIN_UI_ROLE + "'"));
+                        "Not authorized to change '" + userMgmtSrv.getRoleAttributeName() + "'"));
     }
 
     private boolean canChangeAdminUIRole(String httpRequestMethod, HttpServletRequest servletRequest) {
 
         String loggedInUserInum = this.getContextUserInum(servletRequest);
         String clientId = this.getContextClientId(servletRequest);
-        logger.info(" UserResource::canChangeAdminUIRole() - loggedInUserInum:{}, clientId:{}, isRolePermissionExemptClient(clientId):{} ", loggedInUserInum, clientId, isRolePermissionExemptClient(clientId));
+        logger.info(
+                " UserResource::canChangeAdminUIRole() - loggedInUserInum:{}, clientId:{}, isRolePermissionExemptClient(clientId):{} ",
+                loggedInUserInum, clientId, isRolePermissionExemptClient(clientId));
 
         if (!authUtil.isUserRolePermissionValidationEnabled() || isRolePermissionExemptClient(clientId)) {
             return true;
@@ -834,48 +844,44 @@ public class UserResource extends BaseResource {
         }
     }
 
-    private void validateUserPermission(String userInum, String httpRequestMethod, HttpServletRequest servletRequest)
-            throws ApiApplicationException {
+    private void validateUserPermission(String candidateUserInum, String httpRequestMethod,
+            HttpServletRequest servletRequest) throws ApiApplicationException {
         if (logger.isInfoEnabled()) {
             logger.info(
-                    "UserResource::validateUserPermission() - userInum:{}, httpRequestMethod:{}, authUtil.isUserRolePermissionValidationEnabled():{}",
-                    escapeLog(userInum), httpRequestMethod, authUtil.isUserRolePermissionValidationEnabled());
+                    "UserResource::validateUserPermission() - candidateUserInum:{}, httpRequestMethod:{}, authUtil.isUserRolePermissionValidationEnabled():{}",
+                    escapeLog(candidateUserInum), httpRequestMethod, authUtil.isUserRolePermissionValidationEnabled());
         }
 
         // If user-role-permission validation is not enabled return
-        if (!authUtil.isUserRolePermissionValidationEnabled()) {
+        boolean performUserRoleCheck = performUserRoleCheck(servletRequest);
+        logger.error("\n\n UserResource::validateUserPermission() - performUserRoleCheck:{}", performUserRoleCheck);
+        if (performUserRoleCheck) {
             return;
         }
 
         String loggedInUserInum = this.getContextUserInum(servletRequest);
-        String clientId = this.getContextClientId(servletRequest);
-        logger.info(" loggedInUserInum:{}, clientId:{}, isRolePermissionExemptClient(clientId):{} ", loggedInUserInum, clientId, isRolePermissionExemptClient(clientId));
-
-        // If user excluded from role-permission check then return
-        if (StringUtils.isBlank(loggedInUserInum) ||  StringUtils.isBlank(clientId) || isRolePermissionExemptClient(clientId)) {
-            return;
-        }
+        logger.info(" loggedInUserInum:{}", loggedInUserInum);
 
         // Return if user is updating own profile
-        logger.info("UserResource::validateUserPermission() loggedInUserInum:{}, userInum :{}", loggedInUserInum,
-                userInum);
+        logger.info("UserResource::validateUserPermission() loggedInUserInum:{}, candidateUserInum :{}",
+                loggedInUserInum, candidateUserInum);
 
-        if (StringUtils.isNotBlank(userInum) && userInum.equals(loggedInUserInum)) {
+        if (StringUtils.isNotBlank(candidateUserInum) && candidateUserInum.equals(loggedInUserInum)) {
             logger.info("UserResource::validateUserPermission() - loggedInUserInum:{} user is updating own profile :{}",
-                    loggedInUserInum, userInum);
+                    loggedInUserInum, candidateUserInum);
             return;
         }
 
         // logged-in user updating other user profile - validate permission
-        validateUserPermission(loggedInUserInum, userInum, httpRequestMethod, servletRequest);
+        validateUserPermission(loggedInUserInum, candidateUserInum, httpRequestMethod, servletRequest);
     }
 
-    private void validateUserPermission(String loggedInUserInum, String userInum, String httpRequestMethod,
+    private void validateUserPermission(String loggedInUserInum, String candidateUserInum, String httpRequestMethod,
             HttpServletRequest servletRequest) throws ApiApplicationException {
 
         if (logger.isInfoEnabled()) {
-            logger.info("validateUserPermission - loggedInUserInum:{}, userInum:{}, httpRequestMethod:{}",
-                    loggedInUserInum, escapeLog(userInum), httpRequestMethod);
+            logger.info("validateUserPermission - loggedInUserInum:{}, candidateUserInum:{}, httpRequestMethod:{}",
+                    loggedInUserInum, escapeLog(candidateUserInum), httpRequestMethod);
         }
 
         // check if user has `admin` role or permission
@@ -883,9 +889,9 @@ public class UserResource extends BaseResource {
         logger.info("validateUserPermission - User isAdmin:{}", isAdmin);
 
         // if updating others profile and does not have role/permission
-        if (StringUtils.isNotBlank(userInum) && !isAdmin) {
+        if (StringUtils.isNotBlank(candidateUserInum) && !isAdmin) {
             String errMsg = String.format(USER_PERMISSION_ERROR_MSG.toString(),
-                    (loggedInUserInum != null) ? loggedInUserInum : "", userInum);
+                    (loggedInUserInum != null) ? loggedInUserInum : "", candidateUserInum);
             logger.error("validateUserPermission - errMsg:{}", errMsg);
 
             throw new ApiApplicationException(Response.Status.BAD_REQUEST.getStatusCode(),
@@ -895,7 +901,8 @@ public class UserResource extends BaseResource {
 
     private boolean isAdminUser(String loggedInUserInum, String httpRequestMethod, HttpServletRequest servletRequest)
             throws ApiApplicationException {
-        logger.error("\n\n UserResource::isAdminUser() - loggedInUserInum:{}, httpRequestMethod:{}", loggedInUserInum, httpRequestMethod);
+        logger.error("\n\n UserResource::isAdminUser() - loggedInUserInum:{}, httpRequestMethod:{}", loggedInUserInum,
+                httpRequestMethod);
         boolean isAdmin = false;
 
         if (StringUtils.isBlank(loggedInUserInum)) {
@@ -906,9 +913,9 @@ public class UserResource extends BaseResource {
         User loggedInUser = authUtil.getUserByInum(loggedInUserInum);
         logger.error("\n\n UserResource::isAdminUser() - loggedInUser:{}", loggedInUser);
         if (loggedInUser == null) {
-            throw new ApiApplicationException(Response.Status.BAD_REQUEST.getStatusCode(), String.format(
-                    ApiErrorResponse.GENERAL_ERROR.getDescription(),
-                    new StringBuilder("Logged-in user{").append(loggedInUserInum).append("} details not found")));
+            throw new ApiApplicationException(Response.Status.BAD_REQUEST.getStatusCode(),
+                    String.format(ApiErrorResponse.GENERAL_ERROR.getDescription(),
+                            new StringBuilder(LOGGED_IN_USER).append(loggedInUserInum).append("} details not found")));
         }
 
         // validation based role of user-inum header attribute
@@ -922,7 +929,8 @@ public class UserResource extends BaseResource {
             isAdmin = authUtil.containsAnyElement(loggedInUserRoleList, authUtil.getAdminRoleNames());
         }
 
-        logger.error("\n\n UserResource::isAdminUser() - loggedInUser.getUserId():{}, isAdmin:{}", loggedInUser.getUserId(), isAdmin);
+        logger.error("\n\n UserResource::isAdminUser() - loggedInUser.getUserId():{}, isAdmin:{}",
+                loggedInUser.getUserId(), isAdmin);
 
         // check permission if loggedInUser is null or does not have `admin` role
         if (!isAdmin) {
@@ -953,8 +961,9 @@ public class UserResource extends BaseResource {
         if (servletRequest == null) {
             return scopes;
         }
-        
-        logger.error("\n\n\n AuthUtil.getListFromObject(servletRequest.getAttribute(Constants.TOKEN_SCOPES):{}", AuthUtil.getListFromObject(servletRequest.getAttribute(Constants.TOKEN_SCOPES)) );
+
+        logger.error("\n\n\n UserResource::getContextScope() - AuthUtil.getListFromObject(servletRequest.getAttribute(Constants.TOKEN_SCOPES):{}",
+                AuthUtil.getListFromObject(servletRequest.getAttribute(Constants.TOKEN_SCOPES)));
         return AuthUtil.getListFromObject(servletRequest.getAttribute(Constants.TOKEN_SCOPES));
     }
 
@@ -963,7 +972,8 @@ public class UserResource extends BaseResource {
         if (servletRequest == null) {
             return scopes;
         }
-        logger.error("\n\n\n AuthUtil.getListFromObject(servletRequest.getAttribute(Constants.RESOURCE_SCOPES):{}", AuthUtil.getListFromObject(servletRequest.getAttribute(Constants.RESOURCE_SCOPES)) );
+        logger.error("\n\n\n UserResource::getResourceScope() - AuthUtil.getListFromObject(servletRequest.getAttribute(Constants.RESOURCE_SCOPES):{}",
+                AuthUtil.getListFromObject(servletRequest.getAttribute(Constants.RESOURCE_SCOPES)));
         return AuthUtil.getListFromObject(servletRequest.getAttribute(Constants.RESOURCE_SCOPES));
     }
 
@@ -972,7 +982,9 @@ public class UserResource extends BaseResource {
         if (servletRequest == null) {
             return userInum;
         }
-        logger.error("\n\n\n AuthUtil.getStringFromObject(servletRequest.getAttribute(Constants.USER_INUM)).orElse(null):{}", AuthUtil.getStringFromObject(servletRequest.getAttribute(Constants.USER_INUM)).orElse(null));
+        logger.error(
+                "\n\n\n UserResource::getContextUserInum() - AuthUtil.getStringFromObject(servletRequest.getAttribute(Constants.USER_INUM)).orElse(null):{}",
+                AuthUtil.getStringFromObject(servletRequest.getAttribute(Constants.USER_INUM)).orElse(null));
         return AuthUtil.getStringFromObject(servletRequest.getAttribute(Constants.USER_INUM)).orElse(null);
     }
 
@@ -981,7 +993,9 @@ public class UserResource extends BaseResource {
         if (servletRequest == null) {
             return clientId;
         }
-        logger.error("\n\n\n AuthUtil.getStringFromObject(servletRequest.getAttribute(Constants.CLIENT_ID)).orElse(null):{}", AuthUtil.getStringFromObject(servletRequest.getAttribute(Constants.CLIENT_ID)).orElse(null));
+        logger.error(
+                "\n\n\n UserResource::getContextClientId() - AuthUtil.getStringFromObject(servletRequest.getAttribute(Constants.CLIENT_ID)).orElse(null):{}",
+                AuthUtil.getStringFromObject(servletRequest.getAttribute(Constants.CLIENT_ID)).orElse(null));
         return AuthUtil.getStringFromObject(servletRequest.getAttribute(Constants.CLIENT_ID)).orElse(null);
     }
 
@@ -1032,4 +1046,29 @@ public class UserResource extends BaseResource {
         throwInternalServerException(ex);
     }
 
+    private boolean performUserRoleCheck(HttpServletRequest servletRequest) {
+        logger.info("UserResource::performUserRoleCheck() ");
+
+        boolean performCheck = false;
+        // If user-role-permission validation is not enabled return
+        if (!authUtil.isUserRolePermissionValidationEnabled()) {
+            return performCheck;
+        }
+
+        String loggedInUserInum = this.getContextUserInum(servletRequest);
+        String clientId = this.getContextClientId(servletRequest);
+        logger.info(
+                " UserResource::performUserRoleCheck() - loggedInUserInum:{}, clientId:{}, isRolePermissionExemptClient(clientId):{} ",
+                loggedInUserInum, clientId, isRolePermissionExemptClient(clientId));
+
+        // If user excluded from role-permission check then return
+        if (StringUtils.isBlank(loggedInUserInum) || StringUtils.isBlank(clientId)
+                || isRolePermissionExemptClient(clientId)) {
+            return performCheck;
+        }
+        performCheck = true;
+        logger.info(" UserResource::performUserRoleCheck - performCheck:{} ", performCheck);
+
+        return performCheck;
+    }
 }

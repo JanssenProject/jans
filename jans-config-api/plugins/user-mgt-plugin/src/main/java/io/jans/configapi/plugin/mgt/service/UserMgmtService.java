@@ -83,7 +83,6 @@ public class UserMgmtService {
 
     private static final String BIRTH_DATE = "birthdate";
     private static final String MOBILE = "mobile";
-    public static final String ADMIN_UI_ROLE = "jansAdminUIRole";
     static final int MAX_UPDATE_ATTEMPTS = 5;
 
     /**
@@ -324,7 +323,7 @@ public class UserMgmtService {
         }
 
         if (!allowRoleChange && !rolesBeforePatch.equals(getAdminUIRoles(user))) {
-            throw new InvalidAttributeException("Not authorized to change '" + ADMIN_UI_ROLE + "'");
+            throw new InvalidAttributeException("Not authorized to change '" + getRoleAttributeName() + "'");
         }
 
         // persist user
@@ -350,7 +349,7 @@ public class UserMgmtService {
             return roles;
         }
         for (CustomObjectAttribute attribute : user.getCustomAttributes()) {
-            if (attribute != null && ADMIN_UI_ROLE.equalsIgnoreCase(attribute.getName())
+            if (attribute != null && getRoleAttributeName().equalsIgnoreCase(attribute.getName())
                     && attribute.getValues() != null) {
                 attribute.getValues().stream().filter(Objects::nonNull).map(String::valueOf).forEach(roles::add);
             }
@@ -585,7 +584,7 @@ public class UserMgmtService {
                 user.setStatus(base.getStatus());
             }
             if (!allowRoleChange && !getAdminUIRoles(base).equals(getAdminUIRoles(user))) {
-                throw new InvalidAttributeException("Not authorized to change '" + ADMIN_UI_ROLE + "'");
+                throw new InvalidAttributeException("Not authorized to change '" + getRoleAttributeName() + "'");
             }
             try {
                 return saveWithVersion(user);
@@ -907,6 +906,10 @@ public class UserMgmtService {
         }
 
         return fieldValueFilters;
+    }
+    
+    public String getRoleAttributeName() {
+        return this.authUtil.getRoleAttributeName();
     }
 
 }
