@@ -43,8 +43,7 @@ jobs:
         python-version: ${{ matrix.python-version }}
     - name: Install dependencies
       run: |
-        python3 -m pip install --upgrade pip || echo "Failed to upgrade pip"
-        python3 -m pip install tox
+        python3 -m pip install --require-hashes -r ./.github/requirements/tox.txt
     - name: Test with pytest
       working-directory: jans-pycloudlib
       run: tox
