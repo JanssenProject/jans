@@ -177,12 +177,14 @@ See [Policy Store Formats](../reference/cedarling-policy-store.md#policy-store-f
 
 ### Authorization
 
-Cedarling provides two main interfaces for performing authorization checks:
+Cedarling provides two authorization methods. Both evaluate an action on a resource in a context. They differ in where the identity data comes from:
 
-- [**Multi-Issuer Authorization**](#multi-issuer-authorization) processes JWT tokens from multiple issuers. Token data is mapped to Cedar entities based on the token types declared in the policy store's [`trusted-issuers.json`](../reference/cedarling-policy-store.md#trusted-issuersjson).
+- [**Token-based authorization**](#token-based-authorization-multi-issuer): the application passes JSON Web Tokens (JWTs). The Cedarling validates them and maps them to Cedar entities under `context.tokens`.
 - [**Application-asserted principal**](#application-asserted-principal): the application passes the principal directly, for example a user from its own login or a workload or service without a token.
 
-#### Multi-Issuer Authorization
+#### Token-based authorization (multi-issuer)
+
+Use `AuthorizeMultiIssuer` with JWTs. Token data is mapped to Cedar entities based on the token types declared in the policy store's [`trusted-issuers.json`](../reference/cedarling-policy-store.md#trusted-issuersjson).
 
 **1. Define the resource:**
 

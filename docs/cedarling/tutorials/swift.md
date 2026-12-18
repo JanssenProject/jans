@@ -133,7 +133,7 @@ See [Policy Store Formats](../reference/cedarling-policy-store.md#policy-store-f
 
 ### Authorization
 
-Cedarling provides authorization interfaces for evaluating access requests based on a principal (entity), action, resource, and context.
+Cedarling provides two authorization methods. Both evaluate an action on a resource in a context. They differ in where the identity data comes from:
 
 - [**Token-based authorization**](#token-based-authorization-multi-issuer): the application passes JSON Web Tokens (JWTs). The Cedarling validates them and maps them to Cedar entities under `context.tokens`.
 - [**Application-asserted principal**](#application-asserted-principal): the application passes the principal directly, for example a user from its own login or a workload or service without a token.
