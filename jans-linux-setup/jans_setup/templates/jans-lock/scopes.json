@@ -70,5 +70,13 @@
     "description": "Permission to run TRACE investigation queries",
     "jansDefScope": false,
     "jansScopeTyp": "oauth"
+  },
+  {
+    "inum": "4000.01.10",
+    "jansId": "https://jans.io/oauth/lock/trace.export",
+    "displayName": "Lock API scope",
+    "description": "Permission to export TRACE records",
+    "jansDefScope": false,
+    "jansScopeTyp": "oauth"
   }
 ]

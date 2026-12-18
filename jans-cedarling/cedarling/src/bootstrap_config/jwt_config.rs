@@ -75,10 +75,6 @@ pub struct JwtConfig {
     pub status_list_refresh_interval_max: u64,
 }
 
-/// Default periodic JWKS refresh interval when neither `Cache-Control: max-age`
-/// nor the bootstrap config provides a value.
-pub(crate) const DEFAULT_JWKS_REFRESH_INTERVAL_SECS: u64 = 3600;
-
 /// Minimum allowed refresh interval, in seconds. Values below this are clamped.
 pub(crate) const MIN_JWKS_REFRESH_SECS: u64 = 5;
 

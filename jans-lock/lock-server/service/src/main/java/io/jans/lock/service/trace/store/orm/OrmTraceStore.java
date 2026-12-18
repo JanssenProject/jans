@@ -17,6 +17,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.OptionalLong;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -90,6 +91,8 @@ public class OrmTraceStore implements TraceStore {
 	public static final int MAX_INGEST_BATCH_ROWS = SqlOperationService.MAX_BATCH_INSERT_SIZE;
 
 	private static final int POLICY_SCAN_BATCH = 100;
+
+	static final int PENDING_SCAN_BATCH = 32;
 	private static final String ATTR_RECEIPT_HASH = "jansTraceReceiptHash";
 	private static final String ATTR_RECEIPT_STATE = "jansTraceReceiptState";
 	private static final String ATTR_RECEIVED_AT_MS = "jansTraceReceivedAtMs";
@@ -459,6 +462,52 @@ public class OrmTraceStore implements TraceStore {
 		return sorted;
 	}
 
+	/*
+	 * A case-insensitive collation can match rows of a domain id spelled differently, and the limit
+	 * applies before toStoredList drops them, so the scan goes on until the exact domain fills the
+	 * page. The domain has at most one record per receipt sequence. When a full batch ends on a
+	 * sequence without an exact-domain row, the limit may have cut that row, so that sequence is
+	 * read on its own.
+	 */
+	@Override
+	public List<StoredTraceRecord> findRecordsByReceiptRange(String domainId, long afterExclusive, long upToInclusive,
+			int limit) {
+		if (limit <= 0 || afterExclusive >= upToInclusive) {
+			return Collections.emptyList();
+		}
+		Filter domain = Filter.createEqualityFilter(ATTR_DOMAIN_ID, domainId);
+		List<StoredTraceRecord> result = new ArrayList<>();
+		long lower = afterExclusive + 1;
+		try {
+			while (result.size() < limit) {
+				int batch = limit - result.size();
+				Filter range = Filter.createANDFilter(domain, Filter.createGreaterOrEqualFilter(ATTR_RECEIPT_SEQ, lower),
+						Filter.createLessOrEqualFilter(ATTR_RECEIPT_SEQ, upToInclusive));
+				List<TraceRecordEntry> entries = persistenceEntryManager.findEntries(recordsBase(),
+						TraceRecordEntry.class, range, null, ATTR_RECEIPT_SEQ, SortOrder.ASCENDING, 0, batch, batch);
+				result.addAll(toStoredList(domainId, entries));
+				if (entries.size() < batch) {
+					break;
+				}
+				long boundary = entries.get(entries.size() - 1).getReceiptSeq();
+				boolean boundaryRead = entries.stream()
+						.anyMatch(entry -> entry.getReceiptSeq() == boundary && domainId.equals(entry.getDomainId()));
+				if (!boundaryRead) {
+					Filter group = Filter.createANDFilter(domain, Filter.createEqualityFilter(ATTR_RECEIPT_SEQ, boundary));
+					result.addAll(toStoredList(domainId,
+							persistenceEntryManager.findEntries(recordsBase(), TraceRecordEntry.class, group)));
+				}
+				if (boundary >= upToInclusive) {
+					break;
+				}
+				lower = boundary + 1;
+			}
+		} catch (BasePersistenceException e) {
+			throw new TraceStorageException("read_failed", "Failed to read records by receipt range", e);
+		}
+		return result.size() > limit ? new ArrayList<>(result.subList(0, limit)) : result;
+	}
+
 	@Override
 	public List<StoredTraceRecord> findRecordsByPolicy(String domainId, PolicyRecordQuery query, int start, int count) {
 		if (count <= 0) {
@@ -709,6 +758,49 @@ public class OrmTraceStore implements TraceStore {
 		TraceReceiptEntry entity = heads.get(0);
 		return Optional.of(new ReceiptHead(entity.getReceiptSeq() == null ? 0L : entity.getReceiptSeq(),
 				entity.getReceiptHash()));
+	}
+
+	/*
+	 * Skips PENDING receipts that a case-insensitive collation matched for another spelling of the
+	 * domain, in the same way as findRecordsByReceiptRange.
+	 */
+	@Override
+	public OptionalLong findLowestPendingReceiptSequence(String domainId, long upToInclusive) {
+		Filter pending = Filter.createANDFilter(Filter.createEqualityFilter(ATTR_DOMAIN_ID, domainId),
+				Filter.createEqualityFilter(ATTR_RECEIPT_STATE, TraceReceiptState.PENDING.name()));
+		long lower = Long.MIN_VALUE;
+		try {
+			while (true) {
+				Filter range = Filter.createANDFilter(pending, Filter.createGreaterOrEqualFilter(ATTR_RECEIPT_SEQ, lower),
+						Filter.createLessOrEqualFilter(ATTR_RECEIPT_SEQ, upToInclusive));
+				List<TraceReceiptEntry> entries = persistenceEntryManager.findEntries(receiptsBase(),
+						TraceReceiptEntry.class, range, new String[] { ATTR_DOMAIN_ID, ATTR_RECEIPT_SEQ },
+						ATTR_RECEIPT_SEQ, SortOrder.ASCENDING, 0, PENDING_SCAN_BATCH, PENDING_SCAN_BATCH);
+				OptionalLong lowest = lowestExactReceipt(domainId, entries);
+				if (lowest.isPresent() || entries.size() < PENDING_SCAN_BATCH) {
+					return lowest;
+				}
+				long boundary = entries.get(entries.size() - 1).getReceiptSeq();
+				Filter group = Filter.createANDFilter(pending, Filter.createEqualityFilter(ATTR_RECEIPT_SEQ, boundary));
+				lowest = lowestExactReceipt(domainId,
+						persistenceEntryManager.findEntries(receiptsBase(), TraceReceiptEntry.class, group));
+				if (lowest.isPresent() || boundary >= upToInclusive) {
+					return lowest;
+				}
+				lower = boundary + 1;
+			}
+		} catch (BasePersistenceException e) {
+			throw new TraceStorageException("read_failed", "Failed to read the lowest pending receipt", e);
+		}
+	}
+
+	private static OptionalLong lowestExactReceipt(String domainId, List<TraceReceiptEntry> ascending) {
+		for (TraceReceiptEntry entry : ascending) {
+			if (entry.getReceiptSeq() != null && domainId.equals(entry.getDomainId())) {
+				return OptionalLong.of(entry.getReceiptSeq());
+			}
+		}
+		return OptionalLong.empty();
 	}
 
 	@Override

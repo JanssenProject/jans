@@ -61,6 +61,9 @@ public class TraceEmitter {
 	/** Records waiting for delivery. A full queue drops the newest record and counts it; it never blocks a ceremony. */
 	static final int QUEUE_CAPACITY = 1000;
 
+	/** Names the key that verifies the record. Lock requires it and looks the key up by producer and kid. */
+	static final String FIELD_KID = "kid";
+
 	private final ExecutorService executor = new ThreadPoolExecutor(1, 1, 0L, TimeUnit.MILLISECONDS,
 			new ArrayBlockingQueue<>(QUEUE_CAPACITY), r -> {
 				Thread thread = new Thread(r, "trace-emitter");
@@ -173,6 +176,7 @@ public class TraceEmitter {
 			Pipeline current = pipeline(configuration);
 			ObjectNode unsigned = current.builder.build(new TraceRecordBuilder.Ceremony(type, outcome, sessionId,
 					appConfiguration.getIssuer(), authenticatorAttachment, credentialId, attestation));
+			unsigned.put(FIELD_KID, configuration.getFido2TraceKeyAlias());
 			ObjectNode signed = current.chainState.signAndAdvance(unsigned);
 			TraceLockTransport.Outcome result = transport.deliver(signed.toString(), queuedIdentity);
 			if (result != TraceLockTransport.Outcome.ACCEPTED) {
