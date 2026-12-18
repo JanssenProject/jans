@@ -10,6 +10,7 @@ import com.google.common.collect.Lists;
 import io.jans.as.common.service.common.ApplicationFactory;
 import io.jans.as.model.common.FeatureFlagType;
 import io.jans.as.model.configuration.AppConfiguration;
+import io.jans.as.server.attestation.AttestationChallengeRepairTimer;
 import io.jans.as.server.model.auth.AuthenticationMode;
 import io.jans.as.server.model.config.ConfigurationFactory;
 import io.jans.as.server.service.cdi.event.AuthConfigurationEvent;
@@ -162,6 +163,9 @@ public class AppInitializer {
     private ClientLastUpdateAtTimer clientLastUpdateAtTimer;
 
     @Inject
+    private AttestationChallengeRepairTimer attestationChallengeRepairTimer;
+
+    @Inject
     private KeyGeneratorTimer keyGeneratorTimer;
 
     @Inject
@@ -262,6 +266,7 @@ public class AppInitializer {
         keyGeneratorTimer.initTimer();
         statTimer.initTimer();
         expirationNotificatorTimer.initTimer();
+        attestationChallengeRepairTimer.initTimer();
 
         // Initialize Document Store Manager
         documentStoreManager.initTimer(Arrays.asList(DOCUMENT_STORE_MANAGER_JANS_AUTH_TYPE));
