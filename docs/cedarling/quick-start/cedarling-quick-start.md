@@ -30,7 +30,7 @@ For `2` and `3`, we will use [Janssen Tarp](https://github.com/JanssenProject/ja
 
 ## Implement RBAC using signed tokens (TBAC)
 
-In this guide, we will use [Token-Based Access Control (TBAC)](../README.md#proof-based-authorization-token-based-access-control-tbac) to
+In this guide, we will use [Token-Based Access Control (TBAC)](../README.md#token-based-access-control-tbac) to
 implement role-based access control (RBAC). This is the recommended approach for most production deployments since it includes actual JWT validation against trusted issuers.
 
 For better understanding of the TBAC flow, see the diagram below.

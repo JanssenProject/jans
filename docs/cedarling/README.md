@@ -16,9 +16,10 @@ environments like browser-based applications, mobile apps, API gateways, and emb
 devices. At less than 2M in size, it's small enough to load into your browser or
 mobile application. When embedded, the Cedarling avoids slow cloud policy decisions,
 enabling sub-millisecond performance. The Cedarling never fetches data to make a
-decision as this is a performance killer and would make the PDP unreliable. Much of the
-data needed for Cedarling authorization decisions is contained in the tokens (e.g. JWTs).
-It's also possible to push data into the Cedarling for additional context.
+decision as this is a performance killer and would make the PDP unreliable. Each request
+contains the action, the resource, the context, and either a principal supplied by the
+application or tokens (for example JWTs) that the Cedarling validates. The application can
+also push data into the Cedarling ahead of the request.
 
 The Cedarling can be:
 
@@ -37,13 +38,6 @@ Janssen Lock Server, the evidence collector, to centralize decision logs (record
 denied access to a capability) and, when [TRACE](./reference/cedarling-trace.md)
 is enabled, signed evidence of each decision whose request carries a TRACE context. Lock Server
 can enable enterprises to perform threat detection and stream the logs to a SIEM or ITDR.
-
-The Cedarling supports JWT validation and claims mapping. Validation includes checking the
-signature against a list of trusted issuers, validating the contents of the token (e.g.
-checking the `exp` and `nbf`), and checking if the JWT is active or revoked via the
-[OAuth Status List](https://www.ietf.org/archive/id/draft-ietf-oauth-status-list-19.html)
-specification. Claims mapping provides a mechanism to map data from the JWT payload to Cedar
-entities, making the data available for policy evaluation.
 
 !!! tip "About Cedar"
 
@@ -82,9 +76,9 @@ Cedarling to read its [bootstrap properties](./reference/cedarling-properties.md
 [policy store](./reference/cedarling-policy-store.md). If configured for JWT validation, the Cedarling
 will fetch the most recent issuer public keys and metadata.
 
-The `authorize` method is used when the application asserts the principal identity directly. This is useful when JWTs have already been validated by the application, or when working with non-token based principals. It answers the question: "Is this action, on this resource, given this context, allowed for this principal?" The Cedarling returns the decision-*allow* or *deny*. If denied, the Cedarling returns "diagnostics"-additional context to clarify why the decision was not allowed.
+The `authorize` method is used when the application asserts the principal identity directly. It answers the question: "Is this action, on this resource, given this context, allowed for this principal?" The Cedarling returns the decision-*allow* or *deny*. If denied, the Cedarling returns "diagnostics"-additional context to clarify why the decision was not allowed.
 
-The `authorize_multi_issuer` method is designed for JWT-based authorization. Applications provide one or more JWT tokens, and the Cedarling validates each token, converts them to Cedar entities, and evaluates policies based on the token entities. This approach is useful for federation scenarios, API gateways handling tokens from multiple identity providers, or applications where authorization depends on capabilities asserted by different issuers. Policies can reference individual tokens using predictable naming conventions like `context.tokens.acme_access_token` or `context.tokens.google_id_token`.
+The `authorize_multi_issuer` method is designed for JWT-based authorization. Applications provide one or more JWT tokens, and the Cedarling validates each token, converts them to Cedar entities, and evaluates policies based on the token entities. Policies can reference individual tokens using predictable naming conventions like `context.tokens.acme_access_token` or `context.tokens.google_id_token`.
 
 The `data` interface enables developers to push external data into the Cedarling's evaluation context. This data is automatically injected under the `context.data` namespace during policy evaluation, allowing policies to make decisions based on dynamically pushed data. Data can be stored with optional TTL (Time To Live) for automatic expiration. See the Cedarling [interfaces](./reference/cedarling-interfaces.md#context-data-api) documentation for more information.
 
@@ -119,16 +113,39 @@ The following diagram is a high-level picture of the Cedarling components:
   **Lock Server** is the evidence collector: it receives logs, telemetry, and evidence
   for central storage, and can also provide the Policy Store.
 
-## Proof-based authorization: Token-Based Access Control (TBAC)
+## Authorization with and without tokens
 
-TBAC helps developers implement security based on JWTs from trusted issuers like identity
-providers, hardware platforms, and federations.
+The `authorize` and `authorize_multi_issuer` methods differ in where the identity data comes
+from and who vouches for it.
 
-The Cedarling `authorize_multi_issuer` interface allows the developer to pass one or more tokens, even if they are signed by different issuers.
-This enables the developer to assert not only the human identity, for example an `id_token`, but
-other tokens like access tokens or transaction tokens, or whatever new kind of tokens
-may next evolve. The Cedarling answers this question: *"Given this bundle of tokens, is this action on this resource allowed in this context?"*
-Or you could say more simply, *"Does this bundle of tokens authorize this capability?"*
+### Application-asserted principal
+
+With `authorize`, the application builds the principal, resource, and context as entity
+data. The Cedarling evaluates that data as given. The decision is as trustworthy as the
+application that supplied the data. Use `authorize` when:
+
+* The application authenticates users itself, for example with sessions or API keys.
+* The principal is a workload, agent, device, or service that has no token.
+* A gateway or the application has already validated the caller's tokens.
+
+### Token-based access control (TBAC)
+
+With `authorize_multi_issuer`, the application passes one or more JWTs from trusted issuers
+such as identity providers, hardware platforms, and federations. The Cedarling verifies each
+token itself. The decision then depends on signed evidence from the issuers instead of the
+application's assertion. Use `authorize_multi_issuer` for federation, for API gateways that
+accept tokens from multiple identity providers, and for decisions that depend on capabilities
+asserted by different issuers.
+
+Validation includes checking the signature against a list of trusted issuers, validating the
+contents of the token (for example `exp` and `nbf`), and checking if the JWT is active or
+revoked with the
+[OAuth Status List](https://www.ietf.org/archive/id/draft-ietf-oauth-status-list-19.html)
+specification. Claims mapping turns data from the JWT payload into Cedar entity attributes
+that policies can read.
+
+Besides the human identity, for example an `id_token`, the application can pass access
+tokens, transaction tokens, or whatever new kind of tokens may next evolve. The Cedarling answers this question: *"Given this bundle of tokens, is this action on this resource allowed in this context?"*
 
 ## Cedarling and Zero Trust
 
