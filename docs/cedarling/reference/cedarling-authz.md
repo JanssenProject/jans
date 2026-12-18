@@ -404,8 +404,8 @@ let context = {
 
 ## Application-asserted principal (authorize)
 
-With `authorize`, the application supplies the principal, resource, and context as entity data,
-and the Cedarling evaluates them without token validation. Use `authorize` when:
+With `authorize`, the application supplies the principal and resource as entity data and the
+context as a JSON object, and the Cedarling evaluates them without token validation. Use `authorize` when:
 
 - Your application has already verified the principals through other means (for example, a host
   that assigns identities to the workloads or agents it runs)
@@ -559,7 +559,7 @@ Each slot is `Ok(AuthorizeResult)` (Cedar reached a decision) or `Err(BatchItemE
 | `action_parse` | `action` didn't parse as a Cedar `EntityUid`. |
 | `resource_build` | `resource` `EntityData` failed to build a Cedar entity. |
 | `context_build` | Per-item `context` couldn't be built. |
-| `principal_build` | Role entities for the application-supplied principal failed to build. |
+| `principal_build` | The application-supplied principal failed to build a Cedar entity. |
 | `schema_validation` | Assembled `Entities` failed schema validation. |
 | `multi_issuer_entity` | Multi-issuer resource entity build failed. |
 | `request_validation` | Cedar rejected the assembled request against the schema's `appliesTo`. |

@@ -120,8 +120,8 @@ from and who vouches for it.
 
 ### Application-asserted principal
 
-With `authorize`, the application builds the principal, resource, and context as entity
-data. The Cedarling evaluates that data as given. The decision is as trustworthy as the
+With `authorize`, the application builds the principal and resource as entity data and
+passes the context as a JSON object. The Cedarling evaluates that data as given. The decision is as trustworthy as the
 application that supplied the data. Use `authorize` when:
 
 * The application authenticates users itself, for example with sessions or API keys.
