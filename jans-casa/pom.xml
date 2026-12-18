@@ -33,7 +33,7 @@
         <ldapsdk.version>7.0.4</ldapsdk.version>
         <resteasy.version>6.2.12.Final</resteasy.version>
         <tika.version>3.3.0</tika.version>
-        <bc.version>1.86</bc.version>
+        <bc.version>1.87</bc.version>
     </properties>
 
     <repositories>
