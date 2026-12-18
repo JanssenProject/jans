@@ -23,9 +23,11 @@
     "vite": "8.3.8",
     "webpack": "5.110.3",
     "webpack-cli": "7.2.3",
-    "wrangler": "4.175.0"
+    "wrangler": "4.148.0"
   },
   "overrides": {
-    "sharp": "0.35.5"
+    "sharp": "0.35.5",
+    "undici": "7.30.2",
+    "ws": "8.23.1"
   }
 }

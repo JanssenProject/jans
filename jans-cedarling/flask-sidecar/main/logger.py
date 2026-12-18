@@ -22,7 +22,7 @@ from structlog import (
     get_logger,
     stdlib,
     processors,
-    PrintLoggerFactory,
+    WriteLoggerFactory,
     make_filtering_bound_logger,
     contextvars,
 )
@@ -38,7 +38,7 @@ configure(
         processors.TimeStamper(fmt="iso", utc=True),
         processors.JSONRenderer(),
     ],
-    logger_factory=PrintLoggerFactory(),
+    logger_factory=WriteLoggerFactory(),
 )
 
 logger: stdlib.BoundLogger = get_logger()

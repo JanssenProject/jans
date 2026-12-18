@@ -150,10 +150,19 @@ jobs:
           fetch-depth: 0
           sparse-checkout: |
             docker-jans-${{ matrix.docker-images }}
-            .github/requirements
             automation
             demos
             jans-cedarling
+
+      # Locks come from the workflow revision, so older release refs still install pinned tools.
+      - name: Checkout CI requirement locks
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          ref: ${{ github.sha }}
+          path: .ci-locks
+          persist-credentials: false
+          sparse-checkout: .github/requirements
+
       - name: Check docker directories that changed
         id: build_docker_image
         env:
@@ -239,7 +248,8 @@ jobs:
       - name: Install dependencies
         if: steps.build_docker_image.outputs.build
         run: |
-            python3 -m pip install --require-hashes -r ./.github/requirements/automation.txt --user
+            python3 -m pip install --require-hashes -r ./.ci-locks/.github/requirements/build-backend.txt --user
+            python3 -m pip install --require-hashes --no-build-isolation -r ./.ci-locks/.github/requirements/automation.txt --user
 
       - name: Prepare
         if: steps.build_docker_image.outputs.build
@@ -334,7 +344,8 @@ jobs:
         if: github.event_name == 'workflow_dispatch' && matrix.docker-images != 'loadtesting-jmeter'
         run: |
           sudo apt-get update
-          sudo pip3 install --ignore-installed --require-hashes -r ./.github/requirements/automation.txt
+          sudo pip3 install --ignore-installed --require-hashes -r ./.ci-locks/.github/requirements/build-backend.txt
+          sudo pip3 install --ignore-installed --require-hashes --no-build-isolation -r ./.ci-locks/.github/requirements/automation.txt
           sudo apt-get update
           sudo apt-get install jq
 
