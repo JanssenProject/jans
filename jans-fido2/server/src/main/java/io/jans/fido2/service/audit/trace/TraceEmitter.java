@@ -61,6 +61,9 @@ public class TraceEmitter {
 	/** Records waiting for delivery. A full queue drops the newest record and counts it; it never blocks a ceremony. */
 	static final int QUEUE_CAPACITY = 1000;
 
+	/** Names the key that verifies the record. Lock requires it and looks the key up by producer and kid. */
+	static final String FIELD_KID = "kid";
+
 	private final ExecutorService executor = new ThreadPoolExecutor(1, 1, 0L, TimeUnit.MILLISECONDS,
 			new ArrayBlockingQueue<>(QUEUE_CAPACITY), r -> {
 				Thread thread = new Thread(r, "trace-emitter");
@@ -103,6 +106,14 @@ public class TraceEmitter {
 	 */
 	public void emit(TraceRecordBuilder.CeremonyType type, TraceRecordBuilder.Outcome outcome, String sessionId,
 			String authenticatorAttachment, String credentialId) {
+		emit(type, outcome, sessionId, authenticatorAttachment, credentialId, null);
+	}
+
+	/**
+	 * Same as the 5-argument emit, with the attestation detail of a registration (null for assertions).
+	 */
+	public void emit(TraceRecordBuilder.CeremonyType type, TraceRecordBuilder.Outcome outcome, String sessionId,
+			String authenticatorAttachment, String credentialId, TraceAttestationDetail attestation) {
 		Fido2Configuration configuration = appConfiguration.getFido2Configuration();
 		if (configuration == null || !configuration.isFido2TraceEnabled()) {
 			return;
@@ -116,7 +127,8 @@ public class TraceEmitter {
 			return;
 		}
 		List<String> identity = deliveryIdentity(configuration, appConfiguration.getIssuer());
-		Runnable task = () -> deliver(identity, type, outcome, sessionId, authenticatorAttachment, credentialId);
+		Runnable task = () -> deliver(identity, type, outcome, sessionId, authenticatorAttachment, credentialId,
+				attestation);
 		try {
 			if (delivery != null) {
 				delivery.execute(task);
@@ -147,7 +159,7 @@ public class TraceEmitter {
 
 	void deliver(List<String> queuedIdentity, TraceRecordBuilder.CeremonyType type,
 			TraceRecordBuilder.Outcome outcome, String sessionId, String authenticatorAttachment,
-			String credentialId) {
+			String credentialId, TraceAttestationDetail attestation) {
 		try {
 			// The transport reads the endpoint and credentials from the current configuration. A record queued
 			// under different settings would be posted to the new ones, so it is dropped before it is signed.
@@ -163,7 +175,8 @@ public class TraceEmitter {
 			}
 			Pipeline current = pipeline(configuration);
 			ObjectNode unsigned = current.builder.build(new TraceRecordBuilder.Ceremony(type, outcome, sessionId,
-					appConfiguration.getIssuer(), authenticatorAttachment, credentialId));
+					appConfiguration.getIssuer(), authenticatorAttachment, credentialId, attestation));
+			unsigned.put(FIELD_KID, configuration.getFido2TraceKeyAlias());
 			ObjectNode signed = current.chainState.signAndAdvance(unsigned);
 			TraceLockTransport.Outcome result = transport.deliver(signed.toString(), queuedIdentity);
 			if (result != TraceLockTransport.Outcome.ACCEPTED) {
@@ -194,7 +207,8 @@ public class TraceEmitter {
 			Path stateFile = Path.of(configuration.getFido2TraceKeyStorePath()).resolveSibling(CHAIN_STATE_FILE_NAME);
 			TraceChainState chainState = new TraceChainState(stateFile, producerId, signer);
 			TraceRecordBuilder builder = new TraceRecordBuilder(producerId, producerId, Clock.systemUTC(),
-					() -> UUID.randomUUID().toString(), configuration.isFido2TraceIncludeCredentialIdHash());
+					() -> UUID.randomUUID().toString(), configuration.isFido2TraceIncludeCredentialIdHash(),
+					configuration.isFido2TraceIncludeAttestationDetail());
 			current = new Pipeline(configuration, builder, chainState);
 			pipelineRef.set(current);
 			return current;

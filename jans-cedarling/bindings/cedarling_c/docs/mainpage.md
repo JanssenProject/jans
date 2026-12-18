@@ -29,7 +29,7 @@ int main(void) {
     cedarling_free_instance_result(&instance);
 
     CedarlingResult result;
-    if (cedarling_authorize_unsigned(id, request_json, &result) == 0) {
+    if (cedarling_authorize(id, request_json, &result) == 0) {
         printf("%s\n", (char *)result.data);
     }
     cedarling_free_result(&result);

@@ -5,6 +5,8 @@
 
 use std::time::Duration;
 
+use crate::common::MAX_TTL_SECS;
+
 /// Configuration for the `DataStore` component.
 ///
 /// Controls storage limits, TTL behavior, capacity management, and metrics.
@@ -81,7 +83,7 @@ pub enum ConfigValidationError {
     DefaultTtlExceedsMax {
         /// The default TTL value that exceeds the maximum
         default: Duration,
-        /// The maximum TTL value
+        /// The longest TTL the store accepts: `max_ttl`, or 10 years when it is not set
         max: Duration,
     },
     /// `memory_alert_threshold` is outside valid range
@@ -95,11 +97,13 @@ pub enum ConfigValidationError {
 impl DataStoreConfig {
     /// Validate the configuration for consistency.
     ///
-    /// Returns `ConfigValidationError` when `default_ttl` exceeds `max_ttl` (if both are set)
-    /// or when `memory_alert_threshold` is outside the range 0.0..=100.0.
+    /// Returns `ConfigValidationError` when `default_ttl` exceeds the longest TTL the store
+    /// accepts (`max_ttl`, or 10 years when it is not set) or when `memory_alert_threshold`
+    /// is outside the range 0.0..=100.0.
     pub fn validate(&self) -> Result<(), ConfigValidationError> {
-        // Check if default_ttl exceeds max_ttl
-        if let (Some(default), Some(max)) = (self.default_ttl, self.max_ttl)
+        // A default over the limit would fail every push that gives no TTL.
+        let max = self.effective_max_ttl();
+        if let Some(default) = self.default_ttl
             && default > max
         {
             return Err(ConfigValidationError::DefaultTtlExceedsMax { default, max });
@@ -113,6 +117,12 @@ impl DataStoreConfig {
         }
 
         Ok(())
+    }
+
+    /// The longest TTL the store accepts: `max_ttl`, or 10 years when it is not set.
+    pub(crate) fn effective_max_ttl(&self) -> Duration {
+        self.max_ttl
+            .unwrap_or(Duration::from_secs(MAX_TTL_SECS.unsigned_abs()))
     }
 }
 
@@ -186,6 +196,35 @@ mod tests {
         assert!(
             matches!(config.validate(), Ok(())),
             "expected DataStoreConfig::validate() to succeed when only default_ttl is set"
+        );
+    }
+
+    #[test]
+    fn default_ttl_over_the_storage_limit_is_refused_without_max_ttl() {
+        let limit = Duration::from_secs(MAX_TTL_SECS.unsigned_abs());
+        let over = limit + Duration::from_secs(1);
+        let config = DataStoreConfig {
+            default_ttl: Some(over),
+            max_ttl: None,
+            ..Default::default()
+        };
+        assert!(
+            matches!(
+                config.validate(),
+                Err(ConfigValidationError::DefaultTtlExceedsMax { default, max })
+                    if default == over && max == limit
+            ),
+            "a default_ttl over the 10-year storage limit should be refused when max_ttl is not set"
+        );
+
+        let config = DataStoreConfig {
+            default_ttl: Some(limit),
+            max_ttl: None,
+            ..Default::default()
+        };
+        assert!(
+            matches!(config.validate(), Ok(())),
+            "a default_ttl equal to the 10-year storage limit should be accepted"
         );
     }
 

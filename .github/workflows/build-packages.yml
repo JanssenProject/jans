@@ -65,6 +65,9 @@ on:
 permissions:
   contents: read
 
+env:
+  INPUT_TARGET_TAG: ${{ inputs.target_tag }}
+
 jobs:
   publish_binary_packages:
     if: |
@@ -159,7 +162,7 @@ jobs:
       id: previoustag
       run: |
         if [[ "${{ github.event_name }}" == "workflow_dispatch" ]]; then
-          TAG_NAME="${{ inputs.target_tag }}"
+          TAG_NAME="${INPUT_TARGET_TAG}"
         else
           TAG_NAME=${{ github.event.workflow_run.head_branch }}
         fi
@@ -216,7 +219,7 @@ jobs:
 
     - name: Upload assets to release
       env:
-        GH_TOKEN: ${{ secrets.MOAUTO2_WORKFLOW_TOKEN || secrets.MOAUTO_WORKFLOW_TOKEN }}
+        GH_TOKEN: ${{ secrets.MOAUTO2_WORKFLOW_TOKEN }}
       run: |
         OS="${{ matrix.name }}"
         VERSION="${{ steps.previoustag.outputs.version }}"
@@ -337,7 +340,7 @@ jobs:
       id: previoustag
       run: |
         if [[ "${{ github.event_name }}" == "workflow_dispatch" ]]; then
-          TAG_NAME="${{ inputs.target_tag }}"
+          TAG_NAME="${INPUT_TARGET_TAG}"
         else
           TAG_NAME=${{ github.event.workflow_run.head_branch }}
         fi
@@ -355,7 +358,7 @@ jobs:
       continue-on-error: true
       uses: svenstaro/upload-release-action@29e53e917877a24fad85510ded594ab3c9ca12de # v2
       with:
-        repo_token: ${{ secrets.MOAUTO2_WORKFLOW_TOKEN || secrets.MOAUTO_WORKFLOW_TOKEN }}
+        repo_token: ${{ secrets.MOAUTO2_WORKFLOW_TOKEN }}
         file: ${{github.workspace}}/jans-linux-setup/jans-linux-${{ matrix.name }}-${{ matrix.name == 'macos' && 'setup' || 'X86-64-setup' }}.pyz
         asset_name: ${{ env.SETUP_PREFIX }}-${{ matrix.name }}-${{ matrix.name == 'macos' && 'setup' || 'X86-64-setup' }}.pyz
         tag: ${{ steps.previoustag.outputs.tag }}
@@ -365,7 +368,7 @@ jobs:
       continue-on-error: true
       uses: svenstaro/upload-release-action@29e53e917877a24fad85510ded594ab3c9ca12de # v2
       with:
-        repo_token: ${{ secrets.MOAUTO2_WORKFLOW_TOKEN || secrets.MOAUTO_WORKFLOW_TOKEN }}
+        repo_token: ${{ secrets.MOAUTO2_WORKFLOW_TOKEN }}
         file: ${{github.workspace}}/jans-cli-tui/jans-cli-tui-${{ matrix.name == 'macos' && 'macos' || format('linux-{0}-X86-64', matrix.name) }}.pyz
         asset_name: ${{ env.TUI_PREFIX }}-${{ matrix.name == 'macos' && 'macos' || format('{0}-X86-64', matrix.name) }}.pyz
         tag: ${{ steps.previoustag.outputs.tag }}
@@ -467,7 +470,7 @@ jobs:
         echo "---------------------"
 
         if [[ "${{ github.event_name }}" == "workflow_dispatch" ]]; then
-          TAG_NAME="${{ inputs.target_tag }}"
+          TAG_NAME="${INPUT_TARGET_TAG}"
         else
           TAG_NAME=${{ github.event.workflow_run.head_branch }}
         fi
@@ -522,10 +525,10 @@ jobs:
       id: archive_pkg
       working-directory: ${{ github.workspace }}/jans-cedarling/bindings/cedarling_wasm
       env:
-        GH_TOKEN: ${{ secrets.MOAUTO2_WORKFLOW_TOKEN || secrets.MOAUTO_WORKFLOW_TOKEN }}
+        GH_TOKEN: ${{ secrets.MOAUTO2_WORKFLOW_TOKEN }}
       run: |
         if [[ "${{ github.event_name }}" == "workflow_dispatch" ]]; then
-          VERSION="${{ inputs.target_tag }}"
+          VERSION="${INPUT_TARGET_TAG}"
         else
           VERSION=${{ github.event.workflow_run.head_branch }}
         fi
@@ -550,7 +553,7 @@ jobs:
       working-directory: ${{ github.workspace }}/jans-cedarling/bindings/cedarling_wasm
       run: |
         if [[ "${{ github.event_name }}" == "workflow_dispatch" ]]; then
-          VERSION="${{ inputs.target_tag }}"
+          VERSION="${INPUT_TARGET_TAG}"
         else
           VERSION=${{ github.event.workflow_run.head_branch }}
         fi
@@ -596,14 +599,19 @@ jobs:
     - name: Build with Ubuntu
       continue-on-error: true
       env:
-        GH_TOKEN: ${{ secrets.MOAUTO2_WORKFLOW_TOKEN || secrets.MOAUTO_WORKFLOW_TOKEN }}
+        GH_TOKEN: ${{ secrets.MOAUTO2_WORKFLOW_TOKEN }}
+        AMO_KEY: ${{ secrets.MOZILLA_API_KEY }}
+        AMO_SECRET: ${{ secrets.MOZILLA_API_SECRET }}
       run: |
+        # Unexported copies: only web-ext sign sees the AMO creds.
+        amo_key=$AMO_KEY amo_secret=$AMO_SECRET
+        unset AMO_KEY AMO_SECRET
         sudo apt-get update
         sudo apt-get install -y zip jq
         cd demos
 
         if [[ "${{ github.event_name }}" == "workflow_dispatch" ]]; then
-          VER="${{ inputs.target_tag }}"
+          VER="${INPUT_TARGET_TAG}"
         else
           VER=${{ github.event.workflow_run.head_branch }}
         fi
@@ -637,7 +645,7 @@ jobs:
         npm install
         npm run build
         cd ./dist/firefox
-        web-ext sign --channel=unlisted  --api-key="${{ secrets.MOZILLA_API_KEY }}" --api-secret="${{ secrets.MOZILLA_API_SECRET }}" || echo "Sign your extension for self-distribution to mozilla failed"  # // # gitleaks:allow
+        WEB_EXT_API_KEY="$amo_key" WEB_EXT_API_SECRET="$amo_secret" web-ext sign --channel=unlisted || echo "Sign your extension for self-distribution to mozilla failed"
         cd ../..
         npm run pack
         mv ./release/janssen-tarp-chrome-*.zip ../demo-janssen-tarp-chrome-$VER.zip
@@ -651,7 +659,7 @@ jobs:
       id: compute_demo_digest
       run: |
         if [[ "${{ github.event_name }}" == "workflow_dispatch" ]]; then
-          VER="${{ inputs.target_tag }}"
+          VER="${INPUT_TARGET_TAG}"
         else
           VER=${{ github.event.workflow_run.head_branch }}
         fi
@@ -761,7 +769,7 @@ jobs:
       shell: bash
       run: |
         if [[ "${{ github.event_name }}" == "workflow_dispatch" ]]; then
-          TAG_NAME="${{ inputs.target_tag }}"
+          TAG_NAME="${INPUT_TARGET_TAG}"
         else
           TAG_NAME=${{ github.event.workflow_run.head_branch }}
         fi
@@ -863,10 +871,10 @@ jobs:
       id: sign-cedarling
       shell: bash
       env:
-        GH_TOKEN: ${{ secrets.MOAUTO2_WORKFLOW_TOKEN || secrets.MOAUTO_WORKFLOW_TOKEN }}
+        GH_TOKEN: ${{ secrets.MOAUTO2_WORKFLOW_TOKEN }}
       run: |
         if [[ "${{ github.event_name }}" == "workflow_dispatch" ]]; then
-          VERSION="${{ inputs.target_tag }}"
+          VERSION="${INPUT_TARGET_TAG}"
         else
           VERSION=${{ github.event.workflow_run.head_branch }}
         fi
@@ -1003,7 +1011,7 @@ jobs:
         shell: bash
         run: |
           if [[ "${{ github.event_name }}" == "workflow_dispatch" ]]; then
-            VERSION="${{ inputs.target_tag }}"
+            VERSION="${INPUT_TARGET_TAG}"
           else
             VERSION=${{ github.event.workflow_run.head_branch }}
           fi
@@ -1061,10 +1069,10 @@ jobs:
         working-directory: ${{ github.workspace }}/jans-cedarling/bindings/cedarling_go
         shell: bash
         env:
-          GH_TOKEN: ${{ secrets.MOAUTO2_WORKFLOW_TOKEN || secrets.MOAUTO_WORKFLOW_TOKEN }}
+          GH_TOKEN: ${{ secrets.MOAUTO2_WORKFLOW_TOKEN }}
         run: |
           if [[ "${{ github.event_name }}" == "workflow_dispatch" ]]; then
-            VERSION="${{ inputs.target_tag }}"
+            VERSION="${INPUT_TARGET_TAG}"
           else
             VERSION=${{ github.event.workflow_run.head_branch }}
           fi
@@ -1161,7 +1169,7 @@ jobs:
     - name: Set environment variables
       run: |
         if [[ "${{ github.event_name }}" == "workflow_dispatch" ]]; then
-          VERSION="${{ inputs.target_tag }}"
+          VERSION="${INPUT_TARGET_TAG}"
         else
           VERSION=${{ github.event.workflow_run.head_branch }}
         fi
@@ -1196,7 +1204,7 @@ jobs:
     - name: Sign and upload Cedarling Krakend plugins
       working-directory: ${{ github.workspace }}/jans-cedarling/cedarling-krakend
       env:
-        GH_TOKEN: ${{ secrets.MOAUTO2_WORKFLOW_TOKEN || secrets.MOAUTO_WORKFLOW_TOKEN }}
+        GH_TOKEN: ${{ secrets.MOAUTO2_WORKFLOW_TOKEN }}
       run: |
         AMD64_SO="cedarling-krakend-amd64-${{ env.KRAKEND_BUILDER_IMAGE_CLEAN }}-${{ env.TAG }}.so"
         ARM64_SO="cedarling-krakend-arm64-${{ env.KRAKEND_BUILDER_IMAGE_CLEAN }}-${{ env.TAG }}.so"
@@ -1263,11 +1271,11 @@ jobs:
     - name: Build and release cedarling uniffi build in linux
       working-directory: ${{ github.workspace }}/jans-cedarling/bindings/cedarling_uniffi
       env:
-        GH_TOKEN: ${{ secrets.MOAUTO2_WORKFLOW_TOKEN || secrets.MOAUTO_WORKFLOW_TOKEN }}
+        GH_TOKEN: ${{ secrets.MOAUTO2_WORKFLOW_TOKEN }}
       run: |
         rustup default stable
         if [[ "${{ github.event_name }}" == "workflow_dispatch" ]]; then
-          VERSION="${{ inputs.target_tag }}"
+          VERSION="${INPUT_TARGET_TAG}"
         else
           VERSION=${{ github.event.workflow_run.head_branch }}
         fi
@@ -1310,7 +1318,7 @@ jobs:
       working-directory: ${{ github.workspace }}/jans-cedarling/bindings/cedarling_uniffi
       run: |
         if [[ "${{ github.event_name }}" == "workflow_dispatch" ]]; then
-          VERSION="${{ inputs.target_tag }}"
+          VERSION="${INPUT_TARGET_TAG}"
         else
           VERSION=${{ github.event.workflow_run.head_branch }}
         fi
@@ -1356,10 +1364,10 @@ jobs:
     - name: Sign and upload kotlin binding
       working-directory: ${{ github.workspace }}/jans-cedarling/bindings/cedarling_uniffi
       env:
-        GH_TOKEN: ${{ secrets.MOAUTO2_WORKFLOW_TOKEN || secrets.MOAUTO_WORKFLOW_TOKEN }}
+        GH_TOKEN: ${{ secrets.MOAUTO2_WORKFLOW_TOKEN }}
       run: |
         if [[ "${{ github.event_name }}" == "workflow_dispatch" ]]; then
-          VERSION="${{ inputs.target_tag }}"
+          VERSION="${INPUT_TARGET_TAG}"
         else
           VERSION=${{ github.event.workflow_run.head_branch }}
         fi
@@ -1377,7 +1385,7 @@ jobs:
       working-directory: ${{ github.workspace }}/jans-cedarling/bindings/cedarling_uniffi
       run: |
         if [[ "${{ github.event_name }}" == "workflow_dispatch" ]]; then
-          VERSION="${{ inputs.target_tag }}"
+          VERSION="${INPUT_TARGET_TAG}"
         else
           VERSION=${{ github.event.workflow_run.head_branch }}
         fi
@@ -1447,7 +1455,7 @@ jobs:
         id: previoustag
         run: |
           if [[ "${{ github.event_name }}" == "workflow_dispatch" ]]; then
-            TAG_NAME="${{ inputs.target_tag }}"
+            TAG_NAME="${INPUT_TARGET_TAG}"
           else
             TAG_NAME=${{ github.event.workflow_run.head_branch }}
           fi
@@ -1620,7 +1628,7 @@ jobs:
         id: tag
         run: |
           if [[ "${{ github.event_name }}" == "workflow_dispatch" ]]; then
-            echo "tag=${{ inputs.target_tag }}" >> $GITHUB_OUTPUT
+            echo "tag=${INPUT_TARGET_TAG}" >> $GITHUB_OUTPUT
           else
             echo "tag=${{ github.event.workflow_run.head_branch }}" >> $GITHUB_OUTPUT
           fi
@@ -1670,7 +1678,7 @@ jobs:
         id: tag
         run: |
           if [[ "${{ github.event_name }}" == "workflow_dispatch" ]]; then
-            echo "tag=${{ inputs.target_tag }}" >> $GITHUB_OUTPUT
+            echo "tag=${INPUT_TARGET_TAG}" >> $GITHUB_OUTPUT
           else
             echo "tag=${{ github.event.workflow_run.head_branch }}" >> $GITHUB_OUTPUT
           fi
@@ -1720,7 +1728,7 @@ jobs:
         id: tag
         run: |
           if [[ "${{ github.event_name }}" == "workflow_dispatch" ]]; then
-            echo "tag=${{ inputs.target_tag }}" >> $GITHUB_OUTPUT
+            echo "tag=${INPUT_TARGET_TAG}" >> $GITHUB_OUTPUT
           else
             echo "tag=${{ github.event.workflow_run.head_branch }}" >> $GITHUB_OUTPUT
           fi
@@ -1769,7 +1777,7 @@ jobs:
         id: tag
         run: |
           if [[ "${{ github.event_name }}" == "workflow_dispatch" ]]; then
-            echo "tag=${{ inputs.target_tag }}" >> $GITHUB_OUTPUT
+            echo "tag=${INPUT_TARGET_TAG}" >> $GITHUB_OUTPUT
           else
             echo "tag=${{ github.event.workflow_run.head_branch }}" >> $GITHUB_OUTPUT
           fi
@@ -1819,7 +1827,7 @@ jobs:
         id: tag
         run: |
           if [[ "${{ github.event_name }}" == "workflow_dispatch" ]]; then
-            echo "tag=${{ inputs.target_tag }}" >> $GITHUB_OUTPUT
+            echo "tag=${INPUT_TARGET_TAG}" >> $GITHUB_OUTPUT
           else
             echo "tag=${{ github.event.workflow_run.head_branch }}" >> $GITHUB_OUTPUT
           fi
@@ -1869,7 +1877,7 @@ jobs:
         id: tag
         run: |
           if [[ "${{ github.event_name }}" == "workflow_dispatch" ]]; then
-            echo "tag=${{ inputs.target_tag }}" >> $GITHUB_OUTPUT
+            echo "tag=${INPUT_TARGET_TAG}" >> $GITHUB_OUTPUT
           else
             echo "tag=${{ github.event.workflow_run.head_branch }}" >> $GITHUB_OUTPUT
           fi
@@ -1919,7 +1927,7 @@ jobs:
         id: tag
         run: |
           if [[ "${{ github.event_name }}" == "workflow_dispatch" ]]; then
-            echo "tag=${{ inputs.target_tag }}" >> $GITHUB_OUTPUT
+            echo "tag=${INPUT_TARGET_TAG}" >> $GITHUB_OUTPUT
           else
             echo "tag=${{ github.event.workflow_run.head_branch }}" >> $GITHUB_OUTPUT
           fi
@@ -1947,7 +1955,7 @@ jobs:
         id: resolve_tag
         run: |
           if [[ "${{ github.event_name }}" == "workflow_dispatch" ]]; then
-            TAG_NAME="${{ inputs.target_tag }}"
+            TAG_NAME="${INPUT_TARGET_TAG}"
           else
             TAG_NAME=${{ github.event.workflow_run.head_branch }}
           fi
@@ -2015,7 +2023,7 @@ jobs:
         id: tag
         run: |
           if [[ "${{ github.event_name }}" == "workflow_dispatch" ]]; then
-            echo "tag=${{ inputs.target_tag }}" >> $GITHUB_OUTPUT
+            echo "tag=${INPUT_TARGET_TAG}" >> $GITHUB_OUTPUT
           else
             echo "tag=${{ github.event.workflow_run.head_branch }}" >> $GITHUB_OUTPUT
           fi
@@ -2094,7 +2102,7 @@ jobs:
           merge-multiple: true
       - name: Upload provenance to release
         env:
-          GH_TOKEN: ${{ secrets.MOAUTO2_WORKFLOW_TOKEN || secrets.MOAUTO_WORKFLOW_TOKEN }}
+          GH_TOKEN: ${{ secrets.MOAUTO2_WORKFLOW_TOKEN }}
           TAG: ${{ steps.tag.outputs.tag }}
         run: |
           shopt -s nullglob

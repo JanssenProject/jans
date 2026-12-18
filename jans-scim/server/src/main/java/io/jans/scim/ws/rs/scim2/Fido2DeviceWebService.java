@@ -319,7 +319,8 @@ public class Fido2DeviceWebService extends BaseScimWebService implements IFido2D
         Meta meta=new Meta();
         meta.setResourceType(ScimResourceUtil.getType(res.getClass()));
         meta.setCreated(DateUtil.millisToISOString(fidoDevice.getCreationDate().getTime()));
-        meta.setLastModified(DateUtil.millisToISOString(fidoDevice.getRegistrationData().getUpdatedDate().getTime()));
+        Date updated = fidoDevice.getRegistrationData().getUpdatedDate();
+        meta.setLastModified(updated == null ? meta.getCreated() : DateUtil.millisToISOString(updated.getTime()));
         meta.setLocation(url + "/" + fidoDevice.getId());
 
         res.setMeta(meta);

@@ -166,7 +166,7 @@ try {
     CEDARLING_JWT_SIG_VALIDATION: "disabled",
     CEDARLING_JWT_STATUS_VALIDATION: "disabled",
   });
-  const result = await cedarling.authorizeUnsigned(JSON.stringify({
+  const result = await cedarling.authorize(JSON.stringify({
     principal: { cedar_entity_mapping: { entity_type: "Tracer::User", id: "alice" } },
     action: 'Tracer::Action::"Read"',
     resource: { cedar_entity_mapping: { entity_type: "Tracer::Resource", id: "document" } },
@@ -248,7 +248,7 @@ try {
     CEDARLING_JWT_SIG_VALIDATION: "disabled",
     CEDARLING_JWT_STATUS_VALIDATION: "disabled",
   });
-  const result = await cedarling.authorizeUnsigned(JSON.stringify({
+  const result = await cedarling.authorize(JSON.stringify({
     principal: { cedar_entity_mapping: { entity_type: "Tracer::User", id: "alice" } },
     action: 'Tracer::Action::"Read"',
     resource: { cedar_entity_mapping: { entity_type: "Tracer::Resource", id: "document" } },
@@ -470,7 +470,7 @@ edgeInitWasm();
 edgeInitWasm(new Uint8Array());
 void wasmUrl;
 declare const cedarling: Cedarling;
-void cedarling.authorizeUnsignedBatch;
+void cedarling.authorizeBatch;
 void cedarling.authorizeMultiIssuerBatch;
 void cedarling.annotationsMap;
 void cedarling.annotationValues;
@@ -642,7 +642,7 @@ for (const [label, entry] of [["ESM", esm], ["CommonJS", cjs]]) {
     CEDARLING_JWT_SIG_VALIDATION: "disabled",
     CEDARLING_JWT_STATUS_VALIDATION: "disabled",
   });
-  const result = await cedarling.authorizeUnsigned(JSON.stringify({
+  const result = await cedarling.authorize(JSON.stringify({
     principal: { cedar_entity_mapping: { entity_type: "Tracer::User", id: "alice" } },
     action: 'Tracer::Action::"Read"',
     resource: { cedar_entity_mapping: { entity_type: "Tracer::Resource", id: "document" } },

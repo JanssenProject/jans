@@ -62,24 +62,49 @@ While contributing documentation to official Janssen
 Project [documentation](https://jans.io/docs/) it is important
 to ensure the following.
 
-- Changes adhere to the [style guidelines](../CONTRIBUTING.md#documentation-style-guide) 
+- Changes adhere to the [style guidelines](../docs-contributing.md#documentation-style-guide)
+- Changes have no Vale warnings or errors
 - Changes have been proofread to remove any typographical or grammatical errors
 - If section titles are being updated or removed, check and update any reference
 links to that section.
 - Changes render correctly on the documentation static site
 
-The command below will check out the documentation and deploy the static site
-locally. Any changes made to the local documentation will be live reloaded
-on the locally deployed static site.
+### Check documentation with Vale
+
+[Vale](https://vale.sh) checks documentation against the style rules configured in `.vale.ini` at the repository root.
+
+1. Install Vale using a method in the [Vale installation guide](https://vale.sh/docs/install):
+
+    ```bash
+    # macOS
+    brew install vale
+
+    # Windows
+    choco install vale
+    ```
+
+    On Linux, download the binary from the [Vale releases page](https://github.com/vale-cli/vale/releases).
+
+1. From the repository root, download the configured styles:
+
+    ```bash
+    vale sync
+    ```
+
+1. Check each changed file:
+
+    ```bash
+    vale docs/path/to/file.md
+    ```
+
+New content must have no Vale warnings or errors. Vale checks the whole file, so leave alerts on unchanged text alone unless editing that text.
+
+### Preview the documentation site
+
+To preview the site, run the command below from the project root directory. Changes reload automatically:
 
 ```bash
-git clone --depth 100 --filter blob:none --no-checkout https://github.com/janssenproject/jans \
-    && cd jans \
-    && git sparse-checkout init --cone \
-    && git checkout main \
-    && git sparse-checkout add docs \
-    && git sparse-checkout add --skip-checks mkdocs.yml \
-    && cd docs \
+    cd docs \
     && poetry install --no-root \
     && poetry run zensical serve -f ../mkdocs.yml
 ```

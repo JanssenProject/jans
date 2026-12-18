@@ -77,7 +77,7 @@ fn bench_unsigned_batch(
 ) {
     // Pre-bench trial catches fixture drift before timing begins.
     let trial = runtime
-        .block_on(cedarling.authorize_unsigned_batch(request.clone()))
+        .block_on(cedarling.authorize_batch(request.clone()))
         .expect("trial unsigned batch must succeed — fixture should Allow");
     assert_eq!(trial.results.len(), n, "batch size must match");
     assert!(
@@ -93,7 +93,7 @@ fn bench_unsigned_batch(
             || req.clone(),
             |owned| async move {
                 cedarling
-                    .authorize_unsigned_batch(owned)
+                    .authorize_batch(owned)
                     .await
                     .expect("unsigned batch must process all items without error")
             },
@@ -111,7 +111,7 @@ fn bench_unsigned_sequence(
 ) {
     for r in requests {
         let trial = runtime
-            .block_on(cedarling.authorize_unsigned(r.clone()))
+            .block_on(cedarling.authorize(r.clone()))
             .expect("trial unsigned single must Allow — verify fixture");
         assert!(
             trial.decision,
@@ -125,7 +125,7 @@ fn bench_unsigned_sequence(
             |owned| async move {
                 for r in owned {
                     let _ = cedarling
-                        .authorize_unsigned(r)
+                        .authorize(r)
                         .await
                         .expect("unsigned single call must not fail");
                 }

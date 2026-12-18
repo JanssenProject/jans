@@ -10,14 +10,14 @@ import (
 	"github.com/open-policy-agent/opa/v1/types"
 )
 
-var authorizeBuiltinDecl = &rego.Function{
+var authorizeMultiIssuerBuiltinDecl = &rego.Function{
 	Name: "cedarling.opa.authorize_multi_issuer",
 	Decl: types.NewFunction(
 		types.Args(types.A),
 		types.A,
 	)}
 
-func authorizeBuiltinImpl(bctx rego.BuiltinContext, input *ast.Term) (*ast.Term, error) {
+func authorizeMultiIssuerBuiltinImpl(bctx rego.BuiltinContext, input *ast.Term) (*ast.Term, error) {
 	var in cedarling_go.AuthorizeMultiIssuerRequest
 	if err := ast.As(input.Value, &in); err != nil {
 		return nil, err
