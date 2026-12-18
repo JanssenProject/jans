@@ -154,7 +154,7 @@ int main() {
 Cedarling provides two main authorization interfaces:
 
 - **Multi-Issuer Authorization**: Processes JWT tokens from multiple issuers. Token data is mapped to Cedar entities based on the token types declared in the policy store's [`trusted-issuers.json`](../reference/cedarling-policy-store.md#trusted-issuersjson).
-- **Unsigned Authorization**: Allows you to pass principals directly, bypassing tokens entirely. Useful for internal data or when tokens are not available.
+- **Application-asserted principal**: the application passes the principal directly, for example a user from its own login or a workload or service without a token.
 
 ### Multi-Issuer Authorization
 
@@ -194,7 +194,7 @@ cedarling_free_result(&auth_result);
 
 See [Multi-Issuer Authorization](../reference/cedarling-multi-issuer.md) for more details.
 
-### Unsigned Authorization
+### Application-asserted principal
 
 Use `cedarling_authorize` when you have custom principals (not derived from JWTs):
 

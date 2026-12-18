@@ -124,12 +124,12 @@ See [Policy Store Formats](../reference/cedarling-policy-store.md#policy-store-f
 
 ### Authorization
 
-Cedarling provides two main interfaces for performing authorization checks: **Token-Based Authorization** and **Unsigned Authorization**. Both methods involve evaluating access requests based on various factors, including principals (entities), actions, resources, and context. The difference lies in how the Principals are provided.
+Cedarling provides two authorization methods. Both evaluate an action on a resource in a context. They differ in where the identity data comes from:
 
-- [**Token-Based Authorization**](#token-based-authorization-multi-issuer) is the standard method where principals are extracted from JSON Web Tokens (JWTs), typically used in scenarios where you have existing user authentication and authorization data encapsulated in tokens.
-- [**Unsigned Authorization**](#unsigned-authorization) allows you to pass principals directly, bypassing tokens entirely. This is useful when you need to authorize based on internal application data, or when tokens are not available.
+- [**Token-based authorization**](#token-based-authorization-multi-issuer): the application passes JSON Web Tokens (JWTs). The Cedarling validates them and maps them to Cedar entities under `context.tokens`.
+- [**Application-asserted principal**](#application-asserted-principal): the application passes the principal directly, for example a user from its own login or a workload or service without a token.
 
-#### Token-Based Authorization (Multi-Issuer)
+#### Token-based authorization (multi-issuer)
 
 For token-based authorization, use `authorize_multi_issuer` which processes JWT tokens and maps them to Cedar entities based on the token types declared in your policy store's [`trusted-issuers.json`](../reference/cedarling-policy-store.md#trusted-issuersjson).
 
@@ -193,9 +193,9 @@ result = cedarling.authorize_multi_issuer(request)
 
 See [Multi-Issuer Authorization](../reference/cedarling-multi-issuer.md) for more details.
 
-#### Unsigned Authorization
+#### Application-asserted principal
 
-In unsigned authorization, you pass a Principal directly, without relying on tokens. This can be useful when the application needs to perform authorization based on internal data, or when token-based data is not available. The principal is optional — pass `None` to run the request with partial evaluation. If partial evaluation leaves unresolved residuals (i.e. the decision cannot be fully determined without a concrete principal), the request is **denied** (fail-closed). The unresolved residuals are surfaced in the diagnostics of the authorization result, so you can inspect which policies could not be evaluated to understand why the request was denied.
+With `authorize`, you pass a Principal directly. Use it when the application authenticates the principal itself, or when the principal is a workload or service without a token. The principal is optional: pass `None` to run the request with partial evaluation. If partial evaluation leaves unresolved residuals (the decision cannot be fully determined without a concrete principal), the request is **denied** (fail-closed). The unresolved residuals are surfaced in the diagnostics of the authorization result, so you can inspect which policies could not be evaluated to understand why the request was denied.
 
 **1. Define the Principal**
 
@@ -405,6 +405,6 @@ logs: dict = cedarling.get_log_by_id(request_id)
 ## See Also
 
 - [Cedarling TBAC quickstart](../quick-start/cedarling-quick-start.md#implement-rbac-using-signed-tokens-tbac)
-- [Cedarling Unsigned quickstart](../quick-start/cedarling-quick-start.md#step-1-create-the-cedar-policy-and-schema)
+- [Cedarling application-asserted identity quickstart](../quick-start/cedarling-quick-start.md#implement-rbac-using-application-asserted-identity)
 - [Cedarling Sidecar Tutorial](../sidecar/cedarling-sidecar-tutorial.md)
 - [Multi-Issuer Authorization Details](../reference/cedarling-authz.md#multi-issuer-authorization-authorize_multi_issuer)

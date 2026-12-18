@@ -180,7 +180,7 @@ See [Policy Store Formats](../reference/cedarling-policy-store.md#policy-store-f
 Cedarling provides two main interfaces for performing authorization checks:
 
 - [**Multi-Issuer Authorization**](#multi-issuer-authorization) processes JWT tokens from multiple issuers. Token data is mapped to Cedar entities based on the token types declared in the policy store's [`trusted-issuers.json`](../reference/cedarling-policy-store.md#trusted-issuersjson).
-- [**Unsigned Authorization**](#unsigned-authorization) allows you to pass a principal directly, bypassing tokens entirely. This is useful when you need to authorize based on internal application data.
+- [**Application-asserted principal**](#application-asserted-principal): the application passes the principal directly, for example a user from its own login or a workload or service without a token.
 
 #### Multi-Issuer Authorization
 
@@ -237,9 +237,9 @@ if result.Decision {
 
 See [Multi-Issuer Authorization](../reference/cedarling-multi-issuer.md) for more details.
 
-#### Unsigned Authorization
+#### Application-asserted principal
 
-In unsigned authorization, you pass a Principal directly, without relying on tokens. This can be useful when the application needs to perform authorization based on internal data, or when token-based data is not available. The principal is optional — set it to `nil` to evaluate the request with partial evaluation.
+With `Authorize`, you pass a Principal directly. Use it when the application authenticates the principal itself, or when the principal is a workload or service without a token. The principal is optional: set it to `nil` to evaluate the request with partial evaluation.
 
 **1. Define the principal:**
 
