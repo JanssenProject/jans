@@ -183,19 +183,19 @@ class DBUtils:
         return None
 
 
-    def get_jans_auth_conf_dynamic(self):
+    def get_jans_auth_conf_dynamic(self, jans_app='jans-auth'):
         dn = jans_auth_conf_dynamic = None
         if Config.rdbm_type in ('mysql', 'pgsql'):
-            result = self.search(search_base='ou=jans-auth,ou=configuration,o=jans', search_filter='(objectClass=jansAppConf)', search_scope=SearchScopes.BASE)
+            result = self.search(search_base=f'ou={jans_app},ou=configuration,o=jans', search_filter='(objectClass=jansAppConf)', search_scope=SearchScopes.BASE)
             dn = result['dn'] 
             jans_auth_conf_dynamic = json.loads(result['jansConfDyn'])
 
         return dn, jans_auth_conf_dynamic
 
 
-    def set_jans_auth_conf_dynamic(self, entries):
+    def set_jans_auth_conf_dynamic(self, entries, jans_app='jans-auth'):
         if Config.rdbm_type in ('mysql', 'pgsql'):
-            dn, jans_auth_conf_dynamic = self.get_jans_auth_conf_dynamic()
+            dn, jans_auth_conf_dynamic = self.get_jans_auth_conf_dynamic(jans_app)
             jans_auth_conf_dynamic.update(entries)
             with self.local_session.begin() as session:
                 sqlalchemyObj = self.get_sqlalchObj_for_dn(dn, session)

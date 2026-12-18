@@ -38,6 +38,7 @@ class ConfigApiInstaller(JettyInstaller):
         self.load_ldif_files = [self.config_ldif_fn, self.scope_ldif_fn]
         self.libDir = os.path.join(self.jetty_base, self.service_name, 'custom/libs/')
         self.custom_config_dir = os.path.join(self.jetty_base, self.service_name, 'custom/config')
+        self.user_role_permission_excluded_clients = []
 
         if not base.argsp.shell:
             self.extract_files()
@@ -168,9 +169,11 @@ class ConfigApiInstaller(JettyInstaller):
 
             self.load_ldif_files.append(self.clients_ldif_fn)
 
+        self.user_role_permission_excluded_clients.append(Config.jca_client_id)
 
     def render_import_templates(self):
 
+        Config.template_rendering_dict['userRolePermissionExcludedClients'] = json.dumps(self.user_role_permission_excluded_clients)
         Config.template_rendering_dict['configOauthEnabled'] = 'false' if base.argsp.disable_config_api_security else 'true'
         Config.template_rendering_dict['apiApprovedIssuer'] = base.argsp.approved_issuer or 'https://{}'.format(Config.hostname)
 
@@ -216,6 +219,16 @@ class ConfigApiInstaller(JettyInstaller):
             if not _sope_check:
                 raise RuntimeError(f"Config API scope {_scope_dn} was not found")
             scopes_id_list.append(_sope_check['jansId'])
+
+        _, conf = self.dbUtils.get_jans_auth_conf_dynamic(jans_app=self.service_name)
+        if conf and conf.get('userRolePermissionExcludedClients'):
+            excluded_clients = conf['userRolePermissionExcludedClients']
+            if Config.jca_test_client_id not in excluded_clients:
+                excluded_clients.append(Config.jca_test_client_id)
+                self.dbUtils.set_jans_auth_conf_dynamic(
+                    entries={'userRolePermissionExcludedClients': excluded_clients},
+                    jans_app=self.service_name
+                    )
 
         Config.template_rendering_dict['config_api_scopes'] = scopes
         Config.template_rendering_dict['config_api_scopes_list'] = ' '.join(scopes_id_list)
