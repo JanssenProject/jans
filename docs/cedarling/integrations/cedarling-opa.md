@@ -152,7 +152,7 @@ The plugin provides the following endpoints:
 - `/access/v1/evaluation` - Access evaluation endpoint
 - `/access/v1/evaluations` - Multiple access evaluation endpoint
 
-To use these endpoints, the user needs to provide information for Cedarling to build the entities, either for unsigned or multi-issuer authorization. The Cedarling subject and resource needs to be supplied in JSON format via the `properties` field of the AuthZen [subject](https://openid.net/specs/authorization-api-1_0.html#name-subject) and [resource](https://openid.net/specs/authorization-api-1_0.html#name-resource) types respectively. The action string can be sent in the `name` field of the [action](https://openid.net/specs/authorization-api-1_0.html#name-action) type. The context can be sent directly as-is, corresponding to the [context](https://openid.net/specs/authorization-api-1_0.html#name-context) type.
+To use these endpoints, the user needs to provide information for Cedarling to build the entities, either for an application-asserted principal or for multi-issuer authorization. The Cedarling subject and resource needs to be supplied in JSON format via the `properties` field of the AuthZen [subject](https://openid.net/specs/authorization-api-1_0.html#name-subject) and [resource](https://openid.net/specs/authorization-api-1_0.html#name-resource) types respectively. The action string can be sent in the `name` field of the [action](https://openid.net/specs/authorization-api-1_0.html#name-action) type. The context can be sent directly as-is, corresponding to the [context](https://openid.net/specs/authorization-api-1_0.html#name-context) type.
 
 An example of an AuthZen request for multi-issuer authorization:
 
@@ -209,9 +209,9 @@ An example of an AuthZen request for multi-issuer authorization:
 }
 ```
 
-The same method is used for unsigned authorization. Each entity has to be provided in JSON format in the properties field. For example:
+The same method is used for authorization with an application-asserted principal. Each entity has to be provided in JSON format in the properties field. For example:
 
-```json title="AuthZen unsigned evaluation payload"
+```json title="AuthZen application-asserted principal evaluation payload"
 {
   "subject": {
     "type": "Entities",

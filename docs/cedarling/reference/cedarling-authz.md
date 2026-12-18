@@ -559,7 +559,7 @@ Each slot is `Ok(AuthorizeResult)` (Cedar reached a decision) or `Err(BatchItemE
 | `action_parse` | `action` didn't parse as a Cedar `EntityUid`. |
 | `resource_build` | `resource` `EntityData` failed to build a Cedar entity. |
 | `context_build` | Per-item `context` couldn't be built. |
-| `principal_build` | Unsigned role-entity build failed. |
+| `principal_build` | Role entities for the application-supplied principal failed to build. |
 | `schema_validation` | Assembled `Entities` failed schema validation. |
 | `multi_issuer_entity` | Multi-issuer resource entity build failed. |
 | `request_validation` | Cedar rejected the assembled request against the schema's `appliesTo`. |
@@ -698,8 +698,8 @@ Cedarling also provides methods to discover which policies are potentially appli
 
 Two methods are available, corresponding to the two authorization methods:
 
-- `get_matching_policies_unsigned(principal, actions, resources)` — for unsigned authorization. `principal` is optional (pass `None`/`null`) to list policies that match on action and resource regardless of principal.
-- `get_matching_policies_multi_issuer(tokens, actions, resources)` — for multi-issuer authorization
+- `get_matching_policies_unsigned(principal, actions, resources)`: for `authorize` (application-asserted principal). `principal` is optional (pass `None`/`null`) to list policies that match on action and resource regardless of principal.
+- `get_matching_policies_multi_issuer(tokens, actions, resources)`: for multi-issuer authorization
 
 Both return a list of `PolicyMetadata` objects containing the policy `id`, `annotations`, and `source` code.
 

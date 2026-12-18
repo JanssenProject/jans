@@ -50,7 +50,7 @@ These methods are called to create an authorization request, run authorization, 
 
 - `RequestUnsigned(principal, action, resource, context)`
 
-    Creates a `RequestUnsigned` object which contains inputs for Cedarling's unsigned authorization call.
+    Creates a `RequestUnsigned` object which contains inputs for the `authorize` call.
 
   - `principal`: Optional `EntityData`. When omitted, Cedarling evaluates the request with Cedar's partial evaluator. See [Optional principal and partial evaluation](./cedarling-authz.md#optional-principal-and-partial-evaluation).
 
@@ -72,7 +72,7 @@ These methods are called to create an authorization request, run authorization, 
 
 - `authorize(request)`
 
-    Runs unsigned authorization against the provided `RequestUnsigned` object. A trusted issuer is not required for this call.
+    Authorizes the provided `RequestUnsigned` object, with the principal supplied by the application. A trusted issuer is not required for this call.
 
     The old method names are deprecated since 2.8.0 and removed in 2.10.0:
 
