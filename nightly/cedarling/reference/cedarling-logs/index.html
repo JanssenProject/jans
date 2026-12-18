@@ -1304,10 +1304,10 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
-  <a href="#authorize_unsigned-example" class="md-nav__link">
+  <a href="#authorize-example" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        <code>authorize_unsigned</code> example
+        <code>authorize</code> example
       </span>
     </span>
   </a>
@@ -1757,10 +1757,10 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
-  <a href="#authorize_unsigned-example" class="md-nav__link">
+  <a href="#authorize-example" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        <code>authorize_unsigned</code> example
+        <code>authorize</code> example
       </span>
     </span>
   </a>
@@ -1966,7 +1966,7 @@ bootstrap property:</p>
 <h2 id="memory-log-interface">Memory Log interface<a class="headerlink" href="#memory-log-interface" title="Permanent link">#</a></h2>
 <p>This interface is used to interact with the memory log storage. It provides methods for getting logs and removing them from the storage. This interface is made available to other languages through bindings.</p>
 <p>Tags are used to filter logs. It can be <code>log_kind</code> and <code>log_level</code> values from log entry data.</p>
-<p>You can obtain the <code>request_id</code> from the result structure of the <code>authorize_unsigned</code> or <code>authorize_multi_issuer</code> method call.</p>
+<p>You can obtain the <code>request_id</code> from the result structure of the <code>authorize</code> or <code>authorize_multi_issuer</code> method call.</p>
 <div class="highlight"><pre><span></span><code><span class="sd">/// Log Storage</span>
 <span class="sd">/// interface for getting log entries from the storage</span>
 <span class="k">pub</span><span class="w"> </span><span class="k">trait</span><span class="w"> </span><span class="n">LogStorage</span><span class="w"> </span><span class="p">{</span>
@@ -2023,7 +2023,7 @@ analysis to show everything the attacker attempted, both allowed and denied.</p>
 <span class="p">}</span>
 </code></pre></div>
 <h3 id="decision-log">Decision Log<a class="headerlink" href="#decision-log" title="Permanent link">#</a></h3>
-<h4 id="authorize_unsigned-example"><code>authorize_unsigned</code> example<a class="headerlink" href="#authorize_unsigned-example" title="Permanent link">#</a></h4>
+<h4 id="authorize-example"><code>authorize</code> example<a class="headerlink" href="#authorize-example" title="Permanent link">#</a></h4>
 <p>In the unsigned flow, <code>principal</code> contains the Cedar entity type names of each principal. The <code>tokens</code> field is omitted since no JWTs are involved.</p>
 <div class="highlight"><pre><span></span><code><span class="p">{</span>
 <span class="w">    </span><span class="nt">&quot;id&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;019394db-f52b-7b06-88b8-a288670a32c1&quot;</span><span class="p">,</span>
@@ -2114,7 +2114,7 @@ analysis to show everything the attacker attempted, both allowed and denied.</p>
 <p>Whenever a request ends with a <code>DENY</code> and Cedar diagnostics contain errors, Cedarling also emits a separate <code>ERROR</code>-level Decision log that summarizes those diagnostics. This makes policy failures immediately visible even if the full debug log is filtered out.</p>
 <h3 id="debug-log-sample">Debug Log Sample<a class="headerlink" href="#debug-log-sample" title="Permanent link">#</a></h3>
 <p>The result of the authorization is quite extensive because we log all <code>cedar-policy</code> entity information for forensic analysis. We cannot truncate the data, as it may contain critical information.</p>
-<p>Below is an example from <code>authorize_unsigned</code> with a single User principal:</p>
+<p>Below is an example from <code>authorize</code> with a single User principal:</p>
 <div class="highlight"><pre><span></span><code><span class="p">{</span>
 <span class="w">    </span><span class="nt">&quot;id&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;01937015-4649-7aad-8df8-4976e4bd8565&quot;</span><span class="p">,</span>
 <span class="w">    </span><span class="nt">&quot;request_id&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;01937015-4649-7aad-8df8-4976e4bd8566&quot;</span><span class="p">,</span>
@@ -2280,7 +2280,7 @@ analysis to show everything the attacker attempted, both allowed and denied.</p>
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    December 14, 2026
+    December 16, 2026
   </span>
 
     

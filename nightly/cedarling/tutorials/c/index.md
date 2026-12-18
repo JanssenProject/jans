@@ -189,7 +189,7 @@ See [Multi-Issuer Authorization](../reference/cedarling-multi-issuer.md) for mor
 
 ### Unsigned Authorization
 
-Use `cedarling_authorize_unsigned` when you have custom principals (not derived from JWTs):
+Use `cedarling_authorize` when you have custom principals (not derived from JWTs):
 
 **1. Define the request JSON with principals:**
 
@@ -215,7 +215,7 @@ const char* request = "{"
 
 ```c
 CedarlingResult auth_result;
-int ret = cedarling_authorize_unsigned(instance_id, request, &auth_result);
+int ret = cedarling_authorize(instance_id, request, &auth_result);
 
 if (ret == 0) {
     char* result_str = (char*)auth_result.data;
@@ -252,7 +252,7 @@ const char* request =
     "}";
 
 CedarlingResult batch_result;
-int ret = cedarling_authorize_unsigned_batch(instance_id, request, &batch_result);
+int ret = cedarling_authorize_batch(instance_id, request, &batch_result);
 if (ret == 0) {
     // batch_result.data is a JSON string. Feed it through your JSON parser to
     // switch on `"Ok"` / `"Err"` per item, e.g.:
@@ -523,7 +523,7 @@ int main() {
     "}";
 
     CedarlingResult auth_result;
-    if (cedarling_authorize_unsigned(instance_id, request, &auth_result) == 0) {
+    if (cedarling_authorize(instance_id, request, &auth_result) == 0) {
         printf("Authorization: %s\n", (char*)auth_result.data);
     } else {
         printf("Authorization error: %s\n", auth_result.error_message);

@@ -197,7 +197,7 @@ No `permit` for `Destroy` means all CI destroy attempts are implicitly denied.
 
 ## OPA Rego Policy
 
-The Rego adapter calls `cedarling.opa.authorize_multi_issuer` instead of `authorize_unsigned`:
+The Rego adapter calls `cedarling.opa.authorize_multi_issuer` instead of `authorize`:
 
 ```rego
 package infra.terraform_jwt
@@ -435,7 +435,7 @@ See the [demo README](https://github.com/JanssenProject/jans/tree/main/jans-ceda
 | **Identity source** | Environment variables (self-asserted) | GitHub OIDC token (cryptographically signed) |
 | **Signature validation** | None — `CEDARLING_JWT_SIG_VALIDATION: "disabled"` | Enabled — Cedarling fetches GitHub's JWKS and verifies every token |
 | **Trusted issuer config** | Not required — no `trusted-issuers/` directory needed | Required — `policy-store/trusted-issuers/github-actions.json` declares the issuer |
-| **Cedarling built-in** | `authorize_unsigned` | `authorize_multi_issuer` |
+| **Cedarling built-in** | `authorize` | `authorize_multi_issuer` |
 | **OPA endpoint** | `/v1/data/infra/terraform` | `/v1/data/infra/terraform_jwt` |
 | **Cedar namespace** | `Infra` | `CI` |
 | **Principal entity** | `Infra::User` (role-based) | `CI::GitHubWorkflow` (claim-based) |

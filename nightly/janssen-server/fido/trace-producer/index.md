@@ -27,7 +27,7 @@ All properties are set in the `fido2Configuration` object, the same place as the
 | `fido2TraceProducerId` | String | none | Stable producer ID. Required when `fido2TraceEnabled` is `true`; records are not sent without it. Changing it may need new Lock producer authorization. |
 | `fido2TraceChainGenesis` | String | `first_observed` | Planned. `pre_registered` if Lock knows each node's chain genesis in advance, otherwise `first_observed`. |
 | `fido2TraceIncludeCredentialIdHash` | Boolean | `false` | Include `credential_id_hash`, a hash of the credential ID, rather than the raw credential ID. |
-| `fido2TraceIncludeAttestationDetail` | Boolean | `false` | Planned. Include optional signed attestation and MDS trust detail in each record. |
+| `fido2TraceIncludeAttestationDetail` | Boolean | `false` | Registration records only. Include `attestation_format`, `aaguid` and `mds_status`, the MDS lookup outcome (not a trust verdict). `mds_status` is omitted when no lookup ran. Assertion records never include these fields. |
 | `fido2TraceEndpoint` | String | none | Planned. Lock Server ingestion endpoint, `/jans-lock/api/v1/audit/trace` on your Lock host. Required, must use `https`, and not discovered. |
 | `fido2TraceKeyStorePath` | String | — | Planned. Path to a BCFKS keystore file that holds the Ed25519 producer signing key. The key stays in the file and is never stored in configuration. |
 | `fido2TraceKeyAlias` | String | — | Planned. Alias of the Ed25519 signing key inside `fido2TraceKeyStorePath`. |
@@ -98,6 +98,10 @@ openssl x509 -inform DER -in trace-producer.der -pubkey -noout > trace-producer.
 openssl pkey -pubin -in trace-producer.pem -outform DER | tail -c 32 | base64 | tr '+/' '-_' | tr -d '='
 ```
 
+Every record carries a signed `kid` member that tells Lock which registered key to use. Its value is
+`fido2TraceKeyAlias`, so register the key with that exact value as `kid`. With any other `kid`, Lock rejects the
+records with `400 unknown_producer_key`.
+
 Register the result with `{"kty": "OKP", "crv": "Ed25519", "x": "<output>"}` as described in
 [Register a key](../lock/trace.md#register-a-key). Lock does not yet define the `FIDO_CEREMONY` event kind, so
 registration with that kind cannot succeed until Lock adds it.
@@ -106,9 +110,10 @@ registration with that kind cannot succeed until Lock adds it.
 
 Lock accepts a new key only under a new `kid`, and it never changes a registered key. To rotate:
 
-1. Create a new key with a new alias, or in a new keystore file.
-2. Register its public key on Lock under a new `kid`, as described in [Register a key](../lock/trace.md#register-a-key).
-3. Set `fido2TraceKeyAlias` or `fido2TraceKeyStorePath` to the new key.
+1. Create a new key with a new alias, in the same keystore file or in a new one. The alias must be new, because it is
+   the `kid`.
+2. Register its public key on Lock with the new alias as `kid`, as described in [Register a key](../lock/trace.md#register-a-key).
+3. Set `fido2TraceKeyAlias` to the new alias, and `fido2TraceKeyStorePath` if the keystore file changed.
 4. Revoke the old key on Lock once its records no longer need to be verified, as described in
    [Revoke a key](../lock/trace.md#revoke-a-key).
 5. Decide whether the producer chain continues or starts a new one. See
@@ -140,8 +145,9 @@ are cached per issuer and client, and a token is only used with the credentials 
 
 Delivery follows the GovOps TRACE Collector API, section 10.3.
 
-- Retried: network failures, HTTP `429`, HTTP `5xx`, and any response whose error body sets
+- Retried: network failures, HTTP `401`, HTTP `429`, HTTP `5xx`, and any response whose error body sets
   `"retryable": true`.
+- A `401` also drops the cached access token, so the next attempt requests a new one.
 - Not retried: any other `4xx`, and any response whose error body sets `"retryable": false`. A rejected record
   is not sent again.
 - A record gets at most 5 attempts. Before retry *k* the producer waits a random time between 0 and
@@ -158,4 +164,3 @@ stops the delivery, and nothing more is sent under the old settings.
 ### Current limits
 
 - Records are sent one at a time. Bulk and batched delivery are not implemented.
-- A `401` is not retried, so a token that Lock revokes stays rejected until the cached copy expires.

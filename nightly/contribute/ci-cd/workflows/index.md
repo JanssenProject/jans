@@ -12,7 +12,6 @@ One row per workflow under `.github/workflows/`. See
 | `build-docker-images.yml` | `workflow_run` (Build: Publish), push/PR, dispatch | build & push the 14 container images to ghcr, cosign-signed. |
 | `build-packages.yml` | `workflow_run` (Build: Publish), dispatch | deb/rpm, Python wheels, Cedarling wasm/python/go/uniffi packages + SLSA provenance. |
 | `build-nightly.yml` | cron 23:00, dispatch | recreate the `nightly` tag/release; call `release-cedarling`. |
-| `build-sandbox.yml` | dispatch | build a branch and deploy to an ephemeral DigitalOcean VM. |
 | `build-docs.yml` | push/PR to docs, release, dispatch | Zensical build published to GitHub Pages, retiring versions past the retention window. |
 | `release-helm-charts.yml` | release, dispatch | package, cosign-sign and publish the Helm charts to the release, GHCR (OCI) and the chart index, with SLSA provenance. |
 | `release-trigger.yml` | dispatch | version bump, tag `v<version>`, create release; call `release-cedarling`. |

@@ -24,7 +24,7 @@ becomes a Cedar entity too. Policies then compare token claims with resource att
 diagram, the access token lists the customers the caller supports, and the policy allows the
 request because the ticket belongs to one of them. When the application has already authenticated
 the caller, it can pass an asserted principal instead of tokens (see
-[Unsigned Authorization](#unsigned-authorization-authorize_unsigned)).
+[Unsigned Authorization](#unsigned-authorization-authorize)).
 
 Policies can express RBAC conditions, ABAC conditions, or both. For example, a policy may allow
 Admins to access a "private" Resource from the private network during business hours. "Admins" is
@@ -42,7 +42,7 @@ contain business specific data needed for policy evaluation.
 
 Cedarling provides two authorization methods. Choose the one that fits your deployment:
 
-| | `authorize_multi_issuer` | `authorize_unsigned` |
+| | `authorize_multi_issuer` | `authorize` |
 |---|---|---|
 | **When to use** | You have JWT tokens from trusted IDPs and want Cedarling to validate them | Your application has already authenticated the principal and wants to pass raw entity data directly |
 | **JWT validation** | Yes — signature and status validation; `exp`/`nbf` are checked when present and required when listed in `required_claims` | No — accepts raw entity data as-is |
@@ -258,7 +258,7 @@ context.tokens.acme_access_token.hasTag("scope")
 
 Cedarling simplifies context creation by automatically including certain entities. This means you don't need to manually pass their references when using them in your policies. The entities that are auto-added depend on which authorization method you use.
 
-**For `authorize_unsigned`:**
+**For `authorize`:**
 
 Entities are added based on the Cedar schema's context requirements for the requested action. If the schema defines that an action's context includes a `user` field of type `User`, Cedarling will automatically populate it from the built entities. Typically:
 
@@ -388,9 +388,9 @@ let context = {
 };
 ```
 
-## Unsigned Authorization (authorize_unsigned)
+## Unsigned Authorization (authorize)
 
-The `authorize_unsigned` method allows making authorization decisions without JWT token verification. Use this when:
+The `authorize` method allows making authorization decisions without JWT token verification. Use this when:
 
 - Your application has already verified the principals through other means (for example, a host
   that assigns identities to the workloads or agents it runs)
@@ -427,7 +427,7 @@ let input = {
 };
 
 // the request is passed as a JSON string
-let result = await cedarling.authorizeUnsigned(JSON.stringify(input));
+let result = await cedarling.authorize(JSON.stringify(input));
 ```
 
 The `principal` field uses `cedar_entity_mapping` to define its Cedar entity type and ID. All other fields become entity attributes.
@@ -473,7 +473,7 @@ let input = {
 };
 
 // the request is passed as a JSON string
-let result = await cedarling.authorizeUnsigned(JSON.stringify(input));
+let result = await cedarling.authorize(JSON.stringify(input));
 ```
 
 In Rust, pass `principal: None`:
@@ -485,14 +485,14 @@ let request = RequestUnsigned {
     resource: issue_entity,
     context: json!({ "ip_address": "54.9.21.201" }),
 };
-let result = cedarling.authorize_unsigned(request).await?;
+let result = cedarling.authorize(request).await?;
 ```
 
 The corresponding schema action must declare a placeholder principal entity type in its `appliesTo` (Cedar rejects an empty `principal: []` list at schema parse time), and policies must not constrain the principal. See the [multi-issuer schema notes](./cedarling-multi-issuer.md#cedar-schema-for-multi-issuer-actions) for details — the same rules apply.
 
 ## Batch Authorization
 
-Both authorization methods have a batch variant: `authorize_unsigned_batch` and `authorize_multi_issuer_batch`. Each runs one setup phase (principal build, or JWT + status-list validation) and then evaluates N `{resource, action, context}` items against that shared snapshot.
+Both authorization methods have a batch variant: `authorize_batch` and `authorize_multi_issuer_batch`. Each runs one setup phase (principal build, or JWT + status-list validation) and then evaluates N `{resource, action, context}` items against that shared snapshot.
 
 Use a batch when a caller needs to authorize a related set of requests as a unit — for example, deciding which N rows in a query result the current principal may see. Compared to N separate calls, the batch amortizes token validation and entity construction across every item.
 
@@ -570,7 +570,7 @@ const request = JSON.stringify({
     context: {}
   }]
 });
-const response = await cedarling.authorizeUnsignedBatch(request);
+const response = await cedarling.authorizeBatch(request);
 console.log(response.batch_id);
 response.results.forEach((r, i) => {
   if (r.is_ok) {
@@ -656,7 +656,7 @@ In Kotlin and Swift, `options` is an optional last parameter of the authorize me
 ```java
 AuthorizeOptions options = new AuthorizeOptions(
         new TraceContext(executionId, executionAuthority, workloadId, null));
-AuthorizeResult result = adapter.authorizeUnsigned(principalJson, action, resource, context, options);
+AuthorizeResult result = adapter.authorize(principalJson, action, resource, context, options);
 ```
 
 The WASM and C bindings take the request as JSON, so `options` is the member shown above. In Go, set the `Options` field of the request struct:

@@ -271,7 +271,7 @@ let checks = |result: &AuthorizeResult| -> BTreeSet<String> {
 // Evidence collected earlier is already in this request, so a read that needs no
 // challenge is allowed here and never reaches the reasoning engine.
 let first = cedarling
-    .authorize_unsigned(read_request(&agent, &document, &attestations))
+    .authorize(read_request(&agent, &document, &attestations))
     .await?;
 if first.decision {
     return Ok(serve(first));
@@ -305,7 +305,7 @@ for challenge in challenges {
 
 // One more evaluation with the new evidence, and its answer is final.
 let second = cedarling
-    .authorize_unsigned(read_request(&agent, &document, &attestations))
+    .authorize(read_request(&agent, &document, &attestations))
     .await?;
 if second.decision {
     Ok(serve(second))

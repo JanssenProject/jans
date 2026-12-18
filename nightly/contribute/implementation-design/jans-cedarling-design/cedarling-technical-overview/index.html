@@ -2789,7 +2789,7 @@
 <h1 id="cedarling-technical-overview">Cedarling Technical Overview<a class="headerlink" href="#cedarling-technical-overview" title="Permanent link">#</a></h1>
 <p>This document serves as a high-level overview of Cedarling's current internals and should help with onboarding, restructuring, or future feature implementation.</p>
 <p>For feature-specific plans, refer to the <a href="https://github.com/JanssenProject/jans/wiki/Cedarling-Nativity-Plan">Cedarling Nativity Plan</a>.</p>
-<p>Powered by the Cedar Rust engine, the Cedarling validates JWTs and maps the JSON payload claims to Cedar entities, enabling authorization via the <code>Cedarling::authorize</code> method. It also offers a secondary method, <code>Cedarling::authorize_unsigned</code>, which accepts pre-constructed Cedar entities.</p>
+<p>Powered by the Cedar Rust engine, the Cedarling validates JWTs and maps the JSON payload claims to Cedar entities, enabling authorization via the <code>Cedarling::authorize_multi_issuer</code> method. It also offers <code>Cedarling::authorize</code>, which accepts pre-constructed Cedar entities.</p>
 <p>The Cedarling performs other tasks associated with a Policy Decision Point, or "PDP", like logging, policy store management, workload identity registration, and communication with enterprise IT infrastructure. In order to perform these services, the Cedarling runs an in-memory KV store with built-in record expiration.</p>
 <h2 id="key-modules">Key Modules<a class="headerlink" href="#key-modules" title="Permanent link">#</a></h2>
 <ul>
@@ -2823,13 +2823,13 @@
 </ul>
 <p>Typical JWT-based flow:</p>
 <ol>
-<li>Call <code>Cedarling::authorize</code></li>
+<li>Call <code>Cedarling::authorize_multi_issuer</code></li>
 <li>Validate JWT via <code>JwtService</code></li>
 <li>Build entities using <code>EntityBuilder</code>.</li>
 <li>Evaluate entities against policies in <code>authz</code>.</li>
 <li>Return <code>Ok(AuthorizeResult)</code> or <code>Err(AuthorizeError)</code></li>
 </ol>
-<p>Alternative: Use <code>Cedarling::authorize_unsigned</code> for direct entity input.</p>
+<p>Alternative: Use <code>Cedarling::authorize</code> for direct entity input.</p>
 <h3 id="jwt-validation">JWT Validation<a class="headerlink" href="#jwt-validation" title="Permanent link">#</a></h3>
 <p>Handled via <code>JwtService</code> in the <code>jwt</code> module. JWTs from untrusted issuers are rejected with a warning.</p>
 <p>Criteria for valid JWT:
@@ -2939,7 +2939,7 @@
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    December 04, 2026
+    December 16, 2026
   </span>
 
     

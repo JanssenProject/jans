@@ -75,7 +75,7 @@ The plugin provides two new Rego functions:
       }
     }
     ```
-- `cedarling.opa.authorize_unsigned(input)`: Calls the [unsigned authorization](../reference/cedarling-authz.md#unsigned-authorization-authorize_unsigned) interface.
+- `cedarling.opa.authorize(input)`: Calls the [unsigned authorization](../reference/cedarling-authz.md#unsigned-authorization-authorize) interface.
     ```json title="OPA Query Payload"
     {
       "input": {

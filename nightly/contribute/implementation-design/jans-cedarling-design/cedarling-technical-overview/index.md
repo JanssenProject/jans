@@ -5,7 +5,7 @@ This document serves as a high-level overview of Cedarling's current internals a
 For feature-specific plans, refer to the [Cedarling Nativity Plan](https://github.com/JanssenProject/jans/wiki/Cedarling-Nativity-Plan).
 
 
-Powered by the Cedar Rust engine, the Cedarling validates JWTs and maps the JSON payload claims to Cedar entities, enabling authorization via the `Cedarling::authorize` method. It also offers a secondary method, `Cedarling::authorize_unsigned`, which accepts pre-constructed Cedar entities.
+Powered by the Cedar Rust engine, the Cedarling validates JWTs and maps the JSON payload claims to Cedar entities, enabling authorization via the `Cedarling::authorize_multi_issuer` method. It also offers `Cedarling::authorize`, which accepts pre-constructed Cedar entities.
 
 The Cedarling performs other tasks associated with a Policy Decision Point, or "PDP", like logging, policy store management, workload identity registration, and communication with enterprise IT infrastructure. In order to perform these services, the Cedarling runs an in-memory KV store with built-in record expiration.
 
@@ -42,13 +42,13 @@ The Cedarling performs other tasks associated with a Policy Decision Point, or "
 
 Typical JWT-based flow:
 
-1. Call `Cedarling::authorize`
+1. Call `Cedarling::authorize_multi_issuer`
 2. Validate JWT via `JwtService`
 3. Build entities using `EntityBuilder`.
 4. Evaluate entities against policies in `authz`.
 5. Return `Ok(AuthorizeResult)` or `Err(AuthorizeError)`
 
-Alternative: Use `Cedarling::authorize_unsigned` for direct entity input.
+Alternative: Use `Cedarling::authorize` for direct entity input.
 
 ### JWT Validation
 

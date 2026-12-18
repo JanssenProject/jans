@@ -275,10 +275,10 @@ let request = RequestUnsigned {
 
 **6. Perform Authorization**
 
-Finally, call the `authorize_unsigned` function to check whether the principal is allowed to perform the specified action on the resource.
+Finally, call the `authorize` function to check whether the principal is allowed to perform the specified action on the resource.
 
 ```rust
-let result = cedarling.authorize_unsigned(request).await?;
+let result = cedarling.authorize(request).await?;
 
 match result.decision {
     true => println!("Access granted"),
@@ -308,7 +308,7 @@ let items = vec![
 ];
 
 let request = BatchAuthorizeUnsignedRequest::new(Some(principal), items);
-let response = cedarling.authorize_unsigned_batch(request).await?;
+let response = cedarling.authorize_batch(request).await?;
 
 println!("batch_id: {}", response.batch_id);
 for (i, r) in response.results.iter().enumerate() {

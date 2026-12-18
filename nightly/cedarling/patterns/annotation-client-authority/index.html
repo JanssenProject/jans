@@ -1902,12 +1902,12 @@ server-held field to an unlabeled policy should add one.</p>
     participant Metering
 
     User-&gt;&gt;Browser: click
-    Note over Browser: local authorize_unsigned&lt;br/&gt;reports_used from page load&lt;br/&gt;Deny: forbid_generate_report_quota_exhausted&lt;br/&gt;every denial reads server input
+    Note over Browser: local authorize&lt;br/&gt;reports_used from page load&lt;br/&gt;Deny: forbid_generate_report_quota_exhausted&lt;br/&gt;every denial reads server input
     Browser--&gt;&gt;User: pending
     Browser-&gt;&gt;API: POST /reports
     API-&gt;&gt;Metering: read counter
     Metering--&gt;&gt;API: fresh counter
-    Note over API: authorize_unsigned (authoritative)
+    Note over API: authorize (authoritative)
     API--&gt;&gt;Browser: 201, or 403
     Browser--&gt;&gt;User: result</code></pre>
 <p>The pending state is an accurate report of what the browser knows, which at that point is nothing.</p>
@@ -1993,7 +1993,7 @@ just answered a question nobody asked.</p>
 <span class="k">async</span><span class="w"> </span><span class="kd">function</span><span class="w"> </span><span class="nx">authorizeOnly</span><span class="p">(</span><span class="nx">name</span><span class="p">,</span><span class="w"> </span><span class="nx">target</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
 <span class="w">  </span><span class="kd">const</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">action</span><span class="p">,</span><span class="w"> </span><span class="nx">resource</span><span class="p">,</span><span class="w"> </span><span class="nx">context</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">guardedActions</span><span class="p">[</span><span class="nx">name</span><span class="p">];</span>
 
-<span class="w">  </span><span class="kd">const</span><span class="w"> </span><span class="nx">result</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">await</span><span class="w"> </span><span class="nx">cedarling</span><span class="p">.</span><span class="nx">authorizeUnsigned</span><span class="p">(</span>
+<span class="w">  </span><span class="kd">const</span><span class="w"> </span><span class="nx">result</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">await</span><span class="w"> </span><span class="nx">cedarling</span><span class="p">.</span><span class="nx">authorize</span><span class="p">(</span>
 <span class="w">    </span><span class="nb">JSON</span><span class="p">.</span><span class="nx">stringify</span><span class="p">({</span>
 <span class="w">      </span><span class="nx">principal</span><span class="p">,</span>
 <span class="w">      </span><span class="nx">action</span><span class="p">,</span>
@@ -2062,7 +2062,7 @@ is the most provisional case there is, which is why <code>localOutcome</code> ch
 <h2 id="server-code">Server Code<a class="headerlink" href="#server-code" title="Permanent link">#</a></h2>
 <div class="highlight"><pre><span></span><code><span class="c1">// The API builds the context from what it owns, not from what the client sent.</span>
 <span class="kd">let</span><span class="w"> </span><span class="n">request</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">report_request</span><span class="p">(</span><span class="o">&amp;</span><span class="n">user</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">workspace</span><span class="p">,</span><span class="w"> </span><span class="n">metering</span><span class="p">.</span><span class="n">reports_used</span><span class="p">(</span><span class="o">&amp;</span><span class="n">workspace</span><span class="p">)</span><span class="o">?</span><span class="p">);</span>
-<span class="kd">let</span><span class="w"> </span><span class="n">result</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">cedarling</span><span class="p">.</span><span class="n">authorize_unsigned</span><span class="p">(</span><span class="n">request</span><span class="p">).</span><span class="k">await</span><span class="o">?</span><span class="p">;</span>
+<span class="kd">let</span><span class="w"> </span><span class="n">result</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">cedarling</span><span class="p">.</span><span class="n">authorize</span><span class="p">(</span><span class="n">request</span><span class="p">).</span><span class="k">await</span><span class="o">?</span><span class="p">;</span>
 
 <span class="c1">// A policy that errored was skipped, so an Allow here can hide a forbid that never ran.</span>
 <span class="k">if</span><span class="w"> </span><span class="n">result</span><span class="p">.</span><span class="n">response</span><span class="p">.</span><span class="n">diagnostics</span><span class="p">().</span><span class="n">errors</span><span class="p">().</span><span class="n">next</span><span class="p">().</span><span class="n">is_some</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
@@ -2177,7 +2177,7 @@ its own label, and the front end handles it without a release.</p>
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    October 28, 2026
+    December 16, 2026
   </span>
 
     

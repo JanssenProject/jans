@@ -75,13 +75,13 @@ Speaking about Cedarling, it interacts with outside world mainly using 3 interfa
   val cedarling = Cedarling.loadFromJsonWithArchiveBytes(configJson, cjarBytes)
   ```
 
-- **Cedarling::authorizeUnsigned**
+- **Cedarling::authorize**
 
    Handles unsigned authorization requests with a directly provided (optional) principal.
     
    ```declarative
    #[uniffi::method]
-        pub fn authorize_unsigned(
+        pub fn authorize(
             &self,
             principal: Option<Arc<EntityData>>,
             action: String,
@@ -93,13 +93,13 @@ Speaking about Cedarling, it interacts with outside world mainly using 3 interfa
    **Usage in Swift:**
 
    ```declarative
-   let result = try cedarling.authorizeUnsigned(principal: principalEntity, action: "Jans::Action::\"Update\"", resource: resourceEntity, context: "{}")
+   let result = try cedarling.authorize(principal: principalEntity, action: "Jans::Action::\"Update\"", resource: resourceEntity, context: "{}")
    ```
 
   **Usage in Kotlin:**
 
   ```declarative
-  val authResult: AuthorizeResult = cedarling.authorizeUnsigned(principalEntity, "Jans::Action::\"Update\"", resourceEntity, "{}")
+  val authResult: AuthorizeResult = cedarling.authorize(principalEntity, "Jans::Action::\"Update\"", resourceEntity, "{}")
   ```
 
   Pass `null` for `principal` in Kotlin or `nil` in Swift when omitting the asserted principal (partial evaluation).
