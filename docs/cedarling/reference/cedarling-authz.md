@@ -87,8 +87,8 @@ The JWT's `iss` claim must match the configured issuer. See [JWT Validation](./c
 ### How It Works
 
 1. **Token Input**: Developers provide an array of `TokenInput` objects, each containing:
-   - `mapping`: The Cedar entity type (e.g., "Jans::Access_Token", "Acme::DolphinToken")
-   - `payload`: The JWT token string, or the raw payload of a [custom (non-JWT) token](#custom-non-jwt-tokens)
+    - `mapping`: The Cedar entity type (e.g., "Jans::Access_Token", "Acme::DolphinToken")
+    - `payload`: The JWT token string, or the raw payload of a [custom (non-JWT) token](#custom-non-jwt-tokens)
 
 2. **Token Validation**: Cedarling selects the processing path based on the token's `mapping` in the policy store:
 
@@ -113,9 +113,9 @@ The JWT's `iss` claim must match the configured issuer. See [JWT Validation](./c
     for attribute mapping and tag access.
 
 4. **Context Building**: Valid tokens are organized into a `tokens` collection with predictable naming:
-   - Field naming: `{issuer_name}_{token_type}`
-   - Example: `context.tokens.acme_access_token`, `context.tokens.google_id_token`
-   - The issuer name comes from the policy store entry that declares the mapping, not from the token's `iss` claim (see [Token Collection Naming Convention](#token-collection-naming-convention))
+    - Field naming: `{issuer_name}_{token_type}`
+    - Example: `context.tokens.acme_access_token`, `context.tokens.google_id_token`
+    - The issuer name comes from the policy store entry that declares the mapping, not from the token's `iss` claim (see [Token Collection Naming Convention](#token-collection-naming-convention))
 
 5. **Policy Evaluation**: Policies evaluate based on token entities in context without requiring a principal
 
