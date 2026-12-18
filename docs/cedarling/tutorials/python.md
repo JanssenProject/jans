@@ -131,11 +131,11 @@ Cedarling provides two authorization methods. Both evaluate an action on a resou
 
 #### Token-based authorization (multi-issuer)
 
-For token-based authorization, use `authorize_multi_issuer` which processes JWT tokens and maps them to Cedar entities based on the token types declared in your policy store's [`trusted-issuers.json`](../reference/cedarling-policy-store.md#trusted-issuersjson).
+For token-based authorization, use `authorize_multi_issuer`. It validates JWTs from one or more issuers and maps them to Cedar entities based on the token types declared in your policy store's [`trusted-issuers.json`](../reference/cedarling-policy-store.md#trusted-issuersjson). No principal entity is built: policies read each token from `context.tokens.{issuer}_{token_type}`.
 
 **1. Prepare tokens**
 
-Tokens are provided as a list of `TokenInput` objects:
+Tokens are provided as a list of `TokenInput` objects. `mapping` sets the Cedar entity type of each token, including custom token types:
 
 ```py
 from cedarling_python import TokenInput
@@ -143,6 +143,7 @@ from cedarling_python import TokenInput
 tokens = [
     TokenInput(mapping="Jans::Access_token", payload="<access_token_jwt>"),
     TokenInput(mapping="Jans::Id_token", payload="<id_token_jwt>"),
+    TokenInput(mapping="Acme::DolphinToken", payload="<custom_token_jwt>"),
 ]
 ```
 
@@ -189,6 +190,12 @@ request = AuthorizeMultiIssuerRequest(
     context=context
 )
 result = cedarling.authorize_multi_issuer(request)
+
+if result.is_allowed():
+    print("Access allowed")
+    print(f"Request ID: {result.request_id()}")
+else:
+    print("Access denied")
 ```
 
 See [Multi-Issuer Authorization](../reference/cedarling-multi-issuer.md) for more details.
@@ -271,94 +278,15 @@ Finally, call the `authorize` function to check whether the principal is allowed
 result = cedarling.authorize(request)
 ```
 
-#### Multi-Issuer Authorization
+**Key differences between authorization methods**:
 
-Multi-issuer authorization allows you to make authorization decisions based on multiple JWT tokens from different issuers without requiring traditional User/Workload principals.
-
-**1. Create Tokens**
-
-```py
-from cedarling_python import TokenInput
-
-tokens = [
-  TokenInput(
-    mapping="Jans::Access_Token",
-    payload="<access_token_jwt>"
-  ),
-  TokenInput(
-    mapping="Jans::Id_Token",
-    payload="<id_token_jwt>"
-  ),
-  TokenInput(
-    mapping="Acme::DolphinToken",  # Custom token type
-    payload="<custom_token_jwt>"
-  )
-]
-```
-
-**2. Define the Resource**
-
-```py
-resource = EntityData(
-  cedar_entity_mapping=CedarEntityMapping(
-    entity_type="Jans::Document",
-    id="doc_123"
-  ),
-  owner="alice@example.com",
-  classification="confidential"
-)
-```
-
-**3. Define the Action**
-
-```py
-action = 'Jans::Action::"Read"'
-```
-
-**4. Define Context**
-
-```py
-context = {
-  "ip_address": "54.9.21.201",
-  "time": int(time.time())
-}
-```
-
-**5. Build the Request**
-
-```py
-from cedarling_python import AuthorizeMultiIssuerRequest
-
-request = AuthorizeMultiIssuerRequest(
-  tokens=tokens,
-  action=action,
-  resource=resource,
-  context=context
-)
-```
-
-**6. Perform Authorization**
-
-```py
-result = cedarling.authorize_multi_issuer(request)
-
-# Check decision
-if result.decision:
-  print("Access allowed")
-  print(f"Request ID: {result.request_id}")
-else:
-  print("Access denied")
-```
-
-**Key Differences between authorization methods**:
-
-| Feature         | authorize                              | authorize_multi_issuer                    |
-| --------------- | ----------------------------------------------- | ----------------------------------------- |
-| Principal Model | Directly provided entities                      | Token-derived (from `trusted-issuers.json`) |
-| Token Sources   | No tokens required                              | Multiple issuers supported                |
-| Result Type     | `AuthorizeResult`                               | `MultiIssuerAuthorizeResult`              |
-| Decision Access | `result.decision`, `result.response`            | `result.decision` (boolean)               |
-| Use Case        | Internal data, custom principals                | Federation, OIDC, multi-org access        |
+| Feature         | authorize                                       | authorize_multi_issuer                     |
+| --------------- | ----------------------------------------------- | ------------------------------------------ |
+| Identity data   | Principal entity supplied by the application    | Validated tokens in `context.tokens`       |
+| Token sources   | No tokens required                              | One or more trusted issuers                |
+| Result type     | `AuthorizeResult`                               | `MultiIssuerAuthorizeResult`               |
+| Decision access | `result.is_allowed()`, `result.response`        | `result.is_allowed()`, `result.response()` |
+| Use case        | Users the application authenticates, workloads or services without tokens | Federation, OIDC, multi-org access |
 
 #### Batch Authorization
 
