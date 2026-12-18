@@ -54,7 +54,7 @@ sequenceDiagram
 
 The plugin provides two new Rego functions:
 
-- `cedarling.opa.authorize_multi_issuer(input)`: Calls the [multi-issuer authorization](../reference/cedarling-authz.md#multi-issuer-authorization-authorize_multi_issuer-recommended) interface.
+- `cedarling.opa.authorize_multi_issuer(input)`: Calls the [multi-issuer authorization](../reference/cedarling-authz.md#multi-issuer-authorization-authorize_multi_issuer) interface.
     ```json title="OPA Query Payload"
     {
       "input": {
@@ -82,7 +82,7 @@ The plugin provides two new Rego functions:
       }
     }
     ```
-- `cedarling.opa.authorize(input)`: Calls the [unsigned authorization](../reference/cedarling-authz.md#unsigned-authorization-authorize) interface.
+- `cedarling.opa.authorize(input)`: Calls the [application-asserted principal authorization](../reference/cedarling-authz.md#application-asserted-principal-authorize) interface.
     ```json title="OPA Query Payload"
     {
       "input": {
