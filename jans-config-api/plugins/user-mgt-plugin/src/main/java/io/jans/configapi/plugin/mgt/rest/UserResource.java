@@ -149,8 +149,8 @@ public class UserResource extends BaseResource {
 
         UserPagedResult result = null;
         try {
-            logger.error(" getUsers(ApiConstants.READ_REQUEST, servletRequest):{}",
-                    getUsers(ApiConstants.READ_REQUEST, servletRequest));
+            logger.error(" getSelfOnlyInum(ApiConstants.READ_REQUEST, servletRequest):{}",
+                    getSelfOnlyInum(ApiConstants.READ_REQUEST, servletRequest));
             result = this.doSearch(searchReq, true, getSelfOnlyInum(ApiConstants.READ_REQUEST, servletRequest));
         } catch (IllegalAccessException | InvocationTargetException ex) {
             throw ex;
