@@ -7,13 +7,17 @@
 package io.jans.lock.service.trace.store.orm;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.Arrays;
 import java.util.List;
+import java.util.OptionalLong;
 
 import org.junit.jupiter.api.Test;
 
+import io.jans.lock.model.trace.entity.TraceReceiptEntry;
+import io.jans.lock.model.trace.entity.TraceReceiptState;
 import io.jans.lock.service.trace.TraceConstants;
 import io.jans.lock.service.trace.model.ChainIdentity;
 import io.jans.lock.service.trace.model.ChainPosition;
@@ -176,6 +180,65 @@ class OrmTraceStoreTest extends TraceStoreContractTest {
 		store.insertRecord(policyRecord(2, DOMAIN));
 		assertEquals(Arrays.asList("record-1", "record-2"), recordIds(store.findRecordsByPolicy(DOMAIN,
 				new PolicyRecordQuery("store-1", null, null, null, null), 0, 3)));
+	}
+
+	@Test
+	void testFindRecordsByReceiptRange_caseInsensitiveDomainCollation_fillsPageWithExactDomain() throws Exception {
+		TraceStore store = OrmTraceStores.create(FakeEntryManagerBehavior.createCaseInsensitiveDomain());
+		for (int i = 1; i <= 5; i++) {
+			store.insertRecord(inDomain(newRecord("producer-1", "other-" + i, "authority-1", "exec-1", i, i),
+					DOMAIN.toUpperCase()));
+		}
+		for (int i = 6; i <= 9; i++) {
+			store.insertRecord(newRecord("producer-1", "record-" + i, "authority-1", "exec-1", i, i));
+		}
+
+		assertEquals(Arrays.asList("record-6", "record-7", "record-8"),
+				recordIds(store.findRecordsByReceiptRange(DOMAIN, 0L, 100L, 3)));
+		assertEquals(Arrays.asList("record-9"), recordIds(store.findRecordsByReceiptRange(DOMAIN, 8L, 100L, 3)));
+	}
+
+	@Test
+	void testFindRecordsByReceiptRange_sequenceTieAtBatchEndKeepsExactDomainRow() throws Exception {
+		TraceStore store = OrmTraceStores.create(FakeEntryManagerBehavior.createCaseInsensitiveDomain());
+		store.insertRecord(inDomain(newRecord("producer-1", "other-1", "authority-1", "exec-1", 1L, 1L),
+				DOMAIN.toUpperCase()));
+		store.insertRecord(inDomain(newRecord("producer-1", "other-2", "authority-1", "exec-1", 2L, 2L),
+				DOMAIN.toUpperCase()));
+		store.insertRecord(newRecord("producer-1", "record-2", "authority-1", "exec-1", 2L, 2L));
+		store.insertRecord(newRecord("producer-1", "record-3", "authority-1", "exec-1", 3L, 3L));
+
+		assertEquals(Arrays.asList("record-2", "record-3"),
+				recordIds(store.findRecordsByReceiptRange(DOMAIN, 0L, 100L, 2)));
+	}
+
+	@Test
+	void testFindLowestPendingReceiptSequence_caseInsensitiveDomainCollation_ignoresOtherSpelling() throws Exception {
+		TraceStore store = OrmTraceStores.create(FakeEntryManagerBehavior.createCaseInsensitiveDomain());
+		store.insertReceipt(otherSpellingReceipt(3L));
+
+		assertFalse(store.findLowestPendingReceiptSequence(DOMAIN, 100L).isPresent());
+		store.insertReceipt(newReceiptRow(5L, 5000L, "producer-1", "record-5", TraceReceiptState.PENDING));
+		assertEquals(OptionalLong.of(5L), store.findLowestPendingReceiptSequence(DOMAIN, 100L));
+	}
+
+	@Test
+	void testFindLowestPendingReceiptSequence_sequenceTieAtBatchEndKeepsExactDomainRow() throws Exception {
+		TraceStore store = OrmTraceStores.create(FakeEntryManagerBehavior.createCaseInsensitiveDomain());
+		long tie = OrmTraceStore.PENDING_SCAN_BATCH;
+		for (long seq = 1; seq <= tie; seq++) {
+			store.insertReceipt(otherSpellingReceipt(seq));
+		}
+		store.insertReceipt(newReceiptRow(tie, 9000L, "producer-1", "record-tie", TraceReceiptState.PENDING));
+
+		assertEquals(OptionalLong.of(tie), store.findLowestPendingReceiptSequence(DOMAIN, 1000L));
+	}
+
+	private TraceReceiptEntry otherSpellingReceipt(long seq) {
+		TraceReceiptEntry receipt = newReceiptRow(seq, 1000L + seq, "producer-1", "other-" + seq,
+				TraceReceiptState.PENDING);
+		receipt.setDomainId(DOMAIN.toUpperCase());
+		return receipt;
 	}
 
 	private StoredTraceRecord policyRecord(int sequence, String domain) {

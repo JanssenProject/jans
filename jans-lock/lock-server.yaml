@@ -973,6 +973,75 @@ paths:
       summary: Retrieve one TRACE execution
       tags:
       - Lock - Audit Trace
+  /api/v1/audit/trace/export:
+    get:
+      description: "Pages through every record of the caller's evidence domain, of\
+        \ any event kind, in ascending receipt sequence. Returns only records below\
+        \ the first PENDING receipt, so a cursor never skips a record. Requires the\
+        \ trace.export scope"
+      operationId: exportRecords
+      parameters:
+      - description: Opaque cursor returned as next_cursor by the previous page; omit
+          for the first page
+        in: query
+        name: cursor
+        schema:
+          type: string
+      - description: "Page size, 1-1000, default 100"
+        in: query
+        name: count
+        schema:
+          type: integer
+          format: int32
+          default: 100
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TraceRecordExportResponse"
+          description: Ok
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TraceErrorResponse"
+          description: Bad Request
+        "401":
+          description: "Missing, expired, revoked or invalid access token"
+          headers:
+            WWW-Authenticate:
+              description: Bearer challenge; error="invalid_token" when a token was
+                sent
+              schema:
+                type: string
+              style: simple
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TraceErrorResponse"
+          description: "Access token lacks a required scope (WWW-Authenticate: Bearer\
+            \ error=\"insufficient_scope\"), or the request is not allowed for the\
+            \ client"
+          headers:
+            WWW-Authenticate:
+              description: Bearer challenge with error="insufficient_scope"
+              schema:
+                type: string
+              style: simple
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TraceErrorResponse"
+          description: InternalServerError
+      security:
+      - oauth2:
+        - https://jans.io/oauth/lock/trace.export
+      summary: Export TRACE records of the evidence domain
+      tags:
+      - Lock - Audit Trace
   /api/v1/audit/trace/invocations:
     get:
       description: "Capability invocations on the given resource whose signed_at lies\
@@ -2424,6 +2493,27 @@ components:
           type: string
           description: "Link status: resolved, pending, conflict or removed"
           example: resolved
+    TraceRecordExportResponse:
+      type: object
+      description: "One page of the bulk export of TRACE records, ordered by receipt\
+        \ sequence"
+      properties:
+        has_more:
+          type: boolean
+          description: True when more records can be returned right now
+        next_cursor:
+          type: string
+          description: Opaque cursor of the last returned record. An empty page repeats
+            the request cursor; absent when the request had none
+        ordering:
+          type: string
+          description: "Fixed: records are ordered by receipt_sequence"
+          example: receipt_sequence
+        records:
+          type: array
+          description: "Records of the page, of any event kind, ordered by receipt_sequence"
+          items:
+            $ref: "#/components/schemas/TraceRecordResponse"
     TraceRecordRef:
       type: object
       description: Producer-scoped identity of a TRACE record
@@ -2521,6 +2611,8 @@ components:
             https://jans.io/oauth/lock/telemetry.write: Write telemetry health entries
             https://jans.io/oauth/lock/trace.admin: Permission to manage TRACE producer
               keys and chains
+            https://jans.io/oauth/lock/trace.export: Permission to export all TRACE
+              records of the client's evidence domain
             https://jans.io/oauth/lock/trace.investigate: Permission to run TRACE
               investigation queries over executions and invocations
             https://jans.io/oauth/lock/trace.readonly: Permission to read TRACE records

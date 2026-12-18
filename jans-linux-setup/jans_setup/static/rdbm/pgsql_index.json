@@ -292,6 +292,9 @@
       "jansTracePolicyStoreId",
       "jansTracePolicyStoreVersion",
       "jansTraceBundleHash"
+    ],
+    "custom": [
+      "(\"jansTraceDomainId\", \"jansTraceReceiptSeq\")"
     ]
   },
   "jansTraceReceipt": {
