@@ -317,7 +317,7 @@ request := cedarling_go.AuthorizeMultiIssuerRequest{
     Tokens: tokens,
     Action: `TradeAssociation::Action::"Vote"`,
     Resource: cedarling_go.EntityData{
-        CedarMapping: cedarling_go.CedarMapping{
+        CedarMapping: cedarling_go.CedarEntityMapping{
             EntityType: "TradeAssociation::Election",
             ID:         "election-2025",
         },

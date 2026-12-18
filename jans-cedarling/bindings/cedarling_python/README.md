@@ -112,10 +112,11 @@ Standalone example scripts live in the `examples/` directory, each with its own
 directory-based policy store under `example_files/`. Make sure the virtual environment is
 activated and the package is installed before running them.
 
-### Unsigned authorization (no JWT tokens)
+### Application-asserted principal (no JWT tokens)
 
 Authorize requests by supplying principals directly as EntityData objects,
-without any JWT tokens. Useful for internal services or test harnesses.
+without any JWT tokens. Use it when the application authenticates the principal
+itself, or for workloads and services without a token.
 
 ```bash
 python examples/unsigned_authz.py
