@@ -42,6 +42,31 @@ objectClass: top
 objectClass: organizationalUnit
 ou: par
 
+dn: ou=attestation,o=jans
+objectClass: top
+objectClass: organizationalUnit
+ou: attestation
+
+dn: ou=challenges,ou=attestation,o=jans
+objectClass: top
+objectClass: organizationalUnit
+ou: challenges
+
+dn: ou=assessments,ou=attestation,o=jans
+objectClass: top
+objectClass: organizationalUnit
+ou: assessments
+
+dn: ou=keyStates,ou=attestation,o=jans
+objectClass: top
+objectClass: organizationalUnit
+ou: keyStates
+
+dn: ou=keyGenerations,ou=attestation,o=jans
+objectClass: top
+objectClass: organizationalUnit
+ou: keyGenerations
+
 dn: ou=sessions,o=jans
 objectClass: top
 objectClass: organizationalUnit
