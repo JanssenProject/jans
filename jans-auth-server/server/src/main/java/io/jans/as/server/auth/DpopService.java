@@ -231,6 +231,97 @@ public class DpopService {
         return Response.status(status).type(MediaType.APPLICATION_JSON_TYPE).entity(errorResponseFactory.errorAsJson(type, reason));
     }
 
+    /**
+     * Validates a DPoP proof (RFC 9449) for one specific request: typ, alg, jwk, signature, {@code htm} equal to
+     * {@code expectedHtm}, {@code htu} equal to {@code expectedHtu} (query and fragment ignored), {@code iat} inside
+     * the configured timeframe (past and future), unused {@code jti} and, when configured, the server nonce.
+     *
+     * @return RFC 7638 thumbprint of the proof key
+     * @throws InvalidJwtException the proof is not valid for this request
+     */
+    public String validateDpopForRequest(String dpopStr, String expectedHtm, String expectedHtu) throws InvalidJwtException {
+        if (StringUtils.isBlank(dpopStr)) {
+            throw new InvalidJwtException("DPoP proof is absent.");
+        }
+
+        final Jwt dpop = Jwt.parseOrThrow(dpopStr);
+        validateDpopHeader(dpop);
+
+        final String htm = dpop.getClaims().getClaimAsString(DPoPJwtPayloadParam.HTM);
+        final String htu = dpop.getClaims().getClaimAsString(DPoPJwtPayloadParam.HTU);
+        final Long iat = dpop.getClaims().getClaimAsLong(DPoPJwtPayloadParam.IAT);
+        final String jti = dpop.getClaims().getClaimAsString(DPoPJwtPayloadParam.JTI);
+        if (StringUtils.isBlank(htm) || StringUtils.isBlank(htu) || iat == null || StringUtils.isBlank(jti)) {
+            throw new InvalidJwtException("Invalid DPoP Proof Payload. htm, htu, iat and jti are required.");
+        }
+        if (!htm.equals(expectedHtm)) {
+            throw new InvalidJwtException("Invalid DPoP Proof. htm does not match the request method.");
+        }
+        if (!htuMatches(htu, expectedHtu)) {
+            throw new InvalidJwtException("Invalid DPoP Proof. htu does not match the request URI.");
+        }
+
+        final long iatMillis = iat < 100_000_000_000L ? iat * 1000L : iat;
+        final long ageSeconds = (System.currentTimeMillis() - iatMillis) / 1000;
+        final int timeframe = appConfiguration.getDpopTimeframe();
+        if (ageSeconds > timeframe || -ageSeconds > timeframe) {
+            throw new InvalidJwtException("Invalid DPoP Proof. iat is outside the accepted timeframe.");
+        }
+
+        final String thumbprint;
+        try {
+            final JSONWebKey jwk = JSONWebKey.fromJSONObject(dpop.getHeader().getJwk());
+            thumbprint = jwk.getJwkThumbprint();
+            if (!validateDpopSignature(dpop, jwk, thumbprint)) {
+                throw new InvalidJwtException("Invalid DPoP Proof. Signature is not valid.");
+            }
+        } catch (InvalidJwtException e) {
+            throw e;
+        } catch (Exception e) {
+            throw new InvalidJwtException("Invalid DPoP Proof. " + e.getMessage(), e);
+        }
+
+        final String cacheKey = "dpop_jti_" + jti;
+        if (cacheService.get(cacheKey) != null) {
+            throw new InvalidJwtException("Invalid DPoP Proof. The jti param has been used before.");
+        }
+        cacheService.put(appConfiguration.getDpopJtiCacheTime(), cacheKey, new DPoPJti(jti, iat, htu));
+
+        try {
+            validateDpopNonce(dpop.getClaims().getClaimAsString(DPoPJwtPayloadParam.NONCE));
+        } catch (WebApplicationException e) {
+            throw new InvalidJwtException("Invalid DPoP Proof. Server nonce is missing or stale.");
+        }
+        return thumbprint;
+    }
+
+    /**
+     * Compares DPoP {@code htu} with the request URI: query and fragment are ignored, scheme and host are
+     * case-insensitive, the path is compared exactly.
+     */
+    public static boolean htuMatches(String htu, String requestUri) {
+        if (htu == null || requestUri == null) {
+            return false;
+        }
+        try {
+            final java.net.URI a = new java.net.URI(htu);
+            final java.net.URI b = new java.net.URI(requestUri);
+            return StringUtils.equalsIgnoreCase(a.getScheme(), b.getScheme())
+                    && StringUtils.equalsIgnoreCase(a.getHost(), b.getHost())
+                    && effectivePort(a) == effectivePort(b)
+                    && StringUtils.equals(StringUtils.defaultIfEmpty(a.getRawPath(), "/"), StringUtils.defaultIfEmpty(b.getRawPath(), "/"));
+        } catch (java.net.URISyntaxException e) {
+            return false;
+        }
+    }
+
+    private static int effectivePort(java.net.URI uri) {
+        if (uri.getPort() != -1) {
+            return uri.getPort();
+        }
+        return "http".equalsIgnoreCase(uri.getScheme()) ? 80 : 443;
+    }
+
     public static String getDpopJwkThumbprint(String dpopStr) throws InvalidJwtException, NoSuchAlgorithmException, JWKException, NoSuchProviderException {
         final Jwt dpop = Jwt.parseOrThrow(dpopStr);
         JSONWebKey jwk = JSONWebKey.fromJSONObject(dpop.getHeader().getJwk());
