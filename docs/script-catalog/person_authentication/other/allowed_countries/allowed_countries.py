@@ -9,7 +9,7 @@ from io.jans.service.cdi.util import CdiUtil
 from io.jans.as.server.security import Identity
 from io.jans.model.custom.script.type.auth import PersonAuthenticationType
 from io.jans.as.server.service import AuthenticationService
-from io.jans.as.server.service.net import HttpService
+from io.jans.as.server.service.net import HttpService2
 from io.jans.util import StringHelper
 
 
@@ -103,27 +103,27 @@ class PersonAuthentication(PersonAuthenticationType):
 
     def determineGeolocationData(self, remote_ip):
         print "Super-Gluu. Determine remote location. remote_ip: '%s'" % remote_ip
-        httpService = CdiUtil.bean(HttpService)
-        http_client = httpService.getHttpsClient()
+        HttpService2 = CdiUtil.bean(HttpService2)
+        http_client = HttpService2.getHttpsClient()
         http_client_params = http_client.getParams()
         http_client_params.setIntParameter(CoreConnectionPNames.CONNECTION_TIMEOUT, 15 * 1000)
         geolocation_service_url = "http://ip-api.com/json/%s?fields=520191" % remote_ip
         geolocation_service_headers = { "Accept" : "application/json" }
         try:
-            http_service_response = httpService.executeGet(http_client, geolocation_service_url,  geolocation_service_headers)
+            http_service_response = HttpService2.executeGet(http_client, geolocation_service_url,  geolocation_service_headers)
             http_response = http_service_response.getHttpResponse()
         except (Exception, Throwable):
             print "Super-Gluu. Determine remote location. Exception: ", sys.exc_info()[1]
             return None
 
         try:
-            if not httpService.isResponseStastusCodeOk(http_response):
+            if not HttpService2.isResponseStastusCodeOk(http_response):
                 print "Super-Gluu. Determine remote location. Get invalid response from validation server: ", str(http_response.getStatusLine().getStatusCode())
-                httpService.consume(http_response)
+                HttpService2.consume(http_response)
                 return None
-            response_bytes = httpService.getResponseContent(http_response)
-            response_string = httpService.convertEntityToString(response_bytes)
-            httpService.consume(http_response)
+            response_bytes = HttpService2.getResponseContent(http_response)
+            response_string = HttpService2.convertEntityToString(response_bytes)
+            HttpService2.consume(http_response)
         finally:
             http_service_response.closeConnection()
 
