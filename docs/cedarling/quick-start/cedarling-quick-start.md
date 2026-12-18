@@ -13,8 +13,8 @@ tags:
 
 This quick start guide shows how to test authorization of a user action using the Cedarling. We cover two authorization approaches:
 
-1. **[RBAC using signed tokens (TBAC)](#implement-rbac-using-signed-tokens-tbac)** — the recommended starting point for most production deployments. Uses `authorize_multi_issuer` to validate real JWT tokens from trusted identity providers.
-2. **[RBAC using application-asserted identity](#implement-rbac-using-application-asserted-identity)** — uses `authorize` for scenarios where the application has already verified the principal. Useful for testing, custom auth flows, or service-to-service calls.
+1. **[RBAC using signed tokens (TBAC)](#implement-rbac-using-signed-tokens-tbac)**: uses `authorize_multi_issuer`. The Cedarling validates JWTs from trusted identity providers.
+2. **[RBAC using application-asserted identity](#implement-rbac-using-application-asserted-identity)**: uses `authorize`. The application supplies the principal, for example from its own login, or for a workload or service without a token.
 
 Not sure which to choose? See the [decision guide](../reference/cedarling-authz.md#which-authorization-method-should-i-use).
 
@@ -31,7 +31,7 @@ For `2` and `3`, we will use [Janssen Tarp](https://github.com/JanssenProject/ja
 ## Implement RBAC using signed tokens (TBAC)
 
 In this guide, we will use [Token-Based Access Control (TBAC)](../README.md#token-based-access-control-tbac) to
-implement role-based access control (RBAC). This is the recommended approach for most production deployments since it includes actual JWT validation against trusted issuers.
+implement role-based access control (RBAC). The Cedarling validates each JWT against the trusted issuers in the policy store.
 
 For better understanding of the TBAC flow, see the diagram below.
 
@@ -299,7 +299,7 @@ To test the negative case, we will do the following:
 
 In this section, we will see how to implement role-based access control using the Cedarling when the information about the principal is supplied by the host application.
 
-This method uses `authorize` — no JWT validation is performed. Use this when your application has already authenticated the principal through other means, or for testing and prototyping.
+This method uses `authorize`. The Cedarling evaluates the principal that the application supplies and does not validate JWTs. Use it when your application authenticates the principal itself, or when the principal is a workload or service without a token.
 
 ### Prerequisite
 
