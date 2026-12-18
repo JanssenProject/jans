@@ -200,7 +200,7 @@ tokens := []cedarling_go.TokenInput{
 
 ```go
 resource := cedarling_go.EntityData{
-    CedarMapping: cedarling_go.CedarMapping{
+    CedarMapping: cedarling_go.CedarEntityMapping{
         EntityType: "Jans::Document",
         ID:         "doc_123",
     },
@@ -287,7 +287,7 @@ With `Authorize`, you pass a Principal directly. Use it when the application aut
 
 ```go
 principal := &cedarling_go.EntityData{
-    CedarMapping: cedarling_go.CedarMapping{
+    CedarMapping: cedarling_go.CedarEntityMapping{
         EntityType: "Jans::User",
         ID:         "random_id",
     },

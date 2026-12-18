@@ -131,18 +131,20 @@ application that supplied the data. Use `authorize` when:
 ### Token-based access control (TBAC)
 
 With `authorize_multi_issuer`, the application passes one or more JWTs from trusted issuers
-such as identity providers, hardware platforms, and federations. The Cedarling verifies each
-token itself. The decision then depends on signed evidence from the issuers instead of the
-application's assertion. Use `authorize_multi_issuer` for federation, for API gateways that
-accept tokens from multiple identity providers, and for decisions that depend on capabilities
-asserted by different issuers.
+such as identity providers, hardware platforms, and federations. By default, the Cedarling
+verifies each token itself. The decision then depends on signed evidence from the issuers
+instead of the application's assertion. Use `authorize_multi_issuer` for federation, for API
+gateways that accept tokens from multiple identity providers, and for decisions that depend on
+capabilities asserted by different issuers.
 
 Validation includes checking the signature against a list of trusted issuers, validating the
 contents of the token (for example `exp` and `nbf`), and checking if the JWT is active or
 revoked with the
 [OAuth Status List](https://www.ietf.org/archive/id/draft-ietf-oauth-status-list-19.html)
-specification. Claims mapping turns data from the JWT payload into Cedar entity attributes
-that policies can read.
+specification. The signature and status checks are on by default and can be turned off with
+[`CEDARLING_JWT_SIG_VALIDATION` and `CEDARLING_JWT_STATUS_VALIDATION`](./reference/cedarling-properties.md#authorize_multi_issuer-method-properties).
+Claims mapping turns data from the JWT payload into Cedar entity attributes that policies can
+read.
 
 Besides the human identity, for example an `id_token`, the application can pass access
 tokens, transaction tokens, or whatever new kind of tokens may next evolve. The Cedarling answers this question: *"Given this bundle of tokens, is this action on this resource allowed in this context?"*

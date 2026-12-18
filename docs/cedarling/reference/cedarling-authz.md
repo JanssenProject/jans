@@ -23,10 +23,10 @@ grain access controls needed to implement the business rules of their applicatio
 to define schema and policies is to use the [AgamaLab](https://cloud.gluu.org/agama-lab) Policy
 Designer. This is a free developer tool hosted by [Gluu](https://gluu.org).
 
-An authorization request contains the action, the resource, an optional context, and the
-identity data in one of two forms:
+An authorization request contains the action, the resource, the context (optional for
+`authorize_multi_issuer`), and the identity data in one of two forms:
 
-* With `authorize`, the application supplies the principal as entity data. See
+* With `authorize`, the application supplies the principal as entity data, or omits it. See
   [Application-asserted principal](#application-asserted-principal-authorize).
 * With `authorize_multi_issuer`, the application passes tokens. The Cedarling validates each
   token and turns it into a Cedar entity under `context.tokens`, named after its trusted issuer
@@ -55,7 +55,7 @@ Cedarling provides two authorization methods. Choose the one that fits your depl
 | **JWT validation** | Yes — signature and status validation; `exp`/`nbf` are checked when present and required when listed in `required_claims` | No — accepts raw entity data as-is |
 | **Principal source** | None — validated tokens become entities in `context.tokens` | Supplied directly by the application |
 | **Typical scenarios** | Apps with OIDC/OAuth IDPs, federation, API gateways | Workloads and agents whose identity the host system already established, service-to-service with upstream verification, custom auth flows |
-| **Trust** | Cedarling verifies token authenticity itself | Cedarling trusts the calling application |
+| **Trust** | By default, Cedarling verifies token authenticity itself | Cedarling trusts the calling application |
 
 ## Multi-issuer authorization (authorize_multi_issuer)
 
