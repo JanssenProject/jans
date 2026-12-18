@@ -23,7 +23,7 @@ import io.jans.as.model.util.Base64Util;
 import io.jans.as.server.authorize.ws.rs.AuthzRequest;
 import io.jans.util.*;
 
-import jakarta.servlet.ServletRequest;
+import jakarta.servlet.http.HttpServletRequest;
 import java.io.IOException;
 import java.util.*;
 
@@ -148,7 +148,7 @@ public class AuthorizationChallenge implements AuthorizationChallengeType {
         if (!authRequest.isUseAuthorizationChallengeSession())            
             return makeMissingParamError(context, "Please set 'use_auth_session=true' in your request");
         
-        ServletRequest servletRequest = context.getHttpRequest();
+        HttpServletRequest servletRequest = context.getHttpRequest();
         AuthorizationChallengeSession deviceSessionObject = authRequest.getAuthorizationChallengeSessionObject();
 
         boolean noSO = deviceSessionObject == null;
@@ -209,7 +209,7 @@ public class AuthorizationChallenge implements AuthorizationChallengeType {
                 return makeMissingParamError(context, "Parameter 'data' missing in request");
         }
         
-        Pair<MiniBrowser.Outcome, JSONObject> p = miniBrowser.move(sessionId, url, payload);            
+        Pair<MiniBrowser.Outcome, JSONObject> p = miniBrowser.move(sessionId, url, payload, servletRequest);            
         MiniBrowser.Outcome result = p.getFirst();
         String strRes = result.toString();
         JSONObject jres = p.getSecond();

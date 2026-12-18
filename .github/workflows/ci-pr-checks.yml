@@ -36,7 +36,7 @@ jobs:
 
       - name: Validate workflow files
         run: |
-          pip install --quiet yamllint==1.38.0
+          pip install --quiet --require-hashes -r ./.github/requirements/yamllint.txt
           changed=$(git diff origin/main...HEAD --name-only --diff-filter=ACMR \
             | grep -E '^\.github/workflows/.*\.(yml|yaml)$' || true)
           if [ -z "$changed" ]; then

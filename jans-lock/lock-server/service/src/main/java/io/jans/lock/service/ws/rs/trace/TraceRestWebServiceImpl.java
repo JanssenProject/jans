@@ -57,6 +57,7 @@ import io.jans.lock.model.trace.api.TraceIngestionResponse;
 import io.jans.lock.model.trace.api.TraceInvocationItemResponse;
 import io.jans.lock.model.trace.api.TraceInvocationPageResponse;
 import io.jans.lock.model.trace.api.TraceLinkResponse;
+import io.jans.lock.model.trace.api.TraceRecordExportResponse;
 import io.jans.lock.model.trace.api.TraceRecordRef;
 import io.jans.lock.model.trace.api.TraceRecordResponse;
 import io.jans.lock.model.trace.api.TraceRecordSearchResponse;
@@ -459,6 +460,48 @@ public class TraceRestWebServiceImpl extends BaseResource implements TraceRestWe
 			log.info("TRACE investigation, endpoint: investigateInvocations, clientId: {}, resource_type: {}, resource_id: {}, from: {}, to: {}, cursor: {}, count: {}, resultCount: {}",
 					escapeLog(clientId), escapeLog(resourceType), escapeLog(resourceId), escapeLog(from), escapeLog(to),
 					escapeLog(cursor), count, resultCount);
+			applicationAuditLogger.log(auditLogEntry, getResponseResult(response));
+		}
+	}
+
+	@Override
+	public Response exportRecords(String cursor, int count) {
+		AuditLogEntry auditLogEntry = newAuditLogEntry(AuditActionType.TRACE_RECORD_READ);
+
+		Response response = null;
+		String clientId = null;
+		int resultCount = -1;
+		boolean hasMore = false;
+		try {
+			checkEnabled();
+			clientId = readClientIdQuietly();
+			requireCountInRange(count);
+			long afterSeq = ExportCursor.decode(cursor);
+
+			TraceRequestContext context = resolveContext();
+			clientId = context.getClientId();
+			TraceRetrievalService.ExportPage page = retrievalService.exportRecords(context.getEvidenceDomainId(),
+					afterSeq, count);
+			List<StoredTraceRecord> records = page.getRecords();
+
+			TraceRecordExportResponse dto = new TraceRecordExportResponse();
+			dto.setRecords(toRecordResponses(records));
+			dto.setHasMore(page.isHasMore());
+			if (records.isEmpty()) {
+				dto.setNextCursor(StringUtils.isBlank(cursor) ? null : cursor);
+			} else {
+				dto.setNextCursor(ExportCursor.encode(records.get(records.size() - 1).getReceipt().getReceiptSequence()));
+			}
+			resultCount = records.size();
+			hasMore = page.isHasMore();
+			response = Response.ok(dto).cacheControl(ServerUtil.cacheControl(true))
+					.header(ServerUtil.PRAGMA, ServerUtil.NO_CACHE).build();
+			return response;
+		} catch (RuntimeException ex) {
+			throw TraceErrors.toWebApplicationException(ex, errorResponseFactory);
+		} finally {
+			log.info("TRACE export, clientId: {}, cursor: {}, count: {}, resultCount: {}, hasMore: {}",
+					escapeLog(clientId), escapeLog(cursor), count, resultCount, hasMore);
 			applicationAuditLogger.log(auditLogEntry, getResponseResult(response));
 		}
 	}

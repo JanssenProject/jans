@@ -518,6 +518,7 @@ The Lock Server uses OAuth 2.0 scopes to control access to different endpoints:
 | `https://jans.io/oauth/lock/trace.write` | `/audit/trace` | Submit TRACE evidence records |
 | `https://jans.io/oauth/lock/trace.readonly` | `/audit/trace/records`, `/audit/trace/records/*`, `/audit/trace/executions/*` | Read and search TRACE records and executions |
 | `https://jans.io/oauth/lock/trace.investigate` | `/audit/trace/executions`, `/audit/trace/invocations` | Run the TRACE investigation queries |
+| `https://jans.io/oauth/lock/trace.export` | `/audit/trace/export` | Export the TRACE records of the client's evidence domain |
 | `https://jans.io/oauth/lock/trace.admin` | `/audit/trace/admin/*` | Manage TRACE producer keys and chains |
 
 ## Logging and Monitoring

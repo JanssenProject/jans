@@ -10,6 +10,7 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.OptionalLong;
 
 import io.jans.lock.model.trace.entity.TraceChainEntry;
 import io.jans.lock.model.trace.entity.TracePolicyReleaseEntry;
@@ -156,6 +157,15 @@ public interface TraceStore {
 	 */
 	List<StoredTraceRecord> findRecordsByPolicy(String domainId, PolicyRecordQuery query, int start, int count);
 
+	/**
+	 * @return records of the domain with {@code afterExclusive < receiptSequence <= upToInclusive},
+	 *         ascending by {@code receiptSequence}, at most {@code limit}; empty when {@code limit} is
+	 *         not positive or the range is empty
+	 * @throws TraceStorageException on a persistence failure
+	 */
+	List<StoredTraceRecord> findRecordsByReceiptRange(String domainId, long afterExclusive, long upToInclusive,
+			int limit);
+
 	long countRecords(String domainId);
 
 	// -- receipts -------------------------------------------------------------------------------
@@ -216,6 +226,12 @@ public interface TraceStore {
 	 *
 	 */
 	Optional<ReceiptHead> findReceiptHead(String domainId);
+
+	/**
+	 * @return the lowest {@code PENDING} receipt sequence of the domain that is {@code <= upToInclusive}
+	 * @throws TraceStorageException on a persistence failure
+	 */
+	OptionalLong findLowestPendingReceiptSequence(String domainId, long upToInclusive);
 
 	Optional<TraceReceiptEntry> findReceipt(String domainId, long receiptSequence);
 
