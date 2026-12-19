@@ -15693,6 +15693,12 @@ components:
           type: string
         selected:
           type: boolean
+        adminCanAccess:
+          type: boolean
+        userCanAccess:
+          type: boolean
+        whitePagesCanView:
+          type: boolean
         adminCanView:
           type: boolean
         adminCanEdit:
@@ -15700,12 +15706,6 @@ components:
         userCanView:
           type: boolean
         userCanEdit:
-          type: boolean
-        adminCanAccess:
-          type: boolean
-        userCanAccess:
-          type: boolean
-        whitePagesCanView:
           type: boolean
         baseDn:
           type: string
