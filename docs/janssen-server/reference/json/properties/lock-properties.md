@@ -21,8 +21,8 @@ tags:
 | cleanServiceBatchChunkSize | Each clean up iteration fetches chunk of expired data per base dn and removes it from storage | [Details](#cleanservicebatchchunksize) |
 | cleanServiceInterval | Time interval for the Clean Service in seconds | [Details](#cleanserviceinterval) |
 | clientDomainBindings | OAuth client to evidence-domain bindings | [Details](#clientdomainbindings) |
-| clientId | Lock Client ID | [Details](#clientid) |
 | clientId | OAuth client id bound to the evidence domain | [Details](#clientid) |
+| clientId | Lock Client ID | [Details](#clientid) |
 | clientPassword | Lock client password | [Details](#clientpassword) |
 | correlationRetryLimit | Maximum retries when a correlation neighbor update hits a version conflict | [Details](#correlationretrylimit) |
 | cryptoProvider | TRACE cryptography implementation: JAVA (BouncyCastle, in-process) or NATIVE (jans-trace-core through the jans-trace-java binding); an unknown value is treated as JAVA | [Details](#cryptoprovider) |
@@ -176,7 +176,7 @@ tags:
 
 ## clientId
 
-- Description: Lock Client ID
+- Description: OAuth client id bound to the evidence domain
 
 - Required: No
 
@@ -185,7 +185,7 @@ tags:
 
 ## clientId
 
-- Description: OAuth client id bound to the evidence domain
+- Description: Lock Client ID
 
 - Required: No
 
