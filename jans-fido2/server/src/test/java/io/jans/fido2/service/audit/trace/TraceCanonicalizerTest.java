@@ -12,11 +12,16 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import org.junit.jupiter.api.Test;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.DoubleNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 
 class TraceCanonicalizerTest {
 
     private static final ObjectMapper MAPPER = new ObjectMapper();
+
+    private static String fmt(double value) {
+        return TraceCanonicalizer.canonicalString(DoubleNode.valueOf(value));
+    }
 
     private static String canon(String json) throws Exception {
         return TraceCanonicalizer.canonicalString(MAPPER.readTree(json));
@@ -25,17 +30,17 @@ class TraceCanonicalizerTest {
     @Test
     void numbersFollowRfc8785Examples() {
         // Values from RFC 8785 section 3.2.2.3 and Appendix B
-        assertEquals("0", TraceCanonicalizer.formatNumber(0.0));
-        assertEquals("0", TraceCanonicalizer.formatNumber(-0.0));
-        assertEquals("4.5", TraceCanonicalizer.formatNumber(4.5));
-        assertEquals("0.002", TraceCanonicalizer.formatNumber(2e-3));
-        assertEquals("0.000001", TraceCanonicalizer.formatNumber(0.000001));
-        assertEquals("1e-7", TraceCanonicalizer.formatNumber(1e-7));
-        assertEquals("1e+30", TraceCanonicalizer.formatNumber(1e30));
-        assertEquals("333333333.3333333", TraceCanonicalizer.formatNumber(333333333.33333329));
-        assertEquals("9007199254740992", TraceCanonicalizer.formatNumber(9007199254740993.0));
-        assertEquals("5e-324", TraceCanonicalizer.formatNumber(Double.MIN_VALUE));
-        assertEquals("1.7976931348623157e+308", TraceCanonicalizer.formatNumber(Double.MAX_VALUE));
+        assertEquals("0", fmt(0.0));
+        assertEquals("0", fmt(-0.0));
+        assertEquals("4.5", fmt(4.5));
+        assertEquals("0.002", fmt(2e-3));
+        assertEquals("0.000001", fmt(0.000001));
+        assertEquals("1e-7", fmt(1e-7));
+        assertEquals("1e+30", fmt(1e30));
+        assertEquals("333333333.3333333", fmt(333333333.33333329));
+        assertEquals("9007199254740992", fmt(9007199254740993.0));
+        assertEquals("5e-324", fmt(Double.MIN_VALUE));
+        assertEquals("1.7976931348623157e+308", fmt(Double.MAX_VALUE));
     }
 
     @Test
@@ -68,14 +73,14 @@ class TraceCanonicalizerTest {
 
     @Test
     void rejectsNonFiniteNumbers() {
-        assertThrows(IllegalArgumentException.class, () -> TraceCanonicalizer.formatNumber(Double.NaN));
-        assertThrows(IllegalArgumentException.class, () -> TraceCanonicalizer.formatNumber(Double.POSITIVE_INFINITY));
+        assertThrows(IllegalArgumentException.class, () -> fmt(Double.NaN));
+        assertThrows(IllegalArgumentException.class, () -> fmt(Double.POSITIVE_INFINITY));
     }
 
     @Test
     void asymmetricPowerOfTwoUsesShortestRoundTripForm() {
         // 2^89: the lower neighbour at 16 digits does not round-trip, the upper one does (CodeRabbit regression)
-        assertEquals("6.189700196426902e+26", TraceCanonicalizer.formatNumber(Math.scalb(1.0, 89)));
+        assertEquals("6.189700196426902e+26", fmt(Math.scalb(1.0, 89)));
     }
 
     @Test

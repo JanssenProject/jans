@@ -155,6 +155,10 @@
             <groupId>io.jans</groupId>
             <artifactId>jans-core-exception-extension-cdi</artifactId>
         </dependency>
+        <dependency>
+            <groupId>io.jans</groupId>
+            <artifactId>jans-core-trace-crypto-java</artifactId>
+        </dependency>
 
         <!-- RestEasy -->
 		<dependency>
