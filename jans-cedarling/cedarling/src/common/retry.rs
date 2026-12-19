@@ -18,15 +18,27 @@ use crate::rt::sleep;
 /// The longest delay of [`Backoff::exponential`].
 pub(crate) const MAX_EXPONENTIAL_DELAY: Duration = Duration::from_secs(300);
 
-/// The delay before each retry, computed from the retry number alone, so it holds
-/// no state and is copied rather than shared.
+/// The delay before each retry, computed from the retry number and, with
+/// [`Jitter::Half`], a random factor, so it holds no state and is copied rather
+/// than shared.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Backoff {
     /// Doubles from `base` up to `cap`.
-    Exponential { base: Duration, cap: Duration },
-    /// As `Exponential`, but each delay is a random half to all of it, so PDPs that
-    /// failed together do not retry together.
-    Jittered { base: Duration, cap: Duration },
+    Exponential {
+        base: Duration,
+        cap: Duration,
+        jitter: Jitter,
+    },
+}
+
+/// Whether each delay of a [`Backoff`] is cut at random.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Jitter {
+    /// Each delay as computed.
+    None,
+    /// Each delay a random half to all of it, so PDPs that failed together do not
+    /// retry together.
+    Half,
 }
 
 impl Backoff {
@@ -39,29 +51,36 @@ impl Backoff {
         } else {
             MAX_EXPONENTIAL_DELAY
         };
-        Self::Exponential { base, cap }
+        Self::Exponential {
+            base,
+            cap,
+            jitter: Jitter::None,
+        }
     }
 
     /// The same doubling, each delay cut at random to between half and all of it.
     pub(crate) const fn jittered(self) -> Self {
         match self {
-            Self::Exponential { base, cap } | Self::Jittered { base, cap } => {
-                Self::Jittered { base, cap }
+            Self::Exponential { base, cap, .. } => Self::Exponential {
+                base,
+                cap,
+                jitter: Jitter::Half,
             },
         }
     }
 
     /// The delay before retry number `retry`, `0` being the first.
     pub(crate) fn delay(self, retry: u32) -> Duration {
-        let doubled = |base: Duration, cap: Duration| {
-            2u32.checked_pow(retry)
-                .and_then(|factor| base.checked_mul(factor))
-                .map_or(cap, |delay| delay.min(cap))
-        };
         match self {
-            Self::Exponential { base, cap } => doubled(base, cap),
-            Self::Jittered { base, cap } => {
-                doubled(base, cap).mul_f64(rand::random_range(0.5..=1.0))
+            Self::Exponential { base, cap, jitter } => {
+                let delay = 2u32
+                    .checked_pow(retry)
+                    .and_then(|factor| base.checked_mul(factor))
+                    .map_or(cap, |delay| delay.min(cap));
+                match jitter {
+                    Jitter::None => delay,
+                    Jitter::Half => delay.mul_f64(rand::random_range(0.5..=1.0)),
+                }
             },
         }
     }

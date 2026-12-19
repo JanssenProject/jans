@@ -40,9 +40,6 @@ pub(crate) struct ServiceFactory<'a> {
     data_store: Arc<DataStore>,
     metrics: Arc<MetricsCollector>,
     trace: Option<TraceRecorder>,
-    /// The Lock TRACE endpoint client, or its discovery; `None` when Lock has no
-    /// TRACE endpoint. Taken when TRACE starts.
-    trace_sink: Option<TraceSinkState>,
     pdp_id: PdpID,
     container: SingletonContainer,
 }
@@ -54,9 +51,6 @@ pub(crate) struct ServiceFactoryParams<'a> {
     pub(crate) log_service: log::Logger,
     pub(crate) data_store: Arc<DataStore>,
     pub(crate) metrics: Arc<MetricsCollector>,
-    /// The Lock TRACE endpoint client, or its discovery; `None` when Lock has no
-    /// TRACE endpoint.
-    pub(crate) trace_sink: Option<TraceSinkState>,
     pub(crate) pdp_id: PdpID,
 }
 
@@ -76,7 +70,6 @@ impl<'a> ServiceFactory<'a> {
             log_service,
             data_store,
             metrics,
-            trace_sink,
             pdp_id,
         } = params;
         Self {
@@ -86,7 +79,6 @@ impl<'a> ServiceFactory<'a> {
             data_store,
             metrics,
             trace: None,
-            trace_sink,
             pdp_id,
             container: SingletonContainer::default(),
         }
@@ -203,6 +195,7 @@ impl ServiceFactory<'_> {
     /// retried as often as a log batch.
     pub(crate) async fn start_trace(
         &mut self,
+        trace_sink: Option<TraceSinkState>,
     ) -> Result<Option<Arc<EmitterHandle>>, StartTraceError> {
         let Some(key) = self.trace_key().await? else {
             return Ok(None);
@@ -218,7 +211,7 @@ impl ServiceFactory<'_> {
         };
         let log = self.log_service.clone();
         let metrics = self.metrics.clone();
-        let sink = match self.trace_sink.take() {
+        let sink = match trace_sink {
             Some(TraceSinkState::Ready(sink)) => SinkSource::Ready(sink),
             Some(TraceSinkState::Pending(discovery)) => SinkSource::Pending(discovery),
             None => {
