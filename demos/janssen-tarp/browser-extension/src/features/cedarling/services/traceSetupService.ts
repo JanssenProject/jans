@@ -54,7 +54,10 @@ type ProducerKey = {
 export const isTraceEnabled = (bootstrap: Record<string, unknown> | null | undefined): boolean =>
   String(bootstrap?.CEDARLING_TRACE ?? '').toLowerCase() === 'enabled';
 
-export const defaultProducerId = (): string => `janssen-tarp-${chrome.runtime.id}`;
+export const PRODUCER_ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:/-]{0,254}$/;
+
+export const defaultProducerId = (): string =>
+  `janssen-tarp-${chrome.runtime.id.replace(/[^A-Za-z0-9._:/-]/g, '-')}`.slice(0, 255);
 
 export const defaultTraceContextSettings = (): TraceContextSettings => ({
   execution_authority: DEFAULT_EXECUTION_AUTHORITY,
@@ -319,6 +322,8 @@ export const getTraceAdminToken = (
 
 export type RegisterResult = 'registered' | 'already-registered';
 
+const KEY_VALID_FROM_SKEW_MS = 5 * 60 * 1000;
+
 export const registerProducerKey = async (
   producerKeysEndpoint: string,
   token: string,
@@ -357,7 +362,7 @@ export const registerProducerKey = async (
       kid,
       public_key_jwk: publicJwk,
       authorized_event_kinds: AUTHORIZED_EVENT_KINDS,
-      valid_from: new Date().toISOString(),
+      valid_from: new Date(Date.now() - KEY_VALID_FROM_SKEW_MS).toISOString(),
       valid_until: null,
     },
     { headers: { ...headers, 'Content-Type': 'application/json' } }

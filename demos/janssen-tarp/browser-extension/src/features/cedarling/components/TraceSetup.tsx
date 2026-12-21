@@ -18,6 +18,7 @@ import {
   getTraceAdminToken,
   hasSecretValue,
   lastRecordedKid,
+  PRODUCER_ID_PATTERN,
   loadConfigSecrets,
   loadTraceContextSettings,
   registerProducerKey,
@@ -59,8 +60,6 @@ const INITIAL_STEPS: Step[] = [
   { id: 'deliver', label: 'Send test TRACE record to Lock Server', status: 'pending' },
   { id: 'save', label: 'Save bootstrap configuration', status: 'pending' },
 ];
-
-const PRODUCER_ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:/-]{0,254}$/;
 
 const str = (value: unknown): string => (typeof value === 'string' ? value : '');
 
