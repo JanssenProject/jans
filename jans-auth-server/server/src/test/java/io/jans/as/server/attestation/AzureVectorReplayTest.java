@@ -36,9 +36,9 @@ import io.jans.as.model.configuration.AttestationVerifierProfile;
 
 /**
  * Replays captured Azure Attestation vectors (real confidential VM evidence and MAA results) through core's binding
- * checks. Vectors live in {@code src/test/resources/attestation/vectors/azure/*.json}; see the README there for the
- * format. Skipped when no vector is present. Positive and must-fail vectors are what promote the Azure profile from
- * {@code experimental} to {@code validated}.
+ * checks. Vectors live in {@code src/test/resources/attestation/vectors/azure/*.json}; the format is described under
+ * "Captured Azure vectors" in {@code docs/janssen-server/auth-server/endpoints/attestation.md}. Skipped when no vector is
+ * present. Positive and must-fail vectors are what promote the Azure profile from {@code experimental} to {@code validated}.
  */
 public class AzureVectorReplayTest {
 
