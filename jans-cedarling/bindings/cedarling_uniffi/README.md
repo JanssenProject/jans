@@ -355,7 +355,7 @@ let cedarling = try Cedarling.loadFromJsonWithArchiveBytes(
 
 The UniFFI binding exposes two authorization methods:
 
-- **`authorize`**: Pass an optional principal (`EntityData?` in Kotlin), action, resource, and context (`JsonValue`, a JSON string). Use when you have at most one principal from your app or session and no JWTs; pass null for the principal for Cedar partial evaluation without a principal.
+- **`authorize`**: Pass an optional principal (`EntityData?` in Kotlin), action, resource, and context (`JsonValue`, a JSON string). Use when you have at most one principal from your app or session and no JWTs. Pass null for the principal to run Cedar partial evaluation without a principal.
 - **`authorizeMultiIssuer`**: Pass a list of token inputs (mapping + JWT payload), action, resource, and optional context. Use when you have multiple JWTs from different issuers.
 
 `AuthorizeResult` contains `response` (Cedar decision and diagnostics), `decision`, and `requestId` (for log correlation). The legacy `authorize` that took a map of tokens was replaced by `authorizeMultiIssuer`; `authorize` now takes a principal.

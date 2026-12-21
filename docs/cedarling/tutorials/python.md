@@ -286,7 +286,7 @@ result = cedarling.authorize(request)
 | Token sources   | No tokens required                              | One or more trusted issuers                |
 | Result type     | `AuthorizeResult`                               | `MultiIssuerAuthorizeResult`               |
 | Decision access | `result.is_allowed()`, `result.response`        | `result.is_allowed()`, `result.response()` |
-| Use case        | Users the application authenticates, workloads or services without tokens | Federation, OIDC, multi-org access |
+| Use case        | Users the application authenticates, and workloads or services without tokens | Federation, OIDC, multi-org access |
 
 #### Batch Authorization
 

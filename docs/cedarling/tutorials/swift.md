@@ -214,7 +214,7 @@ See [Multi-Issuer Authorization](../reference/cedarling-multi-issuer.md) for mor
 
 #### `authorize`
 
-To pass the principal directly, use `authorize`. The principal is an optional `EntityData`; pass `nil` for no principal.
+To pass the principal directly, use `authorize`. The principal is an optional `EntityData`. Pass `nil` for no principal.
 
 **1. Define the resource**
 
