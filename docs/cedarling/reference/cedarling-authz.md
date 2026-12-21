@@ -28,9 +28,10 @@ An authorization request contains the action, the resource, the context (optiona
 
 * With `authorize`, the application supplies the principal as entity data, or omits it. See
   [Authorization (authorize)](#authorization-authorize).
-* With `authorize_multi_issuer`, the application passes tokens. The Cedarling validates each
-  token and turns it into a Cedar entity under `context.tokens`, named after its trusted issuer
-  and token type (for example `context.tokens.bar_access_token`). See
+* With `authorize_multi_issuer`, the application passes tokens and no principal. The Cedarling
+  validates each token and turns it into a Cedar entity under `context.tokens`, named after its
+  trusted issuer and token type (for example `context.tokens.bar_access_token`). Policies read
+  the caller's identity from these token entities. See
   [Multi-issuer authorization](#multi-issuer-authorization-authorize_multi_issuer).
 
 The resource becomes a Cedar entity too. Policies then compare principal attributes or token
@@ -63,13 +64,15 @@ The `authorize_multi_issuer` method enables authorization decisions based on mul
 
 This method does **not** use a principal entity — authorization decisions are based solely on token claims placed in the context. Each validated token becomes a Cedar entity accessible via `context.tokens.{issuer_name}_{token_type}`.
 
-The OIDC `id_token` JWT represents a Person authentication event. The access token JWT represents a
-Workload authentication event. These tokens contain other contextual data. The `id_token`
-tells you who authenticated, when they authenticated, how they authenticated, and optionally other
-claims like the User's roles. An OAuth access token can tell you information about the Workload that
-obtained the JWT and its extent of access as defined by the OAuth Authorization Server (the
-values of the `scope` claim). Domains often add business-specific claims to the access token for
-policy evaluation.
+The OIDC [`id_token`](https://openid.net/specs/openid-connect-core-1_0.html#IDToken) JWT
+represents a Person authentication event. The
+[JWT access token](https://datatracker.ietf.org/doc/html/rfc9068) represents a Workload
+authentication event. These tokens contain other contextual data. The `id_token` tells you who
+authenticated, when they authenticated, how they authenticated, and optionally other claims like
+the User's roles. An OAuth access token can tell you information about the Workload that obtained
+the JWT and its extent of access as defined by the OAuth Authorization Server (the values of the
+[`scope` claim](https://datatracker.ietf.org/doc/html/rfc9068#section-2.2.3)). Domains often add
+business-specific claims to the access token for policy evaluation.
 
 ### Key Features
 
