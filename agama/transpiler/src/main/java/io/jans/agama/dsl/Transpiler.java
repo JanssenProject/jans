@@ -143,10 +143,10 @@ public class Transpiler {
 
     }
 
-    public XdmNode asXML(String DSLCode, int hash) 
+    public XdmNode asXML(String dslCode, int hash) 
             throws SyntaxException, TranspilerException, SaxonApiException {
 
-        AuthnFlowParser.FlowContext flowContext = getFlowContext(DSLCode);
+        AuthnFlowParser.FlowContext flowContext = getFlowContext(dslCode);
         validateName(flowContext);
         logger.debug("Traversing parse tree");
 
