@@ -107,9 +107,13 @@ public class FlowService {
      * @throws IOException
      */
     public FlowStatus getRunningFlowStatus() throws IOException {
+
         FlowStatus st = aps.getFlowStatus(sessionId);
-        trackHash = st.getTrackHash();
+        if (st != null) {
+            trackHash = st.getTrackHash();
+        }
         return st;
+
     }
 
     public Integer trackHash() {
@@ -262,7 +266,7 @@ public class FlowService {
     }
 
     private void reportAndThrow(Exception e, String flowQname, int line) throws FlowCrashException {
-        tracker.track(flowQname, line, e);
+        tracker.track(flowQname, flowQname.hashCode(), line, e);
         throwFlowCrashEx(e);
     }
     

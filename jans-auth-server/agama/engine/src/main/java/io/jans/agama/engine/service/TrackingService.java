@@ -53,9 +53,11 @@ public class TrackingService {
         HashedString hfqn = mkHashedStringWT(fqn, hash);
         if (hfqn == null || lines == null) return;
 
-        boolean recordFreqs = !engineConfig.getTrackingSettings().isSkipInstructionFrequencies();
         int len = lines.length;
-        
+        if (len == 0) return;
+
+        boolean recordFreqs = !engineConfig.getTrackingSettings().isSkipInstructionFrequencies();
+
         if (recordFreqs)
             for (int i = 0; i < len - 1; i++)
                 trackLine(hfqn, lines[i], null);
@@ -182,6 +184,11 @@ public class TrackingService {
                 save(day, false, meth);
             }
         }
+        //Note how data received between 23:00 and before midnight ends up stored (associated to)
+        //the next day. I preferred not to do collection and consolidation in a single method call
+        //here. I wanted to avoid this method doing too much computation.
+        //This inaccuracy is acceptable. Data aggregation is not expected to be 100% perfect...
+        //giving good estimates is fine
 
     }
 
@@ -212,6 +219,11 @@ public class TrackingService {
 
         em.persist(memetrics);
 
+    }
+    
+    @PostConstruct
+    private void init() {
+        collector = mkCollector();
     }
 
 }
