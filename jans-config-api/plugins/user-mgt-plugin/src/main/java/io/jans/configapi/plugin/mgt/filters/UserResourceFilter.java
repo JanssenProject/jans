@@ -206,7 +206,7 @@ public class UserResourceFilter extends BaseFilter {
         List<String> introspectionTokenScopes = castToStringList(dataMap, Constants.SCOPE);
         List<String> resourceScopes = (resourceScopesByType == null) ? null
                 : resourceScopesByType.get(ProtectionScopeType.SUPER);
-        log.error(
+        log.info(
                 "UserResourceFilter::setDataInRequest() - userInum:{}, clientId:{}, userRole:{}, introspectionTokenScopes:{}, resourceScopesByType:{}, resourceScopes:{}",
                 userInum, clientId, userRole, introspectionTokenScopes, resourceScopesByType, resourceScopes);
 
