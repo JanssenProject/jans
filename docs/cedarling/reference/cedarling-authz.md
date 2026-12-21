@@ -53,19 +53,19 @@ Cedarling provides two authorization methods. Choose the one that fits your depl
 
 | | `authorize_multi_issuer` | `authorize` |
 |---|---|---|
-| **When to use** | Your application provides JWTs or custom non-JWT tokens for authorization | Your application has already established the principal's identity and provides entity data directly |
-| **Token validation** | Cedarling validates JWTs. A registered custom token processor validates custom payloads. | The calling application is responsible for validating authentication inputs. |
-| **Principal source** | No explicit principal. Validated tokens become entities in `context.tokens`. | Supplied by the application, or omitted for partial evaluation |
+| **When to use** | Your app provides JWTs or custom non-JWT tokens for authorization | Your app has already established the principal's identity and provides entity data directly |
+| **Token validation** | Cedarling validates JWTs. A registered custom token processor validates custom payloads. | The calling app must check authentication inputs. |
+| **Principal source** | No explicit principal. Validated tokens become entities in `context.tokens`. | Supplied by the app, or omitted for partial evaluation |
 | **Typical scenarios** | Production apps with OIDC/OAuth IDPs, federation, API gateways | Workloads and agents whose identity the host system already established, service-to-service with upstream verification, custom auth flows |
-| **Security model** | Trusts claims from validated JWTs or registered custom token processors | Trusts entity data supplied by the calling application |
+| **Security model** | Trusts claims from validated JWTs or registered custom token processors | Trusts entity data supplied by the calling app |
 | **Recommended for** | Applications that require token-based authorization | Applications that establish identity and construct authorization inputs outside Cedarling |
 
 ## Multi-Issuer Authorization (authorize_multi_issuer) — Recommended
 
 The `authorize_multi_issuer` method evaluates authorization requests using tokens
-from multiple issuers. It supports JWTs and custom non-JWT tokens.
+from one or more issuers. It supports JWTs and custom non-JWT tokens.
 
-Cedarling evaluates policies using token entities in `context.tokens`, the requested action, resource and additional context. Policies for
+Cedarling evaluates policies using token entities in `context.tokens`, the requested action, resource, and other context attributes. Policies for
 multi-issuer authorization leave the principal unconstrained.
 
 See [Cedar Schema for Multi-Issuer Actions](./cedarling-multi-issuer.md#cedar-schema-for-multi-issuer-actions)
@@ -87,13 +87,13 @@ The JWT's `iss` claim must match the configured issuer. See [JWT Validation](./c
 ### How It Works
 
 1. **Token Input**: Developers provide an array of `TokenInput` objects, each containing:
-    - `mapping`: The Cedar entity type (e.g., "Jans::Access_Token", "Acme::DolphinToken")
+    - `mapping`: The Cedar entity type (for example, `Jans::Access_Token`, `Acme::DolphinToken`)
     - `payload`: The JWT token string, or the raw payload of a [custom (non-JWT) token](#custom-non-jwt-tokens)
 
 2. **Token Validation**: Cedarling selects the processing path based on the token's `mapping` in the policy store:
 
     - JWTs: Cedarling validates tokens according to the configured [JWT validation](./cedarling-jwt-validation.md) requirements.
-      Cedarling does not automatically validate the `aud` claim against an expected audience. Applications can enforce audience
+      Cedarling does not automatically check the `aud` claim against an expected audience. Applications can enforce audience
       requirements through Cedar policies or application-level validation.
     - Custom tokens: A registered `CustomTokenProcessor` validates the payload and returns claims for entity construction.
 
@@ -504,10 +504,10 @@ namespace MyApp {
 This example uses three namespaces to illustrate how they can be organized:
 
 - **`Jans`**: shared infrastructure types (`Url`) managed by Cedarling
-- **`Acme`**: trusted issuer and token entities for a specific IDP. Token entities use `tags Set<String>` to enable claim-based access in policies (e.g., `hasTag("scope")`, `getTag("scope")`)
+- **`Acme`**: trusted issuer and token entities for a specific IDP. Token entities use `tags Set<String>` to enable claim-based access in policies (for example, `hasTag("scope")` and `getTag("scope")`)
 - **`MyApp`**: your application's business entities (`User`, `Issue`), principals, resources, and actions
 
-Cross-namespace references use fully qualified names (e.g., `Jans::Url`, `Acme::TrustedIssuer`, `Acme::Access_Token`). You can use as many namespaces as makes sense for your domain. See [Schema Requirements](./cedarling-multi-issuer.md#schema-requirements) for the token entity and `tokens` context requirements.
+Cross-namespace references use fully qualified names (for example, `Jans::Url`, `Acme::TrustedIssuer`, and `Acme::Access_Token`). You can use as many namespaces as makes sense for your domain. See [Schema Requirements](./cedarling-multi-issuer.md#schema-requirements) for the token entity and `tokens` context requirements.
 
 With this schema, Cedarling fills `context.user` for the `Update` action and `context.tokens` for the `View` action. The request supplies the remaining fields. For instance, to define the `time` in the context:
 
