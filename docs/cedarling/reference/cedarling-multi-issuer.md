@@ -304,7 +304,7 @@ permit(
 ```go
 tokens := []cedarling_go.TokenInput{
     {
-        Mapping: "TradeAssociation::MemberToken",
+        Mapping: "TradeAssociation::Member_Token",
         Payload: memberToken,
     },
     {

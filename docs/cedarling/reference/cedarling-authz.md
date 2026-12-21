@@ -562,7 +562,7 @@ Each slot is `Ok(AuthorizeResult)` (Cedar reached a decision) or `Err(BatchItemE
 | `action_parse` | `action` didn't parse as a Cedar `EntityUid`. |
 | `resource_build` | `resource` `EntityData` failed to build a Cedar entity. |
 | `context_build` | Per-item `context` couldn't be built. |
-| `principal_build` | The application-supplied principal failed to build a Cedar entity. |
+| `principal_build` | Not returned by batch calls: a principal that fails to build fails the whole call (see [Failure Model](#failure-model)). |
 | `schema_validation` | Assembled `Entities` failed schema validation. |
 | `multi_issuer_entity` | Multi-issuer resource entity build failed. |
 | `request_validation` | Cedar rejected the assembled request against the schema's `appliesTo`. |
@@ -573,8 +573,8 @@ Every variant carries a `message` (diagnostic, Cedar-authored — subject to cha
 
 | Kind | Effect |
 |---|---|
-| **Batch-level** (empty `items`, empty `tokens`, JWT / status-list refresh failure, principal parse) | Returns `Err` at the call level; no `batch_id` issued. |
-| **Per-item** (any variant above) | Surfaces as `Err(BatchItemError)` at `results[i]`; other items unaffected. |
+| **Batch-level** (empty `items`, empty `tokens`, JWT / status-list refresh failure, principal parse or build) | Returns `Err` at the call level; no `batch_id` issued. |
+| **Per-item** (any variant above except `principal_build`) | Surfaces as `Err(BatchItemError)` at `results[i]`; other items unaffected. |
 
 ### Example
 
