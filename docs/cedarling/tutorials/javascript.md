@@ -26,7 +26,7 @@ npm install @janssenproject/cedarling_wasm
 <span id="usage"></span>
 <span id="authorization"></span>
 
-## Application-asserted principal
+## Authorization (`authorize`)
 
 Save this as `authorize.mjs`. Its inline YAML defines a policy store with a single
 policy that lets Alice read `document-1`. The loop asks Cedarling whether she can

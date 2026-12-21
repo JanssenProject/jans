@@ -66,7 +66,7 @@ application.
 At a high level, developers interact with the Cedarling using five core interfaces:
 
 * **Initialization** (`init`) - Loads the policy store and retrieves configuration settings.
-* **Authorization** (`authorize`) - Evaluates policies with an application-asserted principal.
+* **Authorization** (`authorize`) - Evaluates policies with a principal that the application passes.
 * **Multi-Issuer Authorization** (`authorize_multi_issuer`) - Evaluates policies based on JWT tokens from one or more issuers.
 * **Context Data API** (`data`) - Pushes external data into the evaluation context, making it available in Cedar policies through the `context.data` namespace.
 * **Logging** (`log`) - Retrieves decision and system logs for auditing. 
@@ -101,7 +101,7 @@ The following diagram is a high-level picture of the Cedarling components:
   issuers' OpenID configuration and JWKS, and checks whether a token is revoked using the
   Status List JWT.
 * **Context Data Store** keeps data pushed through the Data API, with optional TTL.
-* **Entity & Context Builder** turns validated tokens or an asserted principal, the
+* **Entity & Context Builder** turns validated tokens or a principal, the
   resource, and pushed data into Cedar entities and context (`context.tokens`,
   `context.data`).
 * **Cedar Engine** is a recent release of the Rust Cedar Engine, thanks to Amazon. It
@@ -118,7 +118,7 @@ The following diagram is a high-level picture of the Cedarling components:
 The `authorize` and `authorize_multi_issuer` methods differ in where the identity data comes
 from and who vouches for it.
 
-### Application-asserted principal
+### Authorization (`authorize`)
 
 With `authorize`, the application builds the principal and resource as entity data and
 passes the context as a JSON object. The Cedarling evaluates that data as given. The decision is as trustworthy as the

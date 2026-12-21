@@ -180,7 +180,7 @@ See [Policy Store Formats](../reference/cedarling-policy-store.md#policy-store-f
 Cedarling provides two authorization methods. Both evaluate an action on a resource in a context. They differ in where the identity data comes from:
 
 - [**Token-based authorization**](#token-based-authorization-multi-issuer): the application passes JSON Web Tokens (JWTs). The Cedarling validates them and maps them to Cedar entities under `context.tokens`.
-- [**Application-asserted principal**](#application-asserted-principal): the application passes the principal directly, for example a user from its own login or a workload or service without a token.
+- [**`authorize`**](#authorize): the application passes the principal directly, for example a user from its own login or a workload or service without a token.
 
 #### Token-based authorization (multi-issuer)
 
@@ -279,7 +279,7 @@ permit(
 
 See [Multi-Issuer Authorization](../reference/cedarling-multi-issuer.md) for more details.
 
-#### Application-asserted principal
+#### `authorize`
 
 With `Authorize`, you pass a Principal directly. Use it when the application authenticates the principal itself, or when the principal is a workload or service without a token. The principal is optional: set it to `nil` to evaluate the request with partial evaluation.
 

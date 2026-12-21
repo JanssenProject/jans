@@ -88,9 +88,9 @@ cargo run -p cedarling --example log_init -- lock
 
 ### Authorization Evaluation Examples
 
-#### Running authorization with an application-asserted principal
+#### Running authorization with `authorize`
 
-To evaluate authorization with application-asserted principals (no JWT validation), use the following command:
+To evaluate authorization with `authorize` (no JWT validation), use the following command:
 
 ```bash
 cargo run -p cedarling --example authorize_unsigned

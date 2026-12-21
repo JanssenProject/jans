@@ -27,7 +27,7 @@ An authorization request contains the action, the resource, the context (optiona
 `authorize_multi_issuer`), and the identity data in one of two forms:
 
 * With `authorize`, the application supplies the principal as entity data, or omits it. See
-  [Application-asserted principal](#application-asserted-principal-authorize).
+  [Authorization (authorize)](#authorization-authorize).
 * With `authorize_multi_issuer`, the application passes tokens. The Cedarling validates each
   token and turns it into a Cedar entity under `context.tokens`, named after its trusted issuer
   and token type (for example `context.tokens.bar_access_token`). See
@@ -402,7 +402,7 @@ let context = {
 };
 ```
 
-## Application-asserted principal (authorize)
+## Authorization (authorize)
 
 With `authorize`, the application supplies the principal and resource as entity data and the
 context as a JSON object, and the Cedarling evaluates them without token validation. Use `authorize` when:
@@ -698,7 +698,7 @@ Cedarling also provides methods to discover which policies are potentially appli
 
 Two methods are available, corresponding to the two authorization methods:
 
-- `get_matching_policies_unsigned(principal, actions, resources)`: for `authorize` (application-asserted principal). `principal` is optional (pass `None`/`null`) to list policies that match on action and resource regardless of principal.
+- `get_matching_policies_unsigned(principal, actions, resources)`: for `authorize`. `principal` is optional (pass `None`/`null`) to list policies that match on action and resource regardless of principal.
 - `get_matching_policies_multi_issuer(tokens, actions, resources)`: for multi-issuer authorization
 
 Both return a list of `PolicyMetadata` objects containing the policy `id`, `annotations`, and `source` code.

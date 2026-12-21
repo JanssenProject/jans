@@ -151,7 +151,7 @@ if err != nil {
 }
 ```
 
-### Application-asserted principal
+### Authorization (`authorize`)
 
 **1. Define the resource (optional, reuse for multiple requests):**
 

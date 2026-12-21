@@ -9,7 +9,7 @@ tags:
 
 **Cedarling** is a lightweight, embeddable Policy Decision Point (PDP) that enables fast, fine-grained, and decentralized access control across modern applications. Built on the Rust-based [Cedar](https://cedarpolicy.com/) engine, Cedarling is designed for both client-side and server-side use, supporting environments like browsers, mobile apps, cloud-native services, and API gateways.
 
-Cedarling authorizes requests with or without tokens. The application either passes JWTs that Cedarling validates ([Token-Based Access Control (TBAC)](../quick-start/cedarling-quick-start.md#implement-rbac-using-signed-tokens-tbac)), or supplies the principal itself ([application-asserted identity](../quick-start/cedarling-quick-start.md#implement-rbac-using-application-asserted-identity)). In both cases, Cedarling evaluates policies locally, without a network call.
+Cedarling authorizes requests with or without tokens. The application either passes JWTs that Cedarling validates ([Token-Based Access Control (TBAC)](../quick-start/cedarling-quick-start.md#implement-rbac-using-signed-tokens-tbac)), or supplies the principal itself ([RBAC with `authorize`](../quick-start/cedarling-quick-start.md#implement-rbac-using-authorize)). In both cases, Cedarling evaluates policies locally, without a network call.
 
 You can integrate Cedarling into your application using the following language libraries:
 
@@ -184,7 +184,7 @@ Cedarling provides two authorization methods. Not sure which to use? See the [qu
 
 [More information](../reference/cedarling-multi-issuer.md)
 
-**Application-Asserted Principal**
+**Authorization (`authorize`)**
 
 - Uses `authorize` to accept a **Principal** directly without requiring JWTs.
 - The **Context** is passed in as-is in a map-like structure.
@@ -412,6 +412,6 @@ Cedarling supports logging of both **decision** and **system** events, useful fo
 You're now ready to dive deeper into Cedarling. From here, you could either:
 
 - See how you can use [RBAC with Cedarling using signed tokens (TBAC)](../quick-start/cedarling-quick-start.md#implement-rbac-using-signed-tokens-tbac).
-- See how you can use [RBAC with Cedarling using application-asserted identity](../quick-start/cedarling-quick-start.md#implement-rbac-using-application-asserted-identity).
+- See how you can use [RBAC with Cedarling using `authorize`](../quick-start/cedarling-quick-start.md#implement-rbac-using-authorize).
 - Use the [Cedarling Sidecar](../sidecar/cedarling-sidecar-overview.md) for a quick, zero-code deployment.
 - Learn more about [why Cedarling exists](../README.md#why-zero-trust-needs-cedarlings) and the problems it solves.

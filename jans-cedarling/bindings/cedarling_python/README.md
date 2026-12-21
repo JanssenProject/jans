@@ -112,7 +112,7 @@ Standalone example scripts live in the `examples/` directory, each with its own
 directory-based policy store under `example_files/`. Make sure the virtual environment is
 activated and the package is installed before running them.
 
-### Application-asserted principal (no JWT tokens)
+### Authorization (`authorize`)
 
 Authorize requests by supplying principals directly as EntityData objects,
 without any JWT tokens. Use it when the application authenticates the principal

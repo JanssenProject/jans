@@ -146,7 +146,7 @@ See [Policy Store Formats](../reference/cedarling-policy-store.md#policy-store-f
 Cedarling provides two authorization methods. Both evaluate an action on a resource in a context. They differ in where the identity data comes from:
 
 - [**Token-based authorization**](#token-based-authorization-multi-issuer): the application passes JSON Web Tokens (JWTs). The Cedarling validates them and maps them to Cedar entities under `context.tokens`.
-- [**Application-asserted principal**](#application-asserted-principal): the application passes the principal directly, for example a user from its own login or a workload or service without a token.
+- [**`authorize`**](#authorize): the application passes the principal directly, for example a user from its own login or a workload or service without a token.
 
 ---
 
@@ -215,9 +215,9 @@ See [Multi-Issuer Authorization](../reference/cedarling-multi-issuer.md) for mor
 
 ---
 
-#### Application-asserted principal
+#### `authorize`
 
-To pass the principal directly, use `authorize` (JSON principal string, nullable for no asserted principal) or `authorizeEntity` (optional `EntityData`).
+To pass the principal directly, use `authorize` (JSON principal string, or `null` for no principal) or `authorizeEntity` (optional `EntityData`).
 
 **1. Define the resource**
 
@@ -261,7 +261,7 @@ val principal = EntityData.Companion.fromJson(
         .toString()
 )
 // Pass null to authorizeEntity / null principal JSON to authorize
-// for partial evaluation without an asserted principal.
+// for partial evaluation without a principal.
 ```
 
 **5. Authorize**
@@ -334,5 +334,5 @@ Defined APIs are listed in the [Cedarling Java API documentation](https://jansse
 ## See Also
 
 - [Cedarling TBAC quickstart](../quick-start/cedarling-quick-start.md#implement-rbac-using-signed-tokens-tbac)
-- [Cedarling application-asserted identity quickstart](../quick-start/cedarling-quick-start.md#implement-rbac-using-application-asserted-identity)
+- [Cedarling `authorize` quickstart](../quick-start/cedarling-quick-start.md#implement-rbac-using-authorize)
 - [Getting Started with Cedarling Java](./java.md)

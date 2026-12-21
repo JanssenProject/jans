@@ -78,7 +78,7 @@ cargo doc -p cedarling --no-deps --open
 **5. Build examples**
 
 ```bash
-# Run the authorize example (application-asserted principal)
+# Run the authorize example
 cargo run -p cedarling --example authorize_unsigned
 
 # Run multi-issuer profiling example
@@ -135,7 +135,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         lock_config: None,
     }).await?;
 
-    // Authorize with an application-asserted principal
+    // Authorize with a principal that the application passes
     let principal = Some(EntityData {
         cedar_entity_mapping: CedarEntityMapping {
             entity_type: "Jans::User".to_string(),
@@ -386,6 +386,6 @@ let config = BootstrapConfig {
 
 - [Getting Started with Cedarling Rust](../tutorials/rust.md)
 - [Cedarling TBAC quickstart](../quick-start/cedarling-quick-start.md#implement-rbac-using-signed-tokens-tbac)
-- [Cedarling application-asserted identity quickstart](../quick-start/cedarling-quick-start.md#implement-rbac-using-application-asserted-identity)
+- [Cedarling `authorize` quickstart](../quick-start/cedarling-quick-start.md#implement-rbac-using-authorize)
 - [Cedarling Sidecar Tutorial](../sidecar/cedarling-sidecar-tutorial.md)
 - [Cedarling Properties](../reference/cedarling-properties.md)
