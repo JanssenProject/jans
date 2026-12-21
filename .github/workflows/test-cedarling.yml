@@ -338,8 +338,7 @@ jobs:
         python-version: ${{ matrix.python-version }}
     - name: Install dependencies
       run: |
-        python3 -m pip install --upgrade pip || echo "Failed to upgrade pip"
-        python3 -m pip install tox
+        python3 -m pip install --require-hashes -r ./.github/requirements/tox.txt
     - name: Install Rust
       uses: dtolnay/rust-toolchain@3c5f7ea28cd621ae0bf5283f0e981fb97b8a7af9 # stable
       with:
