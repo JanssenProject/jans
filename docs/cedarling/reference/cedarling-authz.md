@@ -868,9 +868,9 @@ request := cedarling_go.RequestUnsigned{
 ## Decision logs
 
 When logging is active, Cedarling records authorization decisions with the action, resource, decision, and policy diagnostics.
-Multi-issuer decision logs can include token information and `dropped_tokens` when tokens are dropped.
+Multi-issuer decision logs can include token information and `dropped_tokens` when Cedarling drops tokens.
 
-Batch decision logs include the shared `batch_id`. When TRACE is enabled, decision logs also include `trace_record_status`.
+Batch decision logs include the shared `batch_id`. With TRACE enabled, Cedarling also includes `trace_record_status` in decision logs.
 
 With the memory logger, use `get_logs_by_request_id` to retrieve log entries associated with the `request_id` returned by authorization.
 
