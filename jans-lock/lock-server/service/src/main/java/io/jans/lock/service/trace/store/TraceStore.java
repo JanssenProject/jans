@@ -99,6 +99,21 @@ public interface TraceStore {
 	List<StoredTraceRecord> findRecordsByExecutionAndKind(ExecutionIdentity exec, String eventKind, int limit);
 
 	/**
+	 * Batch form of {@link #findRecordsByExecutionAndKind}: for each distinct execution, its first
+	 * {@code limitPerExecution} records of {@code eventKind}, in a bounded number of queries per chunk of
+	 * executions. A producer with many records of one execution never hides the records of another
+	 * execution.
+	 *
+	 * @return records keyed by execution, each list ordered by {@code receiptSequence} ascending with at
+	 *         most {@code limitPerExecution} entries; an execution without records is absent (it never
+	 *         maps to an empty list); never {@code null}; empty when {@code limitPerExecution} is not
+	 *         positive
+	 * @throws TraceStorageException on a persistence failure
+	 */
+	Map<ExecutionIdentity, List<StoredTraceRecord>> findRecordsByExecutionsAndKind(
+			Collection<ExecutionIdentity> executions, String eventKind, int limitPerExecution);
+
+	/**
 	 * Bare-{@code trace_execution_id} lookup, ignoring {@code execution_authority} — distinct
 	 * authorities that have used this execution id in the domain (design §14).
 	 */

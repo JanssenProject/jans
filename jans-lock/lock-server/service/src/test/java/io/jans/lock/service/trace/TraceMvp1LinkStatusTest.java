@@ -12,10 +12,17 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.lang.reflect.InvocationTargetException;
+import java.lang.reflect.Proxy;
 import java.security.KeyPair;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.function.UnaryOperator;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -39,6 +46,7 @@ import io.jans.lock.service.trace.investigate.TraceLinkResolver;
 import io.jans.lock.service.trace.investigate.TraceRecordView;
 import io.jans.lock.service.trace.model.StoredTraceRecord;
 import io.jans.lock.service.trace.store.TraceKeys;
+import io.jans.lock.service.trace.store.TraceStore;
 import io.jans.lock.service.trace.testkit.TraceRecordBuilder;
 import io.jans.lock.service.trace.testkit.TraceTestCrypto;
 import io.jans.lock.service.trace.testkit.TraceTestHarness;
@@ -836,6 +844,219 @@ public class TraceMvp1LinkStatusTest {
 		assertTrue(firstPageOfExecutions(DOMAIN, IDP, "someone-else", 0L, T0 + 10, 10).isEmpty());
 		assertTrue(firstPageOfExecutions(DOMAIN, "https://other.example.org", PERSON_SUB, 0L, T0 + 10, 10)
 				.isEmpty());
+	}
+
+	// -- batch prefetch (T3.1) ----------------------------------------------------------------------
+
+	private static final class CountingStore {
+
+		final Map<String, Integer> calls = new LinkedHashMap<>();
+
+		final TraceStore store;
+
+		CountingStore(TraceStore delegate) {
+			store = (TraceStore) Proxy.newProxyInstance(TraceStore.class.getClassLoader(),
+					new Class<?>[] { TraceStore.class }, (proxy, method, args) -> {
+						calls.merge(method.getName(), 1, Integer::sum);
+						try {
+							return method.invoke(delegate, args);
+						} catch (InvocationTargetException e) {
+							throw e.getCause();
+						}
+					});
+		}
+
+		int count(String method) {
+			return calls.getOrDefault(method, 0);
+		}
+
+		int countAllExcept(String method) {
+			return calls.values().stream().mapToInt(Integer::intValue).sum() - count(method);
+		}
+
+	}
+
+	private TokenSpec token(String jti) {
+		return TokenSpec.jti("access_token", jti);
+	}
+
+	private void ingestStartedWithAuth(Env e, String exec, String session, String jti, String authSession) {
+		String auth = TraceRecordBuilder.freshRecordId();
+		e.ingest(e.authentication(auth, authSession));
+		e.ingest(e.bootstrap(TraceRecordBuilder.freshRecordId(), exec, session, token(jti)).withParent(AUTH_PRODUCER,
+				auth, TraceConstants.RELATIONSHIP_AUTHENTICATED_BY));
+	}
+
+	/** Every link status of the contract, several invocations on one execution, parents of another domain. */
+	private void ingestMixedScenario() {
+		Env other = new Env(OTHER_DOMAIN);
+		String decisionId = TraceRecordBuilder.freshRecordId();
+
+		ingestStartedWithAuth(env, "T-ok", SESSION, "J-ok", SESSION);
+		env.ingest(env.decision(decisionId, "T-ok", token("J-ok")));
+		env.ingest(env.invocation(TraceRecordBuilder.freshRecordId(), "T-ok", token("J-ok")).withParent(PDP_PRODUCER,
+				decisionId, TraceLinkResolver.RELATIONSHIP_AUTHORIZED));
+		env.ingest(env.invocation(TraceRecordBuilder.freshRecordId(), "T-ok", token("J-ok")));
+		env.ingest(env.invocation(TraceRecordBuilder.freshRecordId(), "T-ok", token("J-ok")));
+
+		ingestStartedWithAuth(env, "T-token", SESSION, "J-token", SESSION);
+		env.ingest(env.invocation(TraceRecordBuilder.freshRecordId(), "T-token", token("J-other")));
+
+		ingestStartedWithAuth(env, "T-session", SESSION, "J-session", "S-other");
+		env.ingest(env.invocation(TraceRecordBuilder.freshRecordId(), "T-session", token("J-session")));
+
+		String wrongKind = TraceRecordBuilder.freshRecordId();
+		env.ingest(env.decision(wrongKind, "T-wrong", token("J-wrong")));
+		env.ingest(env.bootstrap(TraceRecordBuilder.freshRecordId(), "T-wrong", SESSION, token("J-wrong"))
+				.withParent(PDP_PRODUCER, wrongKind, TraceConstants.RELATIONSHIP_AUTHENTICATED_BY));
+		env.ingest(env.invocation(TraceRecordBuilder.freshRecordId(), "T-wrong", token("J-wrong")));
+
+		ingestStartedWithAuth(env, "T-multi", SESSION, "J-multi", SESSION);
+		ingestStartedWithAuth(env, "T-multi", SESSION, "J-multi", SESSION);
+		env.ingest(env.invocation(TraceRecordBuilder.freshRecordId(), "T-multi", token("J-multi")));
+
+		env.ingest(env.invocation(TraceRecordBuilder.freshRecordId(), "T-none", token("J-none")).withParent(
+				PDP_PRODUCER, TraceRecordBuilder.freshRecordId(), TraceLinkResolver.RELATIONSHIP_AUTHORIZED));
+
+		String foreignExecDecision = TraceRecordBuilder.freshRecordId();
+		env.ingest(env.decision(foreignExecDecision, "T-elsewhere", token("J-x")));
+		env.ingest(env.invocation(TraceRecordBuilder.freshRecordId(), "T-mismatch", token("J-x")).withParent(
+				PDP_PRODUCER, foreignExecDecision, TraceLinkResolver.RELATIONSHIP_AUTHORIZED));
+
+		String foreignAuth = TraceRecordBuilder.freshRecordId();
+		String foreignDecision = TraceRecordBuilder.freshRecordId();
+		other.ingest(other.authentication(foreignAuth, SESSION));
+		other.ingest(other.decision(foreignDecision, "T-foreign", token("J-foreign")));
+		env.ingest(env.bootstrap(TraceRecordBuilder.freshRecordId(), "T-foreign", SESSION, token("J-foreign"))
+				.withParent(AUTH_PRODUCER, foreignAuth, TraceConstants.RELATIONSHIP_AUTHENTICATED_BY));
+		env.ingest(env.invocation(TraceRecordBuilder.freshRecordId(), "T-foreign", token("J-foreign")).withParent(
+				PDP_PRODUCER, foreignDecision, TraceLinkResolver.RELATIONSHIP_AUTHORIZED));
+
+		env.ingest(env.bootstrap(TraceRecordBuilder.freshRecordId(), "T-noauth", SESSION, token("J-noauth")));
+		String second = TraceRecordBuilder.freshRecordId();
+		String third = TraceRecordBuilder.freshRecordId();
+		env.ingest(env.decision(second, "T-noauth", token("J-noauth")));
+		env.ingest(env.decision(third, "T-noauth", token("J-noauth")));
+		env.ingest(env.invocation(TraceRecordBuilder.freshRecordId(), "T-noauth", token("J-noauth"))
+				.withParent(PDP_PRODUCER, second, TraceLinkResolver.RELATIONSHIP_AUTHORIZED)
+				.withParent(PDP_PRODUCER, third, TraceLinkResolver.RELATIONSHIP_AUTHORIZED));
+	}
+
+	private List<StoredTraceRecord> storedInvocations() {
+		return harness.traceStore().findRecordsByIndexKey(DOMAIN, traceKeys.resourceKey(DOMAIN, RESOURCE_TYPE, RESOURCE_ID),
+				0L, T0 + 1_000_000L, null, 1000);
+	}
+
+	private List<StoredTraceRecord> storedBootstraps() {
+		return harness.traceStore().findRecordsByIndexKey(DOMAIN, traceKeys.initiatorKey(DOMAIN, IDP, PERSON_SUB), 0L,
+				T0 + 1_000_000L, null, 1000);
+	}
+
+	@Test
+	void prefetch_invocationLinksEqualTheSingleRecordLinks_everyStatus() {
+		ingestMixedScenario();
+		List<StoredTraceRecord> invocations = storedInvocations();
+		TraceLinkResolver.LinkPrefetch prefetch = resolver.prefetchInvocationLinks(invocations);
+		Set<String> seen = new HashSet<>();
+
+		for (StoredTraceRecord invocation : invocations) {
+			TraceLink decision = resolver.resolveDecisionLink(invocation);
+			assertEquals(decision, resolver.resolveDecisionLink(invocation, prefetch));
+			ExecutionLinks single = resolver.resolveExecutionLinks(invocation);
+			ExecutionLinks batch = resolver.resolveExecutionLinks(invocation, prefetch);
+			assertEquals(single.getBootstrapLink(), batch.getBootstrapLink());
+			assertEquals(single.getAuthenticationLink(), batch.getAuthenticationLink());
+			assertEquals(single.getBootstrap() == null, batch.getBootstrap() == null);
+			for (TraceLink link : Arrays.asList(decision, single.getBootstrapLink(), single.getAuthenticationLink())) {
+				seen.add(link.getStatus() + "/" + link.getReason());
+			}
+		}
+
+		assertEquals(11, invocations.size());
+		for (String expected : Arrays.asList("resolved/null", "pending/no_reference", "pending/record_not_received",
+				"conflict/execution_mismatch", "conflict/token_mismatch", "conflict/session_mismatch",
+				"conflict/wrong_parent_kind", "conflict/multiple_candidates")) {
+			assertTrue(seen.contains(expected), expected + " not covered, covered: " + seen);
+		}
+	}
+
+	@Test
+	void prefetch_authenticationLinksEqualTheSingleRecordLinks() {
+		ingestMixedScenario();
+		List<StoredTraceRecord> bootstraps = storedBootstraps();
+		TraceLinkResolver.LinkPrefetch prefetch = resolver.prefetchAuthenticationLinks(bootstraps);
+
+		for (StoredTraceRecord bootstrap : bootstraps) {
+			assertEquals(resolver.resolveAuthenticationLink(bootstrap),
+					resolver.resolveAuthenticationLink(bootstrap, prefetch));
+		}
+		assertEquals(8, bootstraps.size());
+	}
+
+	@Test
+	void prefetch_parentStoredOnlyInAnotherDomain_notFound() {
+		ingestMixedScenario();
+		StoredTraceRecord foreign = storedInvocations().stream()
+				.filter(r -> "T-foreign".equals(r.getExecution().getTraceExecutionId())).findFirst().get();
+		TraceLinkResolver.LinkPrefetch prefetch = resolver.prefetchInvocationLinks(Collections.singletonList(foreign));
+
+		assertLink(LinkStatus.PENDING, LinkReason.RECORD_NOT_RECEIVED, resolver.resolveDecisionLink(foreign, prefetch));
+		assertLink(LinkStatus.PENDING, LinkReason.RECORD_NOT_RECEIVED,
+				resolver.resolveExecutionLinks(foreign, prefetch).getAuthenticationLink());
+	}
+
+	@Test
+	void prefetch_pageOfInvocations_constantStoreCallsAndSameItems() {
+		ingestMixedScenario();
+		String[] executions = { "T-ok", "T-token", "T-session", "T-wrong", "T-multi", "T-none" };
+		for (int i = 0; i < 40; i++) {
+			String exec = executions[i % executions.length];
+			String decisionId = TraceRecordBuilder.freshRecordId();
+			env.ingest(env.decision(decisionId, exec, token("J-ok")));
+			TraceRecordBuilder builder = env.invocation(TraceRecordBuilder.freshRecordId(), exec, token("J-ok"));
+			env.ingest(i % 2 == 0
+					? builder.withParent(PDP_PRODUCER, decisionId, TraceLinkResolver.RELATIONSHIP_AUTHORIZED) : builder);
+		}
+		CountingStore counting = new CountingStore(harness.traceStore());
+		TraceInvestigationService counted = new TraceInvestigationService(counting.store, traceKeys,
+				new TraceLinkResolver(counting.store, traceKeys));
+
+		List<InvocationItem> batch = counted.findInvocationsByResource(DOMAIN, RESOURCE_TYPE, RESOURCE_ID, 0L,
+				T0 + 1_000_000L, null, 100).getItems();
+
+		assertEquals(51, batch.size());
+		assertEquals(0, counting.count("findRecord"));
+		assertEquals(0, counting.count("findRecordsByExecutionAndKind"));
+		assertEquals(1, counting.count("findRecordsByExecutionsAndKind"));
+		assertTrue(counting.countAllExcept("findRecordsByIndexKey") <= 3, counting.calls.toString());
+		List<InvocationItem> single = new ArrayList<>();
+		for (StoredTraceRecord record : storedInvocations()) {
+			single.add(service.buildInvocationItem(record));
+		}
+		for (int i = 0; i < single.size(); i++) {
+			assertEquals(single.get(i).getInvocationRef(), batch.get(i).getInvocationRef());
+			assertEquals(single.get(i).getDecisionLink(), batch.get(i).getDecisionLink());
+			assertEquals(single.get(i).getBootstrapLink(), batch.get(i).getBootstrapLink());
+			assertEquals(single.get(i).getAuthenticationLink(), batch.get(i).getAuthenticationLink());
+			assertEquals(single.get(i).getFindings(), batch.get(i).getFindings());
+			assertEquals(single.get(i).getInitiator() == null, batch.get(i).getInitiator() == null);
+		}
+	}
+
+	@Test
+	void prefetch_pageOfExecutions_oneStoreCall() {
+		ingestMixedScenario();
+		CountingStore counting = new CountingStore(harness.traceStore());
+		TraceInvestigationService counted = new TraceInvestigationService(counting.store, traceKeys,
+				new TraceLinkResolver(counting.store, traceKeys));
+
+		List<ExecutionItem> items = counted.findExecutionsByInitiator(DOMAIN, IDP, PERSON_SUB, 0L, T0 + 1_000_000L,
+				null, 100).getItems();
+
+		assertEquals(8, items.size());
+		assertEquals(0, counting.count("findRecord"));
+		assertEquals(1, counting.count("findRecords"));
+		assertEquals(0, counting.countAllExcept("findRecordsByIndexKey") - 1, counting.calls.toString());
 	}
 
 	private static List<String> recordIds(List<InvocationItem> items) {

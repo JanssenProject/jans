@@ -12,6 +12,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 import java.util.OptionalLong;
 
 import org.junit.jupiter.api.Test;
@@ -251,6 +252,31 @@ class OrmTraceStoreTest extends TraceStoreContractTest {
 
 	private static List<String> recordIds(List<StoredTraceRecord> records) {
 		return records.stream().map(r -> r.getIdentity().getRecordId()).collect(java.util.stream.Collectors.toList());
+	}
+
+	@Test
+	void testFindRecordsByExecutionsAndKind_capHit_otherExecutionsOfTheChunkStillFound() throws Exception {
+		String started = TraceConstants.EVENT_KIND_EXECUTION_STARTED;
+		int cap = OrmTraceStore.EXECUTION_LOOKUP_BATCH * 2;
+		for (int i = 1; i <= cap + 50; i++) {
+			store.insertRecord(newKindRecord("a-" + i, "authority-1", "exec-a", i, started));
+		}
+		store.insertRecord(newKindRecord("b-1", "authority-1", "exec-b", 5000L, started));
+		store.insertRecord(newKindRecord("c-1", "authority-1", "exec-c", 6000L, started));
+		store.insertRecord(newKindRecord("c-2", "authority-1", "exec-c", 6001L, started));
+		store.insertRecord(newKindRecord("c-3", "authority-1", "exec-c", 6002L, started));
+		ExecutionIdentity a = new ExecutionIdentity(DOMAIN, "authority-1", "exec-a");
+		ExecutionIdentity b = new ExecutionIdentity(DOMAIN, "authority-1", "exec-b");
+		ExecutionIdentity c = new ExecutionIdentity(DOMAIN, "authority-1", "exec-c");
+		ExecutionIdentity d = new ExecutionIdentity(DOMAIN, "authority-1", "exec-d");
+
+		Map<ExecutionIdentity, List<StoredTraceRecord>> found = store
+				.findRecordsByExecutionsAndKind(Arrays.asList(a, b, c, d), started, 2);
+
+		assertEquals(3, found.size());
+		assertEquals(Arrays.asList("a-1", "a-2"), recordIds(found.get(a)));
+		assertEquals(Arrays.asList("b-1"), recordIds(found.get(b)));
+		assertEquals(Arrays.asList("c-1", "c-2"), recordIds(found.get(c)));
 	}
 
 }
