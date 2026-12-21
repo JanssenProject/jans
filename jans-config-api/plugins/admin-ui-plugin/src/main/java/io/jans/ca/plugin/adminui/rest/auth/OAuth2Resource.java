@@ -8,7 +8,12 @@ import io.jans.ca.plugin.adminui.service.auth.OAuth2Service;
 import io.jans.ca.plugin.adminui.service.config.AUIConfigurationService;
 import io.jans.ca.plugin.adminui.utils.CommonUtils;
 import io.jans.ca.plugin.adminui.utils.ErrorResponse;
+import io.jans.as.model.configuration.AppConfiguration;
+import io.jans.as.model.jwk.JSONWebKeySet;
 import io.jans.configapi.configuration.ConfigurationFactory;
+import io.jans.configapi.security.client.AuthClientFactory;
+import io.jans.configapi.service.auth.ConfigurationService;
+import io.jans.configapi.util.AuthUtil;
 import io.jans.configapi.core.rest.ProtectedApi;
 import io.swagger.v3.oas.annotations.Hidden;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -17,6 +22,7 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import jakarta.ws.rs.*;
 import jakarta.ws.rs.core.*;
+import org.apache.commons.lang3.StringUtils;
 import org.json.JSONObject;
 import org.slf4j.Logger;
 import io.jans.as.model.crypto.AuthCryptoProvider;
@@ -50,6 +56,12 @@ public class OAuth2Resource {
 
     @Inject
     ConfigurationFactory configurationFactory;
+
+    @Inject
+    ConfigurationService configurationService;
+
+    @Inject
+    AuthUtil authUtil;
 
     private volatile AuthCryptoProvider authCryptoProvider;
     private final Object cryptoProviderLock = new Object();
@@ -99,6 +111,10 @@ public class OAuth2Resource {
             }
             boolean isValidJWTSignature = authCryptoProvider.verifySignature(userInfoJwt.getSigningInput(), userInfoJwt.getEncodedSignature(), userInfoJwt.getHeader().getKeyId(), new JSONObject(configurationFactory.getJwks()), null, signatureAlgorithm);
             if (!isValidJWTSignature) {
+                // with staticKid the auth server signs with a keystore key that is only in its published JWKS
+                isValidJWTSignature = verifyWithPublishedJwks(userInfoJwt, signatureAlgorithm);
+            }
+            if (!isValidJWTSignature) {
                 throw new ApplicationException(Response.Status.BAD_REQUEST.getStatusCode(), ErrorResponse.SIGNATURE_NOT_VALID.getDescription());
             }
             if (!CommonUtils.hasValidUjwtClaims(CommonUtils.getClaims(userInfoJwt), auiConfigurationService.getAUIConfiguration())) {
@@ -129,6 +145,25 @@ public class OAuth2Resource {
                     .serverError()
                     .entity(CommonUtils.createGenericResponse(false, 500, ErrorResponse.ADMINUI_SESSION_CREATE_ERROR.getDescription()))
                     .build();
+        }
+    }
+
+    private boolean verifyWithPublishedJwks(Jwt jwt, SignatureAlgorithm signatureAlgorithm) {
+        try {
+            AppConfiguration authConfig = configurationService.find();
+            String jwksUri = authConfig.getJwksUri();
+            if (StringUtils.isBlank(jwksUri)) {
+                return false;
+            }
+            if (StringUtils.startsWith(jwksUri, authConfig.getIssuer())) {
+                jwksUri = authUtil.resolveAuthServerUrl(jwksUri);
+            }
+            JSONWebKeySet jwks = AuthClientFactory.getJSONWebKeys(jwksUri);
+            return jwks != null && authCryptoProvider.verifySignature(jwt.getSigningInput(), jwt.getEncodedSignature(),
+                    jwt.getHeader().getKeyId(), jwks.toJSONObject(), null, signatureAlgorithm);
+        } catch (Exception e) {
+            log.error("Unable to verify the user-info JWT with the auth server JWKS", e);
+            return false;
         }
     }
 
