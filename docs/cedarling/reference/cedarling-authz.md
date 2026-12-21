@@ -7,7 +7,7 @@ tags:
   - Cedarling
 ---
 
-# Authorization using Cedarling
+# Authorization with Cedarling
 
 The **Policy Store** contains the Cedar Policies, Cedar Schema, and optionally, a list of the
 Trusted IDPs. The Cedarling loads its Policy Store during initialization from a local directory or
@@ -40,9 +40,10 @@ principal instead of tokens (see
 [Unsigned authorization](#unsigned-authorization-authorize)).
 
 Policies can combine RBAC and ABAC conditions. For example, a policy may
-allow admins to access a private resource from the private network during
-business hours. The admin role comes from a token claim such as `role` or
-`memberOf`. The network and time requirements are ABAC conditions.
+allow administrators to access a private resource from the private network
+during business hours. The administrator role comes from a token claim
+such as `role` or `memberOf`. The network and time requirements are ABAC
+conditions.
 
 The OIDC `id_token` JWT represents a user authentication event. The access
 token JWT can provide information about the workload.
@@ -126,8 +127,8 @@ The JWT's `iss` claim must match the configured issuer. See [JWT Validation](./c
     - The issuer name comes from the policy store entry that declares the mapping,
       not from the token's `iss` claim (see [Naming token fields](#token-collection-naming-convention)).
 
-5. **Policy Evaluation**: Cedarling uses token entities in the context to
-   evaluate policies without requiring a principal.
+5. **Policy Evaluation**: Cedarling checks policies against token entities
+   in the context without requiring a principal.
 
 ### Request fields
 
@@ -355,7 +356,7 @@ to deny the request if that token is absent.
 See [Token failures and `forbid` policies](./cedarling-multi-issuer.md#token-failures-and-forbid-policies)
 for an example.
 
-### Custom (non-JWT) tokens
+### Custom tokens without JWTs
 
 Multi-issuer authorization supports custom tokens, such as opaque tokens and API
 keys. This feature is available through the native Rust API and blocking client.
@@ -515,9 +516,9 @@ This example uses three namespaces to illustrate how they can be organized:
 
 - **`Jans`**: shared infrastructure types (`Url`) managed by Cedarling
 - **`Acme`**: trusted issuer and token entities for a specific IDP. Token entities use `tags Set<String>` to enable claim-based access in policies (for example, `hasTag("scope")` and `getTag("scope")`)
-- **`MyApp`**: your application's business entities (`User`, `Issue`), principals, resources, and actions
+- **`MyApp`**: your app's business entities (`User`, `Issue`), principals, resources, and actions
 
-Cross-namespace references use fully qualified names (for example, `Jans::Url`, `Acme::TrustedIssuer`, and `Acme::Access_Token`). You can use as many namespaces as makes sense for your domain. See [Schema Requirements](./cedarling-multi-issuer.md#schema-requirements) for the token entity and `tokens` context requirements.
+Cross-namespace references use fully qualified names (for example, `Jans::Url`, `Acme::TrustedIssuer`, and `Acme::Access_Token`). Define namespaces according to your domain. See [Schema Requirements](./cedarling-multi-issuer.md#schema-requirements) for the token entity and `tokens` context requirements.
 
 With this schema, Cedarling fills `context.user` for the `Update` action and `context.tokens` for the `View` action. The request supplies the remaining fields. For instance, to define the `time` in the context:
 
@@ -627,8 +628,8 @@ The `principal` field is optional. When omitted, Cedarling uses Cedar's partial 
 
 - Policies that do not depend on the principal can still contribute   to a concrete authorization decision.
 - Policies that cannot be fully evaluated may produce residual   policies.
-- If partial evaluation cannot determine a concrete decision,   Cedarling returns `Decision::Deny`. Both unresolved `permit` and
-  `forbid` policies can prevent a concrete decision. In this case, the residual policy IDs are included in the response diagnostics.
+- If partial evaluation cannot determine a concrete decision, Cedarling returns `Decision::Deny`. Both unresolved `permit` and
+  `forbid` policies can prevent a concrete decision. Cedarling includes the residual policy IDs in the response diagnostics.
 
 This is useful for evaluating purely context- or resource-driven policies (for example, token-based decisions handed off by an upstream layer) without forcing the caller to synthesize a placeholder principal. The same partial-evaluation path is used internally by `authorize_multi_issuer`.
 
@@ -747,7 +748,7 @@ Every variant carries a `message` (diagnostic, Cedar-authored — subject to cha
 | Kind | Effect |
 |---|---|
 | **Batch-level** | Returns an error for the entire call without a batch response. Examples include empty `items`, empty `tokens` in a multi-issuer batch, a non-object item `context`, no valid tokens in a multi-issuer batch, shared setup failures, and shared principal construction failures. |
-| **Per-item** | Returns `Err(BatchItemError)` at the corresponding `results[i]` position. Examples include action parsing, resource construction, context construction, entity validation, and request validation failures during item evaluation. Cedarling continues to evaluate the remaining items. |
+| **Per-item** | Returns `Err(BatchItemError)` at the corresponding `results[i]` position. Examples include action parsing, resource construction, context construction, entity validation, and request validation failures during item evaluation. Cedarling continues processing the remaining items. |
 
 ### Example
 
@@ -866,7 +867,7 @@ request := cedarling_go.RequestUnsigned{
 
 ## Decision logs
 
-When logging is enabled, Cedarling records authorization decisions with the action, resource, decision and policy diagnostics.
+When logging is active, Cedarling records authorization decisions with the action, resource, decision, and policy diagnostics.
 Multi-issuer decision logs can include token information and `dropped_tokens` when tokens are dropped.
 
 Batch decision logs include the shared `batch_id`. When TRACE is enabled, decision logs also include `trace_record_status`.
