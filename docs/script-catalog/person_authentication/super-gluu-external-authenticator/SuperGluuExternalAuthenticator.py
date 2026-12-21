@@ -14,7 +14,7 @@ from io.jans.model.custom.script.type.auth import PersonAuthenticationType
 from io.jans.as.server.service import AuthenticationService
 from io.jans.as.server.service import SessionIdService
 from io.jans.as.common.service.common.fido2 import RegistrationPersistenceService
-from io.jans.as.server.service.net import HttpService2, HttpService2
+from io.jans.as.server.service.net import HttpService2
 from io.jans.as.server.util import ServerUtil
 from io.jans.util import StringHelper
 from io.jans.service import EncryptionService
@@ -1101,7 +1101,7 @@ class PersonAuthentication(PersonAuthenticationType):
         headers = {"Accept" : "application/json"}
 
         try:
-            HttpService2 = CdiUtil.bean(HttpService22)
+            HttpService2 = CdiUtil.bean(HttpService2)
             resultResponse = HttpService2.executePost(endpointUrl, authData, headers, body, ContentType.APPLICATION_FORM_URLENCODED, None)
             httpResponse = resultResponse.getHttpResponse()
             httpResponseStatusCode = httpResponse.getStatusLine().getStatusCode()
@@ -1141,7 +1141,7 @@ class PersonAuthentication(PersonAuthenticationType):
         headers = {"Accept" : "application/json"}
 
         try:
-            HttpService2 = CdiUtil.bean(HttpService22)
+            HttpService2 = CdiUtil.bean(HttpService2)
             resultResponse = HttpService2.executePost(endpointUrl, None, headers, body, ContentType.APPLICATION_JSON, None)
             httpResponse = resultResponse.getHttpResponse()
             httpResponseStatusCode = httpResponse.getStatusLine().getStatusCode()
