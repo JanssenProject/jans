@@ -283,8 +283,13 @@ public class OrmTraceStore implements TraceStore {
 		String key = traceKeys.executionKey(exec);
 		Filter filter = Filter.createANDFilter(Filter.createEqualityFilter(ATTR_DOMAIN_ID, exec.getDomainId()),
 				Filter.createEqualityFilter(ATTR_EXEC_KEY, key), Filter.createEqualityFilter(ATTR_EVENT_KIND, eventKind));
-		List<TraceRecordEntry> entries = persistenceEntryManager.findEntries(recordsBase(), TraceRecordEntry.class,
-				filter, null, ATTR_RECEIPT_SEQ, SortOrder.ASCENDING, 0, limit, limit);
+		List<TraceRecordEntry> entries;
+		try {
+			entries = persistenceEntryManager.findEntries(recordsBase(), TraceRecordEntry.class, filter, null,
+					ATTR_RECEIPT_SEQ, SortOrder.ASCENDING, 0, limit, limit);
+		} catch (BasePersistenceException e) {
+			throw new TraceStorageException("read_failed", "Failed to read " + eventKind + " records of an execution", e);
+		}
 		return toStoredList(exec.getDomainId(), entries);
 	}
 

@@ -8,18 +8,27 @@ package io.jans.lock.service.trace.store.orm;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
+import java.sql.SQLException;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.OptionalLong;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import org.junit.jupiter.api.Test;
 
 import io.jans.lock.model.trace.entity.TraceReceiptEntry;
 import io.jans.lock.model.trace.entity.TraceReceiptState;
 import io.jans.lock.service.trace.TraceConstants;
+import io.jans.lock.service.trace.error.TraceStorageException;
 import io.jans.lock.service.trace.model.ChainIdentity;
 import io.jans.lock.service.trace.model.ChainPosition;
 import io.jans.lock.service.trace.model.ExecutionIdentity;
@@ -33,6 +42,10 @@ import io.jans.lock.service.trace.model.TokenRef;
 import io.jans.lock.service.trace.model.VerificationResult;
 import io.jans.lock.service.trace.store.TraceStore;
 import io.jans.lock.service.trace.store.TraceStoreContractTest;
+import io.jans.orm.PersistenceEntryManager;
+import io.jans.orm.exception.EntryPersistenceException;
+import io.jans.orm.model.SortOrder;
+import io.jans.orm.search.filter.Filter;
 
 /**
  * Runs the shared {@link TraceStoreContractTest} suite against {@link OrmTraceStore}, backed by
@@ -277,6 +290,47 @@ class OrmTraceStoreTest extends TraceStoreContractTest {
 		assertEquals(Arrays.asList("a-1", "a-2"), recordIds(found.get(a)));
 		assertEquals(Arrays.asList("b-1"), recordIds(found.get(b)));
 		assertEquals(Arrays.asList("c-1", "c-2"), recordIds(found.get(c)));
+	}
+
+	@Test
+	void testFindRecordsByExecutionAndKind_backendFailure_throwsStorageException() {
+		PersistenceEntryManager manager = mock(PersistenceEntryManager.class);
+		when(manager.findEntries(anyString(), any(Class.class), any(Filter.class), any(), anyString(),
+				any(SortOrder.class), anyInt(), anyInt(), anyInt()))
+				.thenThrow(new EntryPersistenceException("Failed to find entries", new SQLException("connection lost")));
+		TraceStore failing = OrmTraceStores.create(manager);
+
+		TraceStorageException ex = assertThrows(TraceStorageException.class,
+				() -> failing.findRecordsByExecutionAndKind(new ExecutionIdentity(DOMAIN, "authority-1", "exec-a"),
+						TraceConstants.EVENT_KIND_EXECUTION_STARTED, 2));
+		assertEquals("read_failed", ex.getReason());
+	}
+
+	@Test
+	void testFindRecordsByExecutionsAndKind_capHitReReadFailure_throwsStorageException() throws Exception {
+		String started = TraceConstants.EVENT_KIND_EXECUTION_STARTED;
+		PersistenceEntryManager fake = FakeEntryManagerBehavior.create();
+		TraceStore seeded = OrmTraceStores.create(fake);
+		for (int i = 1; i <= 5; i++) {
+			seeded.insertRecord(newKindRecord("a-" + i, "authority-1", "exec-a", i, started));
+		}
+		seeded.insertRecord(newKindRecord("b-1", "authority-1", "exec-b", 100L, started));
+		AtomicInteger sortedReads = new AtomicInteger();
+		PersistenceEntryManager failing = mock(PersistenceEntryManager.class, invocation -> {
+			if ("findEntries".equals(invocation.getMethod().getName()) && invocation.getArguments().length == 9
+					&& sortedReads.incrementAndGet() > 1) {
+				throw new EntryPersistenceException("Failed to find entries", new SQLException("connection lost"));
+			}
+			return invocation.getMethod().invoke(fake, invocation.getArguments());
+		});
+		TraceStore reader = OrmTraceStores.create(failing);
+		List<ExecutionIdentity> executions = Arrays.asList(new ExecutionIdentity(DOMAIN, "authority-1", "exec-a"),
+				new ExecutionIdentity(DOMAIN, "authority-1", "exec-b"));
+
+		TraceStorageException ex = assertThrows(TraceStorageException.class,
+				() -> reader.findRecordsByExecutionsAndKind(executions, started, 2));
+		assertEquals("read_failed", ex.getReason());
+		assertEquals(2, sortedReads.get());
 	}
 
 }
