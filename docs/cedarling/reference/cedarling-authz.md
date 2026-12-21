@@ -93,20 +93,20 @@ The JWT's `iss` claim must match the configured issuer. See [JWT Validation](./c
 2. **Token Validation**: Cedarling selects the processing path based on the token's `mapping` in the policy store:
 
     - JWTs: Cedarling validates tokens according to the configured [JWT validation](./cedarling-jwt-validation.md) requirements.
-      Cedarling does not automatically check the `aud` claim against an expected audience. Applications can enforce audience
-      requirements through Cedar policies or application-level validation.
+      Cedarling does not automatically check the `aud` claim against an expected audience. Apps can enforce audience
+      requirements through Cedar policies or their own validation.
     - Custom tokens: A registered `CustomTokenProcessor` validates the payload and returns claims for entity construction.
 
-    Tokens that fail validation are dropped.
+    Cedarling drops tokens that fail validation.
 
 3. **Entity Creation**: Cedarling constructs a Cedar entity for each
-   successfully processed token.
+   token that passes processing.
 
-    - Token metadata is stored in the attributes `token_type`, `jti`,
+    - Cedarling stores token metadata in the attributes `token_type`, `jti`,
       `iss`, `exp` and `validated_at`, where applicable.
     - For JWTs, `iss` references the issuer's `TrustedIssuer` entity.
       For custom tokens, `iss` is the lowercased issuer name as a string.
-    - JWT claims other than `iss`, `jti` and `exp` are stored as
+    - Cedarling stores JWT claims other than `iss`, `jti`, and `exp` as
       entity tags of type `Set<String>`.
 
     See [Token Entities](./cedarling-entities.md#token-entities)
@@ -119,7 +119,7 @@ The JWT's `iss` claim must match the configured issuer. See [JWT Validation](./c
 
 5. **Policy Evaluation**: Policies evaluate based on token entities in context without requiring a principal
 
-### Request Fields
+### Request fields
 
 | Field | Required | Meaning |
 |---|---|---|
@@ -129,8 +129,8 @@ The JWT's `iss` claim must match the configured issuer. See [JWT Validation](./c
 | `context` | no | JSON object. A value of another type fails the call. |
 | `options` | no | Per-call metadata such as the [TRACE context](#authorize-options-and-trace-context). |
 
-Cedarling drops tokens whose `mapping` or `payload` is empty or contains only whitespace. 
-These tokens are reported as `invalid_input` in `dropped_tokens` when authorization returns a result.
+Cedarling drops tokens whose `mapping` or `payload` is empty or consists entirely of whitespace.
+When authorization returns a result, Cedarling reports these tokens as `invalid_input` in `dropped_tokens`.
 
 ### Example Usage
 
@@ -217,7 +217,7 @@ The following example shows the serialized Rust result:
 
 The `index` is the zero-based position of the token in the request's
 `tokens` array. The serialized Rust result omits `dropped_tokens` when
-no tokens are dropped.
+Cedarling accepts every token.
 
 Applications should inspect `dropped_tokens` regardless of the
 authorization decision.
@@ -323,7 +323,7 @@ context.tokens.acme_access_token.hasTag("scope")
 **Token Validation Failures**:
 
 - Cedarling drops tokens that fail validation or entity construction.
-- Authorization requires at least one successfully constructed token entity.
+- Authorization requires at least one token entity.
 - If no token entity can be constructed, the call fails with `TokenValidationFailed`.
 
 See [Inspecting dropped tokens](./cedarling-multi-issuer.md#inspecting-dropped-tokens)
@@ -589,8 +589,8 @@ The following example shows the serialized Rust authorization result:
 - `decision`: `true` for Allow and `false` for Deny.
 - `request_id`: the identifier used to retrieve request logs when using
   the memory logger.
-- `response`: the Cedar authorization response, including the decision,
-  policy IDs that determined the decision, and policy evaluation errors.
+- `response`: the Cedar authorization response. It contains the decision
+  and policy IDs that determined it. It also includes policy evaluation errors.
 
 See [Authz Result](./cedarling-interfaces.md#authz-result) for result
 fields and diagnostic methods.
