@@ -69,6 +69,19 @@ binaryAttributes=objectGUID
 certificateAttributes=userCertificate
 ```
 
+## Connection failures and recovery
+
+After a new connection to MySQL fails, the connection pool pauses the creation of
+new connections for about 1 second, then 2, 4 and at most 5 seconds, and lets
+connections already in the pool keep working. The pause does not bound a database
+that stops answering; set the driver timeouts in milliseconds, for example
+`connection.driver-property.connectTimeout=10000` and
+`connection.driver-property.socketTimeout=30000`. The pause and the validation
+of new connections are described in the section
+[Connection failures and recovery](pgsql-config.md#connection-failures-and-recovery)
+on the PostgreSQL page; it applies to MySQL unchanged, including the
+`connection.pool.circuit-breaker-enabled` property that turns it off.
+
 ## `doc_id` building rules
 
 In order to support transparency for end applications and allow data migration from one DB to another ORM requires `DN` attribute in each entry. This attribute it also uses to build `doc_id`. Here is example of this `DN` -> `doc_id` conversion:

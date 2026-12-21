@@ -62,6 +62,68 @@ binaryAttributes=objectGUID
 certificateAttributes=userCertificate
 ```
 
+## Connection failures and recovery
+
+Each SQL connection pool, for any supported SQL database, pauses the creation of new
+physical connections after one fails. While the pause lasts, new attempts fail
+immediately without calling the database. The pause is about 1 second after the
+first failure and doubles after each further failed attempt, to about 2 and 4
+seconds and at most 5 seconds. A small random part, at most 10%, is subtracted from
+each pause, so pools do not retry at the same moment. After each pause one attempt
+tests whether the database is back; a success ends the pause and resets it to 1
+second. Connections that are already in the pool stay usable while new ones are paused.
+
+When the pool validates connections on borrow or on creation
+(`connection.pool.test-on-borrow`, which follows
+`connection.pool.validation-enabled` and is on by default, or
+`connection.pool.test-on-create`), a new connection counts as successful only
+after it passes the breaker's own validation check, which runs in addition to the
+pool's own (so a new connection is validated twice). The check runs `SELECT 1`,
+or `Connection.isValid` when `connection.pool.validation-enabled` is false, and
+has a timeout of 5 seconds. The limit needs an answer
+from the database to cancel the check; when the database or a proxy stops
+answering, `socketTimeout` (below) ends it. A new connection that fails the check
+is reported as a failed connection attempt (a connection failure). This covers a
+proxy that accepts the login while the database behind it is down. For the
+connection pool of the PostgreSQL message provider the breaker only pauses failed
+attempts and does not validate new connections.
+
+To turn this behavior off, set `connection.pool.circuit-breaker-enabled=false`
+(default `true`). New connections are then opened as before: no pause after a
+failed attempt, no extra validation of new connections, and driver exceptions
+are not wrapped. Surrounding whitespace is ignored, and `true` or `false` is
+accepted in any case. An absent or empty value keeps the default; any other value
+is ignored with a warning in the log, and the breaker stays enabled.
+
+With the breaker on, every failed login is reported as a connection failure, so
+the `NATIVE_PERSISTENCE` cache raises an error for it. With the breaker off, a
+failed login keeps the driver's own error code, and the cache treats only the
+SQLState classes 08, 28 and 53 and the codes 57P01 to 57P03 as an unavailable
+database. A login refused for another reason, for example a missing database
+(PostgreSQL `3D000`, MySQL `42000`), is then treated as a missing entry again: a lookup returns nothing and a write is
+only logged, without an error for the caller, as before this behavior was
+introduced. Keep the breaker enabled unless you need the previous behavior; see
+[Cache configuration](../../config-guide/auth-server-config/cache-configuration.md#native-persistence-cache-storage).
+
+The setting applies to the persistence pool. The pool of the PostgreSQL message provider always has
+the pause enabled, because its configuration does not offer this property.
+
+The pause does not bound an attempt that never returns, such as a database or proxy
+(for example PgBouncer) that stops answering: such an attempt is not a failure, so
+the pause does not start. Janssen sets no default timeout for this. Bound it with
+JDBC driver properties, for example the PostgreSQL `loginTimeout` and
+`socketTimeout`, both in seconds:
+
+```properties
+connection.driver-property.loginTimeout=10
+connection.driver-property.socketTimeout=30
+```
+
+`connection.pool.max-wait-time-millis` is unchanged. With the `NATIVE_PERSISTENCE`
+cache on SQL, reads and writes raise an error to the caller while the database is
+unavailable, and removing an entry logs the failure; see
+[Cache configuration](../../config-guide/auth-server-config/cache-configuration.md#native-persistence-cache-storage).
+
 ## `doc_id` building rules
 
 In order to support transparency for end applications and allow data migration from one DB to another ORM requires `DN` attribute in each entry. This attribute it also uses to build `doc_id`. Here is example of this `DN` -> `doc_id` conversion:
