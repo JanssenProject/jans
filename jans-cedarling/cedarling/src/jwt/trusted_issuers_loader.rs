@@ -28,7 +28,7 @@ use crate::{
         status_list::{InitForIssArgs, start_status_list},
         validation::JwtValidator,
     },
-    jwt_config::{DEFAULT_JWKS_REFRESH_INTERVAL_SECS, TrustedIssuerLoaderConfig},
+    jwt_config::TrustedIssuerLoaderConfig,
     log::{BaseLogEntry, LogEntry, LogWriter, Logger},
     rt::sleep,
 };
@@ -38,6 +38,11 @@ use crate::rt::spawn_task;
 /// How a failed JWKS refresh is retried: soon (10 s), then backing off, so a short
 /// outage recovers quickly without hammering an endpoint that stays down.
 const REFRESH_RETRY_BACKOFF: Backoff = Backoff::exponential(Duration::from_secs(10));
+
+/// JWKS refresh interval until a server freshness hint arrives, and the longest
+/// interval a hint can set: the server may shorten it but never lengthen it. See
+/// [`max_jwks_interval`].
+const DEFAULT_JWKS_REFRESH_INTERVAL: Duration = Duration::from_secs(3600);
 
 #[derive(Error, Debug)]
 pub(crate) enum TrustedIssuerLoaderError {
@@ -447,14 +452,10 @@ fn spawn_jwks_refresh(
 ) {
     let notify = Arc::new(Notify::new());
 
-    let initial_interval = Duration::from_secs(
-        loader
-            .jwt_config
-            .jwks_refresh_interval
-            .unwrap_or(DEFAULT_JWKS_REFRESH_INTERVAL_SECS),
-    );
     let min_interval = Duration::from_secs(loader.jwt_config.jwks_refresh_min_interval);
     let config_override = loader.jwt_config.jwks_refresh_interval;
+    let initial_interval =
+        config_override.map_or_else(|| max_jwks_interval(min_interval), Duration::from_secs);
 
     {
         let mut notifiers = loader
@@ -544,13 +545,32 @@ struct JwksRefreshParams {
     fetched_at: DateTime<Utc>,
 }
 
+/// Upper bound on any server-driven JWKS refresh interval, and the fallback used
+/// before any freshness hint is seen: `max(3600 seconds, min_interval)`. The
+/// server may ask us to refresh *more* often (down to `min_interval`) but never
+/// *less* often than the 1-hour default, so a long `max-age` cannot schedule
+/// refreshes further apart than that. This bounds the wait between refresh
+/// attempts, not how long keys stay trusted: a failed refresh keeps the
+/// previously loaded keys until a later attempt succeeds. A minimum above an
+/// hour raises the bound to the minimum.
+///
+/// Keeping the cap at or above the floor also stops a configured minimum larger
+/// than the default from inverting the clamp range and panicking.
+fn max_jwks_interval(min_interval: Duration) -> Duration {
+    DEFAULT_JWKS_REFRESH_INTERVAL.max(min_interval)
+}
+
 /// Selects the next JWKS refresh interval after a successful fetch.
 ///
 /// - `config_override` (operator-set `CEDARLING_JWKS_REFRESH_INTERVAL`) always
-///   wins when present.
+///   wins when present, used as-is: an explicit operator choice is trusted.
 /// - otherwise the server's freshness hint (`fresh_for`, already `Age`-adjusted
-///   by [`CacheHeadersState`](crate::http::cache_headers::CacheHeadersState)) drives it: a zero hint (`max-age=0`, or already
-///   stale) clamps to `min_interval`; a positive hint is used directly.
+///   by [`CacheHeadersState`](crate::http::cache_headers::CacheHeadersState))
+///   drives it, clamped into `[min_interval, max(3600 seconds, min_interval)]`: a
+///   hint below the minimum (`max-age=1`, or a zero hint from `max-age=0` or an
+///   already-stale response) is raised to `min_interval`; one above the ceiling is
+///   capped there, which is the 1-hour default unless a minimum above an hour
+///   raises it.
 /// - a `None` hint (no parseable `max-age`/`Expires`, or `no-cache`/`no-store`
 ///   suppressed it) keeps the `current` interval unchanged.
 fn next_jwks_interval(
@@ -563,8 +583,7 @@ fn next_jwks_interval(
         return Duration::from_secs(secs);
     }
     match fresh_for {
-        Some(d) if d.is_zero() => min_interval,
-        Some(d) => d,
+        Some(d) => d.clamp(min_interval, max_jwks_interval(min_interval)),
         None => current,
     }
 }
@@ -720,23 +739,91 @@ mod test {
     }
 
     #[test]
-    fn next_jwks_interval_uses_positive_server_hint() {
+    fn next_jwks_interval_in_bounds_hint_used_directly() {
+        // A hint within [min, 1h] drives the next interval unchanged.
         let d = next_jwks_interval(
             None,
-            Some(Duration::from_secs(50)),
+            Some(Duration::from_secs(300)),
+            Duration::from_secs(100),
+            Duration::from_secs(60),
+        );
+        assert_eq!(
+            d,
+            Duration::from_secs(300),
+            "a hint within [min, 1h] must be used as the next interval",
+        );
+    }
+
+    #[test]
+    fn next_jwks_interval_hint_below_min_clamps_up() {
+        // max-age=1 is below the 60 s minimum --> raised to it, so a tiny server
+        // hint cannot make every instance re-fetch each second.
+        let d = next_jwks_interval(
+            None,
+            Some(Duration::from_secs(1)),
             Duration::from_secs(300),
             Duration::from_secs(60),
         );
         assert_eq!(
             d,
-            Duration::from_secs(50),
-            "a positive server hint must be selected when no override is set",
+            Duration::from_secs(60),
+            "a sub-minimum hint must clamp up to min_interval",
+        );
+    }
+
+    #[test]
+    fn next_jwks_interval_hint_above_default_caps_at_one_hour() {
+        // max-age=31536000 (a year) must not push the next refresh a year away;
+        // it caps at one hour.
+        let d = next_jwks_interval(
+            None,
+            Some(Duration::from_secs(31_536_000)),
+            Duration::from_secs(300),
+            Duration::from_secs(30),
+        );
+        assert_eq!(
+            d, DEFAULT_JWKS_REFRESH_INTERVAL,
+            "an over-long hint must cap at the 1-hour default",
+        );
+    }
+
+    #[test]
+    fn next_jwks_interval_min_above_default_does_not_panic() {
+        // A configured minimum above the 1-hour default must not invert the clamp
+        // range (`clamp(lo, hi)` panics when lo > hi). The minimum then wins as
+        // both floor and cap, for every hint.
+        let min = Duration::from_secs(7200);
+        for hint in [1u64, 100, 10_000, 31_536_000] {
+            let d = next_jwks_interval(
+                None,
+                Some(Duration::from_secs(hint)),
+                Duration::from_secs(300),
+                min,
+            );
+            assert_eq!(
+                d, min,
+                "with min {min:?} above the default, hint {hint}s must resolve to min",
+            );
+        }
+    }
+
+    #[test]
+    fn max_jwks_interval_is_default_unless_min_is_larger() {
+        assert_eq!(
+            max_jwks_interval(Duration::from_secs(30)),
+            DEFAULT_JWKS_REFRESH_INTERVAL,
+            "a sub-default minimum leaves the cap at the 1-hour default",
+        );
+        assert_eq!(
+            max_jwks_interval(Duration::from_secs(7200)),
+            Duration::from_secs(7200),
+            "a minimum above the default raises the cap to it, so the range never inverts",
         );
     }
 
     #[test]
     fn next_jwks_interval_zero_hint_clamps_to_min() {
-        // max-age=0 (or Age ≥ lifetime) → fresh_for=0 → minimum interval.
+        // max-age=0 (or Age >= lifetime) --> fresh_for=0 --> minimum interval.
         let d = next_jwks_interval(
             None,
             Some(Duration::ZERO),
@@ -808,10 +895,8 @@ mod test {
 
     #[test]
     fn failed_jwks_refresh_is_retried_soon_then_backs_off() {
-        let mut schedule = RefreshSchedule::after_load(
-            Duration::from_secs(DEFAULT_JWKS_REFRESH_INTERVAL_SECS),
-            REFRESH_RETRY_BACKOFF,
-        );
+        let mut schedule =
+            RefreshSchedule::after_load(DEFAULT_JWKS_REFRESH_INTERVAL, REFRESH_RETRY_BACKOFF);
         schedule.record_failure();
         assert_eq!(
             schedule.next_wait(),

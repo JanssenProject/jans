@@ -104,6 +104,9 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
+env:
+  INPUT_AIO_IMAGE: ${{ inputs.aio_image }}
+
 jobs:
   setup:
     runs-on: ubuntu-latest
@@ -433,7 +436,7 @@ jobs:
           "${SSH[@]}" "cd /root/jans && \
             JANS_FQDN='$JANS_FQDN' \
             JANS_PERSISTENCE='${{ matrix.persistence }}' \
-            AIO_IMAGE='${{ inputs.aio_image }}' \
+            AIO_IMAGE='${INPUT_AIO_IMAGE}' \
             LOG_LEVEL='${{ inputs.log_level }}' \
             TEST_MODULES='${{ steps.mods.outputs.modules }}' \
             SCRIPT_CATALOG='${{ steps.catalog.outputs.run }}' \
@@ -521,9 +524,10 @@ jobs:
         run: |
           # Append links to the sibling (other backend) and combined summaries so a reader can jump
           # straight to them instead of scrolling the run.
-          { echo ""; curl -sS --connect-timeout 10 --max-time 30 -H "Authorization: Bearer $GH_TOKEN" \
-              -H "Accept: application/vnd.github+json" "$JOBS_URL?per_page=100" \
-              | python3 .github/workflows/scripts/summary_links.py "$BASE"; } >> "$GITHUB_STEP_SUMMARY" || true
+          jobs_json="$(mktemp)"
+          curl -sS --connect-timeout 10 --max-time 30 -H "Authorization: Bearer $GH_TOKEN" \
+            -H "Accept: application/vnd.github+json" "$JOBS_URL?per_page=100" -o "$jobs_json" \
+            && { echo ""; python3 .github/workflows/scripts/summary_links.py "$BASE" < "$jobs_json"; } >> "$GITHUB_STEP_SUMMARY" || true
 
       - name: Upload test reports
         if: always()

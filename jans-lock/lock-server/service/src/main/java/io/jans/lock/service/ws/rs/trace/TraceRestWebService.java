@@ -15,6 +15,7 @@ import io.jans.lock.model.trace.api.TraceErrorResponse;
 import io.jans.lock.model.trace.api.TraceExecutionPageResponse;
 import io.jans.lock.model.trace.api.TraceExecutionResponse;
 import io.jans.lock.model.trace.api.TraceInvocationPageResponse;
+import io.jans.lock.model.trace.api.TraceRecordExportResponse;
 import io.jans.lock.model.trace.api.TraceRecordResponse;
 import io.jans.lock.model.trace.api.TraceRecordSearchResponse;
 import io.jans.lock.util.ApiAccessConstants;
@@ -196,5 +197,23 @@ public interface TraceRestWebService {
 			@Parameter(description = "End of the period, RFC 3339, exclusive", required = true) @QueryParam("to") String to,
 			@Parameter(description = "Opaque cursor returned as next_cursor by the previous page") @QueryParam("cursor") String cursor,
 			@Parameter(description = "Page size, at most traceConfiguration.investigationMaxPageSize (default 1000, never above 1000), default 100") @QueryParam("count") @DefaultValue("100") int count);
+
+	@Operation(summary = "Export TRACE records of the evidence domain", description = "Pages through every record of the caller's evidence domain, of any event kind, in ascending receipt sequence. Returns only records below the first PENDING receipt, so a cursor never skips a record. Requires the trace.export scope", tags = {
+			"Lock - Audit Trace" }, security = @SecurityRequirement(name = "oauth2", scopes = {
+					ApiAccessConstants.LOCK_TRACE_EXPORT_ACCESS }))
+	@ApiResponses(value = {
+			@ApiResponse(responseCode = "200", description = "Ok", content = @Content(mediaType = MediaType.APPLICATION_JSON, schema = @Schema(implementation = TraceRecordExportResponse.class))),
+			@ApiResponse(responseCode = "400", description = "Bad Request", content = @Content(mediaType = MediaType.APPLICATION_JSON, schema = @Schema(implementation = TraceErrorResponse.class))),
+			@ApiResponse(responseCode = "401", description = "Missing, expired, revoked or invalid access token", headers = @Header(name = HttpHeaders.WWW_AUTHENTICATE, description = "Bearer challenge; error=\"invalid_token\" when a token was sent", schema = @Schema(type = "string"))),
+			@ApiResponse(responseCode = "403", description = "Access token lacks a required scope (WWW-Authenticate: Bearer error=\"insufficient_scope\"), or the request is not allowed for the client", headers = @Header(name = HttpHeaders.WWW_AUTHENTICATE, description = "Bearer challenge with error=\"insufficient_scope\"", schema = @Schema(type = "string")), content = @Content(mediaType = MediaType.APPLICATION_JSON, schema = @Schema(implementation = TraceErrorResponse.class))),
+			@ApiResponse(responseCode = "500", description = "InternalServerError", content = @Content(mediaType = MediaType.APPLICATION_JSON, schema = @Schema(implementation = TraceErrorResponse.class))), })
+	@GET
+	@Path("/export")
+	@Produces(MediaType.APPLICATION_JSON)
+	@ProtectedApi(scopes = { ApiAccessConstants.LOCK_TRACE_EXPORT_ACCESS })
+	@ProtectedCedarlingApi(action = "Jans::Action::\"GET\"", resource = "Jans::HTTP_Request", id = "lock_audit_trace_export", path = "/audit/trace/export")
+	Response exportRecords(
+			@Parameter(description = "Opaque cursor returned as next_cursor by the previous page; omit for the first page") @QueryParam("cursor") String cursor,
+			@Parameter(description = "Page size, 1-1000, default 100") @QueryParam("count") @DefaultValue("100") int count);
 
 }

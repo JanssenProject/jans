@@ -86,6 +86,7 @@ class TraceEmitterTest {
 		configuration.setFido2TraceEnabled(true);
 		configuration.setFido2TraceProducerId("fido-node-1");
 		configuration.setFido2TraceKeyStorePath(dir.resolve("keystore.bcfks").toString());
+		configuration.setFido2TraceKeyAlias("trace-key-1");
 		when(appConfiguration.getFido2Configuration()).thenReturn(configuration);
 		when(appConfiguration.getIssuer()).thenReturn("https://issuer.example.com");
 		emitter.delivery = Runnable::run;
@@ -119,6 +120,20 @@ class TraceEmitterTest {
 		assertTrue(json.contains("\"session_id\":\"sess-1\""), json);
 		assertTrue(json.contains("\"ceremony_outcome\":\"FAILURE\""), json);
 		assertTrue(json.contains("\"signature\""), json);
+	}
+
+	@Test
+	void emit_signsTheKeyAliasAsKid() throws Exception {
+		emitter.emit(TraceRecordBuilder.CeremonyType.REGISTRATION, TraceRecordBuilder.Outcome.SUCCESS, "sess-1");
+
+		ArgumentCaptor<String> sent = ArgumentCaptor.forClass(String.class);
+		verify(transport).deliver(sent.capture(), any());
+		ObjectNode record = parse(sent.getValue());
+		assertEquals("trace-key-1", record.path("kid").asText());
+		assertTrue(signatureValid(record, keyPair.getPublic()));
+
+		record.put("kid", "trace-key-2");
+		assertFalse(signatureValid(record, keyPair.getPublic()), "kid must be covered by the signature");
 	}
 
 	@Test
@@ -186,6 +201,7 @@ class TraceEmitterTest {
 		replacement.setFido2TraceEnabled(true);
 		replacement.setFido2TraceProducerId(configuration.getFido2TraceProducerId());
 		replacement.setFido2TraceKeyStorePath(configuration.getFido2TraceKeyStorePath());
+		replacement.setFido2TraceKeyAlias(configuration.getFido2TraceKeyAlias());
 		replacement.setFido2TraceEndpoint("https://lock.example.com/other/audit/trace");
 		when(appConfiguration.getFido2Configuration()).thenReturn(replacement);
 		queued.forEach(Runnable::run);
@@ -253,6 +269,7 @@ class TraceEmitterTest {
 		reloaded.setFido2TraceEnabled(true);
 		reloaded.setFido2TraceProducerId(configuration.getFido2TraceProducerId());
 		reloaded.setFido2TraceKeyStorePath(configuration.getFido2TraceKeyStorePath());
+		reloaded.setFido2TraceKeyAlias(configuration.getFido2TraceKeyAlias());
 		when(appConfiguration.getFido2Configuration()).thenReturn(reloaded);
 
 		queued.forEach(Runnable::run);
@@ -269,6 +286,7 @@ class TraceEmitterTest {
 		disabled.setFido2TraceEnabled(false);
 		disabled.setFido2TraceProducerId(configuration.getFido2TraceProducerId());
 		disabled.setFido2TraceKeyStorePath(configuration.getFido2TraceKeyStorePath());
+		disabled.setFido2TraceKeyAlias(configuration.getFido2TraceKeyAlias());
 		when(appConfiguration.getFido2Configuration()).thenReturn(disabled);
 
 		queued.forEach(Runnable::run);

@@ -2,7 +2,7 @@
 # It makes sure each PR is targeting an open issue.
 # If the PR does not target an issue , it will open an issue, write a comment and attempt to edit the PR to link it to the issue
 # The author would be asked to update the issues details.
-# When the PR is closed, the auto-created issue is closed too (completed if merged, not planned otherwise).
+# ops-pr-close-autocreated-issue.yml closes the auto-created issue when the PR closes.
 
 name: "Ops: PR Issue Ref"
 on:
@@ -15,19 +15,13 @@ on:
       - ".github/workflows/**"
     branches:
       - main
-  # pull_request_target so fork PRs get a token with issues: write; no PR code is checked out.
-  pull_request_target:
-    types:
-      - closed
-    branches:
-      - main
   workflow_dispatch:
 permissions:
   contents: read
 
 jobs:
   check-prs-issue:
-    if: github.event_name != 'pull_request_target' && startsWith(github.head_ref, 'release-') != true && startsWith(github.head_ref, 'dependabot/') != true && startsWith(github.head_ref, 'snyk-') != true && github.repository == 'JanssenProject/jans'
+    if: startsWith(github.head_ref, 'release-') != true && startsWith(github.head_ref, 'dependabot/') != true && startsWith(github.head_ref, 'snyk-') != true && github.repository == 'JanssenProject/jans'
     name: Check PRs issue
     runs-on: ubuntu-latest
     permissions:
@@ -39,13 +33,21 @@ jobs:
         with:
           egress-policy: audit
 
+      - name: Checkout labeler
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          persist-credentials: false
+          sparse-checkout: |
+            automation/github-labels
+
       - name: Wait for 25 seconds so that GH can attach issue to the PR if already mentioned by author
         run: sleep 25s
         shell: bash
 
       - name: Add a comment to a PR and create an issue if the PR does not reference an open issue
         env:
-          GH_TOKEN: ${{ secrets.MOAUTO_WORKFLOW_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
           PR_TITLE: ${{ github.event.pull_request.title }}
           PR_BODY: ${{ github.event.pull_request.body }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
@@ -91,7 +93,10 @@ jobs:
             echo "Failed: No open issues referenced in your PR ($PR_NUMBER)" >&2
             echo "Creating an issue..."
 
-            if ISSUE_NUMBER="$( echo "{ \"title\": \"fix: $PR_TITLE -autocreated \", \"body\": \"This issue was created because no open issues were referenced in your PR (#$PR_NUMBER).\" }" \
+            ISSUE_TITLE="fix: $PR_TITLE -autocreated "
+            if ISSUE_NUMBER="$( jq -n --arg t "$ISSUE_TITLE" \
+                --arg b "This issue was created because no open issues were referenced in your PR (#$PR_NUMBER)." \
+                '{title: $t, body: $b}' \
                 | gh api "repos/$REPO_FULL_NAME/issues" \
                 -X POST \
                 -H "Content-Type: application/json" \
@@ -99,6 +104,9 @@ jobs:
                 --jq '.number'
             )"; then
               echo "Issue number $ISSUE_NUMBER created"
+              # GITHUB_TOKEN-created issues don't trigger ops-label, so label here.
+              python3 ./automation/github-labels/label.py "$ISSUE_NUMBER" NONE NONE issue "$ISSUE_TITLE" \
+                || echo "::warning::Labeling issue $ISSUE_NUMBER failed"
             else
               echo "Error: Failed to create an issue" >&2
               exit 1
@@ -122,87 +130,3 @@ jobs:
             reconcile_with_pr "$ISSUE_NUMBER"
             exit 0
           fi
-
-  close-autocreated-issue:
-    if: github.event_name == 'pull_request_target' && github.event.action == 'closed' && github.repository == 'JanssenProject/jans'
-    name: Close auto-created issue
-    runs-on: ubuntu-latest
-    permissions:
-      issues: write
-    steps:
-      - name: Harden Runner
-        uses: step-security/harden-runner@8d3c67de8e2fe68ef647c8db1e6a09f647780f40 # v2.19.0
-        with:
-          egress-policy: audit
-
-      - name: Close the issue created for this PR
-        env:
-          GH_TOKEN: ${{ github.token }}
-          PR_BODY: ${{ github.event.pull_request.body }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
-          REPO_FULL_NAME: ${{ github.repository }}
-        run: |
-          marker="no open issues were referenced in your PR (#$PR_NUMBER)."
-
-          retry() {
-            for attempt in 1 2 3; do
-              if out="$( "$@" )"; then
-                [ -n "$out" ] && printf '%s\n' "$out"
-                return 0
-              fi
-              sleep $((attempt * 5))
-            done
-            echo "Failed after 3 attempts: $*" >&2
-            return 1
-          }
-
-          # Prints "missing" for a reference that is not an issue, fails on any other API error.
-          issue_info() {
-            errf="$(mktemp)"
-            for attempt in 1 2 3; do
-              # Capture per attempt: a failed call can print an error body to stdout.
-              if out="$( gh api "repos/$REPO_FULL_NAME/issues/$1" \
-                  --jq '[.state, (.pull_request != null), (.title | test("-autocreated\\s*$")), ((.body // "") | contains("'"$marker"'"))] | @tsv' 2>"$errf" )"; then
-                printf '%s\n' "$out"
-                return 0
-              fi
-              if grep -q 'HTTP 404\|HTTP 410' "$errf"; then
-                echo missing
-                return 0
-              fi
-              sleep $((attempt * 5))
-            done
-            cat "$errf" >&2
-            return 1
-          }
-
-          body_refs="$( printf '%s' "$PR_BODY" | grep -o '#[0-9][0-9]*' | tr -d '#' || true )"
-          # The body reference can be edited away, so also search by the marker text.
-          search_hits="$( retry gh api -X GET search/issues \
-            -f q="repo:$REPO_FULL_NAME is:issue is:open in:body \"your PR (#$PR_NUMBER)\"" \
-            --jq '.items[].number' )"
-          candidates="$( printf '%s\n%s\n' "$body_refs" "$search_hits" | grep . | sort -un || true )"
-
-          # Re-read the PR before every attempt: it may have been reopened or merged since this event.
-          close_if_pr_closed() {
-            for attempt in 1 2 3; do
-              pr_state="$( retry gh api "repos/$REPO_FULL_NAME/pulls/$PR_NUMBER" --jq '.state + " " + (.merged | tostring)' )"
-              case "$pr_state" in
-                "closed true") reason="completed"; comment="Closing: PR #$PR_NUMBER was merged." ;;
-                closed*) reason="not planned"; comment="Closing: PR #$PR_NUMBER was closed without merging." ;;
-                *) echo "PR #$PR_NUMBER is open again; leaving issue #$1 open"; return 0 ;;
-              esac
-              echo "Closing issue #$1 ($reason)"
-              gh issue close "$1" --repo "$REPO_FULL_NAME" --reason "$reason" --comment "$comment" && return 0
-              sleep $((attempt * 5))
-            done
-            echo "Failed to close issue #$1" >&2
-            return 1
-          }
-
-          for n in $candidates; do
-            info="$( issue_info "$n" )"
-            if [ "$info" = "$(printf 'open\tfalse\ttrue\ttrue')" ]; then
-              close_if_pr_closed "$n"
-            fi
-          done
