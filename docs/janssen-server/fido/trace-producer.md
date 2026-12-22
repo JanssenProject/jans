@@ -588,8 +588,9 @@ not prevent the record. If two nodes sweep the same ceremony at the same moment,
 ceremony is reported once.
 
 A response that arrives after the sweep is rejected. If the server can still find the ceremony by the response's
-challenge, it also emits a `FAILURE` record. Rejecting the response does not remove the ceremony, so each such
-response produces its own `FAILURE` record until the ceremony is removed. The ceremony is kept for at least
-`abandonedRequestExpiration` (one day by default), and with some persistence backends until the cleaner removes it
-after that. A response that is rejected before the ceremony is looked up produces no record, for example one without
-`id`, `rawId` or `response`, or with `clientDataJSON` that cannot be parsed.
+challenge, it also emits a `FAILURE` record. Rejecting the response does not remove the ceremony, so each such response
+produces its own `FAILURE` record until the ceremony is removed. Its expiration is measured from when the ceremony
+started, not from the sweep: it expires `abandonedRequestExpiration` (one day by default) after creation, and with some
+persistence backends it stays until the cleaner removes it after that. A response that is rejected before the ceremony
+is looked up produces no record, for example one without `id`, `rawId` or `response`, or with `clientDataJSON` that
+cannot be parsed.
