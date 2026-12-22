@@ -177,6 +177,35 @@ class TraceConfigurationTest {
     }
 
     @Test
+    void testRestrictHumanIdentityForReadonly_defaultOnAndDeserialized() throws Exception {
+        assertTrue(new TraceConfiguration().isRestrictHumanIdentityForReadonly());
+        assertTrue(TraceConfiguration.DEFAULT_RESTRICT_HUMAN_IDENTITY_FOR_READONLY);
+
+        AppConfiguration absent = mapper.readValue("{\"traceConfiguration\": {}}", AppConfiguration.class);
+        assertTrue(absent.getTraceConfiguration().isRestrictHumanIdentityForReadonly());
+
+        AppConfiguration noTrace = mapper.readValue("{\"traceConfiguration\": {\"investigationMaxPageSize\": 10}}",
+                AppConfiguration.class);
+        assertTrue(noTrace.getTraceConfiguration().isRestrictHumanIdentityForReadonly());
+
+        AppConfiguration off = mapper.readValue(
+                "{\"traceConfiguration\": {\"restrictHumanIdentityForReadonly\": false}}", AppConfiguration.class);
+        assertFalse(off.getTraceConfiguration().isRestrictHumanIdentityForReadonly());
+        assertTrue(off.getTraceConfiguration().toString().contains("restrictHumanIdentityForReadonly=false"));
+
+        AppConfiguration on = mapper.readValue(
+                "{\"traceConfiguration\": {\"restrictHumanIdentityForReadonly\": true}}", AppConfiguration.class);
+        assertTrue(on.getTraceConfiguration().isRestrictHumanIdentityForReadonly());
+        assertTrue(on.getTraceConfiguration().toString().contains("restrictHumanIdentityForReadonly=true"));
+
+        String json = mapper.writeValueAsString(on.getTraceConfiguration());
+        assertTrue(json.contains("\"restrictHumanIdentityForReadonly\":true"), json);
+
+        String offJson = mapper.writeValueAsString(off.getTraceConfiguration());
+        assertTrue(offJson.contains("\"restrictHumanIdentityForReadonly\":false"), offJson);
+    }
+
+    @Test
     void testRangeAllocation_deserializeDefaultsAndFallbacks() throws Exception {
         TraceConfiguration defaults = new TraceConfiguration();
         assertEquals(32, defaults.getRangeAllocationRetryLimit());

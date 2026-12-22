@@ -143,7 +143,8 @@ class TraceExportRestTest extends BaseLockServiceTest {
 		traceConfiguration = new TraceConfiguration();
 		traceConfiguration.setEnabled(true);
 		lenient().when(appConfiguration.getTraceConfiguration()).thenReturn(traceConfiguration);
-		lenient().when(submitterIdentityService.resolve(any())).thenReturn(new SubmitterIdentity(CLIENT_ID, true));
+		lenient().when(submitterIdentityService.resolve(any())).thenReturn(
+				new SubmitterIdentity(CLIENT_ID, true, Set.of(ApiAccessConstants.LOCK_TRACE_READ_ACCESS, ApiAccessConstants.LOCK_TRACE_INVESTIGATE_ACCESS)));
 		lenient().when(errorResponseFactory.traceException(any(TraceErrorResponseType.class), anyString()))
 				.thenAnswer(inv -> toWebApplicationException(inv.getArgument(0), inv.getArgument(1)));
 		lenient().when(errorResponseFactory.traceException(any(TraceErrorResponseType.class), anyString(), any()))
