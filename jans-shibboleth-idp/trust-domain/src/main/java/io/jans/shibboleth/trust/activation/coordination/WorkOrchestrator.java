@@ -444,12 +444,15 @@ public final class WorkOrchestrator {
 
         Result<List<Lease>> existing = leases.findByWorkItem(id);
 
-        if (existing.isFailure() || existing.getValue().isEmpty()) {
+        if (existing.isFailure()) {
 
             return;
         }
 
-        leases.delete(maxGeneration(existing.getValue()));
+        for (Lease lease : existing.getValue()) {
+
+            leases.delete(lease);
+        }
     }
 
     public void sweepExpiredLeases() {
@@ -580,7 +583,7 @@ public final class WorkOrchestrator {
 
         workItems.settleFinalization(item.trustRelationshipId(), id);
 
-        leases.delete(current);
+        cleanupLeases(id);
 
         return WorkItemActivation.unassigned(saved.getValue());
     }

@@ -281,6 +281,33 @@ public class WorkOrchestratorFinalizationProtocolTests {
         assertThat(finalizePort.distinct()).isEqualTo(1);
     }
 
+    @Test
+    @DisplayName("GIVEN a work item with multiple lease generations WHEN it becomes terminal THEN every lease generation is cleaned up")
+    public void shouldDeleteEveryLeaseGeneration_whenWorkItemBecomesTerminal() {
+
+        FakeLeaseRepository leases = new FakeLeaseRepository();
+        FakeWorkItemRepository items = new FakeWorkItemRepository();
+        CountingFinalizePort finalizePort = new CountingFinalizePort();
+        WorkOrchestrator local =
+            WorkOrchestrator.create(clock::get, LEASE_TTL, HEARTBEAT_TTL, NO_EVENTS, finalizePort,
+                items, leases, new FakeWorkerRepository()).getValue();
+
+        TrustRelationshipRef tr = aTrustRelationship();
+        WorkItemActivation pending = local.onActivationRequested(tr, PROCESS_AGGREGATE_METADATA).getValue();
+        local.claim(pending.id(), worker("w1@host", NOW)).getValue();
+
+        clock.set(NOW.plusSeconds(31));
+        local.sweepExpiredLeases();
+
+        WorkItemActivation genTwo = local.claim(pending.id(), worker("w2@host", NOW.plusSeconds(31))).getValue();
+
+        Result<WorkItemActivation> completed = local.report(genTwo.id(), genTwo.generation().getValue(), diagnostics(ActivationStatus.SUCCEEDED, "w2@host"));
+
+        assertThat(completed.isSuccess()).isTrue();
+        assertThat(completed.getValue().state()).isEqualTo(WorkItemState.COMPLETED);
+        assertThat(leases.findByWorkItem(pending.id()).getValue()).isEmpty();
+    }
+
     static final class CountingFinalizePort implements FinalizeActivationPort {
 
         private final Set<WorkItemId> finalized = new HashSet<>();
