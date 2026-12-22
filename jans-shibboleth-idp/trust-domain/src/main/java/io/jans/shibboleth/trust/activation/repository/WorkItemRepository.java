@@ -78,10 +78,16 @@ public interface WorkItemRepository {
     Result<List<Finalization>> findFinalizing();
 
     /**
-     * The trust relationships whose current episode is being cancelled (CANCELLING) but may not have been
-     * settled — crash recovery resumes these by the stored item identity.
+     * The work items whose cancellation has been accepted (CANCELLING) but may not have been settled — crash
+     * recovery resumes exactly these authorized items, not whatever is currently the episode.
      */
-    Result<List<TrustRelationshipRef>> findCancelling();
+    Result<List<WorkItemId>> findCancelling();
+
+    /**
+     * True when the trust relationship's current episode already has an accepted terminal decision — it is
+     * being finalized or cancelled — so no new lease should be granted to it.
+     */
+    Result<Boolean> terminalDecisionAccepted(TrustRelationshipRef trustRelationshipId);
 
     /**
      * Clear the current-episode pointer for a trust relationship only when it still points at the expected

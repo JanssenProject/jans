@@ -258,6 +258,18 @@ public final class WorkOrchestrator {
             return Result.failure(WorkItemTransitionNotAllowed.of("claim", currentItem.getValue().state().name()));
         }
 
+        Result<Boolean> accepted = workItems.terminalDecisionAccepted(currentItem.getValue().trustRelationshipId());
+
+        if (accepted.isFailure()) {
+
+            return Result.failure(accepted.getError());
+        }
+
+        if (accepted.getValue()) {
+
+            return Result.failure(WorkItemTransitionNotAllowed.of("claim", currentItem.getValue().state().name()));
+        }
+
         Result<Lease> granted = Lease.granted(id, nextGeneration, worker.id(), now, now.plus(leaseTtl));
 
         if (granted.isFailure()) {
@@ -471,40 +483,31 @@ public final class WorkOrchestrator {
 
         Instant now = timeSource.now();
 
-        Result<List<TrustRelationshipRef>> pending = workItems.findCancelling();
+        Result<List<WorkItemId>> pending = workItems.findCancelling();
 
         if (pending.isFailure()) {
 
             return;
         }
 
-        for (TrustRelationshipRef trustRelationshipId : pending.getValue()) {
+        for (WorkItemId id : pending.getValue()) {
 
-            resumeCancellation(trustRelationshipId, now);
+            resumeCancellation(id, now);
         }
     }
 
-    private void resumeCancellation(TrustRelationshipRef trustRelationshipId, Instant now) {
-
-        Result<WorkItemId> currentId = workItems.currentEpisode(trustRelationshipId);
-
-        if (currentId.isFailure()) {
-
-            return;
-        }
-
-        WorkItemId id = currentId.getValue();
+    private void resumeCancellation(WorkItemId id, Instant now) {
 
         Result<WorkItem> found = workItems.findById(id);
 
         if (found.isFailure()) {
 
-            workItems.settleCancellation(trustRelationshipId, id);
-
             return;
         }
 
         WorkItem item = found.getValue();
+
+        TrustRelationshipRef trustRelationshipId = item.trustRelationshipId();
 
         if (item.state() != WorkItemState.CANCELLED) {
 

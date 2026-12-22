@@ -27,6 +27,7 @@ public final class FlakyWorkItemRepository implements WorkItemRepository {
     private static final String FINALIZING_IN_PROGRESS = "finalizingInProgress";
     private static final String FIND_FINALIZING = "findFinalizing";
     private static final String FIND_CANCELLING = "findCancelling";
+    private static final String TERMINAL_DECISION_ACCEPTED = "terminalDecisionAccepted";
     private static final String CURRENT_EPISODE = "currentEpisode";
     private static final String CLEAR_CURRENT_EPISODE = "clearCurrentEpisode";
 
@@ -83,6 +84,10 @@ public final class FlakyWorkItemRepository implements WorkItemRepository {
 
     public FlakyWorkItemRepository failNextFindCancelling() {
         return failNext(FIND_CANCELLING, 1);
+    }
+
+    public FlakyWorkItemRepository failNextTerminalDecisionAccepted() {
+        return failNext(TERMINAL_DECISION_ACCEPTED, 1);
     }
 
     public FlakyWorkItemRepository failNextCurrentEpisode() {
@@ -235,7 +240,7 @@ public final class FlakyWorkItemRepository implements WorkItemRepository {
     }
 
     @Override
-    public Result<List<TrustRelationshipRef>> findCancelling() {
+    public Result<List<WorkItemId>> findCancelling() {
 
         if (trips(FIND_CANCELLING)) {
 
@@ -243,6 +248,17 @@ public final class FlakyWorkItemRepository implements WorkItemRepository {
         }
 
         return delegate.findCancelling();
+    }
+
+    @Override
+    public Result<Boolean> terminalDecisionAccepted(TrustRelationshipRef trustRelationshipId) {
+
+        if (trips(TERMINAL_DECISION_ACCEPTED)) {
+
+            return Result.failure(TestStorageError.instance());
+        }
+
+        return delegate.terminalDecisionAccepted(trustRelationshipId);
     }
 
     @Override

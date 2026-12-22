@@ -11,6 +11,7 @@ import java.util.concurrent.atomic.AtomicReference;
 import io.jans.kernel.Result;
 import io.jans.shibboleth.trust.activation.error.EpisodeFinalizing;
 import io.jans.shibboleth.trust.activation.error.StaleReport;
+import io.jans.shibboleth.trust.activation.error.WorkItemTransitionNotAllowed;
 import io.jans.shibboleth.trust.activation.model.TrustRelationshipRef;
 import io.jans.shibboleth.trust.activation.model.WorkItem;
 import io.jans.shibboleth.trust.activation.model.WorkItemActivation;
@@ -337,6 +338,34 @@ public class WorkOrchestratorFinalizationProtocolTests {
 
         assertThat(items.findById(assigned.id()).getValue().state()).isEqualTo(WorkItemState.COMPLETED);
         assertThat(items.finalizingInProgress(tr).getValue()).isFalse();
+    }
+
+    @Test
+    @DisplayName("GIVEN an episode whose finalization decision is accepted but whose item is still nonterminal and unleased WHEN it is claimed THEN the claim is rejected and no new lease is created")
+    public void shouldRejectClaim_whenTerminalDecisionAlreadyAccepted() {
+
+        CountingFinalizePort finalizePort = new CountingFinalizePort();
+        FlakyWorkItemRepository items = new FlakyWorkItemRepository();
+        FakeLeaseRepository leases = new FakeLeaseRepository();
+        WorkOrchestrator local =
+            WorkOrchestrator.create(clock::get, LEASE_TTL, HEARTBEAT_TTL, NO_EVENTS, finalizePort,
+                items, leases, new FakeWorkerRepository()).getValue();
+
+        TrustRelationshipRef tr = aTrustRelationship();
+        WorkItemActivation pending = local.onActivationRequested(tr, PROCESS_AGGREGATE_METADATA).getValue();
+        WorkItemActivation assigned = local.claim(pending.id(), worker("w@host", NOW)).getValue();
+
+        items.failNextSave();
+
+        assertThat(local.report(assigned.id(), assigned.generation().getValue(), diagnostics(ActivationStatus.SUCCEEDED, "w@host")).isFailure()).isTrue();
+
+        clock.set(NOW.plusSeconds(31));
+
+        Result<WorkItemActivation> claim = local.claim(pending.id(), worker("w2@host", NOW.plusSeconds(31)));
+
+        assertThat(claim.isFailure()).isTrue();
+        assertThat(claim.getError()).isInstanceOf(WorkItemTransitionNotAllowed.class);
+        assertThat(leases.findByWorkItem(pending.id()).getValue()).hasSize(1);
     }
 
     static final class CountingFinalizePort implements FinalizeActivationPort {

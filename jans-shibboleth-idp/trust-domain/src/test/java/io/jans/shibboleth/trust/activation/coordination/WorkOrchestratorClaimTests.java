@@ -269,8 +269,13 @@ public class WorkOrchestratorClaimTests {
         }
 
         @Override
-        public Result<List<TrustRelationshipRef>> findCancelling() {
+        public Result<List<WorkItemId>> findCancelling() {
             return delegate.findCancelling();
+        }
+
+        @Override
+        public Result<Boolean> terminalDecisionAccepted(TrustRelationshipRef trustRelationshipId) {
+            return delegate.terminalDecisionAccepted(trustRelationshipId);
         }
 
         @Override

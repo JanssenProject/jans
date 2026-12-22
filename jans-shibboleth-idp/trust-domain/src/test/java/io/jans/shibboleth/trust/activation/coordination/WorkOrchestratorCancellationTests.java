@@ -1,9 +1,14 @@
 package io.jans.shibboleth.trust.activation.coordination;
 
 import io.jans.shibboleth.trust.activation.error.StaleReport;
+import io.jans.shibboleth.trust.activation.model.Finalization;
 import io.jans.shibboleth.trust.activation.model.TrustRelationshipRef;
+import io.jans.shibboleth.trust.activation.model.WorkItem;
 import io.jans.shibboleth.trust.activation.model.WorkItemActivation;
+import io.jans.shibboleth.trust.activation.model.WorkItemId;
 import io.jans.shibboleth.trust.activation.model.WorkItemState;
+import io.jans.shibboleth.trust.activation.model.WorkItemType;
+import io.jans.shibboleth.trust.activation.repository.WorkItemRepository;
 import io.jans.kernel.Result;
 import io.jans.shibboleth.trust.activation.workers.Worker;
 import io.jans.shibboleth.trust.activation.workers.WorkerId;
@@ -201,5 +206,113 @@ public class WorkOrchestratorCancellationTests {
 
         assertThat(local.isCurrent(pending)).isFalse();
         assertThat(items.findById(pending.id()).getValue().state()).isEqualTo(WorkItemState.CANCELLED);
+    }
+
+    @Test
+    @DisplayName("GIVEN the cancellation recovery sweep enumerated an authorization WHEN a successor became current before it resolved THEN it cancels only the authorized item, never the successor")
+    public void shouldNotCancelSuccessor_whenRecoveringStaleCancellation() {
+
+        CancellationRaceRepository items = new CancellationRaceRepository();
+        WorkOrchestrator local = WorkOrchestrator.create(CLOCK, LEASE_TTL, HEARTBEAT_TTL, NO_EVENTS, (itemId, ref, diagnostics) -> finalizeCount++, items, new FakeLeaseRepository(), new FakeWorkerRepository()).getValue();
+
+        TrustRelationshipRef tr = aTrustRelationship();
+        WorkItem authorized = WorkItem.create(PROCESS_AGGREGATE_METADATA, tr, NOW).getValue();
+        WorkItem successor = WorkItem.create(PROCESS_AGGREGATE_METADATA, tr, NOW).getValue();
+        items.save(authorized);
+        items.save(successor);
+        items.race(authorized.id(), successor.id());
+
+        local.sweepDanglingCancellations();
+
+        assertThat(items.findById(authorized.id()).getValue().state()).isEqualTo(WorkItemState.CANCELLED);
+        assertThat(items.findById(successor.id()).getValue().isTerminal()).isFalse();
+    }
+
+    static final class CancellationRaceRepository implements WorkItemRepository {
+
+        private final FakeWorkItemRepository delegate = new FakeWorkItemRepository();
+        private WorkItemId authorized;
+        private WorkItemId successor;
+
+        void race(WorkItemId authorized, WorkItemId successor) {
+            this.authorized = authorized;
+            this.successor = successor;
+        }
+
+        @Override
+        public Result<List<WorkItemId>> findCancelling() {
+            return Result.success(List.of(authorized));
+        }
+
+        @Override
+        public Result<WorkItemId> currentEpisode(TrustRelationshipRef trustRelationshipId) {
+            return Result.success(successor);
+        }
+
+        @Override
+        public Result<WorkItem> findById(WorkItemId id) {
+            return delegate.findById(id);
+        }
+
+        @Override
+        public Result<WorkItem> save(WorkItem workItem) {
+            return delegate.save(workItem);
+        }
+
+        @Override
+        public Result<Void> delete(WorkItemId id) {
+            return delegate.delete(id);
+        }
+
+        @Override
+        public Result<List<WorkItem>> findClaimableCandidates(WorkItemType type) {
+            return delegate.findClaimableCandidates(type);
+        }
+
+        @Override
+        public Result<Void> assignCurrentEpisode(TrustRelationshipRef trustRelationshipId, WorkItemId workItemId) {
+            return delegate.assignCurrentEpisode(trustRelationshipId, workItemId);
+        }
+
+        @Override
+        public Result<Boolean> beginFinalization(TrustRelationshipRef trustRelationshipId, WorkItemId workItemId,
+                                                 ActivationDiagnostics activationDiagnostics) {
+            return delegate.beginFinalization(trustRelationshipId, workItemId, activationDiagnostics);
+        }
+
+        @Override
+        public Result<Void> settleFinalization(TrustRelationshipRef trustRelationshipId, WorkItemId workItemId) {
+            return delegate.settleFinalization(trustRelationshipId, workItemId);
+        }
+
+        @Override
+        public Result<Boolean> beginCancellation(TrustRelationshipRef trustRelationshipId, WorkItemId workItemId) {
+            return delegate.beginCancellation(trustRelationshipId, workItemId);
+        }
+
+        @Override
+        public Result<Void> settleCancellation(TrustRelationshipRef trustRelationshipId, WorkItemId workItemId) {
+            return delegate.settleCancellation(trustRelationshipId, workItemId);
+        }
+
+        @Override
+        public Result<Boolean> finalizingInProgress(TrustRelationshipRef trustRelationshipId) {
+            return delegate.finalizingInProgress(trustRelationshipId);
+        }
+
+        @Override
+        public Result<Boolean> terminalDecisionAccepted(TrustRelationshipRef trustRelationshipId) {
+            return delegate.terminalDecisionAccepted(trustRelationshipId);
+        }
+
+        @Override
+        public Result<List<Finalization>> findFinalizing() {
+            return delegate.findFinalizing();
+        }
+
+        @Override
+        public Result<Boolean> clearCurrentEpisode(TrustRelationshipRef trustRelationshipId, WorkItemId expectedWorkItemId) {
+            return delegate.clearCurrentEpisode(trustRelationshipId, expectedWorkItemId);
+        }
     }
 }

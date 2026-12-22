@@ -292,4 +292,39 @@ public class WorkItemRepositoryContractTests {
         assertThat(items.beginCancellation(tr, null).getError()).isInstanceOf(RequiredValueMissing.class);
         assertThat(items.settleCancellation(tr, null).getError()).isInstanceOf(RequiredValueMissing.class);
     }
+
+    @Test
+    @DisplayName("GIVEN the current episode is resolving WHEN its terminal decision is queried THEN it is accepted for finalizing or cancelling but not for a plain current")
+    public void reportsTerminalDecisionAccepted_onlyWhenResolving() {
+
+        FakeWorkItemRepository items = new FakeWorkItemRepository();
+        TrustRelationshipRef tr = aTrustRelationship();
+        WorkItem item = pendingWorkItem(tr);
+        items.save(item);
+        items.assignCurrentEpisode(tr, item.id()).getValue();
+
+        assertThat(items.terminalDecisionAccepted(tr).getValue()).isFalse();
+
+        items.beginFinalization(tr, item.id(), diagnostics()).getValue();
+        assertThat(items.terminalDecisionAccepted(tr).getValue()).isTrue();
+        items.settleFinalization(tr, item.id()).getValue();
+
+        items.assignCurrentEpisode(tr, item.id()).getValue();
+        items.beginCancellation(tr, item.id()).getValue();
+        assertThat(items.terminalDecisionAccepted(tr).getValue()).isTrue();
+    }
+
+    @Test
+    @DisplayName("GIVEN a CANCELLING episode WHEN its authorized items are queried THEN the stored work item id is returned")
+    public void findCancelling_returnsAuthorizedItemIds() {
+
+        FakeWorkItemRepository items = new FakeWorkItemRepository();
+        TrustRelationshipRef tr = aTrustRelationship();
+        WorkItem item = pendingWorkItem(tr);
+        items.save(item);
+        items.assignCurrentEpisode(tr, item.id()).getValue();
+        items.beginCancellation(tr, item.id()).getValue();
+
+        assertThat(items.findCancelling().getValue()).containsExactly(item.id());
+    }
 }

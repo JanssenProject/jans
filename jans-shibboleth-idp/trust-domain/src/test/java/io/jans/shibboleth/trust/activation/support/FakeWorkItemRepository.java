@@ -208,9 +208,16 @@ public final class FakeWorkItemRepository implements WorkItemRepository {
     }
 
     @Override
-    public Result<List<TrustRelationshipRef>> findCancelling() {
+    public Result<List<WorkItemId>> findCancelling() {
 
-        return Result.success(new ArrayList<>(cancellingByTr.keySet()));
+        return Result.success(new ArrayList<>(cancellingByTr.values()));
+    }
+
+    @Override
+    public Result<Boolean> terminalDecisionAccepted(TrustRelationshipRef trustRelationshipId) {
+
+        return Result.success(finalizingByTr.containsKey(trustRelationshipId)
+            || cancellingByTr.containsKey(trustRelationshipId));
     }
 
     @Override
