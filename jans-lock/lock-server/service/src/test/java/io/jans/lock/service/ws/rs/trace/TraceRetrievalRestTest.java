@@ -52,6 +52,7 @@ import io.jans.lock.service.trace.retrieve.TraceRetrievalService;
 import io.jans.lock.service.trace.model.VerificationResult;
 import io.jans.lock.service.trace.store.InMemoryTraceStore;
 import io.jans.lock.service.trace.testkit.StoredTraceRecordFactory;
+import io.jans.lock.util.ApiAccessConstants;
 import io.jans.lock.trace.crypto.bc.JcsCanonicalizer;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.ws.rs.WebApplicationException;
@@ -113,7 +114,8 @@ class TraceRetrievalRestTest extends BaseLockServiceTest {
 		traceConfiguration.setEnabled(true);
 		lenient().when(appConfiguration.getTraceConfiguration()).thenReturn(traceConfiguration);
 
-		SubmitterIdentity identity = new SubmitterIdentity(CLIENT_ID, true);
+		SubmitterIdentity identity = new SubmitterIdentity(CLIENT_ID, true,
+				java.util.Set.of(ApiAccessConstants.LOCK_TRACE_READ_ACCESS, ApiAccessConstants.LOCK_TRACE_INVESTIGATE_ACCESS));
 		lenient().when(submitterIdentityService.resolve(any())).thenReturn(identity);
 
 		lenient().when(errorResponseFactory.traceException(any(TraceErrorResponseType.class), org.mockito.ArgumentMatchers.anyString()))

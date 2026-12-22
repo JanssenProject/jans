@@ -60,6 +60,22 @@ class SubmitterIdentityServiceTest extends BaseLockServiceTest {
 	}
 
 	@Test
+	void testResolve_ClientScopesRecorded_CarriedOnIdentity() {
+		recorded(new AuthenticatedClient("2200.aaaa", true, java.util.List.of("a.scope b.scope", "c.scope")));
+
+		SubmitterIdentity identity = service.resolve(request);
+
+		assertEquals(java.util.Set.of("a.scope", "b.scope", "c.scope"), identity.getScopes());
+	}
+
+	@Test
+	void testResolve_ClientWithoutScopes_EmptyScopes() {
+		recorded(new AuthenticatedClient("2200.aaaa", true));
+
+		assertTrue(service.resolve(request).getScopes().isEmpty());
+	}
+
+	@Test
 	void testResolve_IntrospectedClientRecorded_Resolved() {
 		recorded(new AuthenticatedClient("2200.cccc", false));
 
