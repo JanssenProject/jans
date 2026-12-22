@@ -30,6 +30,7 @@ def env_setup(monkeypatch):
         "CEDARLING_BOOTSTRAP_CONFIG_FILE",
         os.path.join(current_path, "cedarling_test_config.json"),
     )
+    monkeypatch.setenv("SIDECAR_EVALUATION_MODE", "MULTI_ISSUER")
     monkeypatch.setattr(cedarling, "initialize_cedarling", lambda: None)
 
 

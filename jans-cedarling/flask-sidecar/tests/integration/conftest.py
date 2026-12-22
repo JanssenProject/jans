@@ -40,6 +40,7 @@ def bootstrap_config_file(tmp_path_factory):
 @pytest.fixture(autouse=True)
 def env_setup(monkeypatch):
     monkeypatch.setenv("APP_MODE", "testing")
+    monkeypatch.setenv("SIDECAR_EVALUATION_MODE", "MULTI_ISSUER")
 
 
 @pytest.fixture(scope="session")

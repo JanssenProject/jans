@@ -1,3 +1,5 @@
+from cedarling_python import RequestUnsigned
+from main.base.shared.exceptions import BadRequestException
 import pytest
 from unittest.mock import Mock
 from main.domain.usecases.cedarling_authorize_usecase import (
@@ -11,7 +13,10 @@ from main.domain.entities.authzen import (
     Token,
     Resource,
     EntityMapping,
+    CedarlingMultiIssuerRequest,
+    Principal,
 )
+from main.base.shared.constants import EvaluationMode
 
 
 class TestAuthorizeUseCase:
@@ -31,21 +36,25 @@ class TestAuthorizeUseCase:
             resource=mock_json_input["resource"],
         )
 
-    def test_authorize_without_resource_mapping(self, mock_dependencies, mock_usecase):
-        mock_dependencies["authzen_service"].authorize.return_value = Decision(
-            decision=True, context={}
-        )
+    def test_multi_issuer_authorize_without_resource_mapping(
+        self, mock_dependencies, mock_usecase
+    ):
+        mock_dependencies[
+            "authzen_service"
+        ].authorize_multi_issuer.return_value = Decision(decision=True, context={})
         input_port = CedarlingAuthorizeInputPort(
             subject={"type_field": "JWT", "id": "1", "properties": {"tokens": []}},
             action={"name": "Read"},
             resource={"type_field": "Issue", "id": "1"},
         )
-        response = mock_usecase.execute(input_port)
+        response = mock_usecase.execute(input_port, EvaluationMode.MULTI_ISSUER)
         assert response == Decision(decision=True, context={}), (
             "Expected authorization to return True"
         )
-        mock_dependencies["authzen_service"].authorize.assert_called_once_with(
-            CedarlingRequest(
+        mock_dependencies[
+            "authzen_service"
+        ].authorize_multi_issuer.assert_called_once_with(
+            CedarlingMultiIssuerRequest(
                 tokens=[],
                 action="Read",
                 resource=Resource(
@@ -56,18 +65,20 @@ class TestAuthorizeUseCase:
             )
         )
 
-    def test_authorize_success(
+    def test_multi_issuer_authorize_success(
         self, mock_dependencies, mock_usecase, mock_input_port, mock_json_input
     ):
-        mock_dependencies["authzen_service"].authorize.return_value = Decision(
-            decision=True, context={}
-        )
-        response = mock_usecase.execute(mock_input_port)
+        mock_dependencies[
+            "authzen_service"
+        ].authorize_multi_issuer.return_value = Decision(decision=True, context={})
+        response = mock_usecase.execute(mock_input_port, EvaluationMode.MULTI_ISSUER)
         assert response == Decision(decision=True, context={}), (
             "Expected authorization to return True"
         )
-        mock_dependencies["authzen_service"].authorize.assert_called_once_with(
-            CedarlingRequest(
+        mock_dependencies[
+            "authzen_service"
+        ].authorize_multi_issuer.assert_called_once_with(
+            CedarlingMultiIssuerRequest(
                 tokens=[Token(**mock_json_input["subject"]["properties"]["tokens"][0])],
                 action=mock_json_input["action"]["name"],
                 resource=Resource(
@@ -77,5 +88,51 @@ class TestAuthorizeUseCase:
                     attributes={},
                 ),
                 context={},
+            )
+        )
+
+    def test_authorize_reject_tokens(self, mock_dependencies, mock_usecase):
+        input_port = CedarlingAuthorizeInputPort(
+            subject={
+                "type_field": "User",
+                "id": "u1",
+                "properties": {"tokens": [{"mapping": "m", "payload": "p"}]},
+            },
+            action={"name": "Read"},
+            resource={"type_field": "Issue", "id": "1"},
+        )
+        with pytest.raises(BadRequestException):
+            mock_usecase.execute(input_port, EvaluationMode.AUTHORIZE)
+
+    def test_authorize_success(self, mock_dependencies, mock_usecase):
+        input_port = CedarlingAuthorizeInputPort(
+            subject={
+                "type_field": "User",
+                "id": "u1",
+                "properties": {},
+            },
+            action={"name": "Read"},
+            resource={"type_field": "Issue", "id": "1"},
+        )
+        mock_dependencies["authzen_service"].authorize.return_value = Decision(
+            decision=True, context={}
+        )
+        response = mock_usecase.execute(input_port, EvaluationMode.AUTHORIZE)
+        assert response == Decision(decision=True, context={}), (
+            "Expected authorization to return True"
+        )
+        mock_dependencies["authzen_service"].authorize.assert_called_once_with(
+            CedarlingRequest(
+                principal=Principal(
+                    cedar_entity_mapping=EntityMapping(entity_type="User", id="u1"),
+                    attributes={},
+                ),
+                action="Read",
+                resource=Resource(
+                    cedar_entity_mapping=EntityMapping(entity_type="Issue", id="1"),
+                    attributes={},
+                ),
+                context={},
+                trace=None,
             )
         )

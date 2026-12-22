@@ -16,6 +16,7 @@ limitations under the License.
 
 from main.domain.entities.authzen import (
     CedarlingRequest,
+    CedarlingMultiIssuerRequest,
     Decision,
     Resource,
     EntityMapping,
@@ -60,13 +61,13 @@ class TestCedarlingIntegration:
                 payload="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJjb3VudHJ5IjoiVVMiLCJlbWFpbCI6InVzZXJAZXhhbXBsZS5jb20iLCJ1c2VybmFtZSI6IlVzZXJOYW1lRXhhbXBsZSIsInN1YiI6ImJvRzhkZmM1TUtUbjM3bzdnc2RDZXlxTDhMcFdRdGdvTzQxbTFLWndkcTAiLCJpc3MiOiJodHRwczovL3Rlc3QuamFucy5vcmciLCJnaXZlbl9uYW1lIjoiQWRtaW4iLCJtaWRkbGVfbmFtZSI6IkFkbWluIiwiaW51bSI6IjhkMWNkZTZhLTE0NDctNDc2Ni1iM2M4LTE2NjYzZTEzYjQ1OCIsImF1ZCI6IjViNDQ4N2M0LThkYjEtNDA5ZC1hNjUzLWY5MDdiODA5NDAzOSIsInVwZGF0ZWRfYXQiOjE3MjQ3Nzg1OTEsIm5hbWUiOiJEZWZhdWx0IEFkbWluIFVzZXIiLCJuaWNrbmFtZSI6IkFkbWluIiwiZmFtaWx5X25hbWUiOiJVc2VyIiwianRpIjoiZmFpWXZhWUlUMGNEQVQ3Rm93MHBRdyIsImphbnNBZG1pblVJUm9sZSI6WyJhcGktYWRtaW4iXSwiZXhwIjo0MDcwOTA4ODAwfQ.t6p8fYAe1NkUt9mn9n9MYJlNCni8JYfhk-82hb_C1O4",  # noqa: S105  # gitleaks:allow
             ),
         ]
-        request = CedarlingRequest(
+        request = CedarlingMultiIssuerRequest(
             tokens=tokens,
             action='Jans::Action::"Update"',
             resource=resource,
             context={},
         )
-        result = cedarling_instance.authorize(request)
+        result = cedarling_instance.authorize_multi_issuer(request)
         assert result.decision is True
         assert "request_id" in result.context
         assert "policy_store_id" in result.context

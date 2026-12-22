@@ -17,11 +17,12 @@ limitations under the License.
 import json
 import os
 from dataclasses import asdict
-from cedarling_python import BootstrapConfig
+from cedarling_python import BootstrapConfig, AuthorizeResult
 from cedarling_python import Cedarling
 from cedarling_python import (
     EntityData,
     AuthorizeMultiIssuerRequest,
+    RequestUnsigned,
     AuthorizeOptions,
     MultiIssuerAuthorizeResult,
     TokenInput,
@@ -31,11 +32,13 @@ from main.logger import logger
 from flask import Flask
 import typing as _t
 from main.domain.entities.authzen import (
+    CedarlingMultiIssuerRequest,
     CedarlingRequest,
     Decision,
     Resource,
     TraceCorrelation,
     Context,
+    Principal,
 )
 
 DictType = _t.Dict[str, _t.Any]
@@ -111,6 +114,15 @@ class CedarlingInstance:
     def get_cedarling_instance(self) -> Cedarling:
         return self._cedarling
 
+    def generate_principal(self, principal: Principal) -> EntityData:
+        principal_entity_dict = {
+            "cedar_entity_mapping": asdict(principal.cedar_entity_mapping)
+        }
+        for key in principal.attributes.keys():
+            principal_entity_dict[key] = principal.attributes[key]
+        principal_entity = EntityData.from_dict(principal_entity_dict)
+        return principal_entity
+
     def generate_resource(self, resource: Resource) -> EntityData:
         resource_entity_dict = {
             "cedar_entity_mapping": asdict(resource.cedar_entity_mapping)
@@ -121,10 +133,15 @@ class CedarlingInstance:
         return resource_entity
 
     def generate_report(
-        self, authorize_response: MultiIssuerAuthorizeResult, report: str
+        self,
+        authorize_response: MultiIssuerAuthorizeResult | AuthorizeResult,
+        report: str,
     ) -> _t.List[str]:
         result = []
-        response = authorize_response.response()
+        if isinstance(authorize_response, MultiIssuerAuthorizeResult):
+            response = authorize_response.response()
+        else:
+            response = authorize_response.response
         diagnostic = response.diagnostics
         if report == "reason":
             for reason in diagnostic.reason:
@@ -157,7 +174,7 @@ class CedarlingInstance:
             )
         )
 
-    def authorize(self, request: CedarlingRequest) -> Decision:
+    def authorize_multi_issuer(self, request: CedarlingMultiIssuerRequest) -> Decision:
         action_entity = request.action
         resource = request.resource
         resource_entity = self.generate_resource(resource)
@@ -178,6 +195,74 @@ class CedarlingInstance:
                 options=self.authorize_options(request.trace),
             )
             authorize_result = self._cedarling.authorize_multi_issuer(cedarling_request)
+        except Exception as e:
+            if self.debug_response:
+                context_dict["id"] = "-1"
+                context_dict["reason_admin"] = {"Exception": f"{e}"}
+            logger.info(f"Exception during cedarling authorize: {e}")
+            return Decision(decision=False, context=context_dict)
+        request_id = None
+        policy_store_id = None
+        policy_store_version = None
+        trace_record_status = None
+        try:
+            request_id = authorize_result.request_id()
+            decision_log = self._cedarling.get_logs_by_request_id_and_tag(
+                request_id, "Decision"
+            )
+            entry = next(
+                (log for log in decision_log if log.get("policystore_id")),
+                None,
+            )
+            if entry is not None:
+                policy_store_id = entry.get("policystore_id")
+                policy_store_version = entry.get("policystore_version")
+            trace_record_status = next(
+                (
+                    log["trace_record_status"]
+                    for log in decision_log
+                    if log.get("trace_record_status")
+                ),
+                None,
+            )
+        except Exception as e:
+            logger.warning(f"Failed to retrieve logs: {e}")
+        authorize_bool = authorize_result.is_allowed()
+        context_dict = {}
+        if self.debug_response:
+            authorize_reason = self.generate_report(authorize_result, "reason")
+            authorize_error = self.generate_report(authorize_result, "error")
+            context_dict["reason_admin"] = {
+                "authorize_reason": authorize_reason,
+                "authorize_error": authorize_error,
+            }
+        logger.info(f"Cedarling evaluation result: {authorize_bool}")
+        if request_id is not None:
+            context_dict["request_id"] = request_id
+        if policy_store_id is not None:
+            context_dict["policy_store_id"] = str(policy_store_id)
+        if policy_store_version is not None:
+            context_dict["policy_store_version"] = str(policy_store_version)
+        if request.trace is not None:
+            context_dict["trace_execution_id"] = request.trace.trace_execution_id
+        if trace_record_status is not None:
+            context_dict["trace_record_status"] = str(trace_record_status)
+        result = Decision(decision=authorize_bool, context=context_dict)
+        return result
+
+    def authorize(self, request: CedarlingRequest) -> Decision:
+        context_dict = {}
+        principal = self.generate_principal(request.principal)
+        resource = self.generate_resource(request.resource)
+        try:
+            cedarling_request = RequestUnsigned(
+                principal=principal,
+                action=request.action,
+                resource=resource,
+                context=request.context,
+                options=self.authorize_options(request.trace),
+            )
+            authorize_result = self._cedarling.authorize(cedarling_request)
         except Exception as e:
             if self.debug_response:
                 context_dict["id"] = "-1"
