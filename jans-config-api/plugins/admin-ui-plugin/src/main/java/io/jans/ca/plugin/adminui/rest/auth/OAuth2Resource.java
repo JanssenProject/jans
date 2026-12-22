@@ -179,11 +179,11 @@ public class OAuth2Resource {
             publishedJwksFetchedAt = System.currentTimeMillis();
             AppConfiguration authConfig = configurationService.find();
             String jwksUri = authConfig.getJwksUri();
-            if (!StringUtils.startsWithIgnoreCase(jwksUri, "https://")) {
-                return null;
-            }
             if (StringUtils.startsWith(jwksUri, authConfig.getIssuer())) {
                 jwksUri = authUtil.resolveAuthServerUrl(jwksUri);
+            }
+            if (!StringUtils.startsWithIgnoreCase(jwksUri, "https://")) {
+                return null;
             }
             publishedJwks = AuthClientFactory.getJSONWebKeys(jwksUri);
             return publishedJwks;
