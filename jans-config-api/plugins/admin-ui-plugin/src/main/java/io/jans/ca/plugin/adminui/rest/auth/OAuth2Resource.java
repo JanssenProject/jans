@@ -35,6 +35,11 @@ import java.util.UUID;
 @Hidden
 @Path("/app")
 public class OAuth2Resource {
+
+    // bounds fetches of the published JWKS on signature misses
+    private static final long PUBLISHED_JWKS_TTL_MILLIS = 60_000;
+    private static JSONWebKeySet publishedJwks;
+    private static long publishedJwksFetchedAt;
     //appType: admin-ui, ads
     static final String SESSION = "/{appType}/oauth2/session";
     static final String USER_DN_VARIABLE = "/{userDn}";
@@ -149,21 +154,34 @@ public class OAuth2Resource {
     }
 
     private boolean verifyWithPublishedJwks(Jwt jwt, SignatureAlgorithm signatureAlgorithm) {
+        String kid = jwt.getHeader().getKeyId();
+        // a stored key with this kid already failed, so the published set cannot verify it either
+        if (StringUtils.isBlank(kid) || configurationFactory.getJwks().getKey(kid) != null) {
+            return false;
+        }
         try {
-            AppConfiguration authConfig = configurationService.find();
-            String jwksUri = authConfig.getJwksUri();
-            if (StringUtils.isBlank(jwksUri)) {
-                return false;
-            }
-            if (StringUtils.startsWith(jwksUri, authConfig.getIssuer())) {
-                jwksUri = authUtil.resolveAuthServerUrl(jwksUri);
-            }
-            JSONWebKeySet jwks = AuthClientFactory.getJSONWebKeys(jwksUri);
-            return jwks != null && authCryptoProvider.verifySignature(jwt.getSigningInput(), jwt.getEncodedSignature(),
-                    jwt.getHeader().getKeyId(), jwks.toJSONObject(), null, signatureAlgorithm);
+            JSONWebKeySet jwks = getPublishedJwks();
+            return jwks != null && jwks.getKey(kid) != null && authCryptoProvider.verifySignature(jwt.getSigningInput(),
+                    jwt.getEncodedSignature(), kid, jwks.toJSONObject(), null, signatureAlgorithm);
         } catch (Exception e) {
             log.error("Unable to verify the user-info JWT with the auth server JWKS", e);
             return false;
+        }
+    }
+
+    private JSONWebKeySet getPublishedJwks() {
+        synchronized (OAuth2Resource.class) {
+            if (System.currentTimeMillis() - publishedJwksFetchedAt < PUBLISHED_JWKS_TTL_MILLIS) {
+                return publishedJwks;
+            }
+            publishedJwksFetchedAt = System.currentTimeMillis();
+            AppConfiguration authConfig = configurationService.find();
+            String jwksUri = authConfig.getJwksUri();
+            if (StringUtils.startsWith(jwksUri, authConfig.getIssuer())) {
+                jwksUri = authUtil.resolveAuthServerUrl(jwksUri);
+            }
+            publishedJwks = StringUtils.isBlank(jwksUri) ? null : AuthClientFactory.getJSONWebKeys(jwksUri);
+            return publishedJwks;
         }
     }
 
