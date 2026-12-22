@@ -15,9 +15,7 @@ limitations under the License.
 """
 
 from main.domain.entities.authzen import (
-    CedarlingRequest,
     CedarlingMultiIssuerRequest,
-    Decision,
     Resource,
     EntityMapping,
     Token,

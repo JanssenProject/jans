@@ -37,7 +37,6 @@ from main.domain.entities.authzen import (
     Decision,
     Resource,
     TraceCorrelation,
-    Context,
     Principal,
 )
 

@@ -9,7 +9,6 @@ from main.domain.entities.authzen import (
     CedarlingMultiIssuerRequest,
 )
 from main.domain.services.authzen_service import AuthzenService
-from flask_smorest import abort
 import typing as _t
 from main.base.shared.constants import EvaluationMode
 from main.base.shared.exceptions import BadRequestException

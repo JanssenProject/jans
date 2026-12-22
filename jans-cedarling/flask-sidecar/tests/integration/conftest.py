@@ -17,8 +17,6 @@ limitations under the License.
 import os
 
 import pytest
-from main.extensions import cedarling
-from unittest.mock import patch
 import json
 
 current_path = os.path.dirname(os.path.realpath(__file__))

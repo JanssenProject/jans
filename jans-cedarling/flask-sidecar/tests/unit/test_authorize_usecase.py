@@ -1,4 +1,3 @@
-from cedarling_python import RequestUnsigned
 from main.base.shared.exceptions import BadRequestException
 import pytest
 from unittest.mock import Mock
@@ -6,7 +5,6 @@ from main.domain.usecases.cedarling_authorize_usecase import (
     CedarlingAuthorizeUseCase,
     CedarlingAuthorizeInputPort,
 )
-from werkzeug.exceptions import HTTPException
 from main.domain.entities.authzen import (
     Decision,
     CedarlingRequest,

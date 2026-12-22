@@ -8,7 +8,6 @@ from main.base.cedarling.cedarling import (
     resolve_trace_workload_id,
 )
 from main.domain.entities.authzen import (
-    CedarlingRequest,
     CedarlingMultiIssuerRequest,
     EntityMapping,
     Resource,
@@ -115,7 +114,7 @@ def test_authorize_exception_during_authorization(debug_response, expected_conte
     )
     request = make_request()
     decision = instance.authorize_multi_issuer(request)
-    assert decision.decision == False, "Expected decision to be false"
+    assert not decision.decision, "Expected decision to be false"
     assert decision.context == expected_context, (
         f"Expected context to match {expected_context}"
     )
