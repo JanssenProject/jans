@@ -48,8 +48,8 @@ import io.jans.orm.exception.operation.ConnectionException;
 public class ConnectionProviderBreakerWiringTest {
 
     private static final int REFUSED_ATTEMPTS = 20;
-    private static final long FIRST_PAUSE_MILLIS = 900;
-    private static final long MAX_PROBES = 5;
+    // 1000 ms first pause minus at most 10% jitter
+    private static final long MIN_PAUSE_MILLIS = 900;
     private static final int VALIDATION_TIMEOUT_SECONDS = 5;
 
     private FakeDriver driver;
@@ -301,12 +301,13 @@ public class ConnectionProviderBreakerWiringTest {
     }
 
     /**
-     * The first failed attempt reaches the database and so does one probe after each pause. The shortest first
-     * pause is 900 ms, so a slow machine can allow more probes, but never one per borrow.
+     * The first failed attempt reaches the database and so does one probe after each pause. Every pause is at
+     * least MIN_PAUSE_MILLIS (the first pause, 1000 ms, minus its 10% jitter; later pauses are longer), so at most
+     * one probe per MIN_PAUSE_MILLIS can reach the database, however slow the machine is, and never one per borrow.
      */
     private static void assertOnlyProbesReachedTheDatabase(int connects, long elapsedNanos) {
         long elapsedMillis = TimeUnit.NANOSECONDS.toMillis(elapsedNanos);
-        long allowed = Math.min(1 + elapsedMillis / FIRST_PAUSE_MILLIS, MAX_PROBES);
+        long allowed = 1 + elapsedMillis / MIN_PAUSE_MILLIS;
         assertTrue(connects >= 1 && connects <= allowed, "Connections opened: " + connects + ", allowed 1 to "
                 + allowed + " after " + elapsedMillis + " ms");
     }

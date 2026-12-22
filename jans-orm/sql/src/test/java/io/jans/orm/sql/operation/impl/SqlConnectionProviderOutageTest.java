@@ -54,11 +54,11 @@ public class SqlConnectionProviderOutageTest {
 
     private static final String URL_VARIABLE = "JANS_TEST_SQL_URL";
     private static final String CONNECTION_EXCEPTION_SQL_STATE = "08001";
-    private static final long FIRST_PAUSE_MILLIS = 900;
-    private static final long MAX_PROBES = 5;
+    // 1000 ms first pause minus at most 10% jitter
+    private static final long MIN_PAUSE_MILLIS = 900;
     private static final int POSTGRESQL_DEFAULT_PORT = 5432;
     private static final int MYSQL_DEFAULT_PORT = 3306;
-    // The first pause is at most 1000 ms; the clock is the real one
+    // The first pause is at most 1000 ms, so recovery is expected well within this deadline; the clock is the real one
     private static final long RECOVERY_DEADLINE_NANOS = TimeUnit.SECONDS.toNanos(5);
     private static final long POLL_INTERVAL_NANOS = TimeUnit.MILLISECONDS.toNanos(50);
 
@@ -136,7 +136,9 @@ public class SqlConnectionProviderOutageTest {
 
         long elapsedMillis = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - start);
         int accepted = proxy.acceptedCount() - acceptedBeforeOutage;
-        long allowed = Math.min(1 + elapsedMillis / FIRST_PAUSE_MILLIS, MAX_PROBES);
+        // Every pause is at least MIN_PAUSE_MILLIS (the first pause, 1000 ms, minus its 10% jitter; later
+        // pauses are longer), so this bounds the probes on a machine of any speed
+        long allowed = 1 + elapsedMillis / MIN_PAUSE_MILLIS;
         assertTrue(accepted >= 1 && accepted <= allowed, "Connections accepted: " + accepted + ", allowed 1 to "
                 + allowed + " after " + elapsedMillis + " ms; proxy failure: " + proxy.failureDescription());
         assertEquals(selectOne(heldConnection), 1, "A connection opened before the outage must stay usable");

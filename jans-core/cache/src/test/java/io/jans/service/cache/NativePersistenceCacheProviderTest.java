@@ -160,13 +160,16 @@ public class NativePersistenceCacheProviderTest {
     }
 
     @Test
-    public void getReturnsNullAndRemovesExpiredEntry() {
+    public void getReturnsNullAndAttemptsCleanupOfExpiredEntry() {
         createProvider("sql", false, true);
         foundEntity = expiredEntity();
 
         Object value = provider.get(KEY);
 
         assertNull(value);
+        // get passes the already hashed key to remove, which hashes it again, so against real storage
+        // the expired entry is not the one looked up. The fake answers find for any DN, so this test
+        // pins only the call sequence.
         assertEquals(calls, List.of("find", "find", "remove"));
     }
 

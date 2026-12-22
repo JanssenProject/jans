@@ -53,15 +53,17 @@ When the database is unavailable, the `NATIVE_PERSISTENCE` provider on SQL raise
 `io.jans.orm.exception.operation.ConnectionException` from `get`, `hasKey` and `put`
 instead of treating the entry as missing. The database is unavailable when a
 connection fails or is refused (including rejected credentials), when the connection
-pool has no free connection within `connection.pool.max-wait-time-millis`, when
-the database server is shutting down or starting up, or when it reports that it is
-out of resources, for example too many connections. Custom scripts and Agama flows
-that use the cache service receive the same exception. Removing an entry is best
-effort: the failure is logged and the call returns. When updating an entry fails
-because it does not exist, `put` inserts it; after any other failure it does not
-insert. Upgrade `jans-core-cache` and `jans-orm-sql` together: with an older
-`jans-orm-sql`, `put` cannot insert new entries (unless
-`disableAttemptUpdateBeforeInsert` is set). See
+pool has no free connection within `connection.pool.max-wait-time-millis`, when the
+database server is shutting down or starting up, or when it reports that it is out
+of resources, such as too many connections. Custom scripts and Agama flows that use
+the cache service receive the same exception. Removing an entry is best effort: the
+failure is logged and the call returns.
+
+When `put` updates before inserting (the default on SQL, unless
+`disableAttemptUpdateBeforeInsert` is set), it inserts an entry after a failed update
+only when the update failed because the entry does not exist. Upgrade
+`jans-core-cache` and `jans-orm-sql` together: with an older `jans-orm-sql`, `put`
+cannot insert new entries (unless `disableAttemptUpdateBeforeInsert` is set). See
 [Connection failures and recovery](../../reference/database/pgsql-config.md#connection-failures-and-recovery).
 
 ## Using Command Line

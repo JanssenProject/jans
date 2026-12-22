@@ -73,14 +73,20 @@ certificateAttributes=userCertificate
 
 After a new connection to MySQL fails, the connection pool pauses the creation of
 new connections for about 1 second, then 2, 4 and at most 5 seconds, and lets
-connections already in the pool keep working. The pause does not bound a database
-that stops answering; set the driver timeouts in milliseconds, for example
+connections already in the pool keep working. The pause cannot bound a database
+that stops answering; set the driver timeouts in milliseconds, such as
 `connection.driver-property.connectTimeout=10000` and
-`connection.driver-property.socketTimeout=30000`. The pause and the validation
-of new connections are described in the section
-[Connection failures and recovery](pgsql-config.md#connection-failures-and-recovery)
-on the PostgreSQL page; it applies to MySQL unchanged, including the
-`connection.pool.circuit-breaker-enabled` property that turns it off.
+`connection.driver-property.socketTimeout=30000`.
+
+The section [Connection failures and recovery](pgsql-config.md#connection-failures-and-recovery)
+on the PostgreSQL page describes this pause (a circuit breaker) and the breaker's
+validation of new connections. Both apply to MySQL in the same way. Setting
+`connection.pool.circuit-breaker-enabled=false` turns both off. The pool's own
+validation still runs. That section also names details written for PostgreSQL. These
+include the SQLState class 53, the codes 57P01 to 57P03, and the PostgreSQL message
+provider pool. Its timeout example uses the driver properties `loginTimeout` and
+`socketTimeout` in seconds. For MySQL use `connectTimeout` and `socketTimeout` in
+milliseconds.
 
 ## `doc_id` building rules
 
