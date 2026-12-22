@@ -83,24 +83,7 @@ export async function runTrace(
         await cedarling.shutDown();
         if (!failed) {
           report("TRACE delivery logs", cedarling.popLogs());
-          if (configuration.CEDARLING_METRICS_COLLECTION === "enabled") {
-            const snapshot = cedarling.drainMetrics();
-            try {
-              const metrics = JSON.parse(
-                snapshot.jsonString(),
-              ).operational_stats;
-              report(
-                "TRACE delivery counters",
-                Object.fromEntries(
-                  Object.entries(metrics).filter(([name]) =>
-                    name.startsWith("trace."),
-                  ),
-                ),
-              );
-            } finally {
-              snapshot.free();
-            }
-          }
+          reportTraceCounters(cedarling, report);
         }
       } catch (error) {
         if (!failed) throw error;
@@ -110,6 +93,27 @@ export async function runTrace(
     }
   }
   return records;
+}
+
+function reportTraceCounters(cedarling, report) {
+  let snapshot;
+  try {
+    snapshot = cedarling.drainMetrics();
+  } catch (error) {
+    report("TRACE delivery counters unavailable", String(error));
+    return;
+  }
+  try {
+    const metrics = JSON.parse(snapshot.jsonString()).operational_stats;
+    report(
+      "TRACE delivery counters",
+      Object.fromEntries(
+        Object.entries(metrics).filter(([name]) => name.startsWith("trace.")),
+      ),
+    );
+  } finally {
+    snapshot.free();
+  }
 }
 
 /** Self-contained demo: real Cedarling signing, in-memory mock Lock acceptance. */

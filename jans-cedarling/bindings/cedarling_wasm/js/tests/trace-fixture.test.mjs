@@ -756,25 +756,125 @@ test("TRACE reports delivery after shutdown and releases its metrics snapshot", 
   );
 });
 
-test("TRACE keeps delivery logs when the caller disables metrics", async () => {
+for (const scenario of [
+  {
+    name: "disabled",
+    config: { CEDARLING_METRICS_COLLECTION: "disabled" },
+    reason: "Local metrics collection is disabled",
+  },
+  {
+    name: "owned by Lock telemetry",
+    config: { CEDARLING_LOCK_TELEMETRY_INTERVAL: 10 },
+    reason: "Lock telemetry owns the metrics collector",
+  },
+]) {
+  test(`TRACE keeps results when metrics are ${scenario.name}`, async () => {
+    const events = [];
+    const client = reportingClient(events);
+    const failure = new Error(scenario.reason);
+    client.drainMetrics = () => {
+      events.push("metrics read");
+      throw failure;
+    };
+    const results = await runTrace(
+      async () => client,
+      new Uint8Array(),
+      scenario.config,
+    );
+    assert.deepEqual(
+      results
+        .filter((record) => Object.hasOwn(record.value, "decision"))
+        .map((record) => record.value.decision),
+      [true, false, true],
+      "Unavailable metrics must preserve the authorization results",
+    );
+    assert.ok(
+      results.some((record) => record.label === "TRACE delivery logs"),
+      "Unavailable metrics must preserve delivery logs",
+    );
+    assert.equal(
+      results.find(
+        (record) => record.label === "TRACE delivery counters unavailable",
+      )?.value,
+      String(failure),
+      "The result must explain why local counters are unavailable",
+    );
+    assert.equal(
+      results.some((record) => record.label === "TRACE delivery counters"),
+      false,
+      "Unavailable metrics must not produce counters",
+    );
+    assert.deepEqual(
+      events.slice(-3),
+      ["logs read", "metrics read", "client freed"],
+      "The SDK must decide availability after delivery, and the client must be freed",
+    );
+  });
+}
+
+test("TRACE preserves shutdown failures when metrics are optional", async () => {
+  const events = [];
+  const failure = new Error("shutdown failed");
+  const client = reportingClient(events);
+  client.shutDown = async () => {
+    throw failure;
+  };
+  await assert.rejects(
+    runTrace(async () => client, new Uint8Array(), {}),
+    (error) => error === failure,
+    "A shutdown failure must reach the caller",
+  );
+  assert.deepEqual(
+    events.slice(-1),
+    ["client freed"],
+    "The client must still be freed",
+  );
+  assert.ok(
+    !events.includes("metrics read"),
+    "Metrics must not be read after shutdown fails",
+  );
+});
+
+test("TRACE preserves counter parsing failures and frees the snapshot", async () => {
   const events = [];
   const client = reportingClient(events);
-  client.drainMetrics = () => {
-    throw new Error("Disabled metrics must not be read");
-  };
-  const results = await runTrace(async () => client, new Uint8Array(), {
-    CEDARLING_METRICS_COLLECTION: "disabled",
+  client.drainMetrics = () => ({
+    jsonString: () => "invalid JSON",
+    free: () => events.push("snapshot freed"),
   });
-  assert.ok(
-    results.some((record) => record.label === "TRACE delivery logs"),
-    "Disabling metrics must preserve delivery logs",
+  await assert.rejects(
+    runTrace(async () => client, new Uint8Array(), {}),
+    SyntaxError,
+    "Counter parsing failures must not become unavailable-metrics results",
   );
-  assert.equal(
-    results.some((record) => record.label === "TRACE delivery counters"),
-    false,
-    "Disabled metrics must not create a counters result",
+  assert.deepEqual(
+    events.slice(-2),
+    ["snapshot freed", "client freed"],
+    "Parsing failures must release both allocations",
   );
-  assert.equal(events.at(-1), "client freed", "The client must be freed");
+});
+
+test("TRACE preserves reporter failures for unavailable counters", async () => {
+  const events = [];
+  const failure = new Error("unavailable counters reporter failed");
+  const client = reportingClient(events);
+  client.drainMetrics = () => {
+    throw new Error("metrics unavailable");
+  };
+  await assert.rejects(
+    runTrace(
+      async () => client,
+      new Uint8Array(),
+      {},
+      (record) => {
+        if (record.label === "TRACE delivery counters unavailable")
+          throw failure;
+      },
+    ),
+    (error) => error === failure,
+    "A reporter failure must reach the caller even when counters are unavailable",
+  );
+  assert.equal(events.at(-1), "client freed", "The client must still be freed");
 });
 
 test("TRACE frees the snapshot and client when delivery reporting fails", async () => {
