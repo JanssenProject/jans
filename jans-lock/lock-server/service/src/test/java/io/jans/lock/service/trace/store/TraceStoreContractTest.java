@@ -257,7 +257,7 @@ public abstract class TraceStoreContractTest {
 
 	// -- records: execution ordering -----------------------------------------------------------
 
-	private StoredTraceRecord newKindRecord(String recordId, String authority, String execId, long receiptSeq,
+	protected StoredTraceRecord newKindRecord(String recordId, String authority, String execId, long receiptSeq,
 			String eventKind) {
 		StoredTraceRecord row = newRecord("producer-1", recordId, authority, execId, 1L, receiptSeq);
 		return new StoredTraceRecord(row.getIdentity(), row.getAssertionRaw(), row.getContentDigest(),
@@ -280,6 +280,50 @@ public abstract class TraceStoreContractTest {
 		assertEquals(Arrays.asList("started-1", "started-3"), recordIds(store.findRecordsByExecutionAndKind(exec, started, 10)));
 		assertEquals(Arrays.asList("started-1"), recordIds(store.findRecordsByExecutionAndKind(exec, started, 1)));
 		assertTrue(store.findRecordsByExecutionAndKind(exec, started, 0).isEmpty());
+	}
+
+	@Test
+	void testFindRecordsByExecutionsAndKind_perExecutionLimitOrderAndMissing() throws Exception {
+		String started = TraceConstants.EVENT_KIND_EXECUTION_STARTED;
+		store.insertRecord(newKindRecord("a-3", "authority-1", "exec-a", 30L, started));
+		store.insertRecord(newKindRecord("a-1", "authority-1", "exec-a", 10L, started));
+		store.insertRecord(newKindRecord("a-2", "authority-1", "exec-a", 20L, started));
+		store.insertRecord(newKindRecord("a-invoked", "authority-1", "exec-a", 5L,
+				TraceConstants.EVENT_KIND_CAPABILITY_INVOKED));
+		store.insertRecord(newKindRecord("b-1", "authority-1", "exec-b", 40L, started));
+		store.insertRecord(newKindRecord("c-other-authority", "authority-2", "exec-c", 50L, started));
+		ExecutionIdentity a = new ExecutionIdentity(DOMAIN, "authority-1", "exec-a");
+		ExecutionIdentity b = new ExecutionIdentity(DOMAIN, "authority-1", "exec-b");
+		ExecutionIdentity c = new ExecutionIdentity(DOMAIN, "authority-1", "exec-c");
+		ExecutionIdentity otherDomain = new ExecutionIdentity("other-domain", "authority-1", "exec-a");
+
+		Map<ExecutionIdentity, List<StoredTraceRecord>> found = store
+				.findRecordsByExecutionsAndKind(Arrays.asList(a, b, c, a, otherDomain), started, 2);
+
+		assertEquals(2, found.size());
+		assertEquals(Arrays.asList("a-1", "a-2"), recordIds(found.get(a)));
+		assertEquals(Arrays.asList("b-1"), recordIds(found.get(b)));
+		assertTrue(store.findRecordsByExecutionsAndKind(Arrays.asList(a, b), started, 0).isEmpty());
+		assertTrue(store.findRecordsByExecutionsAndKind(Collections.emptyList(), started, 2).isEmpty());
+	}
+
+	@Test
+	void testFindRecordsByExecutionsAndKind_moreExecutionsThanOneChunk() throws Exception {
+		String started = TraceConstants.EVENT_KIND_EXECUTION_STARTED;
+		List<ExecutionIdentity> executions = new java.util.ArrayList<>();
+		for (int i = 0; i < 130; i++) {
+			store.insertRecord(newKindRecord("started-" + i, "authority-1", "exec-" + i, 100L + i, started));
+			executions.add(new ExecutionIdentity(DOMAIN, "authority-1", "exec-" + i));
+		}
+		executions.add(new ExecutionIdentity(DOMAIN, "authority-1", "exec-missing"));
+
+		Map<ExecutionIdentity, List<StoredTraceRecord>> found = store.findRecordsByExecutionsAndKind(executions,
+				started, 2);
+
+		assertEquals(130, found.size());
+		for (int i = 0; i < 130; i++) {
+			assertEquals(Arrays.asList("started-" + i), recordIds(found.get(executions.get(i))));
+		}
 	}
 
 	@Test

@@ -4,7 +4,7 @@ from io.jans.model.custom.script.type.auth import PersonAuthenticationType
 from io.jans.as.server.service import AuthenticationService
 from io.jans.util import StringHelper
 from java.util import Arrays
-from io.jans.as.server.service.net import HttpService
+from io.jans.as.server.service.net import HttpService2
 from java.lang import Throwable
 import sys
 from com.duosecurity import Client
@@ -125,8 +125,8 @@ class PersonAuthentication(PersonAuthenticationType):
             user_name = identity.getWorkingParameter('username')
             facesContext = CdiUtil.bean(FacesContext)
             request = facesContext.getExternalContext().getRequest()
-            httpService = CdiUtil.bean(HttpService)
-            url = httpService.constructServerUrl(request) + "/postlogin.htm"
+            HttpService2 = CdiUtil.bean(HttpService2)
+            url = HttpService2.constructServerUrl(request) + "/postlogin.htm"
             
             try:
                 self.duo_client = Client(self.client_id,self.client_secret,self.api_hostname,url)

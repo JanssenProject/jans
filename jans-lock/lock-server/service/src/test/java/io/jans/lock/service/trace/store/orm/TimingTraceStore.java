@@ -157,6 +157,17 @@ public class TimingTraceStore implements TraceStore {
 	}
 
 	@Override
+	public Map<ExecutionIdentity, List<StoredTraceRecord>> findRecordsByExecutionsAndKind(
+			Collection<ExecutionIdentity> executions, String eventKind, int limitPerExecution) {
+		long begin = System.nanoTime();
+		try {
+			return delegate.findRecordsByExecutionsAndKind(executions, eventKind, limitPerExecution);
+		} finally {
+			record("findRecordsByExecutionsAndKind", begin);
+		}
+	}
+
+	@Override
 	public List<String> findExecutionAuthorities(String domainId, String traceExecutionId) {
 		long start = System.nanoTime();
 		try {

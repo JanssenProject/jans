@@ -12,7 +12,6 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 
 import io.jans.as.client.service.StatService;
-import io.jans.as.client.JwkResponse;
 import io.jans.as.client.TokenRequest;
 import io.jans.as.client.TokenResponse;
 import io.jans.as.client.service.IntrospectionService;
@@ -26,7 +25,10 @@ import io.jans.configapi.core.util.Jackson;
 import org.apache.commons.lang3.StringUtils;
 import org.json.JSONObject;
 
+import java.util.concurrent.TimeUnit;
+
 import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.ws.rs.client.Client;
 import jakarta.ws.rs.client.ClientBuilder;
 import jakarta.ws.rs.client.Entity;
 import jakarta.ws.rs.client.Invocation.Builder;
@@ -47,6 +49,7 @@ public class AuthClientFactory {
     private static final String CONTENT_TYPE = "Content-Type";
     private static final String AUTHORIZATION = "Authorization";
     private static Logger log = LoggerFactory.getLogger(AuthClientFactory.class);
+    private static final long JWKS_TIMEOUT_SECONDS = 10;
 
     public static IntrospectionService getIntrospectionService(String url, boolean followRedirects) {
         return createIntrospectionService(url, followRedirects);
@@ -181,28 +184,28 @@ public class AuthClientFactory {
 
     public static JSONWebKeySet getJSONWebKeys(String jwksUri) {
         log.debug("JSONWebKeys - jwksUri:{}", jwksUri);
-        Builder clientBuilder = getClientBuilder(jwksUri);
-        clientBuilder.header(CONTENT_TYPE, MediaType.APPLICATION_JSON);
-        Response webKeyResponse = clientBuilder.get();
-        log.trace("AuthClientFactory::getJSONWebKeys() - webKeyResponse:{}", webKeyResponse);
-        if (webKeyResponse.getStatus() == 200) {
+        Client client = ClientBuilder.newBuilder().connectTimeout(JWKS_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+                .readTimeout(JWKS_TIMEOUT_SECONDS, TimeUnit.SECONDS).build();
+        try (Response webKeyResponse = client.target(jwksUri).request().header(CONTENT_TYPE, MediaType.APPLICATION_JSON)
+                .get()) {
+            log.trace("AuthClientFactory::getJSONWebKeys() - webKeyResponse:{}", webKeyResponse);
+            if (webKeyResponse.getStatus() != 200) {
+                return null;
+            }
             String jsonWebKeySetEntity = webKeyResponse.readEntity(String.class);
             log.trace("AuthClientFactory::getJSONWebKeys() - jsonWebKeySetEntity:{}", jsonWebKeySetEntity);
-            JwkResponse jwkResponse = new JwkResponse(200);
-            JSONWebKeySet jwks = null;
-            if (StringUtils.isNotBlank(jsonWebKeySetEntity)) {
-                JSONObject jsonObj = new JSONObject(jsonWebKeySetEntity);
-                if (jsonObj.has(JSON_WEB_KEY_SET)) {
-                    jwks = JSONWebKeySet.fromJSONObject(jsonObj);
-                    jwkResponse.setJwks(jwks);
-                }
-                log.trace("AuthClientFactory::getJSONWebKeys() - jwkResponse:{}, jwks:{}", jwkResponse, jwks);
-                return jwks;
+            if (StringUtils.isBlank(jsonWebKeySetEntity)) {
+                return null;
             }
+            JSONObject jsonObj = new JSONObject(jsonWebKeySetEntity);
+            JSONWebKeySet jwks = jsonObj.has(JSON_WEB_KEY_SET) ? JSONWebKeySet.fromJSONObject(jsonObj) : null;
+            log.trace("AuthClientFactory::getJSONWebKeys() - jwks:{}", jwks);
+            return jwks;
+        } finally {
+            client.close();
         }
-        return null;
     }
-    
+
     private static Builder getClientBuilder(String url) {
         return ClientBuilder.newClient().target(url).request();
     }
