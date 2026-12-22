@@ -248,6 +248,39 @@ public class WorkOrchestratorFinalizationProtocolTests {
         assertThat(finalizePort.calls()).isEqualTo(1);
     }
 
+    @Test
+    @DisplayName("GIVEN a transient findById failure during the sweep WHEN it resumes THEN the durable finalization trace is retained for a later sweep")
+    public void shouldRetainDurableTrace_whenLookupFailsTransiently() {
+
+        CountingFinalizePort finalizePort = new CountingFinalizePort();
+        FlakyWorkItemRepository items = new FlakyWorkItemRepository();
+        WorkOrchestrator local =
+            WorkOrchestrator.create(clock::get, LEASE_TTL, HEARTBEAT_TTL, NO_EVENTS, finalizePort,
+                items, new FakeLeaseRepository(), new FakeWorkerRepository()).getValue();
+
+        TrustRelationshipRef tr = aTrustRelationship();
+        WorkItemActivation pending = local.onActivationRequested(tr, PROCESS_AGGREGATE_METADATA).getValue();
+        WorkItemActivation assigned = local.claim(pending.id(), worker("w@host", NOW)).getValue();
+
+        items.failNextSave();
+
+        assertThat(local.report(assigned.id(), assigned.generation().getValue(), diagnostics(ActivationStatus.SUCCEEDED, "w@host")).isFailure()).isTrue();
+        assertThat(items.finalizingInProgress(tr).getValue()).isTrue();
+
+        items.failNextFindById();
+
+        local.sweepDanglingFinalizations();
+
+        assertThat(items.finalizingInProgress(tr).getValue()).isTrue();
+        assertThat(items.findFinalizing().getValue()).hasSize(1);
+
+        local.sweepDanglingFinalizations();
+
+        assertThat(items.findById(assigned.id()).getValue().state()).isEqualTo(WorkItemState.COMPLETED);
+        assertThat(items.finalizingInProgress(tr).getValue()).isFalse();
+        assertThat(finalizePort.distinct()).isEqualTo(1);
+    }
+
     static final class CountingFinalizePort implements FinalizeActivationPort {
 
         private final Set<WorkItemId> finalized = new HashSet<>();
