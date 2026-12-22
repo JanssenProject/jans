@@ -407,14 +407,16 @@ def transform_auth_dynamic_config_hook(conf, manager):
             conf["grantTypesSupported"].remove(grant_type)
             should_update = True
 
-    # agama trackingSettings
-    for agm_tsetting_key, agm_tsetting_val in [
-        ("samplingFactor", 0.1),
-        ("maxFrequentErrorsTracked", 4),
-    ]:
-        if agm_tsetting_key not in conf["agamaConfiguration"]["trackingSettings"]:
-            conf["agamaConfiguration"]["trackingSettings"][agm_tsetting_key] = agm_tsetting_val
-            should_update = True
+    # new agama trackingSettings; check if it's a dict
+    if isinstance(conf["agamaConfiguration"].get("trackingSettings"), dict):
+        for agm_tsetting_key, agm_tsetting_val in [
+            ("samplingFactor", 0.1),
+            ("maxFrequentErrorsTracked", 4),
+        ]:
+            # add only if missing
+            if agm_tsetting_key not in conf["agamaConfiguration"]["trackingSettings"]:
+                conf["agamaConfiguration"]["trackingSettings"][agm_tsetting_key] = agm_tsetting_val
+                should_update = True
 
     # return the conf and flag to determine whether it needs update or not
     return conf, should_update
