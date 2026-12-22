@@ -76,6 +76,11 @@ OTHER_CLIENT_SECRET="${OTHER_CLIENT_SECRET:-}"
 INSECURE="${INSECURE:-0}"
 CA_FILE="${CA_FILE:-}"
 CHAIN_REGISTRATION_MODE="${CHAIN_REGISTRATION_MODE:-PRE_REGISTERED}"
+EXPECT_RESTRICTED_IDENTITY="${EXPECT_RESTRICTED_IDENTITY:-1}"
+case "$EXPECT_RESTRICTED_IDENTITY" in
+  0|1) ;;
+  *) echo "❌ EXPECT_RESTRICTED_IDENTITY must be 0 or 1, got '${EXPECT_RESTRICTED_IDENTITY}'"; exit 2 ;;
+esac
 
 API="${HOST}/jans-lock/api/v1/audit/trace"
 TOKEN_URL="${HOST}/jans-auth/restv1/token"
@@ -849,7 +854,7 @@ else
 
   http GET "$API/records/${IDS_1[0]}" "$READ_TOKEN" -G --data-urlencode "producer_id=${PRODUCER_INV}"
   expect_status "identity → trace.readonly token reads the authentication record" 200
-  if [[ "${EXPECT_RESTRICTED_IDENTITY:-1}" != "1" ]]; then
+  if [[ "$EXPECT_RESTRICTED_IDENTITY" == "0" ]]; then
     skip "restricted-by-default checks (EXPECT_RESTRICTED_IDENTITY=${EXPECT_RESTRICTED_IDENTITY}: the stand is configured with restrictHumanIdentityForReadonly=false)"
   else
     expect_jq "identity → trace.readonly-only token gets a restricted record without assertion and assertion_raw" \
