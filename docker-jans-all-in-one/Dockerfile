@@ -68,7 +68,7 @@ RUN apk update \
 # Assets sync
 # ===========
 
-ARG JANS_SOURCE_VERSION=59e764d8e6a6f56ddb3a555d49da7ce74df6e04a
+ARG JANS_SOURCE_VERSION=61bf9e2c3fd1df16b64c627f833148540b68270c
 ENV JANS_SOURCE_VERSION=${JANS_SOURCE_VERSION}
 
 # note that as we're pulling from a monorepo (with multiple project in it)
