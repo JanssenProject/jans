@@ -130,7 +130,7 @@ This nested block defines WebAuthn and FIDO2 attestation and assertion policy be
 | `fido2TraceEndpoint` | String | none | Lock Server TRACE ingestion endpoint, `/jans-lock/api/v1/audit/trace` on your Lock host. Required when `fido2TraceEnabled` is `true`, must use `https`, and not discovered. |
 | `fido2TraceKeyStorePath` | String | — | Path to a BCFKS keystore file that holds the Ed25519 TRACE producer signing key. The key stays in the file and is never stored in configuration. |
 | `fido2TraceKeyAlias` | String | — | Alias of the Ed25519 signing key inside `fido2TraceKeyStorePath`. |
-| `fido2TraceKeyStorePassword` | String | — | Keystore password, encrypted at rest like other client secrets. |
+| `fido2TraceKeyStorePassword` | String | — | Keystore password. The configuration API stores it as submitted and does not encrypt it, so restrict who can read the FIDO2 configuration. |
 | `nativeReadinessEnabled` | Boolean | `false` | Makes the native app readiness endpoint available. When `false` the endpoint does no work. |
 | `nativeReadinessAllowExternalFetch` | Boolean | `false` | Allows the readiness checks to make outbound requests to a relying party's `/.well-known` association files. Outbound requests need both this and `nativeReadinessEnabled`. |
 | `nativeReadinessMaxResponseBytes` | Integer | `131072` | Maximum number of bytes read from one association file. The server also enforces a fixed upper bound, so a mis-set value cannot remove the limit. |

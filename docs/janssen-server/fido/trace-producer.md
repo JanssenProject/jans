@@ -36,7 +36,7 @@ All properties are set in the `fido2Configuration` object, the same place as the
 | `fido2TraceEndpoint` | String | none | Lock Server ingestion endpoint, `/jans-lock/api/v1/audit/trace` on your Lock host. Required, must use `https`, and not discovered. |
 | `fido2TraceKeyStorePath` | String | — | Path to a BCFKS keystore file that holds the Ed25519 producer signing key. The key stays in the file and is never stored in configuration. |
 | `fido2TraceKeyAlias` | String | — | Alias of the Ed25519 signing key inside `fido2TraceKeyStorePath`. |
-| `fido2TraceKeyStorePassword` | String | — | Keystore password, encrypted at rest like other client secrets. |
+| `fido2TraceKeyStorePassword` | String | — | Keystore password. The configuration API stores it as submitted and does not encrypt it, so restrict who can read the FIDO2 configuration. |
 
 The TRACE properties are separate from the `lockAudit*` properties. Enabling one does not enable the other.
 
@@ -333,7 +333,7 @@ keytool -genkeypair -storetype BCFKS -keystore /etc/jans/conf/trace-producer.bcf
 ```
 
 Then set `fido2TraceKeyStorePath` to the file, `fido2TraceKeyAlias` to `trace-producer`, and
-`fido2TraceKeyStorePassword` to the keystore password. The password is encrypted when it is stored.
+`fido2TraceKeyStorePassword` to the keystore password. The password is stored as submitted, not encrypted.
 
 ### Register the public key on Lock
 
@@ -357,6 +357,11 @@ Register the result with `{"kty": "OKP", "crv": "Ed25519", "x": "<output>"}` as 
 registration with that kind cannot succeed until Lock adds it.
 
 ### Register a chain in advance
+
+!!! note "Server version"
+    `pre_registered` needs a FIDO Server that includes
+    [#16220](https://github.com/JanssenProject/jans/pull/16220). An older server ignores `fido2TraceChainGenesis`
+    and behaves as with `first_observed`: it creates its own chain when the state file is missing or unusable.
 
 By default (`fido2TraceChainGenesis` is `first_observed`) a node creates its own chain, and Lock registers it from the
 first record. That needs `chainRegistrationMode` `FIRST_OBSERVED` on Lock. Lock's own default is `PRE_REGISTERED`: it
@@ -582,4 +587,6 @@ not prevent the record. If two nodes sweep the same ceremony at the same moment,
 `record_id` on its own chain. Treat `ABANDONED` records as at-least-once when you count them. With a single node, each
 ceremony is reported once.
 
-If a response arrives after the sweep, the server rejects it and emits a `FAILURE` record as well.
+If a response arrives after the sweep but while the ceremony is still kept (`abandonedRequestExpiration`, one day by
+default), the server rejects it and emits a `FAILURE` record as well. After that the ceremony is deleted, the response
+no longer matches a session, and no further record is emitted.
