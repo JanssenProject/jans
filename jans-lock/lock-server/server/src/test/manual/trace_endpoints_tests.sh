@@ -35,8 +35,8 @@
 #   * For the investigation checks (section 7) the client should also hold
 #     https://jans.io/oauth/lock/trace.investigate (the section is skipped otherwise).
 #     The identity checks in section 7 show that a trace.readonly-only token gets a restricted record
-#     (traceConfiguration.restrictHumanIdentityForReadonly, default true; the checks are skipped when the
-#     stand has it false) and that a token with trace.readonly and trace.investigate gets the full record.
+#     (traceConfiguration.restrictHumanIdentityForReadonly, default true; EXPECT_RESTRICTED_IDENTITY=0 skips
+#     the checks for a stand that has it false) and that a token with trace.readonly and trace.investigate gets the full record.
 #   * For the wrong-scope check the client should also hold
 #     https://jans.io/oauth/lock/log.write (the section is skipped otherwise).
 #
@@ -52,6 +52,11 @@
 #                   server's traceConfiguration.chainRegistrationMode; selects the
 #                   unregistered-chain checks in section 5. The script cannot
 #                   change the server configuration.
+#   EXPECT_RESTRICTED_IDENTITY
+#                   1 (default): the stand has traceConfiguration.restrictHumanIdentityForReadonly
+#                   true (the default), so the restricted-record checks in section 7 must pass and a
+#                   full record fails them. Set to 0 only for a stand configured with false: the
+#                   restricted-record checks are then skipped.
 #   OTHER_CLIENT_ID / OTHER_CLIENT_SECRET
 #                   optional: a client bound to a DIFFERENT evidence domain and
 #                   holding trace.readonly; enables the cross-domain 404 check.
@@ -844,8 +849,8 @@ else
 
   http GET "$API/records/${IDS_1[0]}" "$READ_TOKEN" -G --data-urlencode "producer_id=${PRODUCER_INV}"
   expect_status "identity → trace.readonly token reads the authentication record" 200
-  if jq -e '((.restricted // false) | not) and (.assertion_raw // null) != null' >/dev/null 2>&1 <<<"$HTTP_BODY"; then
-    skip "restricted-by-default checks (the stand returns the full record: restrictHumanIdentityForReadonly is false)"
+  if [[ "${EXPECT_RESTRICTED_IDENTITY:-1}" != "1" ]]; then
+    skip "restricted-by-default checks (EXPECT_RESTRICTED_IDENTITY=${EXPECT_RESTRICTED_IDENTITY}: the stand is configured with restrictHumanIdentityForReadonly=false)"
   else
     expect_jq "identity → trace.readonly-only token gets a restricted record without assertion and assertion_raw" \
       '.restricted == true and (has("assertion") | not) and (has("assertion_raw") | not)

@@ -9,7 +9,7 @@ package io.jans.lock.client;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.junit.jupiter.api.Assumptions.assumeFalse;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import java.net.http.HttpResponse;
 import java.time.Instant;
@@ -55,6 +55,8 @@ import io.jans.lock.client.trace.TraceSigningKey;
  */
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 class TraceInvestigationEndToEndTest extends BaseTraceStandTest {
+
+	private static final String RESTRICT_IDENTITY_PROPERTY = "lock.test.restrictHumanIdentity";
 
 	private static final String RUN_ID = uid();
 
@@ -285,11 +287,14 @@ class TraceInvestigationEndToEndTest extends BaseTraceStandTest {
 
 	/**
 	 * A {@code trace.readonly}-only token reads a record with a human identity restricted by default
-	 * ({@code restrictHumanIdentityForReadonly}); a stand that has the setting {@code false} returns the full record and
-	 * the test is skipped.
+	 * ({@code restrictHumanIdentityForReadonly}). The expectation does not depend on the response: a stand that was
+	 * configured with the setting {@code false} must be declared with {@code -Dlock.test.restrictHumanIdentity=false},
+	 * which skips the test; otherwise a full record fails it.
 	 */
 	@Test
 	void readonlyOnlyTokenGetsRestrictedRecordWithMaskedPersonWhenStandHasDefault() throws Exception {
+		assumeTrue(!"false".equalsIgnoreCase(System.getProperty(RESTRICT_IDENTITY_PROPERTY)),
+				"-D" + RESTRICT_IDENTITY_PROPERTY + "=false: the stand is configured with restrictHumanIdentityForReadonly=false");
 		Chain chain = newChain();
 		Execution execution = new Execution("res-" + uid());
 		JsonNode results = bulk(execution.sign(chain));
@@ -300,7 +305,7 @@ class TraceInvestigationEndToEndTest extends BaseTraceStandTest {
 		HttpResponse<String> response = get(recordUrl(execution.authenticationId), readToken);
 		assertEquals(200, response.statusCode(), response.body());
 		JsonNode record = json(response);
-		assumeFalse(isFullRecord(record), "The stand has restrictHumanIdentityForReadonly=false: the record is returned in full");
+		assertFalse(isFullRecord(record), "restrictHumanIdentityForReadonly defaults to true, so the record must be restricted: " + response.body());
 		assertRestrictedWithMaskedPerson(record, "human_principal", execution);
 
 		HttpResponse<String> executionResponse = get(executionUrl(execution), readToken);

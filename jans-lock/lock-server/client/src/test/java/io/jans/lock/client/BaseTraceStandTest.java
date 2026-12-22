@@ -113,8 +113,8 @@ abstract class BaseTraceStandTest extends BaseLockClientTest {
 			scope.append(SCOPE_PREFIX).append(each);
 		}
 		String body = "grant_type=client_credentials&scope=" + URLEncoder.encode(scope.toString(), StandardCharsets.UTF_8);
-		String basicAuth = Base64.getEncoder()
-				.encodeToString((traceClientId() + ":" + traceClientSecret()).getBytes(StandardCharsets.UTF_8));
+		String basicAuth = Base64.getEncoder().encodeToString((URLEncoder.encode(traceClientId(), StandardCharsets.UTF_8) + ":"
+				+ URLEncoder.encode(traceClientSecret(), StandardCharsets.UTF_8)).getBytes(StandardCharsets.UTF_8));
 		HttpRequest request = HttpRequest.newBuilder(URI.create(baseUrl() + "/jans-auth/restv1/token"))
 				.header("Authorization", "Basic " + basicAuth)
 				.header("Content-Type", "application/x-www-form-urlencoded")
