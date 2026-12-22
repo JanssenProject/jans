@@ -56,8 +56,9 @@ connection fails or is refused (including rejected credentials), when the connec
 pool has no free connection within `connection.pool.max-wait-time-millis`, when the
 database server is shutting down or starting up, or when it reports that it is out
 of resources, such as too many connections. Custom scripts and Agama flows that use
-the cache service receive the same exception. Removing an entry is best effort: the
-failure is logged and the call returns.
+the cache service receive the same exception. For each lookup that fails this way,
+`get` and `hasKey` also log a warning. Removing an entry is best effort: the failure
+is logged and the call returns.
 
 When `put` updates before inserting (the default on SQL, unless
 `disableAttemptUpdateBeforeInsert` is set), it inserts an entry after a failed update

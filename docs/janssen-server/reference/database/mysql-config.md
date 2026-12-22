@@ -76,7 +76,9 @@ new connections for about 1 second, then 2, 4 and at most 5 seconds, and lets
 connections already in the pool keep working. The pause cannot bound a database
 that stops answering; set the driver timeouts in milliseconds, such as
 `connection.driver-property.connectTimeout=10000` and
-`connection.driver-property.socketTimeout=30000`.
+`connection.driver-property.socketTimeout=30000`. Of these two, `socketTimeout` is
+the one that limits the wait for a server that accepts the connection and does not
+answer.
 
 The section [Connection failures and recovery](pgsql-config.md#connection-failures-and-recovery)
 on the PostgreSQL page describes this pause (a circuit breaker) and the breaker's

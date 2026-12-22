@@ -17,6 +17,7 @@ import io.jans.orm.search.filter.Filter;
 import org.apache.commons.codec.digest.DigestUtils;
 import org.apache.commons.lang3.SerializationUtils;
 import org.apache.commons.lang3.StringUtils;
+import org.apache.commons.lang3.Strings;
 import org.apache.commons.lang3.exception.ExceptionUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -135,7 +136,7 @@ public class NativePersistenceCacheProvider extends AbstractCacheProvider<Persis
             }
             return !(isExpired(entity.getExpirationDate()) && entity.isDeletable());
         } catch (Exception e) {
-            rethrowConnectionFailure(e);
+            logAndRethrowConnectionFailure(e);
             // Any other failure is a miss: we call cache first which is empty and then fill it in
             // log.trace("No entry with key: " + originalKey + ", message: " + e.getMessage() + ", hashedKey: " + key);
         }
@@ -161,7 +162,7 @@ public class NativePersistenceCacheProvider extends AbstractCacheProvider<Persis
                 return data == null ? null : deserialize(data);
             }
         } catch (Exception e) {
-            rethrowConnectionFailure(e);
+            logAndRethrowConnectionFailure(e);
             // Any other failure is a miss: we call cache first which is empty and then fill it in
             // log.trace("No entry with key: " + originalKey + ", message: " + e.getMessage() + ", hashedKey: " + key);
         }
@@ -268,6 +269,20 @@ public class NativePersistenceCacheProvider extends AbstractCacheProvider<Persis
     }
 
     /**
+     * If the failure is a SQL connection failure, logs it without the key, the exception message or a stack trace
+     * and rethrows it; otherwise returns.
+     */
+    private void logAndRethrowConnectionFailure(Exception failure) {
+        try {
+            rethrowConnectionFailure(failure);
+        } catch (ConnectionException ex) {
+            log.warn("Failed to read cache entry, database unavailable, cause: {}",
+                    ExceptionUtils.getRootCause(ex).getClass().getName());
+            throw ex;
+        }
+    }
+
+    /**
      * Connection failures to a SQL database are raised to the caller so that a database outage does
      * not look like a cache miss. Other persistence types and other failures
      * return normally; the calling method treats them as a miss or logs them.
@@ -301,7 +316,7 @@ public class NativePersistenceCacheProvider extends AbstractCacheProvider<Persis
         }
         String sqlState = ((SQLException) throwable).getSQLState();
         if (sqlState != null) {
-            return StringUtils.startsWithAny(sqlState, CONNECTION_FAILURE_SQL_STATES);
+            return Strings.CS.startsWithAny(sqlState, CONNECTION_FAILURE_SQL_STATES);
         }
         // DBCP reports a pool that cannot lend a connection without a SQLState: the borrow timed out
         // or a new connection failed validation

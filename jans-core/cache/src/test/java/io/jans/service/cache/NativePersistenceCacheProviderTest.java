@@ -42,6 +42,7 @@ public class NativePersistenceCacheProviderTest {
 
     private static final String KEY = "cache-key";
     private static final String BASE_DN = "o=jans";
+    private static final String READ_FAILURE_WARNING = "Failed to read cache entry, database unavailable, cause: {}";
 
     private final Map<String, LinkedList<Object>> outcomes = new HashMap<>();
     private final List<String> calls = new ArrayList<>();
@@ -147,6 +148,7 @@ public class NativePersistenceCacheProviderTest {
         Throwable thrown = expectThrows(ConnectionException.class, () -> provider.get(KEY));
 
         assertReportsFailure(thrown, failure);
+        assertEquals(events("warn").size(), 1, "One line per failed lookup");
     }
 
     @Test(dataProvider = "otherFailures")
@@ -157,6 +159,7 @@ public class NativePersistenceCacheProviderTest {
 
         assertNull(value);
         assertEquals(calls, List.of("find"), "An unexpected failure must not cause another call");
+        assertTrue(logEvents.isEmpty(), "A miss is not logged");
     }
 
     @Test
@@ -196,6 +199,17 @@ public class NativePersistenceCacheProviderTest {
     }
 
     @Test
+    public void getLogsOneWarningWithRootCauseClassOnly() {
+        EntryPersistenceException failure = persistenceFailure(new SQLException("password=hunter2", "08001"));
+        queue("find", failure);
+
+        Throwable thrown = expectThrows(ConnectionException.class, () -> provider.get(KEY));
+
+        assertReportsFailure(thrown, failure);
+        assertOnlyWarningNamesRootCauseClass(READ_FAILURE_WARNING);
+    }
+
+    @Test
     public void hasKeyReturnsFalseWhenEntryIsMissing() {
         queue("find", new EntryPersistenceException("Failed to find entry: 'uuid=x'"));
 
@@ -211,6 +225,7 @@ public class NativePersistenceCacheProviderTest {
         Throwable thrown = expectThrows(ConnectionException.class, () -> provider.hasKey(KEY));
 
         assertReportsFailure(thrown, failure);
+        assertEquals(events("warn").size(), 1, "One line per failed lookup");
     }
 
     @Test(dataProvider = "otherFailures")
@@ -221,6 +236,18 @@ public class NativePersistenceCacheProviderTest {
 
         assertFalse(found);
         assertEquals(calls, List.of("find"), "An unexpected failure must not cause another call");
+        assertTrue(logEvents.isEmpty(), "A miss is not logged");
+    }
+
+    @Test
+    public void hasKeyLogsOneWarningWithRootCauseClassOnly() {
+        EntryPersistenceException failure = persistenceFailure(new SQLException("password=hunter2", "08001"));
+        queue("find", failure);
+
+        Throwable thrown = expectThrows(ConnectionException.class, () -> provider.hasKey(KEY));
+
+        assertReportsFailure(thrown, failure);
+        assertOnlyWarningNamesRootCauseClass(READ_FAILURE_WARNING);
     }
 
     @Test
@@ -240,6 +267,7 @@ public class NativePersistenceCacheProviderTest {
 
         assertReportsFailure(thrown, failure);
         assertEquals(calls, List.of("merge"), "A failed update must not be retried as an insert");
+        assertTrue(logEvents.isEmpty(), "put raises without logging");
     }
 
     @Test
@@ -391,21 +419,7 @@ public class NativePersistenceCacheProviderTest {
 
         provider.remove(KEY);
 
-        List<LogEvent> warnings = events("warn");
-        assertEquals(warnings.size(), 1);
-        LogEvent warning = warnings.get(0);
-        assertEquals(warning.format, "Failed to remove cache entry, database unavailable, cause: {}");
-        assertEquals(warning.arguments.length, 1, "No exception object: no stack trace");
-        assertEquals(warning.arguments[0], SQLException.class.getName());
-        assertFalse(warning.format.contains(KEY));
-        for (Object argument : warning.arguments) {
-            assertFalse(argument instanceof Throwable);
-            assertFalse(String.valueOf(argument).contains(KEY));
-            assertFalse(String.valueOf(argument).contains(NativePersistenceCacheProvider.hashKey(KEY)));
-            assertFalse(String.valueOf(argument).contains("hunter2"));
-        }
-        assertFalse(warning.format.contains("hunter2"));
-        assertEquals(logEvents.size(), 1, "Nothing else may be logged");
+        assertOnlyWarningNamesRootCauseClass("Failed to remove cache entry, database unavailable, cause: {}");
     }
 
     @Test
@@ -457,6 +471,7 @@ public class NativePersistenceCacheProviderTest {
 
         assertNull(value);
         assertFalse(found);
+        assertTrue(logEvents.isEmpty(), "A miss is not logged");
     }
 
     @Test(dataProvider = "nonSqlTypes")
@@ -590,6 +605,25 @@ public class NativePersistenceCacheProviderTest {
         entity.setExpirationDate(new Date(System.currentTimeMillis() - 60_000));
         entity.setDeletable(true);
         return entity;
+    }
+
+    /** The only log event is a warning that names the class of the SQLException and holds no key or message. */
+    private void assertOnlyWarningNamesRootCauseClass(String expectedFormat) {
+        List<LogEvent> warnings = events("warn");
+        assertEquals(warnings.size(), 1);
+        LogEvent warning = warnings.get(0);
+        assertEquals(warning.format, expectedFormat);
+        assertEquals(warning.arguments.length, 1, "No exception object: no stack trace");
+        assertEquals(warning.arguments[0], SQLException.class.getName());
+        assertFalse(warning.format.contains(KEY));
+        for (Object argument : warning.arguments) {
+            assertFalse(argument instanceof Throwable);
+            assertFalse(String.valueOf(argument).contains(KEY));
+            assertFalse(String.valueOf(argument).contains(NativePersistenceCacheProvider.hashKey(KEY)));
+            assertFalse(String.valueOf(argument).contains("hunter2"));
+        }
+        assertFalse(warning.format.contains("hunter2"));
+        assertEquals(logEvents.size(), 1, "Nothing else may be logged");
     }
 
     /** A connection failure is reported as it is; any other failure is wrapped once, keeping the original as cause. */
