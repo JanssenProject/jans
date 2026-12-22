@@ -176,6 +176,13 @@ for mod in jans-lock/lock-server; do
   pl=""
   case "$mod" in *lock-server) pl="$NO_FIPS,!model" ;; esac  # model installed before config-api
   echo "::group::build $mod"
+  # trace-crypto-native needs jans-trace-java, which Packages lacks while nightly re-publishes.
+  if [ "$mod" = jans-lock/lock-server ]; then
+    { make -C jans-cedarling/bindings/jans-trace-java native > aio-logs/jans-trace-java-native.log 2>&1 &&
+      mvn $MVN_PAR -B -ntp -s "$MVN_SETTINGS" -Dmaven.test.skip=true $MVN_SKIPS -fae \
+        -f jans-cedarling/bindings/jans-trace-java/pom.xml clean install; } \
+      || echo "[warn] build jans-trace-java failed; falling back to GitHub Packages"
+  fi
   mvn $MVN_PAR -B -ntp -s "$MVN_SETTINGS" -Dcfg=default -Dmaven.test.skip=true $MVN_SKIPS -fae $CED_OPTS \
     $pl -f "$mod/pom.xml" clean install || echo "[warn] build $mod failed; its tests will be skipped"
   echo "::endgroup::"
