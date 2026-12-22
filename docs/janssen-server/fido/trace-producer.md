@@ -587,6 +587,9 @@ not prevent the record. If two nodes sweep the same ceremony at the same moment,
 `record_id` on its own chain. Treat `ABANDONED` records as at-least-once when you count them. With a single node, each
 ceremony is reported once.
 
-If a response arrives after the sweep but while the ceremony is still kept (`abandonedRequestExpiration`, one day by
-default), the server rejects it and emits a `FAILURE` record as well. After that the ceremony is deleted, the response
-no longer matches a session, and no further record is emitted.
+A response that arrives after the sweep is rejected. It also produces a `FAILURE` record when it can be matched to
+the ceremony: the response is well-formed, its challenge resolves, and the ceremony is still kept
+(`abandonedRequestExpiration`, one day by default). Rejecting it does not remove the ceremony, so each such response
+produces its own `FAILURE` record until the ceremony expires. A malformed response, for example one without `id`,
+`rawId` or `response`, or with `clientDataJSON` that cannot be parsed, is rejected before the ceremony is looked up and
+produces no record. Neither does a response that arrives after the ceremony has expired.
