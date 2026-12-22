@@ -23,8 +23,8 @@ import jakarta.inject.Inject;
  * Builds the item views of the two investigation queries (MVP+1 §7.4, LOCK-21, LOCK-22) from the
  * indexes and {@link TraceLinkResolver}. The REST layer adds parameter checks, the period, the cursor
  * encoding and the wire shape; this class pages by keyset in the store order
- * {@code (signed_at, record key)}. Links are computed
- * per item with their own store lookups (N+1, shortcut С6 of the plan); the demo pages hold few items.
+ * {@code (signed_at, record key)}. The data the links of a page read is prefetched with a constant
+ * number of store calls, then every item is built from it.
  *
  * @author Yuriy Movchan
  */
@@ -58,7 +58,10 @@ public class TraceInvestigationService {
 	public InvestigationPage<ExecutionItem> findExecutionsByInitiator(String domainId, String issuer, String sub,
 			long fromSecInclusive, long toSecExclusive, IndexPosition after, int limit) {
 		String key = traceKeys.initiatorKey(domainId, issuer, sub);
-		return page(domainId, key, fromSecInclusive, toSecExclusive, after, limit, this::buildExecutionItem);
+		return page(domainId, key, fromSecInclusive, toSecExclusive, after, limit, records -> {
+			TraceLinkResolver.LinkPrefetch prefetch = linkResolver.prefetchAuthenticationLinks(records);
+			return record -> buildExecutionItem(record, prefetch);
+		});
 	}
 
 	/**
@@ -71,11 +74,15 @@ public class TraceInvestigationService {
 	public InvestigationPage<InvocationItem> findInvocationsByResource(String domainId, String resourceType,
 			String resourceId, long fromSecInclusive, long toSecExclusive, IndexPosition after, int limit) {
 		String key = traceKeys.resourceKey(domainId, resourceType, resourceId);
-		return page(domainId, key, fromSecInclusive, toSecExclusive, after, limit, this::buildInvocationItem);
+		return page(domainId, key, fromSecInclusive, toSecExclusive, after, limit, records -> {
+			TraceLinkResolver.LinkPrefetch prefetch = linkResolver.prefetchInvocationLinks(records);
+			return record -> buildInvocationItem(record, prefetch);
+		});
 	}
 
 	private <T> InvestigationPage<T> page(String domainId, String indexKey, long fromSecInclusive,
-			long toSecExclusive, IndexPosition after, int limit, Function<StoredTraceRecord, T> itemBuilder) {
+			long toSecExclusive, IndexPosition after, int limit,
+			Function<List<StoredTraceRecord>, Function<StoredTraceRecord, T>> itemBuilderFactory) {
 		if (limit <= 0) {
 			return new InvestigationPage<>(Collections.emptyList(), null, false);
 		}
@@ -83,6 +90,7 @@ public class TraceInvestigationService {
 				toSecExclusive, after, limit + 1);
 		boolean hasMore = records.size() > limit;
 		List<StoredTraceRecord> pageRecords = hasMore ? records.subList(0, limit) : records;
+		Function<StoredTraceRecord, T> itemBuilder = itemBuilderFactory.apply(pageRecords);
 		List<T> items = new ArrayList<>(pageRecords.size());
 		for (StoredTraceRecord record : pageRecords) {
 			items.add(itemBuilder.apply(record));
@@ -97,13 +105,18 @@ public class TraceInvestigationService {
 
 	/** @param bootstrap an {@code EXECUTION_STARTED} record */
 	public ExecutionItem buildExecutionItem(StoredTraceRecord bootstrap) {
+		return buildExecutionItem(bootstrap, null);
+	}
+
+	private ExecutionItem buildExecutionItem(StoredTraceRecord bootstrap, TraceLinkResolver.LinkPrefetch prefetch) {
 		Objects.requireNonNull(bootstrap, "bootstrap");
 		TraceRecordView view = TraceRecordView.of(bootstrap);
 		return new ExecutionItem(
 				bootstrap.getExecution() == null ? null : bootstrap.getExecution().getExecutionAuthority(),
 				bootstrap.getExecution() == null ? null : bootstrap.getExecution().getTraceExecutionId(),
 				bootstrap.getSignedAt(), view.getWorkloadId(), view.getSessionIssuer(), view.getSessionId(),
-				TraceLink.refOf(bootstrap), linkResolver.resolveAuthenticationLink(bootstrap));
+				TraceLink.refOf(bootstrap), prefetch == null ? linkResolver.resolveAuthenticationLink(bootstrap)
+						: linkResolver.resolveAuthenticationLink(bootstrap, prefetch));
 	}
 
 	/**
@@ -112,10 +125,16 @@ public class TraceInvestigationService {
 	 *         {@code null} for a pending or conflicting bootstrap link
 	 */
 	public InvocationItem buildInvocationItem(StoredTraceRecord invocation) {
+		return buildInvocationItem(invocation, null);
+	}
+
+	private InvocationItem buildInvocationItem(StoredTraceRecord invocation, TraceLinkResolver.LinkPrefetch prefetch) {
 		Objects.requireNonNull(invocation, "invocation");
 		TraceRecordView view = TraceRecordView.of(invocation);
-		TraceLink decision = linkResolver.resolveDecisionLink(invocation);
-		ExecutionLinks execution = linkResolver.resolveExecutionLinks(invocation);
+		TraceLink decision = prefetch == null ? linkResolver.resolveDecisionLink(invocation)
+				: linkResolver.resolveDecisionLink(invocation, prefetch);
+		ExecutionLinks execution = prefetch == null ? linkResolver.resolveExecutionLinks(invocation)
+				: linkResolver.resolveExecutionLinks(invocation, prefetch);
 
 		TraceRecordView.HumanIdentity initiator = execution.getBootstrap() == null || !execution.getBootstrapLink().isResolved() ? null
 				: TraceRecordView.of(execution.getBootstrap()).getHumanSponsor();

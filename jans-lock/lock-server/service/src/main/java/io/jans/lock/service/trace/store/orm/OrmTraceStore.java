@@ -87,6 +87,8 @@ public class OrmTraceStore implements TraceStore {
 
 	static final int CHAIN_POSITION_LOOKUP_BATCH = 100;
 
+	static final int EXECUTION_LOOKUP_BATCH = 50;
+
 	/** Rows (receipts plus records) one {@code insertIngestBatch} may write: the ORM batch guard. */
 	public static final int MAX_INGEST_BATCH_ROWS = SqlOperationService.MAX_BATCH_INSERT_SIZE;
 
@@ -281,9 +283,78 @@ public class OrmTraceStore implements TraceStore {
 		String key = traceKeys.executionKey(exec);
 		Filter filter = Filter.createANDFilter(Filter.createEqualityFilter(ATTR_DOMAIN_ID, exec.getDomainId()),
 				Filter.createEqualityFilter(ATTR_EXEC_KEY, key), Filter.createEqualityFilter(ATTR_EVENT_KIND, eventKind));
-		List<TraceRecordEntry> entries = persistenceEntryManager.findEntries(recordsBase(), TraceRecordEntry.class,
-				filter, null, ATTR_RECEIPT_SEQ, SortOrder.ASCENDING, 0, limit, limit);
+		List<TraceRecordEntry> entries;
+		try {
+			entries = persistenceEntryManager.findEntries(recordsBase(), TraceRecordEntry.class, filter, null,
+					ATTR_RECEIPT_SEQ, SortOrder.ASCENDING, 0, limit, limit);
+		} catch (BasePersistenceException e) {
+			throw new TraceStorageException("read_failed", "Failed to read " + eventKind + " records of an execution", e);
+		}
 		return toStoredList(exec.getDomainId(), entries);
+	}
+
+	/*
+	 * One OR query over the indexed execution key per chunk, sorted by receipt sequence and capped at
+	 * chunk size * limitPerExecution rows. The cap is a prefix of the global order, so an execution with
+	 * limitPerExecution rows in it has its true first rows. If the cap is hit, only the executions with
+	 * fewer rows are read again, one bounded query each: the rows of one execution cannot hide another.
+	 * The exact execution identity of each row decides where it belongs, which drops rows matched for
+	 * another spelling of the domain by a case-insensitive collation.
+	 */
+	@Override
+	public Map<ExecutionIdentity, List<StoredTraceRecord>> findRecordsByExecutionsAndKind(
+			Collection<ExecutionIdentity> executions, String eventKind, int limitPerExecution) {
+		Map<ExecutionIdentity, List<StoredTraceRecord>> result = new LinkedHashMap<>();
+		if (limitPerExecution <= 0) {
+			return result;
+		}
+		List<ExecutionIdentity> distinct = new ArrayList<>(new LinkedHashSet<>(executions));
+		for (int from = 0; from < distinct.size(); from += EXECUTION_LOOKUP_BATCH) {
+			List<ExecutionIdentity> chunk = distinct.subList(from,
+					Math.min(distinct.size(), from + EXECUTION_LOOKUP_BATCH));
+			Set<ExecutionIdentity> requested = new LinkedHashSet<>(chunk);
+			List<Filter> keyFilters = chunk.stream()
+					.map(exec -> Filter.createEqualityFilter(ATTR_EXEC_KEY, traceKeys.executionKey(exec)))
+					.collect(Collectors.toList());
+			Filter filter = Filter.createANDFilter(Filter.createORFilter(keyFilters),
+					Filter.createEqualityFilter(ATTR_EVENT_KIND, eventKind));
+			int cap = chunk.size() * limitPerExecution;
+			List<TraceRecordEntry> entities;
+			try {
+				entities = persistenceEntryManager.findEntries(recordsBase(), TraceRecordEntry.class, filter, null,
+						ATTR_RECEIPT_SEQ, SortOrder.ASCENDING, 0, cap, cap);
+			} catch (BasePersistenceException e) {
+				throw new TraceStorageException("read_failed",
+						"Failed to read bootstraps of " + chunk.size() + " executions", e);
+			}
+			Map<ExecutionIdentity, List<StoredTraceRecord>> found = new LinkedHashMap<>();
+			for (TraceRecordEntry entity : entities) {
+				StoredTraceRecord stored = TraceEntityMapper.toStoredTraceRecord(entity);
+				if (requested.contains(stored.getExecution())) {
+					List<StoredTraceRecord> list = found.computeIfAbsent(stored.getExecution(),
+							e -> new ArrayList<>());
+					if (list.size() < limitPerExecution) {
+						list.add(stored);
+					}
+				}
+			}
+			if (entities.size() >= cap) {
+				for (ExecutionIdentity exec : chunk) {
+					List<StoredTraceRecord> list = found.get(exec);
+					if (list == null || list.size() < limitPerExecution) {
+						List<StoredTraceRecord> exact = findRecordsByExecutionAndKind(exec, eventKind,
+								limitPerExecution);
+						if (exact.isEmpty()) {
+							found.remove(exec);
+						} else {
+							found.put(exec, exact);
+						}
+					}
+				}
+			}
+			result.putAll(found);
+		}
+		return result;
 	}
 
 	@Override
