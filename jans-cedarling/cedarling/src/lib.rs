@@ -445,9 +445,11 @@ impl Cedarling {
         self.authorize_batch(request).await
     }
 
-    /// Authorize multi-issuer request.
-    /// makes authorization decision based on multiple JWT tokens from different issuers
-    pub async fn authorize_multi_issuer(
+    /// Authorize a request using tokens from one or more issuers.
+    ///
+    /// Token processing follows the configured JWT validation and custom token
+    /// processor settings. Policies evaluate the resulting token entities.
+    pub async fn authorize_with_tokens(
         &self,
         request: AuthorizeMultiIssuerRequest,
     ) -> Result<MultiIssuerAuthorizeResult, AuthorizeError> {
@@ -458,7 +460,19 @@ impl Cedarling {
             .await
     }
 
-    /// Authorize a batch of multi-issuer requests against one shared token set.
+    /// Old name of [`Cedarling::authorize_with_tokens`].
+    #[deprecated(
+        since = "2.8.0",
+        note = "Deprecated since 2.8.0, removed in 2.10.0: use `authorize_with_tokens`"
+    )]
+    pub async fn authorize_multi_issuer(
+        &self,
+        request: AuthorizeMultiIssuerRequest,
+    ) -> Result<MultiIssuerAuthorizeResult, AuthorizeError> {
+        self.authorize_with_tokens(request).await
+    }
+
+    /// Authorize a batch against a shared token set from one or more issuers.
     ///
     /// Validates tokens and builds token/issuer entities once, then evaluates
     /// each item with its own resource and context. Results are returned in
@@ -467,7 +481,7 @@ impl Cedarling {
     /// status-list refresh) return `Err(AuthorizeError)`; per-item failures are
     /// returned as `Err(BatchItemError)`, while genuine Cedar denials remain
     /// `Ok(MultiIssuerAuthorizeResult)` with `decision=false`.
-    pub async fn authorize_multi_issuer_batch(
+    pub async fn authorize_with_tokens_batch(
         &self,
         request: BatchAuthorizeMultiIssuerRequest,
     ) -> Result<
@@ -479,6 +493,21 @@ impl Cedarling {
             .load()
             .authorize_multi_issuer_batch(&request, processor.as_ref().map(|h| &h.0))
             .await
+    }
+
+    /// Old name of [`Cedarling::authorize_with_tokens_batch`].
+    #[deprecated(
+        since = "2.8.0",
+        note = "Deprecated since 2.8.0, removed in 2.10.0: use `authorize_with_tokens_batch`"
+    )]
+    pub async fn authorize_multi_issuer_batch(
+        &self,
+        request: BatchAuthorizeMultiIssuerRequest,
+    ) -> Result<
+        BatchAuthorizeResponse<Result<MultiIssuerAuthorizeResult, BatchItemError>>,
+        AuthorizeError,
+    > {
+        self.authorize_with_tokens_batch(request).await
     }
 
     /// Returns metadata for all policies whose scope constraints are compatible

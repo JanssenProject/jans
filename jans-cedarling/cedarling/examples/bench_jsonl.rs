@@ -314,7 +314,7 @@ fn build_bench_fn<'a>(
             );
             Ok(Box::new(move || {
                 runtime
-                    .block_on(cedarling.authorize_multi_issuer(req.clone()))
+                    .block_on(cedarling.authorize_with_tokens(req.clone()))
                     .map(|r| r.decision)
                     .map_err(|e| e.to_string())
             }))
@@ -356,7 +356,7 @@ fn build_bench_fn<'a>(
             let items: Vec<BatchItem> = (0..scenario.item_count).map(|_| item.clone()).collect();
             let req = BatchAuthorizeMultiIssuerRequest::new(tokens, items);
             Ok(Box::new(move || {
-                match runtime.block_on(cedarling.authorize_multi_issuer_batch(req.clone())) {
+                match runtime.block_on(cedarling.authorize_with_tokens_batch(req.clone())) {
                     Ok(resp) => Ok(!resp.results.is_empty()
                         && resp
                             .results

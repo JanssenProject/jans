@@ -568,7 +568,7 @@ impl Cedarling {
 
         let result = self
             .inner
-            .authorize_multi_issuer(core_request)
+            .authorize_with_tokens(core_request)
             .map_err(|e| AuthorizeError::AuthorizationFailed {
                 error_msg: e.to_string(),
             })?;
@@ -652,7 +652,7 @@ impl Cedarling {
         };
         let response = self
             .inner
-            .authorize_multi_issuer_batch(core_request)
+            .authorize_with_tokens_batch(core_request)
             .map_err(|e| AuthorizeError::AuthorizationFailed {
                 error_msg: e.to_string(),
             })?;

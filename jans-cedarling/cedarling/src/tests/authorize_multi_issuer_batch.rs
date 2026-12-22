@@ -7,7 +7,10 @@ use super::utils::cedarling_util::get_cedarling_with_callback;
 use super::utils::*;
 use crate::authz::BatchValidationError;
 use crate::authz::request::{BatchAuthorizeMultiIssuerRequest, BatchItem, EntityData, TokenInput};
-use crate::{BatchItemError, Cedarling, MultiIssuerAuthorizeResult};
+use crate::{
+    AuthorizeMultiIssuerRequest, BatchAuthorizeResponse, BatchItemError, Cedarling, LogStorage,
+    MultiIssuerAuthorizeResult,
+};
 use serde_json::json;
 
 fn expect_ok(
@@ -77,6 +80,203 @@ fn denying_item(id: &str) -> BatchItem {
     }
 }
 
+fn compatibility_tokens() -> Vec<TokenInput> {
+    vec![
+        dolphin_userinfo_token(),
+        TokenInput::new("Nope::Token".to_string(), "malformed-token".to_string()),
+    ]
+}
+
+fn single_token_request(id: &str) -> AuthorizeMultiIssuerRequest {
+    let item = denying_item(id);
+    AuthorizeMultiIssuerRequest::new_with_fields(
+        compatibility_tokens(),
+        item.resource,
+        item.action,
+        Some(item.context),
+    )
+}
+
+fn assert_compatible_result(
+    logs: &impl LogStorage,
+    canonical: &MultiIssuerAuthorizeResult,
+    legacy: &MultiIssuerAuthorizeResult,
+) {
+    let mut canonical_json = serde_json::to_value(canonical).expect("result should serialize");
+    let mut legacy_json = serde_json::to_value(legacy).expect("legacy result should serialize");
+    canonical_json
+        .as_object_mut()
+        .expect("result is an object")
+        .remove("request_id");
+    legacy_json
+        .as_object_mut()
+        .expect("result is an object")
+        .remove("request_id");
+    assert_eq!(
+        canonical_json, legacy_json,
+        "aliases must preserve the response except for generated IDs"
+    );
+    assert_ne!(
+        canonical.request_id, legacy.request_id,
+        "each call must generate its own request ID"
+    );
+    assert_eq!(
+        canonical.dropped_tokens.len(),
+        1,
+        "the malformed token must remain in the drop report"
+    );
+    for result in [canonical, legacy] {
+        assert!(
+            !logs.get_logs_by_request_id(&result.request_id).is_empty(),
+            "each alias must retain request-log correlation"
+        );
+    }
+}
+
+fn assert_compatible_batch(
+    logs: &impl LogStorage,
+    canonical: &BatchAuthorizeResponse<Result<MultiIssuerAuthorizeResult, BatchItemError>>,
+    legacy: &BatchAuthorizeResponse<Result<MultiIssuerAuthorizeResult, BatchItemError>>,
+) {
+    assert_ne!(
+        canonical.batch_id, legacy.batch_id,
+        "each batch call must generate its own batch ID"
+    );
+    assert_eq!(canonical.results.len(), 2, "batch must return both items");
+    assert_eq!(
+        canonical.results.len(),
+        legacy.results.len(),
+        "aliases must preserve batch length"
+    );
+    for (i, (current, old)) in canonical.results.iter().zip(&legacy.results).enumerate() {
+        let current = expect_ok(current, i);
+        assert_eq!(
+            current.decision,
+            i == 0,
+            "batch must preserve allow/deny order"
+        );
+        assert_compatible_result(logs, current, expect_ok(old, i));
+    }
+    for response in [canonical, legacy] {
+        assert_eq!(
+            logs.get_logs_by_request_id_and_tag(&response.batch_id.to_string(), "Decision")
+                .len(),
+            2,
+            "each alias must retain batch-log correlation"
+        );
+    }
+}
+
+#[tokio::test]
+#[allow(deprecated)] // Exercise the compatibility names until their removal.
+async fn token_authorization_aliases_preserve_results_and_logs() {
+    let cedarling = get_cedarling_for_multi_issuer_tests().await;
+    for id in ["ApprovedDolphinFoods", "other-resource"] {
+        let request = single_token_request(id);
+        let canonical = cedarling
+            .authorize_with_tokens(request.clone())
+            .await
+            .expect("canonical call should succeed");
+        let legacy = cedarling
+            .authorize_multi_issuer(request)
+            .await
+            .expect("legacy call should succeed");
+        assert_eq!(
+            canonical.decision,
+            id == "ApprovedDolphinFoods",
+            "decision must follow the policy"
+        );
+        assert_compatible_result(&cedarling, &canonical, &legacy);
+    }
+    let request = BatchAuthorizeMultiIssuerRequest::new(
+        compatibility_tokens(),
+        vec![allowing_item(), denying_item("other-resource")],
+    );
+    let canonical = cedarling
+        .authorize_with_tokens_batch(request.clone())
+        .await
+        .expect("canonical batch should succeed");
+    let legacy = cedarling
+        .authorize_multi_issuer_batch(request)
+        .await
+        .expect("legacy batch should succeed");
+    assert_compatible_batch(&cedarling, &canonical, &legacy);
+}
+
+#[tokio::test]
+#[allow(deprecated)] // Exercise validation through the compatibility names.
+async fn token_authorization_aliases_preserve_validation_errors() {
+    let cedarling = get_cedarling_for_multi_issuer_tests().await;
+    let mut request = single_token_request("ApprovedDolphinFoods");
+    request.tokens.clear();
+    for result in [
+        cedarling.authorize_with_tokens(request.clone()).await,
+        cedarling.authorize_multi_issuer(request).await,
+    ] {
+        let error = result.expect_err("empty tokens must fail for either name");
+        assert!(
+            matches!(
+                error,
+                crate::AuthorizeError::MultiIssuerValidation(
+                    crate::authz::MultiIssuerValidationError::EmptyTokenArray
+                )
+            ),
+            "both names must report EmptyTokenArray: {error:?}"
+        );
+    }
+    let request = BatchAuthorizeMultiIssuerRequest::new(vec![], vec![allowing_item()]);
+    for result in [
+        cedarling.authorize_with_tokens_batch(request.clone()).await,
+        cedarling.authorize_multi_issuer_batch(request).await,
+    ] {
+        let error = result.expect_err("empty batch tokens must fail for either name");
+        assert!(
+            matches!(
+                error,
+                crate::AuthorizeError::BatchValidation(BatchValidationError::EmptyTokens)
+            ),
+            "both names must report EmptyTokens: {error:?}"
+        );
+    }
+}
+
+#[cfg(feature = "blocking")]
+#[test]
+#[allow(deprecated)] // Exercise the blocking compatibility names until their removal.
+fn blocking_token_authorization_aliases_preserve_results_and_logs() {
+    let config = super::utils::cedarling_util::get_config(PolicyStoreSource::Yaml(
+        include_str!("../../../test_files/policy-store-multi-issuer-basic.yaml").to_string(),
+    ));
+    let cedarling =
+        crate::blocking::Cedarling::new(&config).expect("blocking client should initialize");
+    for id in ["ApprovedDolphinFoods", "other-resource"] {
+        let request = single_token_request(id);
+        let canonical = cedarling
+            .authorize_with_tokens(request.clone())
+            .expect("canonical blocking call should succeed");
+        let legacy = cedarling
+            .authorize_multi_issuer(request)
+            .expect("legacy blocking call should succeed");
+        assert_eq!(
+            canonical.decision,
+            id == "ApprovedDolphinFoods",
+            "blocking decision must follow the policy"
+        );
+        assert_compatible_result(&cedarling, &canonical, &legacy);
+    }
+    let request = BatchAuthorizeMultiIssuerRequest::new(
+        compatibility_tokens(),
+        vec![allowing_item(), denying_item("other-resource")],
+    );
+    let canonical = cedarling
+        .authorize_with_tokens_batch(request.clone())
+        .expect("canonical blocking batch should succeed");
+    let legacy = cedarling
+        .authorize_multi_issuer_batch(request)
+        .expect("legacy blocking batch should succeed");
+    assert_compatible_batch(&cedarling, &canonical, &legacy);
+}
+
 /// Happy path: N=1 batch behaves like a single-item call.
 #[tokio::test]
 async fn batch_multi_issuer_single_item_allow() {
@@ -88,7 +288,7 @@ async fn batch_multi_issuer_single_item_allow() {
     );
 
     let response = cedarling
-        .authorize_multi_issuer_batch(request)
+        .authorize_with_tokens_batch(request)
         .await
         .expect("batch should be processed");
 
@@ -117,7 +317,7 @@ async fn batch_multi_issuer_alternating_decisions_preserve_order() {
 
     let request = BatchAuthorizeMultiIssuerRequest::new(vec![dolphin_userinfo_token()], items);
     let response = cedarling
-        .authorize_multi_issuer_batch(request)
+        .authorize_with_tokens_batch(request)
         .await
         .expect("batch should be processed");
 
@@ -142,7 +342,7 @@ async fn batch_multi_issuer_n25_all_allow() {
     let request = BatchAuthorizeMultiIssuerRequest::new(vec![dolphin_userinfo_token()], items);
 
     let response = cedarling
-        .authorize_multi_issuer_batch(request)
+        .authorize_with_tokens_batch(request)
         .await
         .expect("batch should be processed");
 
@@ -160,7 +360,7 @@ async fn batch_multi_issuer_empty_tokens_rejected() {
     let request = BatchAuthorizeMultiIssuerRequest::new(vec![], vec![allowing_item()]);
 
     let err = cedarling
-        .authorize_multi_issuer_batch(request)
+        .authorize_with_tokens_batch(request)
         .await
         .expect_err("empty tokens should be rejected");
 
@@ -181,7 +381,7 @@ async fn batch_multi_issuer_empty_items_rejected() {
     let request = BatchAuthorizeMultiIssuerRequest::new(vec![dolphin_userinfo_token()], vec![]);
 
     let err = cedarling
-        .authorize_multi_issuer_batch(request)
+        .authorize_with_tokens_batch(request)
         .await
         .expect_err("empty items should be rejected");
 
@@ -211,7 +411,7 @@ async fn batch_multi_issuer_non_object_context_rejected() {
     );
 
     let err = cedarling
-        .authorize_multi_issuer_batch(request)
+        .authorize_with_tokens_batch(request)
         .await
         .expect_err("non-object context should be rejected");
 
@@ -246,7 +446,7 @@ async fn batch_multi_issuer_bad_action_surfaces_error_only_at_that_item() {
     );
 
     let response = cedarling
-        .authorize_multi_issuer_batch(request)
+        .authorize_with_tokens_batch(request)
         .await
         .expect("batch succeeds even when one item has a bad action");
 
@@ -296,7 +496,7 @@ async fn batch_multi_issuer_dropped_token_repeats_on_every_item() {
     );
 
     let response = cedarling
-        .authorize_multi_issuer_batch(request)
+        .authorize_with_tokens_batch(request)
         .await
         .expect("batch should be processed");
 

@@ -277,9 +277,9 @@ impl TokenCache {
 /// What a cached token was checked as; part of its cache key.
 #[derive(Hash, Clone, PartialEq)]
 pub(crate) enum TokenKind<'a> {
-    /// A token that's provided by the user through the [`authorize_multi_issuer`] function.
+    /// A token supplied through [`authorize_with_tokens`].
     ///
-    /// [`authorize_multi_issuer`]: crate::Cedarling::authorize_multi_issuer
+    /// [`authorize_with_tokens`]: crate::Cedarling::authorize_with_tokens
     AuthorizeMultiIssuer(Cow<'a, str>),
     /// A custom (non-JWT) token processed by a [`CustomTokenProcessor`](crate::CustomTokenProcessor),
     /// under the [`TokenTypes::generation`](crate::common::policy_store::TokenTypes::generation)

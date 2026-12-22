@@ -185,7 +185,7 @@ fn bench_multi_issuer_batch(
     n: usize,
 ) {
     let trial = runtime
-        .block_on(cedarling.authorize_multi_issuer_batch(request.clone()))
+        .block_on(cedarling.authorize_with_tokens_batch(request.clone()))
         .expect("trial multi-issuer batch must succeed — fixture should Allow");
     assert_eq!(trial.results.len(), n, "batch size must match");
     assert!(
@@ -201,7 +201,7 @@ fn bench_multi_issuer_batch(
             || req.clone(),
             |owned| async move {
                 cedarling
-                    .authorize_multi_issuer_batch(owned)
+                    .authorize_with_tokens_batch(owned)
                     .await
                     .expect("multi-issuer batch must process all items without error")
             },
@@ -219,7 +219,7 @@ fn bench_multi_issuer_sequence(
 ) {
     for r in requests {
         let trial = runtime
-            .block_on(cedarling.authorize_multi_issuer(r.clone()))
+            .block_on(cedarling.authorize_with_tokens(r.clone()))
             .expect("trial multi-issuer single must Allow — verify fixture");
         assert!(
             trial.decision,
@@ -233,7 +233,7 @@ fn bench_multi_issuer_sequence(
             |owned| async move {
                 for r in owned {
                     let _ = cedarling
-                        .authorize_multi_issuer(r)
+                        .authorize_with_tokens(r)
                         .await
                         .expect("multi-issuer single call must not fail");
                 }

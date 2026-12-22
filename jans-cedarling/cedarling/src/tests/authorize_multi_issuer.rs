@@ -66,7 +66,7 @@ async fn test_single_dolphin_userinfo_token_role_mapping() {
     );
 
     let authz_result = cedarling
-        .authorize_multi_issuer(request)
+        .authorize_with_tokens(request)
         .await
         .expect("Dolphin Userinfo_token token authorization should succeed");
 
@@ -125,7 +125,7 @@ async fn test_single_dolphin_access_token_authorization() {
     );
 
     let authz_result = cedarling
-        .authorize_multi_issuer(request)
+        .authorize_with_tokens(request)
         .await
         .expect("Dolphin access token authorization should succeed");
 
@@ -183,7 +183,7 @@ async fn test_authorize_multi_issuer_single_token_with_default_resource() {
         None,
     );
 
-    let authz_result = cedarling.authorize_multi_issuer(request).await.expect(
+    let authz_result = cedarling.authorize_with_tokens(request).await.expect(
         "Dolphin access token authorization should succeed, maybe default entity is not loaded",
     );
 
@@ -230,7 +230,7 @@ async fn test_single_acme_access_token_authorization() {
     );
 
     let authz_result = cedarling
-        .authorize_multi_issuer(request)
+        .authorize_with_tokens(request)
         .await
         .expect("Acme access token authorization should succeed");
 
@@ -288,7 +288,7 @@ async fn test_single_dolphin_custom_token_authorization() {
     );
 
     let authz_result = cedarling
-        .authorize_multi_issuer(request)
+        .authorize_with_tokens(request)
         .await
         .expect("Dolphin custom token authorization should succeed");
 
@@ -345,7 +345,7 @@ async fn test_unknown_mapping_is_dropped_without_failing_the_request() {
     );
 
     let authz_result = cedarling
-        .authorize_multi_issuer(request)
+        .authorize_with_tokens(request)
         .await
         .expect("an unknown mapping must not fail the whole request");
 
@@ -458,7 +458,7 @@ async fn test_multiple_tokens_from_different_issuers() {
     );
 
     let authz_result = cedarling
-        .authorize_multi_issuer(request)
+        .authorize_with_tokens(request)
         .await
         .expect("Multi-token authorization should succeed");
 
@@ -504,7 +504,7 @@ async fn test_or_logic_acme_token_has_required_scope() {
     );
 
     let result = cedarling
-        .authorize_multi_issuer(request)
+        .authorize_with_tokens(request)
         .await
         .expect("Authorization should succeed with Acme token having write:documents scope");
 
@@ -550,7 +550,7 @@ async fn test_or_logic_dolphin_token_has_required_scope() {
     );
 
     let result = cedarling
-        .authorize_multi_issuer(request)
+        .authorize_with_tokens(request)
         .await
         .expect("Authorization should succeed with Dolphin token having write:documents scope");
     assert!(
@@ -606,7 +606,7 @@ async fn test_or_logic_both_tokens_have_scope() {
     );
 
     let result = cedarling
-        .authorize_multi_issuer(request)
+        .authorize_with_tokens(request)
         .await
         .expect("Authorization should succeed when both tokens have the scope");
 
@@ -663,7 +663,7 @@ async fn test_or_logic_neither_token_has_scope() {
     );
 
     let result = cedarling
-        .authorize_multi_issuer(request)
+        .authorize_with_tokens(request)
         .await
         .expect("Authorization should execute successfully");
     assert!(
@@ -719,7 +719,7 @@ async fn test_and_logic_both_tokens_with_required_attributes() {
     );
 
     let result = cedarling
-        .authorize_multi_issuer(request)
+        .authorize_with_tokens(request)
         .await
         .expect("Authorization should succeed when both tokens have required attributes");
     assert!(
@@ -764,7 +764,7 @@ async fn test_and_logic_only_one_token_present() {
     );
 
     let result = cedarling
-        .authorize_multi_issuer(request)
+        .authorize_with_tokens(request)
         .await
         .expect("Authorization should execute successfully");
     assert!(
@@ -820,7 +820,7 @@ async fn test_and_logic_both_tokens_missing_required_attributes() {
     );
 
     let result = cedarling
-        .authorize_multi_issuer(request)
+        .authorize_with_tokens(request)
         .await
         .expect("Authorization should execute successfully");
     assert!(
@@ -865,7 +865,7 @@ async fn test_custom_dolphin_token_with_waiver() {
     );
 
     let result = cedarling
-        .authorize_multi_issuer(request)
+        .authorize_with_tokens(request)
         .await
         .expect("Authorization should succeed with custom DolphinToken");
 
@@ -911,7 +911,7 @@ async fn test_custom_token_without_required_claim() {
     );
 
     let result = cedarling
-        .authorize_multi_issuer(request)
+        .authorize_with_tokens(request)
         .await
         .expect("Authorization should execute successfully");
 
@@ -968,7 +968,7 @@ async fn test_multiple_custom_token_types_together() {
     );
 
     let result = cedarling
-        .authorize_multi_issuer(request)
+        .authorize_with_tokens(request)
         .await
         .expect("Authorization should succeed with multiple custom and standard tokens");
     assert!(
@@ -1015,7 +1015,7 @@ async fn test_custom_token_with_complex_nested_claims() {
         None,
     );
 
-    let result = cedarling.authorize_multi_issuer(request).await.expect(
+    let result = cedarling.authorize_with_tokens(request).await.expect(
         "Authorization should succeed with complex custom token containing multiple claims",
     );
     assert!(
@@ -1075,7 +1075,7 @@ async fn test_mix_of_standard_and_custom_tokens() {
     );
 
     let result = cedarling
-        .authorize_multi_issuer(request)
+        .authorize_with_tokens(request)
         .await
         .expect("Authorization should succeed with mix of standard and custom token types");
 
@@ -1106,7 +1106,7 @@ async fn test_validation_empty_token_array() {
         None,
     );
 
-    let result = cedarling.authorize_multi_issuer(request).await;
+    let result = cedarling.authorize_with_tokens(request).await;
     assert!(result.is_err(), "Should fail with empty token array");
 }
 
@@ -1158,7 +1158,7 @@ async fn test_validation_non_deterministic_tokens() {
     );
 
     let result = cedarling
-        .authorize_multi_issuer(request)
+        .authorize_with_tokens(request)
         .await
         .expect("Should handle non-deterministic tokens gracefully (keep first, skip duplicates)");
 
@@ -1236,7 +1236,7 @@ async fn test_validation_same_type_different_issuers() {
     );
 
     let result = cedarling
-        .authorize_multi_issuer(request)
+        .authorize_with_tokens(request)
         .await
         .expect("Should accept same token type from different issuers");
 
@@ -1293,7 +1293,7 @@ async fn test_validation_different_types_same_issuer() {
     );
 
     let result = cedarling
-        .authorize_multi_issuer(request)
+        .authorize_with_tokens(request)
         .await
         .expect("Should accept different token types from same issuer");
 
@@ -1339,7 +1339,7 @@ async fn test_validation_graceful_degradation_invalid_token() {
         None,
     );
 
-    let result = cedarling.authorize_multi_issuer(request).await.expect(
+    let result = cedarling.authorize_with_tokens(request).await.expect(
         "Should succeed gracefully when some tokens are invalid (ignore invalid, process valid)",
     );
 
@@ -1393,7 +1393,7 @@ async fn test_validation_empty_mapping_string() {
     );
 
     // The request should validate and catch empty mapping
-    let result = cedarling.authorize_multi_issuer(request_result).await;
+    let result = cedarling.authorize_with_tokens(request_result).await;
     assert!(
         result.is_err(),
         "Should fail when TokenInput has empty mapping string"
@@ -1424,7 +1424,7 @@ async fn test_validation_empty_payload() {
         None,
     );
 
-    let result = cedarling.authorize_multi_issuer(request_result).await;
+    let result = cedarling.authorize_with_tokens(request_result).await;
     assert!(
         result.is_err(),
         "Should fail when TokenInput has empty payload"
@@ -1477,7 +1477,7 @@ async fn test_token_iss_with_trailing_slash_matches_normalized_issuer() {
         None,
     );
 
-    let authz_result = cedarling.authorize_multi_issuer(request).await.expect(
+    let authz_result = cedarling.authorize_with_tokens(request).await.expect(
         "Token with trailing slash in iss claim should validate against \
          normalized trusted issuer config",
     );
@@ -1524,7 +1524,7 @@ async fn test_resource_entity_build_failure_logs_error() {
         None,
     );
 
-    let result = cedarling.authorize_multi_issuer(request).await;
+    let result = cedarling.authorize_with_tokens(request).await;
     assert!(
         result.is_err(),
         "Should fail when resource entity type is invalid"
@@ -1582,7 +1582,7 @@ async fn test_invalid_input_token_is_dropped_with_reason() {
     );
 
     let result = cedarling
-        .authorize_multi_issuer(request)
+        .authorize_with_tokens(request)
         .await
         .expect("a malformed sibling token must not fail the whole request");
 

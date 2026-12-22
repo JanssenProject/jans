@@ -389,7 +389,7 @@ impl Cedarling {
             .map_err(|e| Error::new(format!("invalid request JSON: {e}")))?;
         let result = self
             .instance
-            .authorize_multi_issuer(cedar_request)
+            .authorize_with_tokens(cedar_request)
             .await
             .map_err(Error::new)?;
         Ok(result.into())
@@ -467,7 +467,7 @@ impl Cedarling {
             .map_err(|e| Error::new(format!("invalid request JSON: {e}")))?;
         let response = self
             .instance
-            .authorize_multi_issuer_batch(cedar_request)
+            .authorize_with_tokens_batch(cedar_request)
             .await
             .map_err(Error::new)?;
         Ok(response.into())

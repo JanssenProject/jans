@@ -36,7 +36,7 @@ fn authorize_multi_issuer(c: &mut Criterion) {
 
     // Validate that the authorization request executes correctly before benchmarking
     let validation_result = runtime
-        .block_on(cedarling.authorize_multi_issuer(request.clone()))
+        .block_on(cedarling.authorize_with_tokens(request.clone()))
         .expect("authorization validation should succeed");
     assert!(
         validation_result.decision,
@@ -50,7 +50,7 @@ fn authorize_multi_issuer(c: &mut Criterion) {
             b.to_async(rt).iter(|| {
                 let req = black_box(request.clone());
                 async {
-                    let result = cedarling.authorize_multi_issuer(req).await;
+                    let result = cedarling.authorize_with_tokens(req).await;
                     match result {
                         Ok(v) => {
                             assert!(v.decision, "should be true");

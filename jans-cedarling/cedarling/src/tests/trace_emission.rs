@@ -366,7 +366,7 @@ async fn acceptance_5_no_deferred_fields() {
     let token = dolphin_token();
 
     cedarling
-        .authorize_multi_issuer(
+        .authorize_with_tokens(
             AuthorizeMultiIssuerRequest::new_with_fields(
                 vec![token.clone()],
                 entity("Dolphin::Resource", "d1"),

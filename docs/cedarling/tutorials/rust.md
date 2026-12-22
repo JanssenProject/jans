@@ -126,7 +126,9 @@ Cedarling provides two main interfaces for performing authorization checks: **To
 
 #### Token-Based Authorization (Multi-Issuer)
 
-For token-based authorization, use `authorize_multi_issuer` which processes JWT tokens and maps them to Cedar entities.
+Use `authorize_with_tokens` for tokens from one or more issuers. Cedarling processes tokens according to its JWT validation and custom token processor settings, then evaluates policies against the resulting Cedar entities.
+
+The asynchronous and blocking clients expose this method. Version 2.8.0 deprecates `authorize_multi_issuer` and `authorize_multi_issuer_batch` for removal in 2.10.0. Request and response types keep their existing names.
 
 **1. Prepare tokens**
 
@@ -182,9 +184,10 @@ let request = AuthorizeMultiIssuerRequest {
     action,
     resource,
     context: Some(context),
+    options: Default::default(),
 };
 
-let result = cedarling.authorize_multi_issuer(request).await?;
+let result = cedarling.authorize_with_tokens(request).await?;
 
 match result.decision {
     true => println!("Access granted"),
@@ -328,7 +331,7 @@ for (i, r) in response.results.iter().enumerate() {
 }
 ```
 
-For multi-issuer, swap `BatchAuthorizeUnsignedRequest::new(Some(principal), items)` for `BatchAuthorizeMultiIssuerRequest::new(tokens, items)` and call `authorize_multi_issuer_batch`. See [Batch Authorization](../reference/cedarling-authz.md#batch-authorization) for the request / response shape, failure model, and `BatchItemError` variant list.
+For token-based batches, construct `BatchAuthorizeMultiIssuerRequest::new(tokens, items)` and call `authorize_with_tokens_batch`. See [Batch authorization](../reference/cedarling-authz.md#batch-authorization) for request and response fields, failure handling, and `BatchItemError` variants.
 
 ### Logging
 
