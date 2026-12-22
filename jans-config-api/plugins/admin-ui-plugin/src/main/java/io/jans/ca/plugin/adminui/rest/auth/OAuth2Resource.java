@@ -38,8 +38,9 @@ public class OAuth2Resource {
 
     // bounds fetches of the published JWKS on signature misses
     private static final long PUBLISHED_JWKS_TTL_MILLIS = 60_000;
+    private static final long PUBLISHED_JWKS_RETRY_MILLIS = 5_000;
     private static JSONWebKeySet publishedJwks;
-    private static long publishedJwksFetchedAt;
+    private static long publishedJwksAttemptAt;
     //appType: admin-ui, ads
     static final String SESSION = "/{appType}/oauth2/session";
     static final String USER_DN_VARIABLE = "/{userDn}";
@@ -171,23 +172,32 @@ public class OAuth2Resource {
 
     private JSONWebKeySet getPublishedJwks() {
         synchronized (OAuth2Resource.class) {
-            if (System.currentTimeMillis() - publishedJwksFetchedAt < PUBLISHED_JWKS_TTL_MILLIS) {
+            long now = System.currentTimeMillis();
+            long ttl = publishedJwks != null ? PUBLISHED_JWKS_TTL_MILLIS : PUBLISHED_JWKS_RETRY_MILLIS;
+            if (now - publishedJwksAttemptAt < ttl) {
                 return publishedJwks;
             }
             // cleared first so a failed refresh never leaves an expired key set in use
             publishedJwks = null;
-            publishedJwksFetchedAt = System.currentTimeMillis();
+            publishedJwksAttemptAt = now;
             AppConfiguration authConfig = configurationService.find();
             String jwksUri = authConfig.getJwksUri();
-            if (StringUtils.startsWith(jwksUri, authConfig.getIssuer())) {
-                jwksUri = authUtil.resolveAuthServerUrl(jwksUri);
-            }
-            if (!StringUtils.startsWithIgnoreCase(jwksUri, "https://")) {
+            if (!isHttps(jwksUri)) {
                 return null;
+            }
+            if (StringUtils.startsWith(jwksUri, authConfig.getIssuer())) {
+                String resolved = authUtil.resolveAuthServerUrl(jwksUri);
+                if (isHttps(resolved)) {
+                    jwksUri = resolved;
+                }
             }
             publishedJwks = AuthClientFactory.getJSONWebKeys(jwksUri);
             return publishedJwks;
         }
+    }
+
+    private static boolean isHttps(String uri) {
+        return StringUtils.startsWithIgnoreCase(uri, "https://");
     }
 
     private static boolean isAsymmetricAlgorithm(SignatureAlgorithm signatureAlgorithm) {
