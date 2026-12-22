@@ -99,13 +99,19 @@ with a warning in the log, and the breaker remains enabled.
 
 With the breaker on, every failed login is reported as a connection failure, and the
 `NATIVE_PERSISTENCE` cache raises `ConnectionException` for it on reads and writes.
-Removing an entry only logs the failure. With the breaker off, a failed login keeps
-the driver's own error code. The cache then recognizes an unavailable database by the
-SQLState classes 08, 28 and 53, the codes 57P01 to 57P03, and the JDBC connection
-exception types. A login refused for another reason, such as a missing database
-(PostgreSQL `3D000`, MySQL `42000`), is then treated as a missing entry again. A
-lookup returns nothing and a failed write is only logged. Keep the breaker enabled
-unless you need the previous behavior. See
+Removing an entry only logs the failure. With the breaker on or off, the cache also
+treats the database as unavailable when the pool cannot lend a connection: either none
+became free within `connection.pool.max-wait-time-millis`, or a new one failed
+validation.
+
+With the breaker off, a failed login keeps the driver's own error code. The cache then
+recognizes an unavailable database by the SQLState classes 08, 28 and 53, the codes
+57P01 to 57P03, and the JDBC connection exception types. Any other refused login, such
+as one to a missing database (PostgreSQL `3D000`, MySQL `42000`), does not raise
+`ConnectionException`. A lookup then returns nothing and a failed `put` is only logged.
+Checks that rely on the cache, such as the replay check for DPoP proofs, can then accept
+a request that they should reject. Keep the breaker enabled unless you need new
+connections opened without the pause and the extra validation. See
 [Cache configuration](../../config-guide/auth-server-config/cache-configuration.md#native-persistence-cache-storage).
 
 The setting applies to the connection pool of the persistence layer. The pool of the PostgreSQL message

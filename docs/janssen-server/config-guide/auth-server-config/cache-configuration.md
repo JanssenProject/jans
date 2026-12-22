@@ -59,6 +59,9 @@ of resources, such as too many connections. Custom scripts and Agama flows that 
 the cache service receive the same exception. For each lookup that fails this way,
 `get` and `hasKey` also log a warning. Removing an entry is best effort: the failure
 is logged and the call returns.
+With `connection.pool.circuit-breaker-enabled=false`, some refused logins, such as one
+to a missing database, do not raise the exception. A lookup then returns nothing and a
+failed `put` is only logged.
 
 When `put` updates before inserting (the default on SQL, unless
 `disableAttemptUpdateBeforeInsert` is set), it inserts an entry after a failed update
