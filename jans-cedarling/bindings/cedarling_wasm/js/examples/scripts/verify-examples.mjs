@@ -12,6 +12,7 @@ import { preview } from "vite";
 
 import { runCedarling } from "../shared/run-cedarling.mjs";
 import { runTraceDemo } from "../shared/run-trace.mjs";
+import { verifyWorkerLifecycle } from "./verify-worker-lifecycle.mjs";
 import {
   assertTraceRecords,
   runTraceTest,
@@ -351,4 +352,5 @@ try {
   await browser.close();
 }
 await checkWorker();
+await verifyWorkerLifecycle();
 console.log("Cedarling examples passed");

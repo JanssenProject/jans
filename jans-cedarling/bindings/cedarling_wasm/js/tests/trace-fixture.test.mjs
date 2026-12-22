@@ -625,6 +625,90 @@ function reportingClient(events) {
   };
 }
 
+for (const outcome of [
+  "success",
+  "initialization failure",
+  "reporting failure",
+]) {
+  test(`TRACE queues overlapping demos after ${outcome}`, async () => {
+    const original = globalThis.fetch;
+    const started = Promise.withResolvers();
+    const release = Promise.withResolvers();
+    const events = [];
+    const failure = new Error(outcome);
+    let firstFetch;
+    let secondFetch;
+    const first = runTraceDemo(
+      async () => {
+        firstFetch = globalThis.fetch;
+        events.push("first initialized");
+        started.resolve();
+        await release.promise;
+        if (outcome === "initialization failure") throw failure;
+        return reportingClient(events);
+      },
+      new Uint8Array(),
+      () => {
+        if (outcome === "reporting failure") throw failure;
+      },
+    ).finally(() => events.push("first settled"));
+    await started.promise;
+    const second = runTraceDemo(async () => {
+      secondFetch = globalThis.fetch;
+      events.push("second initialized");
+      return reportingClient(events);
+    }, new Uint8Array());
+    const completed = Promise.allSettled([first, second]);
+    await Promise.resolve();
+    const initializedEarly = events.includes("second initialized");
+    release.resolve();
+    const results = await completed;
+
+    assert.equal(
+      initializedEarly,
+      false,
+      "A queued demo must wait for the active demo to finish",
+    );
+    assert.deepEqual(
+      results.map((result) => result.status),
+      [outcome === "success" ? "fulfilled" : "rejected", "fulfilled"],
+      "Each demo must retain its own outcome without blocking the next run",
+    );
+    if (outcome === "success") {
+      assert.notEqual(
+        results[0].value,
+        results[1].value,
+        "Queued demos must return separate result collections",
+      );
+      assert.notEqual(
+        results[0].value.at(-1).value,
+        results[1].value.at(-1).value,
+        "Each demo must report its own mock acceptance collection",
+      );
+    } else {
+      assert.equal(
+        results[0].reason,
+        failure,
+        "Queue recovery must preserve the original failure",
+      );
+    }
+    assert.ok(
+      events.indexOf("first settled") < events.indexOf("second initialized"),
+      "The complete first lifecycle must finish before the second initializes",
+    );
+    assert.notEqual(
+      firstFetch,
+      secondFetch,
+      "Queued demos must install independent fixture transports",
+    );
+    assert.equal(
+      globalThis.fetch,
+      original,
+      "The queue must restore fetch after both demos finish",
+    );
+  });
+}
+
 test("TRACE reports delivery after shutdown and releases its metrics snapshot", async () => {
   const events = [];
   let configuration;
