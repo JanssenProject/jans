@@ -450,6 +450,20 @@ Content-Type: application/json
 
 
 
+#### Submit TRACE Records
+
+```http
+POST /jans-lock/api/v1/audit/trace
+Authorization: Bearer <access_token>
+Content-Type: application/json
+```
+
+The path is relative to the Lock host, for example `https://lock-server.example.com`. The full URL is published as
+`trace_endpoint` in `/.well-known/govops-trace-configuration`. The body is one complete signed TRACE record. The token needs the `https://jans.io/oauth/lock/trace.write` scope. Lock
+answers `202 Accepted` with a receipt. For the record format, the receipt and the error codes, see
+[Submitting records](trace.md#submitting-records). To send passkey ceremonies from the FIDO Server, see
+[TRACE producer](../fido/trace-producer.md).
+
 ### Well-Known Configuration
 
 #### Lock Server Configuration
