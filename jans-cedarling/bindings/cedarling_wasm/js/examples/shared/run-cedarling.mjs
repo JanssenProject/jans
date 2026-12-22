@@ -124,19 +124,19 @@ export async function runCedarling(
     report("Initialization", "Cedarling initialized", true);
 
     // Generated authorization methods accept their request as JSON text.
-    const authorizeUnsigned = async (label, documentId) =>
+    const authorizeDocument = async (label, documentId) =>
       reportJson(
-        "Unsigned authorization",
+        "Authorization",
         label,
-        cedarling.authorizeUnsigned(
+        cedarling.authorize(
           JSON.stringify({ principal, ...unsignedItem(documentId) }),
         ),
       );
-    const unsignedAllow = await authorizeUnsigned(
+    const unsignedAllow = await authorizeDocument(
       "Allowed document",
       "document-1",
     );
-    await authorizeUnsigned("Denied document", "document-2");
+    await authorizeDocument("Denied document", "document-2");
 
     const tokens = createTestTokens();
     const authorizeMultiIssuer = async (label, selectedTokens, orgId) =>
@@ -156,14 +156,14 @@ export async function runCedarling(
 
     // Batch wrappers own their item wrappers, so copy each result before free().
     const unsignedBatch = consumeBatch(
-      await cedarling.authorizeUnsignedBatch(
+      await cedarling.authorizeBatch(
         JSON.stringify({
           principal,
           items: [unsignedItem("document-1"), unsignedItem("document-2")],
         }),
       ),
     );
-    reportBatch("Unsigned", unsignedBatch);
+    reportBatch("Authorization", unsignedBatch);
 
     const multiIssuerBatch = consumeBatch(
       await cedarling.authorizeMultiIssuerBatch(

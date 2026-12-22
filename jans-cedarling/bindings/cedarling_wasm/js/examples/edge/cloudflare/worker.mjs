@@ -1,14 +1,17 @@
 import { initFromArchiveBytes } from "@janssenproject/cedarling_wasm/edge";
 import archive from "../../.build/policy-store.cjar";
 import { runCedarling } from "../../shared/run-cedarling.mjs";
+import { runTraceDemo } from "../../shared/run-trace.mjs";
 
 export default {
   async fetch(request) {
-    if (new URL(request.url).pathname !== "/authorize") {
+    const path = new URL(request.url).pathname;
+    if (path !== "/authorize" && path !== "/trace") {
       return new Response("Not found", { status: 404 });
     }
     try {
-      const result = await runCedarling(initFromArchiveBytes, archive);
+      const run = path === "/trace" ? runTraceDemo : runCedarling;
+      const result = await run(initFromArchiveBytes, archive);
       return Response.json(result);
     } catch (error) {
       console.error("Cedarling example failed", error);

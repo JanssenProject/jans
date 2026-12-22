@@ -37,6 +37,70 @@ npm run check
 
 To create only the Cedar archive, run `npm run build:policy-archive`.
 
+## TRACE
+
+Run `npm run node:trace` or `npm run node:trace:commonjs`. In either browser
+example, click **Run TRACE example**. For the local Worker, start
+`npm run dev:cloudflare` and open `/trace`. Use `/authorize` for the original workflow.
+
+The TRACE workflow requests two documents with `options.trace`, producing ALLOW
+and DENY, then makes an allowed request without TRACE context. It displays each
+result and its decision log. `emitted` means queued for delivery, while
+`not_emitted_missing_context` explains why the third request has no record.
+The signed `record_id` equals the result's `request_id`.
+
+After shutdown, **TRACE delivery logs** reports the retained logs, including
+delivery errors. **TRACE delivery counters** reports Rust's `trace.*` metrics:
+`trace.accepted` counts accepted records, `trace.rejected` counts rejections,
+and `trace.dropped` counts records that Cedarling could not deliver. A missing
+counter means zero, and delivery failures do not change authorization decisions.
+
+After shutdown, the example displays records accepted by mock Lock, which verifies
+their signatures using temporary keys. The tests also check the loaded archive's
+identity and hash in decision logs and signed records, request correlation, and
+producer-chain links.
+Mock acceptance is not a production Lock receipt and does not test network
+connectivity, TLS, CORS, or all Lock validation rules. Fixture details are in the
+[maintainer guide](../docs/maintainer.md#trace-verification).
+
+### Use a deployed server
+
+Import `runTrace` from [`shared/run-trace.mjs`](shared/run-trace.mjs), then call
+`runTrace(initFromArchiveBytes, archiveBytes, config, onResult)` with your Lock
+configuration. This function does not install the mock. Supply these properties
+in `config`:
+
+| Property                                  | Value                                                          |
+| ----------------------------------------- | -------------------------------------------------------------- |
+| `CEDARLING_LOCK_SERVER_CONFIGURATION_URI` | The configuration URL for your Lock Server.                    |
+| `CEDARLING_LOCK_SSA_JWT`                  | An SSA authorized for Cedarling registration and TRACE writes. |
+| `CEDARLING_TRACE_SIGNING_KEY_PEM`         | An Ed25519 private key in PKCS#8 PEM format.                   |
+| `CEDARLING_TRACE_SIGNING_KID`             | The key ID registered for this producer in Lock Server.        |
+
+The workflow enables Lock and TRACE with REST transport. Its producer is
+`javascript-trace-example`. Allow that producer and register its public key in
+Lock Server. This example starts a new chain on each run, so configure
+`chainRegistrationMode: FIRST_OBSERVED`. Lock's default is `PRE_REGISTERED`.
+Keep production keys and SSAs out of source files and browser
+bundles. In a Worker, pass secrets from bindings inside the request handler.
+In Node.js, load them from your secret store or environment.
+
+This workflow uses identities supplied by the app and disables JWT validation
+for its offline store. Follow
+[TRACE setup](https://docs.jans.io/nightly/cedarling/reference/cedarling-trace/)
+for the required `trace.write` scope, key registration, and chain registration.
+The [JavaScript runtime guidance](https://docs.jans.io/nightly/cedarling/tutorials/javascript/#lock-server-and-trace-in-the-browser)
+covers browser key exposure, CORS, certificates, and page lifetime.
+
+The workflow enables local metrics and disables periodic telemetry uploads.
+Set `CEDARLING_METRICS_COLLECTION: "disabled"` in `config` to omit the counters
+result while retaining delivery logs.
+
+The workflow awaits `shutDown()` to attempt delivery of queued records once,
+without retries, then frees the instance. Acceptance is not guaranteed. In a
+Worker, await the workflow before returning the response; browser unload
+handlers cannot reliably finish delivery.
+
 ## Security note
 
 The multi-issuer fixture uses locally generated tokens and disables signature and status validation solely to keep the examples deterministic and offline. Production applications must keep token validation enabled, configure trusted issuers, and obtain tokens from their authentication flows. Perform a protected operation only when Cedarling returns `decision: true`. The examples display complete synthetic results; production logs should exclude unnecessary tokens, claims, and sensitive context.

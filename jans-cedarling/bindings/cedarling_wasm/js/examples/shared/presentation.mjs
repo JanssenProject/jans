@@ -7,11 +7,11 @@ export function formatValue(value) {
   );
 }
 
-export function createConsoleReporter() {
+export function createConsoleReporter(
+  introduction = "Offline examples use test tokens with JWT validation disabled.",
+) {
   let section;
-  console.log(
-    "Raw results; offline test tokens intentionally produce warnings.",
-  );
+  console.log(introduction);
   console.log(
     "Authorization fields: https://docs.jans.io/stable/cedarling/reference/cedarling-authz/",
   );
