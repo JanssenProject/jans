@@ -97,7 +97,7 @@ The JWT's `iss` claim must match the configured issuer. See [JWT Validation](./c
 
 1. **Token Input**: Developers provide an array of `TokenInput` objects, each containing:
     - `mapping`: The Cedar entity type (for example, `Jans::Access_Token`, `Acme::DolphinToken`)
-    - `payload`: The JWT token string, or the raw payload of a [custom (non-JWT) token](#custom-non-jwt-tokens)
+    - `payload`: The JWT token string, or the raw payload of a [custom (non-JWT) token](#custom-tokens-without-jwts)
 
 2. **Token Validation**: Cedarling selects the processing path based on the token's `mapping` in the policy store:
 

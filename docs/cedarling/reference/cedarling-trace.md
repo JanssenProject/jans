@@ -11,7 +11,7 @@ tags:
 
 With TRACE enabled, Cedarling signs a TRACE record for each authorization decision that carries a TRACE context and sends it to Lock Server. TRACE never changes the decision, and the authorization call never waits for Lock Server.
 
-This page covers what Cedarling needs to emit records and how to find out why records do not arrive. The properties are listed in [TRACE properties](./cedarling-properties.md#trace-properties). How an application passes the TRACE context is described in [Authorize options and TRACE context](./cedarling-authz.md#authorize-options-and-trace-context). What Lock Server does with the records is in [Lock Server TRACE](../../janssen-server/lock/trace.md).
+This page covers what Cedarling needs to emit records and how to find out why records do not arrive. The properties are listed in [TRACE properties](./cedarling-properties.md#trace-properties). How an application passes the TRACE context is described in [Authorize options and TRACE context](./cedarling-authz.md#authorization-options-and-trace-context). What Lock Server does with the records is in [Lock Server TRACE](../../janssen-server/lock/trace.md).
 
 ## Requirements
 
