@@ -3873,6 +3873,12 @@ verification. See <a href=".././trace/">TRACE Evidence</a> for the feature descr
 <td>Largest <code>count</code> the investigation queries accept. A value of <code>0</code> or less falls back to <code>1000</code>, and a value above <code>1000</code> is capped at <code>1000</code>. See <a href=".././trace/#investigation-queries">TRACE</a>.</td>
 </tr>
 <tr>
+<td><code>restrictHumanIdentityForReadonly</code></td>
+<td>boolean</td>
+<td><code>true</code></td>
+<td>When <code>true</code> (the default, also for an installation whose configuration has no such key), a caller whose token holds <code>trace.readonly</code> but neither <code>trace.investigate</code> nor <code>trace.admin</code> gets a restricted entry for a record that names a <code>human_principal</code> or <code>human_sponsor</code>: no <code>assertion</code> and no <code>assertion_raw</code>, <code>restricted: true</code>, and the person with a pseudonym in place of <code>sub</code>. See <a href=".././trace/#restricting-human-identities-for-tracereadonly">TRACE</a>.</td>
+</tr>
+<tr>
 <td><code>maxFutureSkewSeconds</code></td>
 <td>integer</td>
 <td><code>300</code></td>

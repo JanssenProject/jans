@@ -57,6 +57,7 @@
 | rangeAllocationRetryLimit | Maximum attempts when reserving a contiguous receipt range for a batch (batchIngestEnabled is true) before the batch falls back to per-record ingest; 0 or less means the default | [Details](#rangeallocationretrylimit) |
 | receiptAllocationRetryLimit | Maximum attempts when claiming one receipt-chain sequence number for a single record on the one-by-one path; the batch path uses rangeAllocationRetryLimit | [Details](#receiptallocationretrylimit) |
 | receiptRepairIntervalSeconds | Interval in seconds between receipt repair timer runs | [Details](#receiptrepairintervalseconds) |
+| restrictHumanIdentityForReadonly | When true, a caller whose token has trace.readonly but neither trace.investigate nor trace.admin receives, for a record that names a human_principal or human_sponsor, no assertion text and a pseudonymized sub in place of the person's sub; false returns the full record to every trace.readonly caller; the default is true | [Details](#restricthumanidentityforreadonly) |
 | serverMode | gRPC server mode | [Details](#servermode) |
 | statEnabled | Active stat enabled | [Details](#statenabled) |
 | statTimerIntervalInSeconds | Statistical data capture time interval | [Details](#stattimerintervalinseconds) |
@@ -560,6 +561,15 @@
 - Required: No
 
 - Default value: 300
+
+
+## restrictHumanIdentityForReadonly
+
+- Description: When true, a caller whose token has trace.readonly but neither trace.investigate nor trace.admin receives, for a record that names a human_principal or human_sponsor, no assertion text and a pseudonymized sub in place of the person's sub; false returns the full record to every trace.readonly caller; the default is true
+
+- Required: No
+
+- Default value: true
 
 
 ## serverMode
