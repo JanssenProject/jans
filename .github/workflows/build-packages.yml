@@ -749,7 +749,7 @@ jobs:
       shell: bash
       run: |
         curl -fsSL "https://github.com/protocolbuffers/protobuf/releases/download/v26.1/protoc-26.1-win64.zip" -o /tmp/protoc.zip
-        unzip -o /tmp/protoc.zip -d "C:/protoc"
+        7z x -y /tmp/protoc.zip -o"C:/protoc"
         echo "PROTOC=C:\\protoc\\bin\\protoc.exe" >> $GITHUB_ENV
         echo "C:\\protoc\\bin" >> $GITHUB_PATH
 
