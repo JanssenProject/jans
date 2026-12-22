@@ -592,23 +592,23 @@ public final class WorkOrchestrator {
 
         Instant now = timeSource.now();
 
-        Result<Boolean> inFlight = workItems.finalizingInProgress(trustRelationshipId);
-
-        if (inFlight.isFailure()) {
-
-            return Result.failure(inFlight.getError());
-        }
-
-        if (inFlight.getValue()) {
-
-            return Result.failure(EpisodeFinalizing.instance());
-        }
-
         Result<WorkItemId> currentId = workItems.currentEpisode(trustRelationshipId);
 
         if (currentId.isFailure()) {
 
             return Result.failure(currentId.getError());
+        }
+
+        Result<Boolean> won = workItems.beginCancellation(trustRelationshipId, currentId.getValue());
+
+        if (won.isFailure()) {
+
+            return Result.failure(won.getError());
+        }
+
+        if (!won.getValue()) {
+
+            return Result.failure(StaleReport.instance());
         }
 
         Result<WorkItem> found = workItems.findById(currentId.getValue());
@@ -661,12 +661,7 @@ public final class WorkOrchestrator {
             }
         }
 
-        Result<Boolean> cleared = workItems.clearCurrentEpisode(trustRelationshipId, currentId.getValue());
-
-        if (cleared.isFailure()) {
-
-            return Result.failure(cleared.getError());
-        }
+        workItems.settleCancellation(trustRelationshipId, currentId.getValue());
 
         return WorkItemActivation.unassigned(cancelled);
     }

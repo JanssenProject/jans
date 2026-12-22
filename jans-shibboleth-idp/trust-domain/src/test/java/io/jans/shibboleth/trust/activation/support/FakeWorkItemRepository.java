@@ -27,6 +27,7 @@ public final class FakeWorkItemRepository implements WorkItemRepository {
     private final Map<WorkItemId, WorkItem> items = new LinkedHashMap<>();
     private final Map<TrustRelationshipRef, WorkItemId> currentByTr = new LinkedHashMap<>();
     private final Map<TrustRelationshipRef, Finalization> finalizingByTr = new LinkedHashMap<>();
+    private final Map<TrustRelationshipRef, WorkItemId> cancellingByTr = new LinkedHashMap<>();
 
     @Override
     public Result<WorkItem> save(WorkItem workItem) {
@@ -78,7 +79,7 @@ public final class FakeWorkItemRepository implements WorkItemRepository {
     @Override
     public Result<Void> assignCurrentEpisode(TrustRelationshipRef trustRelationshipId, WorkItemId workItemId) {
 
-        if (finalizingByTr.containsKey(trustRelationshipId)) {
+        if (finalizingByTr.containsKey(trustRelationshipId) || cancellingByTr.containsKey(trustRelationshipId)) {
 
             return Result.failure(EpisodeFinalizing.instance());
         }
@@ -109,6 +110,11 @@ public final class FakeWorkItemRepository implements WorkItemRepository {
             return Result.success(inFlight.itemId().equals(workItemId));
         }
 
+        if (cancellingByTr.containsKey(trustRelationshipId)) {
+
+            return Result.success(false);
+        }
+
         if (!workItemId.equals(currentByTr.get(trustRelationshipId))) {
 
             return Result.success(false);
@@ -119,6 +125,56 @@ public final class FakeWorkItemRepository implements WorkItemRepository {
         finalizingByTr.put(trustRelationshipId, Finalization.of(trustRelationshipId, workItemId, activationDiagnostics).getValue());
 
         return Result.success(true);
+    }
+
+    @Override
+    public Result<Boolean> beginCancellation(TrustRelationshipRef trustRelationshipId, WorkItemId workItemId) {
+
+        if (workItemId == null) {
+
+            return Result.failure(RequiredValueMissing.forField(WorkItemRepository.class, "workItemId"));
+        }
+
+        if (finalizingByTr.containsKey(trustRelationshipId)) {
+
+            return Result.failure(EpisodeFinalizing.instance());
+        }
+
+        WorkItemId cancelling = cancellingByTr.get(trustRelationshipId);
+
+        if (cancelling != null) {
+
+            return Result.success(cancelling.equals(workItemId));
+        }
+
+        if (!workItemId.equals(currentByTr.get(trustRelationshipId))) {
+
+            return Result.success(false);
+        }
+
+        currentByTr.remove(trustRelationshipId);
+
+        cancellingByTr.put(trustRelationshipId, workItemId);
+
+        return Result.success(true);
+    }
+
+    @Override
+    public Result<Void> settleCancellation(TrustRelationshipRef trustRelationshipId, WorkItemId workItemId) {
+
+        if (workItemId == null) {
+
+            return Result.failure(RequiredValueMissing.forField(WorkItemRepository.class, "workItemId"));
+        }
+
+        WorkItemId cancelling = cancellingByTr.get(trustRelationshipId);
+
+        if (cancelling != null && cancelling.equals(workItemId)) {
+
+            cancellingByTr.remove(trustRelationshipId);
+        }
+
+        return Result.success(null);
     }
 
     @Override
@@ -165,6 +221,13 @@ public final class FakeWorkItemRepository implements WorkItemRepository {
                 return Result.success(inFlight.itemId());
             }
 
+            WorkItemId cancelling = cancellingByTr.get(trustRelationshipId);
+
+            if (cancelling != null) {
+
+                return Result.success(cancelling);
+            }
+
             return Result.failure(WorkItemNotFound.instance());
         }
 
@@ -179,7 +242,7 @@ public final class FakeWorkItemRepository implements WorkItemRepository {
             return Result.failure(RequiredValueMissing.forField(WorkItemRepository.class, "expectedWorkItemId"));
         }
 
-        if (finalizingByTr.containsKey(trustRelationshipId)) {
+        if (finalizingByTr.containsKey(trustRelationshipId) || cancellingByTr.containsKey(trustRelationshipId)) {
 
             return Result.success(false);
         }

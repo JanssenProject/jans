@@ -22,6 +22,8 @@ public final class FlakyWorkItemRepository implements WorkItemRepository {
     private static final String ASSIGN_CURRENT_EPISODE = "assignCurrentEpisode";
     private static final String BEGIN_FINALIZATION = "beginFinalization";
     private static final String SETTLE_FINALIZATION = "settleFinalization";
+    private static final String BEGIN_CANCELLATION = "beginCancellation";
+    private static final String SETTLE_CANCELLATION = "settleCancellation";
     private static final String FINALIZING_IN_PROGRESS = "finalizingInProgress";
     private static final String FIND_FINALIZING = "findFinalizing";
     private static final String CURRENT_EPISODE = "currentEpisode";
@@ -64,6 +66,14 @@ public final class FlakyWorkItemRepository implements WorkItemRepository {
 
     public FlakyWorkItemRepository failNextSettleFinalization() {
         return failNext(SETTLE_FINALIZATION, 1);
+    }
+
+    public FlakyWorkItemRepository failNextBeginCancellation() {
+        return failNext(BEGIN_CANCELLATION, 1);
+    }
+
+    public FlakyWorkItemRepository failNextSettleCancellation() {
+        return failNext(SETTLE_CANCELLATION, 1);
     }
 
     public FlakyWorkItemRepository failNextFindFinalizing() {
@@ -173,6 +183,28 @@ public final class FlakyWorkItemRepository implements WorkItemRepository {
         }
 
         return delegate.settleFinalization(trustRelationshipId, workItemId);
+    }
+
+    @Override
+    public Result<Boolean> beginCancellation(TrustRelationshipRef trustRelationshipId, WorkItemId workItemId) {
+
+        if (trips(BEGIN_CANCELLATION)) {
+
+            return Result.failure(TestStorageError.instance());
+        }
+
+        return delegate.beginCancellation(trustRelationshipId, workItemId);
+    }
+
+    @Override
+    public Result<Void> settleCancellation(TrustRelationshipRef trustRelationshipId, WorkItemId workItemId) {
+
+        if (trips(SETTLE_CANCELLATION)) {
+
+            return Result.failure(TestStorageError.instance());
+        }
+
+        return delegate.settleCancellation(trustRelationshipId, workItemId);
     }
 
     @Override

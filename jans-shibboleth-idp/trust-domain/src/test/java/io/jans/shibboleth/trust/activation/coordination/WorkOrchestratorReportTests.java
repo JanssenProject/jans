@@ -340,6 +340,16 @@ public class WorkOrchestratorReportTests {
         }
 
         @Override
+        public Result<Boolean> beginCancellation(TrustRelationshipRef trustRelationshipId, WorkItemId workItemId) {
+            return delegate.beginCancellation(trustRelationshipId, workItemId);
+        }
+
+        @Override
+        public Result<Void> settleCancellation(TrustRelationshipRef trustRelationshipId, WorkItemId workItemId) {
+            return delegate.settleCancellation(trustRelationshipId, workItemId);
+        }
+
+        @Override
         public Result<Boolean> finalizingInProgress(TrustRelationshipRef trustRelationshipId) {
             return delegate.finalizingInProgress(trustRelationshipId);
         }

@@ -102,7 +102,7 @@ public class WorkOrchestratorCancellationTests {
     }
 
     @Test
-    @DisplayName("GIVEN clearing the current episode fails once WHEN cancellation is retried THEN the retry resumes cleanup without re-running the cancel transition")
+    @DisplayName("GIVEN atomically claiming the episode for cancellation fails once WHEN cancellation is retried THEN the retry resumes cleanup without re-running the cancel transition")
     public void shouldResumeCleanup_whenPointerClearFailsOnce() {
 
         FlakyWorkItemRepository items = new FlakyWorkItemRepository();
@@ -111,7 +111,7 @@ public class WorkOrchestratorCancellationTests {
         WorkItemActivation pending = local.onActivationRequested(tr, PROCESS_AGGREGATE_METADATA).getValue();
         local.claim(pending.id(), worker("w@host"));
 
-        items.failNextClearCurrentEpisode();
+        items.failNextBeginCancellation();
 
         Result<WorkItemActivation> first = local.onActivationCancelled(tr);
 

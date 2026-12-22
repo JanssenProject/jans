@@ -308,6 +308,37 @@ public class WorkOrchestratorFinalizationProtocolTests {
         assertThat(leases.findByWorkItem(pending.id()).getValue()).isEmpty();
     }
 
+    @Test
+    @DisplayName("GIVEN finalization wins the cancellation race WHEN cancellation is attempted THEN it returns EpisodeFinalizing without changing the item and the sweep still completes it")
+    public void shouldNotCancelItem_whenFinalizationWinsTheRace() {
+
+        CountingFinalizePort finalizePort = new CountingFinalizePort();
+        FlakyWorkItemRepository items = new FlakyWorkItemRepository();
+        WorkOrchestrator local =
+            WorkOrchestrator.create(clock::get, LEASE_TTL, HEARTBEAT_TTL, NO_EVENTS, finalizePort,
+                items, new FakeLeaseRepository(), new FakeWorkerRepository()).getValue();
+
+        TrustRelationshipRef tr = aTrustRelationship();
+        WorkItemActivation pending = local.onActivationRequested(tr, PROCESS_AGGREGATE_METADATA).getValue();
+        WorkItemActivation assigned = local.claim(pending.id(), worker("w@host", NOW)).getValue();
+
+        items.failNextSave();
+
+        assertThat(local.report(assigned.id(), assigned.generation().getValue(), diagnostics(ActivationStatus.SUCCEEDED, "w@host")).isFailure()).isTrue();
+
+        Result<WorkItemActivation> cancelled = local.onActivationCancelled(tr);
+
+        assertThat(cancelled.isFailure()).isTrue();
+        assertThat(cancelled.getError()).isInstanceOf(EpisodeFinalizing.class);
+        assertThat(items.findById(assigned.id()).getValue().state()).isEqualTo(WorkItemState.PENDING);
+        assertThat(items.finalizingInProgress(tr).getValue()).isTrue();
+
+        local.sweepDanglingFinalizations();
+
+        assertThat(items.findById(assigned.id()).getValue().state()).isEqualTo(WorkItemState.COMPLETED);
+        assertThat(items.finalizingInProgress(tr).getValue()).isFalse();
+    }
+
     static final class CountingFinalizePort implements FinalizeActivationPort {
 
         private final Set<WorkItemId> finalized = new HashSet<>();

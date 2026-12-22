@@ -37,7 +37,7 @@ public interface WorkItemRepository {
 
     /**
      * Point the trust relationship's current episode at this work item (upsert, one per trust relationship).
-     * Refused with {@code EpisodeFinalizing} while the current episode is being finalized.
+     * Refused with {@code EpisodeFinalizing} while the current episode is being finalized or cancelled.
      */
     Result<Void> assignCurrentEpisode(TrustRelationshipRef trustRelationshipId, WorkItemId workItemId);
 
@@ -47,8 +47,8 @@ public interface WorkItemRepository {
     /**
      * Atomically advance the current episode to FINALIZING only while the pointer names the given item, storing
      * the finalization intent. Wins (true) when the pointer names the item — CURRENT or already FINALIZING for
-     * the same item (idempotent); loses (false) when the pointer is absent or names another item. The guard must
-     * be atomic in the adapter, like {@link #clearCurrentEpisode(TrustRelationshipRef, WorkItemId)}.
+     * the same item (idempotent); loses (false) when the pointer is absent, names another item, or is being
+     * cancelled. The guard must be atomic in the adapter, like {@link #clearCurrentEpisode(TrustRelationshipRef, WorkItemId)}.
      */
     Result<Boolean> beginFinalization(TrustRelationshipRef trustRelationshipId, WorkItemId workItemId,
                                       ActivationDiagnostics activationDiagnostics);
@@ -57,6 +57,19 @@ public interface WorkItemRepository {
      * Remove a FINALIZING episode for the trust relationship (idempotent no-op when absent or named differently).
      */
     Result<Void> settleFinalization(TrustRelationshipRef trustRelationshipId, WorkItemId workItemId);
+
+    /**
+     * Atomically claim the current episode for cancellation, competing with {@link #beginFinalization}. Wins
+     * (true) when the pointer is CURRENT for the item — it is advanced to CANCELLING so a retry can resume
+     * cleanup — or already CANCELLING for the same item (idempotent). If the episode is being finalized, fails
+     * with {@code EpisodeFinalizing}. Loses (false) when the pointer is absent or names another item.
+     */
+    Result<Boolean> beginCancellation(TrustRelationshipRef trustRelationshipId, WorkItemId workItemId);
+
+    /**
+     * Remove a CANCELLING episode for the trust relationship (idempotent no-op when absent or named differently).
+     */
+    Result<Void> settleCancellation(TrustRelationshipRef trustRelationshipId, WorkItemId workItemId);
 
     /** True when the trust relationship's current episode is being finalized. */
     Result<Boolean> finalizingInProgress(TrustRelationshipRef trustRelationshipId);
@@ -67,8 +80,8 @@ public interface WorkItemRepository {
     /**
      * Clear the current-episode pointer for a trust relationship only when it still points at the expected
      * work item. Idempotent: succeeds when the pointer is already absent or names another work item, without
-     * removing a replacement pointer. A FINALIZING episode is never cleared. The returned boolean reports
-     * whether the pointer was actually cleared.
+     * removing a replacement pointer. A FINALIZING or CANCELLING episode is never cleared. The returned boolean
+     * reports whether the pointer was actually cleared.
      */
     Result<Boolean> clearCurrentEpisode(TrustRelationshipRef trustRelationshipId, WorkItemId expectedWorkItemId);
 }
