@@ -138,8 +138,8 @@ paths:
       operationId: getActivationWorkItem
       summary: Get a work item
       description: |
-        Returns a unit of activation work by id — its type, trust relationship reference, state and
-        lease expiry.
+        Returns a unit of activation work by id — its type, trust relationship reference, state, lease
+        expiry and lease generation.
       parameters:
         - $ref: '#/components/parameters/WorkItemId'
       responses:
@@ -162,7 +162,9 @@ paths:
       description: |
         Reports the outcome of processing a work item. The body carries the worker's `origin` (its
         identity), which the server fences against the trust relationship's current work item and the
-        current lease holder. A `NO_DATA` status leaves the item ASSIGNED; any other status completes it.
+        current lease holder, and `lease_generation`, which the server fences against the current lease's
+        generation (a delayed report from a stale generation is rejected). A `NO_DATA` status leaves the
+        item ASSIGNED; any other status completes it.
       parameters:
         - $ref: '#/components/parameters/WorkItemId'
       requestBody:
@@ -299,6 +301,9 @@ components:
           type: string
           format: date-time
           description: When the current lease expires; absent when the item is not leased.
+        lease_generation:
+          type: integer
+          description: The fencing generation of the current lease (monotonic, starting at 1); absent when the item is not leased.
 
     WorkItemType:
       type: string
@@ -312,13 +317,18 @@ components:
       type: object
       description: |
         A worker's report of an activation outcome. `origin` is the worker's identity ("instance@host")
-        — the fence the server checks against the work item's lease holder.
+        — the fence the server checks against the work item's lease holder — and `lease_generation` is the
+        fencing generation the worker was assigned on claim, echoed back so the server can run the
+        generation fence and tell a delayed report apart from a new assignment to the same worker.
       additionalProperties: false
-      required: [origin, status, started_at, completed_at]
+      required: [origin, lease_generation, status, started_at, completed_at]
       properties:
         origin:
           type: string
           examples: ["worker-1@host"]
+        lease_generation:
+          type: integer
+          description: The fencing generation assigned on claim; must match the current lease generation or the report is rejected as stale.
         status:
           $ref: '#/components/schemas/ActivationStatus'
         started_at:
