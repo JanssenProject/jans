@@ -358,9 +358,9 @@ options: {
 }
 ```
 
-The signed record's `record_id` matches the authorization `request_id`. In the decision log, `trace_record_status: "emitted"` means queued. Individual acceptance messages require `CEDARLING_LOG_LEVEL: "DEBUG"`. The `trace.accepted` metric counts acceptances when `CEDARLING_METRICS_COLLECTION: "enabled"`. A delivery failure does not change ALLOW or DENY. Await `shutDown()` before `free()` to attempt delivery of queued records.
+The signed record's `record_id` matches the authorization `request_id`. In the decision log, `trace_record_status: "emitted"` means queued. Individual acceptance messages require `CEDARLING_LOG_LEVEL: "DEBUG"`. The `trace.accepted` metric counts acceptances confirmed by Lock when `CEDARLING_METRICS_COLLECTION: "enabled"`. A delivery failure does not change ALLOW or DENY. Await `shutDown()` before `free()` to attempt delivery of queued records.
 
-After shutdown, the examples display the retained logs and local TRACE counters before freeing the client. Inspect `trace.accepted`, `trace.rejected`, and `trace.dropped` to distinguish acceptance from failed delivery.
+After shutdown, the examples display retained logs and local TRACE counters before freeing the client. `trace.rejected` includes explicit rejections and unreadable responses. An unreadable response leaves acceptance unconfirmed: Lock may have accepted the records. `trace.dropped` counts records Cedarling no longer attempts to deliver. Check delivery logs and Lock records to establish the outcome.
 
 Run the [TRACE examples](https://github.com/JanssenProject/jans/tree/main/jans-cedarling/bindings/cedarling_wasm/js/examples#trace) in Node.js, a browser, or a local Cloudflare Worker without deploying Lock Server. They use temporary keys and an in-memory mock transport. For deployed applications, read the [browser and runtime limitations](https://docs.jans.io/nightly/cedarling/tutorials/javascript/#lock-server-and-trace-in-the-browser): browser users can read inline keys, cross-origin requests need CORS, and page unload cannot guarantee delivery. Keep evidence-signing keys on a trusted server.
 

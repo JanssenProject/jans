@@ -43,7 +43,9 @@ Run `npm run node:trace` or `npm run node:trace:commonjs`. In either browser exa
 
 The TRACE workflow requests two documents with `options.trace`, producing ALLOW and DENY, then makes an allowed request without TRACE context. It displays each result and its decision log. `emitted` means queued for delivery, while `not_emitted_missing_context` explains why the third request has no record. The signed `record_id` equals the result's `request_id`.
 
-After shutdown, **TRACE delivery logs** reports the retained logs, including delivery errors. **TRACE delivery counters** reports Rust's `trace.*` metrics: `trace.accepted` counts accepted records, `trace.rejected` counts rejections, and `trace.dropped` counts records that Cedarling could not deliver. A missing counter means zero, and delivery failures do not change authorization decisions.
+After shutdown, **TRACE delivery logs** shows retained logs, including delivery errors. **TRACE delivery counters** shows Rust's local `trace.*` metrics. `trace.accepted` counts acceptances confirmed by Lock. `trace.rejected` includes explicit rejections and unreadable responses, while `trace.dropped` counts records Cedarling no longer attempts to deliver. A missing counter means zero, and delivery failures do not change authorization decisions.
+
+An unreadable response leaves acceptance unconfirmed: Lock may have accepted the records. Check delivery logs and Lock records to establish the outcome.
 
 The example displays records accepted by mock Lock, which verifies their signatures using temporary keys. The tests check the loaded archive's identity and hash in decision logs and signed records, request correlation, and producer-chain links. Mock acceptance is not a production Lock receipt and does not test network connectivity, TLS, CORS, or all Lock validation rules. Fixture details are in the [maintainer guide](../docs/maintainer.md#trace-verification).
 
