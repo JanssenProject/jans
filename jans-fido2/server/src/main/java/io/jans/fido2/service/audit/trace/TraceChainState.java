@@ -42,6 +42,10 @@ import com.fasterxml.jackson.databind.node.TextNode;
  * <p>Sequence numbers never exceed {@code 2^53 - 1}, the JSON safe-integer limit that Lock accepts. When a chain is
  * exhausted, the next record starts a new chain linked to it.
  *
+ * <p>With pre-registered genesis this class never starts a chain: Lock would reject one it does not know. The operator
+ * registers a chain on Lock and writes it to the state file. Without a usable state, or when the chain is exhausted,
+ * it throws and leaves the file unchanged.
+ *
  * <p>Single owner: one instance must own a given state file for its lifetime. Two live instances on the same file
  * can each resume the same snapshot and sign the same sequence numbers for different records. The class does not
  * take a file lock; the server wiring (#15280) must create exactly one instance per state file.
@@ -79,6 +83,7 @@ public final class TraceChainState {
     private final Path stateFile;
     private final String nodeId;
     private final StateWriter writer;
+    private final boolean preRegistered;
 
     // Guarded by "this".
     private String chainId;
@@ -92,10 +97,23 @@ public final class TraceChainState {
      * @param signer Ed25519 TRACE signer
      */
     public TraceChainState(Path stateFile, String nodeId, TraceSigner signer) {
-        this(stateFile, nodeId, signer, TraceChainState::writeAtomically);
+        this(stateFile, nodeId, signer, false);
+    }
+
+    /**
+     * @param preRegistered true to use only a chain already in the state file, never a generated one
+     * @throws IllegalStateException if preRegistered is true and the state file holds no usable chain for this node
+     */
+    public TraceChainState(Path stateFile, String nodeId, TraceSigner signer, boolean preRegistered) {
+        this(stateFile, nodeId, signer, TraceChainState::writeAtomically, preRegistered);
     }
 
     TraceChainState(Path stateFile, String nodeId, TraceSigner signer, StateWriter writer) {
+        this(stateFile, nodeId, signer, writer, false);
+    }
+
+    private TraceChainState(Path stateFile, String nodeId, TraceSigner signer, StateWriter writer,
+            boolean preRegistered) {
         if (stateFile == null || nodeId == null || nodeId.isEmpty() || signer == null || writer == null) {
             throw new IllegalArgumentException("stateFile, nodeId, signer and writer are required");
         }
@@ -103,6 +121,7 @@ public final class TraceChainState {
         this.nodeId = nodeId;
         this.signer = signer;
         this.writer = writer;
+        this.preRegistered = preRegistered;
         load();
     }
 
@@ -175,6 +194,11 @@ public final class TraceChainState {
 
     /** Starts a new chain at sequence 1 and persists it before memory changes. */
     private void startChain(String previous) {
+        if (preRegistered) {
+            throw new IllegalStateException("TRACE chain genesis is pre_registered, but " + stateFile
+                    + " holds no usable chain for producer " + nodeId
+                    + "; register a chain on Lock and write it to that file");
+        }
         String newChainId = "chain-" + UUID.randomUUID();
         persist(newChainId, 1, ZERO_HASH, previous);
         chainId = newChainId;
