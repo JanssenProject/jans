@@ -41,6 +41,7 @@ public class OAuth2Resource {
     private static final long PUBLISHED_JWKS_TTL_NANOS = TimeUnit.SECONDS.toNanos(60);
     private static final long PUBLISHED_JWKS_RETRY_NANOS = TimeUnit.SECONDS.toNanos(5);
     private static JSONWebKeySet publishedJwks;
+    private static long publishedJwksFetchedAt;
     private static boolean publishedJwksAttempted;
     private static long publishedJwksSettledAt;
     //appType: admin-ui, ads
@@ -174,13 +175,16 @@ public class OAuth2Resource {
 
     private JSONWebKeySet getPublishedJwks(String kid) {
         synchronized (OAuth2Resource.class) {
-            boolean kidCached = publishedJwks != null && publishedJwks.getKey(kid) != null;
-            long ttl = kidCached ? PUBLISHED_JWKS_TTL_NANOS : PUBLISHED_JWKS_RETRY_NANOS;
-            if (publishedJwksAttempted && System.nanoTime() - publishedJwksSettledAt < ttl) {
+            long now = System.nanoTime();
+            if (publishedJwks != null && now - publishedJwksFetchedAt >= PUBLISHED_JWKS_TTL_NANOS) {
+                publishedJwks = null;
+            }
+            if (publishedJwks != null && publishedJwks.getKey(kid) != null) {
                 return publishedJwks;
             }
-            // cleared first so a failed refresh never leaves an expired key set in use
-            publishedJwks = null;
+            if (publishedJwksAttempted && now - publishedJwksSettledAt < PUBLISHED_JWKS_RETRY_NANOS) {
+                return publishedJwks;
+            }
             try {
                 AppConfiguration authConfig = configurationService.find();
                 String jwksUri = authConfig.getJwksUri();
@@ -190,8 +194,11 @@ public class OAuth2Resource {
                         jwksUri = resolved;
                     }
                 }
-                if (isHttps(jwksUri)) {
-                    publishedJwks = AuthClientFactory.getJSONWebKeys(jwksUri);
+                JSONWebKeySet fetched = isHttps(jwksUri) ? AuthClientFactory.getJSONWebKeys(jwksUri) : null;
+                // a failed refresh keeps the previous set until its own expiry
+                if (fetched != null) {
+                    publishedJwks = fetched;
+                    publishedJwksFetchedAt = System.nanoTime();
                 }
                 return publishedJwks;
             } finally {
