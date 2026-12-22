@@ -4,7 +4,7 @@ from io.jans.service.cdi.util import CdiUtil
 from io.jans.as.model.util import JwtUtil
 from io.jans.as.model.util import CertUtils
 from io.jans.as.model.jwt import Jwt
-from io.jans.as.server.service.net import HttpService
+from io.jans.as.server.service.net import HttpService2
 from io.jans.util import StringHelper
 from java.io import File
 from java.lang import Throwable
@@ -116,7 +116,7 @@ class ClientRegistration(ClientRegistrationType):
         print "Client registration. Destroyed successfully"
         return True
 
-    # context refers to io.jans.as.server.service.external.context.DynamicClientRegistrationContext - see  https://github.com/JanssenProject/jans-auth-server/blob/nightly/server/src/main/java/io/jans/as/server/service/external/context/DynamicClientRegistrationContext.java#L24
+    # context refers to io.jans.as.server.service.external.context.DynamicClientRegistrationContext - see  https://github.com/JanssenProject/jans-auth-server/blob/vreplace-janssen-version/server/src/main/java/io/jans/as/server/service/external/context/DynamicClientRegistrationContext.java#L24
     def createClient(self, context):
         print "Client registration. CreateClient method"
         client = context.getClient()
@@ -182,7 +182,7 @@ class ClientRegistration(ClientRegistrationType):
 
 
 
-    # context refers to io.jans.as.server.service.external.context.DynamicClientRegistrationContext - see  https://github.com/JanssenProject/jans-auth-server/blob/nightly/server/src/main/java/io/jans/as/server/service/external/context/DynamicClientRegistrationContext.java#L24
+    # context refers to io.jans.as.server.service.external.context.DynamicClientRegistrationContext - see  https://github.com/JanssenProject/jans-auth-server/blob/vreplace-janssen-version/server/src/main/java/io/jans/as/server/service/external/context/DynamicClientRegistrationContext.java#L24
     def updateClient(self, context):
         print "Client registration. UpdateClient method"
         return True
@@ -194,7 +194,7 @@ class ClientRegistration(ClientRegistrationType):
         return ""
 
     # cert - java.security.cert.X509Certificate
-    # context refers to io.jans.as.server.service.external.context.DynamicClientRegistrationContext - see https://github.com/JanssenProject/jans-auth-server/blob/nightly/server/src/main/java/io/jans/as/server/service/external/context/DynamicClientRegistrationContext.java#L24
+    # context refers to io.jans.as.server.service.external.context.DynamicClientRegistrationContext - see https://github.com/JanssenProject/jans-auth-server/blob/vreplace-janssen-version/server/src/main/java/io/jans/as/server/service/external/context/DynamicClientRegistrationContext.java#L24
     def isCertValidForClient(self, cert, context):
         return False
 
@@ -305,9 +305,9 @@ class ClientRegistration(ClientRegistrationType):
                 sslContext = self.getSslContext()
                 httpClient = HttpClients.custom().setSSLContext(sslContext).build()
                 headers = { "Content-type" : "application/x-www-form-urlencoded" }
-                httpService = CdiUtil.bean(HttpService)
+                HttpService2 = CdiUtil.bean(HttpService2)
                 jwt = self.getEncodedJWTForToken(softwareStatementId, self.clientScopes, self.tokenUrl , self.keyId, self.signingKey )
-                http_service_response = httpService.executePost(httpClient, self.tokenUrl, None, headers , self.buildPostDataFortoken(jwt,softwareStatementId))
+                http_service_response = HttpService2.executePost(httpClient, self.tokenUrl, None, headers , self.buildPostDataFortoken(jwt,softwareStatementId))
                                                 
                 http_response = http_service_response.getHttpResponse()
            except (Exception, Throwable):
@@ -315,14 +315,14 @@ class ClientRegistration(ClientRegistrationType):
                 return None
 
            try:
-                if not httpService.isResponseStastusCodeOk(http_response):
+                if not HttpService2.isResponseStastusCodeOk(http_response):
                         print "Cert. Client Registration. getAccessToken. Get invalid response from server: ", str(http_response.getStatusLine().getStatusCode())
-                        httpService.consume(http_response)
+                        HttpService2.consume(http_response)
                         return None
     
-                response_bytes = httpService.getResponseContent(http_response)
-                response_string = httpService.convertEntityToString(response_bytes)
-                httpService.consume(http_response)
+                response_bytes = HttpService2.getResponseContent(http_response)
+                response_string = HttpService2.convertEntityToString(response_bytes)
+                HttpService2.consume(http_response)
            finally:
                 http_service_response.closeConnection()
 
@@ -339,22 +339,22 @@ class ClientRegistration(ClientRegistrationType):
                 try:
                         sslContext = self.getSslContext()
                         httpClient = HttpClients.custom().setSSLContext(sslContext).build()
-                        httpService = CdiUtil.bean(HttpService)
-                        http_service_response = httpService.executeGet(httpClient, self.tppUrl+"?filter="+ URLEncoder.encode(self.buildFilter(softwareStatementId)) + "&attributes=totalResults",  header )
+                        HttpService2 = CdiUtil.bean(HttpService2)
+                        http_service_response = HttpService2.executeGet(httpClient, self.tppUrl+"?filter="+ URLEncoder.encode(self.buildFilter(softwareStatementId)) + "&attributes=totalResults",  header )
                         http_response = http_service_response.getHttpResponse()
                 except (Exception, Throwable):
                         print "Client Registration. verification. Exception: ", sys.exc_info()[1]
                         return False
 
                 try:
-                        if not httpService.isResponseStastusCodeOk(http_response):
+                        if not HttpService2.isResponseStastusCodeOk(http_response):
                                 print "Client Registration. verification. Got invalid response from validation server: ", str(http_response.getStatusLine().getStatusCode())
-                                httpService.consume(http_response)
+                                HttpService2.consume(http_response)
                                 return False
     
-                        response_bytes = httpService.getResponseContent(http_response)
-                        response_string = httpService.convertEntityToString(response_bytes)
-                        httpService.consume(http_response)
+                        response_bytes = HttpService2.getResponseContent(http_response)
+                        response_string = HttpService2.convertEntityToString(response_bytes)
+                        HttpService2.consume(http_response)
                 finally:
                         http_service_response.closeConnection()
 
