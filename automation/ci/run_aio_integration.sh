@@ -174,7 +174,7 @@ for mod in jans-lock/lock-server; do
     *lock*) [ "$CED_READY" = 1 ] || { echo "[info] skip build $mod (cedarling native lib not ready)"; continue; } ;;
   esac
   pl=""
-  case "$mod" in *lock-server) pl="$NO_FIPS" ;; esac
+  case "$mod" in *lock-server) pl="$NO_FIPS,!model" ;; esac  # model installed before config-api
   echo "::group::build $mod"
   mvn $MVN_PAR -B -ntp -s "$MVN_SETTINGS" -Dcfg=default -Dmaven.test.skip=true $MVN_SKIPS -fae $CED_OPTS \
     $pl -f "$mod/pom.xml" clean install || echo "[warn] build $mod failed; its tests will be skipped"
