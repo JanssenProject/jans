@@ -4,7 +4,7 @@ from io.jans.model.custom.script.type.auth import PersonAuthenticationType
 from io.jans.service.cdi.util import CdiUtil
 from io.jans.util import StringHelper,ArrayHelper
 from io.jans.as.server.service import AuthenticationService,SessionIdService
-from io.jans.as.server.service.net import HttpService
+from io.jans.as.server.service.net import HttpService2
 from jakarta.faces.application import FacesMessage
 from io.jans.jsf2.message import FacesMessages
 from java.lang import String, Throwable
@@ -53,8 +53,8 @@ class PersonAuthentication(PersonAuthenticationType):
         
         #TODO: the password should not be in plaintext
 
-        httpService = CdiUtil.bean(HttpService)
-        self.client = httpService.getHttpsClient(None, None, None, iw_cert_store_type, iw_cert_path, iw_cert_password)
+        HttpService2 = CdiUtil.bean(HttpService2)
+        self.client = HttpService2.getHttpsClient(None, None, None, iw_cert_store_type, iw_cert_path, iw_cert_password)
         print "inWebo. Initialized successfully"
         return True   
   
@@ -168,13 +168,13 @@ class PersonAuthentication(PersonAuthenticationType):
         return passed_step1
     
     def validateInweboToken(self, iw_api_uri, iw_service_id, user_name, iw_token, step):
-        httpService = CdiUtil.bean(HttpService)
+        HttpService2 = CdiUtil.bean(HttpService2)
         
-        request_uri = iw_api_uri + "action=authenticateExtended" + "&serviceId=" + str(iw_service_id) + "&userId=" + httpService.encodeUrl(user_name) + "&token=" + str(iw_token)+"&format=json"  # // # gitleaks:allow
+        request_uri = iw_api_uri + "action=authenticateExtended" + "&serviceId=" + str(iw_service_id) + "&userId=" + HttpService2.encodeUrl(user_name) + "&token=" + str(iw_token)+"&format=json"  # // # gitleaks:allow
         print "InWebo. Token verification. Attempting to send authentication request:", request_uri
         
         try:
-            http_service_response = httpService.executeGet(self.client, request_uri)
+            http_service_response = HttpService2.executeGet(self.client, request_uri)
             http_response = http_service_response.getHttpResponse()
             print "status - ", http_response.getStatusLine().getStatusCode()
         except (Exception, Throwable): 
@@ -184,12 +184,12 @@ class PersonAuthentication(PersonAuthenticationType):
         try:
             if (http_response.getStatusLine().getStatusCode() != 200):
                 print "inWebo. Invalid response from validation server: ", str(http_response.getStatusLine().getStatusCode())
-                httpService.consume(http_response)
+                HttpService2.consume(http_response)
                 return None
             
-            response_bytes = httpService.getResponseContent(http_response)
-            response_string = httpService.convertEntityToString(response_bytes)
-            httpService.consume(http_response)
+            response_bytes = HttpService2.getResponseContent(http_response)
+            response_string = HttpService2.convertEntityToString(response_bytes)
+            HttpService2.consume(http_response)
         
         finally:
             http_service_response.closeConnection()
@@ -210,24 +210,24 @@ class PersonAuthentication(PersonAuthenticationType):
     def checkStatus(self, iw_api_uri, iw_service_id, user_name,  session_id,without_pin):
         print "inside check status ", user_name+session_id
         # step 1: call action=pushAthenticate
-        httpService = CdiUtil.bean(HttpService)
+        HttpService2 = CdiUtil.bean(HttpService2)
         
-        request_uri = iw_api_uri + "action=pushAuthenticate" + "&serviceId=" + str(iw_service_id) + "&userId=" + httpService.encodeUrl(user_name) + "&format=json&withoutpin="+str(without_pin)
+        request_uri = iw_api_uri + "action=pushAuthenticate" + "&serviceId=" + str(iw_service_id) + "&userId=" + HttpService2.encodeUrl(user_name) + "&format=json&withoutpin="+str(without_pin)
         #curTime = java.lang.System.currentTimeMillis()
         #endTime = curTime + (timeout * 1000)
         
         try:
-            http_service_response = httpService.executeGet(self.client, request_uri)
+            http_service_response = HttpService2.executeGet(self.client, request_uri)
             http_response = http_service_response.getHttpResponse()
              
             if (http_response.getStatusLine().getStatusCode() != 200):
                 print "inWebo. Invalid response from inwebo server: checkStatus ", str(http_response.getStatusLine().getStatusCode())
-                httpService.consume(http_response)
+                HttpService2.consume(http_response)
                 return None
             
-            response_bytes = httpService.getResponseContent(http_response)
-            response_string = httpService.convertEntityToString(response_bytes)
-            httpService.consume(http_response)
+            response_bytes = HttpService2.getResponseContent(http_response)
+            response_string = HttpService2.convertEntityToString(response_bytes)
+            HttpService2.consume(http_response)
         
         except (Exception, Throwable): 
             print "inWebo validate method. Exception: ", sys.exc_info()[1]
@@ -242,7 +242,7 @@ class PersonAuthentication(PersonAuthenticationType):
         if StringHelper.equalsIgnoreCase(json_response['err'], "OK"):
             
             session_id = json_response['sessionId']
-            checkResult_uri = iw_api_uri + "action=checkPushResult" + "&serviceId=" + str(iw_service_id) + "&userId=" + httpService.encodeUrl(user_name) + "&sessionId="+ httpService.encodeUrl(session_id) + "&format=json&withoutpin=1"
+            checkResult_uri = iw_api_uri + "action=checkPushResult" + "&serviceId=" + str(iw_service_id) + "&userId=" + HttpService2.encodeUrl(user_name) + "&sessionId="+ HttpService2.encodeUrl(session_id) + "&format=json&withoutpin=1"
             print "checkPushResult_uri:",checkResult_uri
             
             startTime = System.currentTimeMillis();
@@ -253,11 +253,11 @@ class PersonAuthentication(PersonAuthenticationType):
             while (endTime > currentTime ):
                 try:
                     # step 2: call action=checkPushResult; using session id from step 1
-                    http_check_push_response = httpService.executeGet(self.client, checkResult_uri)
+                    http_check_push_response = HttpService2.executeGet(self.client, checkResult_uri)
                     check_push_response = http_check_push_response.getHttpResponse()
-                    check_push_response_bytes = httpService.getResponseContent(check_push_response)
-                    check_push_response_string = httpService.convertEntityToString(check_push_response_bytes)
-                    httpService.consume(check_push_response)
+                    check_push_response_bytes = HttpService2.getResponseContent(check_push_response)
+                    check_push_response_string = HttpService2.convertEntityToString(check_push_response_bytes)
+                    HttpService2.consume(check_push_response)
                     
                     check_push_json_response = json.loads(check_push_response_string)
                     print "check_push_json_response :",check_push_json_response 
