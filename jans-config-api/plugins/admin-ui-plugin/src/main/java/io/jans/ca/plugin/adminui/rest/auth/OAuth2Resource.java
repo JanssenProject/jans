@@ -174,13 +174,18 @@ public class OAuth2Resource {
             if (System.currentTimeMillis() - publishedJwksFetchedAt < PUBLISHED_JWKS_TTL_MILLIS) {
                 return publishedJwks;
             }
+            // cleared first so a failed refresh never leaves an expired key set in use
+            publishedJwks = null;
             publishedJwksFetchedAt = System.currentTimeMillis();
             AppConfiguration authConfig = configurationService.find();
             String jwksUri = authConfig.getJwksUri();
+            if (!StringUtils.startsWithIgnoreCase(jwksUri, "https://")) {
+                return null;
+            }
             if (StringUtils.startsWith(jwksUri, authConfig.getIssuer())) {
                 jwksUri = authUtil.resolveAuthServerUrl(jwksUri);
             }
-            publishedJwks = StringUtils.isBlank(jwksUri) ? null : AuthClientFactory.getJSONWebKeys(jwksUri);
+            publishedJwks = AuthClientFactory.getJSONWebKeys(jwksUri);
             return publishedJwks;
         }
     }
