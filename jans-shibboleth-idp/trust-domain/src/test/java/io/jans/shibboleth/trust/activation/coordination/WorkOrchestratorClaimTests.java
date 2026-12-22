@@ -1,15 +1,21 @@
 package io.jans.shibboleth.trust.activation.coordination;
 
 import io.jans.shibboleth.trust.activation.error.WorkItemNotFound;
+import io.jans.shibboleth.trust.activation.error.WorkItemTransitionNotAllowed;
 import io.jans.shibboleth.trust.activation.error.WorkerNotAlive;
+import io.jans.shibboleth.trust.activation.model.Finalization;
 import io.jans.shibboleth.trust.activation.model.TrustRelationshipRef;
+import io.jans.shibboleth.trust.activation.model.WorkItem;
 import io.jans.shibboleth.trust.activation.model.WorkItemActivation;
 import io.jans.shibboleth.trust.activation.model.WorkItemId;
 import io.jans.shibboleth.trust.activation.model.WorkItemState;
+import io.jans.shibboleth.trust.activation.model.WorkItemType;
+import io.jans.shibboleth.trust.activation.repository.WorkItemRepository;
 import io.jans.kernel.Result;
 import io.jans.shibboleth.trust.activation.workers.Worker;
 import io.jans.shibboleth.trust.activation.workers.WorkerId;
 import io.jans.shibboleth.trust.shared.Origin;
+import io.jans.shibboleth.trust.shared.diagnostics.ActivationDiagnostics;
 
 import io.jans.shibboleth.trust.activation.support.FakeLeaseRepository;
 import io.jans.shibboleth.trust.activation.support.FakeWorkItemRepository;
@@ -165,5 +171,116 @@ public class WorkOrchestratorClaimTests {
 
         assertThat(assigned.isHeldBy(holder.id())).isTrue();
         assertThat(assigned.isHeldBy(other.id())).isFalse();
+    }
+
+    @Test
+    @DisplayName("GIVEN a work item is cancelled between the initial read and the lease grant WHEN it is claimed THEN the claim is rejected and no lease is created")
+    public void shouldRejectClaim_whenItemBecomesTerminalBeforeGrant() {
+
+        TerminatingFindByIdRepository items = new TerminatingFindByIdRepository();
+        FakeLeaseRepository leases = new FakeLeaseRepository();
+        WorkOrchestrator local = WorkOrchestrator.create(CLOCK, LEASE_TTL, HEARTBEAT_TTL, emitted::add, NO_FINALIZE,
+            items, leases, new FakeWorkerRepository()).getValue();
+
+        TrustRelationshipRef tr = aTrustRelationship();
+        WorkItem pending = WorkItem.create(PROCESS_AGGREGATE_METADATA, tr, NOW).getValue();
+        items.save(pending);
+        items.armTerminal(pending.cancel(NOW).getValue());
+
+        Result<WorkItemActivation> result = local.claim(pending.id(), aliveWorker("w@host"));
+
+        assertThat(result.isFailure()).isTrue();
+        assertThat(result.getError()).isInstanceOf(WorkItemTransitionNotAllowed.class);
+        assertThat(leases.findByWorkItem(pending.id()).getValue()).isEmpty();
+    }
+
+    static final class TerminatingFindByIdRepository implements WorkItemRepository {
+
+        private final FakeWorkItemRepository delegate = new FakeWorkItemRepository();
+        private WorkItem terminal;
+        private int finds;
+
+        void armTerminal(WorkItem terminal) {
+            this.terminal = terminal;
+        }
+
+        @Override
+        public Result<WorkItem> findById(WorkItemId id) {
+
+            finds++;
+
+            if (finds >= 2 && terminal != null) {
+
+                return Result.success(terminal);
+            }
+
+            return delegate.findById(id);
+        }
+
+        @Override
+        public Result<WorkItem> save(WorkItem workItem) {
+            return delegate.save(workItem);
+        }
+
+        @Override
+        public Result<Void> delete(WorkItemId id) {
+            return delegate.delete(id);
+        }
+
+        @Override
+        public Result<List<WorkItem>> findClaimableCandidates(WorkItemType type) {
+            return delegate.findClaimableCandidates(type);
+        }
+
+        @Override
+        public Result<Void> assignCurrentEpisode(TrustRelationshipRef trustRelationshipId, WorkItemId workItemId) {
+            return delegate.assignCurrentEpisode(trustRelationshipId, workItemId);
+        }
+
+        @Override
+        public Result<Boolean> beginFinalization(TrustRelationshipRef trustRelationshipId, WorkItemId workItemId,
+                                                 ActivationDiagnostics activationDiagnostics) {
+            return delegate.beginFinalization(trustRelationshipId, workItemId, activationDiagnostics);
+        }
+
+        @Override
+        public Result<Void> settleFinalization(TrustRelationshipRef trustRelationshipId, WorkItemId workItemId) {
+            return delegate.settleFinalization(trustRelationshipId, workItemId);
+        }
+
+        @Override
+        public Result<Boolean> beginCancellation(TrustRelationshipRef trustRelationshipId, WorkItemId workItemId) {
+            return delegate.beginCancellation(trustRelationshipId, workItemId);
+        }
+
+        @Override
+        public Result<Void> settleCancellation(TrustRelationshipRef trustRelationshipId, WorkItemId workItemId) {
+            return delegate.settleCancellation(trustRelationshipId, workItemId);
+        }
+
+        @Override
+        public Result<Boolean> finalizingInProgress(TrustRelationshipRef trustRelationshipId) {
+            return delegate.finalizingInProgress(trustRelationshipId);
+        }
+
+        @Override
+        public Result<List<Finalization>> findFinalizing() {
+            return delegate.findFinalizing();
+        }
+
+        @Override
+        public Result<List<TrustRelationshipRef>> findCancelling() {
+            return delegate.findCancelling();
+        }
+
+        @Override
+        public Result<WorkItemId> currentEpisode(TrustRelationshipRef trustRelationshipId) {
+            return delegate.currentEpisode(trustRelationshipId);
+        }
+
+        @Override
+        public Result<Boolean> clearCurrentEpisode(TrustRelationshipRef trustRelationshipId, WorkItemId expectedWorkItemId) {
+            return delegate.clearCurrentEpisode(trustRelationshipId, expectedWorkItemId);
+        }
     }
 }

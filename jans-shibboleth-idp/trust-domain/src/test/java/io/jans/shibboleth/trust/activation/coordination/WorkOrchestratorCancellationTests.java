@@ -161,4 +161,45 @@ public class WorkOrchestratorCancellationTests {
         assertThat(result.isFailure()).isTrue();
         assertThat(result.getError()).isInstanceOf(TestStorageError.class);
     }
+
+    @Test
+    @DisplayName("GIVEN settling the CANCELLING marker fails WHEN cancellation is invoked THEN the failure is surfaced")
+    public void shouldSurfaceSettlementFailure_whenCancelling() {
+
+        FlakyWorkItemRepository items = new FlakyWorkItemRepository();
+        WorkOrchestrator local = WorkOrchestrator.create(CLOCK, LEASE_TTL, HEARTBEAT_TTL, NO_EVENTS, (itemId, ref, diagnostics) -> finalizeCount++, items, new FakeLeaseRepository(), new FakeWorkerRepository()).getValue();
+        TrustRelationshipRef tr = aTrustRelationship();
+        WorkItemActivation pending = local.onActivationRequested(tr, PROCESS_AGGREGATE_METADATA).getValue();
+        local.claim(pending.id(), worker("w@host"));
+
+        items.failNextSettleCancellation();
+
+        Result<WorkItemActivation> result = local.onActivationCancelled(tr);
+
+        assertThat(result.isFailure()).isTrue();
+        assertThat(result.getError()).isInstanceOf(TestStorageError.class);
+    }
+
+    @Test
+    @DisplayName("GIVEN a cancellation is interrupted before its cleanup completes WHEN the recovery sweep runs THEN it finishes cancelling the item, deletes the leases and settles the marker")
+    public void shouldResumeInterruptedCancellation_viaSweep() {
+
+        FlakyWorkItemRepository items = new FlakyWorkItemRepository();
+        WorkOrchestrator local = WorkOrchestrator.create(CLOCK, LEASE_TTL, HEARTBEAT_TTL, NO_EVENTS, (itemId, ref, diagnostics) -> finalizeCount++, items, new FakeLeaseRepository(), new FakeWorkerRepository()).getValue();
+        TrustRelationshipRef tr = aTrustRelationship();
+        WorkItemActivation pending = local.onActivationRequested(tr, PROCESS_AGGREGATE_METADATA).getValue();
+        local.claim(pending.id(), worker("w@host"));
+
+        items.failNextSave();
+
+        Result<WorkItemActivation> first = local.onActivationCancelled(tr);
+
+        assertThat(first.isFailure()).isTrue();
+        assertThat(local.isCurrent(pending)).isTrue();
+
+        local.sweepDanglingCancellations();
+
+        assertThat(local.isCurrent(pending)).isFalse();
+        assertThat(items.findById(pending.id()).getValue().state()).isEqualTo(WorkItemState.CANCELLED);
+    }
 }

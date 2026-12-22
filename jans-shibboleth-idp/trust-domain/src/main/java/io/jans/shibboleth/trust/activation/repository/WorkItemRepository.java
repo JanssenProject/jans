@@ -78,6 +78,12 @@ public interface WorkItemRepository {
     Result<List<Finalization>> findFinalizing();
 
     /**
+     * The trust relationships whose current episode is being cancelled (CANCELLING) but may not have been
+     * settled — crash recovery resumes these by the stored item identity.
+     */
+    Result<List<TrustRelationshipRef>> findCancelling();
+
+    /**
      * Clear the current-episode pointer for a trust relationship only when it still points at the expected
      * work item. Idempotent: succeeds when the pointer is already absent or names another work item, without
      * removing a replacement pointer. A FINALIZING or CANCELLING episode is never cleared. The returned boolean

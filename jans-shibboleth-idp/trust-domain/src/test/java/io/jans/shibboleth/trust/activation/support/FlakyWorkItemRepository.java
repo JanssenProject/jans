@@ -26,6 +26,7 @@ public final class FlakyWorkItemRepository implements WorkItemRepository {
     private static final String SETTLE_CANCELLATION = "settleCancellation";
     private static final String FINALIZING_IN_PROGRESS = "finalizingInProgress";
     private static final String FIND_FINALIZING = "findFinalizing";
+    private static final String FIND_CANCELLING = "findCancelling";
     private static final String CURRENT_EPISODE = "currentEpisode";
     private static final String CLEAR_CURRENT_EPISODE = "clearCurrentEpisode";
 
@@ -78,6 +79,10 @@ public final class FlakyWorkItemRepository implements WorkItemRepository {
 
     public FlakyWorkItemRepository failNextFindFinalizing() {
         return failNext(FIND_FINALIZING, 1);
+    }
+
+    public FlakyWorkItemRepository failNextFindCancelling() {
+        return failNext(FIND_CANCELLING, 1);
     }
 
     public FlakyWorkItemRepository failNextCurrentEpisode() {
@@ -227,6 +232,17 @@ public final class FlakyWorkItemRepository implements WorkItemRepository {
         }
 
         return delegate.findFinalizing();
+    }
+
+    @Override
+    public Result<List<TrustRelationshipRef>> findCancelling() {
+
+        if (trips(FIND_CANCELLING)) {
+
+            return Result.failure(TestStorageError.instance());
+        }
+
+        return delegate.findCancelling();
     }
 
     @Override

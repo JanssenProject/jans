@@ -16,6 +16,8 @@ public interface LeaseRepository {
     /**
      * Atomically create a lease. Succeeds for the single winner; fails with {@code LeaseAlreadyHeld} when a
      * lease for the same {@code (workItemId, generation)} already exists — i.e. another worker won the race.
+     * The adapter must make the grant conditional on the work item still being non-terminal — a claim must not
+     * lease an item cancelled concurrently — so the insert is guarded by the item's stored state.
      */
     Result<Lease> create(Lease lease);
 

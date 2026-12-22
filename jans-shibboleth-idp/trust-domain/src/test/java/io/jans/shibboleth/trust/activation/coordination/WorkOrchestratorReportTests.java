@@ -360,6 +360,11 @@ public class WorkOrchestratorReportTests {
         }
 
         @Override
+        public Result<List<TrustRelationshipRef>> findCancelling() {
+            return delegate.findCancelling();
+        }
+
+        @Override
         public Result<WorkItemId> currentEpisode(TrustRelationshipRef trustRelationshipId) {
             return delegate.currentEpisode(trustRelationshipId);
         }

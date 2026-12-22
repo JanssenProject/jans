@@ -208,6 +208,12 @@ public final class FakeWorkItemRepository implements WorkItemRepository {
     }
 
     @Override
+    public Result<List<TrustRelationshipRef>> findCancelling() {
+
+        return Result.success(new ArrayList<>(cancellingByTr.keySet()));
+    }
+
+    @Override
     public Result<WorkItemId> currentEpisode(TrustRelationshipRef trustRelationshipId) {
 
         WorkItemId current = currentByTr.get(trustRelationshipId);

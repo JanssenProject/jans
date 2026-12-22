@@ -246,6 +246,18 @@ public final class WorkOrchestrator {
 
         LeaseGeneration nextGeneration = current == null ? LeaseGeneration.first() : current.generation().next();
 
+        Result<WorkItem> currentItem = workItems.findById(id);
+
+        if (currentItem.isFailure()) {
+
+            return Result.failure(currentItem.getError());
+        }
+
+        if (currentItem.getValue().isTerminal()) {
+
+            return Result.failure(WorkItemTransitionNotAllowed.of("claim", currentItem.getValue().state().name()));
+        }
+
         Result<Lease> granted = Lease.granted(id, nextGeneration, worker.id(), now, now.plus(leaseTtl));
 
         if (granted.isFailure()) {
@@ -260,7 +272,7 @@ public final class WorkOrchestrator {
             return Result.failure(created.getError());
         }
 
-        Result<WorkItemActivation> assigned = WorkItemActivation.assigned(item,created.getValue());
+        Result<WorkItemActivation> assigned = WorkItemActivation.assigned(currentItem.getValue(),created.getValue());
         if (assigned.isSuccess()) {
            events.emit(WorkItemAssigned.of(id,worker.id()));   
         }
@@ -453,6 +465,67 @@ public final class WorkOrchestrator {
 
             leases.delete(lease);
         }
+    }
+
+    public void sweepDanglingCancellations() {
+
+        Instant now = timeSource.now();
+
+        Result<List<TrustRelationshipRef>> pending = workItems.findCancelling();
+
+        if (pending.isFailure()) {
+
+            return;
+        }
+
+        for (TrustRelationshipRef trustRelationshipId : pending.getValue()) {
+
+            resumeCancellation(trustRelationshipId, now);
+        }
+    }
+
+    private void resumeCancellation(TrustRelationshipRef trustRelationshipId, Instant now) {
+
+        Result<WorkItemId> currentId = workItems.currentEpisode(trustRelationshipId);
+
+        if (currentId.isFailure()) {
+
+            return;
+        }
+
+        WorkItemId id = currentId.getValue();
+
+        Result<WorkItem> found = workItems.findById(id);
+
+        if (found.isFailure()) {
+
+            workItems.settleCancellation(trustRelationshipId, id);
+
+            return;
+        }
+
+        WorkItem item = found.getValue();
+
+        if (item.state() != WorkItemState.CANCELLED) {
+
+            Result<WorkItem> cancelled = item.cancel(now);
+
+            if (cancelled.isFailure()) {
+
+                return;
+            }
+
+            Result<WorkItem> saved = workItems.save(cancelled.getValue());
+
+            if (saved.isFailure()) {
+
+                return;
+            }
+        }
+
+        cleanupLeases(id);
+
+        workItems.settleCancellation(trustRelationshipId, id);
     }
 
     public void sweepExpiredLeases() {
@@ -661,7 +734,12 @@ public final class WorkOrchestrator {
             }
         }
 
-        workItems.settleCancellation(trustRelationshipId, currentId.getValue());
+        Result<Void> settled = workItems.settleCancellation(trustRelationshipId, currentId.getValue());
+
+        if (settled.isFailure()) {
+
+            return Result.failure(settled.getError());
+        }
 
         return WorkItemActivation.unassigned(cancelled);
     }
