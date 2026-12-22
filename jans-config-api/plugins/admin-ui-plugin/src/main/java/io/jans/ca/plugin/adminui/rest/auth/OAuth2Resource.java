@@ -40,8 +40,8 @@ public class OAuth2Resource {
     // bounds fetches of the published JWKS on signature misses
     private static final long PUBLISHED_JWKS_TTL_NANOS = TimeUnit.SECONDS.toNanos(60);
     private static final long PUBLISHED_JWKS_RETRY_NANOS = TimeUnit.SECONDS.toNanos(5);
-    private static JSONWebKeySet publishedJwks;
-    private static long publishedJwksFetchedAt;
+    private static final Object PUBLISHED_JWKS_REFRESH_LOCK = new Object();
+    private static volatile PublishedJwks publishedJwks;
     private static boolean publishedJwksAttempted;
     private static long publishedJwksSettledAt;
     //appType: admin-ui, ads
@@ -174,16 +174,18 @@ public class OAuth2Resource {
     }
 
     private JSONWebKeySet getPublishedJwks(String kid) {
-        synchronized (OAuth2Resource.class) {
-            long now = System.nanoTime();
-            if (publishedJwks != null && now - publishedJwksFetchedAt >= PUBLISHED_JWKS_TTL_NANOS) {
-                publishedJwks = null;
+        // cache hits never wait on a refresh in flight
+        JSONWebKeySet cached = freshPublishedJwks();
+        if (cached != null && cached.getKey(kid) != null) {
+            return cached;
+        }
+        synchronized (PUBLISHED_JWKS_REFRESH_LOCK) {
+            cached = freshPublishedJwks();
+            if (cached != null && cached.getKey(kid) != null) {
+                return cached;
             }
-            if (publishedJwks != null && publishedJwks.getKey(kid) != null) {
-                return publishedJwks;
-            }
-            if (publishedJwksAttempted && now - publishedJwksSettledAt < PUBLISHED_JWKS_RETRY_NANOS) {
-                return publishedJwks;
+            if (publishedJwksAttempted && System.nanoTime() - publishedJwksSettledAt < PUBLISHED_JWKS_RETRY_NANOS) {
+                return cached;
             }
             try {
                 AppConfiguration authConfig = configurationService.find();
@@ -197,15 +199,30 @@ public class OAuth2Resource {
                 JSONWebKeySet fetched = isHttps(jwksUri) ? AuthClientFactory.getJSONWebKeys(jwksUri) : null;
                 // a failed refresh keeps the previous set until its own expiry
                 if (fetched != null) {
-                    publishedJwks = fetched;
-                    publishedJwksFetchedAt = System.nanoTime();
+                    publishedJwks = new PublishedJwks(fetched, System.nanoTime());
+                    return fetched;
                 }
-                return publishedJwks;
+                return freshPublishedJwks();
             } finally {
                 // measured from when the attempt settles, so slow failures still throttle waiting requests
                 publishedJwksAttempted = true;
                 publishedJwksSettledAt = System.nanoTime();
             }
+        }
+    }
+
+    private static JSONWebKeySet freshPublishedJwks() {
+        PublishedJwks snapshot = publishedJwks;
+        return snapshot != null && System.nanoTime() - snapshot.fetchedAt < PUBLISHED_JWKS_TTL_NANOS ? snapshot.keys : null;
+    }
+
+    private static final class PublishedJwks {
+        private final JSONWebKeySet keys;
+        private final long fetchedAt;
+
+        private PublishedJwks(JSONWebKeySet keys, long fetchedAt) {
+            this.keys = keys;
+            this.fetchedAt = fetchedAt;
         }
     }
 
