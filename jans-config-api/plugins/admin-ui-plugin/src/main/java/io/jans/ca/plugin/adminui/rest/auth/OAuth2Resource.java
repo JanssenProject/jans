@@ -31,16 +31,18 @@ import io.jans.as.model.crypto.signature.SignatureAlgorithm;
 
 import java.security.KeyStoreException;
 import java.util.UUID;
+import java.util.concurrent.TimeUnit;
 
 @Hidden
 @Path("/app")
 public class OAuth2Resource {
 
     // bounds fetches of the published JWKS on signature misses
-    private static final long PUBLISHED_JWKS_TTL_MILLIS = 60_000;
-    private static final long PUBLISHED_JWKS_RETRY_MILLIS = 5_000;
+    private static final long PUBLISHED_JWKS_TTL_NANOS = TimeUnit.SECONDS.toNanos(60);
+    private static final long PUBLISHED_JWKS_RETRY_NANOS = TimeUnit.SECONDS.toNanos(5);
     private static JSONWebKeySet publishedJwks;
-    private static long publishedJwksAttemptAt;
+    private static boolean publishedJwksAttempted;
+    private static long publishedJwksSettledAt;
     //appType: admin-ui, ads
     static final String SESSION = "/{appType}/oauth2/session";
     static final String USER_DN_VARIABLE = "/{userDn}";
@@ -161,7 +163,7 @@ public class OAuth2Resource {
             return false;
         }
         try {
-            JSONWebKeySet jwks = getPublishedJwks();
+            JSONWebKeySet jwks = getPublishedJwks(kid);
             return jwks != null && jwks.getKey(kid) != null && authCryptoProvider.verifySignature(jwt.getSigningInput(),
                     jwt.getEncodedSignature(), kid, jwks.toJSONObject(), null, signatureAlgorithm);
         } catch (Exception e) {
@@ -170,29 +172,33 @@ public class OAuth2Resource {
         }
     }
 
-    private JSONWebKeySet getPublishedJwks() {
+    private JSONWebKeySet getPublishedJwks(String kid) {
         synchronized (OAuth2Resource.class) {
-            long now = System.currentTimeMillis();
-            long ttl = publishedJwks != null ? PUBLISHED_JWKS_TTL_MILLIS : PUBLISHED_JWKS_RETRY_MILLIS;
-            if (now - publishedJwksAttemptAt < ttl) {
+            boolean kidCached = publishedJwks != null && publishedJwks.getKey(kid) != null;
+            long ttl = kidCached ? PUBLISHED_JWKS_TTL_NANOS : PUBLISHED_JWKS_RETRY_NANOS;
+            if (publishedJwksAttempted && System.nanoTime() - publishedJwksSettledAt < ttl) {
                 return publishedJwks;
             }
             // cleared first so a failed refresh never leaves an expired key set in use
             publishedJwks = null;
-            publishedJwksAttemptAt = now;
-            AppConfiguration authConfig = configurationService.find();
-            String jwksUri = authConfig.getJwksUri();
-            if (!isHttps(jwksUri)) {
-                return null;
-            }
-            if (StringUtils.startsWith(jwksUri, authConfig.getIssuer())) {
-                String resolved = authUtil.resolveAuthServerUrl(jwksUri);
-                if (isHttps(resolved)) {
-                    jwksUri = resolved;
+            try {
+                AppConfiguration authConfig = configurationService.find();
+                String jwksUri = authConfig.getJwksUri();
+                if (StringUtils.startsWith(jwksUri, authConfig.getIssuer())) {
+                    String resolved = authUtil.resolveAuthServerUrl(jwksUri);
+                    if (isHttps(resolved)) {
+                        jwksUri = resolved;
+                    }
                 }
+                if (isHttps(jwksUri)) {
+                    publishedJwks = AuthClientFactory.getJSONWebKeys(jwksUri);
+                }
+                return publishedJwks;
+            } finally {
+                // measured from when the attempt settles, so slow failures still throttle waiting requests
+                publishedJwksAttempted = true;
+                publishedJwksSettledAt = System.nanoTime();
             }
-            publishedJwks = AuthClientFactory.getJSONWebKeys(jwksUri);
-            return publishedJwks;
         }
     }
 
