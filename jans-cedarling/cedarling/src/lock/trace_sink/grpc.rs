@@ -8,14 +8,18 @@
 //! one, the REST error body being the status description.
 
 use bytes::Bytes;
-use reqwest::StatusCode;
+#[cfg(not(target_arch = "wasm32"))]
 use tonic::codegen::http::uri::InvalidUri;
-use tonic::metadata::MetadataValue;
+#[cfg(not(target_arch = "wasm32"))]
 use tonic::transport::{Channel, ClientTlsConfig};
-use tonic::{Code, Request, Status};
+use tonic::{Code, Request};
+#[cfg(target_arch = "wasm32")]
+use tonic_web_wasm_client::{Client as Channel, options::FetchOptions};
 
 use super::{Attempt, BulkItemResult, ErrorBody, PostBulkError, ProblemFlag, RejectedStatus};
 use crate::HttpClientConfig;
+use crate::lock::LockAccessToken;
+use crate::lock::grpc_failure::{GrpcFailure, GrpcRefusal};
 use crate::lock::trace_proto::trace_service_client::TraceServiceClient;
 use crate::lock::trace_proto::{
     BulkAcceptance, BulkResultEntry, SubmitBulkRecordsRequest, TraceError, TraceFlags,
@@ -26,15 +30,19 @@ pub(in crate::lock) struct GrpcTraceClient {
     client: TraceServiceClient<Channel>,
 }
 
-/// Why no gRPC client could be built for the TRACE endpoint.
+/// Why no gRPC client could be built for the TRACE endpoint. On WASM the
+/// browser builds the connection when the first request goes, so building the
+/// client cannot fail there.
 #[derive(Debug, thiserror::Error)]
 pub(in crate::lock) enum GrpcTraceClientError {
+    #[cfg(not(target_arch = "wasm32"))]
     #[error("the TRACE endpoint origin {origin} is not a valid gRPC address")]
     InvalidUri {
         origin: String,
         #[source]
         source: InvalidUri,
     },
+    #[cfg(not(target_arch = "wasm32"))]
     #[error("the gRPC TLS configuration for {origin} could not be built")]
     Tls {
         origin: String,
@@ -46,12 +54,27 @@ pub(in crate::lock) enum GrpcTraceClientError {
 impl GrpcTraceClient {
     /// TLS uses the native roots only: `CEDARLING_LOCK_ACCEPT_INVALID_CERTS` is not
     /// honoured, as for the audit gRPC transport. The response cap and timeout are
-    /// the ones REST requests get.
+    /// the ones REST requests get. On WASM requests go over gRPC-Web through the
+    /// browser, which does TLS, as for the audit gRPC transport; the timeout is
+    /// set there too, as `fetch` has none of its own.
+    #[cfg_attr(
+        target_arch = "wasm32",
+        expect(
+            clippy::unnecessary_wraps,
+            reason = "only the native channel can fail to build"
+        )
+    )]
     pub(in crate::lock) fn new(
         endpoint: &url::Url,
         http_conf: &HttpClientConfig,
     ) -> Result<Self, GrpcTraceClientError> {
         let origin = endpoint.origin().ascii_serialization();
+        #[cfg(target_arch = "wasm32")]
+        let channel = Channel::new_with_options(
+            origin,
+            FetchOptions::new().timeout(http_conf.request_timeout),
+        );
+        #[cfg(not(target_arch = "wasm32"))]
         let channel = Channel::from_shared(origin.clone())
             .map_err(|source| GrpcTraceClientError::InvalidUri {
                 origin: origin.clone(),
@@ -73,85 +96,57 @@ impl GrpcTraceClient {
         })
     }
 
-    pub(super) async fn submit(&self, token: &str, body: &Bytes) -> Result<Attempt, PostBulkError> {
-        let request = bulk_request(token, body)?;
+    pub(super) async fn submit(
+        &self,
+        token: &LockAccessToken,
+        body: &Bytes,
+    ) -> Result<Attempt, PostBulkError> {
+        let request = bulk_request(token, body);
         match self.client.clone().submit_bulk_records(request).await {
             Ok(response) => results(response.into_inner()).map(Attempt::Results),
             Err(status) if status.code() == Code::Unauthenticated => Ok(Attempt::Unauthorized),
-            Err(status) => Err(failure(&status)),
+            Err(status) => Err(failure(GrpcFailure::sort(status))),
         }
     }
 }
 
 /// `records` shares the batch's buffer, so a retry or a resend after
 /// `UNAUTHENTICATED` neither copies nor re-encodes the bytes Lock verifies.
-fn bulk_request(
-    token: &str,
-    body: &Bytes,
-) -> Result<Request<SubmitBulkRecordsRequest>, PostBulkError> {
-    let mut bearer = MetadataValue::try_from(format!("Bearer {token}")).map_err(|err| {
-        super::retryable(format!(
-            "the Lock access token is not a valid gRPC metadata value: {err}"
-        ))
-    })?;
-    bearer.set_sensitive(true);
+fn bulk_request(token: &LockAccessToken, body: &Bytes) -> Request<SubmitBulkRecordsRequest> {
     let mut request = Request::new(SubmitBulkRecordsRequest {
         records: body.clone(),
     });
-    request.metadata_mut().insert("authorization", bearer);
-    Ok(request)
+    request
+        .metadata_mut()
+        .insert("authorization", token.grpc_metadata());
+    request
 }
 
-/// How tonic describes an HTTP answer without `grpc-status`, which comes from a
-/// proxy before Lock rather than from Lock.
-const NO_GRPC_STATUS: &str = "grpc-status header missing, mapped from HTTP status code ";
-
-/// The same split as REST: what the network or a failing Lock may answer
-/// differently next time goes again, a refusal does not. `INTERNAL` is Lock's
-/// `500` and `UNKNOWN` its answer for an unmapped HTTP status.
-fn failure(status: &Status) -> PostBulkError {
-    match status.code() {
-        Code::Unavailable
-        | Code::Internal
-        | Code::Unknown
-        | Code::DeadlineExceeded
-        | Code::Cancelled
-        | Code::Aborted => match proxy_refusal(status) {
-            Some(http) => PostBulkError::Rejected {
-                status: RejectedStatus::Http(http),
-                error: None,
-                reason: None,
-            },
-            None => super::retryable(format!("gRPC {:?}: {}", status.code(), status.message())),
+/// TRACE's outcome for a sorted failure.
+fn failure(failure: GrpcFailure) -> PostBulkError {
+    match failure {
+        GrpcFailure::Retryable(status) => {
+            super::retryable(format!("gRPC {:?}: {}", status.code(), status.message()))
         },
-        // Lock sends no `OUT_OF_RANGE`: tonic gives it for an answer over the
-        // response cap, after Lock processed the request.
-        Code::OutOfRange => PostBulkError::UnreadableResponse {
-            reason: format!("gRPC OutOfRange: {}", status.message()),
+        GrpcFailure::Final(GrpcRefusal::Proxy(http)) => PostBulkError::Rejected {
+            status: RejectedStatus::Http(http),
+            error: None,
+            reason: None,
         },
-        code => {
+        GrpcFailure::Final(GrpcRefusal::ResponseTooLarge(status)) => {
+            PostBulkError::UnreadableResponse {
+                reason: format!("gRPC OutOfRange: {}", status.message()),
+            }
+        },
+        GrpcFailure::Final(GrpcRefusal::Lock(status)) => {
             let body = serde_json::from_str::<ErrorBody>(status.message()).ok();
             PostBulkError::Rejected {
-                status: RejectedStatus::Grpc(code),
+                status: RejectedStatus::Grpc(status.code()),
                 error: body.as_ref().map(|body| body.error.clone()),
                 reason: body.and_then(|body| body.reason),
             }
         },
     }
-}
-
-/// tonic reads a proxy's `400` as `INTERNAL` and a `413` or `405` as `UNKNOWN`,
-/// both retried; REST makes such a `4xx` final, and so does this. `408` and
-/// `429` still ask to repeat the request.
-fn proxy_refusal(status: &Status) -> Option<StatusCode> {
-    let code = status
-        .message()
-        .strip_prefix(NO_GRPC_STATUS)?
-        .parse()
-        .ok()?;
-    let http = StatusCode::from_u16(code).ok()?;
-    let repeat = http == StatusCode::REQUEST_TIMEOUT || http == StatusCode::TOO_MANY_REQUESTS;
-    (http.is_client_error() && !repeat).then_some(http)
 }
 
 fn results(acceptance: BulkAcceptance) -> Result<Vec<BulkItemResult>, PostBulkError> {
@@ -198,21 +193,25 @@ fn is_set(flag: ProblemFlag, flags: &TraceFlags) -> bool {
 #[cfg(test)]
 mod tests {
     use mockito::Server as HttpServer;
+    use reqwest::StatusCode;
     use serde_json::json;
     use tokio::net::TcpListener;
     use tokio::sync::mpsc;
     use tokio_stream::wrappers::TcpListenerStream;
-    use tonic::Response;
     use tonic::transport::Server;
+    use tonic::{Response, Status};
 
     use super::*;
+    use crate::lock::InvalidAccessToken;
     use crate::lock::register_client::TokenSource;
     use crate::lock::trace_proto::trace_service_server::{TraceService, TraceServiceServer};
     use crate::lock::trace_proto::{
         ExecutionResult, GetExecutionRequest, GetRecordRequest, RecordAcceptance, RecordEnvelope,
         RecordSearchResult, SearchRecordsRequest, SubmitRecordRequest,
     };
-    use crate::lock::trace_sink::test_support::{self, source, token_endpoint};
+    use crate::lock::trace_sink::test_support::{
+        self, source, token_endpoint, token_endpoint_issuing,
+    };
     use crate::lock::trace_sink::{BulkSink, RequestRefusal, TraceChannel, TraceSink};
 
     /// Member order, spacing, escapes and non-ASCII text Lock signs over as sent.
@@ -482,7 +481,7 @@ mod tests {
     fn every_attempt_sends_the_body_without_copying_it() {
         let body = bulk_body();
         for attempt in ["first", "repeated"] {
-            let request = bulk_request("token", &body).expect("the bulk request builds");
+            let request = bulk_request(&test_support::token("token"), &body);
             assert_eq!(
                 request.get_ref().records.as_ptr(),
                 body.as_ptr(),
@@ -537,14 +536,18 @@ mod tests {
             let err = post(&lock)
                 .await
                 .expect_err("a refused request should be an error");
-            assert_eq!(
-                err,
-                PostBulkError::Rejected {
-                    status: RejectedStatus::Grpc(code),
-                    error: Some(error.to_string()),
-                    reason: Some(reason.to_string()),
-                },
-                "gRPC {code:?} should be Rejected with Lock's error and reason"
+            assert!(
+                matches!(
+                    &err,
+                    PostBulkError::Rejected {
+                        status: got_status,
+                        error: got_error,
+                        reason: got_reason,
+                    } if *got_status == RejectedStatus::Grpc(code)
+                        && *got_error == Some(error.to_string())
+                        && *got_reason == Some(reason.to_string())
+                ),
+                "gRPC {code:?} should be Rejected with Lock's error and reason, got {err:?}"
             );
         }
     }
@@ -588,14 +591,18 @@ mod tests {
         let err = post(&lock)
             .await
             .expect_err("an oversized message should be an error");
-        assert_eq!(
-            err,
-            PostBulkError::Rejected {
-                status: RejectedStatus::Grpc(Code::ResourceExhausted),
-                error: None,
-                reason: None,
-            },
-            "the same bytes would be refused again, so they are not retried"
+        assert!(
+            matches!(
+                &err,
+                PostBulkError::Rejected {
+                    status: got_status,
+                    error: got_error,
+                    reason: got_reason,
+                } if *got_status == RejectedStatus::Grpc(Code::ResourceExhausted)
+                    && got_error.is_none()
+                    && got_reason.is_none()
+            ),
+            "the same bytes would be refused again, so they are not retried, got {err:?}"
         );
         assert_eq!(
             err.refusal(),
@@ -656,16 +663,18 @@ mod tests {
                 .post_bulk(&bulk_body())
                 .await
                 .expect_err("a proxy refusal should be an error");
-            assert_eq!(
-                err,
-                PostBulkError::Rejected {
-                    status: RejectedStatus::Http(
-                        StatusCode::from_u16(status).expect("valid status")
-                    ),
-                    error: None,
-                    reason: None,
-                },
-                "a proxy's HTTP {status} without grpc-status refuses the request, as over REST"
+            assert!(
+                matches!(
+                    &err,
+                    PostBulkError::Rejected {
+                        status: got_status,
+                        error: got_error,
+                        reason: got_reason,
+                    } if *got_status == RejectedStatus::Http(StatusCode::from_u16(status).expect("valid status"))
+                        && got_error.is_none()
+                        && got_reason.is_none()
+                ),
+                "a proxy's HTTP {status} without grpc-status refuses the request, as over REST, got {err:?}"
             );
         }
     }
@@ -718,14 +727,18 @@ mod tests {
         let err = post(&lock)
             .await
             .expect_err("a refused request should be an error");
-        assert_eq!(
-            err,
-            PostBulkError::Rejected {
-                status: RejectedStatus::Grpc(Code::PermissionDenied),
-                error: None,
-                reason: None,
-            },
-            "a plain description is no Lock error"
+        assert!(
+            matches!(
+                &err,
+                PostBulkError::Rejected {
+                    status: got_status,
+                    error: got_error,
+                    reason: got_reason,
+                } if *got_status == RejectedStatus::Grpc(Code::PermissionDenied)
+                    && got_error.is_none()
+                    && got_reason.is_none()
+            ),
+            "a plain description is no Lock error, got {err:?}"
         );
     }
 
@@ -869,20 +882,53 @@ mod tests {
             .await
             .expect_err("UNAUTHENTICATED after reissue should be an error");
 
-        assert_eq!(
-            err,
-            PostBulkError::Rejected {
-                status: RejectedStatus::Grpc(Code::Unauthenticated),
-                error: None,
-                reason: None,
-            },
-            "a second UNAUTHENTICATED is final"
+        assert!(
+            matches!(
+                &err,
+                PostBulkError::Rejected {
+                    status: got_status,
+                    error: got_error,
+                    reason: got_reason,
+                } if *got_status == RejectedStatus::Grpc(Code::Unauthenticated)
+                    && got_error.is_none()
+                    && got_reason.is_none()
+            ),
+            "a second UNAUTHENTICATED is final, got {err:?}"
         );
         token.assert_async().await;
         assert_eq!(
             tokens_seen(&mut lock).len(),
             2,
             "one attempt per token, no loop"
+        );
+    }
+
+    #[tokio::test]
+    async fn unsendable_reissued_token_is_final_and_not_stored() {
+        let mut lock = mock_lock(only_token("never")).await;
+        let mut idp = HttpServer::new_async().await;
+        let token = token_endpoint_issuing(&mut idp, "new\ntoken", 1);
+        let sink = sink(&lock.endpoint, Some(source(&idp)));
+
+        let err = sink
+            .post_bulk(&bulk_body())
+            .await
+            .expect_err("a reissued token that cannot be sent should end the call");
+
+        assert!(
+            matches!(err, PostBulkError::UnusableToken(InvalidAccessToken)),
+            "expected UnusableToken, got {err:?}"
+        );
+        token.assert_async().await;
+        assert_eq!(
+            tokens_seen(&mut lock),
+            vec!["Bearer old-token"],
+            "only the old token reaches Lock"
+        );
+        assert_eq!(
+            sink.token.read().await.bearer(),
+            "Bearer old-token",
+            "the unusable token is not stored, so the next UNAUTHENTICATED reissues again"
         );
     }
 
@@ -896,14 +942,18 @@ mod tests {
             .await
             .expect_err("a pre-issued token cannot be reissued");
 
-        assert_eq!(
-            err,
-            PostBulkError::Rejected {
-                status: RejectedStatus::Grpc(Code::Unauthenticated),
-                error: None,
-                reason: None,
-            },
-            "UNAUTHENTICATED is final without a token source"
+        assert!(
+            matches!(
+                &err,
+                PostBulkError::Rejected {
+                    status: got_status,
+                    error: got_error,
+                    reason: got_reason,
+                } if *got_status == RejectedStatus::Grpc(Code::Unauthenticated)
+                    && got_error.is_none()
+                    && got_reason.is_none()
+            ),
+            "UNAUTHENTICATED is final without a token source, got {err:?}"
         );
         token.assert_async().await;
     }

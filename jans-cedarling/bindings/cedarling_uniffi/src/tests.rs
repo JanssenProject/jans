@@ -57,7 +57,7 @@ fn test_authorize_unsigned_success() {
 
     //execute authz
     let result = cedarling
-        .authorize_unsigned(
+        .authorize(
             principal,
             r#"Jans::Action::"UpdateTestPrincipal""#.to_string(),
             resource,
@@ -68,11 +68,7 @@ fn test_authorize_unsigned_success() {
         )
         .expect("Should be executed successfully.");
 
-    assert!(
-        result.decision,
-        "authz result should be ALLOW: {:?}",
-        result
-    );
+    assert!(result.decision, "authz result should be ALLOW: {result:?}");
 }
 
 fn create_test_cedarling() -> Cedarling {
@@ -184,7 +180,7 @@ fn test_data_api_push_and_get() {
         .push_data_ctx(
             "key3".to_string(),
             JsonValue {
-                value: r#"[1, 2, 3]"#.to_string(),
+                value: r"[1, 2, 3]".to_string(),
             },
             None,
         )
@@ -379,7 +375,7 @@ fn test_data_api_list_data_ctx() {
         .push_data_ctx(
             "key3".to_string(),
             JsonValue {
-                value: r#"[1, 2, 3]"#.to_string(),
+                value: r"[1, 2, 3]".to_string(),
             },
             None,
         )
@@ -447,7 +443,7 @@ fn test_data_api_invalid_key() {
     let cedarling = create_test_cedarling();
 
     let result = cedarling.push_data_ctx(
-        "".to_string(),
+        String::new(),
         JsonValue {
             value: r#""value""#.to_string(),
         },
@@ -477,7 +473,7 @@ fn test_trusted_issuer_loading_info_defaults() {
         "loaded count {loaded} should not exceed total {total}"
     );
     assert_eq!(
-        loaded_ids.len() as i64,
+        i64::try_from(loaded_ids.len()).expect("loaded ids length fits in i64"),
         loaded,
         "loaded ids length should match loaded_trusted_issuers_count"
     );
@@ -558,7 +554,7 @@ fn test_authorize_unsigned_batch_ordered_mixed_decisions() {
     let items = vec![ok_item, bad_item, batch_item("ok-2")];
 
     let response = cedarling
-        .authorize_unsigned_batch(Some(batch_principal(true)), items, None)
+        .authorize_batch(Some(batch_principal(true)), items, None)
         .expect("batch call should succeed");
 
     assert_eq!(response.results.len(), 3, "N=3 items → N=3 results");
@@ -566,7 +562,9 @@ fn test_authorize_unsigned_batch_ordered_mixed_decisions() {
         BatchItemUnsignedOutcome::Success { result } => {
             assert!(result.decision, "item 0 must allow");
         },
-        other => panic!("item 0 must be Success, got: {other:?}"),
+        other @ BatchItemUnsignedOutcome::Failed { .. } => {
+            panic!("item 0 must be Success, got: {other:?}")
+        },
     }
     match &response.results[1] {
         BatchItemUnsignedOutcome::Failed { error } => {
@@ -579,13 +577,17 @@ fn test_authorize_unsigned_batch_ordered_mixed_decisions() {
                 "error index must match malformed batch item position"
             );
         },
-        other => panic!("item 1 must be Failed(action_parse), got: {other:?}"),
+        other @ BatchItemUnsignedOutcome::Success { .. } => {
+            panic!("item 1 must be Failed(action_parse), got: {other:?}")
+        },
     }
     match &response.results[2] {
         BatchItemUnsignedOutcome::Success { result } => {
             assert!(result.decision, "item 2 must allow");
         },
-        other => panic!("item 2 must be Success, got: {other:?}"),
+        other @ BatchItemUnsignedOutcome::Failed { .. } => {
+            panic!("item 2 must be Success, got: {other:?}")
+        },
     }
     assert!(!response.batch_id.is_empty(), "batch_id must be populated");
 }
@@ -595,7 +597,7 @@ fn test_authorize_unsigned_batch_empty_items_rejected() {
     let cedarling = create_test_cedarling();
 
     let err = cedarling
-        .authorize_unsigned_batch(Some(batch_principal(true)), Vec::new(), None)
+        .authorize_batch(Some(batch_principal(true)), Vec::new(), None)
         .expect_err("empty items must be rejected");
     let msg = format!("{err:?}");
     assert!(
@@ -614,7 +616,7 @@ fn test_authorize_unsigned_batch_context_defaults_when_none() {
     };
 
     let response = cedarling
-        .authorize_unsigned_batch(Some(batch_principal(true)), vec![item], None)
+        .authorize_batch(Some(batch_principal(true)), vec![item], None)
         .expect("batch call should succeed");
 
     assert_eq!(
@@ -627,7 +629,9 @@ fn test_authorize_unsigned_batch_context_defaults_when_none() {
             result.decision,
             "None context defaults to {{}} and the is_ok=true principal must Allow"
         ),
-        other => panic!("must be Success, got: {other:?}"),
+        other @ BatchItemUnsignedOutcome::Failed { .. } => {
+            panic!("must be Success, got: {other:?}")
+        },
     }
 }
 
@@ -789,7 +793,9 @@ fn test_authorize_multi_issuer_batch_bad_action_surfaces_error_at_that_item() {
                 "error item_index must match its position in the batch"
             );
         },
-        other => panic!("item 1 must be Failed(action_parse), got: {other:?}"),
+        other @ BatchItemMultiIssuerOutcome::Success { .. } => {
+            panic!("item 1 must be Failed(action_parse), got: {other:?}")
+        },
     }
     assert!(!response.batch_id.is_empty(), "batch_id must be populated");
 }
@@ -853,7 +859,7 @@ fn test_drain_metrics_local_mode_snapshot_and_reset() {
     ));
 
     let result = cedarling
-        .authorize_unsigned(
+        .authorize(
             principal,
             r#"Jans::Action::"UpdateTestPrincipal""#.to_string(),
             resource,
@@ -978,6 +984,134 @@ fn test_dropped_token_reason_matches_core_json() {
             }),
             expected,
             "uniffi reason must match the core JSON reason"
+        );
+    }
+}
+
+fn empty_context() -> JsonValue {
+    JsonValue {
+        value: "{}".to_string(),
+    }
+}
+
+fn unsigned_outcome_decision(outcome: &BatchItemUnsignedOutcome) -> Result<bool, String> {
+    match outcome {
+        BatchItemUnsignedOutcome::Success { result } => Ok(result.decision),
+        BatchItemUnsignedOutcome::Failed { error } => Err(error.category.clone()),
+    }
+}
+
+/// `authorize` is the primary name for authorization with caller-supplied entities.
+#[test]
+fn test_authorize_success() {
+    let cedarling = create_test_cedarling();
+
+    let result = cedarling
+        .authorize(
+            Some(batch_principal(true)),
+            r#"Jans::Action::"UpdateTestPrincipal""#.to_string(),
+            batch_resource("some_id"),
+            empty_context(),
+            None,
+        )
+        .expect("authorize should be executed successfully");
+
+    assert!(result.decision, "authz result should be ALLOW: {result:?}");
+}
+
+/// The deprecated `authorize_unsigned` gives the same decision as `authorize`.
+#[test]
+fn test_deprecated_authorize_unsigned_matches_authorize() {
+    let cedarling = create_test_cedarling();
+
+    for is_ok in [true, false] {
+        let old = cedarling
+            .authorize_unsigned(
+                Some(batch_principal(is_ok)),
+                r#"Jans::Action::"UpdateTestPrincipal""#.to_string(),
+                batch_resource("some_id"),
+                empty_context(),
+                None,
+            )
+            .expect("deprecated call should be executed successfully");
+        let new = cedarling
+            .authorize(
+                Some(batch_principal(is_ok)),
+                r#"Jans::Action::"UpdateTestPrincipal""#.to_string(),
+                batch_resource("some_id"),
+                empty_context(),
+                None,
+            )
+            .expect("new call should be executed successfully");
+
+        assert_eq!(
+            old.decision, is_ok,
+            "deprecated call should decide {is_ok} for is_ok={is_ok}"
+        );
+        assert_eq!(
+            old.decision, new.decision,
+            "deprecated and new calls should agree for is_ok={is_ok}"
+        );
+    }
+}
+
+/// `authorize_batch` keeps per-item outcomes in input order.
+#[test]
+fn test_authorize_batch_ordered_mixed_decisions() {
+    let cedarling = create_test_cedarling();
+    let bad_item = BatchItem {
+        resource: batch_resource("bad-1"),
+        action: "this is not a valid uid".to_string(),
+        context: Some(empty_context()),
+    };
+    let items = vec![batch_item("ok-0"), bad_item, batch_item("ok-2")];
+
+    let response = cedarling
+        .authorize_batch(Some(batch_principal(true)), items, None)
+        .expect("batch call should succeed");
+
+    let outcomes: Vec<_> = response
+        .results
+        .iter()
+        .map(unsigned_outcome_decision)
+        .collect();
+    assert_eq!(
+        outcomes,
+        vec![Ok(true), Err("action_parse".to_string()), Ok(true)],
+        "items should allow, fail with action_parse, allow, in input order"
+    );
+}
+
+/// The deprecated `authorize_unsigned_batch` gives the same per-item outcomes as
+/// `authorize_batch`.
+#[test]
+fn test_deprecated_authorize_unsigned_batch_matches_authorize_batch() {
+    let cedarling = create_test_cedarling();
+
+    for is_ok in [true, false] {
+        let items = || vec![batch_item("a"), batch_item("b")];
+        let old = cedarling
+            .authorize_unsigned_batch(Some(batch_principal(is_ok)), items(), None)
+            .expect("deprecated batch should succeed");
+        let new = cedarling
+            .authorize_batch(Some(batch_principal(is_ok)), items(), None)
+            .expect("new batch should succeed");
+
+        let decisions = |results: &[BatchItemUnsignedOutcome]| {
+            results
+                .iter()
+                .map(unsigned_outcome_decision)
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(
+            decisions(&old.results),
+            vec![Ok(is_ok), Ok(is_ok)],
+            "deprecated batch should decide {is_ok} for every item"
+        );
+        assert_eq!(
+            decisions(&old.results),
+            decisions(&new.results),
+            "deprecated and new batch calls should agree for is_ok={is_ok}"
         );
     }
 }

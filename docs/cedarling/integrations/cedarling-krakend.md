@@ -49,7 +49,7 @@ If you are running a different version of KrakenD, you can use the following ste
   - Windows:
     - [cedarling_go.dll](https://github.com/JanssenProject/jans/releases/download/nightly/cedarling_go-0.0.0.dll)
     - [cedarling_go.lib](https://github.com/JanssenProject/jans/releases/download/nightly/cedarling_go-0.0.0.lib)
-  - Mac OS: [cedarling_go.dylib](https://github.com/JanssenProject/jans/releases/download/nightly/libcedarling_go-0.0.0.dylib)
+  - macOS: [cedarling_go.dylib](https://github.com/JanssenProject/jans/releases/download/nightly/libcedarling_go-0.0.0.dylib)
   - Linux: [libcedarling_go.so](https://github.com/JanssenProject/jans/releases/download/nightly/libcedarling_go-0.0.0.so)
 - Build the plugin, replacing `<x.y.z>` with the KrakenD version you want to build against:
 
@@ -95,7 +95,7 @@ If you are running a different version of KrakenD, you can use the following ste
 
 To test the plugin, you will need:
 
-- A cedarling policy store with a policy for our gateway. To create this, please follow [these](https://github.com/JanssenProject/jans/wiki/Cedarling-Hello-World#1-author-policies) steps.
+- A Cedarling policy store with a policy for our gateway. To create this, please follow [these](https://github.com/JanssenProject/jans/wiki/Cedarling-Hello-World#1-author-policies) steps.
 - For our demo, we will use this sample policy as outlined in the instructions:
   ```
   @id("allow_one")
@@ -111,12 +111,12 @@ To test the plugin, you will need:
   ```
 - This policy will allow access so long as the access token contains the `profile` scope.
 - A [KrakenD server installation](https://www.krakend.io/docs/overview/installing/). For development purposes, the binary install is recommended. For production setups, the Docker method is recommended.
-- The plugin `.so` file for your architecture. For Mac OS hosts, ARM64 is required.
+- The plugin `.so` file for your architecture. For macOS hosts, ARM64 is required.
 - The dynamic shared object file(s) for the `cedarling_go` binding, compiled for your platform:
   - Windows:
     - [cedarling_go.dll](https://github.com/JanssenProject/jans/releases/download/nightly/cedarling_go-0.0.0.dll)
     - [cedarling_go.lib](https://github.com/JanssenProject/jans/releases/download/nightly/cedarling_go-0.0.0.lib)
-  - Mac OS: [cedarling_go.dylib](https://github.com/JanssenProject/jans/releases/download/nightly/libcedarling_go-0.0.0.dylib)
+  - macOS: [cedarling_go.dylib](https://github.com/JanssenProject/jans/releases/download/nightly/libcedarling_go-0.0.0.dylib)
   - Linux: [libcedarling_go.so](https://github.com/JanssenProject/jans/releases/download/nightly/libcedarling_go-0.0.0.so)
 - A configuration file. Sample configuration is provided in [krakend.json](https://github.com/JanssenProject/jans/blob/main/jans-cedarling/cedarling-krakend/krakend.json).
 
@@ -124,7 +124,7 @@ To test the plugin, you will need:
 
 Check the sample configuration in `krakend.json` to see an example KrakenD configuration which loads the plugin. The following table describes the plugin-specific configuration keys. These keys are mandatory and must be provided. Additional configuration is described in [KrakenD documentation](https://www.krakend.io/docs/configuration/structure/).
 
-The `namespace` field in the configuration needs to be the cedar namespace you used when creating the policy store. By default, Agama Lab sets the namespace to `Jans`. If you are following the demo, you will use the same name.
+The `namespace` field in the configuration needs to be the Cedar namespace you used when creating the policy store. By default, Agama Lab sets the namespace to `Jans`. If you are following the demo, you will use the same name.
 
 | Field     | Type   | Example    | Description                                    |
 | --------- | ------ | ---------- | ---------------------------------------------- |
@@ -133,13 +133,13 @@ The `namespace` field in the configuration needs to be the cedar namespace you u
 
 ## Running
 
-**Warning**: Windows and Mac OS are untested. Only Linux has been fully tested against KrakenD.
+**Warning**: Windows and macOS are untested. Only Linux has been fully tested against KrakenD.
 
 1. Place `krakend.json` and the dynamic shared object file(s) in your current working directory
 2. Create a folder named `plugin` in the current working directory and place the plugin `.so` file in that folder
-3. To properly load the shared library, Linux and Mac OS platforms need to be told where to find your shared object file. On Windows this is detected automatically so long as the object file is placed in the current working directory.
+3. To properly load the shared library, Linux and macOS platforms need to be told where to find your shared object file. On Windows this is detected automatically so long as the object file is placed in the current working directory.
 
-   - Mac OS: `export DYLD_LIBRARY_PATH=$(pwd):$DYLD_LIBRARY_PATH`
+   - macOS: `export DYLD_LIBRARY_PATH=$(pwd):$DYLD_LIBRARY_PATH`
    - Linux: `export LD_LIBRARY_PATH=$(pwd):$LD_LIBRARY_PATH`
 
      On Linux, you can verify the dynamic linking like so:

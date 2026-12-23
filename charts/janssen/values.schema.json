@@ -360,6 +360,14 @@
                                     "description": "Lock config ingress resource additional annotations.",
                                     "type": "object"
                                 },
+                                "govopsTraceConfigLabels": {
+                                    "description": "GovOps TRACE config ingress resource labels. key app is taken",
+                                    "type": "object"
+                                },
+                                "govopsTraceConfigAdditionalAnnotations": {
+                                    "description": "GovOps TRACE config ingress resource additional annotations.",
+                                    "type": "object"
+                                },
                                 "lockLabels": {
                                     "description": "Lock ingress resource labels. key app is taken.",
                                     "type": "object"
@@ -460,16 +468,8 @@
                                     "description": "Enable endpoint /.well-known/lock-server-configuration",
                                     "type": "boolean"
                                 },
-                                "lockAuditEnabled": {
-                                    "description": "Enable Lock Audit gRPC endpoint /io.jans.lock.audit.AuditService",
-                                    "type": "boolean"
-                                },
-                                "lockTraceEnabled": {
-                                    "description": "Enable Lock Trace gRPC endpoint /io.jans.lock.trace.TraceService",
-                                    "type": "boolean"
-                                },
-                                "lockTraceAdminEnabled": {
-                                    "description": "Enable Lock Trace Admin gRPC endpoint /io.jans.lock.trace.TraceAdminService",
+                                "govopsTraceConfigEnabled": {
+                                    "description": "Enable endpoint /.well-known/govops-trace-configuration",
                                     "type": "boolean"
                                 },
                                 "authzenConfigEnabled": {
@@ -1420,6 +1420,18 @@
                             "keysPushDelay": {
                                 "description": "Delay (in seconds) before pushing private keys to Auth server",
                                 "type": "integer"
+                            },
+                            "keysPushRetries": {
+                                "description": "Maximum number of extra rounds to push private keys to Auth server pods that failed (at most 5; only takes effect when keysPushDelay value is greater than 0)",
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 5
+                            },
+                            "keysPushRetryInterval": {
+                                "description": "Wait (in seconds) before each extra round of pushing private keys to Auth server (at most 60; only takes effect when keysPushDelay value is greater than 0)",
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 60
                             },
                             "keysPushStrategy": {
                                 "description": "Set key selection strategy after pushing private keys to Auth server",

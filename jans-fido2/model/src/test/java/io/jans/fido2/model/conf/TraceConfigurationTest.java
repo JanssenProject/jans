@@ -17,11 +17,11 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 class TraceConfigurationTest {
 
     @Test
-    void defaults_areOffExceptCredentialIdHash() {
+    void defaults_areOff() {
         Fido2Configuration conf = new Fido2Configuration();
         assertFalse(conf.isFido2TraceEnabled());
         assertEquals("first_observed", conf.getFido2TraceChainGenesis());
-        assertTrue(conf.isFido2TraceIncludeCredentialIdHash());
+        assertFalse(conf.isFido2TraceIncludeCredentialIdHash());
         assertFalse(conf.isFido2TraceIncludeAttestationDetail());
     }
 
@@ -30,7 +30,7 @@ class TraceConfigurationTest {
         Fido2Configuration conf = new ObjectMapper().readValue("{\"lockAuditEnabled\":true}", Fido2Configuration.class);
         assertFalse(conf.isFido2TraceEnabled());
         assertEquals("first_observed", conf.getFido2TraceChainGenesis());
-        assertTrue(conf.isFido2TraceIncludeCredentialIdHash());
+        assertFalse(conf.isFido2TraceIncludeCredentialIdHash());
         assertFalse(conf.isFido2TraceIncludeAttestationDetail());
     }
 

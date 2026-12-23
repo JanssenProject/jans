@@ -31,12 +31,9 @@
     # Security headers
 
     # Header always append X-Frame-Options SAMEORIGIN
-    Header always set X-Xss-Protection "1; mode=block"
     Header always set X-Content-Type-Options nosniff
     # Header always set Content-Security-Policy "default-src 'self' 'unsafe-inline' https://${hostname}"
     Header always set Strict-Transport-Security "max-age=31536000; includeSubDomains"
-
-    SetEnvIf User-Agent ".*MSIE.*" nokeepalive ssl-unclean-shutdown downgrade-1.0 force-response-1.0
 
     # Unset X-ClientCert to make sure that we not get certificate in request
     RequestHeader unset X-ClientCert
@@ -62,44 +59,33 @@
     # Set the permissions for the proxy
     <Proxy *>
         AddDefaultCharset off
-        Order deny,allow
-        Allow from all
+        Require all granted
     </Proxy>
 
     <Location /jans-scim>
         Header edit Set-Cookie ^((?!opbs|session_state).*)$ $1;HttpOnly
         ProxyPass http://localhost:8087/jans-scim retry=5 connectiontimeout=60 timeout=60
-        Order deny,allow
-        Allow from all
     </Location>
 
     <Location /jans-fido2>
         Header edit Set-Cookie ^((?!opbs|session_state).*)$ $1;HttpOnly
         ProxyPass http://localhost:8073/jans-fido2 retry=5 connectiontimeout=60 timeout=60
-        Order deny,allow
-        Allow from all
     </Location>
 
     <Location /jans-auth>
         Header edit Set-Cookie ^((?!opbs|session_state).*)$ $1;HttpOnly
         ProxyPass http://localhost:${jans_auth_port}/jans-auth retry=5 connectiontimeout=60 timeout=60
         # Header set Access-Control-Allow-Origin "*"
-        Order deny,allow
-        Allow from all
     </Location>
 
     <Location /jans-config-api>
         Header edit Set-Cookie ^((?!opbs|session_state).*)$ $1;HttpOnly
         ProxyPass http://localhost:8074/jans-config-api retry=5 connectiontimeout=60 timeout=60
-        Order deny,allow
-        Allow from all
     </Location>
 
     <Location /jans-casa>
         Header edit Set-Cookie ^((?!opbs|session_state).*)$ $1;HttpOnly
         ProxyPass http://localhost:${casa_web_port}/jans-casa retry=5 connectiontimeout=60 timeout=60
-        Order deny,allow
-        Allow from all 
     </Location>
 
     <LocationMatch /jans-auth/auth/cert/cert-login.htm>
@@ -113,8 +99,6 @@
 
     <Location /kc>
      ProxyPass http://localhost:8083/kc retry=5 connectiontimeout=60 timeout=60
-     Order deny,allow
-     Allow from all
     </Location>
 
     % if context.get('install_jans_lock') in ('true', True):
@@ -170,11 +154,10 @@
 
     % if context.get('install_jans_lock') in ('true', True):
     ProxyPass   /.well-known/lock-server-configuration http://localhost:${lock_host_port}/${lock_host_suffix}/api/v1/configuration
+    ProxyPass   /.well-known/govops-trace-configuration http://localhost:${lock_host_port}/${lock_host_suffix}/api/v1/govops-trace-configuration
     <Location /jans-lock>
         Header edit Set-Cookie ^((?!opbs|session_state).*)$ $1;HttpOnly
         ProxyPass http://localhost:${lock_host_port}/${lock_host_suffix} retry=5 connectiontimeout=60 timeout=60
-        Order deny,allow
-        Allow from all
     </Location>
     % endif
 

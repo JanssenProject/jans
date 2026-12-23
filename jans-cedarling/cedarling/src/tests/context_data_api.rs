@@ -178,7 +178,7 @@ async fn test_authorization_with_pushed_data_allows_access() {
     // Verify the authorization succeeds
     let request = create_test_request("AccessPremiumContent");
     let result = cedarling
-        .authorize_unsigned(request)
+        .authorize(request)
         .await
         .expect("authorization should succeed");
 
@@ -196,7 +196,7 @@ async fn test_authorization_without_pushed_data_denies_access() {
     // Don't push any data - policy requires context.data.user_level == "premium"
     let request = create_test_request("AccessPremiumContent");
     let result = cedarling
-        .authorize_unsigned(request)
+        .authorize(request)
         .await
         .expect("authorization should succeed");
 
@@ -221,7 +221,7 @@ async fn test_authorization_with_wrong_data_value_denies_access() {
 
     let request = create_test_request("AccessPremiumContent");
     let result = cedarling
-        .authorize_unsigned(request)
+        .authorize(request)
         .await
         .expect("authorization should succeed");
 
@@ -250,7 +250,7 @@ async fn test_authorization_with_boolean_flag() {
 
     let request = create_test_request("UseFeature");
     let result = cedarling
-        .authorize_unsigned(request)
+        .authorize(request)
         .await
         .expect("authorization should succeed");
 
@@ -279,7 +279,7 @@ async fn test_authorization_with_nested_data() {
 
     let request = create_test_request("NestedAccess");
     let result = cedarling
-        .authorize_unsigned(request)
+        .authorize(request)
         .await
         .expect("authorization should succeed");
 
@@ -300,7 +300,7 @@ async fn test_basic_access_without_data_requirement() {
     // BasicAccess policy doesn't require any data
     let request = create_test_request("BasicAccess");
     let result = cedarling
-        .authorize_unsigned(request)
+        .authorize(request)
         .await
         .expect("authorization should succeed");
 
@@ -358,7 +358,7 @@ async fn test_multiple_instances_have_isolated_data() {
     // Authorization on cedarling1 should succeed
     let request1 = create_test_request("AccessPremiumContent");
     let result1 = cedarling1
-        .authorize_unsigned(request1)
+        .authorize(request1)
         .await
         .expect("authorization should succeed");
     assert!(result1.decision, "cedarling1 should allow access");
@@ -366,7 +366,7 @@ async fn test_multiple_instances_have_isolated_data() {
     // Authorization on cedarling2 should fail (no data)
     let request2 = create_test_request("AccessPremiumContent");
     let result2 = cedarling2
-        .authorize_unsigned(request2)
+        .authorize(request2)
         .await
         .expect("authorization should succeed");
     assert!(!result2.decision, "cedarling2 should deny access (no data)");
@@ -396,7 +396,7 @@ async fn test_data_removal_affects_authorization() {
     // First authorization should succeed
     let request1 = create_test_request("AccessPremiumContent");
     let result1 = cedarling
-        .authorize_unsigned(request1)
+        .authorize(request1)
         .await
         .expect("authorization should succeed");
     assert!(result1.decision, "Should allow access with data");
@@ -410,7 +410,7 @@ async fn test_data_removal_affects_authorization() {
     // Second authorization should fail
     let request2 = create_test_request("AccessPremiumContent");
     let result2 = cedarling
-        .authorize_unsigned(request2)
+        .authorize(request2)
         .await
         .expect("authorization should succeed");
     assert!(!result2.decision, "Should deny access after data removal");
@@ -461,7 +461,7 @@ async fn test_data_clear_affects_authorization() {
     // Authorization should now fail
     let request = create_test_request("AccessPremiumContent");
     let result = cedarling
-        .authorize_unsigned(request)
+        .authorize(request)
         .await
         .expect("authorization should succeed");
     assert!(!result.decision, "Should deny access after clear");
@@ -483,7 +483,7 @@ async fn test_data_update_affects_authorization() {
     // Authorization should fail (not premium)
     let request1 = create_test_request("AccessPremiumContent");
     let result1 = cedarling
-        .authorize_unsigned(request1)
+        .authorize(request1)
         .await
         .expect("authorization should succeed");
     assert!(!result1.decision, "Basic user should be denied");
@@ -500,7 +500,7 @@ async fn test_data_update_affects_authorization() {
     // Authorization should now succeed
     let request2 = create_test_request("AccessPremiumContent");
     let result2 = cedarling
-        .authorize_unsigned(request2)
+        .authorize(request2)
         .await
         .expect("authorization should succeed");
     assert!(
@@ -613,7 +613,7 @@ async fn test_context_data_without_schema_allows_access() {
     let request = create_test_request("AccessPremiumContent");
 
     let result = cedarling
-        .authorize_unsigned(request)
+        .authorize(request)
         .await
         .expect("request should succeed without schema");
 
@@ -628,7 +628,7 @@ async fn test_context_data_without_schema_allows_access() {
 
     let request = create_test_request("AccessPremiumContent");
     let result = cedarling
-        .authorize_unsigned(request)
+        .authorize(request)
         .await
         .expect("request should succeed");
 

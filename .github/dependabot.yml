@@ -151,26 +151,59 @@ updates:
     directory: /agama
     schedule:
       interval: daily
+    ignore:
+      - dependency-name: "net.sf.saxon:Saxon-HE"
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: maven
     directory: /jans-auth-server
     schedule:
       interval: daily
+    ignore:
+      - dependency-name: "org.jboss.weld:weld-core-parent"
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: maven
     directory: /jans-bom
     schedule:
       interval: daily
+    ignore:
+      - dependency-name: "jakarta.xml.bind:jakarta.xml.bind-api"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "com.google.http-client:*"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "org.hibernate:hibernate-validator-cdi"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "redis.clients:jedis"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "org.omnifaces:omnifaces"
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: maven
     directory: /jans-casa
     schedule:
       interval: daily
+    ignore:
+      - dependency-name: "org.jboss.weld.servlet:weld-servlet-shaded"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "jakarta.servlet:jakarta.servlet-api"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "org.jboss.resteasy:*"
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: maven
     directory: /jans-config-api
     schedule:
       interval: daily
+    ignore:
+      - dependency-name: "jakarta.xml.bind:jakarta.xml.bind-api"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "org.glassfish.jaxb:jaxb-runtime"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "io.smallrye:smallrye-metrics"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "net.masterthought:cucumber-reporting"
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: maven
     directory: /jans-core
@@ -186,6 +219,9 @@ updates:
     directory: /jans-link
     schedule:
       interval: daily
+    ignore:
+      - dependency-name: "org.jboss.weld:weld-core-parent"
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: maven
     directory: /jans-orm
@@ -196,6 +232,9 @@ updates:
     directory: /jans-lock
     schedule:
       interval: daily
+    ignore:
+      - dependency-name: "org.junit.jupiter:*"
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: maven
     directory: /jans-scim
@@ -206,11 +245,19 @@ updates:
     directory: /demos/janssen-tarp/browser-extension
     schedule:
       interval: daily
+    ignore:
+      - dependency-name: "typescript"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "@types/chrome"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
 
   - package-ecosystem: npm
     directory: /demos/janssen-tarp/mcp-server
     schedule:
       interval: daily
+    ignore:
+      - dependency-name: "typescript"
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: pip
     directory: /demos/mcp/config-api/mcp-config-api-server
@@ -261,3 +308,8 @@ updates:
     directory: /jans-shibboleth-idp
     schedule:
       interval: daily
+    ignore:
+      - dependency-name: "org.springframework:*"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "org.springframework.webflow:spring-webflow"
+        update-types: ["version-update:semver-major"]

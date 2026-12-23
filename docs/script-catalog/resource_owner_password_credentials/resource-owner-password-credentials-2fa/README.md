@@ -2,14 +2,14 @@
 
 
 This resource owner password script implements two factor
-authentication using twilio. This could easily be adjusted
-for other 2FA use cases (e.g. using a Yubikey or a magic link).
+authentication using Twilio. This could easily be adjusted
+for other 2FA use cases (e.g. using a YubiKey or a magic link).
 
 ## Requirements
 
   The script is written for jans , meaning it will only work on a Janssen
-or a Gluu Flex installation. An additional requirement is a twilio account
-with twilio API credentials.
+or a Gluu Flex installation. An additional requirement is a Twilio account
+with Twilio API credentials.
 
 ## Application Flow and Sequence Diagram
   The application flow is described below, alongside a
@@ -29,9 +29,9 @@ Only then is the access token issued and authentication succeed.
 2. Make sure the script type is `RESOURCE_OWNER_PASSWORD_CREDENTIALS`. 
 3. The script contents should be  [this script](https://github.com/JanssenProject/jans/blob/main/docs/script-catalog/resource_owner_password_credentials/resource-owner-password-credentials-2fa/resource-owner-password-credentials-2fa.py).
 4. Add the following custom properties to the new script
-   - `twilio_account_sid` containing your twilio SID 
-   - `twilio_auth_token` containing your twilio authentication token
-   - `twilio_from_number` containing the "from" twilio number
+   - `twilio_account_sid` containing your Twilio SID 
+   - `twilio_auth_token` containing your Twilio authentication token
+   - `twilio_from_number` containing the "from" Twilio number
 5. Save your changes.
 6. Go to `Auth Server` > `Clients` and add a new client (click 
    on the + sign in the top left)

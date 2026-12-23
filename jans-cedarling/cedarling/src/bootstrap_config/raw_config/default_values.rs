@@ -67,7 +67,6 @@ pub(super) fn default_trace_bulk_max_bytes() -> usize {
     TraceConfig::DEFAULT_BULK_MAX_BYTES.get()
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 pub(super) fn default_http_client_request_timeout() -> u64 {
     HttpClientConfig::DEFAULT_REQUEST_TIMEOUT.as_secs()
 }

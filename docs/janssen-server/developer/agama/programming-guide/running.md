@@ -2,11 +2,11 @@
 
 This page provides guidance on how to deploy and test any of the projects in this programming guide. Basic Linux and OS virtualization knowledge is desirable.
 
-## Janssen server setup
+## Janssen Server setup
 
 The first step is setting up a [Janssen Server](../../../../getting-started/index.md) instance. While there are [several ways](../../../install/#installation-overview) to do so, this guide focuses on a Virtual Machine approach. Desktop Virtualization software such as Oracle VirtualBox or VMWare Fusion/Workstation can be used, however, since there is no need for a GUI, developers may consider using more command-line oriented tools like Incus.
 
-Several [operating systems](../../../install/vm-install/vm-requirements.md#supported-os-versions) are supported for Jans. For the purpose of testing here, 8GB of disk and 4GB of RAM suffices: only a couple of server components will be installed. This is assuming a minimalistic OS image was used.
+Several [operating systems](../../../install/vm-install/vm-requirements.md#supported-os-versions) are supported for Janssen Server. For the purpose of testing here, 8GB of disk and 4GB of RAM suffices: only a couple of server components will be installed. This is assuming a minimalistic OS image was used.
 
 The next step is downloading a suitable package. Navigate to the Janssen [releases](https://github.com/JanssenProject/jans/releases) page and click on the latest stable version on the release list, e.g. `v2.3.0`. Scroll down, click on "Show all assets", and pick the file that matches the selected operating system, e.g. `jans_2.3.0-stable.ubuntu22.04_amd64.deb`.
 
@@ -66,7 +66,7 @@ Transfer this to the VM as well. Note `"configs"` itself is not part of the file
 
 ## Project deployment
 
-The "Text User Interface" (TUI) allows server administrators perform configuration of Janssen server components. This is the tool that will be employed here for managing Agama projects. To start, execute in the server VM.:  
+The "Text User Interface" (TUI) allows server administrators perform configuration of Janssen Server components. This is the tool that will be employed here for managing Agama projects. To start, execute in the server VM.:  
 
 ```
 python3 /opt/jans/jans-cli/config-cli-tui.py --noGorn
@@ -74,7 +74,7 @@ python3 /opt/jans/jans-cli/config-cli-tui.py --noGorn
 
 Follow the instructions: open a browser with the requested URL and provide user credentials, that is, `admin` and the associated password. 
 
-Navigate to the "Scripts" screen (keyboard shorcut should be Alt+r). Search "agama" and highlight the row corresponding to "Agama script". Press Enter and tab successively until "Enabled" is selected, then press enter or space so the field value is marked with an asterisk. 
+Navigate to the "Scripts" screen (keyboard shortcut should be Alt+r). Search "agama" and highlight the row corresponding to "Agama script". Press Enter and tab successively until "Enabled" is selected, then press enter or space so the field value is marked with an asterisk. 
 
 ![agama script enabled](./images/agama_script.png)
 
@@ -110,7 +110,7 @@ indicating the authorization server did not complete user authentication.
 
 When the user to authenticate is referenced in `Finish`, as in the [Access control](access-control/README.md) project, Tarp will show a "User details" tab with one or more tokens (possibly in [JWT](https://www.jwt.io/introduction) format) that relate to the authentication event. At this point, there will be an existing session for the given user. To launch another flow, click on the "Logout" button.
 
-**Note**: The user referenced must match the identifier of an existing user in Jans, of course. TUI can be used for adding/removing users as well: visit the "Users" section at the top of the window. The identifier is the "Username" in this case.
+**Note**: The user referenced must match the identifier of an existing user in Janssen Server, of course. TUI can be used for adding/removing users as well: visit the "Users" section at the top of the window. The identifier is the "Username" in this case.
 
 In the case of failed flows, like when using `Finish false`, an "Autentication failed" page is displayed.
 
@@ -118,13 +118,13 @@ In the case of failed flows, like when using `Finish false`, an "Autentication f
 
 Input parameters are also included in the launch URL (the URL Tarp generates for the window where the flow will run). Note parameters are not passed using the "additional params" field in Tarp but in the Acr value, like this: `agama_<qualified-flow-name>-<encoded-params>`.
 
-The [Agama engine doc page](../jans-agama-engine.md#launching-flows) of Jans illustrates how to encode input parameters.
+The [Agama engine doc page](../jans-agama-engine.md#launching-flows) of Janssen Server illustrates how to encode input parameters.
 
 ## Logs location
 
 The output of `Log` statements in flows can be found in the authentication server (AS) scripting log, which is found at `/opt/jans/jetty/jans-auth/logs/jans-auth_script.log`.
 
-In the main AS log (`/opt/jans/jetty/jans-auth/logs/jans-auth.log`) other details can be found such as runtime errors, source code compilation errors, freemarker issues, etc. Normally, when these kind of flow "crashes" occur, relevant errors messages are displayed in-browser.
+In the main AS log (`/opt/jans/jetty/jans-auth/logs/jans-auth.log`) other details can be found such as runtime errors, source code compilation errors, freemarker issues, etc. Normally, when this kind of flow "crashes" occur, relevant errors messages are displayed in-browser.
 
 Visit the [Logging Overview](../../../auth-server/logging/) for more information on Jans logging.
 
@@ -148,7 +148,7 @@ Replacing configuration properties for a project do not require redeployment. Su
 
 TUI supports a non-interactive command-line approach for project management. Find more information [here]( ../../../config-guide/auth-server-config/agama-project-configuration.md#using-command-line).
 
-Janssen server also provides an [API](../projects-deployment.md) for these purposes. It demands quite more work as expected. Both the command-line and text-based UI make use of the API.
+Janssen Server also provides an [API](../projects-deployment.md) for these purposes. It demands quite more work as expected. Both the command-line and text-based UI make use of the API.
 
 ### Are there other tools that can be used to launch flows?
 
@@ -156,4 +156,4 @@ Yes. In general any Relying Party (RP) app can be used. This demands some knowle
 
 ### Updates in Java code seem not to take effect, what to do?
 
-This issue sometimes occur (Java code stalled/not refreshed). Remove your project, [restart](../../../vm-ops/jans-command.md#restart) the authentication server (`jans-auth-server`), and attempt to deploy again.
+This issue sometimes occurs (Java code stalled/not refreshed). Remove your project, [restart](../../../vm-ops/jans-command.md#restart) the authentication server (`jans-auth-server`), and attempt to deploy again.

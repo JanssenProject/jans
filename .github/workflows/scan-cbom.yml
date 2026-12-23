@@ -149,6 +149,26 @@ jobs:
         if [[ "${TAG_SHA}" == "${HEAD_SHA}" ]]; then echo "current=true" >> "$GITHUB_OUTPUT"
         else echo "::notice::${RELEASE_TAG} moved to ${TAG_SHA} during build; dropping scan of ${HEAD_SHA}"; fi
 
+    # cbomkit aborts on the first Python file it cannot parse. Jython custom
+    # scripts (e.g. `import io.jans.as...`, `as` is a keyword) and Python 2
+    # files are not CPython code, so drop them from the scan workspace.
+    - name: Drop non-Python 3 sources
+      if: steps.after.outputs.current == 'true'
+      shell: python3 -I {0}
+      run: |
+        import ast, os, subprocess, warnings
+        warnings.simplefilter("ignore")
+        out = subprocess.run(["git", "ls-files", "-z", "*.py"], capture_output=True, check=True).stdout
+        dropped = 0
+        for p in filter(None, out.decode().split("\0")):
+            try:
+                with open(p, "rb") as f:
+                    ast.parse(f.read(), p)
+            except (SyntaxError, ValueError):
+                os.remove(p)
+                dropped += 1
+        print(f"Dropped {dropped} non-Python 3 files from the scan")
+
     - name: Generate source CBOM
       if: steps.after.outputs.current == 'true'
       uses: docker://ghcr.io/cbomkit/cbomkit-action@sha256:47c2505267dc5f055152616ffa0d0076b7d0824fe9e0de670b572d1ebad2fc4b # v2.3.0
@@ -166,7 +186,7 @@ jobs:
       run: |
         set -euo pipefail
         S=.github/workflows/scripts/cbom.py
-        python3 "$S" gate cbom/cbom.json source-cbom.json
+        python3 "$S" gate --values-only cbom/cbom.json source-cbom.json
         python3 "$S" stamp source-cbom.json "commit=${HEAD_SHA}" "revision=${SCAN_REF}" "jans:commit=${HEAD_SHA}"
 
     - name: Upload source CBOM
@@ -395,7 +415,7 @@ jobs:
         python3 "$S" rust jans-cedarling/Cargo.lock rust.json
         python3 "$S" merge janssen "${VERSION}" jans-cbom.json source/source-cbom.json rust.json
         python3 "$S" stamp jans-cbom.json "commit=${HEAD_SHA}" "revision=${SCAN_REF}" "jans:commit=${HEAD_SHA}"
-        python3 "$S" gate jans-cbom.json
+        python3 "$S" gate --values-only jans-cbom.json
 
     - name: Upload merged CBOM
       uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2

@@ -36,6 +36,8 @@ tags:
 | externalLoggerConfiguration | The path to the external log4j2 logging configuration | [Details](#externalloggerconfiguration) |
 | grpcConfiguration | gRPC server configuration | [Details](#grpcconfiguration) |
 | grpcPort | Specify grpc port | [Details](#grpcport) |
+| investigationMaxPageSize | Maximum count accepted by the investigation endpoints, 1-1000 | [Details](#investigationmaxpagesize) |
+| investigationSearchRetentionDays | Days back from now an investigation search returns index entries; older entries are not returned | [Details](#investigationsearchretentiondays) |
 | latenessThresholdSeconds | Seconds after signed_at a record is accepted before being flagged late | [Details](#latenessthresholdseconds) |
 | loggingLayout | Logging layout used for Jans Authorization Server loggers | [Details](#logginglayout) |
 | loggingLevel | Specify the logging level of loggers | [Details](#logginglevel) |
@@ -48,6 +50,7 @@ tags:
 | maxRequestBytes | Maximum accepted TRACE request body size in bytes | [Details](#maxrequestbytes) |
 | maxStringLength | Maximum accepted JSON string length (UTF-16 units) in a TRACE assertion | [Details](#maxstringlength) |
 | messageConsumerType | PubSub consumer service | [Details](#messageconsumertype) |
+| metricAggregationConfiguration | Metric aggregation settings. Builds HOURLY, DAILY, WEEKLY and MONTHLY rows in jansMetricAggregation from raw metric rows. Runs only when the metric reporter is enabled and metricAggregationConfiguration.enabled is true (default true). When the property is missing, all defaults apply | [Details](#metricaggregationconfiguration) |
 | metricReporterEnabled | Enable metric reporter | [Details](#metricreporterenabled) |
 | metricReporterInterval | The interval for metric reporter in seconds | [Details](#metricreporterinterval) |
 | metricReporterKeepDataDays | The days to keep metric reported data | [Details](#metricreporterkeepdatadays) |
@@ -55,7 +58,7 @@ tags:
 | pendingReceiptTimeoutSeconds | Seconds a PENDING receipt may stay unresolved before the repair timer settles it | [Details](#pendingreceipttimeoutseconds) |
 | policyMismatchGraceSeconds | Seconds after the last Lock node stops serving a policy store release during which records judged under it are not flagged policy_mismatch_flag; the check uses the larger of this and latenessThresholdSeconds, plus about 130 seconds for update and cache lag | [Details](#policymismatchgraceseconds) |
 | policyReleaseRetentionDays | Days a policy store release no node serves any more is kept for the policy release check before it is deleted; never less than the check's acceptance window | [Details](#policyreleaseretentiondays) |
-| postCommitCorrelationThreads | Threads that update the derived flags of neighboring records after a batch commit when batchIngestEnabled is true, so the response does not wait for them; 0 updates them in the request thread before the response; clamped to 64 | [Details](#postcommitcorrelationthreads) |
+| postCommitCorrelationThreads | Threads that update the derived flags of neighboring records after a batch commit when batchIngestEnabled is true, so the response normally does not wait for them, though a task runs in the request thread when the pool queue is full; 0 updates them in the request thread before the response; clamped to 64 | [Details](#postcommitcorrelationthreads) |
 | protectionMode | Protection mode for the Lock server (OAuth or Cedarling) | [Details](#protectionmode) |
 | rangeAllocationBackoffMs | Base in milliseconds of the jittered exponential backoff before a batch retries its receipt range after losing a position race; retry k waits a random time between 0 and min(base * 2^(k-1), rangeAllocationMaxBackoffMs) with the domain lock released; 0 disables the wait; a negative value means the default | [Details](#rangeallocationbackoffms) |
 | rangeAllocationMaxBackoffMs | Cap in milliseconds of one backoff wait before a receipt range retry; 0 or less means the default | [Details](#rangeallocationmaxbackoffms) |
@@ -306,6 +309,24 @@ tags:
 - Default value: 50051
 
 
+## investigationMaxPageSize
+
+- Description: Maximum count accepted by the investigation endpoints, 1-1000
+
+- Required: No
+
+- Default value: 1000
+
+
+## investigationSearchRetentionDays
+
+- Description: Days back from now an investigation search returns index entries; older entries are not returned
+
+- Required: No
+
+- Default value: 90
+
+
 ## latenessThresholdSeconds
 
 - Description: Seconds after signed_at a record is accepted before being flagged late
@@ -414,6 +435,15 @@ tags:
 - Default value: None
 
 
+## metricAggregationConfiguration
+
+- Description: Metric aggregation settings. Builds HOURLY, DAILY, WEEKLY and MONTHLY rows in jansMetricAggregation from raw metric rows. Runs only when the metric reporter is enabled and metricAggregationConfiguration.enabled is true (default true). When the property is missing, all defaults apply
+
+- Required: No
+
+- Default value: None
+
+
 ## metricReporterEnabled
 
 - Description: Enable metric reporter
@@ -479,7 +509,7 @@ tags:
 
 ## postCommitCorrelationThreads
 
-- Description: Threads that update the derived flags of neighboring records after a batch commit when batchIngestEnabled is true, so the response does not wait for them; 0 updates them in the request thread before the response; clamped to 64
+- Description: Threads that update the derived flags of neighboring records after a batch commit when batchIngestEnabled is true, so the response normally does not wait for them, though a task runs in the request thread when the pool queue is full; 0 updates them in the request thread before the response; clamped to 64
 
 - Required: No
 

@@ -1,7 +1,11 @@
 package io.jans.as.server.token.ws.rs;
 
 import io.jans.as.common.model.registration.Client;
+import io.jans.as.common.model.common.User;
+import io.jans.as.common.model.session.SessionId;
+import io.jans.as.model.authorize.AuthorizeResponseParam;
 import io.jans.as.model.common.FeatureFlagType;
+import io.jans.as.model.common.PairwiseIdType;
 import io.jans.as.model.config.WebKeysConfiguration;
 import io.jans.as.model.configuration.AppConfiguration;
 import io.jans.as.model.configuration.TrustedIssuerConfig;
@@ -21,6 +25,9 @@ import io.jans.as.server.model.common.AuthorizationGrant;
 import io.jans.as.server.model.common.AuthorizationGrantList;
 import io.jans.as.server.model.common.ExecutionContext;
 import io.jans.as.server.model.token.JwtSigner;
+import io.jans.as.server.service.SectorIdentifierService;
+import io.jans.as.server.service.SessionIdService;
+import io.jans.as.server.service.UserService;
 import io.jans.as.server.service.external.ExternalIdentityAssertionService;
 import io.jans.as.server.util.ServerUtil;
 import jakarta.ejb.Stateless;
@@ -76,6 +83,15 @@ public class IdJagService {
 
     @Inject
     private AbstractCryptoProvider cryptoProvider;
+
+    @Inject
+    private SessionIdService sessionIdService;
+
+    @Inject
+    private UserService userService;
+
+    @Inject
+    private SectorIdentifierService sectorIdentifierService;
 
     /**
      * Issues a signed ID-JAG for the given execution context.
@@ -152,6 +168,55 @@ public class IdJagService {
         }
 
         propagateOptionalClaims(idJag, subjectJwt);
+        addLocalUserInumForAlgorithmicPairwise(idJag, client, subjectJwt, audience);
+    }
+
+    /**
+     * An algorithmic pairwise 'sub' cannot be reversed to a user. When the Resource AS is this same server,
+     * resolve the user from the subject token session and pass the local user's inum in the
+     * {@link IdJagValidatorService#LOCAL_USER_INUM_CLAIM} claim. The session user is used only when its
+     * recomputed pairwise 'sub' (for the requesting client) equals the subject token 'sub', so a re-login in
+     * the same session cannot substitute another user.
+     */
+    void addLocalUserInumForAlgorithmicPairwise(Jwt idJag, Client requestingClient, Jwt subjectJwt, String audience) {
+        if (subjectJwt == null || !StringUtils.equals(audience, appConfiguration.getIssuer())) {
+            return;
+        }
+        if (PairwiseIdType.fromString(appConfiguration.getPairwiseIdType()) != PairwiseIdType.ALGORITHMIC) {
+            return;
+        }
+        if (idJag.getClaims().hasClaim(IdJagValidatorService.LOCAL_USER_INUM_CLAIM)) {
+            return;
+        }
+
+        final String sid = subjectJwt.getClaims().getClaimAsString(AuthorizeResponseParam.SID);
+        if (StringUtils.isBlank(sid)) {
+            return;
+        }
+        final SessionId session = sessionIdService.getSessionBySid(sid);
+        if (session == null || StringUtils.isBlank(session.getUserDn())) {
+            return;
+        }
+
+        final String subjectSub = subjectJwt.getClaims().getClaimAsString(JwtClaimName.SUBJECT_IDENTIFIER);
+        final List<String> subjectAudiences = subjectJwt.getClaims().getClaimAsStringList(JwtClaimName.AUDIENCE);
+        if (StringUtils.isBlank(subjectSub) || requestingClient == null
+                || !subjectAudiences.contains(requestingClient.getClientId())) {
+            return;
+        }
+        final User sessionUser = userService.getUserByDnSilently(session.getUserDn());
+        if (sessionUser == null) {
+            return;
+        }
+        if (!StringUtils.equals(subjectSub, sectorIdentifierService.getSub(requestingClient, sessionUser, false))) {
+            log.debug("Session user does not match subject token 'sub'; local user inum claim is not set.");
+            return;
+        }
+
+        final String inum = userService.getUserInumByDn(session.getUserDn());
+        if (StringUtils.isNotBlank(inum)) {
+            idJag.getClaims().setClaim(IdJagValidatorService.LOCAL_USER_INUM_CLAIM, inum);
+        }
     }
 
     private String extractSub(Jwt subjectJwt) {

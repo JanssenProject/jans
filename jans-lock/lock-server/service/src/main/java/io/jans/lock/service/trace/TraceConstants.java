@@ -16,7 +16,7 @@ import io.jans.lock.trace.crypto.TraceHashes;
 
 /**
  * Shared TRACE wire-format constants: the EAT profile tag, the {@code sha256:<64 hex>} hash
- * format, the MVP event-kind catalog (design §7.2) and the two field names Lock treats specially
+ * format, the event-kind catalog (design §7.2) and the two field names Lock treats specially
  * on every incoming assertion.
  *
  * @author Yuriy Movchan
@@ -63,9 +63,18 @@ public final class TraceConstants {
 	/** {@code trace.event_kind}: an observed runtime effect. */
 	public static final String EVENT_KIND_RUNTIME_EFFECT = "RUNTIME_EFFECT";
 
-	/** The MVP event-kind catalog (design §7.2); no other value is accepted. */
+	/** {@code trace.event_kind}: a human authentication event; its execution pair is optional. */
+	public static final String EVENT_KIND_AUTHENTICATION_EVENT = "AUTHENTICATION_EVENT";
+
+	/** {@code trace.event_kind}: the start of an execution (bootstrap). */
+	public static final String EVENT_KIND_EXECUTION_STARTED = "EXECUTION_STARTED";
+
+	public static final String RELATIONSHIP_AUTHENTICATED_BY = "authenticated_by";
+
+	/** The event-kind catalog (design §7.2 and the MVP+1 kinds); no other value is accepted. */
 	public static final Set<String> EVENT_KINDS = Collections.unmodifiableSet(new LinkedHashSet<>(
-			Arrays.asList(EVENT_KIND_AUTHORIZATION_DECISION, EVENT_KIND_CAPABILITY_INVOKED, EVENT_KIND_RUNTIME_EFFECT)));
+			Arrays.asList(EVENT_KIND_AUTHORIZATION_DECISION, EVENT_KIND_CAPABILITY_INVOKED, EVENT_KIND_RUNTIME_EFFECT,
+					EVENT_KIND_AUTHENTICATION_EVENT, EVENT_KIND_EXECUTION_STARTED)));
 
 	/** Signature algorithm recorded in {@code verification.algorithm}. */
 	public static final String SIGNATURE_ALGORITHM = "Ed25519";

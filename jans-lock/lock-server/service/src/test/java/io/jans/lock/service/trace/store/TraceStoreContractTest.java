@@ -36,6 +36,7 @@ import io.jans.lock.service.trace.error.TraceStorageException;
 import io.jans.lock.service.trace.model.ChainIdentity;
 import io.jans.lock.service.trace.model.ChainPosition;
 import io.jans.lock.service.trace.model.ExecutionIdentity;
+import io.jans.lock.service.trace.model.IndexPosition;
 import io.jans.lock.service.trace.model.IngestionFlags;
 import io.jans.lock.service.trace.model.PolicyRecordQuery;
 import io.jans.lock.service.trace.model.PolicyRef;
@@ -79,7 +80,7 @@ public abstract class TraceStoreContractTest {
 			String chainProducerId, String chainInstanceId, String chainId, long seq, long receiptSeq,
 			List<TokenRef> tokenRefs) {
 		RecordIdentity identity = new RecordIdentity(DOMAIN, producerId, recordId);
-		ExecutionIdentity execution = new ExecutionIdentity(DOMAIN, execAuthority, execId);
+		ExecutionIdentity execution = execId == null ? null : new ExecutionIdentity(DOMAIN, execAuthority, execId);
 		ChainIdentity chainIdentity = new ChainIdentity(DOMAIN, chainProducerId, chainInstanceId, chainId);
 		ChainPosition chainPosition = new ChainPosition(chainIdentity, seq);
 		VerificationResult verification = new VerificationResult(true, "kid-1", 1000L, "Ed25519");
@@ -255,6 +256,51 @@ public abstract class TraceStoreContractTest {
 
 	// -- records: execution ordering -----------------------------------------------------------
 
+	private StoredTraceRecord newKindRecord(String recordId, String authority, String execId, long receiptSeq,
+			String eventKind) {
+		StoredTraceRecord row = newRecord("producer-1", recordId, authority, execId, 1L, receiptSeq);
+		return new StoredTraceRecord(row.getIdentity(), row.getAssertionRaw(), row.getContentDigest(),
+				row.getVerification(), row.getReceipt(), row.getFlags(), row.getExecution(), row.getChainPosition(),
+				row.getPrevRecordHash(), row.getTokenRefs(), eventKind, row.getSignedAt(), row.getNodeId(),
+				row.getCreatedAtMs(), row.getVersion());
+	}
+
+	@Test
+	void testFindRecordsByExecutionAndKind_onlyMatchingExecutionAndKind_inReceiptOrder() throws Exception {
+		String started = TraceConstants.EVENT_KIND_EXECUTION_STARTED;
+		store.insertRecord(newKindRecord("started-3", "authority-1", "exec-1", 30L, started));
+		store.insertRecord(newKindRecord("invoked-1", "authority-1", "exec-1", 10L,
+				TraceConstants.EVENT_KIND_CAPABILITY_INVOKED));
+		store.insertRecord(newKindRecord("started-1", "authority-1", "exec-1", 20L, started));
+		store.insertRecord(newKindRecord("other-exec", "authority-1", "exec-2", 21L, started));
+		store.insertRecord(newKindRecord("other-authority", "authority-2", "exec-1", 22L, started));
+		ExecutionIdentity exec = new ExecutionIdentity(DOMAIN, "authority-1", "exec-1");
+
+		assertEquals(Arrays.asList("started-1", "started-3"), recordIds(store.findRecordsByExecutionAndKind(exec, started, 10)));
+		assertEquals(Arrays.asList("started-1"), recordIds(store.findRecordsByExecutionAndKind(exec, started, 1)));
+		assertTrue(store.findRecordsByExecutionAndKind(exec, started, 0).isEmpty());
+	}
+
+	@Test
+	void testFindRecordsByExecutionAndKind_noMatch_empty() throws Exception {
+		store.insertRecord(newKindRecord("invoked-1", "authority-1", "exec-1", 10L,
+				TraceConstants.EVENT_KIND_CAPABILITY_INVOKED));
+
+		assertTrue(store.findRecordsByExecutionAndKind(new ExecutionIdentity(DOMAIN, "authority-1", "exec-1"),
+				TraceConstants.EVENT_KIND_EXECUTION_STARTED, 10).isEmpty());
+		assertTrue(store.findRecordsByExecutionAndKind(new ExecutionIdentity(DOMAIN, "authority-1", "unknown"),
+				TraceConstants.EVENT_KIND_CAPABILITY_INVOKED, 10).isEmpty());
+	}
+
+	@Test
+	void testFindRecordsByExecutionAndKind_otherDomain_notReturned() throws Exception {
+		store.insertRecord(newKindRecord("started-1", "authority-1", "exec-1", 10L,
+				TraceConstants.EVENT_KIND_EXECUTION_STARTED));
+
+		assertTrue(store.findRecordsByExecutionAndKind(new ExecutionIdentity("other-domain", "authority-1", "exec-1"),
+				TraceConstants.EVENT_KIND_EXECUTION_STARTED, 10).isEmpty());
+	}
+
 	@Test
 	void testFindRecordsByExecution_orderedByReceiptSequenceAscending() throws Exception {
 		StoredTraceRecord third = newRecord("producer-1", "record-3", "authority-1", "exec-1", 1L, 30L);
@@ -285,6 +331,24 @@ public abstract class TraceStoreContractTest {
 		assertEquals(2, page.size());
 		assertEquals("record-3", page.get(0).getIdentity().getRecordId());
 		assertEquals("record-4", page.get(1).getIdentity().getRecordId());
+	}
+
+	// -- records: without execution pair ---------------------------------------------------------
+
+	@Test
+	void testRecordWithoutExecution_storedAndFoundByIdButNeverByExecution() throws Exception {
+		store.insertRecord(newRecord("producer-1", "record-no-exec", null, null, 1L, 1L));
+		store.insertRecord(newRecord("producer-1", "record-exec", "authority-1", "exec-1", 2L, 2L));
+
+		StoredTraceRecord found = store.findRecord(new RecordIdentity(DOMAIN, "producer-1", "record-no-exec")).get();
+
+		assertNull(found.getExecution());
+		assertEquals(1, store.findRecordsByBareRecordId(DOMAIN, "record-no-exec").size());
+		List<StoredTraceRecord> byExecution = store
+				.findRecordsByExecution(new ExecutionIdentity(DOMAIN, "authority-1", "exec-1"), 0, 100);
+		assertEquals(Arrays.asList("record-exec"), recordIds(byExecution));
+		assertEquals(Arrays.asList("authority-1"), store.findExecutionAuthorities(DOMAIN, "exec-1"));
+		assertTrue(store.findExecutionAuthorities(DOMAIN, "record-no-exec").isEmpty());
 	}
 
 	// -- records: policy store release search ----------------------------------------------------
@@ -390,6 +454,277 @@ public abstract class TraceStoreContractTest {
 
 		assertEquals(2, store.countRecords(DOMAIN));
 		assertEquals(0, store.countRecords("other-domain"));
+	}
+
+	// -- records: index-key lookups ----------------------------------------------------------------
+
+	private StoredTraceRecord indexed(String recordId, long receiptSeq, long signedAt, List<TokenRef> tokens,
+			String... indexKeys) {
+		StoredTraceRecord base = newRecord("producer-1", recordId, "authority-1", "exec-" + recordId, "producer-1",
+				"instance-1", "chain-" + recordId, 1L, receiptSeq, tokens);
+		return new StoredTraceRecord(base.getIdentity(), base.getAssertionRaw(), base.getContentDigest(),
+				base.getVerification(), base.getReceipt(), base.getFlags(), base.getExecution(),
+				base.getChainPosition(), base.getPrevRecordHash(), base.getTokenRefs(), base.getEventKind(),
+				signedAt, base.getNodeId(), base.getCreatedAtMs(), 0L, null, Arrays.asList(indexKeys));
+	}
+
+	private List<String> ids(List<StoredTraceRecord> records) {
+		return records.stream().map(r -> r.getIdentity().getRecordId()).collect(Collectors.toList());
+	}
+
+	@Test
+	void testFindRecordsByIndexKey_returnsOnlyRecordsWithKey() throws Exception {
+		String key = TRACE_KEYS.sessionKey(DOMAIN, "issuer-1", "session-1");
+		String other = TRACE_KEYS.sessionKey(DOMAIN, "issuer-1", "session-2");
+		store.insertRecord(indexed("record-1", 1L, 100L, Collections.emptyList(), key));
+		store.insertRecord(indexed("record-2", 2L, 100L, Collections.emptyList(), other));
+		store.insertRecord(indexed("record-3", 3L, 100L, Collections.emptyList()));
+
+		assertEquals(Arrays.asList("record-1"), ids(store.findRecordsByIndexKey(DOMAIN, key, 0L, 1000L, null, 10)));
+	}
+
+	@Test
+	void testFindRecordsByIndexKey_scopedByDomain() throws Exception {
+		String key = TRACE_KEYS.sessionKey(DOMAIN, "issuer-1", "session-1");
+		store.insertRecord(indexed("record-1", 1L, 100L, Collections.emptyList(), key));
+
+		assertTrue(store.findRecordsByIndexKey("other-domain", key, 0L, 1000L, null, 10).isEmpty());
+	}
+
+	@Test
+	void testFindRecordsByIndexKey_periodIsInclusiveFromExclusiveTo() throws Exception {
+		String key = TRACE_KEYS.resourceKey(DOMAIN, "Report", "r-1");
+		store.insertRecord(indexed("record-1", 1L, 99L, Collections.emptyList(), key));
+		store.insertRecord(indexed("record-2", 2L, 100L, Collections.emptyList(), key));
+		store.insertRecord(indexed("record-3", 3L, 199L, Collections.emptyList(), key));
+		store.insertRecord(indexed("record-4", 4L, 200L, Collections.emptyList(), key));
+
+		assertEquals(Arrays.asList("record-2", "record-3"),
+				ids(store.findRecordsByIndexKey(DOMAIN, key, 100L, 200L, null, 10)));
+	}
+
+	@Test
+	void testFindRecordsByIndexKey_orderedBySignedAtThenRecordKey() throws Exception {
+		String key = TRACE_KEYS.initiatorKey(DOMAIN, "issuer-1", "sub-1");
+		List<StoredTraceRecord> tied = Arrays.asList(
+				indexed("record-a", 1L, 150L, Collections.emptyList(), key),
+				indexed("record-b", 2L, 150L, Collections.emptyList(), key),
+				indexed("record-c", 3L, 150L, Collections.emptyList(), key));
+		store.insertRecord(indexed("record-early", 4L, 120L, Collections.emptyList(), key));
+		store.insertRecord(indexed("record-late", 5L, 180L, Collections.emptyList(), key));
+		for (StoredTraceRecord record : tied) {
+			store.insertRecord(record);
+		}
+
+		List<String> expectedTied = tied.stream().map(r -> r.getIdentity())
+				.sorted((a, b) -> TRACE_KEYS.recordKey(a).compareTo(TRACE_KEYS.recordKey(b)))
+				.map(RecordIdentity::getRecordId).collect(Collectors.toList());
+		List<String> expected = new java.util.ArrayList<>();
+		expected.add("record-early");
+		expected.addAll(expectedTied);
+		expected.add("record-late");
+
+		assertEquals(expected, ids(store.findRecordsByIndexKey(DOMAIN, key, 0L, 1000L, null, 10)));
+	}
+
+	@Test
+	void testFindRecordsByIndexKey_limitCutsAfterOrdering() throws Exception {
+		String key = TRACE_KEYS.initiatorKey(DOMAIN, "issuer-1", "sub-1");
+		for (int i = 1; i <= 4; i++) {
+			store.insertRecord(indexed("record-" + i, i, 100L, Collections.emptyList(), key));
+		}
+		store.insertRecord(indexed("record-0", 9L, 50L, Collections.emptyList(), key));
+
+		List<String> all = ids(store.findRecordsByIndexKey(DOMAIN, key, 0L, 1000L, null, 10));
+		List<String> limited = ids(store.findRecordsByIndexKey(DOMAIN, key, 0L, 1000L, null, 3));
+
+		assertEquals(5, all.size());
+		assertEquals(all.subList(0, 3), limited);
+		assertEquals("record-0", limited.get(0));
+		assertTrue(store.findRecordsByIndexKey(DOMAIN, key, 0L, 1000L, null, 0).isEmpty());
+	}
+
+	@Test
+	void testFindRecordsByIndexKey_noMatch_returnsEmptyList() {
+		assertTrue(store.findRecordsByIndexKey(DOMAIN, TRACE_KEYS.sessionKey(DOMAIN, "i", "s"), 0L, 1000L, null, 10)
+				.isEmpty());
+	}
+
+	@Test
+	void testFindRecordsByToken_indexKeysDoNotMatchUnrelatedToken() throws Exception {
+		TokenRef real = new TokenRef("issuer-1", "access_token", "jti-1", null);
+		store.insertRecord(indexed("record-1", 1L, 100L, Arrays.asList(real),
+				TRACE_KEYS.sessionKey(DOMAIN, "issuer-1", "jti-1")));
+
+		assertTrue(store.findRecordsByToken(DOMAIN, new TokenRef("issuer-1", "access_token", "jti-2", null))
+				.isEmpty());
+		assertEquals(1, store.findRecordsByToken(DOMAIN, real).size());
+	}
+
+	private IndexPosition positionOf(StoredTraceRecord record) {
+		return new IndexPosition(record.getSignedAt(), TRACE_KEYS.recordKey(record.getIdentity()));
+	}
+
+	private List<String> expectedOrder(List<StoredTraceRecord> records) {
+		return records.stream().sorted((a, b) -> {
+			int bySignedAt = Long.compare(a.getSignedAt(), b.getSignedAt());
+			return bySignedAt != 0 ? bySignedAt
+					: TRACE_KEYS.recordKey(a.getIdentity()).compareTo(TRACE_KEYS.recordKey(b.getIdentity()));
+		}).map(r -> r.getIdentity().getRecordId()).collect(Collectors.toList());
+	}
+
+	private List<List<String>> pages(String key, long from, long to, int pageSize) {
+		List<List<String>> pages = new java.util.ArrayList<>();
+		IndexPosition after = null;
+		for (int guard = 0; guard < 100; guard++) {
+			List<StoredTraceRecord> page = store.findRecordsByIndexKey(DOMAIN, key, from, to, after, pageSize);
+			if (page.isEmpty()) {
+				return pages;
+			}
+			assertTrue(page.size() <= pageSize);
+			pages.add(ids(page));
+			after = positionOf(page.get(page.size() - 1));
+		}
+		throw new AssertionError("paging does not end");
+	}
+
+	@Test
+	void testFindRecordsByIndexKey_firstPageThenContinuationWithAfter() throws Exception {
+		String key = TRACE_KEYS.sessionKey(DOMAIN, "issuer-1", "session-1");
+		for (int i = 1; i <= 5; i++) {
+			store.insertRecord(indexed("record-" + i, i, 100L + i, Collections.emptyList(), key));
+		}
+
+		List<StoredTraceRecord> first = store.findRecordsByIndexKey(DOMAIN, key, 0L, 1000L, null, 2);
+		List<StoredTraceRecord> second = store.findRecordsByIndexKey(DOMAIN, key, 0L, 1000L,
+				positionOf(first.get(1)), 2);
+		List<StoredTraceRecord> third = store.findRecordsByIndexKey(DOMAIN, key, 0L, 1000L,
+				positionOf(second.get(1)), 2);
+
+		assertEquals(Arrays.asList("record-1", "record-2"), ids(first));
+		assertEquals(Arrays.asList("record-3", "record-4"), ids(second));
+		assertEquals(Arrays.asList("record-5"), ids(third));
+		assertTrue(store.findRecordsByIndexKey(DOMAIN, key, 0L, 1000L, positionOf(third.get(0)), 2).isEmpty());
+	}
+
+	@Test
+	void testFindRecordsByIndexKey_tiesOnSignedAtSplitAcrossPages_eachReturnedOnce() throws Exception {
+		String key = TRACE_KEYS.initiatorKey(DOMAIN, "issuer-1", "sub-1");
+		List<StoredTraceRecord> all = new java.util.ArrayList<>();
+		for (int i = 1; i <= 5; i++) {
+			StoredTraceRecord record = indexed("record-" + i, i, 150L, Collections.emptyList(), key);
+			all.add(record);
+			store.insertRecord(record);
+		}
+
+		List<List<String>> pages = pages(key, 0L, 1000L, 2);
+
+		assertEquals(3, pages.size());
+		assertEquals(expectedOrder(all), pages.stream().flatMap(List::stream).collect(Collectors.toList()));
+		assertEquals(5, pages.stream().flatMap(List::stream).distinct().count());
+	}
+
+	@Test
+	void testFindRecordsByIndexKey_tiesMixedWithOtherSeconds_orderedAcrossPages() throws Exception {
+		String key = TRACE_KEYS.resourceKey(DOMAIN, "Report", "r-1");
+		List<StoredTraceRecord> all = new java.util.ArrayList<>();
+		long[] signedAt = { 100L, 100L, 100L, 101L, 102L, 102L, 102L, 102L, 103L };
+		for (int i = 0; i < signedAt.length; i++) {
+			StoredTraceRecord record = indexed("record-" + i, i + 1, signedAt[i], Collections.emptyList(), key);
+			all.add(record);
+			store.insertRecord(record);
+		}
+
+		for (int pageSize = 1; pageSize <= 10; pageSize++) {
+			List<String> flat = pages(key, 0L, 1000L, pageSize).stream().flatMap(List::stream)
+					.collect(Collectors.toList());
+			assertEquals(expectedOrder(all), flat, "page size " + pageSize);
+		}
+	}
+
+	@Test
+	void testFindRecordsByIndexKey_afterRespectsFromAndTo() throws Exception {
+		String key = TRACE_KEYS.resourceKey(DOMAIN, "Report", "r-1");
+		store.insertRecord(indexed("record-1", 1L, 100L, Collections.emptyList(), key));
+		StoredTraceRecord inside = indexed("record-2", 2L, 150L, Collections.emptyList(), key);
+		store.insertRecord(inside);
+		store.insertRecord(indexed("record-3", 3L, 200L, Collections.emptyList(), key));
+
+		assertEquals(Arrays.asList("record-1", "record-2"),
+				ids(store.findRecordsByIndexKey(DOMAIN, key, 100L, 200L, new IndexPosition(50L, "0".repeat(64)), 10)));
+		assertTrue(store.findRecordsByIndexKey(DOMAIN, key, 100L, 200L, positionOf(inside), 10).isEmpty());
+		assertTrue(store.findRecordsByIndexKey(DOMAIN, key, 100L, 150L, positionOf(inside), 10).isEmpty());
+		assertTrue(store.findRecordsByIndexKey(DOMAIN, key, 100L, 200L, new IndexPosition(500L, "0".repeat(64)), 10)
+				.isEmpty());
+	}
+
+	@Test
+	void testFindRecordsByIndexKey_pagingScopedByDomainAndKey() throws Exception {
+		String key = TRACE_KEYS.sessionKey(DOMAIN, "issuer-1", "session-1");
+		String other = TRACE_KEYS.sessionKey(DOMAIN, "issuer-1", "session-2");
+		for (int i = 1; i <= 3; i++) {
+			store.insertRecord(indexed("record-" + i, i, 100L, Collections.emptyList(), key));
+			store.insertRecord(indexed("other-" + i, 10 + i, 100L, Collections.emptyList(), other));
+		}
+
+		List<List<String>> pages = pages(key, 0L, 1000L, 2);
+
+		assertEquals(3, pages.stream().mapToInt(List::size).sum());
+		assertTrue(pages.stream().flatMap(List::stream).allMatch(id -> id.startsWith("record-")));
+		assertTrue(store.findRecordsByIndexKey("other-domain", key, 0L, 1000L,
+				new IndexPosition(0L, "0".repeat(64)), 10).isEmpty());
+	}
+
+	@Test
+	void testFindRecordsByIndexKey_recordInsertedBeforeCursor_doesNotDisturbLaterPages() throws Exception {
+		String key = TRACE_KEYS.initiatorKey(DOMAIN, "issuer-1", "sub-1");
+		for (int i = 1; i <= 4; i++) {
+			store.insertRecord(indexed("record-" + i, i, 150L, Collections.emptyList(), key));
+		}
+		List<StoredTraceRecord> first = store.findRecordsByIndexKey(DOMAIN, key, 0L, 1000L, null, 2);
+		IndexPosition cursor = positionOf(first.get(1));
+
+		store.insertRecord(indexed("record-early", 9L, 100L, Collections.emptyList(), key));
+		List<StoredTraceRecord> second = store.findRecordsByIndexKey(DOMAIN, key, 0L, 1000L, cursor, 2);
+
+		List<String> expectedRest = expectedOrder(store.findRecordsByIndexKey(DOMAIN, key, 0L, 1000L, null, 10)
+				.stream().filter(r -> r.getSignedAt() == 150L).collect(Collectors.toList())).subList(2, 4);
+		assertEquals(expectedRest, ids(second));
+		assertFalse(ids(second).contains("record-early"));
+	}
+
+	@Test
+	void testFindRecordsByIndexKey_recordInsertedAfterCursor_appearsOnLaterPage() throws Exception {
+		String key = TRACE_KEYS.initiatorKey(DOMAIN, "issuer-1", "sub-1");
+		for (int i = 1; i <= 2; i++) {
+			store.insertRecord(indexed("record-" + i, i, 150L, Collections.emptyList(), key));
+		}
+		List<StoredTraceRecord> first = store.findRecordsByIndexKey(DOMAIN, key, 0L, 1000L, null, 2);
+		IndexPosition cursor = positionOf(first.get(1));
+
+		store.insertRecord(indexed("record-late", 9L, 200L, Collections.emptyList(), key));
+
+		assertEquals(Arrays.asList("record-late"), ids(store.findRecordsByIndexKey(DOMAIN, key, 0L, 1000L, cursor, 2)));
+	}
+
+	@Test
+	void testFindRecordsByToken_notAffectedByIndexKeys() throws Exception {
+		TokenRef token = new TokenRef("issuer-1", "access_token", "jti-1", null);
+		String tokenKey = TRACE_KEYS.tokenKey(DOMAIN, token);
+		store.insertRecord(indexed("record-1", 1L, 100L, Arrays.asList(token)));
+		store.insertRecord(indexed("record-2", 2L, 100L, Collections.emptyList(), tokenKey));
+
+		assertEquals(Arrays.asList("record-1"), ids(store.findRecordsByToken(DOMAIN, token)));
+		assertEquals(Arrays.asList("record-2"), ids(store.findRecordsByIndexKey(DOMAIN, tokenKey, 0L, 1000L, null, 10)));
+	}
+
+	@Test
+	void testFindRecordsByIndexKey_indexKeysReadBackOnRecord() throws Exception {
+		String key = TRACE_KEYS.sessionKey(DOMAIN, "issuer-1", "session-1");
+		store.insertRecord(indexed("record-1", 1L, 100L, Collections.emptyList(), key));
+
+		assertEquals(Arrays.asList(key),
+				store.findRecordsByIndexKey(DOMAIN, key, 0L, 1000L, null, 10).get(0).getIndexKeys());
 	}
 
 	// -- receipts: insert / duplicate ------------------------------------------------------------

@@ -12,6 +12,7 @@ import java.util.Map;
 import java.util.Objects;
 
 import com.fasterxml.jackson.annotation.JsonFormat;
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonProperty;
 
@@ -79,6 +80,20 @@ public class HealthEntry extends BaseEntry implements Serializable {
 
 	public void setInum(String inum) {
 		this.inum = inum;
+	}
+
+	@Override
+	@JsonIgnore
+	@Schema(hidden = true)
+	public String getBaseDn() {
+		return super.getBaseDn();
+	}
+
+	@Override
+	@JsonIgnore
+	@Schema(hidden = true)
+	public String getDn() {
+		return super.getDn();
 	}
 
 	public Date getCreationDate() {

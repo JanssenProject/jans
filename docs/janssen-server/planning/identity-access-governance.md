@@ -7,7 +7,7 @@ tags:
 ---
 # Identity Access Governance
 
-Janssen is not a governance platform, so it does not do any of the following:
+Janssen Server is not a governance platform, so it does not do any of the following:
 
 ## Role Management
 

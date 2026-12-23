@@ -11,7 +11,7 @@ This document explains how to configure the Gluu Server for two-step, two-factor
 
 - The [Twilio SMS OTP script](https://github.com/JanssenProject/jans/blob/main/docs/script-catalog/person_authentication/twilio-2fa/twilio2FA.py) (included in the default Janssen Server distribution);   
 - A [Twilio account](https://www.twilio.com/).     
-- The twilio [jar library](http://search.maven.org/remotecontent?filepath=com/twilio/sdk/twilio/7.17.6/twilio-7.17.6.jar) added to jans-auth
+- The Twilio [jar library](http://search.maven.org/remotecontent?filepath=com/twilio/sdk/twilio/7.17.6/twilio-7.17.6.jar) added to jans-auth
 - A mobile device and phone number that can receive SMS text messages
 
 

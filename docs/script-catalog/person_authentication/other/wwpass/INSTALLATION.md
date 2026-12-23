@@ -130,8 +130,7 @@ ScriptAlias "/wwpass/" "/opt/wwpass_gluu/cgi/"
 <Directory /opt/wwpass_gluu/cgi/>
   SetHandler cgi-script
   Options +ExecCGI
-  Order deny,allow
-  Allow from all
+  Require all granted
 </Directory>
 ```
 

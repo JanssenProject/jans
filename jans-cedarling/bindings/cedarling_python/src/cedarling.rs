@@ -52,9 +52,9 @@ use std::time::Duration;
 ///
 ///     :param config: A `BootstrapConfig` object with startup settings.
 ///
-/// .. method:: authorize_unsigned(self, request: RequestUnsigned) -> AuthorizeResult
+/// .. method:: authorize(self, request: RequestUnsigned) -> AuthorizeResult
 ///
-///     Authorize request with unsigned data.
+///     Authorize a request with entity data supplied by the caller.
 ///     :param request: RequestUnsigned struct for authorize.
 ///
 /// .. method:: authorize_multi_issuer(self, request: AuthorizeMultiIssuerRequest) -> MultiIssuerAuthorizeResult
@@ -203,16 +203,25 @@ impl Cedarling {
         Ok(Self { inner })
     }
 
-    /// Authorize request with unsigned data.
+    /// Authorize a request with entity data supplied by the caller.
+    fn authorize(&self, request: Bound<'_, RequestUnsigned>) -> Result<AuthorizeResult, PyErr> {
+        let cedarling_instance = self
+            .inner
+            .authorize(request.borrow().to_cedarling()?)
+            .map_err(authorize_error_to_py)?;
+        Ok(cedarling_instance.into())
+    }
+
+    /// Old name of `authorize`.
+    #[pyo3(warn(
+        message = "Deprecated since 2.8.0, removed in 2.10.0: use authorize",
+        category = pyo3::exceptions::PyDeprecationWarning
+    ))]
     fn authorize_unsigned(
         &self,
         request: Bound<'_, RequestUnsigned>,
     ) -> Result<AuthorizeResult, PyErr> {
-        let cedarling_instance = self
-            .inner
-            .authorize_unsigned(request.borrow().to_cedarling()?)
-            .map_err(authorize_error_to_py)?;
-        Ok(cedarling_instance.into())
+        self.authorize(request)
     }
 
     /// Authorize multi-issuer request.
@@ -228,7 +237,8 @@ impl Cedarling {
         Ok(cedarling_instance.into())
     }
 
-    /// Authorize a batch of unsigned requests against one shared principal.
+    /// Authorize a batch of requests against one shared principal, with entity
+    /// data supplied by the caller.
     ///
     /// Setup work (principal build + pushed-data snapshot) runs once and each
     /// item is evaluated in input order. Returns a `BatchAuthorizeUnsignedResponse`
@@ -236,15 +246,27 @@ impl Cedarling {
     ///
     /// Batch-level failures (validation, principal parse) raise; per-item
     /// failures are returned as `BatchItemError` entries that callers must inspect.
-    fn authorize_unsigned_batch(
+    fn authorize_batch(
         &self,
         request: Bound<'_, BatchAuthorizeUnsignedRequest>,
     ) -> Result<BatchAuthorizeUnsignedResponse, PyErr> {
         let response = self
             .inner
-            .authorize_unsigned_batch(request.borrow().to_cedarling()?)
+            .authorize_batch(request.borrow().to_cedarling()?)
             .map_err(authorize_error_to_py)?;
         Python::attach(|py| BatchAuthorizeUnsignedResponse::from_cedarling(py, response))
+    }
+
+    /// Old name of `authorize_batch`.
+    #[pyo3(warn(
+        message = "Deprecated since 2.8.0, removed in 2.10.0: use authorize_batch",
+        category = pyo3::exceptions::PyDeprecationWarning
+    ))]
+    fn authorize_unsigned_batch(
+        &self,
+        request: Bound<'_, BatchAuthorizeUnsignedRequest>,
+    ) -> Result<BatchAuthorizeUnsignedResponse, PyErr> {
+        self.authorize_batch(request)
     }
 
     /// Authorize a batch of multi-issuer requests against one shared token set.
@@ -285,14 +307,16 @@ impl Cedarling {
         actions: Vec<String>,
         resources: Vec<EntityData>,
     ) -> Result<Vec<PolicyMetadata>, PyErr> {
-        let principal: Option<cedarling::EntityData> = principal.map(|p| p.into());
-        let resources: Vec<cedarling::EntityData> =
-            resources.into_iter().map(|r| r.into()).collect();
+        let principal: Option<cedarling::EntityData> = principal.map(std::convert::Into::into);
+        let resources: Vec<cedarling::EntityData> = resources
+            .into_iter()
+            .map(std::convert::Into::into)
+            .collect();
         let result = self
             .inner
             .get_matching_policies_unsigned(principal.as_ref(), &actions, &resources)
             .map_err(authorize_error_to_py)?;
-        Ok(result.into_iter().map(|pm| pm.into()).collect())
+        Ok(result.into_iter().map(std::convert::Into::into).collect())
     }
 
     /// Returns metadata for all policies whose scope constraints are compatible
@@ -311,14 +335,17 @@ impl Cedarling {
         actions: Vec<String>,
         resources: Vec<EntityData>,
     ) -> Result<Vec<PolicyMetadata>, PyErr> {
-        let tokens: Vec<cedarling::TokenInput> = tokens.into_iter().map(|t| t.into()).collect();
-        let resources: Vec<cedarling::EntityData> =
-            resources.into_iter().map(|r| r.into()).collect();
+        let tokens: Vec<cedarling::TokenInput> =
+            tokens.into_iter().map(std::convert::Into::into).collect();
+        let resources: Vec<cedarling::EntityData> = resources
+            .into_iter()
+            .map(std::convert::Into::into)
+            .collect();
         let result = self
             .inner
             .get_matching_policies_multi_issuer(&tokens, &actions, &resources)
             .map_err(authorize_error_to_py)?;
-        Ok(result.into_iter().map(|pm| pm.into()).collect())
+        Ok(result.into_iter().map(std::convert::Into::into).collect())
     }
 
     /// Merge the annotations (`@key("value")`) of the given policies into a single dict.
@@ -466,7 +493,7 @@ impl Cedarling {
         match self.inner.get_data_ctx(key).map_err(data_error_to_py)? {
             Some(value) => {
                 let py_obj = to_pyobject(py, &value)
-                    .map(|v| v.unbind())
+                    .map(pyo3::Bound::unbind)
                     .map_err(|err| err.0)?;
                 Ok(Some(py_obj))
             },
@@ -518,7 +545,7 @@ impl Cedarling {
     fn list_data_ctx(&self) -> PyResult<Vec<DataEntry>> {
         self.inner
             .list_data_ctx()
-            .map(|entries| entries.into_iter().map(|e| e.into()).collect())
+            .map(|entries| entries.into_iter().map(std::convert::Into::into).collect())
             .map_err(data_error_to_py)
     }
 
@@ -531,7 +558,7 @@ impl Cedarling {
     fn get_stats_ctx(&self) -> PyResult<DataStoreStats> {
         self.inner
             .get_stats_ctx()
-            .map(|stats| stats.into())
+            .map(std::convert::Into::into)
             .map_err(data_error_to_py)
     }
 
@@ -547,7 +574,7 @@ impl Cedarling {
     fn drain_metrics(&self) -> PyResult<MetricsSnapshot> {
         self.inner
             .drain_metrics()
-            .map(|snapshot| snapshot.into())
+            .map(std::convert::Into::into)
             .map_err(|e| PyValueError::new_err(e.to_string()))
     }
 
@@ -631,6 +658,6 @@ impl From<cedarling::MetricsSnapshot> for MetricsSnapshot {
 
 fn log_entry_to_py(gil: Python, entry: &serde_json::Value) -> PyResult<Py<PyAny>> {
     to_pyobject(gil, entry)
-        .map(|v| v.unbind())
+        .map(pyo3::Bound::unbind)
         .map_err(|err| err.0)
 }

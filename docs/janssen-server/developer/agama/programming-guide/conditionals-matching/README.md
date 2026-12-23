@@ -4,7 +4,7 @@ This page illustrates the usage of [`When`/`Otherwise`](../../../../../agama/lan
 
 ## When and how
 
-To write a conditionals, `When` must be followed by a logical expression. This kind of expression consists of one or more equality comparisons chained by disjunction or conjunction operators. In Agama, there are only two equality comparison operators: `is` and `is not` (equivalent to `==` and `!=` in `C` language). The disjunction and conjunction operators are `or` and `and` respectively (equivalent to `||` and `&&`).
+To write a conditional, `When` must be followed by a logical expression. This kind of expression consists of one or more equality comparisons chained by disjunction or conjunction operators. In Agama, there are only two equality comparison operators: `is` and `is not` (equivalent to `==` and `!=` in `C` language). The disjunction and conjunction operators are `or` and `and` respectively (equivalent to `||` and `&&`).
 
 The block of code to execute in case the logical expression evaluates to `true` must be indented under `When`. Here is an example:
 
@@ -94,7 +94,7 @@ The first `When` in `com.acme.basic.club_application1` checks if no interests we
 
 If the logical expression evaluates `false` (`interest` exists), code execution continues at the `Otherwise` block where another `When` is found. The check there is regarding the length of the list `interest` in `regData`. If the list length is four, the rejection page is displayed as well and the flow finishes with failure. 
 
-In case the list length length is not four, the flow finishes successfully; no UI feedback shown to the user.  
+In case the list length is not four, the flow finishes successfully; no UI feedback shown to the user.  
 
 ### Rejection template
 
@@ -132,7 +132,7 @@ No. The operands for a comparison can be literals, variables, or similar things.
 
 ### How to do numerical comparison?
 
-Agama does not support things like "less than" or "greater than". This may require usage of a foreign language call but real-world experience shows this type of computations do not come up when writing flow structure.
+Agama does not support things like "less than" or "greater than". This may require usage of a foreign language call but real-world experience shows these types of computations do not come up when writing flow structure.
 
 ### Is there an `elsif` equivalent in Agama?
 

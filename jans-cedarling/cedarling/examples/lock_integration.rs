@@ -3,6 +3,11 @@
 //
 // Copyright (c) 2024, Gluu, Inc.
 
+#![expect(
+    clippy::disallowed_methods,
+    reason = "native-only program, so the WASM-unsafe calls are fine here"
+)]
+
 // run this example using `cargo run --example lock_integration`
 
 use cedarling::log_config::StdOutLoggerMode;
@@ -86,7 +91,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     };
 
     let result = cedarling
-        .authorize_unsigned(RequestUnsigned {
+        .authorize(RequestUnsigned {
             principal: Some(principal),
             action: "Jans::Action::\"Update\"".to_string(),
             context: serde_json::json!({}),

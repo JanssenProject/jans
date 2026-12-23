@@ -7,7 +7,7 @@ tags:
 - Yubikeys
 ---
 
-# Tutorial: smart card authentication in Janssen
+# Tutorial: smart card authentication in Janssen Server
 
 With Casa's [certificate authentication plugin](./cert-authn.md) administrators can configure client certificate authentication so users can present digital certificates as a form of second-factor authentication. Some organizations opt to deploy certificate authentication through the use of smart cards - physical cards with embedded integrated circuits that act as security tokens. This practice is considered to offer a high level of security compared to other forms of multi-factor authentication. A well-known example of smart card usage is the U.S. Department of Defense (DoD).
 
@@ -24,7 +24,7 @@ In this document we present a basic example on how to use security keys from the
 - This document only provides steps for Microsoft Edge and Mozilla Firefox on Windows
 - It is assumed the certificates used for testing were already generated and are available as files (PEM/p12). Usage of Windows is intended only for client testing
 
-## Yubikey initialization
+## YubiKey initialization
 
 Before starting to use a YubiKey for smart card operations, it is recommended to change the PIN, PUK, and management key from their default values. These two pages bring useful information in this regard:
 
@@ -43,7 +43,7 @@ This is a piece of software that allows Windows (and Edge) to interface smoothly
 
 ### Import a certificate
 
-When setting up the Casa plugin, admins (or users themselves) imported their certificates in the certificate manager of the web browser. Here, the certificate has to be imported into the Yubikey instead. Here's how to do so:
+When setting up the Casa plugin, admins (or users themselves) imported their certificates in the certificate manager of the web browser. Here, the certificate has to be imported into the YubiKey instead. Here's how to do so:
 
 1. As administrator, run the following commands:
 
@@ -59,7 +59,7 @@ When setting up the Casa plugin, admins (or users themselves) imported their cer
 
 ### Test
 
-Using Microsoft Edge, follow steps similar to those when the plugin was formerly [tested](./cert-authn.md#testing). Here, the browser dialog for picking a cert will be shown, and then a prompt will appear for entering the Yubikey PIN.
+Using Microsoft Edge, follow steps similar to those when the plugin was formerly [tested](./cert-authn.md#testing). Here, the browser dialog for picking a cert will be shown, and then a prompt will appear for entering the YubiKey PIN.
 
 ## Smart card authentication with Firefox
 
@@ -69,9 +69,9 @@ This is a [tool](https://developers.yubico.com/yubico-piv-tool/) that provides a
 
 ### Import a certificate
 
-When setting up the Casa plugin, admins (or users themselves) imported their certificates in the certificate manager of the web browser. Here, the certificate has to be imported into the Yubikey instead. Follow the steps below:
+When setting up the Casa plugin, admins (or users themselves) imported their certificates in the certificate manager of the web browser. Here, the certificate has to be imported into the YubiKey instead. Follow the steps below:
 
-1. In a command line window, run `c:\Program Files\Yubico\Yubico PIV Tool\bin\yubico-piv-tool -s9a -KPKCS12 -aimport-key -aimport-certificate -i C:\Path\to\user.p12`. Enter the Yubikey PIN when prompted. This will import the end-entity certificate into slot `9a` - more about slots [here](https://developers.yubico.com/PIV/Introduction/Certificate_slots.html)
+1. In a command line window, run `c:\Program Files\Yubico\Yubico PIV Tool\bin\yubico-piv-tool -s9a -KPKCS12 -aimport-key -aimport-certificate -i C:\Path\to\user.p12`. Enter the YubiKey PIN when prompted. This will import the end-entity certificate into slot `9a` - more about slots [here](https://developers.yubico.com/PIV/Introduction/Certificate_slots.html)
 
 1. You can run `c:\Program Files\Yubico\Yubico PIV Tool\bin\yubico-piv-tool -astatus` to ensure the certificate was properly added
 
@@ -81,13 +81,13 @@ When setting up the Casa plugin, admins (or users themselves) imported their cer
 
 1. As administrator, ensure the `bin` directory of the PIV tool is added to the `Path` environment variable. This path may look like `c:\Program Files\Yubico\Yubico PIV Tool\bin`
 
-1. Still in the Firefox settings, locate "Security devices" and click on "Load". Choose a name for the Yubikey PKCS#11  module and browse to the `bin` directory of the PIV tool. Finally select the file `libykcs11.dll`
+1. Still in the Firefox settings, locate "Security devices" and click on "Load". Choose a name for the YubiKey PKCS#11  module and browse to the `bin` directory of the PIV tool. Finally select the file `libykcs11.dll`
 
 1. Restart Firefox
 
 ### Test
 
-Using Firefox, follow steps similar to those when the plugin was formerly [tested](./cert-authn.md#testing). Here, the browser dialog for picking a cert will be shown, and then a prompt will appear for entering the Yubikey PIN.
+Using Firefox, follow steps similar to those when the plugin was formerly [tested](./cert-authn.md#testing). Here, the browser dialog for picking a cert will be shown, and then a prompt will appear for entering the YubiKey PIN.
 
 ## Useful resources
 

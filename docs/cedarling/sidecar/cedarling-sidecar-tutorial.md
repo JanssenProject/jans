@@ -25,7 +25,7 @@ participant Gateway
 participant Sidecar
 
 User->Gateway: GET /protected\nAuthorization: Bearer ...
-Gateway->Sidecar: POST /cedarling/evaluation\n{"subject": {"type": "JWT", "id": "cedarling", "properties": {"tokens": []} }}
+Gateway->Sidecar: POST /access/v1/evaluation\n{"subject": {"type": "JWT", "id": "cedarling", "properties": {"tokens": []} }}
 Sidecar->Sidecar: cedarling.authorize_multi_issuer(tokens)
 
 alt ALLOW
@@ -100,7 +100,7 @@ To begin using Cedarling, you need to set up a policy store. We'll use this [Aga
     - Entity name: `Access_token`
     - Mandatory: No
 
-6. Save your schema channges
+6. Save your schema changes
 7. Navigate to Policies.
 8. Click `Add Policy`
 9. Paste the following Cedar policy:
@@ -129,7 +129,7 @@ To begin using Cedarling, you need to set up a policy store. We'll use this [Aga
     - Save your changes
 
 12. Click on `Release`, choose `pre-release` and give it a version number.
-13. Navigate to the releases section of your Github repository, find your pre-release and copy the URL to the CJAR asset. 
+13. Navigate to the releases section of your GitHub repository, find your pre-release and copy the URL to the CJAR asset. 
 
 ## Deploy Cedarling Sidecar
 
@@ -252,7 +252,7 @@ def protected():
         },
         "context": {}
     }
-    response = requests.post("http://127.0.0.1:5000/cedarling/evaluation", json=payload)
+    response = requests.post("http://127.0.0.1:5000/access/v1/evaluation", json=payload)
     if response.ok and response.json()["decision"] == True:
         return {"protected_content": "secret"}
     abort(403)
@@ -289,7 +289,7 @@ curl http://127.0.0.1:5001/protected -H "Authorization: Bearer eyJraWQiOiJjb25uZ
 
 ## Check Logs
 
-The cedarling decision log will be outputted by the Docker container or directly by the API to stdout. In the case of Docker, this can be retrieved like so:
+The Cedarling decision log will be outputted by the Docker container or directly by the API to stdout. In the case of Docker, this can be retrieved like so:
 
 ```bash
 $ docker logs <container ID>

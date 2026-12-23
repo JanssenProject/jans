@@ -7,7 +7,7 @@ tags:
 
 # Messaging Configuration
 
-The Janssen server provides messaging infrastructure for publish-subscribe message flows.
+The Janssen Server provides messaging infrastructure for publish-subscribe message flows.
 Messaging infrastructure is configurable to the level where it can be enabled or disabled.
 When enabled, the configuration also allows a choice of providers and supplying configuration
 for those providers.
@@ -292,7 +292,7 @@ Using the above file, perform the operation as below:
 
 ### Messaging Configuration For Redis
 
-To manage the Redis messaging configuratio, check the operations under
+To manage the Redis messaging configuration, check the operations under
 the task `MessageConfigurationRedis` using the command below:
 
 ```bash title="Command"

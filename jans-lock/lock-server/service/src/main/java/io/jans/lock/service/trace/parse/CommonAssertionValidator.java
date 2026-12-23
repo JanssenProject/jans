@@ -26,7 +26,10 @@ import jakarta.inject.Inject;
 
 /**
  * Validates the common fields every TRACE assertion must carry regardless of {@code event_kind}
- * (design §7.1) and fills in {@link ParsedAssertion}'s typed accessors. Event-kind-specific rules
+ * (design §7.1) and fills in {@link ParsedAssertion}'s typed accessors. Two correlation rules
+ * depend on the kind: the execution pair is optional, but only as a whole, for
+ * {@code AUTHENTICATION_EVENT} and required for every other kind; the session pair is required for
+ * {@code AUTHENTICATION_EVENT} and {@code EXECUTION_STARTED}. Event-kind-specific rules
  * (design §7.2) belong to the event-kind validators, not this class.
  *
  * @author Yuriy Movchan
@@ -97,13 +100,21 @@ public class CommonAssertionValidator {
 					"signed_at_in_future");
 		}
 
-		String traceExecutionId = requireNonEmptyString(trace, "trace_execution_id", "trace.trace_execution_id",
-				MAX_SHORT_STRING);
-		String executionAuthority = requireNonEmptyString(trace, "execution_authority", "trace.execution_authority",
-				MAX_SHORT_STRING);
+		boolean optionalExecution = TraceConstants.EVENT_KIND_AUTHENTICATION_EVENT.equals(eventKind);
+		boolean sessionRequired = optionalExecution
+				|| TraceConstants.EVENT_KIND_EXECUTION_STARTED.equals(eventKind);
+		String traceExecutionId = null;
+		String executionAuthority = null;
+		if (!optionalExecution || isPresent(trace.get("trace_execution_id"))
+				|| isPresent(trace.get("execution_authority"))) {
+			traceExecutionId = requireNonEmptyString(trace, "trace_execution_id", "trace.trace_execution_id",
+					MAX_SHORT_STRING);
+			executionAuthority = requireNonEmptyString(trace, "execution_authority", "trace.execution_authority",
+					MAX_SHORT_STRING);
+		}
 		requireObject(trace, "event", "trace.event");
 		JsonNode subject = trace.get("subject");
-		validateOptionalTraceMembers(trace);
+		validateOptionalTraceMembers(trace, sessionRequired);
 		validateOptionalSubjectMembers(subject);
 
 		String producerChainProducerId = requireNonEmptyString(producerChainNode, "producer_id",
@@ -155,6 +166,8 @@ public class CommonAssertionValidator {
 		assertion.setSignedAt(signedAt);
 		assertion.setTraceExecutionId(traceExecutionId);
 		assertion.setExecutionAuthority(executionAuthority);
+		assertion.setSessionId(textOrNull(trace.get("session_id")));
+		assertion.setSessionIssuer(textOrNull(trace.get("session_issuer")));
 		assertion.setSubject(subject);
 		assertion.setProducerChain(new ParsedAssertion.ProducerChain(producerChainProducerId, producerInstanceId,
 				producerChainId, sequenceNumber, prevRecordHash));
@@ -167,13 +180,13 @@ public class CommonAssertionValidator {
 	 * Type-checks the optional GovOps profile members of {@code trace} (profile §2). Event-kind
 	 * rules and closed vocabularies deferred to the full design are not enforced here.
 	 */
-	private void validateOptionalTraceMembers(ObjectNode trace) {
+	private void validateOptionalTraceMembers(ObjectNode trace, boolean sessionRequired) {
 		for (String field : new String[] { "execution_epoch_id", "previous_epoch_id", "parent_execution_id" }) {
 			optionalNonEmptyString(trace, field, "trace." + field, MAX_SHORT_STRING);
 		}
 
 		validateOperationIds(trace.get("operation_ids"));
-		validateSession(trace);
+		validateSession(trace, sessionRequired);
 
 		optionalNonEmptyString(trace, "evidence_origin", "trace.evidence_origin", null);
 		optionalNonEmptyString(trace, "measurement_point", "trace.measurement_point", null);
@@ -215,9 +228,17 @@ public class CommonAssertionValidator {
 		}
 	}
 
-	private void validateSession(ObjectNode trace) {
-		optionalNonEmptyString(trace, "session_id", "trace.session_id", null);
-		if (isPresent(trace.get("session_id")) || isPresent(trace.get("session_issuer"))) {
+	/**
+	 * @param sessionRequired {@code true} for the kinds that must carry the session pair. Any
+	 *        {@code session_id} that is present is bounded like {@code trace_execution_id}
+	 */
+	private void validateSession(ObjectNode trace, boolean sessionRequired) {
+		if (sessionRequired) {
+			requireNonEmptyString(trace, "session_id", "trace.session_id", MAX_SHORT_STRING);
+		} else {
+			optionalNonEmptyString(trace, "session_id", "trace.session_id", MAX_SHORT_STRING);
+		}
+		if (sessionRequired || isPresent(trace.get("session_id")) || isPresent(trace.get("session_issuer"))) {
 			String sessionIssuer = requireNonEmptyString(trace, "session_issuer", "trace.session_issuer", null);
 			if (!TraceIssuers.isValid(sessionIssuer)) {
 				throw new TraceValidationException(TraceValidationException.ERROR_INVALID_ASSERTION,
@@ -267,6 +288,10 @@ public class CommonAssertionValidator {
 
 	private boolean isPresent(JsonNode node) {
 		return node != null && !node.isNull();
+	}
+
+	private static String textOrNull(JsonNode node) {
+		return node != null && node.isTextual() ? node.textValue() : null;
 	}
 
 	private void checkNonEmptyString(JsonNode node, String path, Integer maxLength) {

@@ -1,13 +1,14 @@
-# Getting Started with Cedarling in a JavaScript App
+# Cedarling WebAssembly (WASM) for JavaScript and TypeScript
 
-The `@janssenproject/cedarling_wasm` package brings
-[Cedarling](https://docs.jans.io/stable/cedarling/) authorization to JavaScript and
-TypeScript applications. Cedarling evaluates Cedar policies within your
+The `@janssenproject/cedarling_wasm` npm package includes the
+[Cedarling](https://docs.jans.io/stable/cedarling/) WebAssembly binary.
+Cedarling evaluates Cedar policies within your
 application's process, whether it runs in a browser, on a server, or at the edge.
 It determines whether a principal or token set may perform an action on a resource.
 
 Use Cedarling to apply consistent access policies, inspect authorization decisions,
 retain decision logs, and make application context available to policy evaluation.
+Try the signed and unsigned authorization examples in the [JavaScript (WASM) tutorial](https://docs.jans.io/stable/cedarling/tutorials/javascript/).
 
 ## Installation
 
@@ -217,7 +218,7 @@ the initialization example retains Cedarling's validation defaults.
 
 #### Unsigned Authorization
 
-Use `authorizeUnsigned()` when your application supplies the principal and its
+Use `authorize()` when your application supplies the principal and its
 attributes. Obtain those values from trusted application state. The policy store
 for this example must define `Task::User` with a `role`, `Task::Document` with an
 `owner`, and the `Read` action with the `tenant` context field.
@@ -262,7 +263,7 @@ for this example must define `Task::User` with a `role`, `Task::Document` with a
 
    ```ts
    try {
-     const result = await cedarling.authorizeUnsigned(JSON.stringify(request));
+     const result = await cedarling.authorize(JSON.stringify(request));
      console.log(result.decision ? "Allowed" : "Denied", result.request_id);
    } catch (error) {
      console.error("Authorization failed", error);
@@ -300,7 +301,7 @@ For the unsigned walkthrough:
 ```ts
 let batch;
 try {
-  batch = await cedarling.authorizeUnsignedBatch(
+  batch = await cedarling.authorizeBatch(
     JSON.stringify({ principal, items }),
   );
 } catch (error) {
@@ -520,15 +521,14 @@ depends on your bundler.
 
 ## Upgrading Existing Applications
 
-Update calls such as `authorize_unsigned()` to `authorizeUnsigned()`,
+Update calls such as `authorize_unsigned()` and `authorizeUnsigned()` to `authorize()`,
 `shut_down()` to `shutDown()`, and `json_string()` to `jsonString()`.
 Bootstrap keys (`CEDARLING_*`), request JSON, result/data fields such as
 `request_id`, and serialized JSON retain their names.
 
 ## See Also
 
-- [JavaScript tutorial](https://docs.jans.io/stable/cedarling/tutorials/javascript/)
-- [Full API reference](https://docs.jans.io/stable/cedarling/tutorials/javascript/#api-reference)
+- [JavaScript/TypeScript API reference](https://janssenproject.github.io/developer-docs/cedarling-js/index.html)
 - [Bootstrap-property reference](https://docs.jans.io/stable/cedarling/reference/cedarling-properties/)
 - [Cedar Archive format](https://docs.jans.io/nightly/cedarling/reference/cedarling-policy-store/#cedar-archive-cjar-format)
 - [Maintainer guide](https://github.com/JanssenProject/jans/blob/main/jans-cedarling/bindings/cedarling_wasm/js/docs/maintainer.md)

@@ -9,7 +9,7 @@ tags:
 
 # ACR
 
-ACR(Authentication Context Class Reference) is defined by   [OpenId Connect Specification](https://openid.net/specs/openid-connect-core-1_0.html#Terminology).
+ACR(Authentication Context Class Reference) is defined by   [OpenID Connect Specification](https://openid.net/specs/openid-connect-core-1_0.html#Terminology).
 
 Using ACRs and ACR configuration, the client application can define end-user authentication experience while ensuring
 required level of security for the application.
@@ -34,7 +34,7 @@ understanding.
 
 ### 1. Internal Janssen Server ACR
 
-Janssen server will use internal ACR only if no other authentication method is set or could be invoked.
+Janssen Server will use internal ACR only if no other authentication method is set or could be invoked.
 This internal ACR, `simple_password_auth`, is set to level -1. This means that it has lower
 priority than any other script. This ACR is always available and enabled on any Janssen Server deployment.
 
@@ -53,7 +53,7 @@ in the authentication flow, the associated [script should be enabled](../../../s
 
 ### 4. Agama ACRs
 
-Agama acrs starts from `agama_` prefix. All of them invoke underlying agama bridge script called `agama`.
+Agama acrs starts from `agama_` prefix. All of them invoke underlying Agama bridge script called `agama`.
 General pattern is `agama_<flow name>`.
 
 ## Configuring ACRs in the JANS AS:
@@ -87,7 +87,7 @@ tool, navigate to `Auth Server`->`Authn`->`Default ACR` as shown below:
 
 Each authentication mechanism (script) has a "Level" assigned to it which describes how secure and reliable it is.
 **The higher the "Level" represents higher reliability.** Though several mechanisms(ACRs) can be
-enabled for the same Janssen server deployment at the same time, for any specific user's session only one of them can be
+enabled for the same Janssen Server deployment at the same time, for any specific user's session only one of them can be
 set as the current ACR (and will be returned as `acr` claim of id_token).
 
 After the creation of the initial session, if RP sends a new request with a different ACR, then ACR's "Level" will be compared
@@ -98,10 +98,10 @@ must re-authenticate to continue. If the user succeeds, a new session with a new
 
 ## ACR mappings (aliases)
 
-There is `acrMappings` AS configuration property which allows to specify aliases for acrs.
+There is `acrMappings` AS configuration property which allows specifying aliases for acrs.
 `acrMappings` contains simple map in key-value form.
 
-Lets say RP sends request with `acr_values=loginWithOtpCheck`. If `acrMappings` contains mapping "loginWithOtpCheck":"otp" then
+Let's say RP sends request with `acr_values=loginWithOtpCheck`. If `acrMappings` contains mapping "loginWithOtpCheck":"otp" then
 AS will map `loginWithOtpCheck` to `otp` and will use `acr_values=otp` for actual processing on server side.
 It means that custom script must be called `otp` in this case on AS side and not `loginWithOtpCheck` (because `loginWithOtpCheck` is alias to `otp`).
 
@@ -129,7 +129,7 @@ flowchart TD
 ```
 
 - When authentication request is received from a client(RP), the Janssen Server looks for `acr_values` parameter in
-  the request. This parameter is defined in the OpenId Connect core specification,
+  the request. This parameter is defined in the OpenID Connect core specification,
   section [3.1.2.1](https://openid.net/specs/openid-connect-core-1_0.html#AuthRequest).
 - If the `acr_values` parameter is not received with the request, then Janssen Server uses the
   value from the `Default ACR` configuration [from the client](#1-client-level-acr)
@@ -150,7 +150,7 @@ flowchart TD
 ### unmet_authentication_requirements
 
 If authorization request is sent to Authorization Endpoint with `acr_values` for which
-AS it not able to find "Person Authentication" custom script, it returns "unmet_authentication_requirements"
+AS is not able to find "Person Authentication" custom script, it returns "unmet_authentication_requirements"
 with detail log in `jans-auth.log`.
 
 ## Want to contribute?

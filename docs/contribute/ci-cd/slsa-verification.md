@@ -1,7 +1,7 @@
 # SLSA Artifact Verification
 
 Every release of the Janssen Project ships with [SLSA Build Level 3](https://slsa.dev/spec/v1.0/levels)
-provenance attestations alongside the existing cosign signatures. This document
+provenance attestations alongside the existing Cosign signatures. This document
 explains how to verify both binary/wheel/WASM artifacts and Docker images.
 
 ---
@@ -136,9 +136,9 @@ slsa-verifier verify-artifact \
   --source-tag v1.2.0
 ```
 
-### Also verify the cosign bundle signature
+### Also verify the Cosign bundle signature
 
-Each artifact also ships with a `.bundle` sidecar (cosign keyless signature).
+Each artifact also ships with a `.bundle` sidecar (Cosign keyless signature).
 Verify it alongside the provenance attestation:
 
 ```bash
@@ -190,7 +190,7 @@ docker inspect --format='{{index .RepoDigests 0}}' ghcr.io/janssenproject/jans/<
 cosign triangulate ghcr.io/janssenproject/jans/<image>:<tag>
 ```
 
-### Also verify the cosign signature on Docker images
+### Also verify the Cosign signature on Docker images
 
 ```bash
 cosign verify \
@@ -274,4 +274,4 @@ Charts released before v2.0.0 predate Cosign signing and carry neither a
 - [slsa-verifier documentation](https://github.com/slsa-framework/slsa-verifier)
 - [slsa-github-generator](https://github.com/slsa-framework/slsa-github-generator/releases/latest)
 - [GitHub artifact attestations](https://docs.github.com/en/actions/security-guides/using-artifact-attestations-to-establish-provenance-for-builds)
-- [cosign documentation](https://docs.sigstore.dev/cosign/)
+- [Cosign documentation](https://docs.sigstore.dev/cosign/)

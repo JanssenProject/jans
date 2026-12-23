@@ -144,13 +144,13 @@
 
 		<dependency>
 			<groupId>io.jans</groupId>
-			<artifactId>jans-lock-trace-crypto-api</artifactId>
+			<artifactId>jans-core-trace-crypto-api</artifactId>
 			<scope>runtime</scope>
 		</dependency>
 
 		<dependency>
 			<groupId>io.jans</groupId>
-			<artifactId>jans-lock-trace-crypto-java</artifactId>
+			<artifactId>jans-core-trace-crypto-java</artifactId>
 			<scope>runtime</scope>
 		</dependency>
 

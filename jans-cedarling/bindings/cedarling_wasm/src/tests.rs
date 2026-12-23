@@ -84,6 +84,363 @@ async fn test_cedarling_new_from_map() {
         .expect("Cedarling::new_from_map should be initialized");
 }
 
+/// A retried HTTP request waits between attempts. In the browser there is no Tokio
+/// runtime, so the wait must use a browser timer: a Tokio one panics, even for 0 s.
+#[wasm_bindgen_test]
+async fn test_http_retry_waits_in_browser() {
+    // Port 1 is never listening, so every attempt fails without an answer.
+    let config = json!({
+        "CEDARLING_APPLICATION_NAME": "My App",
+        "CEDARLING_POLICY_STORE_URI": "http://127.0.0.1:1/policy-store.cjar",
+        "CEDARLING_HTTP_REQUEST_MAX_RETRIES": 1,
+        "CEDARLING_HTTP_REQUEST_RETRY_DELAY": 0,
+        "CEDARLING_LOG_TYPE": "std_out",
+        "CEDARLING_JWT_SIG_VALIDATION": "disabled",
+        "CEDARLING_JWT_STATUS_VALIDATION": "disabled",
+    });
+    let config = serde_wasm_bindgen::to_value(&config).expect("the config converts to JsValue");
+
+    let err = init(config)
+        .await
+        .err()
+        .expect("an unreachable policy store must fail startup");
+
+    let message = format!("{err:?}");
+    assert!(
+        message.contains("gave up after 1 retries"),
+        "startup must fail after its 1 retry, not panic while waiting: {message}"
+    );
+}
+
+/// TRACE producer key, the same test key the native TRACE tests sign with.
+static TRACE_KEY_PEM: &str = include_str!("../../../test_files/trace/producer_ed25519.pem");
+
+/// Smallest configuration with TRACE enabled: Lock and the `.cjar` policy store
+/// are on port 1, which never listens, so startup fails at the first request.
+fn trace_config(key_property: &str, key: &str) -> JsValue {
+    let mut config = json!({
+        "CEDARLING_APPLICATION_NAME": "cedarling-browser",
+        "CEDARLING_POLICY_STORE_URI": "http://127.0.0.1:1/policy-store.cjar",
+        "CEDARLING_LOCK": "enabled",
+        "CEDARLING_LOCK_SERVER_CONFIGURATION_URI":
+            "http://127.0.0.1:1/.well-known/lock-server-configuration",
+        "CEDARLING_TRACE": "enabled",
+        "CEDARLING_HTTP_REQUEST_MAX_RETRIES": 0,
+        "CEDARLING_LOG_TYPE": "std_out",
+        "CEDARLING_JWT_SIG_VALIDATION": "disabled",
+        "CEDARLING_JWT_STATUS_VALIDATION": "disabled",
+    });
+    config[key_property] = json!(key);
+    serde_wasm_bindgen::to_value(&config).expect("the config converts to JsValue")
+}
+
+/// A configuration with an inline key passes the TRACE checks, and startup goes
+/// on to Lock Server. Lock is unreachable here, so startup stops before the key
+/// is read: that it parses and signs is covered by
+/// `test_trace_signs_with_inline_key_in_browser`.
+#[wasm_bindgen_test]
+async fn test_trace_inline_key_passes_config_checks_in_browser() {
+    let err = init(trace_config(
+        "CEDARLING_TRACE_SIGNING_KEY_PEM",
+        TRACE_KEY_PEM,
+    ))
+    .await
+    .err()
+    .expect("an unreachable Lock Server must fail startup");
+
+    let message = format!("{err:?}");
+    assert!(
+        message.contains("lock-server-configuration"),
+        "startup must get past the TRACE checks and fail on Lock Server: {message}"
+    );
+}
+
+/// Policy store archive TRACE needs: its hash goes into every record.
+static TRACE_ARCHIVE: &[u8] =
+    include_bytes!("../../cedarling_uniffi/androidApp/app/src/main/assets/MyStore.cjar");
+
+/// Origin of the fake Lock Server: never contacted, `fetch` answers for it. Not
+/// the `127.0.0.1:1` of the unreachable-Lock tests, which run at the same time.
+const FAKE_LOCK: &str = "http://localhost:1";
+
+#[wasm_bindgen(inline_js = r#"
+export function install_fake_lock(origin, jwks) {
+    const realFetch = globalThis.fetch;
+    const bodies = [];
+    globalThis.fetch = async (input, init) => {
+        const request = input instanceof Request ? input : new Request(input, init);
+        const url = new URL(request.url);
+        // By host: Cedarling asks for the OpenID configuration over https.
+        if (url.host !== new URL(origin).host) {
+            return realFetch(input, init);
+        }
+        // A built response has no URL, which reqwest reads.
+        const answer = (response) =>
+            Object.defineProperty(response, "url", { value: request.url });
+        if (url.pathname === "/.well-known/lock-server-configuration") {
+            return answer(Response.json({ version: "1.0", issuer: url.host }));
+        }
+        if (url.pathname === "/.well-known/govops-trace-configuration") {
+            return answer(Response.json({
+                version: "1.0",
+                issuer: url.host,
+                audit: { trace_bulk_endpoint: origin + "/audit/trace/bulk" },
+            }));
+        }
+        if (url.pathname === "/.well-known/openid-configuration") {
+            return answer(Response.json({
+                issuer: origin,
+                registration_endpoint: origin + "/register",
+                token_endpoint: origin + "/token",
+            }));
+        }
+        if (url.pathname === "/jans-auth/restv1/jwks") {
+            return answer(new Response(jwks, { headers: { "content-type": "application/json" } }));
+        }
+        if (url.pathname === "/register") {
+            return answer(Response.json({ client_id: "browser-client", client_secret: "secret" }));
+        }
+        if (url.pathname === "/token") {
+            return answer(Response.json({ access_token: "browser-access-token" }));
+        }
+        if (url.pathname === "/audit/trace/bulk") {
+            const body = await request.text();
+            bodies.push(body);
+            const results = JSON.parse(body).map((_, index) => ({ index, accepted: true }));
+            return answer(Response.json({ results }, { status: 207 }));
+        }
+        return answer(new Response("", { status: 404 }));
+    };
+    return {
+        bodies: () => bodies.slice(),
+        restore: () => { globalThis.fetch = realFetch; },
+    };
+}
+"#)]
+extern "C" {
+    /// Answers `fetch` for the host of `origin` as Lock Server and its Auth Server
+    /// would: Lock's two well-known documents (the TRACE bulk endpoint is in
+    /// govops-trace-configuration), `jwks` for the SSA, client registration and a
+    /// token, and `207` accepting every record, keeping each body.
+    fn install_fake_lock(origin: &str, jwks: &str) -> JsValue;
+}
+
+/// The fake Lock Server of [`install_fake_lock`], restored to the real `fetch` on
+/// drop, with the SSA its Auth Server accepts.
+struct FakeLock {
+    js: JsValue,
+    ssa: String,
+}
+
+impl FakeLock {
+    fn install() -> Self {
+        use test_utils::token_claims::{
+            generate_jwks, generate_keypair_hs256, generate_token_using_claims_and_keypair,
+        };
+
+        let key = generate_keypair_hs256(Some("ssa-kid"));
+        let ssa = generate_token_using_claims_and_keypair(
+            &json!({
+                "software_id": "browser-test",
+                "grant_types": ["client_credentials"],
+                "org_id": "test-org",
+                "iss": FAKE_LOCK,
+                "software_roles": ["cedarling"],
+                "exp": 9_999_999_999_u64,
+                "iat": 1_111_111_111_u64,
+                "jti": "browser-test-jti",
+            }),
+            &key,
+        );
+        let jwks = serde_json::to_string(&generate_jwks(&[key])).expect("the JWKS serializes");
+        Self {
+            js: install_fake_lock(FAKE_LOCK, &jwks),
+            ssa,
+        }
+    }
+
+    /// The bulk request bodies Lock received, in order.
+    fn bodies(&self) -> Vec<String> {
+        let bodies = self.call("bodies");
+        js_sys::Array::from(&bodies)
+            .iter()
+            .map(|body| body.as_string().expect("a bulk body is text"))
+            .collect()
+    }
+
+    fn call(&self, method: &str) -> JsValue {
+        Reflect::get(&self.js, &method.into())
+            .expect("the fake Lock has the method")
+            .dyn_into::<js_sys::Function>()
+            .expect("the member is a function")
+            .call0(&self.js)
+            .expect("the fake Lock method does not throw")
+    }
+}
+
+impl Drop for FakeLock {
+    fn drop(&mut self) {
+        self.call("restore");
+    }
+}
+
+/// Cedarling signs TRACE records in the browser with the inline key. The records
+/// are signed by `rt::run_steps`, whose WASM branch hands the thread back to the
+/// browser every 16 ms: enough records go in one batch to cross that, and the
+/// chain it threads through the steps must still come out whole, every record
+/// verifying with the key, in one chain, numbered and linked in decision order.
+#[wasm_bindgen_test]
+async fn test_trace_signs_with_inline_key_in_browser() {
+    use jans_trace_core::assertion::{parse_batch, VerificationContext};
+    use jans_trace_core::signature::Ed25519Signer;
+    use jans_trace_core::Limits;
+
+    const DECISIONS: usize = 500;
+    const KID: &str = "browser-test-kid";
+    let fake_lock = FakeLock::install();
+    let config = json!({
+        "CEDARLING_APPLICATION_NAME": "cedarling-browser",
+        "CEDARLING_LOG_TYPE": "off",
+        "CEDARLING_JWT_SIG_VALIDATION": "disabled",
+        "CEDARLING_JWT_STATUS_VALIDATION": "disabled",
+        "CEDARLING_LOCK": "enabled",
+        "CEDARLING_LOCK_SERVER_CONFIGURATION_URI":
+            format!("{FAKE_LOCK}/.well-known/lock-server-configuration"),
+        "CEDARLING_LOCK_SSA_JWT": fake_lock.ssa,
+        "CEDARLING_LOCK_LOG_CHANNEL_CAPACITY": DECISIONS,
+        "CEDARLING_TRACE": "enabled",
+        "CEDARLING_TRACE_SIGNING_KEY_PEM": TRACE_KEY_PEM,
+        "CEDARLING_TRACE_SIGNING_KID": KID,
+        "CEDARLING_TRACE_BULK_MAX_RECORDS": DECISIONS,
+    });
+    let config = serde_wasm_bindgen::to_value(&config).expect("the config converts to JsValue");
+    let cedarling = init_from_archive_bytes(config, js_sys::Uint8Array::from(TRACE_ARCHIVE))
+        .await
+        .expect("Cedarling starts with TRACE against the fake Lock");
+
+    for index in 0..DECISIONS {
+        let request = json!({
+            "principal": {"cedar_entity_mapping": {"entity_type": "Jans::Any", "id": "browser"}},
+            "action": "Jans::Action::\"Read\"",
+            "resource": {"cedar_entity_mapping": {"entity_type": "Jans::Application", "id": "app"}},
+            "context": {},
+            "options": {"trace": {
+                "execution_id": "browser-execution",
+                "execution_authority": "https://test.example.com",
+                "workload_id": "browser-test"
+            }},
+        });
+        if let Err(err) = cedarling.authorize(&request.to_string()).await {
+            panic!("decision {index} must succeed: {err:?}");
+        }
+    }
+    cedarling.shut_down().await;
+
+    let signer = Ed25519Signer::from_pkcs8_pem(KID, TRACE_KEY_PEM).expect("the test key parses");
+    let verification = VerificationContext {
+        expected_producer: "cedarling-browser".to_string(),
+        expected_kid: KID.to_string(),
+        public_key: signer.public_key(),
+    };
+    let records: Vec<_> = fake_lock
+        .bodies()
+        .iter()
+        .flat_map(|body| {
+            parse_batch(body, &Limits::default())
+                .expect("a bulk body is a record array")
+                .into_iter()
+                .map(|record| record.expect("each record parses"))
+        })
+        .collect();
+    assert_eq!(
+        records.len(),
+        DECISIONS,
+        "Lock must receive one record per decision"
+    );
+    let mut chain_id = None;
+    let mut prev = jans_trace_core::Digest::GENESIS.to_string();
+    for (expected, record) in (1_u64..).zip(&records) {
+        record
+            .verify(&verification)
+            .expect("each record must verify with the inline key");
+        let json: serde_json::Value =
+            serde_json::from_str(record.as_str()).expect("a record is JSON");
+        let chain = &json["producer_chain"];
+        let id = chain["producer_chain_id"]
+            .as_str()
+            .expect("chain id")
+            .to_string();
+        assert_eq!(
+            chain_id.get_or_insert_with(|| id.clone()),
+            &id,
+            "all records must be in one chain"
+        );
+        assert_eq!(
+            chain["sequence_number"].as_u64(),
+            Some(expected),
+            "sequence numbers must follow the decision order"
+        );
+        assert_eq!(
+            chain["prev_record_hash"].as_str(),
+            Some(prev.as_str()),
+            "record {expected} must link to the one before"
+        );
+        prev = record.content_digest().to_string();
+    }
+}
+
+/// The browser has no file system, so a key file is refused when the
+/// configuration is read, naming the property to use instead.
+#[wasm_bindgen_test]
+async fn test_trace_key_file_is_refused_in_browser() {
+    let err = init(trace_config(
+        "CEDARLING_TRACE_SIGNING_KEY",
+        "/etc/cedarling/trace-key.pem",
+    ))
+    .await
+    .err()
+    .expect("a TRACE key file must fail startup in the browser");
+
+    let message = format!("{err:?}");
+    assert!(
+        message.contains("is not supported on WASM")
+            && message.contains("CEDARLING_TRACE_SIGNING_KEY_PEM"),
+        "the error must refuse the key file and name the inline key property: {message}"
+    );
+}
+
+/// The browser refuses a URL with credentials and quotes it in its error, which
+/// reqwest keeps as the cause: the startup error must not show them.
+#[wasm_bindgen_test]
+async fn test_http_error_hides_url_credentials() {
+    let config = json!({
+        "CEDARLING_APPLICATION_NAME": "My App",
+        "CEDARLING_POLICY_STORE_URI": "http://alice:hunter2@127.0.0.1:1/policy-store.cjar?sig=abc",
+        "CEDARLING_HTTP_REQUEST_MAX_RETRIES": 0,
+        "CEDARLING_LOG_TYPE": "std_out",
+        "CEDARLING_JWT_SIG_VALIDATION": "disabled",
+        "CEDARLING_JWT_STATUS_VALIDATION": "disabled",
+    });
+    let config = serde_wasm_bindgen::to_value(&config).expect("the config converts to JsValue");
+
+    let err = init(config)
+        .await
+        .err()
+        .expect("a policy store URL with credentials must fail startup");
+
+    let message = format!("{err:?}");
+    for secret in ["alice", "hunter2", "sig=abc"] {
+        assert!(
+            !message.contains(secret),
+            "the error must not show `{secret}`: {message}"
+        );
+    }
+    assert!(
+        message.contains("127.0.0.1:1/policy-store.cjar"),
+        "the error must still name the URL: {message}"
+    );
+}
+
 /// test init with map value using `init`
 #[wasm_bindgen_test]
 async fn test_init_conf_as_map() {
@@ -132,8 +489,10 @@ async fn test_init_conf_as_object() {
 /// Policy store from python example; principals provided as entity data.
 ///
 /// Policies used:
-///    permit(principal is Jans::Workload, action in [Jans::Action::"Read"], resource is Jans::Application) when { resource.name == "Some Application" };
-///    permit(principal is Jans::User, action in [Jans::Action::"Read"], resource is Jans::Application) when { resource.name == "Some Application" };
+/// ```text
+/// permit(principal is Jans::Workload, action in [Jans::Action::"Read"], resource is Jans::Application) when { resource.name == "Some Application" };
+/// permit(principal is Jans::User, action in [Jans::Action::"Read"], resource is Jans::Application) when { resource.name == "Some Application" };
+/// ```
 #[wasm_bindgen_test]
 async fn test_run_cedarling() {
     let bootstrap_config_json = BOOTSTRAP_CONFIG.clone();
@@ -159,7 +518,7 @@ async fn test_run_cedarling() {
             .expect("Principal EntityData should be deserialized correctly"),
         ),
         context: json!({
-            "current_time": 1735349685,
+            "current_time": 1_735_349_685,
             "device_health": ["Healthy"],
             "fraud_indicators": ["Allowed"],
             "geolocation": ["America"],
@@ -190,9 +549,9 @@ async fn test_run_cedarling() {
         serde_json::to_string(&request).expect("RequestUnsigned should serialize to JSON");
 
     let result = instance
-        .authorize_unsigned(&request_str)
+        .authorize(&request_str)
         .await
-        .expect("authorize_unsigned request should be executed");
+        .expect("authorize request should be executed");
 
     assert!(result.decision, "decision should be allowed");
 }
@@ -220,7 +579,7 @@ async fn test_authorize_unsigned_js_shaped_payload() {
             "sub": "qzxn1Scrb9lWtGxVedMCky-Ql_ILspZaQA6fyuYktw0"
         },
         "context": {
-            "current_time": 1735349685,
+            "current_time": 1_735_349_685,
             "device_health": ["Healthy"],
             "fraud_indicators": ["Allowed"],
             "geolocation": ["America"],
@@ -259,9 +618,9 @@ async fn test_authorize_unsigned_js_shaped_payload() {
     );
 
     let result = instance
-        .authorize_unsigned(&request_str)
+        .authorize(&request_str)
         .await
-        .expect("authorize_unsigned should accept a JSON.stringify'd JS object");
+        .expect("authorize should accept a JSON.stringify'd JS object");
 
     assert!(result.decision, "decision should be allowed");
 }
@@ -303,7 +662,7 @@ async fn test_memory_log_interface() {
             .expect("Principal EntityData should be deserialized correctly"),
         ),
         context: json!({
-            "current_time": 1735349685,
+            "current_time": 1_735_349_685,
             "device_health": ["Healthy"],
             "fraud_indicators": ["Allowed"],
             "geolocation": ["America"],
@@ -334,9 +693,9 @@ async fn test_memory_log_interface() {
         serde_json::to_string(&request).expect("RequestUnsigned should serialize to JSON");
 
     let _result = instance
-        .authorize_unsigned(&request_str)
+        .authorize(&request_str)
         .await
-        .expect("authorize_unsigned request should be executed");
+        .expect("authorize request should be executed");
 
     let js_log_ids = instance.get_log_ids();
     let logs_count = js_log_ids.length();
@@ -380,7 +739,7 @@ async fn test_memory_log_interface() {
     );
 }
 
-/// Test authorize_unsigned with a concrete single principal satisfying the
+/// Test `authorize` with a concrete single principal satisfying the
 /// `principal.is_ok` guard of policy 5 in `policy-store_no_trusted_issuers.yaml`.
 #[wasm_bindgen_test]
 async fn test_authorize_unsigned_single_principal_allow() {
@@ -419,11 +778,9 @@ async fn test_authorize_unsigned_single_principal_allow() {
     };
 
     let result = instance
-        .authorize_unsigned(
-            &serde_json::to_string(&request).expect("request should serialize to JSON"),
-        )
+        .authorize(&serde_json::to_string(&request).expect("request should serialize to JSON"))
         .await
-        .expect("authorize_unsigned should be executed successfully");
+        .expect("authorize should be executed successfully");
 
     assert!(result.decision, "decision should be Allow");
     assert!(
@@ -474,11 +831,9 @@ async fn test_annotations_of_determining_policies() {
     };
 
     let result = instance
-        .authorize_unsigned(
-            &serde_json::to_string(&request).expect("request should serialize to JSON"),
-        )
+        .authorize(&serde_json::to_string(&request).expect("request should serialize to JSON"))
         .await
-        .expect("authorize_unsigned should be executed successfully");
+        .expect("authorize should be executed successfully");
     assert!(result.decision, "decision should be Allow");
 
     let reasons = result.response.diagnostics().reason();
@@ -553,11 +908,9 @@ async fn test_authorize_unsigned_no_principal_public_action_allow() {
     };
 
     let result = instance
-        .authorize_unsigned(
-            &serde_json::to_string(&request).expect("request should serialize to JSON"),
-        )
+        .authorize(&serde_json::to_string(&request).expect("request should serialize to JSON"))
         .await
-        .expect("authorize_unsigned should be executed successfully");
+        .expect("authorize should be executed successfully");
 
     assert!(
         result.decision,
@@ -596,11 +949,9 @@ async fn test_authorize_unsigned_no_principal_principal_dependent_deny() {
     };
 
     let result = instance
-        .authorize_unsigned(
-            &serde_json::to_string(&request).expect("request should serialize to JSON"),
-        )
+        .authorize(&serde_json::to_string(&request).expect("request should serialize to JSON"))
         .await
-        .expect("authorize_unsigned should be executed successfully");
+        .expect("authorize should be executed successfully");
 
     assert!(
         !result.decision,
@@ -638,9 +989,9 @@ async fn test_multi_issuer_authorize_single_token() {
         "x5t#S256": "",
         "scope": ["openid", "profile"],
         "org_id": "some_long_id",
-        "auth_time": 1724830746,
-        "exp": 2000000000,
-        "iat": 1724832259,
+        "auth_time": 1_724_830_746,
+        "exp": 2_000_000_000,
+        "iat": 1_724_832_259,
         "jti": "lxTmCVRFTxOjJgvEEpozMQ",
         "name": "Default Admin User",
         "status": {
@@ -688,8 +1039,9 @@ async fn test_multi_issuer_authorize_single_token() {
     );
 }
 
-/// Test multiple tokens from different issuers (matches Rust test_multiple_tokens_from_different_issuers)
+/// Test multiple tokens from different issuers (matches Rust `test_multiple_tokens_from_different_issuers`)
 #[wasm_bindgen_test]
+#[allow(clippy::too_many_lines, reason = "one end-to-end scenario")]
 async fn test_multi_issuer_authorize_multiple_tokens() {
     let bootstrap_config_json = MULTI_ISSUER_BOOTSTRAP_CONFIG.clone();
     let conf_map_js_value = serde_wasm_bindgen::to_value(&bootstrap_config_json)
@@ -713,9 +1065,9 @@ async fn test_multi_issuer_authorize_multiple_tokens() {
         "x5t#S256": "",
         "scope": ["openid", "profile"],
         "org_id": "some_long_id",
-        "auth_time": 1724830746,
-        "exp": 2000000000,
-        "iat": 1724832259,
+        "auth_time": 1_724_830_746,
+        "exp": 2_000_000_000,
+        "iat": 1_724_832_259,
         "jti": "lxTmCVRFTxOjJgvEEpozMQ",
         "name": "Default Admin User",
         "status": {
@@ -730,8 +1082,8 @@ async fn test_multi_issuer_authorize_multiple_tokens() {
         "acr": "basic",
         "amr": "10",
         "aud": ["5b4487c4-8db1-409d-a653-f907b8094039"],
-        "exp": 2000000000,
-        "iat": 1724832259,
+        "exp": 2_000_000_000,
+        "iat": 1_724_832_259,
         "sub": "boG8dfc5MKTn37o7gsdCeyqL8LpWQtgoO41m1KZwdq0",
         "iss": "https://test.jans.org",
         "jti": "sk3T40NYSYuk5saHZNpkZw",
@@ -739,7 +1091,7 @@ async fn test_multi_issuer_authorize_multiple_tokens() {
         "sid": "6a7fe50a-d810-454d-be5d-549d29595a09",
         "jansOpenIDConnectVersion": "openidconnect-1.0",
         "c_hash": "pGoK6Y_RKcWHkUecM9uw6Q",
-        "auth_time": 1724830746,
+        "auth_time": 1_724_830_746,
         "grant": "authorization_code",
         "status": {
             "status_list": {
@@ -760,13 +1112,13 @@ async fn test_multi_issuer_authorize_multiple_tokens() {
         "middle_name": "Admin",
         "inum": "8d1cde6a-1447-4766-b3c8-16663e13b458",
         "aud": "5b4487c4-8db1-409d-a653-f907b8094039",
-        "updated_at": 1724778591,
+        "updated_at": 1_724_778_591,
         "name": "Default Admin User",
         "nickname": "Admin",
         "family_name": "User",
         "jti": "faiYvaYIT0cDAT7Fow0pQw",
         "jansAdminUIRole": ["api-admin"],
-        "exp": 2000000000
+        "exp": 2_000_000_000
     }));
 
     let multi_issuer_request = AuthorizeMultiIssuerRequest {
@@ -808,7 +1160,7 @@ async fn test_multi_issuer_authorize_multiple_tokens() {
 }
 
 /// Test validation - graceful degradation when invalid token is present
-/// (matches Rust test_validation_graceful_degradation_invalid_token)
+/// (matches Rust `test_validation_graceful_degradation_invalid_token`)
 #[wasm_bindgen_test]
 async fn test_multi_issuer_authorize_validation_graceful_degradation_invalid_token() {
     let bootstrap_config_json = MULTI_ISSUER_BOOTSTRAP_CONFIG.clone();
@@ -833,9 +1185,9 @@ async fn test_multi_issuer_authorize_validation_graceful_degradation_invalid_tok
         "x5t#S256": "",
         "scope": ["openid", "profile"],
         "org_id": "some_long_id",
-        "auth_time": 1724830746,
-        "exp": 2000000000,
-        "iat": 1724832259,
+        "auth_time": 1_724_830_746,
+        "exp": 2_000_000_000,
+        "iat": 1_724_832_259,
         "jti": "lxTmCVRFTxOjJgvEEpozMQ",
         "name": "Default Admin User",
         "status": {
@@ -909,9 +1261,9 @@ async fn test_multi_issuer_dropped_tokens_expose_core_values() {
         "x5t#S256": "",
         "scope": ["openid", "profile"],
         "org_id": "some_long_id",
-        "auth_time": 1724830746,
-        "exp": 2000000000,
-        "iat": 1724832259,
+        "auth_time": 1_724_830_746,
+        "exp": 2_000_000_000,
+        "iat": 1_724_832_259,
         "jti": "lxTmCVRFTxOjJgvEEpozMQ",
         "name": "Default Admin User",
         "status": {
@@ -995,7 +1347,7 @@ async fn test_multi_issuer_dropped_tokens_expose_core_values() {
     );
 }
 
-/// Test validation - empty token array (matches Rust test_validation_empty_token_array)
+/// Test validation - empty token array (matches Rust `test_validation_empty_token_array`)
 #[wasm_bindgen_test]
 async fn test_multi_issuer_authorize_validation_empty_token_array() {
     let bootstrap_config_json = MULTI_ISSUER_BOOTSTRAP_CONFIG.clone();
@@ -1521,9 +1873,9 @@ async fn test_authorize_unsigned_batch_allow_ordered() {
         serde_json::to_string(&batch_request).expect("batch request should serialize to JSON");
 
     let response = instance
-        .authorize_unsigned_batch(&js_request)
+        .authorize_batch(&js_request)
         .await
-        .expect("authorize_unsigned_batch should succeed");
+        .expect("authorize_batch should succeed");
 
     let results = response.results();
     assert_eq!(results.len(), 3, "N=3 items produce N=3 results");
@@ -1578,7 +1930,7 @@ async fn test_authorize_unsigned_batch_empty_items_rejected() {
     let js_request =
         serde_json::to_string(&batch_request).expect("batch request should serialize to JSON");
     let err = instance
-        .authorize_unsigned_batch(&js_request)
+        .authorize_batch(&js_request)
         .await
         .expect_err("empty items must be rejected at validate-time");
     let msg = format!("{err:?}");
@@ -1593,6 +1945,7 @@ async fn test_authorize_unsigned_batch_empty_items_rejected() {
 /// and 2 marshal through cleanly. Verifies per-item ordering across the WASM
 /// boundary.
 #[wasm_bindgen_test]
+#[allow(clippy::too_many_lines, reason = "one end-to-end scenario")]
 async fn test_authorize_multi_issuer_batch_ordered() {
     let bootstrap_config_json = MULTI_ISSUER_BOOTSTRAP_CONFIG.clone();
     let conf_map_js_value = serde_wasm_bindgen::to_value(&bootstrap_config_json)
@@ -1614,9 +1967,9 @@ async fn test_authorize_multi_issuer_batch_ordered() {
         "x5t#S256": "",
         "scope": ["openid", "profile"],
         "org_id": "some_long_id",
-        "auth_time": 1724830746,
-        "exp": 2000000000,
-        "iat": 1724832259,
+        "auth_time": 1_724_830_746,
+        "exp": 2_000_000_000,
+        "iat": 1_724_832_259,
         "jti": "lxTmCVRFTxOjJgvEEpozMQ",
         "name": "Default Admin User",
         "status": {
@@ -1762,7 +2115,7 @@ async fn test_drain_metrics_local_mode_snapshot_and_reset() {
             .expect("principal EntityData should be deserialized correctly"),
         ),
         context: json!({
-            "current_time": 1735349685,
+            "current_time": 1_735_349_685,
             "device_health": ["Healthy"],
             "fraud_indicators": ["Allowed"],
             "geolocation": ["America"],
@@ -1791,9 +2144,9 @@ async fn test_drain_metrics_local_mode_snapshot_and_reset() {
     let request_str =
         serde_json::to_string(&request).expect("RequestUnsigned should serialize to JSON");
     let result = instance
-        .authorize_unsigned(&request_str)
+        .authorize(&request_str)
         .await
-        .expect("authorize_unsigned request should be executed");
+        .expect("authorize request should be executed");
     assert!(result.decision, "decision should be allowed");
 
     let snapshot_after = instance
@@ -1940,11 +2293,11 @@ async fn authorize_unsigned_accepts_options_field() {
 
     for is_ok in [true, false] {
         let plain = instance
-            .authorize_unsigned(&unsigned_request_json(is_ok, None))
+            .authorize(&unsigned_request_json(is_ok, None))
             .await
             .expect("request without options should be authorized");
         let traced = instance
-            .authorize_unsigned(&unsigned_request_json(is_ok, Some(options.clone())))
+            .authorize(&unsigned_request_json(is_ok, Some(options.clone())))
             .await
             .expect("request with options should be authorized");
         assert_eq!(
@@ -1969,11 +2322,147 @@ async fn invalid_trace_context_in_json_is_error() {
     }});
 
     let err = instance
-        .authorize_unsigned(&unsigned_request_json(true, Some(options)))
+        .authorize(&unsigned_request_json(true, Some(options)))
         .await
         .expect_err("trace context without workload_id should be rejected");
     assert!(
         err.to_string().contains("workload_id"),
         "error should name the missing member, got: {err}"
     );
+}
+
+fn test_principal(is_ok: bool) -> EntityData {
+    EntityData::deserialize(json!({
+        "cedar_entity_mapping": { "entity_type": "Jans::TestPrincipal1", "id": "1" },
+        "is_ok": is_ok,
+    }))
+    .expect("principal EntityData should build")
+}
+
+fn test_issue(id: &str) -> EntityData {
+    EntityData::deserialize(json!({
+        "cedar_entity_mapping": { "entity_type": "Jans::Issue", "id": id },
+        "org_id": "some_long_id",
+        "country": "US",
+    }))
+    .expect("resource EntityData should build")
+}
+
+fn request_json_with_is_ok(is_ok: bool) -> String {
+    let request = RequestUnsigned {
+        principal: Some(test_principal(is_ok)),
+        action: "Jans::Action::\"UpdateForTestPrincipals\"".to_string(),
+        resource: test_issue("random_id"),
+        context: json!({}),
+        options: AuthorizeOptions::default(),
+    };
+    serde_json::to_string(&request).expect("request should serialize to JSON")
+}
+
+fn batch_json_with_is_ok(is_ok: bool) -> String {
+    let items = ["a", "b"]
+        .into_iter()
+        .map(|id| BatchItem {
+            resource: test_issue(id),
+            action: "Jans::Action::\"UpdateForTestPrincipals\"".to_string(),
+            context: json!({}),
+        })
+        .collect();
+    let request = BatchAuthorizeUnsignedRequest::new(Some(test_principal(is_ok)), items);
+    serde_json::to_string(&request).expect("batch request should serialize to JSON")
+}
+
+fn batch_decisions(response: &BatchAuthorizeUnsignedResponse) -> Vec<bool> {
+    response
+        .results()
+        .iter()
+        .map(|r| r.unwrap().expect("batch item should be Ok").decision)
+        .collect()
+}
+
+/// `authorize` is the primary name for authorization with caller-supplied entities.
+#[wasm_bindgen_test]
+async fn test_authorize_single_principal_allow() {
+    let instance = no_issuers_instance().await;
+
+    let result = instance
+        .authorize(&request_json_with_is_ok(true))
+        .await
+        .expect("authorize should be executed successfully");
+
+    assert!(result.decision, "decision should be Allow");
+}
+
+/// The deprecated `authorizeUnsigned` gives the same decision as `authorize`.
+#[wasm_bindgen_test]
+async fn test_deprecated_authorize_unsigned_matches_authorize() {
+    let instance = no_issuers_instance().await;
+
+    for is_ok in [true, false] {
+        let request = request_json_with_is_ok(is_ok);
+        let old = instance
+            .authorize_unsigned(&request)
+            .await
+            .expect("deprecated call should be executed successfully");
+        let new = instance
+            .authorize(&request)
+            .await
+            .expect("new call should be executed successfully");
+
+        assert_eq!(
+            old.decision, is_ok,
+            "deprecated call should decide {is_ok} for is_ok={is_ok}"
+        );
+        assert_eq!(
+            old.decision, new.decision,
+            "deprecated and new calls should agree for is_ok={is_ok}"
+        );
+    }
+}
+
+/// `authorizeBatch` is the primary name for batch authorization with caller-supplied entities.
+#[wasm_bindgen_test]
+async fn test_authorize_batch_allow() {
+    let instance = no_issuers_instance().await;
+
+    let response = instance
+        .authorize_batch(&batch_json_with_is_ok(true))
+        .await
+        .expect("authorize_batch should succeed");
+
+    assert_eq!(
+        batch_decisions(&response),
+        vec![true, true],
+        "both items should allow"
+    );
+}
+
+/// The deprecated `authorizeBatch` gives the same per-item decisions as
+/// `authorizeBatch`.
+#[wasm_bindgen_test]
+async fn test_deprecated_authorize_unsigned_batch_matches_authorize_batch() {
+    let instance = no_issuers_instance().await;
+
+    for is_ok in [true, false] {
+        let request = batch_json_with_is_ok(is_ok);
+        let old = instance
+            .authorize_unsigned_batch(&request)
+            .await
+            .expect("deprecated batch should succeed");
+        let new = instance
+            .authorize_batch(&request)
+            .await
+            .expect("new batch should succeed");
+
+        assert_eq!(
+            batch_decisions(&old),
+            vec![is_ok, is_ok],
+            "deprecated batch should decide {is_ok} for every item"
+        );
+        assert_eq!(
+            batch_decisions(&old),
+            batch_decisions(&new),
+            "deprecated and new batch calls should agree for is_ok={is_ok}"
+        );
+    }
 }

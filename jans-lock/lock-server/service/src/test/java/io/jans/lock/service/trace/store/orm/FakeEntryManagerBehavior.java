@@ -50,7 +50,7 @@ import io.jans.orm.search.filter.Filter;
  * the stored value, throwing {@link VersionMismatchException} on a mismatch), {@code findEntries},
  * {@code findPagedEntries} and {@code countEntries} — evaluating {@code AND}/{@code OR}/
  * {@code EQUALITY} (including the {@code multiValued()} marker used for
- * {@code jansTraceCapKeys}/{@code jansTraceTokenKeys}) and {@code LESS_OR_EQUAL} filters by
+ * {@code jansTraceCapKeys}/{@code jansTraceTokenKeys}/{@code jansTraceIdxKeys}) and {@code LESS_OR_EQUAL} filters by
  * reflecting on each entity's {@code @AttributeName} fields, and applying the entity's
  * {@code @DataEntry} default sort before any {@code limit}, as the SQL backend does. The atomic
  * batch API is emulated too: {@code persistBatch} stores every entry or none and reports the first
@@ -222,11 +222,11 @@ final class FakeEntryManagerBehavior {
 				.thenAnswer(inv -> readCopies(matchAll(inv, -1)));
 
 		when(mock.findPagedEntries(anyString(), any(Class.class), any(Filter.class), any(), anyString(),
-				any(SortOrder.class), anyInt(), anyInt(), anyInt())).thenAnswer(this::pagedAnswer);
+				any(SortOrder.class), anyInt(), anyInt(), anyInt())).thenAnswer(inv -> pagedAnswer(inv, true));
 
 		when(mock.findEntries(anyString(), any(Class.class), any(Filter.class), any(), anyString(),
 				any(SortOrder.class), anyInt(), anyInt(), anyInt()))
-				.thenAnswer(inv -> ((PagedResult) pagedAnswer(inv)).getEntries());
+				.thenAnswer(inv -> ((PagedResult) pagedAnswer(inv, false)).getEntries());
 
 		when(mock.countEntries(anyString(), any(Class.class), any(Filter.class)))
 				.thenAnswer(inv -> matchAll(inv, -1).size());
@@ -322,7 +322,7 @@ final class FakeEntryManagerBehavior {
 	}
 
 	@SuppressWarnings({ "unchecked", "rawtypes" })
-	private Object pagedAnswer(InvocationOnMock inv) {
+	private Object pagedAnswer(InvocationOnMock inv, boolean applyDefaultSort) {
 		String baseDn = inv.getArgument(0);
 		Class<?> entryClass = inv.getArgument(1);
 		Filter filter = inv.getArgument(2);
@@ -337,12 +337,12 @@ final class FakeEntryManagerBehavior {
 				matched.add(entry.getValue());
 			}
 		}
-		// SQL puts the requested sort first and the entity default sort after it.
+		// SQL puts the requested sort first; findPagedEntries appends the entity default sort, findEntries does not.
 		Comparator<Object> requested = (a, b) -> {
 			int cmp = compare(attrValue(a, sortBy), attrValue(b, sortBy));
 			return sortOrder == SortOrder.DESCENDING ? -cmp : cmp;
 		};
-		matched.sort(requested.thenComparing(defaultSortComparator(entryClass)));
+		matched.sort(applyDefaultSort ? requested.thenComparing(defaultSortComparator(entryClass)) : requested);
 
 		int total = matched.size();
 		int from = Math.min(Math.max(start, 0), total);

@@ -81,7 +81,7 @@ The data model (injected _map_) is attached some additional keys for convenience
 
 ### Assets handling
 
-Clearly, templates can link other local web resources like Javascript code, images, etc. The location of this kind of files is expected to be in the filesystem under `<AGAMA-DIR>/fl` directory. Note this is not the same directory of templates. Doing so would allow users to retrieve the code of templates by simple URL manipulation.
+Clearly, templates can link other local web resources like JavaScript code, images, etc. The location of this kind of files is expected to be in the filesystem under `<AGAMA-DIR>/fl` directory. Note this is not the same directory of templates. Doing so would allow users to retrieve the code of templates by simple URL manipulation.
 
 As an example, suppose your flow `Basepath` is `foo` and you have the instructions `RRF index.ftlh` and `RRF bar/index2.ftlh` somewhere in your code. Then your local `<AGAMA-DIR>/ftl` would look like:
 
@@ -127,4 +127,4 @@ In the Jans Agama engine, `RRF` can be passed a third parameter: `RRF templatePa
 The three-param variant of `RRF` can be useful when:
 
 - The decision to redirect to an external site can only be done from the browser itself
-- The external site expects to receive an HTTP POST. In this case, the rendered template may contain a form with fields as needed plus auto-submission logic in Javascript to perform the actual POST. This typically occurs in inbound-identity flows where identity providers require authentication requests serialized in `application/x-www-form-urlencoded` format as is the case of SAML HTTP POST binding, for example
+- The external site expects to receive an HTTP POST. In this case, the rendered template may contain a form with fields as needed plus auto-submission logic in JavaScript to perform the actual POST. This typically occurs in inbound-identity flows where identity providers require authentication requests serialized in `application/x-www-form-urlencoded` format as is the case of SAML HTTP POST binding, for example

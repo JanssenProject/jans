@@ -45,19 +45,28 @@ struct MockLock {
 }
 
 impl MockLock {
-    /// `trace_bulk` says whether the well-known configuration publishes
+    /// `trace_bulk` says whether govops-trace-configuration publishes
     /// `trace_bulk_endpoint`, as Lock does when its TRACE is enabled.
     async fn start(trace_bulk: bool) -> Self {
         let mut server = Server::new_async().await;
         let base = server.url();
-        let mut audit = json!({
+        let audit = json!({
             "log_endpoint": format!("{base}/audit/log"),
             "health_endpoint": format!("{base}/audit/health"),
             "telemetry_endpoint": format!("{base}/audit/telemetry"),
         });
-        if trace_bulk {
-            audit["trace_bulk_endpoint"] = json!(format!("{base}{BULK_PATH}"));
-        }
+        let trace_audit = if trace_bulk {
+            json!({ "trace_bulk_endpoint": format!("{base}{BULK_PATH}") })
+        } else {
+            json!({})
+        };
+        server
+            .mock("GET", "/.well-known/govops-trace-configuration")
+            .with_body(
+                json!({ "version": "1.0", "issuer": base, "audit": trace_audit }).to_string(),
+            )
+            .create_async()
+            .await;
         server
             .mock("GET", "/.well-known/lock-server-configuration")
             .with_body(
@@ -227,7 +236,7 @@ async fn acceptance_1_disabled_is_unchanged() {
         .expect("Cedarling should start without TRACE");
 
     cedarling
-        .authorize_unsigned(unsigned(with_trace()))
+        .authorize(unsigned(with_trace()))
         .await
         .expect("the decision should be made");
     cedarling.shut_down().await;
@@ -264,7 +273,7 @@ async fn acceptance_2_one_record_per_decision() {
     let mut request_ids = Vec::new();
     for _ in 0..3 {
         let result = cedarling
-            .authorize_unsigned(unsigned(with_trace()))
+            .authorize(unsigned(with_trace()))
             .await
             .expect("the decision should be made");
         request_ids.push(result.request_id);
@@ -319,11 +328,11 @@ async fn acceptance_3_missing_context() {
         .expect("Cedarling should start without TRACE");
 
     let result = traced
-        .authorize_unsigned(unsigned(AuthorizeOptions::default()))
+        .authorize(unsigned(AuthorizeOptions::default()))
         .await
         .expect("the decision should be made");
     let expected = untraced
-        .authorize_unsigned(unsigned(AuthorizeOptions::default()))
+        .authorize(unsigned(AuthorizeOptions::default()))
         .await
         .expect("the decision should be made");
     traced.shut_down().await;
@@ -406,7 +415,7 @@ async fn acceptance_6_one_bit_breaks_signature() {
         .expect("Cedarling should start with TRACE");
 
     cedarling
-        .authorize_unsigned(unsigned(with_trace()))
+        .authorize(unsigned(with_trace()))
         .await
         .expect("the decision should be made");
     cedarling.shut_down().await;
@@ -436,7 +445,7 @@ async fn no_trace_bulk_endpoint_starts_with_no_endpoint_status() {
         .expect("Cedarling should start when Lock publishes no TRACE endpoint");
 
     cedarling
-        .authorize_unsigned(unsigned(with_trace()))
+        .authorize(unsigned(with_trace()))
         .await
         .expect("the decision should be made");
     cedarling.shut_down().await;

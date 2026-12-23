@@ -12,7 +12,7 @@ This document serves as a high-level overview of Cedarling's current internals a
 For feature-specific plans, refer to the [Cedarling Nativity Plan](https://github.com/JanssenProject/jans/wiki/Cedarling-Nativity-Plan).
 
 
-Powered by the Cedar Rust engine, the Cedarling validates JWTs and maps the JSON payload claims to Cedar entities, enabling authorization via the `Cedarling::authorize` method. It also offers a secondary method, `Cedarling::authorize_unsigned`, which accepts pre-constructed Cedar entities.
+Powered by the Cedar Rust engine, the Cedarling validates JWTs and maps the JSON payload claims to Cedar entities, enabling authorization via the `Cedarling::authorize_multi_issuer` method. It also offers `Cedarling::authorize`, which accepts pre-constructed Cedar entities.
 
 The Cedarling performs other tasks associated with a Policy Decision Point, or "PDP", like logging, policy store management, workload identity registration, and communication with enterprise IT infrastructure. In order to perform these services, the Cedarling runs an in-memory KV store with built-in record expiration.
 
@@ -49,13 +49,13 @@ The Cedarling performs other tasks associated with a Policy Decision Point, or "
 
 Typical JWT-based flow:
 
-1. Call `Cedarling::authorize`
+1. Call `Cedarling::authorize_multi_issuer`
 2. Validate JWT via `JwtService`
 3. Build entities using `EntityBuilder`.
 4. Evaluate entities against policies in `authz`.
 5. Return `Ok(AuthorizeResult)` or `Err(AuthorizeError)`
 
-Alternative: Use `Cedarling::authorize_unsigned` for direct entity input.
+Alternative: Use `Cedarling::authorize` for direct entity input.
 
 ### JWT Validation
 
@@ -118,7 +118,7 @@ Use the `CEDARLING_LOCK_SSA_JWT` to provide the Software Statement Assertion JWT
 
 ### Local Setup Notes
 
-Use the [head](https://docs.jans.io/head/) branch of the Jans server. Earlier versions (e.g. 1.5) had bugs.
+Use the [head](https://docs.jans.io/head/) branch of the Janssen Server. Earlier versions (e.g. 1.5) had bugs.
 
 Download the latest builds from: [Dynamic Download](../../../janssen-server/install/vm-install/dynamic-download.md).
 
@@ -143,7 +143,7 @@ cargo run --example profiling
 ## Known Quirks & Things to Watch Out For
 
 * The `entity_builder` relies heavily on the structure of the token metadata unexpected schema changes might break parsing silently.
-* WASM build will sometimes fail even if it works on native. One example is you can't just spawn a new task using `tokio::spawn`. There are some helper functions in the `http_utils` module to solve the usual tasks.
+* WASM build will sometimes fail even if it works on native. One example is you can't just spawn a new task using `tokio::spawn`. Use the helpers that work on both: `crate::rt::spawn_task` to spawn a task and `crate::rt::sleep` or `crate::rt::Ticker` to wait; `tokio::time` panics in the browser, and `clippy.toml` bans the raw calls.
 * The Lock Server will not recognize the client immediately after DCR. Expect receive some unauthorized responses for the first few seconds if you're testing locally.
 
 

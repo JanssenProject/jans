@@ -27,8 +27,9 @@ on:
         default: "nightly"
         required: false
 concurrency:
-  group: run-once
-  cancel-in-progress: false
+  # PR builds never publish; serialize only gh-pages writers.
+  group: ${{ github.event_name == 'pull_request' && format('docs-pr-{0}', github.ref) || 'run-once' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read

@@ -307,7 +307,7 @@ public class TraceIngestionService {
 				plan.getExecution(), plan.getPosition(), verified.getInputs().getChainPosition().getPrevRecordHash(),
 				verified.getInputs().getTokenRefs(),
 				verified.getInputs().getEventKind(), verified.getInputs().getSignedAt(), ctx.getNodeId(),
-				ctx.getReceivedAtMs(), 0L, verified.getInputs().getPolicy());
+				ctx.getReceivedAtMs(), 0L, verified.getInputs().getPolicy(), plan.getIndexKeys());
 	}
 
 	// -- batch ingestion ------------------------------------------------------------------------

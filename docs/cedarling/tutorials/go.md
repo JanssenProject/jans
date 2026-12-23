@@ -57,7 +57,7 @@ Go bindings for the Jans Cedarling authorization engine, providing policy-based 
         export LD_LIBRARY_PATH=$(pwd):$LD_LIBRARY_PATH
         ```
 
-    - **MacOS**
+    - **macOS**
 
         Add the library directory that contains `libcedarling_go.dylib` to the
         `LD_LIBRARY_PATH` environment variable
@@ -270,7 +270,7 @@ request := cedarling_go.RequestUnsigned{
 **3. Authorize:**
 
 ```go
-result, err := instance.AuthorizeUnsigned(request)
+result, err := instance.Authorize(request)
 if err != nil {
     // Handle error
 }
@@ -411,7 +411,7 @@ request := cedarling_go.BatchAuthorizeUnsignedRequest{
     },
 }
 
-response, err := instance.AuthorizeUnsignedBatch(request)
+response, err := instance.AuthorizeBatch(request)
 if err != nil {
     // Batch-level failure: validation, principal parse, engine unavailable.
     return

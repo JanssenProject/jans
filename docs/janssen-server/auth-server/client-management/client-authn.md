@@ -27,7 +27,7 @@ The `token_endpoint_auth_methods_supported` claim in the response specifies the 
 
 ## Authentication Methods
 
-Authentication methods can be broadly categorised in two categories:
+Authentication methods can be broadly categorized in two categories:
 
 1. Shared key based
 2. Private( or asymmetric) key based
@@ -63,7 +63,7 @@ adding client credentials in request body.
 
 Like `client_secret_basic` and `client_secret_post` methods, this method is also
 based on a shared secret that client receives from Janssen Server. But instead of sending
-secret back to authorization server everytime, the client creates a JWT using an HMAC SHA algorithm where the shared
+secret back to authorization server every time, the client creates a JWT using an HMAC SHA algorithm where the shared
 secret is used as the key. This method is more secure than the `client_secret_basic` and `client_secret_post`
  due to following reasons:
 
@@ -71,7 +71,7 @@ secret is used as the key. This method is more secure than the `client_secret_ba
 - JWT can have expiration time, beyond which the same JWT can not be used. This reduces the time window for replay of 
 the same token in case it is compromised.
 
-This method is further described in OpenId Connect specification, [section 9](https://openid.net/specs/openid-connect-core-1_0.html#ClientAuthentication).
+This method is further described in OpenID Connect specification, [section 9](https://openid.net/specs/openid-connect-core-1_0.html#ClientAuthentication).
 
 ### Client Configuration For Using client_secret_jwt
 
@@ -87,7 +87,7 @@ navigate via `Auth Server` -> Get or add clients -> `encryption/signing` -> TODO
 ## private_key_jwt
 
 `private_key_jwt` is private-key-based method where secret is not shared between client and authorization server.
-Instead, the client generates an JSON Web Token(JWT) which is shared with the Janssen Server. Upon receiving JWT singned
+Instead, the client generates a JSON Web Token(JWT) which is shared with the Janssen Server. Upon receiving JWT signed
 by client's private key, the Janssen Server can validate this JWT using public keys supplied by client at the time of
 registration.
 
@@ -96,11 +96,11 @@ provide a URI where the client publishes its JWKS. Providing JWKS URI is preferr
 without client having to update JWKS manually. Check `jwks` and `jwks_uri` elements in [OIDC client metadata section](https://openid.net/specs/openid-connect-registration-1_0.html#ClientMetadata)
 for more details.
 
-This authentication method is further described in OpenId Connect specification,
+This authentication method is further described in OpenID Connect specification,
 [section 9](https://openid.net/specs/openid-connect-core-1_0.html#ClientAuthentication).
 
-Janssen server implements signing and encryption mechanism following the guidelines in [section 10](https://openid.net/specs/openid-connect-core-1_0.html#SigEnc)
-of OpenId Connect specification. Clients should choose the algorithm to sign and encrypt JWT as per their security
+Janssen Server implements signing and encryption mechanism following the guidelines in [section 10](https://openid.net/specs/openid-connect-core-1_0.html#SigEnc)
+of OpenID Connect specification. Clients should choose the algorithm to sign and encrypt JWT as per their security
 requirements.
 
 ### Security Features Of Private Key Authentication
