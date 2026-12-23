@@ -597,7 +597,7 @@ response.results.forEach((r, i) => {
 });
 ```
 
-Multi-issuer batch takes `tokens` in place of `principal` — see [Multi-issuer authorization](#multi-issuer-authorization-authorize_multi_issuer) for the token contract.
+Multi-issuer batch takes `tokens` in place of `principal`. See [Multi-issuer authorization](#multi-issuer-authorization-authorize_multi_issuer) for the token contract.
 
 ## Authorize options and TRACE context
 

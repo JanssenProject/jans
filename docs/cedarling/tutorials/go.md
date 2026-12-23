@@ -179,12 +179,12 @@ See [Policy Store Formats](../reference/cedarling-policy-store.md#policy-store-f
 
 Cedarling provides two authorization methods. Both return an allow or deny decision for an action on a resource in a context. They differ in where the identity data comes from:
 
-- [**Token-based authorization**](#token-based-authorization-multi-issuer): the application passes JSON Web Tokens (JWTs). The Cedarling validates them and maps them to Cedar entities under `context.tokens`.
-- [**`authorize`**](#authorize): the application passes the principal directly, for example a user from its own login or a workload or service without a token.
+- [**Token-based authorization**](#token-based-authorization-multi-issuer): the app passes JSON Web Tokens (JWTs). The Cedarling validates them and maps them to Cedar entities under `context.tokens`.
+- [**`authorize`**](#authorize): the app passes the principal directly, for example a user from its own login or a workload or service without a token.
 
 #### Token-based authorization (multi-issuer)
 
-Use `AuthorizeMultiIssuer` with JWTs. Token data is mapped to Cedar entities based on the token types declared in the policy store's [`trusted-issuers.json`](../reference/cedarling-policy-store.md#trusted-issuersjson). No principal entity is built: policies read each token from `context.tokens.{issuer}_{token_type}`.
+Use `AuthorizeMultiIssuer` with JWTs. Cedarling maps token data to Cedar entities based on the token types declared in the policy store's [`trusted-issuers.json`](../reference/cedarling-policy-store.md#trusted-issuersjson). Cedarling does not build a principal entity. Policies read each token from `context.tokens.{issuer}_{token_type}`.
 
 **1. Create tokens with explicit type mappings:**
 
@@ -281,7 +281,7 @@ See [Multi-Issuer Authorization](../reference/cedarling-multi-issuer.md) for mor
 
 #### `authorize`
 
-With `Authorize`, you pass a Principal directly. Use it when the application authenticates the principal itself, or when the principal is a workload or service without a token. The principal is optional: set it to `nil` to evaluate the request with partial evaluation.
+With `Authorize`, you pass a Principal directly. Use it when the app authenticates the principal itself, or when the principal is a workload or service without a token. The principal is optional: set it to `nil` to process the request with partial evaluation.
 
 **1. Define the principal:**
 
@@ -309,7 +309,7 @@ request := cedarling_go.RequestUnsigned{
 }
 ```
 
-**3. Authorize:**
+**3. Run the authorization request:**
 
 ```go
 result, err := instance.Authorize(request)
