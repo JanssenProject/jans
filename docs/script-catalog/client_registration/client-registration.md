@@ -199,6 +199,52 @@ public class ClientRegistration implements ClientRegistrationType {
 
 ```
 
+## Use Case: Idempotent registration
+
+A client that retries a registration request after a timeout can create duplicate clients. The sample script
+[IdempotentRegistration.py](../../script-catalog/client_registration/idempotency/IdempotentRegistration.py) does not
+create a second client for a repeated request. It returns the existing client instead.
+
+The script reads the key from the `Idempotency-Key` header, or from the `idempotency_key` request parameter if the header is absent.
+
+In `createClient` the script persists a marker entry (`jansCache` entity) with a DN derived from the SHA-256 hash of the key.
+The persistence layer rejects a duplicate DN atomically, so the check is safe when several Jans nodes run in parallel.
+No in-process lock is used.
+
+| Marker state | Response to a request with the same key |
+|:-----|:------|
+| in progress, same request | `409 registration_in_progress` |
+| completed, same request, client exists | `201` with the existing client (same body as the registration response) |
+| completed, same request, client was deleted | marker is replaced and a new client is registered |
+| any state, different request body | `422 idempotency_key_reused` |
+
+To return the existing client, `createClient` calls `context.createWebApplicationException(201, body)` and returns `false`.
+The server then throws that `WebApplicationException` and sends its response. The body is built by `RegisterJsonService`,
+so it holds the current client data, including `client_id`, `client_secret`, `registration_access_token` and `registration_client_uri`.
+`modifyPostResponse` is not applied to this replayed response.
+
+`modifyPostResponse` changes the marker to `completed` after the client is persisted. This method runs only for the
+default (highest level) enabled client registration script, so enable this script as the default one.
+
+Configuration properties:
+
+| Property | Default | Description |
+|:-----|:------|:------|
+| `header_name` | `Idempotency-Key` | Name of the request header that holds the key |
+| `require_key` | `false` | If `true`, a request without a key gets `400 invalid_request` |
+| `in_progress_ttl` | `120` | Seconds an in-progress marker blocks retries. It also bounds the block after a failed registration |
+| `completed_ttl` | `86400` | Seconds a completed marker blocks duplicates |
+
+Limits:
+
+- A marker expires after its TTL. A request with the same key after expiry registers a new client.
+- If persisting the client fails after the marker is claimed, retries get `409` until `in_progress_ttl` passes.
+- The replayed response contains the client secret and registration access token. Anyone who knows the idempotency key
+  and sends the same request body gets them. Use a random, unguessable key (for example a UUID v4), and serve the endpoint over TLS only.
+- The replayed response shows the current client data. If the client was changed through the registration `PUT` after the first request, the changes appear in the replay.
+
+A sample request is in [sample-request.sh](../../script-catalog/client_registration/idempotency/sample-request.sh).
+
 ### Sample Scripts
 
 - [OpenBanking](../../script-catalog/client_registration/OpenBanking/client-registration.md)
