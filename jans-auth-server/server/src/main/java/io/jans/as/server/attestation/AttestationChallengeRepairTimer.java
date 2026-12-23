@@ -71,15 +71,22 @@ public class AttestationChallengeRepairTimer {
         }
         try {
             if (isDue()) {
-                int repaired = challengeService.repairExpiredLeases();
-                if (repaired > 0) {
-                    log.debug("Repaired {} attestation challenges with expired processing leases", repaired);
-                }
+                repair();
             }
         } catch (Exception e) {
             log.error("Attestation challenge repair failed", e);
         } finally {
             active.set(false);
+        }
+    }
+
+    private void repair() {
+        try {
+            int repaired = challengeService.repairExpiredLeases();
+            if (repaired > 0) {
+                log.debug("Repaired {} attestation challenges with expired processing leases", repaired);
+            }
+        } finally {
             lastFinishedTime = System.currentTimeMillis();
         }
     }

@@ -8,6 +8,7 @@ package io.jans.as.server.attestation;
 
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.testng.Assert.assertFalse;
@@ -84,5 +85,33 @@ public class AttestationChallengeRepairTimerTest {
         when(challengeService.repairExpiredLeases()).thenThrow(new IllegalStateException("db down"));
 
         timer.process(new AttestationChallengeRepairEvent());
+    }
+
+    @Test
+    public void process_intervalLongerThanTick_skippedTicksDoNotPostponeRepair() throws Exception {
+        when(appConfiguration.isFeatureEnabled(FeatureFlagType.ATTESTATION)).thenReturn(true);
+        when(store.isTransactional()).thenReturn(true);
+        when(appConfiguration.getAttestationChallengeRepairIntervalSeconds()).thenReturn(60);
+        AttestationTestFixture.set(timer, "lastFinishedTime", System.currentTimeMillis() - 59_500L);
+
+        for (int tick = 0; tick < 4; tick++) {
+            timer.process(new AttestationChallengeRepairEvent());
+            Thread.sleep(300);
+        }
+
+        verify(challengeService, times(1)).repairExpiredLeases();
+    }
+
+    @Test
+    public void process_repairFails_waitsFullIntervalBeforeRetry() {
+        when(appConfiguration.isFeatureEnabled(FeatureFlagType.ATTESTATION)).thenReturn(true);
+        when(store.isTransactional()).thenReturn(true);
+        when(appConfiguration.getAttestationChallengeRepairIntervalSeconds()).thenReturn(60);
+        when(challengeService.repairExpiredLeases()).thenThrow(new IllegalStateException("db down"));
+
+        timer.process(new AttestationChallengeRepairEvent());
+        timer.process(new AttestationChallengeRepairEvent());
+
+        verify(challengeService, times(1)).repairExpiredLeases();
     }
 }
