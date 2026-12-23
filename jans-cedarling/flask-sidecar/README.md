@@ -23,7 +23,7 @@ To run the API, you will need python 3.11 installed.
 
 ## Configuration
 
-For running via poetry, the sidecar supports the following environment variables:
+For running via uv, the sidecar supports the following environment variables:
 
 | Variable name                   | Default value | Supported value(s)               |
 | ------------------------------- | ------------- | -------------------------------- |
@@ -31,6 +31,7 @@ For running via poetry, the sidecar supports the following environment variables
 | CEDARLING_BOOTSTRAP_CONFIG_FILE | None          | Path to your configuration       |
 | SIDECAR_DEBUG_RESPONSE          | False         | True, False                      |
 | SIDECAR_TRACE_WORKLOAD_ID       | None          | TRACE `workload_id` used when `Audit-Workload-ID` is missing; falls back to `CEDARLING_APPLICATION_NAME`, then `cedarling-sidecar` |
+| SIDECAR_EVALUATION_MODE         | MULTI_ISSUER  | MULTI_ISSUER, AUTHORIZE          |
 
 - Navigate to `jans/jans-cedarling/flask-sidecar/main` and create a file named `.env`
 - Set environment variables like so:
@@ -39,10 +40,12 @@ For running via poetry, the sidecar supports the following environment variables
 APP_MODE=development
 CEDARLING_BOOTSTRAP_CONFIG_FILE=/path/to/bootstrap.json
 SIDECAR_DEBUG_RESPONSE=False
+SIDECAR_EVALUATION_MODE=MULTI_ISSUER
 ```
 ## Tests
 
-Not yet implemented
+- Install [tox](https://tox.wiki/en/3.1.3/install.html)
+- From the `flask-sidecar` folder, run `tox`
 
 # Docker Instructions
 
@@ -60,6 +63,7 @@ Not yet implemented
     -e APP_MODE='development' \
     -e CEDARLING_BOOTSTRAP_CONFIG_FILE=/bootstrap.json \
     -e SIDECAR_DEBUG_RESPONSE=False \
+    -e SIDECAR_EVALUATION_MODE=MULTI_ISSUER \
     --mount type=bind,src=</absolute/path/to/bootstrap.json>,dst=/bootstrap.json \
     -p 5000:5000 \
     ghcr.io/janssenproject/jans/cedarling-flask-sidecar:0.0.0-nightly
@@ -86,3 +90,7 @@ Not yet implemented
 ## OpenAPI
 
 OpenAPI documentation is found in `flask-sidecar.yml`
+
+## Usage
+
+For usage details, please refer to the [full documentation](../../docs/cedarling/sidecar/cedarling-sidecar-overview.md).

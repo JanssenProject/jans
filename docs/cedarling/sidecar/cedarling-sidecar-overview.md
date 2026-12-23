@@ -24,6 +24,7 @@ The sidecar is a containerized Flask project that uses the `cedarling_python` bi
       -e APP_MODE='development' \
       -e CEDARLING_BOOTSTRAP_CONFIG_FILE=/bootstrap.json \
       -e SIDECAR_DEBUG_RESPONSE=False \
+      -e SIDECAR_EVALUATION_MODE=MULTI_ISSUER \
       --mount type=bind,src=</absolute/path/to/bootstrap.json>,dst=/bootstrap.json \
       -p 5000:5000\
       ghcr.io/janssenproject/jans/cedarling-flask-sidecar:0.0.0-nightly
@@ -33,13 +34,16 @@ The sidecar is a containerized Flask project that uses the `cedarling_python` bi
     - `SIDECAR_DEBUG_RESPONSE` will cause the sidecar to return extra diagnostic information for each query if set to `True`. This may be useful to check which policies are being used to reach a decision.
     - `SIDECAR_TRACE_WORKLOAD_ID` (optional) sets the TRACE `workload_id` used when a request has no `Audit-Workload-ID` header. See [TRACE correlation](#trace-correlation).
     - `GUNICORN_GRACEFUL_TIMEOUT` (optional, default `8`) is how many seconds Gunicorn waits on shutdown for in-flight requests and then the TRACE flush. It must cover the longest request plus the flush and stay below the platform stop grace period (Docker and Cloud Run 10 seconds, Kubernetes `terminationGracePeriodSeconds` 30 seconds by default).
+    - `SIDECAR_EVALUATION_MODE` decides which evaluation pathway cedarling will use for the request. `MULTI_ISSUER` uses [multi-issuer authorization](../reference/cedarling-multi-issuer.md), while `AUTHORIZE` uses [unsigned authorization](../reference/cedarling-authz.md#unsigned-authorization-authorize)
     - Take note of the output of the command. This is the container ID of the sidecar.
     - The sidecar runs in the background on port 5000. OpenAPI documentation is available at `http://0.0.0.0:5000/swagger-ui`
     - To stop the sidecar, run `docker container stop <container ID>`
 
 ## Usage
 
-The sidecar has one endpoint: `/access/v1/evaluation`.
+The sidecar has one endpoint for policy evaluation: `/access/v1/evaluation`.
+
+### Multi Issuer Authorization
 
 Example request to the evaluation endpoint:
 
@@ -107,7 +111,7 @@ Example request to the evaluation endpoint:
 }
 ```
 
-Cedarling requires OpenID tokens from one or more trusted issuers to perform authorization, as described [Cedarling authorization reference](../reference/cedarling-authz.md). These values are sent in the subject field's properties. A more detailed example of creating an AuthZen request can be seen in the [gateway example](./cedarling-sidecar-tutorial.md#setup-test-gateway).
+For multi-issuer authorization, Cedarling requires OpenID tokens from one or more trusted issuers to perform authorization, as described in the [Cedarling authorization reference](../reference/cedarling-authz.md). These values are sent in the subject field's properties. A more detailed example of creating an AuthZen request can be seen in the [gateway example](./cedarling-sidecar-tutorial.md#setup-test-gateway).
 
 Upon creating the principal, action, resource, and context entities, Cedarling will evaluate these entities against the policies defined in the policy store. Then it will return a true/false decision. If the decision is false, the sidecar will analyze Cedarling diagnostics and provide additional information for the admin.
 
@@ -134,6 +138,39 @@ Example of `false` case:
 ```
 
 In this example the evaluation was `DENY`, so the decision was false. Additional information is returned in the `context` field.
+
+
+### Regular Authorization
+
+Example request to the evaluation endpoint:
+
+
+```json
+{
+  "subject": {
+    "type": "Jans::TestPrincipal",
+    "id": "p1",
+    "properties": {
+      "is_ok": true
+    }
+  },
+  "action": {
+    "name": "Jans::Action::\"Write\""
+  },
+  "resource": {
+    "type": "Jans::Issue",
+    "id": "i1",
+    "properties": {
+      "country": "US",
+      "org_id": "some_long_id"
+    }
+  },
+  "context": {}
+}
+```
+
+For the unsigned path, entities are created directly from the input and passed to cedarling for evaluation against the policy store. Tokens provided in the subject body will be rejected with a status code 400. Valid requests return the same response format as the multi-issuer path.
+
 
 ### TRACE correlation
 
