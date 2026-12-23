@@ -20,6 +20,10 @@
         "par": "ou=par,o=jans",
         "archivedJwks": "ou=archived_jwks,o=jans",
         "node": "ou=node,o=jans",
-        "statusIndexPool": "ou=status_index_pool,o=jans"
+        "statusIndexPool": "ou=status_index_pool,o=jans",
+        "attestationChallenges": "ou=challenges,ou=attestation,o=jans",
+        "attestations": "ou=assessments,ou=attestation,o=jans",
+        "keyAttestationStates": "ou=keyStates,ou=attestation,o=jans",
+        "keyGenerations": "ou=keyGenerations,ou=attestation,o=jans"
     }
 }

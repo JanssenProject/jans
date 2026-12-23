@@ -10,6 +10,7 @@ import org.apache.commons.lang3.SerializationUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import redis.clients.jedis.*;
+import redis.clients.jedis.params.SetParams;
 
 import java.io.Serializable;
 
@@ -103,6 +104,15 @@ public class RedisSentinelProvider extends AbstractRedisProvider {
         try (final Jedis resource = pool.getResource()) {
             String status = resource.setex(key.getBytes(), expirationInSeconds, SerializationUtils.serialize((Serializable) object));
             LOG.trace("put - key: " + key + ", status: " + status);
+        }
+    }
+
+    @Override
+    public boolean putIfAbsent(int expirationInSeconds, String key, Object object) {
+        try (final Jedis resource = pool.getResource()) {
+            String status = resource.set(key.getBytes(), SerializationUtils.serialize((Serializable) object), SetParams.setParams().nx().ex(expirationInSeconds));
+            LOG.trace("putIfAbsent - key: " + key + ", status: " + status);
+            return "OK".equals(status);
         }
     }
 

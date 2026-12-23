@@ -36,6 +36,13 @@
             <class name="io.jans.as.client.page.WaitForPageSwitchSettledTest"/>
         </classes>
     </test>
+    <test name="Attestation Client request and response test" enabled="true">
+        <classes>
+            <class name="io.jans.as.client.client.AttestationRequestTest"/>
+            <class name="io.jans.as.client.client.AttestationResponseTest"/>
+            <class name="io.jans.as.client.client.AttestationClientTest"/>
+        </classes>
+    </test>
     <test name="RegisterRequest Client test" enabled="true">
         <classes>
             <class name="io.jans.as.client.client.RegisterRequestTest"/>
@@ -207,6 +214,13 @@
     <test name="SPIFFE JWT-SVID Client Authentication test (HTTP)" enabled="false">
         <classes>
             <class name="io.jans.as.client.ws.rs.spiffe.SpiffeJwtSvidTokenRequestHttpTest"/>
+        </classes>
+    </test>
+
+    <!-- Attestation Endpoint test: needs the attestation flag, the attestation script and a local verifier profile -->
+    <test name="Attestation Endpoint HTTP Test" enabled="false">
+        <classes>
+            <class name="io.jans.as.client.ws.rs.attestation.AttestationHttpTest"/>
         </classes>
     </test>
 

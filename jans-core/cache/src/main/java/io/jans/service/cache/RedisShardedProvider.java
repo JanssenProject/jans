@@ -15,6 +15,7 @@ import redis.clients.jedis.JedisShardInfo;
 import redis.clients.jedis.Protocol;
 import redis.clients.jedis.ShardedJedis;
 import redis.clients.jedis.ShardedJedisPool;
+import redis.clients.jedis.params.SetParams;
 
 import java.io.Serializable;
 import java.net.URI;
@@ -161,6 +162,15 @@ public class RedisShardedProvider extends AbstractRedisProvider {
             LOG.trace("put - key: " + key + ", status: " + status);
         } finally {
             jedis.close();
+        }
+    }
+
+    @Override
+    public boolean putIfAbsent(int expirationInSeconds, String key, Object object) {
+        try (ShardedJedis jedis = pool.getResource()) {
+            String status = jedis.set(key.getBytes(), SerializationUtils.serialize((Serializable) object), SetParams.setParams().nx().ex(expirationInSeconds));
+            LOG.trace("putIfAbsent - key: " + key + ", status: " + status);
+            return "OK".equals(status);
         }
     }
 

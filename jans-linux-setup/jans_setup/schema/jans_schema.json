@@ -5433,6 +5433,26 @@
       "oid": "jansAttr",
       "syntax": "1.2.840.113556.1.4.906",
       "x_origin": "Jans created attribute"
+    },
+    {
+      "desc": "RFC 7638 JWK thumbprint of an attested key",
+      "equality": "caseExactMatch",
+      "names": [
+        "jansJkt"
+      ],
+      "oid": "jansAttr",
+      "syntax": "1.3.6.1.4.1.1466.115.121.1.15",
+      "x_origin": "Jans created attribute"
+    },
+    {
+      "desc": "Monotonic per-key attestation appraisal generation",
+      "equality": "integerMatch",
+      "names": [
+        "jansGeneration"
+      ],
+      "oid": "jansAttr",
+      "syntax": "1.2.840.113556.1.4.906",
+      "x_origin": "Jans created attribute"
     }
   ],
   "objectClasses": [
@@ -6587,6 +6607,97 @@
       ],
       "names": [
         "jansPar"
+      ],
+      "oid": "jansObjClass",
+      "sup": [
+        "top"
+      ],
+      "x_origin": "Jans created objectclass"
+    },
+    {
+      "kind": "STRUCTURAL",
+      "may": [
+        "jansId",
+        "clnId",
+        "jansJkt",
+        "jansState",
+        "creationDate",
+        "jansVersion",
+        "jansAttrs",
+        "exp",
+        "del"
+      ],
+      "must": [
+        "objectclass"
+      ],
+      "names": [
+        "jansAttestChallenge"
+      ],
+      "oid": "jansObjClass",
+      "sup": [
+        "top"
+      ],
+      "x_origin": "Jans created objectclass"
+    },
+    {
+      "kind": "STRUCTURAL",
+      "may": [
+        "jansId",
+        "clnId",
+        "jansJkt",
+        "jansStatus",
+        "creationDate",
+        "jansAttrs",
+        "exp",
+        "del"
+      ],
+      "must": [
+        "objectclass"
+      ],
+      "names": [
+        "jansAttest"
+      ],
+      "oid": "jansObjClass",
+      "sup": [
+        "top"
+      ],
+      "x_origin": "Jans created objectclass"
+    },
+    {
+      "kind": "STRUCTURAL",
+      "may": [
+        "jansId",
+        "clnId",
+        "jansJkt",
+        "jansStatus",
+        "jansVersion",
+        "jansAttrs"
+      ],
+      "must": [
+        "objectclass"
+      ],
+      "names": [
+        "jansKeyAttestState"
+      ],
+      "oid": "jansObjClass",
+      "sup": [
+        "top"
+      ],
+      "x_origin": "Jans created objectclass"
+    },
+    {
+      "kind": "STRUCTURAL",
+      "may": [
+        "jansId",
+        "jansJkt",
+        "jansGeneration",
+        "jansVersion"
+      ],
+      "must": [
+        "objectclass"
+      ],
+      "names": [
+        "jansKeyGeneration"
       ],
       "oid": "jansObjClass",
       "sup": [

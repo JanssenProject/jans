@@ -94,6 +94,16 @@ public class InMemoryCacheProvider extends AbstractCacheProvider<ExpiringMap> {
     }
 
     @Override
+    public synchronized boolean putIfAbsent(int expirationInSeconds, String key, Object object) {
+        if (map.containsKey(key)) {
+            return false;
+        }
+        int expiration = expirationInSeconds >= 0 ? expirationInSeconds : inMemoryConfiguration.getDefaultPutExpiration();
+        map.put(key, object, ExpirationPolicy.CREATED, expiration, TimeUnit.SECONDS);
+        return true;
+    }
+
+    @Override
     public void remove(String key) {
         map.remove(key);
     }

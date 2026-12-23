@@ -32,6 +32,22 @@ public abstract class CacheProvider<T> implements CacheInterface {
     public abstract void put(int expirationInSeconds, String key, Object object);
 
     /**
+     * Stores the object only when the key holds no live entry.
+     * <p>
+     * Providers backed by a shared store override this with an atomic operation. This default is atomic only
+     * inside one JVM.
+     *
+     * @return true when this call stored the object, false when the key already held an entry
+     */
+    public synchronized boolean putIfAbsent(int expirationInSeconds, String key, Object object) {
+        if (get(key) != null) {
+            return false;
+        }
+        put(expirationInSeconds, key, object);
+        return true;
+    }
+
+    /**
      * Removes an object from the cache. The object is removed from the specified
      * cache region under the given key.
 

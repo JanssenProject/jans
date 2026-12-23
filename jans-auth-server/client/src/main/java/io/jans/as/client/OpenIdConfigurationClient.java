@@ -209,6 +209,15 @@ public class OpenIdConfigurationClient extends BaseClient<OpenIdConfigurationReq
         if (jsonObj.has(SSA_ENDPOINT)) {
             response.setSsaEndpoint(jsonObj.optString(SSA_ENDPOINT));
         }
+
+        // Attestation
+        if (jsonObj.has(ATTESTATION_ENDPOINT)) {
+            response.setAttestationEndpoint(jsonObj.optString(ATTESTATION_ENDPOINT));
+        }
+        if (jsonObj.has(ATTESTATION_CHALLENGE_ENDPOINT)) {
+            response.setAttestationChallengeEndpoint(jsonObj.optString(ATTESTATION_CHALLENGE_ENDPOINT));
+        }
+        Util.addToListIfHas(response.getAttestationEvidenceFormatsSupported(), jsonObj, ATTESTATION_EVIDENCE_FORMATS_SUPPORTED);
     }
 
     public static OpenIdConfigurationResponse parse(String json) {
