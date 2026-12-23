@@ -122,6 +122,7 @@ class OpenIdProtectionServiceTest {
 		assertTrue(outcome.isAllowed());
 		assertEquals("2200.cccc", outcome.getClient().getClientId());
 		assertFalse(outcome.getClient().isFromJwt());
+		assertEquals(java.util.Set.of(SCOPE), outcome.getClient().getScopes());
 		assertNull(service.processAuthorization("Bearer opaque-1", resourceInfo));
 	}
 
@@ -243,6 +244,7 @@ class OpenIdProtectionServiceTest {
 		assertTrue(outcome.isAllowed());
 		assertEquals("2200.aaaa", outcome.getClient().getClientId());
 		assertTrue(outcome.getClient().isFromJwt());
+		assertEquals(java.util.Set.of(SCOPE), outcome.getClient().getScopes());
 	}
 
 	@Test

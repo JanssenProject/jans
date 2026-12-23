@@ -10,7 +10,7 @@ function ${flow.@fun}<#recurse flow>
     <#-- see header macro -->
 } catch (_e) {
     _it = _makeJavaException(_fqname, _e)
-    _track(_fqname, _lnos, _it)
+    _track(_fqname, _hash, _lnos, _it)
     return _it    <#-- See jans#6530 -->
 }
 
@@ -23,7 +23,7 @@ function ${flow.@fun}<#recurse flow>
     , ${.node.inputs.short_var?join(", ")}
 </#if>
 ) {
-const _fqname = "${.node?parent.@fqname}", _basePath = ${.node.base.STRING}
+const _fqname = "${.node?parent.@fqname}", _hash = ${.node?parent.@hash}, _basePath = ${.node.base.STRING}
 
 let _it = null, _it2 = null, _lnos = []
 <#-- idx is accessible to flow writers (it's not underscore-prefixed). It allows to access the status of loops -->
@@ -50,7 +50,7 @@ try {
     </#if>
 
     _it2 = _lnos.pop()
-    _track(_fqname, _lnos, null)
+    _track(_fqname, _hash, _lnos, null)
     _lnos = [ _it2 ]
 
     _it = _renderReplyFetch(_basePath, ${.node.STRING}, ${hasbool?then(.node.BOOL, "false")}, _it, _fqname, _it2)
@@ -61,7 +61,7 @@ try {
     _it = _it.first
 
     if (!_isNil(_it)) {
-        _track(_fqname, _lnos, null)
+        _track(_fqname, _hash, _lnos, null)
         return _abort(_it, _it2)
     }
 
@@ -88,7 +88,7 @@ try {
         var ${.node.preassign_catch.short_var} = _it2
     <#else>
         if (!_isNil(_it2)) {
-            _track(_fqname, _lnos, _it2)
+            _track(_fqname, _hash, _lnos, _it2)
             return _it2   <#-- "propagate exception" to parent, see jans#6530 -->
         }
     </#if>
@@ -109,7 +109,7 @@ try {
     _it = _flowCall(_it, _basePath, <@util_url_overrides node=.node.overrides/>, <@util_argslist node=.node />)
 
     if (_it.bubbleUp) {
-        _track(_fqname, _lnos, null)
+        _track(_fqname, _hash, _lnos, null)
         return _it.value
     }
 
@@ -120,7 +120,7 @@ try {
         var ${.node.preassign_catch.short_var} = _it2 ? _it : null
     <#else>
         if (_it2) {
-            _track(_fqname, _lnos, _it)
+            _track(_fqname, _hash, _lnos, _it)
             return _it  <#-- "propagate exception" to parent -->
         }
     </#if>
@@ -138,7 +138,7 @@ try {
 </#if>
 
     _it2 = _lnos.pop()
-    _track(_fqname, _lnos, null)
+    _track(_fqname, _hash, _lnos, null)
     _lnos = [ _it2 ]
 
     <@util_preassign node=.node /> _redirectFetchAtCallback(_it, _fqname, _it2)
@@ -154,7 +154,7 @@ try {
 </#if>
 
 _it = _finish(_it)
-_track(_fqname, _lnos, null)
+_track(_fqname, _hash, _lnos, null)
 return _it
 </#macro>
 

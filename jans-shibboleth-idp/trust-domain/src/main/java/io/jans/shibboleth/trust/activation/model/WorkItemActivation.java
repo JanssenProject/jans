@@ -5,7 +5,9 @@ import java.time.Instant;
 import io.jans.kernel.Result;
 
 import io.jans.shibboleth.trust.activation.error.MismatchedLease;
+import io.jans.shibboleth.trust.activation.error.NotAssigned;
 import io.jans.shibboleth.trust.activation.lease.Lease;
+import io.jans.shibboleth.trust.activation.lease.LeaseGeneration;
 import io.jans.shibboleth.trust.activation.workers.WorkerId;
 
 
@@ -42,9 +44,9 @@ public final class WorkItemActivation {
         return Result.success(new WorkItemActivation(workItem, lease, true));
     }
 
-    public static WorkItemActivation unassigned(WorkItem workItem) {
+    public static Result<WorkItemActivation> unassigned(WorkItem workItem) {
 
-        return new WorkItemActivation(workItem, null, false);
+        return Result.success(new WorkItemActivation(workItem, null, false));
     }
 
     public WorkItem workItem() {
@@ -83,25 +85,33 @@ public final class WorkItemActivation {
         return assigned && lease.isHeldBy(candidate);
     }
 
-    public WorkerId heldBy() {
-
-        requireAssigned();
-
-        return lease.holder();
-    }
-
-    public Instant leaseExpiresAt() {
-
-        requireAssigned();
-
-        return lease.expiresAt();
-    }
-
-    private void requireAssigned() {
+    public Result<WorkerId> heldBy() {
 
         if (!assigned) {
 
-            throw new IllegalStateException("no active lease; check isAssigned() first");
+            return Result.failure(NotAssigned.instance());
         }
+
+        return Result.success(lease.holder());
+    }
+
+    public Result<Instant> leaseExpiresAt() {
+
+        if (!assigned) {
+
+            return Result.failure(NotAssigned.instance());
+        }
+
+        return Result.success(lease.expiresAt());
+    }
+
+    public Result<LeaseGeneration> generation() {
+
+        if (!assigned) {
+
+            return Result.failure(NotAssigned.instance());
+        }
+
+        return Result.success(lease.generation());
     }
 }

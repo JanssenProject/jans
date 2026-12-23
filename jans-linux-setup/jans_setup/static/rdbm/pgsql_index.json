@@ -320,6 +320,11 @@
       "jansTracePolicyStoreId",
       "jansTracePolicyStoreVersion",
       "jansTraceBundleHash"
+    ],
+    "custom": [
+      "(\"jansTraceDomainId\", \"jansTraceReceiptSeq\")",
+      "USING GIN (\"jansTraceIdxKeys\")",
+      "USING GIN (\"jansTraceTokenKeys\")"
     ]
   },
   "jansTraceReceipt": {

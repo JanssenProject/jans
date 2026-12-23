@@ -12,6 +12,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.OptionalLong;
 import java.util.TreeMap;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.LongAdder;
@@ -156,6 +157,17 @@ public class TimingTraceStore implements TraceStore {
 	}
 
 	@Override
+	public Map<ExecutionIdentity, List<StoredTraceRecord>> findRecordsByExecutionsAndKind(
+			Collection<ExecutionIdentity> executions, String eventKind, int limitPerExecution) {
+		long begin = System.nanoTime();
+		try {
+			return delegate.findRecordsByExecutionsAndKind(executions, eventKind, limitPerExecution);
+		} finally {
+			record("findRecordsByExecutionsAndKind", begin);
+		}
+	}
+
+	@Override
 	public List<String> findExecutionAuthorities(String domainId, String traceExecutionId) {
 		long start = System.nanoTime();
 		try {
@@ -228,6 +240,17 @@ public class TimingTraceStore implements TraceStore {
 	}
 
 	@Override
+	public List<StoredTraceRecord> findRecordsByReceiptRange(String domainId, long afterExclusive, long upToInclusive,
+			int limit) {
+		long start = System.nanoTime();
+		try {
+			return delegate.findRecordsByReceiptRange(domainId, afterExclusive, upToInclusive, limit);
+		} finally {
+			record("findRecordsByReceiptRange", start);
+		}
+	}
+
+	@Override
 	public long countRecords(String domainId) {
 		long start = System.nanoTime();
 		try {
@@ -283,6 +306,16 @@ public class TimingTraceStore implements TraceStore {
 			return delegate.findReceiptHead(domainId);
 		} finally {
 			record("findReceiptHead", start);
+		}
+	}
+
+	@Override
+	public OptionalLong findLowestPendingReceiptSequence(String domainId, long upToInclusive) {
+		long start = System.nanoTime();
+		try {
+			return delegate.findLowestPendingReceiptSequence(domainId, upToInclusive);
+		} finally {
+			record("findLowestPendingReceiptSequence", start);
 		}
 	}
 

@@ -76,6 +76,15 @@ jobs:
           fetch-depth: 0
           token: ${{ secrets.MOAUTO_WORKFLOW_TOKEN }}
 
+      # Locks come from the workflow revision, so older release refs still install pinned tools.
+      - name: Checkout CI requirement locks
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          ref: ${{ github.sha }}
+          path: .ci-locks
+          persist-credentials: false
+          sparse-checkout: .github/requirements
+
       - name: Set up JDK 17
         uses: actions/setup-java@be666c2fcd27ec809703dec50e508c2fdc7f6654 # v5.2.0
         with:
@@ -91,8 +100,9 @@ jobs:
 
       - name: Install dependencies
         run: |
-          curl -sSL https://install.python-poetry.org | python3 -
-          export PATH="$HOME/.local/bin:$PATH"
+          python3 -m pip install --require-hashes -r ./.ci-locks/.github/requirements/poetry.txt
+          # Later steps run `git add .`.
+          rm -rf .ci-locks
           cp docs/pyproject.toml docs/poetry.lock ../
           poetry install --no-root
           cp mkdocs.yml CHANGELOG.md ../
@@ -135,13 +145,16 @@ jobs:
         uses: sigstore/cosign-installer@cad07c2e89fa2edd6e2d7bab4c1aa38e53f76003 # v4.1.1
 
       - name: Configure Git
+        env:
+          LOGIN_TOKEN: ${{ secrets.MOAUTO_WORKFLOW_TOKEN }}
         run: |
           git config --global user.name "mo-auto"
           git config --global user.email "54212639+mo-auto@users.noreply.github.com"
           git config --global user.signingkey "${{ steps.import_gpg.outputs.keyid }}"
           # Keep pulls fast-forward-only (e.g. gh-pages) so they never open a merge.
           git config --global pull.ff only
-          echo "${{ secrets.MOAUTO_WORKFLOW_TOKEN }}" | gh auth login --with-token
+          gh auth login --with-token <<< "$LOGIN_TOKEN"
+          gh auth setup-git
 
       - name: Check release is published
         id: release
@@ -160,7 +173,7 @@ jobs:
           JANS_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
          mkdir temp && cd temp
-         git clone  https://mo-auto:${{ secrets.MOAUTO_WORKFLOW_TOKEN }}@github.com/JanssenProject/jans.git
+         git clone https://github.com/JanssenProject/jans.git
          cd jans
          git checkout -b cn-jans-update-auto-generated-docs
 
@@ -276,7 +289,7 @@ jobs:
       - name: Retire documentation past the retention window
         if: steps.target.outputs.publish == 'true'
         env:
-          GH_TOKEN: ${{ secrets.MOAUTO2_WORKFLOW_TOKEN || secrets.MOAUTO_WORKFLOW_TOKEN }}
+          GH_TOKEN: ${{ secrets.MOAUTO2_WORKFLOW_TOKEN }}
         run: |
           poetry run python automation/docs/publish-docs.py prune \
             --keep-releases 4 --keep v1.16.0 --archive-dir ../docs-archives
@@ -293,11 +306,11 @@ jobs:
           git pull origin gh-pages
           cd ${LATEST}
           if [[ "${LATEST}" == "nightly" ]]; then
-           egrep -lRZ --exclude=CONTRIBUTING.md . | xargs -0 -l sed -i -e "s/replace-janssen-version-stable/0.0.0-nightly/g"
-           egrep -lRZ --exclude=CONTRIBUTING.md . | xargs -0 -l sed -i -e "s/replace-janssen-version/0.0.0-nightly/g"
-           egrep -lRZ --exclude=CONTRIBUTING.md . | xargs -0 -l sed -i -e "s/v0.0.0-nightly/nightly/g"
+           egrep -lRZ --exclude=docs-contributing.md . | xargs -0 -l sed -i -e "s/replace-janssen-version-stable/0.0.0-nightly/g"
+           egrep -lRZ --exclude=docs-contributing.md . | xargs -0 -l sed -i -e "s/replace-janssen-version/0.0.0-nightly/g"
+           egrep -lRZ --exclude=docs-contributing.md . | xargs -0 -l sed -i -e "s/v0.0.0-nightly/nightly/g"
           else
-           egrep -lRZ --exclude=CONTRIBUTING.md . | xargs -0 -l sed -i -e "s/replace-janssen-version/${LATEST:1}/g"
+           egrep -lRZ --exclude=docs-contributing.md . | xargs -0 -l sed -i -e "s/replace-janssen-version/${LATEST:1}/g"
           fi
           git add . && git update-index --refresh
           cd ..

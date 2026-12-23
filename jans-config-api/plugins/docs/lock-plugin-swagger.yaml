@@ -1668,6 +1668,13 @@ components:
           type: integer
           description: "Maximum count accepted by the investigation endpoints, 1-1000"
           format: int32
+        restrictHumanIdentityForReadonly:
+          type: boolean
+          description: "When true, a caller whose token has trace.readonly but neither\
+            \ trace.investigate nor trace.admin receives, for a record that names a\
+            \ human_principal or human_sponsor, no assertion text and a pseudonymized\
+            \ sub in place of the person's sub; false returns the full record to every\
+            \ trace.readonly caller; the default is true"
         maxFutureSkewSeconds:
           type: integer
           description: Seconds a signed_at may be ahead of Lock's clock before the
@@ -1890,6 +1897,16 @@ components:
           $ref: "#/components/schemas/TraceVerificationResponse"
         ingestion:
           $ref: "#/components/schemas/TraceIngestionResponse"
+        restricted:
+          type: boolean
+          description: true when Lock withheld assertion and assertion_raw because
+            the record names a human_principal or human_sponsor and the caller holds
+            neither trace.investigate nor trace.admin; absent otherwise. The signed
+            text is never returned in part
+        human_principal:
+          $ref: "#/components/schemas/TraceIdentityResponse"
+        human_sponsor:
+          $ref: "#/components/schemas/TraceIdentityResponse"
       description: A single TRACE record envelope
     TraceVerificationResponse:
       type: object
@@ -2034,6 +2051,10 @@ components:
           type: string
           description: Subject at the issuer
           example: 7f3c9a
+        sub_masked:
+          type: boolean
+          description: true when sub is a pseudonym (lowercase hex SHA-256) instead
+            of the subject at the issuer; absent otherwise
       description: A human identity as an issuer and subject pair
     TraceInvocationItemResponse:
       type: object
