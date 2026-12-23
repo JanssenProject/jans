@@ -18,7 +18,7 @@ mobile application. When embedded, the Cedarling avoids slow cloud policy decisi
 enabling sub-millisecond performance. The Cedarling never fetches data to make a
 decision as this is a performance killer and would make the PDP unreliable. Each request
 contains the action, the resource, the context, and either a principal supplied by the
-application or tokens (for example JWTs) that the Cedarling validates. The application can
+app or tokens (for example JWTs) that the Cedarling validates. The app can
 also push data into the Cedarling ahead of the request.
 
 The Cedarling can be:
@@ -66,7 +66,7 @@ application.
 At a high level, developers interact with the Cedarling using five core interfaces:
 
 * **Initialization** (`init`) - Loads the policy store and retrieves configuration settings.
-* **Authorization** (`authorize`) - Evaluates policies with a principal that the application passes.
+* **Authorization** (`authorize`) - Evaluates policies with a principal that the app passes.
 * **Multi-Issuer Authorization** (`authorize_multi_issuer`) - Evaluates policies based on JWT tokens from one or more issuers.
 * **Context Data API** (`data`) - Pushes external data into the evaluation context, making it available in Cedar policies through the `context.data` namespace.
 * **Logging** (`log`) - Retrieves decision and system logs for auditing. 
@@ -76,9 +76,9 @@ Cedarling to read its [bootstrap properties](./reference/cedarling-properties.md
 [policy store](./reference/cedarling-policy-store.md). If configured for JWT validation, the Cedarling
 will fetch the most recent issuer public keys and metadata.
 
-The `authorize` method is used when the application asserts the principal identity directly. It answers the question: "Is this action, on this resource, given this context, allowed for this principal?" The Cedarling returns the decision-*allow* or *deny*. If denied, the Cedarling returns "diagnostics"-additional context to clarify why the decision was not allowed.
+Use the `authorize` method when the app asserts the principal identity directly. It answers the question: "Is this action, on this resource, with this context, allowed for this principal?" Cedarling returns an allow or deny decision. For a deny decision, Cedarling returns diagnostics that explain the decision.
 
-The `authorize_multi_issuer` method is designed for JWT-based authorization. Applications provide one or more JWT tokens, and the Cedarling validates each token, converts them to Cedar entities, and evaluates policies based on the token entities. Policies can reference individual tokens using predictable naming conventions like `context.tokens.acme_access_token` or `context.tokens.google_id_token`.
+The `authorize_multi_issuer` method supports JWT-based authorization. Apps provide one or more JWTs. Cedarling validates each token and converts valid tokens to Cedar entities. Cedarling then evaluates policies based on the token entities. Policies can reference individual tokens using predictable naming conventions like `context.tokens.acme_access_token` or `context.tokens.google_id_token`.
 
 The `data` interface enables developers to push external data into the Cedarling's evaluation context. This data is automatically injected under the `context.data` namespace during policy evaluation, allowing policies to make decisions based on dynamically pushed data. Data can be stored with optional TTL (Time To Live) for automatic expiration. See the Cedarling [interfaces](./reference/cedarling-interfaces.md#context-data-api) documentation for more information.
 
@@ -120,13 +120,13 @@ from and who vouches for it.
 
 ### Authorization (`authorize`)
 
-With `authorize`, the application builds the principal and resource as entity data and
+With `authorize`, the app builds the principal and resource as entity data and
 passes the context as a JSON object. The Cedarling evaluates that data as given. The decision is as trustworthy as the
-application that supplied the data. Use `authorize` when:
+app that supplied the data. Use `authorize` when:
 
-* The application authenticates users itself, for example with sessions or API keys.
+* The app authenticates users itself, for example with sessions or API keys.
 * The principal is a workload, agent, device, or service that has no token.
-* A gateway or the application has already validated the caller's tokens.
+* A gateway or the app has already validated the caller's tokens.
 
 ### Token-based access control (TBAC)
 
@@ -137,17 +137,18 @@ instead of the application's assertion. Use `authorize_multi_issuer` for federat
 that accept tokens from multiple identity providers, and decisions that depend on capabilities
 asserted by different issuers.
 
-Validation includes checking the signature against a list of trusted issuers, validating the
-contents of the token (for example `exp` and `nbf`), and checking if the JWT is active or
-revoked with the
+Validation includes checking the signature against a list of trusted issuers and validating the
+contents of the token (for example `exp` and `nbf`). Cedarling also checks whether the JWT is active or
+revoked using the
 [OAuth Status List](https://www.ietf.org/archive/id/draft-ietf-oauth-status-list-19.html)
 specification. The signature and status checks are on by default. To turn them off, use
 [`CEDARLING_JWT_SIG_VALIDATION` and `CEDARLING_JWT_STATUS_VALIDATION`](./reference/cedarling-properties.md#authorize_multi_issuer-method-properties).
 Claims mapping turns data from the JWT payload into Cedar entity attributes that policies can
 read.
 
-Besides the human identity, for example an `id_token`, the application can pass access
-tokens, transaction tokens, or whatever new kind of tokens may next evolve. The Cedarling answers this question: *"Given this bundle of tokens, is this action on this resource allowed in this context?"*
+Besides tokens representing human identity, for example an `id_token`, the app can pass access
+tokens and transaction tokens. The app can also pass other token types that emerge in the future.
+Cedarling answers this question: *"With this bundle of tokens, is this action on this resource allowed in this context?"*
 
 ## Cedarling and Zero Trust
 
