@@ -25,8 +25,10 @@ import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
@@ -397,6 +399,115 @@ class TraceEvidenceRetentionTest extends BaseLockServiceTest {
 		assertTrue(attempts.values().stream().allMatch(count -> count == 1));
 		verify(log).info(contains("TRACE evidence retention: removed="), eq(healthy), eq(0), eq(failing), any(),
 				eq(false));
+	}
+
+	@Test
+	void slowFailingFirstPage_exhaustsTheBudget_andTheNextRunResumesAfterTheLastAttemptedRow() throws Exception {
+		config.setEvidenceRetentionDays(1);
+		int failing = TraceEvidenceRetention.BATCH_LIMIT + 20;
+		Set<String> failingKeys = new HashSet<>();
+		for (int i = 0; i < failing; i++) {
+			String key = traceKeys.recordKey(insert("failing-" + i, 1_000L + i).getIdentity());
+			failingKeys.add(key);
+			store.failRemoveRecordContent(key);
+		}
+		insert("healthy-0", 100_000L);
+		List<String> firstRun = new ArrayList<>();
+		store.setBeforeRemoveRecordContent(key -> {
+			firstRun.add(key);
+			if (failingKeys.contains(key)) {
+				clock.advance(200L);
+			}
+		});
+
+		assertEquals(0, job.pruneExpiredEvidence());
+
+		assertFalse(isRemoved("healthy-0"));
+		assertTrue(firstRun.size() < TraceEvidenceRetention.BATCH_LIMIT);
+		verify(log).info(contains("TRACE evidence retention: removed="), eq(0), eq(0), eq(firstRun.size()), any(),
+				eq(true));
+		List<String> secondRun = new ArrayList<>();
+		store.setBeforeRemoveRecordContent(key -> {
+			secondRun.add(key);
+			if (failingKeys.contains(key)) {
+				clock.advance(200L);
+			}
+		});
+
+		assertEquals(1, job.pruneExpiredEvidence());
+
+		assertTrue(isRemoved("healthy-0"));
+		assertEquals(failing + 1 - firstRun.size(), secondRun.size());
+		assertTrue(java.util.Collections.disjoint(firstRun, secondRun));
+		assertEquals(traceKeys.recordKey(new RecordIdentity(DOMAIN, PRODUCER, "failing-" + firstRun.size())),
+				secondRun.get(0));
+	}
+
+	@Test
+	void cursorIsClearedAtTheEndOfTheDueRange_andTheNextRunRetriesEarlierFailures() throws Exception {
+		config.setEvidenceRetentionDays(1);
+		int failing = TraceEvidenceRetention.BATCH_LIMIT - 10;
+		List<String> failingKeys = new ArrayList<>();
+		for (int i = 0; i < failing; i++) {
+			String key = traceKeys.recordKey(insert("failing-" + i, 1_000L + i).getIdentity());
+			failingKeys.add(key);
+			store.failRemoveRecordContent(key);
+		}
+		insert("healthy-0", 100_000L);
+		List<String> attempts = new ArrayList<>();
+		store.setBeforeRemoveRecordContent(attempts::add);
+
+		assertEquals(1, job.pruneExpiredEvidence());
+		assertEquals(failing + 1, attempts.size());
+		attempts.clear();
+
+		assertEquals(0, job.pruneExpiredEvidence());
+
+		assertEquals(failingKeys, attempts);
+	}
+
+	@Test
+	void cursorIsClearedAfterAnEmptyPageFollowingAFullPage() throws Exception {
+		config.setEvidenceRetentionDays(1);
+		int failing = TraceEvidenceRetention.BATCH_LIMIT;
+		List<String> failingKeys = new ArrayList<>();
+		for (int i = 0; i < failing; i++) {
+			String key = traceKeys.recordKey(insert("failing-" + i, 1_000L + i).getIdentity());
+			failingKeys.add(key);
+			store.failRemoveRecordContent(key);
+		}
+		List<String> attempts = new ArrayList<>();
+		store.setBeforeRemoveRecordContent(attempts::add);
+
+		assertEquals(0, job.pruneExpiredEvidence());
+		assertEquals(failingKeys, attempts);
+		attempts.clear();
+
+		assertEquals(0, job.pruneExpiredEvidence());
+
+		assertEquals(failingKeys, attempts);
+	}
+
+	@Test
+	void runStartedWhileAnotherRunOfTheSameInstanceIsWorking_returnsAtOnce() throws Exception {
+		config.setEvidenceRetentionDays(1);
+		insertOld(3);
+		AtomicLong nestedResult = new AtomicLong(-1);
+		AtomicBoolean nested = new AtomicBoolean();
+		store.setBeforeRemoveRecordContent(key -> {
+			if (!nested.getAndSet(true)) {
+				try {
+					nestedResult.set(job.pruneExpiredEvidence());
+				} catch (RuntimeException ex) {
+					nestedResult.set(-2);
+				}
+			}
+		});
+
+		assertEquals(3, job.pruneExpiredEvidence());
+
+		assertEquals(0, nestedResult.get());
+		assertEquals(3, store.getRecordContentRemovals());
 	}
 
 	@Test

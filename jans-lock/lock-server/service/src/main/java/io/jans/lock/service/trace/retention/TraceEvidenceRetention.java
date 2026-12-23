@@ -8,10 +8,11 @@ package io.jans.lock.service.trace.retention;
 
 import java.time.Clock;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
 
 import org.slf4j.Logger;
 
@@ -35,13 +36,19 @@ import jakarta.inject.Inject;
  *
  * <p>Every replica runs the job. Each removal is a compare-and-swap on the record version, conditional on
  * the record still being due, so two replicas never clear a row twice and a concurrent flag update is
- * never lost. One run reads batches of at most {@value #BATCH_LIMIT} due records, oldest first, in random
- * order within a batch, and stops after {@value #RUN_BUDGET_MS} ms; the backlog continues at the next run.
- * A row that fails keeps its scan key and stays in the range, so the scan pages with a keyset cursor, the
- * (scan key, record key) of the last row of the previous batch, also inside a group of rows that share
- * one millisecond: failed rows never hide the healthy rows behind them. A row that fails is attempted
- * once per run and tried again at the next run, and the other rows still run. The logs never carry
- * record content.
+ * never lost. One run reads pages of at most {@value #BATCH_LIMIT} due records, oldest first, and works
+ * through each page in store order. It stops after {@value #RUN_BUDGET_MS} ms.
+ *
+ * <p>A row that fails keeps its scan key and stays in the due range. The scan therefore pages with a
+ * keyset cursor, the (scan key, record key) of the last row attempted, also inside a group of rows that
+ * share one millisecond, so failed rows never hide the healthy rows behind them. When a run ends on the
+ * budget, the cursor is kept in this instance and the next run resumes right after it, so a prefix of
+ * slow or failing rows cannot take every run. The cursor is cleared when a run reaches the end of the due
+ * range (an empty or a short page); the next run then starts at the oldest row again and tries the rows
+ * that failed in the earlier pass once more. A row is attempted at most once per pass. The cursor is
+ * held per node in memory: a restart or a disabled job loses it, and the scan starts at the oldest row.
+ * A run that starts while another run of the same instance is still working returns at once.
+ * The logs never carry record content.
  *
  * @author Yuriy Movchan
  */
@@ -67,6 +74,10 @@ public class TraceEvidenceRetention {
 
 	private volatile String shorterThanSearchWarned;
 
+	private final AtomicBoolean running = new AtomicBoolean();
+
+	private final AtomicReference<RetentionCandidate> resumeCursor = new AtomicReference<>();
+
 	/**
 	 * Runs one pass of the job.
 	 *
@@ -76,8 +87,20 @@ public class TraceEvidenceRetention {
 		TraceConfiguration config = appConfiguration.getTraceConfiguration();
 		long retentionMs = effectiveRetentionMs(config);
 		if (retentionMs <= 0) {
+			resumeCursor.set(null);
 			return 0;
 		}
+		if (!running.compareAndSet(false, true)) {
+			return 0;
+		}
+		try {
+			return runPass(config, retentionMs);
+		} finally {
+			running.set(false);
+		}
+	}
+
+	private int runPass(TraceConfiguration config, long retentionMs) {
 		if (config.getEvidenceRetentionTestSeconds() > 0) {
 			log.warn("TRACE evidence retention uses evidenceRetentionTestSeconds={}: for test stands only, it replaces evidenceRetentionDays",
 					config.getEvidenceRetentionTestSeconds());
@@ -88,43 +111,46 @@ public class TraceEvidenceRetention {
 		long cutoffMs = startMs - retentionMs;
 		long deadlineMs = startMs + RUN_BUDGET_MS;
 		Set<String> failedKeys = new HashSet<>();
-		RetentionCandidate cursor = null;
+		RetentionCandidate cursor = resumeCursor.get();
 		int removed = 0;
 		int skipped = 0;
 		RuntimeException firstFailure = null;
 		boolean budgetExhausted = false;
-		while (!budgetExhausted) {
-			List<RetentionCandidate> page = store.findRecordsForRetention(cutoffMs, cursor, BATCH_LIMIT);
-			if (page.isEmpty()) {
-				break;
-			}
-			RetentionCandidate last = page.get(page.size() - 1);
-			List<RetentionCandidate> batch = new ArrayList<>(page);
-			Collections.shuffle(batch);
-			for (RetentionCandidate candidate : batch) {
-				if (clock.millis() > deadlineMs) {
-					budgetExhausted = true;
+		try {
+			while (!budgetExhausted) {
+				List<RetentionCandidate> page = store.findRecordsForRetention(cutoffMs, cursor, BATCH_LIMIT);
+				if (page.isEmpty()) {
+					cursor = null;
 					break;
 				}
-				try {
-					RetentionOutcome outcome = store.removeRecordContent(candidate.getRecordKey(), cutoffMs,
-							clock.millis());
-					if (outcome == RetentionOutcome.REMOVED) {
-						removed++;
-					} else {
-						skipped++;
+				for (RetentionCandidate candidate : page) {
+					if (clock.millis() > deadlineMs) {
+						budgetExhausted = true;
+						break;
 					}
-				} catch (RuntimeException ex) {
-					failedKeys.add(candidate.getRecordKey());
-					if (firstFailure == null) {
-						firstFailure = ex;
+					cursor = candidate;
+					try {
+						RetentionOutcome outcome = store.removeRecordContent(candidate.getRecordKey(), cutoffMs,
+								clock.millis());
+						if (outcome == RetentionOutcome.REMOVED) {
+							removed++;
+						} else {
+							skipped++;
+						}
+					} catch (RuntimeException ex) {
+						failedKeys.add(candidate.getRecordKey());
+						if (firstFailure == null) {
+							firstFailure = ex;
+						}
 					}
 				}
+				if (!budgetExhausted && page.size() < BATCH_LIMIT) {
+					cursor = null;
+					break;
+				}
 			}
-			if (budgetExhausted || page.size() < BATCH_LIMIT) {
-				break;
-			}
-			cursor = last;
+		} finally {
+			resumeCursor.set(cursor);
 		}
 
 		if (removed > 0 || skipped > 0 || !failedKeys.isEmpty()) {
