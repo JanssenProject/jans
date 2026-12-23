@@ -10,6 +10,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.contains;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
@@ -47,6 +49,8 @@ import io.jans.lock.model.trace.config.TraceConfiguration;
 import io.jans.lock.service.BaseLockServiceTest;
 import io.jans.lock.service.trace.error.TraceStorageException;
 import io.jans.lock.service.trace.model.RecordIdentity;
+import io.jans.lock.service.trace.model.RetentionCandidate;
+import io.jans.lock.service.trace.model.RetentionOutcome;
 import io.jans.lock.service.trace.model.StoredTraceRecord;
 import io.jans.lock.service.trace.store.InMemoryTraceStore;
 import io.jans.lock.service.trace.store.TraceKeys;
@@ -437,10 +441,13 @@ class TraceEvidenceRetentionTest extends BaseLockServiceTest {
 		assertEquals(1, job.pruneExpiredEvidence());
 
 		assertTrue(isRemoved("healthy-0"));
-		assertEquals(failing + 1 - firstRun.size(), secondRun.size());
-		assertTrue(java.util.Collections.disjoint(firstRun, secondRun));
+		int retried = (int) (TraceEvidenceRetention.RETRY_BUDGET_MS / 200L) + 1;
+		assertEquals(firstRun.subList(0, retried), secondRun.subList(0, retried));
+		List<String> scanned = secondRun.subList(retried, secondRun.size());
+		assertEquals(failing + 1 - firstRun.size(), scanned.size());
+		assertTrue(java.util.Collections.disjoint(firstRun, scanned));
 		assertEquals(traceKeys.recordKey(new RecordIdentity(DOMAIN, PRODUCER, "failing-" + firstRun.size())),
-				secondRun.get(0));
+				scanned.get(0));
 	}
 
 	@Test
@@ -508,6 +515,193 @@ class TraceEvidenceRetentionTest extends BaseLockServiceTest {
 
 		assertEquals(0, nestedResult.get());
 		assertEquals(3, store.getRecordContentRemovals());
+	}
+
+	@Test
+	void failedRowBehindTheCursor_isRetriedInTheNextRunWithoutWaitingForTheBacklog() throws Exception {
+		config.setEvidenceRetentionDays(1);
+		String failingKey = traceKeys.recordKey(insert("failing-0", 1_000L).getIdentity());
+		store.failRemoveRecordContent(failingKey);
+		int healthy = 200;
+		for (int i = 0; i < healthy; i++) {
+			insert("healthy-" + i, 2_000L + i);
+		}
+		store.setBeforeRemoveRecordContent(key -> {
+			if (!key.equals(failingKey)) {
+				clock.advance(1_000L);
+			}
+		});
+
+		int first = job.pruneExpiredEvidence();
+
+		assertTrue(first > 0 && first < healthy);
+		assertFalse(isRemoved("failing-0"));
+		assertEquals(1, job.pendingRetryCount());
+		store.clearRemoveRecordContentFailures();
+
+		int second = job.pruneExpiredEvidence();
+
+		assertTrue(isRemoved("failing-0"));
+		assertEquals(0, job.pendingRetryCount());
+		assertTrue(second > 1);
+		assertTrue(liveCountWithPrefix("healthy-", healthy) > 0);
+	}
+
+	@Test
+	void slowFailingRowsInTheRetrySet_doNotStarveTheScan() throws Exception {
+		config.setEvidenceRetentionDays(1);
+		int failing = TraceEvidenceRetention.BATCH_LIMIT;
+		Set<String> failingKeys = new HashSet<>();
+		for (int i = 0; i < failing; i++) {
+			String key = traceKeys.recordKey(insert("failing-" + i, 1_000L + i).getIdentity());
+			failingKeys.add(key);
+			store.failRemoveRecordContent(key);
+		}
+		insert("healthy-0", 100_000L);
+		List<String> attempts = new ArrayList<>();
+		store.setBeforeRemoveRecordContent(key -> {
+			attempts.add(key);
+			if (failingKeys.contains(key)) {
+				clock.advance(200L);
+			}
+		});
+
+		int runs = 0;
+		while (!isRemoved("healthy-0") && runs < 5) {
+			attempts.clear();
+			job.pruneExpiredEvidence();
+			runs++;
+			if (runs > 1) {
+				long retriedFailing = attempts.stream().filter(failingKeys::contains).count();
+				assertTrue(retriedFailing > 0);
+			}
+		}
+
+		assertTrue(isRemoved("healthy-0"));
+		assertTrue(runs <= 3, "runs: " + runs);
+	}
+
+	@Test
+	void retryPhase_stopsAfterItsShareOfTheBudget_andResumesWithTheRowsNotReached() throws Exception {
+		config.setEvidenceRetentionDays(1);
+		int rows = 100;
+		List<String> keys = new ArrayList<>();
+		for (int i = 0; i < rows; i++) {
+			String key = traceKeys.recordKey(insert("failing-" + i, 1_000L + i).getIdentity());
+			keys.add(key);
+			store.failRemoveRecordContent(key);
+		}
+		for (int i = 0; i < rows; i++) {
+			insert("healthy-" + i, 100_000L + i);
+		}
+		Set<String> failingKeys = new HashSet<>(keys);
+		store.setBeforeRemoveRecordContent(key -> {
+			if (!failingKeys.contains(key)) {
+				clock.advance(1_000L);
+			}
+		});
+
+		job.pruneExpiredEvidence();
+
+		assertEquals(rows, job.pendingRetryCount());
+		assertTrue(liveCountWithPrefix("healthy-", rows) > 0);
+		List<String> attempts = new ArrayList<>();
+		store.setBeforeRemoveRecordContent(key -> {
+			attempts.add(key);
+			clock.advance(1_000L);
+		});
+
+		job.pruneExpiredEvidence();
+
+		int retried = (int) (TraceEvidenceRetention.RETRY_BUDGET_MS / 1_000L) + 1;
+		assertEquals(keys.subList(0, retried), attempts.subList(0, retried));
+		assertEquals(retried, attempts.stream().filter(failingKeys::contains).count());
+		attempts.clear();
+
+		job.pruneExpiredEvidence();
+
+		assertEquals(keys.get(retried), attempts.get(0));
+	}
+
+	@Test
+	void sameRowIsNeverAttemptedTwiceInOneRun() throws Exception {
+		config.setEvidenceRetentionDays(1);
+		int failing = TraceEvidenceRetention.BATCH_LIMIT + 50;
+		for (int i = 0; i < failing; i++) {
+			store.failRemoveRecordContent(traceKeys.recordKey(insert("failing-" + i, 1_000L + i).getIdentity()));
+		}
+		job.pruneExpiredEvidence();
+		Map<String, Integer> attempts = new HashMap<>();
+		store.setBeforeRemoveRecordContent(key -> attempts.merge(key, 1, Integer::sum));
+
+		job.pruneExpiredEvidence();
+
+		assertEquals(failing, attempts.size());
+		assertTrue(attempts.values().stream().allMatch(count -> count == 1));
+	}
+
+	@Test
+	void retrySet_isCappedAtTheBatchLimit() throws Exception {
+		config.setEvidenceRetentionDays(1);
+		int failing = TraceEvidenceRetention.BATCH_LIMIT + 50;
+		for (int i = 0; i < failing; i++) {
+			store.failRemoveRecordContent(traceKeys.recordKey(insert("failing-" + i, 1_000L + i).getIdentity()));
+		}
+
+		job.pruneExpiredEvidence();
+		assertEquals(TraceEvidenceRetention.BATCH_LIMIT, job.pendingRetryCount());
+
+		job.pruneExpiredEvidence();
+		assertEquals(TraceEvidenceRetention.BATCH_LIMIT, job.pendingRetryCount());
+	}
+
+	@Test
+	void failedRow_leavesTheRetrySetAfterASuccessfulRetry() throws Exception {
+		config.setEvidenceRetentionDays(1);
+		for (int i = 0; i < 3; i++) {
+			store.failRemoveRecordContent(traceKeys.recordKey(insert("failing-" + i, 1_000L + i).getIdentity()));
+		}
+		job.pruneExpiredEvidence();
+		assertEquals(3, job.pendingRetryCount());
+
+		store.clearRemoveRecordContentFailures();
+
+		assertEquals(3, job.pruneExpiredEvidence());
+		assertEquals(0, job.pendingRetryCount());
+	}
+
+	@Test
+	void failedRow_leavesTheRetrySetOnAnyOutcomeThatIsNotAnException() throws Exception {
+		config.setEvidenceRetentionDays(1);
+		RetentionCandidate candidate = new RetentionCandidate("key-1", DOMAIN, 1_000L);
+		for (RetentionOutcome outcome : RetentionOutcome.values()) {
+			TraceStore mocked = mock(TraceStore.class);
+			when(mocked.findRecordsForRetention(anyLong(), any(), anyInt())).thenAnswer(inv -> inv.getArgument(1) == null
+					? java.util.Collections.singletonList(candidate) : java.util.Collections.emptyList());
+			when(mocked.removeRecordContent(eq("key-1"), anyLong(), anyLong()))
+					.thenThrow(new TraceStorageException("test_fail", "Forced test failure")).thenReturn(outcome);
+			TraceEvidenceRetention instance = newJob(mocked, mock(Logger.class));
+
+			instance.pruneExpiredEvidence();
+			assertEquals(1, instance.pendingRetryCount(), outcome.name());
+			instance.pruneExpiredEvidence();
+
+			assertEquals(0, instance.pendingRetryCount(), outcome.name());
+			verify(mocked, times(2)).removeRecordContent(eq("key-1"), anyLong(), anyLong());
+		}
+	}
+
+	@Test
+	void disabling_clearsTheRetrySet() throws Exception {
+		config.setEvidenceRetentionDays(1);
+		store.failRemoveRecordContent(traceKeys.recordKey(insert("failing-0", 1_000L).getIdentity()));
+		job.pruneExpiredEvidence();
+		assertEquals(1, job.pendingRetryCount());
+
+		config.setEvidenceRetentionDays(0);
+		job.pruneExpiredEvidence();
+
+		assertEquals(0, job.pendingRetryCount());
 	}
 
 	@Test

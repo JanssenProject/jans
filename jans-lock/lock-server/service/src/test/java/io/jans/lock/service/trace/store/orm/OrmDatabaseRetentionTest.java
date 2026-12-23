@@ -16,6 +16,7 @@ import java.lang.reflect.Field;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -224,6 +225,39 @@ class OrmDatabaseRetentionTest {
 		assertEquals(1, store.findRecordsByPolicy(domain,
 				new PolicyRecordQuery("store-ret", null, null, null, null), 0, 10).size());
 		assertFalse(store.findRecord(young.getIdentity()).get().isRemoved());
+	}
+
+	@Test
+	void testKeysetPaging_ResumesInsideOneMillisecondInRecordKeyOrder() throws Exception {
+		long cutoffMs = 10_000L;
+		List<RetentionCandidate> expected = new ArrayList<>();
+		long[] keys = { 1_001L, 1_002L, 1_002L, 1_002L, 1_002L, 1_002L, 1_002L, 1_003L, 1_004L };
+		for (int i = 0; i < keys.length; i++) {
+			StoredTraceRecord record = fullRecord("rec-page-" + i, i + 1L, keys[i]);
+			store.insertRecord(record);
+			expected.add(new RetentionCandidate(traceKeys.recordKey(record.getIdentity()), domain, keys[i]));
+		}
+		expected.sort(Comparator.comparingLong(RetentionCandidate::getRetentionKeyMs)
+				.thenComparing(RetentionCandidate::getRecordKey));
+
+		for (int pageSize = 1; pageSize <= 5; pageSize++) {
+			List<RetentionCandidate> seen = new ArrayList<>();
+			RetentionCandidate cursor = null;
+			for (int guard = 0; guard < 20; guard++) {
+				capture.clear();
+				List<RetentionCandidate> page = ownOnly(store.findRecordsForRetention(cutoffMs, cursor, pageSize));
+				if (guard == 0 && pageSize == 4) {
+					capture.print("retention keyset page");
+				}
+				if (page.isEmpty()) {
+					break;
+				}
+				assertTrue(page.size() <= pageSize, "page size " + pageSize);
+				seen.addAll(page);
+				cursor = page.get(page.size() - 1);
+			}
+			assertEquals(expected, seen, "page size " + pageSize);
+		}
 	}
 
 	private List<RetentionCandidate> ownOnly(List<RetentionCandidate> candidates) {

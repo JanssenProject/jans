@@ -9,7 +9,9 @@ package io.jans.lock.service.trace.retention;
 import java.time.Clock;
 import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
@@ -44,10 +46,18 @@ import jakarta.inject.Inject;
  * share one millisecond, so failed rows never hide the healthy rows behind them. When a run ends on the
  * budget, the cursor is kept in this instance and the next run resumes right after it, so a prefix of
  * slow or failing rows cannot take every run. The cursor is cleared when a run reaches the end of the due
- * range (an empty or a short page); the next run then starts at the oldest row again and tries the rows
- * that failed in the earlier pass once more. A row is attempted at most once per pass. The cursor is
- * held per node in memory: a restart or a disabled job loses it, and the scan starts at the oldest row.
- * A run that starts while another run of the same instance is still working returns at once.
+ * range (an empty or a short page); the next run then starts at the oldest row again.
+ *
+ * <p>Under a backlog that ends every run on the budget the cursor may take long to wrap around, so this
+ * instance also remembers the rows that failed, at most {@value #BATCH_LIMIT}, in the order they failed.
+ * Each run retries them first, in that order, for at most {@value #RETRY_BUDGET_MS} ms
+ * ({@value #RETRY_SHARE_PERCENT} percent of the run budget); the rest of the budget goes to the cursor
+ * scan. A row that fails again moves to the end of the list, and a row that was not reached keeps its
+ * place, so the same rows do not take the share every run. A row leaves the list when its removal
+ * returns without an exception, whatever the outcome. A row is attempted at most once per run. A failure
+ * beyond the cap is not remembered: that row waits until the cursor wraps around. The cursor and the list
+ * are held per node in memory: a restart or a disabled job loses them, and the scan starts at the oldest
+ * row. A run that starts while another run of the same instance is still working returns at once.
  * The logs never carry record content.
  *
  * @author Yuriy Movchan
@@ -58,6 +68,10 @@ public class TraceEvidenceRetention {
 	public static final int BATCH_LIMIT = 500;
 
 	public static final long RUN_BUDGET_MS = 60_000L;
+
+	public static final int RETRY_SHARE_PERCENT = 25;
+
+	public static final long RETRY_BUDGET_MS = RUN_BUDGET_MS * RETRY_SHARE_PERCENT / 100;
 
 	private static final long DAY_MS = 86_400_000L;
 
@@ -78,6 +92,8 @@ public class TraceEvidenceRetention {
 
 	private final AtomicReference<RetentionCandidate> resumeCursor = new AtomicReference<>();
 
+	private final Map<String, RetentionCandidate> failedRows = new LinkedHashMap<>();
+
 	/**
 	 * Runs one pass of the job.
 	 *
@@ -88,6 +104,9 @@ public class TraceEvidenceRetention {
 		long retentionMs = effectiveRetentionMs(config);
 		if (retentionMs <= 0) {
 			resumeCursor.set(null);
+			synchronized (failedRows) {
+				failedRows.clear();
+			}
 			return 0;
 		}
 		if (!running.compareAndSet(false, true)) {
@@ -110,11 +129,22 @@ public class TraceEvidenceRetention {
 		long startMs = clock.millis();
 		long cutoffMs = startMs - retentionMs;
 		long deadlineMs = startMs + RUN_BUDGET_MS;
-		Set<String> failedKeys = new HashSet<>();
+		Pass pass = new Pass(cutoffMs);
+		Set<String> retried = new HashSet<>();
+		List<RetentionCandidate> retry;
+		synchronized (failedRows) {
+			retry = new ArrayList<>(failedRows.values());
+		}
+		long retryDeadlineMs = startMs + RETRY_BUDGET_MS;
+		for (RetentionCandidate candidate : retry) {
+			if (clock.millis() > retryDeadlineMs) {
+				break;
+			}
+			retried.add(candidate.getRecordKey());
+			pass.attempt(candidate);
+		}
+
 		RetentionCandidate cursor = resumeCursor.get();
-		int removed = 0;
-		int skipped = 0;
-		RuntimeException firstFailure = null;
 		boolean budgetExhausted = false;
 		try {
 			while (!budgetExhausted) {
@@ -129,19 +159,8 @@ public class TraceEvidenceRetention {
 						break;
 					}
 					cursor = candidate;
-					try {
-						RetentionOutcome outcome = store.removeRecordContent(candidate.getRecordKey(), cutoffMs,
-								clock.millis());
-						if (outcome == RetentionOutcome.REMOVED) {
-							removed++;
-						} else {
-							skipped++;
-						}
-					} catch (RuntimeException ex) {
-						failedKeys.add(candidate.getRecordKey());
-						if (firstFailure == null) {
-							firstFailure = ex;
-						}
+					if (!retried.contains(candidate.getRecordKey())) {
+						pass.attempt(candidate);
 					}
 				}
 				if (!budgetExhausted && page.size() < BATCH_LIMIT) {
@@ -153,15 +172,68 @@ public class TraceEvidenceRetention {
 			resumeCursor.set(cursor);
 		}
 
-		if (removed > 0 || skipped > 0 || !failedKeys.isEmpty()) {
+		if (pass.removed > 0 || pass.skipped > 0 || !pass.failedKeys.isEmpty()) {
 			log.info("TRACE evidence retention: removed={}, skipped={}, failed={}, cutoff_ms={}, budget_exhausted={}",
-					removed, skipped, failedKeys.size(), cutoffMs, budgetExhausted);
+					pass.removed, pass.skipped, pass.failedKeys.size(), cutoffMs, budgetExhausted);
 		}
-		if (firstFailure != null) {
-			log.warn("TRACE evidence retention: {} records failed, first failure follows", failedKeys.size(),
-					firstFailure);
+		if (pass.firstFailure != null) {
+			log.warn("TRACE evidence retention: {} records failed, first failure follows", pass.failedKeys.size(),
+					pass.firstFailure);
 		}
-		return removed;
+		return pass.removed;
+	}
+
+	/**
+	 * @return how many failed rows this instance remembers for the next run; for tests
+	 */
+	int pendingRetryCount() {
+		synchronized (failedRows) {
+			return failedRows.size();
+		}
+	}
+
+	private final class Pass {
+
+		private final long cutoffMs;
+
+		private final Set<String> failedKeys = new HashSet<>();
+
+		private int removed;
+
+		private int skipped;
+
+		private RuntimeException firstFailure;
+
+		Pass(long cutoffMs) {
+			this.cutoffMs = cutoffMs;
+		}
+
+		void attempt(RetentionCandidate candidate) {
+			String key = candidate.getRecordKey();
+			try {
+				RetentionOutcome outcome = store.removeRecordContent(key, cutoffMs, clock.millis());
+				if (outcome == RetentionOutcome.REMOVED) {
+					removed++;
+				} else {
+					skipped++;
+				}
+				synchronized (failedRows) {
+					failedRows.remove(key);
+				}
+			} catch (RuntimeException ex) {
+				failedKeys.add(key);
+				if (firstFailure == null) {
+					firstFailure = ex;
+				}
+				synchronized (failedRows) {
+					failedRows.remove(key);
+					if (failedRows.size() < BATCH_LIMIT) {
+						failedRows.put(key, candidate);
+					}
+				}
+			}
+		}
+
 	}
 
 	/**
