@@ -254,7 +254,7 @@ pub async fn new(config: &BootstrapConfig) -> Result<Self, InitCedarlingError>
 
 #### `authorize()`
 
-Process an authorization request whose principal, if any, the app supplies directly.
+Check authorization for a request where the app directly supplies an optional principal.
 
 ```rust
 pub async fn authorize(&self, request: RequestUnsigned) -> Result<AuthorizeResult, AuthorizeError>
