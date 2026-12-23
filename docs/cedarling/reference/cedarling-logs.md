@@ -121,8 +121,7 @@ The JSON in this document is formatted for readability but is not prettified in 
 
 #### `authorize` example
 
-For `authorize`, `principal` contains the Cedar entity type names of each principal. The `tokens` field is omitted since no JWTs are involved.
-
+For `authorize`, `principal` contains the Cedar entity type names of each principal. Cedarling omits the `tokens` field because the method does not use JWTs.
 ```json
 {
     "id": "019394db-f52b-7b06-88b8-a288670a32c1",

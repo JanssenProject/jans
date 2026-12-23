@@ -571,7 +571,7 @@ Every variant carries a `message` (diagnostic, Cedar-authored — subject to cha
 
 | Kind | Effect |
 |---|---|
-| **Batch-level** (empty `items`, empty `tokens`, JWT / status-list refresh failure, principal parse or build) | Returns `Err` at the call level; no `batch_id` issued. |
+| **Batch-level** (empty `items`, empty `tokens`, JWT / status-list refresh failure, principal parse or build) | Cedarling returns `Err` at the call level. Cedarling does not issue a `batch_id`. |
 | **Per-item** (any preceding variant except `principal_build`) | Cedarling returns `Err(BatchItemError)` at `results[i]`. Other items remain unaffected. |
 
 ### Example

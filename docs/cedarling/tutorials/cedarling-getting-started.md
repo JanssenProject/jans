@@ -9,7 +9,7 @@ tags:
 
 **Cedarling** is a lightweight, embeddable Policy Decision Point (PDP) that enables fast, fine-grained, and decentralized access control across modern applications. Built on the Rust-based [Cedar](https://cedarpolicy.com/) engine, Cedarling is designed for both client-side and server-side use, supporting environments like browsers, mobile apps, cloud-native services, and API gateways.
 
-Cedarling authorizes requests with or without tokens. The application either passes JWTs that Cedarling validates ([Token-Based Access Control (TBAC)](../quick-start/cedarling-quick-start.md#implement-rbac-using-signed-tokens-tbac)), or supplies the principal itself ([RBAC with `authorize`](../quick-start/cedarling-quick-start.md#implement-rbac-using-authorize)). In both cases, Cedarling evaluates policies locally, without a network call.
+Cedarling authorizes requests with or without tokens. The app either passes JWTs that Cedarling validates ([Token-Based Access Control (TBAC)](../quick-start/cedarling-quick-start.md#implement-rbac-using-signed-tokens-tbac)), or supplies the principal itself ([RBAC with `authorize`](../quick-start/cedarling-quick-start.md#implement-rbac-using-authorize)). In both cases, Cedarling evaluates policies locally, without a network call.
 
 You can integrate Cedarling into your application using the following language libraries:
 
@@ -189,7 +189,7 @@ Cedarling provides two authorization methods. Not sure which to use? See the [qu
 - Uses `authorize` to accept a **Principal** directly without requiring JWTs.
 - The **Context** is passed in as-is in a map-like structure.
 - The principal is optional. When omitted, Cedarling runs Cedar's partial evaluator, allowing policies that don't depend on the principal to resolve, and failing closed on residuals. See [Optional principal and partial evaluation](../reference/cedarling-authz.md#optional-principal-and-partial-evaluation).
-- Use when your application authenticates the principal itself, when the principal is a workload or service without a token, or when tokens were already validated upstream.
+- Use when your app authenticates the principal itself, when the principal is a workload or service without a token, or when tokens were already validated upstream.
 
 See the language-specific tutorials for detailed examples of both authorization methods:
 
