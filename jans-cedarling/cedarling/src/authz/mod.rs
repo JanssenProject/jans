@@ -45,6 +45,7 @@ use uuid7::Uuid;
 
 mod authorize_result;
 mod build_ctx;
+mod custom_policies;
 mod dropped_token;
 mod error_metrics;
 mod errors;
@@ -55,6 +56,7 @@ mod options;
 pub(crate) mod request;
 
 pub use authorize_result::{AuthorizeResult, MultiIssuerAuthorizeResult};
+pub use custom_policies::{CompileCustomPoliciesError, CustomPolicies};
 pub use dropped_token::{DropReason, DroppedToken};
 pub use errors::*;
 pub use options::{AuthorizeOptions, TraceContext};
