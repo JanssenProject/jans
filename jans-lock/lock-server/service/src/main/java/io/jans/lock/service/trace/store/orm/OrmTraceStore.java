@@ -694,23 +694,64 @@ public class OrmTraceStore implements TraceStore {
 	// -- evidence retention ---------------------------------------------------------------------
 
 	/*
-	 * A plain range on the indexed scan key, sorted by it and limited: the key holds received_at while
-	 * the row has content and is cleared with it, so tombstones are never visited. jans-orm has no
-	 * strict less-than filter; milliseconds are integral, so "< cutoffMs" is "<= cutoffMs - 1". The lower
-	 * bound lets the caller move past rows whose removal failed, which stay in the range.
+	 * Keyset page in (scan key, record key) order, in at most three bounded queries, none of which relies
+	 * on a secondary sort of the ORM. The scan key holds received_at while the row has content and is
+	 * cleared with it, so tombstones are never visited. jans-orm has no strict less-than or greater-than
+	 * filter: milliseconds are integral, so "< cutoffMs" is "<= cutoffMs - 1", and "key > k" is
+	 * "key >= k and not key = k".
+	 *
+	 * 1. With a cursor: the rest of the cursor millisecond, jansId above the cursor key, sorted by jansId.
+	 * 2. If the page is not full: the rows of later milliseconds, sorted by the scan key. Rows before the
+	 *    last millisecond of this read are complete groups and are ordered by record key in memory.
+	 * 3. If query 2 was full: the rows of its last millisecond, sorted by jansId, which decide which of
+	 *    them enter the page, because query 2 cuts that millisecond in an arbitrary order.
+	 *
+	 * Record keys are lowercase hex, so the database and Java agree on their order. Every filter stays on
+	 * the indexed scan key, with a range on the primary key inside one millisecond.
 	 */
 	@Override
-	public List<RetentionCandidate> findRecordsForRetention(long cutoffMs, long fromKeyMs, int limit) {
+	public List<RetentionCandidate> findRecordsForRetention(long cutoffMs, RetentionCandidate after, int limit) {
 		if (limit <= 0) {
 			return Collections.emptyList();
 		}
-		Filter filter = Filter.createANDFilter(
-				Filter.createGreaterOrEqualFilter(ATTR_RETENTION_KEY_MS, fromKeyMs),
-				Filter.createLessOrEqualFilter(ATTR_RETENTION_KEY_MS, cutoffMs - 1));
+		long upperMs = cutoffMs - 1;
+		List<RetentionCandidate> page = new ArrayList<>();
+		long windowStart = Long.MIN_VALUE;
+		if (after != null) {
+			if (after.getRetentionKeyMs() > upperMs) {
+				return Collections.emptyList();
+			}
+			Filter sameMs = Filter.createANDFilter(
+					Filter.createEqualityFilter(ATTR_RETENTION_KEY_MS, after.getRetentionKeyMs()),
+					Filter.createGreaterOrEqualFilter(ATTR_ID, after.getRecordKey()),
+					Filter.createNOTFilter(Filter.createEqualityFilter(ATTR_ID, after.getRecordKey())));
+			page.addAll(retentionRows(sameMs, ATTR_ID, limit));
+			windowStart = after.getRetentionKeyMs() + 1;
+		}
+		int remaining = limit - page.size();
+		if (remaining > 0 && windowStart <= upperMs) {
+			Filter window = Filter.createANDFilter(Filter.createGreaterOrEqualFilter(ATTR_RETENTION_KEY_MS, windowStart),
+					Filter.createLessOrEqualFilter(ATTR_RETENTION_KEY_MS, upperMs));
+			List<RetentionCandidate> byKey = retentionRows(window, ATTR_RETENTION_KEY_MS, remaining);
+			if (byKey.size() < remaining) {
+				page.addAll(sortByKeyThenRecord(byKey));
+			} else {
+				long lastMs = byKey.get(byKey.size() - 1).getRetentionKeyMs();
+				List<RetentionCandidate> complete = new ArrayList<>(byKey);
+				complete.removeIf(row -> row.getRetentionKeyMs() == lastMs);
+				page.addAll(sortByKeyThenRecord(complete));
+				Filter lastGroup = Filter.createEqualityFilter(ATTR_RETENTION_KEY_MS, lastMs);
+				page.addAll(retentionRows(lastGroup, ATTR_ID, remaining - complete.size()));
+			}
+		}
+		return page;
+	}
+
+	private List<RetentionCandidate> retentionRows(Filter filter, String sortBy, int limit) {
 		List<TraceRecordRetentionEntry> entries;
 		try {
 			entries = persistenceEntryManager.findEntries(recordsBase(), TraceRecordRetentionEntry.class, filter,
-					RETENTION_SCAN_ATTRIBUTES, ATTR_RETENTION_KEY_MS, SortOrder.ASCENDING, 0, limit, limit);
+					RETENTION_SCAN_ATTRIBUTES, sortBy, SortOrder.ASCENDING, 0, limit, limit);
 		} catch (BasePersistenceException e) {
 			throw new TraceStorageException("read_failed", "Failed to read records due for evidence retention", e);
 		}
@@ -721,6 +762,13 @@ public class OrmTraceStore implements TraceStore {
 			}
 		}
 		return result;
+	}
+
+	private static List<RetentionCandidate> sortByKeyThenRecord(List<RetentionCandidate> rows) {
+		List<RetentionCandidate> sorted = new ArrayList<>(rows);
+		sorted.sort(Comparator.comparingLong(RetentionCandidate::getRetentionKeyMs)
+				.thenComparing(RetentionCandidate::getRecordKey));
+		return sorted;
 	}
 
 	/*

@@ -366,19 +366,37 @@ class TraceEvidenceRetentionTest extends BaseLockServiceTest {
 	}
 
 	@Test
-	void fullBatchOfFailingRowsOnOneMillisecond_endsTheRunWithoutRepeatingAttempts() throws Exception {
+	void failingPagesOnOneMillisecond_doNotHideHealthyRowsThatSortAfterThem() throws Exception {
 		config.setEvidenceRetentionDays(1);
-		int rows = 2 * TraceEvidenceRetention.BATCH_LIMIT;
-		for (int i = 0; i < rows; i++) {
-			store.failRemoveRecordContent(traceKeys.recordKey(insert("tie-" + i, 5_000L).getIdentity()));
+		int failing = 2 * TraceEvidenceRetention.BATCH_LIMIT;
+		int healthy = 30;
+		Map<String, String> idByKey = new HashMap<>();
+		for (int i = 0; i < failing + healthy; i++) {
+			String id = "tie-" + i;
+			idByKey.put(traceKeys.recordKey(insert(id, 5_000L).getIdentity()), id);
+		}
+		List<String> sortedKeys = new ArrayList<>(idByKey.keySet());
+		java.util.Collections.sort(sortedKeys);
+		List<String> healthyIds = new ArrayList<>();
+		for (int i = 0; i < sortedKeys.size(); i++) {
+			if (i < failing) {
+				store.failRemoveRecordContent(sortedKeys.get(i));
+			} else {
+				healthyIds.add(idByKey.get(sortedKeys.get(i)));
+			}
 		}
 		Map<String, Integer> attempts = new HashMap<>();
 		store.setBeforeRemoveRecordContent(key -> attempts.merge(key, 1, Integer::sum));
 
-		assertEquals(0, job.pruneExpiredEvidence());
+		assertEquals(healthy, job.pruneExpiredEvidence());
 
-		assertFalse(attempts.isEmpty());
+		for (String id : healthyIds) {
+			assertTrue(isRemoved(id));
+		}
+		assertEquals(failing + healthy, attempts.size());
 		assertTrue(attempts.values().stream().allMatch(count -> count == 1));
+		verify(log).info(contains("TRACE evidence retention: removed="), eq(healthy), eq(0), eq(failing), any(),
+				eq(false));
 	}
 
 	@Test

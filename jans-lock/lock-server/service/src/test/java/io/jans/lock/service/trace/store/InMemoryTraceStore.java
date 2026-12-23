@@ -477,19 +477,27 @@ public class InMemoryTraceStore implements TraceStore {
 	}
 
 	@Override
-	public List<RetentionCandidate> findRecordsForRetention(long cutoffMs, long fromKeyMs, int limit) {
+	public List<RetentionCandidate> findRecordsForRetention(long cutoffMs, RetentionCandidate after, int limit) {
 		if (limit <= 0) {
 			return Collections.emptyList();
 		}
 		return recordsByKey.entrySet().stream()
 				.filter(e -> !e.getValue().isRemoved() && e.getValue().getReceipt().getReceivedAtMs() <= cutoffMs - 1
-						&& e.getValue().getReceipt().getReceivedAtMs() >= fromKeyMs)
+						&& isAfter(e.getValue().getReceipt().getReceivedAtMs(), e.getKey(), after))
 				.sorted(Comparator
 						.comparingLong((Map.Entry<String, StoredTraceRecord> e) -> e.getValue().getReceipt().getReceivedAtMs())
 						.thenComparing(Map.Entry::getKey))
 				.limit(limit).map(e -> new RetentionCandidate(e.getKey(), e.getValue().getIdentity().getDomainId(),
 						e.getValue().getReceipt().getReceivedAtMs()))
 				.collect(Collectors.toList());
+	}
+
+	private static boolean isAfter(long keyMs, String recordKey, RetentionCandidate after) {
+		if (after == null) {
+			return true;
+		}
+		return keyMs > after.getRetentionKeyMs()
+				|| (keyMs == after.getRetentionKeyMs() && recordKey.compareTo(after.getRecordKey()) > 0);
 	}
 
 	@Override

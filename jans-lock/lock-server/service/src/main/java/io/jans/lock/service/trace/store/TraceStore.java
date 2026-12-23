@@ -196,17 +196,20 @@ public interface TraceStore {
 	/**
 	 * The retention scan, across every evidence domain like {@link #findPendingReceiptsOlderThan}: record
 	 * rows that still hold content and were received strictly before {@code cutoffMs} (a record received
-	 * exactly at {@code cutoffMs} is excluded) and not before {@code fromKeyMs} (inclusive, so rows that
-	 * share the millisecond of the last row of an earlier batch are returned again). A tombstone is never
-	 * returned. Reads no record content.
+	 * exactly at {@code cutoffMs} is excluded). A tombstone is never returned. Reads no record content.
 	 *
-	 * @param fromKeyMs the lowest scan key to return, epoch milliseconds; the caller moves it forward to
-	 *        pass rows it has already attempted
-	 * @return at most {@code limit} candidates, oldest first by the time Lock received them, in no defined
-	 *         order among rows of the same millisecond; empty when {@code limit} is not positive
+	 * <p>The order is total and stable: by the time Lock received the record, then by record key (lowercase
+	 * hex). {@code after} is a keyset cursor in that order, so a caller pages through the rows, also
+	 * through a group of rows that share one millisecond, and a row it has already attempted, removed or
+	 * not, is never returned again.
+	 *
+	 * @param after the last candidate of the previous page, or {@code null} to start at the oldest row;
+	 *        only its record key and scan key are used
+	 * @return at most {@code limit} candidates that sort strictly after {@code after}, oldest first; empty
+	 *         when {@code limit} is not positive
 	 * @throws TraceStorageException on a persistence failure
 	 */
-	List<RetentionCandidate> findRecordsForRetention(long cutoffMs, long fromKeyMs, int limit);
+	List<RetentionCandidate> findRecordsForRetention(long cutoffMs, RetentionCandidate after, int limit);
 
 	/**
 	 * Turns one record row into a tombstone by compare-and-swap: re-reads the row and, only while it still

@@ -189,7 +189,7 @@ class OrmDatabaseRetentionTest {
 		}
 
 		capture.clear();
-		List<RetentionCandidate> due = ownOnly(store.findRecordsForRetention(cutoffMs, 0L, 500));
+		List<RetentionCandidate> due = ownOnly(store.findRecordsForRetention(cutoffMs, null, 500));
 		capture.print("retention scan");
 		assertEquals(Arrays.asList(1_001L, 1_002L, 1_003L),
 				due.stream().map(RetentionCandidate::getRetentionKeyMs).collect(Collectors.toList()));
@@ -207,7 +207,7 @@ class OrmDatabaseRetentionTest {
 				store.removeRecordContent(traceKeys.recordKey(young.getIdentity()), cutoffMs, 6_000L));
 		assertEquals(RetentionOutcome.NOT_FOUND, store.removeRecordContent(
 				traceKeys.recordKey(new RecordIdentity(domain, "producer-ret", "rec-unknown")), cutoffMs, 6_000L));
-		assertTrue(ownOnly(store.findRecordsForRetention(cutoffMs, 0L, 500)).isEmpty());
+		assertTrue(ownOnly(store.findRecordsForRetention(cutoffMs, null, 500)).isEmpty());
 
 		StoredTraceRecord tombstone = store.findRecord(old.get(0).getIdentity()).get();
 		assertTrue(tombstone.isRemoved());

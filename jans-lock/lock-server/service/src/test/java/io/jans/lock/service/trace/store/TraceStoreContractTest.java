@@ -12,6 +12,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.Date;
@@ -811,20 +812,56 @@ public abstract class TraceStoreContractTest {
 			store.insertRecord(r);
 		}
 
-		List<RetentionCandidate> due = store.findRecordsForRetention(2010L, 0L, 10);
+		List<RetentionCandidate> due = store.findRecordsForRetention(2010L, null, 10);
 
 		assertEquals(Arrays.asList(new RetentionCandidate(key(r2), "other-domain", 2001L),
 				new RetentionCandidate(key(r3), DOMAIN, 2002L), new RetentionCandidate(key(r1), DOMAIN, 2003L)), due);
-		assertEquals(Arrays.asList(key(r2), key(r3)), store.findRecordsForRetention(2010L, 0L, 2).stream()
+		assertEquals(Arrays.asList(key(r2), key(r3)), store.findRecordsForRetention(2010L, null, 2).stream()
 				.map(RetentionCandidate::getRecordKey).collect(Collectors.toList()));
-		assertEquals(4, store.findRecordsForRetention(2011L, 0L, 10).size());
-		assertTrue(store.findRecordsForRetention(2001L, 0L, 10).isEmpty());
-		assertTrue(store.findRecordsForRetention(2010L, 0L, 0).isEmpty());
-		assertEquals(Arrays.asList(key(r3), key(r1)), store.findRecordsForRetention(2010L, 2002L, 10).stream()
+		assertEquals(4, store.findRecordsForRetention(2011L, null, 10).size());
+		assertTrue(store.findRecordsForRetention(2001L, null, 10).isEmpty());
+		assertTrue(store.findRecordsForRetention(2010L, null, 0).isEmpty());
+		assertEquals(Arrays.asList(key(r3), key(r1)), store.findRecordsForRetention(2010L, due.get(0), 10).stream()
 				.map(RetentionCandidate::getRecordKey).collect(Collectors.toList()));
-		assertEquals(Collections.singletonList(key(r1)), store.findRecordsForRetention(2010L, 2003L, 10).stream()
+		assertEquals(Collections.singletonList(key(r1)), store.findRecordsForRetention(2010L, due.get(1), 10).stream()
 				.map(RetentionCandidate::getRecordKey).collect(Collectors.toList()));
-		assertTrue(store.findRecordsForRetention(2010L, 2004L, 10).isEmpty());
+		assertTrue(store.findRecordsForRetention(2010L, due.get(2), 10).isEmpty());
+		assertTrue(store.findRecordsForRetention(2002L, due.get(1), 10).isEmpty());
+	}
+
+	@Test
+	void testFindRecordsForRetention_pagesThroughOneMillisecondByRecordKey() throws Exception {
+		List<StoredTraceRecord> sameMs = new ArrayList<>();
+		for (int i = 0; i < 5; i++) {
+			sameMs.add(withContent("domain-tie-" + i, "record-tie-" + i, 5L));
+		}
+		StoredTraceRecord later = withContent(DOMAIN, "record-later", 6L);
+		StoredTraceRecord earlier = withContent(DOMAIN, "record-earlier", 4L);
+		for (StoredTraceRecord r : sameMs) {
+			store.insertRecord(r);
+		}
+		store.insertRecord(later);
+		store.insertRecord(earlier);
+		List<String> tieKeys = sameMs.stream().map(r -> key(r)).sorted().collect(Collectors.toList());
+		List<String> expected = new ArrayList<>();
+		expected.add(key(earlier));
+		expected.addAll(tieKeys);
+		expected.add(key(later));
+
+		for (int pageSize = 1; pageSize <= 4; pageSize++) {
+			List<String> paged = new ArrayList<>();
+			RetentionCandidate after = null;
+			while (true) {
+				List<RetentionCandidate> page = store.findRecordsForRetention(9999L, after, pageSize);
+				assertTrue(page.size() <= pageSize);
+				if (page.isEmpty()) {
+					break;
+				}
+				page.forEach(c -> paged.add(c.getRecordKey()));
+				after = page.get(page.size() - 1);
+			}
+			assertEquals(expected, paged, "page size " + pageSize);
+		}
 	}
 
 	@Test
@@ -836,7 +873,7 @@ public abstract class TraceStoreContractTest {
 
 		assertEquals(RetentionOutcome.REMOVED, store.removeRecordContent(key(r1), 2003L, 5000L));
 
-		assertEquals(Collections.singletonList(key(r2)), store.findRecordsForRetention(9999L, 0L, 10).stream()
+		assertEquals(Collections.singletonList(key(r2)), store.findRecordsForRetention(9999L, null, 10).stream()
 				.map(RetentionCandidate::getRecordKey).collect(Collectors.toList()));
 	}
 
