@@ -77,7 +77,7 @@ Speaking about Cedarling, it interacts with outside world mainly using 3 interfa
 
 - **Cedarling::authorize**
 
-   Handles authorization requests with an optional principal that the application supplies directly.
+   Handles authorization requests with an optional principal that the app supplies directly.
     
    ```declarative
    #[uniffi::method]

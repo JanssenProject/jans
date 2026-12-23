@@ -209,7 +209,7 @@ pub struct BootstrapConfig {
 
 #### `RequestUnsigned`
 
-Request for `authorize`, with the principal supplied by the application. `principal` is optional — when `None`, Cedarling evaluates the request with Cedar's partial evaluator and fails closed on any residual policy that could otherwise permit the request.
+Request for `authorize`, with the principal supplied by the app. The `principal` field is optional. When `principal` is `None`, Cedarling evaluates the request with Cedar's partial evaluator and fails closed on any residual policy that could otherwise permit the request.
 
 ```rust
 pub struct RequestUnsigned {
@@ -254,7 +254,7 @@ pub async fn new(config: &BootstrapConfig) -> Result<Self, InitCedarlingError>
 
 #### `authorize()`
 
-Authorize a request whose principal, if any, the application supplies directly.
+Process an authorization request whose principal, if any, the app supplies directly.
 
 ```rust
 pub async fn authorize(&self, request: RequestUnsigned) -> Result<AuthorizeResult, AuthorizeError>
