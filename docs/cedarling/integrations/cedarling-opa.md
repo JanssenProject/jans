@@ -209,7 +209,7 @@ An example of an AuthZen request for multi-issuer authorization:
 }
 ```
 
-The same method is used for `authorize`. Each entity has to be provided in JSON format in the properties field. For example:
+Use the same method for `authorize`. Provide each entity in JSON format in the `properties` field. For example:
 
 ```json title="AuthZen authorize evaluation payload"
 {

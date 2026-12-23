@@ -14,7 +14,7 @@ tags:
 This quick start guide shows how to test authorization of a user action using the Cedarling. We cover two authorization approaches:
 
 1. **[RBAC using signed tokens (TBAC)](#implement-rbac-using-signed-tokens-tbac)**: uses `authorize_multi_issuer`. The Cedarling validates JWTs from trusted identity providers.
-2. **[RBAC using `authorize`](#implement-rbac-using-authorize)**: uses `authorize`. The application supplies the principal, for example from its own login, or for a workload or service without a token.
+2. **[RBAC using `authorize`](#implement-rbac-using-authorize)**: uses `authorize`. The app supplies the principal, for example from its own login, or for a workload or service without a token.
 
 Not sure which to choose? See the [decision guide](../reference/cedarling-authz.md#which-authorization-method-should-i-use).
 
@@ -299,7 +299,7 @@ To test the negative case, we will do the following:
 
 In this section, we will see how to implement role-based access control using the Cedarling when the information about the principal is supplied by the host application.
 
-This method uses `authorize`. The Cedarling evaluates the principal that the application supplies and does not validate JWTs. Use it when your application authenticates the principal itself, or when the principal is a workload or service without a token.
+This method uses `authorize`. The Cedarling evaluates the principal that the app supplies without performing JWT validation. Use it when the app authenticates the principal itself, or when the principal is a workload or service without a token.
 
 ### Prerequisite
 

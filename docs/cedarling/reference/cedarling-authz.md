@@ -26,9 +26,9 @@ Designer. This is a free developer tool hosted by [Gluu](https://gluu.org).
 An authorization request contains the action, the resource, the context (optional for
 `authorize_multi_issuer`), and the identity data in one of two forms:
 
-* With `authorize`, the application supplies the principal as entity data, or omits it. See
+* With `authorize`, the app supplies the principal as entity data, or omits it. See
   [Authorization (authorize)](#authorization-authorize).
-* With `authorize_multi_issuer`, the application passes tokens and no principal. The Cedarling
+* With `authorize_multi_issuer`, the app passes tokens and no principal. The Cedarling
   validates each token and turns it into a Cedar entity under `context.tokens`, named after its
   trusted issuer and token type (for example `context.tokens.bar_access_token`). Policies read
   the caller's identity from these token entities. See
@@ -56,8 +56,7 @@ Cedarling provides two authorization methods. Choose the one that fits your depl
 | **JWT validation** | Yes — signature and status validation; `exp`/`nbf` are checked when present and required when listed in `required_claims` | No — accepts raw entity data as-is |
 | **Principal source** | None — validated tokens become entities in `context.tokens` | Supplied directly by the application |
 | **Typical scenarios** | Apps with OIDC/OAuth IDPs, federation, API gateways | Workloads and agents whose identity the host system already established, service-to-service with upstream verification, custom auth flows |
-| **Trust** | By default, Cedarling verifies token authenticity itself | Cedarling trusts the calling application |
-
+| **Trust** | By default, Cedarling verifies token authenticity itself | Cedarling relies on the principal identity supplied by the calling app |
 ## Multi-issuer authorization (authorize_multi_issuer)
 
 The `authorize_multi_issuer` method enables authorization decisions based on multiple JWT tokens from different issuers in a single request.
