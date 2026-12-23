@@ -31,8 +31,9 @@ public enum LinkReason {
 	MULTIPLE_CANDIDATES("multiple_candidates"),
 
 	/**
-	 * MVP+1 §7.2 and LOCK-16: the reason of every {@link LinkStatus#REMOVED} link. The target was received and
-	 * its content was removed by evidence retention, unlike {@link #RECORD_NOT_RECEIVED}.
+	 * MVP+1 §7.2 and LOCK-16: the reason of every {@link LinkStatus#REMOVED} link. Evidence retention removed the
+	 * content of the target, or the content of the source record that held the reference to the target, unlike
+	 * {@link #RECORD_NOT_RECEIVED}, where the target never arrived.
 	 */
 	RETENTION("retention");
 

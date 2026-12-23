@@ -20,7 +20,7 @@ public enum LinkStatus {
 
 	CONFLICT("conflict"),
 
-	/** MVP+1 §7.2 and LOCK-16: evidence retention removed the content of the target, always with {@link LinkReason#RETENTION}. */
+	/** MVP+1 §7.2 and LOCK-16: evidence retention removed the content of the target or of the source record that held the reference, always with {@link LinkReason#RETENTION}. */
 	REMOVED("removed");
 
 	private final String wireValue;

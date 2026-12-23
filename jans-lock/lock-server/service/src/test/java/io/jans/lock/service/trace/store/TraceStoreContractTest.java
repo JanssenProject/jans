@@ -811,15 +811,20 @@ public abstract class TraceStoreContractTest {
 			store.insertRecord(r);
 		}
 
-		List<RetentionCandidate> due = store.findRecordsForRetention(2010L, 10);
+		List<RetentionCandidate> due = store.findRecordsForRetention(2010L, 0L, 10);
 
 		assertEquals(Arrays.asList(new RetentionCandidate(key(r2), "other-domain", 2001L),
 				new RetentionCandidate(key(r3), DOMAIN, 2002L), new RetentionCandidate(key(r1), DOMAIN, 2003L)), due);
-		assertEquals(Arrays.asList(key(r2), key(r3)), store.findRecordsForRetention(2010L, 2).stream()
+		assertEquals(Arrays.asList(key(r2), key(r3)), store.findRecordsForRetention(2010L, 0L, 2).stream()
 				.map(RetentionCandidate::getRecordKey).collect(Collectors.toList()));
-		assertEquals(4, store.findRecordsForRetention(2011L, 10).size());
-		assertTrue(store.findRecordsForRetention(2001L, 10).isEmpty());
-		assertTrue(store.findRecordsForRetention(2010L, 0).isEmpty());
+		assertEquals(4, store.findRecordsForRetention(2011L, 0L, 10).size());
+		assertTrue(store.findRecordsForRetention(2001L, 0L, 10).isEmpty());
+		assertTrue(store.findRecordsForRetention(2010L, 0L, 0).isEmpty());
+		assertEquals(Arrays.asList(key(r3), key(r1)), store.findRecordsForRetention(2010L, 2002L, 10).stream()
+				.map(RetentionCandidate::getRecordKey).collect(Collectors.toList()));
+		assertEquals(Collections.singletonList(key(r1)), store.findRecordsForRetention(2010L, 2003L, 10).stream()
+				.map(RetentionCandidate::getRecordKey).collect(Collectors.toList()));
+		assertTrue(store.findRecordsForRetention(2010L, 2004L, 10).isEmpty());
 	}
 
 	@Test
@@ -831,7 +836,7 @@ public abstract class TraceStoreContractTest {
 
 		assertEquals(RetentionOutcome.REMOVED, store.removeRecordContent(key(r1), 2003L, 5000L));
 
-		assertEquals(Collections.singletonList(key(r2)), store.findRecordsForRetention(9999L, 10).stream()
+		assertEquals(Collections.singletonList(key(r2)), store.findRecordsForRetention(9999L, 0L, 10).stream()
 				.map(RetentionCandidate::getRecordKey).collect(Collectors.toList()));
 	}
 

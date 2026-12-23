@@ -696,14 +696,17 @@ public class OrmTraceStore implements TraceStore {
 	/*
 	 * A plain range on the indexed scan key, sorted by it and limited: the key holds received_at while
 	 * the row has content and is cleared with it, so tombstones are never visited. jans-orm has no
-	 * strict less-than filter; milliseconds are integral, so "< cutoffMs" is "<= cutoffMs - 1".
+	 * strict less-than filter; milliseconds are integral, so "< cutoffMs" is "<= cutoffMs - 1". The lower
+	 * bound lets the caller move past rows whose removal failed, which stay in the range.
 	 */
 	@Override
-	public List<RetentionCandidate> findRecordsForRetention(long cutoffMs, int limit) {
+	public List<RetentionCandidate> findRecordsForRetention(long cutoffMs, long fromKeyMs, int limit) {
 		if (limit <= 0) {
 			return Collections.emptyList();
 		}
-		Filter filter = Filter.createLessOrEqualFilter(ATTR_RETENTION_KEY_MS, cutoffMs - 1);
+		Filter filter = Filter.createANDFilter(
+				Filter.createGreaterOrEqualFilter(ATTR_RETENTION_KEY_MS, fromKeyMs),
+				Filter.createLessOrEqualFilter(ATTR_RETENTION_KEY_MS, cutoffMs - 1));
 		List<TraceRecordRetentionEntry> entries;
 		try {
 			entries = persistenceEntryManager.findEntries(recordsBase(), TraceRecordRetentionEntry.class, filter,

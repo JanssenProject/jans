@@ -24,7 +24,9 @@ import java.time.Instant;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
@@ -163,6 +165,16 @@ class TraceEvidenceRetentionTest extends BaseLockServiceTest {
 		return live;
 	}
 
+	private long liveCountWithPrefix(String prefix, int count) {
+		long live = 0;
+		for (int i = 0; i < count; i++) {
+			if (!isRemoved(prefix + i)) {
+				live++;
+			}
+		}
+		return live;
+	}
+
 	@Test
 	void disabledByDefaultAndForNonPositiveValues_neverTouchesTheStore() throws Exception {
 		TraceStore untouched = mock(TraceStore.class);
@@ -275,9 +287,117 @@ class TraceEvidenceRetentionTest extends BaseLockServiceTest {
 
 		assertEquals(0, job.pruneExpiredEvidence());
 
-		assertEquals(TraceEvidenceRetention.BATCH_LIMIT, attempts.get());
-		verify(log).warn(contains("records failed"), eq(TraceEvidenceRetention.BATCH_LIMIT),
+		assertEquals(TraceEvidenceRetention.BATCH_LIMIT + 1, attempts.get());
+		verify(log).warn(contains("records failed"), eq(TraceEvidenceRetention.BATCH_LIMIT + 1),
 				any(TraceStorageException.class));
+	}
+
+	@Test
+	void failingRowsOlderThanAFullBatch_doNotBlockHealthyRowsBehindThem() throws Exception {
+		config.setEvidenceRetentionDays(1);
+		int failing = TraceEvidenceRetention.BATCH_LIMIT + 100;
+		int healthy = 30;
+		for (int i = 0; i < failing; i++) {
+			store.failRemoveRecordContent(traceKeys.recordKey(insert("failing-" + i, 1_000L + i).getIdentity()));
+		}
+		for (int i = 0; i < healthy; i++) {
+			insert("healthy-" + i, 100_000L + i);
+		}
+
+		assertEquals(healthy, job.pruneExpiredEvidence());
+
+		for (int i = 0; i < healthy; i++) {
+			assertTrue(isRemoved("healthy-" + i));
+		}
+		for (int i = 0; i < failing; i++) {
+			assertFalse(isRemoved("failing-" + i));
+		}
+		verify(log).info(contains("TRACE evidence retention: removed="), eq(healthy), eq(0), eq(failing), any(),
+				eq(false));
+	}
+
+	@Test
+	void failedRows_areAttemptedOncePerRun_andAgainAtTheNextRun() throws Exception {
+		config.setEvidenceRetentionDays(1);
+		int failing = TraceEvidenceRetention.BATCH_LIMIT + 20;
+		for (int i = 0; i < failing; i++) {
+			store.failRemoveRecordContent(traceKeys.recordKey(insert("failing-" + i, 1_000L + i).getIdentity()));
+		}
+		insert("healthy-0", 100_000L);
+		Map<String, Integer> attempts = new HashMap<>();
+		store.setBeforeRemoveRecordContent(key -> attempts.merge(key, 1, Integer::sum));
+
+		assertEquals(1, job.pruneExpiredEvidence());
+
+		assertEquals(failing + 1, attempts.size());
+		assertTrue(attempts.values().stream().allMatch(count -> count == 1));
+
+		store.clearRemoveRecordContentFailures();
+		insert("healthy-1", 100_001L);
+		attempts.clear();
+
+		assertEquals(failing + 1, job.pruneExpiredEvidence());
+
+		assertEquals(failing + 1, attempts.size());
+		assertTrue(attempts.values().stream().allMatch(count -> count == 1));
+		assertEquals(0, liveCountWithPrefix("failing-", failing));
+		assertTrue(isRemoved("healthy-1"));
+	}
+
+	@Test
+	void manyRowsOnOneMillisecond_healthyOnesAreRemoved_andTheRunEnds() throws Exception {
+		config.setEvidenceRetentionDays(1);
+		int rows = 3 * TraceEvidenceRetention.BATCH_LIMIT;
+		int failing = 0;
+		for (int i = 0; i < rows; i++) {
+			String key = traceKeys.recordKey(insert("tie-" + i, 5_000L).getIdentity());
+			if (i % 4 == 0) {
+				store.failRemoveRecordContent(key);
+				failing++;
+			}
+		}
+		AtomicLong attempts = new AtomicLong();
+		store.setBeforeRemoveRecordContent(key -> attempts.incrementAndGet());
+
+		assertEquals(rows - failing, job.pruneExpiredEvidence());
+
+		assertEquals(rows, attempts.get());
+		assertEquals(failing, liveCountWithPrefix("tie-", rows));
+	}
+
+	@Test
+	void fullBatchOfFailingRowsOnOneMillisecond_endsTheRunWithoutRepeatingAttempts() throws Exception {
+		config.setEvidenceRetentionDays(1);
+		int rows = 2 * TraceEvidenceRetention.BATCH_LIMIT;
+		for (int i = 0; i < rows; i++) {
+			store.failRemoveRecordContent(traceKeys.recordKey(insert("tie-" + i, 5_000L).getIdentity()));
+		}
+		Map<String, Integer> attempts = new HashMap<>();
+		store.setBeforeRemoveRecordContent(key -> attempts.merge(key, 1, Integer::sum));
+
+		assertEquals(0, job.pruneExpiredEvidence());
+
+		assertFalse(attempts.isEmpty());
+		assertTrue(attempts.values().stream().allMatch(count -> count == 1));
+	}
+
+	@Test
+	void runBudget_stopsTheScanAcrossBatches() throws Exception {
+		config.setEvidenceRetentionDays(1);
+		int rows = 2 * TraceEvidenceRetention.BATCH_LIMIT + 10;
+		insertOld(rows);
+		AtomicLong attempts = new AtomicLong();
+		store.setBeforeRemoveRecordContent(key -> {
+			if (attempts.incrementAndGet() == TraceEvidenceRetention.BATCH_LIMIT + 5) {
+				clock.advance(TraceEvidenceRetention.RUN_BUDGET_MS + 1);
+			}
+		});
+
+		int removed = job.pruneExpiredEvidence();
+
+		assertEquals(TraceEvidenceRetention.BATCH_LIMIT + 5, removed);
+		assertEquals(rows - removed, liveCount(rows));
+		verify(log).info(contains("TRACE evidence retention: removed="), eq(removed), eq(0), eq(0), any(), eq(true));
 	}
 
 	@Test

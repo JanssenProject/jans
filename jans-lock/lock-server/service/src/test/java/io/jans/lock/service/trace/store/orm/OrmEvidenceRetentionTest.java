@@ -177,7 +177,7 @@ class OrmEvidenceRetentionTest extends BaseLockServiceTest {
 
 		assertTrue(store.findRecord(first.getIdentity()).get().isRemoved());
 		assertTrue(store.findRecord(second.getIdentity()).get().isRemoved());
-		assertTrue(store.findRecordsForRetention(Long.MAX_VALUE, 10).isEmpty());
+		assertTrue(store.findRecordsForRetention(Long.MAX_VALUE, 0L, 10).isEmpty());
 		verify(log).info(contains("TRACE evidence retention: removed="), eq(2), eq(0), eq(0), any(), eq(false));
 	}
 

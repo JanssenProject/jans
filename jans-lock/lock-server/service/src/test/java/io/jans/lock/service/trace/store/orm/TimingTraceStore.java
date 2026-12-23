@@ -265,10 +265,10 @@ public class TimingTraceStore implements TraceStore {
 	// -- evidence retention ---------------------------------------------------------------------
 
 	@Override
-	public List<RetentionCandidate> findRecordsForRetention(long cutoffMs, int limit) {
+	public List<RetentionCandidate> findRecordsForRetention(long cutoffMs, long fromKeyMs, int limit) {
 		long start = System.nanoTime();
 		try {
-			return delegate.findRecordsForRetention(cutoffMs, limit);
+			return delegate.findRecordsForRetention(cutoffMs, fromKeyMs, limit);
 		} finally {
 			record("findRecordsForRetention", start);
 		}

@@ -37,8 +37,10 @@ import jakarta.inject.Inject;
  * the record still being due, so two replicas never clear a row twice and a concurrent flag update is
  * never lost. One run reads batches of at most {@value #BATCH_LIMIT} due records, oldest first, in random
  * order within a batch, and stops after {@value #RUN_BUDGET_MS} ms; the backlog continues at the next run.
- * A row that fails is skipped for the rest of the run, and the other rows still run. The logs never carry
- * record content.
+ * A row that fails keeps its scan key and stays in the range, so the scan moves a lower bound forward to
+ * the last key of each batch: failed rows never hide the healthy rows behind them. A row that fails is
+ * attempted once per run and tried again at the next run, and the other rows still run. The logs never
+ * carry record content.
  *
  * @author Yuriy Movchan
  */
@@ -85,19 +87,27 @@ public class TraceEvidenceRetention {
 		long cutoffMs = startMs - retentionMs;
 		long deadlineMs = startMs + RUN_BUDGET_MS;
 		Set<String> failedKeys = new HashSet<>();
+		Set<String> attemptedAtCursor = new HashSet<>();
+		long cursorMs = 0L;
 		int removed = 0;
 		int skipped = 0;
 		RuntimeException firstFailure = null;
 		boolean budgetExhausted = false;
 		while (!budgetExhausted) {
-			List<RetentionCandidate> batch = new ArrayList<>(store.findRecordsForRetention(cutoffMs, BATCH_LIMIT));
+			List<RetentionCandidate> batch = new ArrayList<>(
+					store.findRecordsForRetention(cutoffMs, cursorMs, BATCH_LIMIT));
 			if (batch.isEmpty()) {
 				break;
 			}
 			Collections.shuffle(batch);
+			long lastKeyMs = cursorMs;
 			int attempted = 0;
+			Set<String> attemptedInBatch = new HashSet<>();
 			for (RetentionCandidate candidate : batch) {
-				if (failedKeys.contains(candidate.getRecordKey())) {
+				lastKeyMs = Math.max(lastKeyMs, candidate.getRetentionKeyMs());
+			}
+			for (RetentionCandidate candidate : batch) {
+				if (attemptedAtCursor.contains(candidate.getRecordKey())) {
 					continue;
 				}
 				if (clock.millis() > deadlineMs) {
@@ -105,6 +115,7 @@ public class TraceEvidenceRetention {
 					break;
 				}
 				attempted++;
+				attemptedInBatch.add(candidate.getRecordKey());
 				try {
 					RetentionOutcome outcome = store.removeRecordContent(candidate.getRecordKey(), cutoffMs,
 							clock.millis());
@@ -120,8 +131,22 @@ public class TraceEvidenceRetention {
 					}
 				}
 			}
-			if (batch.size() < BATCH_LIMIT || attempted == 0) {
+			if (budgetExhausted || batch.size() < BATCH_LIMIT) {
 				break;
+			}
+			if (attempted == 0) {
+				cursorMs = lastKeyMs + 1;
+				attemptedAtCursor.clear();
+				continue;
+			}
+			if (lastKeyMs > cursorMs) {
+				attemptedAtCursor.clear();
+				cursorMs = lastKeyMs;
+			}
+			for (RetentionCandidate candidate : batch) {
+				if (candidate.getRetentionKeyMs() == cursorMs && attemptedInBatch.contains(candidate.getRecordKey())) {
+					attemptedAtCursor.add(candidate.getRecordKey());
+				}
 			}
 		}
 

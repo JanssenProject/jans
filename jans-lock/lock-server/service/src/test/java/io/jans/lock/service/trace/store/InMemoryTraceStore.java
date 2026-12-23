@@ -477,12 +477,13 @@ public class InMemoryTraceStore implements TraceStore {
 	}
 
 	@Override
-	public List<RetentionCandidate> findRecordsForRetention(long cutoffMs, int limit) {
+	public List<RetentionCandidate> findRecordsForRetention(long cutoffMs, long fromKeyMs, int limit) {
 		if (limit <= 0) {
 			return Collections.emptyList();
 		}
 		return recordsByKey.entrySet().stream()
-				.filter(e -> !e.getValue().isRemoved() && e.getValue().getReceipt().getReceivedAtMs() <= cutoffMs - 1)
+				.filter(e -> !e.getValue().isRemoved() && e.getValue().getReceipt().getReceivedAtMs() <= cutoffMs - 1
+						&& e.getValue().getReceipt().getReceivedAtMs() >= fromKeyMs)
 				.sorted(Comparator
 						.comparingLong((Map.Entry<String, StoredTraceRecord> e) -> e.getValue().getReceipt().getReceivedAtMs())
 						.thenComparing(Map.Entry::getKey))

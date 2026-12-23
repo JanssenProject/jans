@@ -196,13 +196,17 @@ public interface TraceStore {
 	/**
 	 * The retention scan, across every evidence domain like {@link #findPendingReceiptsOlderThan}: record
 	 * rows that still hold content and were received strictly before {@code cutoffMs} (a record received
-	 * exactly at {@code cutoffMs} is excluded). A tombstone is never returned. Reads no record content.
+	 * exactly at {@code cutoffMs} is excluded) and not before {@code fromKeyMs} (inclusive, so rows that
+	 * share the millisecond of the last row of an earlier batch are returned again). A tombstone is never
+	 * returned. Reads no record content.
 	 *
-	 * @return at most {@code limit} candidates, oldest first by the time Lock received them; empty when
-	 *         {@code limit} is not positive
+	 * @param fromKeyMs the lowest scan key to return, epoch milliseconds; the caller moves it forward to
+	 *        pass rows it has already attempted
+	 * @return at most {@code limit} candidates, oldest first by the time Lock received them, in no defined
+	 *         order among rows of the same millisecond; empty when {@code limit} is not positive
 	 * @throws TraceStorageException on a persistence failure
 	 */
-	List<RetentionCandidate> findRecordsForRetention(long cutoffMs, int limit);
+	List<RetentionCandidate> findRecordsForRetention(long cutoffMs, long fromKeyMs, int limit);
 
 	/**
 	 * Turns one record row into a tombstone by compare-and-swap: re-reads the row and, only while it still

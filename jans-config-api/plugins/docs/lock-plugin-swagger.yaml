@@ -2044,10 +2044,12 @@ components:
       properties:
         status:
           type: string
-          description: "Link status: resolved, pending, conflict or removed. removed\
-            \ (always with reason retention) means the record was received and evidence\
-            \ retention removed its stored content; a record that never arrived is\
-            \ pending with reason record_not_received"
+          description: "Link status: resolved, pending, conflict or removed. removed (always with\
+            \ reason retention) means that evidence retention removed the content needed\
+            \ to follow the link: the content of the target record, or the content of the\
+            \ source record that held the reference to the target, in which case no\
+            \ record reference is returned. A record that never arrived is pending with\
+            \ reason record_not_received"
           example: resolved
         reason:
           type: string
