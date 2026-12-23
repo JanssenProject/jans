@@ -47,7 +47,7 @@ SIDECAR_EVALUATION_MODE=MULTI_ISSUER
 - Install [tox](https://tox.wiki/en/3.1.3/install.html)
 - From the `flask-sidecar` folder, run `tox`
 
-# Docker Instructions
+## Docker Instructions
 
 - **Note**: Currently only remote policy stores via URI passing is supported on Docker builds.
 - Create a file called `bootstrap.json`. You may use this [sample](https://github.com/JanssenProject/jans/blob/main/jans-cedarling/flask-sidecar/demo/bootstrap.json) file.
