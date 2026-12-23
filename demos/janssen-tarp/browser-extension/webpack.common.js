@@ -68,7 +68,7 @@ const commonConfig = {
     ],
     optimization: {
         splitChunks: {
-            chunks: 'all',
+            chunks: (chunk) => chunk.name !== 'background',
         }
     }
 }

@@ -2,13 +2,13 @@
 import React from 'react';
 import { JsonEditor } from 'json-edit-react';
 import { Copy, HelpCircle } from 'lucide-react';
-import initWasm, {
-  init,
-  Cedarling,
-  MultiIssuerAuthorizeResult,
-} from '@janssenproject/cedarling_wasm';
+import { Cedarling, MultiIssuerAuthorizeResult } from '@janssenproject/cedarling_wasm';
 import { SuccessAlert } from '../../../shared/components/Common';
 import Utils from '../../../options/Utils';
+import { withTraceOptions } from '../services/traceSetupService';
+import { TraceStatus, collectTraceStatus, getCedarling } from '../services/cedarlingRuntime';
+import TraceStatusPanel from './TraceStatusPanel';
+import { evidenceFailureMessage, recordAuthorizationEvidence } from '../services/traceEvidenceService';
 
 interface CedarlingMultiIssuerAuthzProps {
   data: any;
@@ -29,6 +29,7 @@ export default function MultiIssuerAuthzForm({ data }: CedarlingMultiIssuerAuthz
   const [authzResult, setAuthzResult] = React.useState('');
   const [authzLogs, setAuthzLogs] = React.useState('');
   const [droppedTokens, setDroppedTokens] = React.useState<DroppedTokenInfo[]>([]);
+  const [traceStatus, setTraceStatus] = React.useState<TraceStatus | null>(null);
   const [isSubmitting, setIsSubmitting] = React.useState(false);
   const [uiMessage, setUiMessage] = React.useState('');
   const [expanded, setExpanded] = React.useState(true);
@@ -71,53 +72,68 @@ export default function MultiIssuerAuthzForm({ data }: CedarlingMultiIssuerAuthz
     setAuthzResult('');
     setAuthzLogs('');
     setDroppedTokens([]);
+    setTraceStatus(null);
     setIsSubmitting(true);
     const reqObj = await createCedarlingAuthzRequestObj();
-    chrome.storage.local.get(['cedarlingConfig'], async (cedarlingConfig) => {
-      let instance: Cedarling | null = null;
-      try {
-        const config = cedarlingConfig?.cedarlingConfig?.[0];
-        if (!config) {
-          setAuthzResult('Error: No Cedarling configuration found.');
-          setUiMessage('No Cedarling configuration found. Add a bootstrap configuration first.');
-          setIsSubmitting(false);
-          return;
-        }
-        await initWasm();
-        instance = await init(config);
-        const result: MultiIssuerAuthorizeResult = await instance.authorizeMultiIssuer(
-          JSON.stringify(reqObj)
-        );
-        setAuthzResult(result.jsonString());
-        setDroppedTokens(
-          result.droppedTokens().map((t) => ({
-            index: t.index,
-            mapping: t.mapping,
-            kind: t.reason.kind,
-            message: t.reason.message,
-          }))
-        );
-        try {
-          const logs = await instance.getLogsByRequestIdAndTag(result.request_id, logType);
-          if (logs.length !== 0) {
-            setAuthzLogs(logs.map((log: unknown) => JSON.stringify(log, null, 2)).join('\n'));
-          }
-        } catch (logErr) {
-          setAuthzLogs(`Failed to fetch logs: ${String(logErr)}`);
-        }
-      } catch (err: unknown) {
-        setAuthzResult(String(err));
-        if (instance) {
-          const logs = await instance.popLogs();
-          if (logs.length !== 0) {
-            setAuthzLogs(logs.map((log: unknown) => JSON.stringify(log, null, 2)).join('\n'));
-          }
-        }
-        setUiMessage('Authorization failed. Check the error output.');
-      } finally {
-        setIsSubmitting(false);
+    let instance: Cedarling | null = null;
+    let release: (() => void) | undefined;
+    try {
+      const cedarling = await getCedarling();
+      if (!cedarling) {
+        setAuthzResult('Error: No Cedarling configuration found.');
+        setUiMessage('No Cedarling configuration found. Add a bootstrap configuration first.');
+        return;
       }
-    });
+      release = cedarling.release;
+      instance = cedarling.instance;
+      const { request, trace } = await withTraceOptions(cedarling.config, reqObj);
+      const result: MultiIssuerAuthorizeResult = await instance.authorizeMultiIssuer(JSON.stringify(request));
+      setAuthzResult(result.jsonString());
+      const status = collectTraceStatus(instance, cedarling.config, result.request_id, trace);
+      setTraceStatus(status);
+      try {
+        await recordAuthorizationEvidence({
+          requestType: 'multi-issuer',
+          config: cedarling.config,
+          request: reqObj,
+          cedarlingRequestId: result.request_id,
+          decision: result.decision,
+          trace,
+          recordStatus: status?.recordStatus,
+        });
+      } catch (evidenceErr) {
+        const evidenceError = evidenceFailureMessage(evidenceErr);
+        setTraceStatus((prev) => (prev ? { ...prev, evidenceError } : prev));
+      }
+      setDroppedTokens(
+        result.droppedTokens().map((t) => ({
+          index: t.index,
+          mapping: t.mapping,
+          kind: t.reason.kind,
+          message: t.reason.message,
+        }))
+      );
+      try {
+        const logs = await instance.getLogsByRequestIdAndTag(result.request_id, logType);
+        if (logs.length !== 0) {
+          setAuthzLogs(logs.map((log: unknown) => JSON.stringify(log, null, 2)).join('\n'));
+        }
+      } catch (logErr) {
+        setAuthzLogs(`Failed to fetch logs: ${String(logErr)}`);
+      }
+    } catch (err: unknown) {
+      setAuthzResult(String(err));
+      if (instance) {
+        const logs = await instance.popLogs();
+        if (logs.length !== 0) {
+          setAuthzLogs(logs.map((log: unknown) => JSON.stringify(log, null, 2)).join('\n'));
+        }
+      }
+      setUiMessage('Authorization failed. Check the error output.');
+    } finally {
+      release?.();
+      setIsSubmitting(false);
+    }
   };
 
   const addTokens = async () => {
@@ -407,6 +423,7 @@ export default function MultiIssuerAuthzForm({ data }: CedarlingMultiIssuerAuthz
       </div>
 
       {/* ── Result card ── */}
+      <TraceStatusPanel status={traceStatus} />
       {!!authzResult && (
         <div className="bg-white rounded-xl border border-gray-200 overflow-hidden">
           <details open>
