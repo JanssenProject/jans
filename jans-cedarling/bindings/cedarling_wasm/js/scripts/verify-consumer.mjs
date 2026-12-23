@@ -154,6 +154,8 @@ async function verifyBrowserConsumer(consumer, archive) {
 import initWasm, { init, initFromArchiveBytes } from "${sdkName}";
 import { runMultiIssuerTest } from "./multi-issuer.test.mjs";
 import multiIssuerArchive from "./multi-issuer-archive.mjs";
+import { runTraceTest } from "./trace.test.mjs";
+import traceArchive from "./trace-archive.mjs";
 let cedarling;
 try {
   await initWasm();
@@ -178,6 +180,7 @@ try {
   }
   result.free();
   globalThis.runMultiIssuerTest = (name) => runMultiIssuerTest(initFromArchiveBytes, name, multiIssuerArchive);
+  globalThis.runTraceTest = (name) => runTraceTest(initFromArchiveBytes, name, traceArchive);
   globalThis.cedarlingTestResult = { ok: true };
 } catch (error) {
   globalThis.cedarlingTestResult = { error: String(error?.stack ?? error) };
@@ -223,6 +226,8 @@ async function verifyManualBrowserConsumer(consumer, archive) {
 import initWasm, { init, initFromArchiveBytes } from "${sdkName}/manual";
 import { runMultiIssuerTest } from "./multi-issuer.test.mjs";
 import multiIssuerArchive from "./multi-issuer-archive.mjs";
+import { runTraceTest } from "./trace.test.mjs";
+import traceArchive from "./trace-archive.mjs";
 import wasmUrl from "${sdkName}/wasm";
 let cedarling;
 try {
@@ -257,6 +262,7 @@ try {
   if (!result.decision) throw new Error("Manual browser consumer did not authorize");
   result.free();
   globalThis.runMultiIssuerTest = (name) => runMultiIssuerTest(initFromArchiveBytes, name, multiIssuerArchive);
+  globalThis.runTraceTest = (name) => runTraceTest(initFromArchiveBytes, name, traceArchive);
   globalThis.cedarlingTestResult = { ok: true };
 } catch (error) {
   globalThis.cedarlingTestResult = { error: String(error?.stack ?? error) };
@@ -340,6 +346,23 @@ try {
       await readFile(join(root, "tests", file)),
     );
   }
+  const traceArchive = await createPolicyArchive(
+    join(root, "examples/fixtures/policy-store.yml"),
+    temporary,
+    "trace",
+  );
+  await writeFile(
+    join(consumer, "trace-archive.mjs"),
+    `export default new Uint8Array(${JSON.stringify([...(await readFile(traceArchive))])});\n`,
+  );
+  await build({
+    entryPoints: [join(root, "tests/trace.test.mjs")],
+    outfile: join(consumer, "trace.test.mjs"),
+    bundle: true,
+    format: "esm",
+    platform: "browser",
+    target: "es2022",
+  });
   let sdk = externalArtifact;
   if (sdk === undefined) {
     await mkdir(artifacts, { recursive: true });
@@ -592,6 +615,8 @@ import { createRequire } from "node:module";
 import test from "node:test";
 import { multiIssuerCases, runMultiIssuerTest } from "./multi-issuer.test.mjs";
 import multiIssuerArchive from "./multi-issuer-archive.mjs";
+import { traceCases, runTraceTest } from "./trace.test.mjs";
+import traceArchive from "./trace-archive.mjs";
 const edge = import.meta.resolve("${sdkName}/edge");
 const manual = import.meta.resolve("${sdkName}/manual");
 const wasm = import.meta.resolve("${sdkName}/wasm");
@@ -655,6 +680,9 @@ for (const [label, entry] of [["ESM", esm], ["CommonJS", cjs]]) {
   result.free();
   await cedarling.shutDown();
   cedarling.free();
+  for (const name of traceCases) {
+    await test(label + " TRACE: " + name, () => runTraceTest(entry.initFromArchiveBytes, name, traceArchive));
+  }
   for (const name of Object.keys(multiIssuerCases)) {
     await test(label + " multi-issuer: " + name, () => runMultiIssuerTest(entry.initFromArchiveBytes, name, multiIssuerArchive));
   }

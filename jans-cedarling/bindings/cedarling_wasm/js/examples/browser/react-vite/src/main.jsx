@@ -9,6 +9,7 @@ import {
   resultStyles,
 } from "../../../shared/presentation.mjs";
 import { fetchArchive, runCedarling } from "../../../shared/run-cedarling.mjs";
+import { runTraceDemo } from "../../../shared/run-trace.mjs";
 
 const archiveUrl = new URL(
   "../../../.build/policy-store.cjar",
@@ -50,11 +51,12 @@ function App() {
   const [records, setRecords] = useState([]);
   const [state, setState] = useState({ status: "idle", message: "Ready" });
 
-  async function run() {
+  async function run(workflow = runCedarling) {
+    const name = workflow === runTraceDemo ? "TRACE" : "Cedarling";
     setRecords([]);
-    setState({ status: "running", message: "Running Cedarling services…" });
+    setState({ status: "running", message: `Running ${name} example…` });
     try {
-      await runCedarling(
+      await workflow(
         initFromArchiveBytes,
         await fetchArchive(archiveUrl),
         (record) => {
@@ -62,10 +64,10 @@ function App() {
           setRecords((current) => [...current, record]);
         },
       );
-      setState({ status: "success", message: "All services completed" });
+      setState({ status: "success", message: `${name} example finished` });
     } catch (error) {
-      console.error("Cedarling example failed", error);
-      setState({ status: "error", message: "Cedarling example failed" });
+      console.error(`${name} example failed`, error);
+      setState({ status: "error", message: `${name} example failed` });
     }
   }
 
@@ -75,8 +77,8 @@ function App() {
       <header>
         <h1>Cedarling services</h1>
         <p>
-          Run authorization and inspect raw Cedarling results. Validation
-          warnings are expected only for these offline test tokens.
+          Inspect authorization results and logs. The service example uses
+          offline tokens with JWT validation disabled.
         </p>
         <p>
           <a href="https://docs.jans.io/stable/cedarling/reference/cedarling-authz/">
@@ -91,10 +93,22 @@ function App() {
           id="authorize"
           type="button"
           disabled={state.status === "running"}
-          onClick={run}
+          onClick={() => run()}
         >
           Run Cedarling example
+        </button>{" "}
+        <button
+          id="trace"
+          type="button"
+          disabled={state.status === "running"}
+          onClick={() => run(runTraceDemo)}
+        >
+          Run TRACE example
         </button>
+        <p>
+          TRACE uses an in-memory mock Lock Server and temporary test keys. No
+          records are sent to a deployed server.
+        </p>
         <p id="result" aria-live="polite" data-state={state.status}>
           {state.message}
         </p>
