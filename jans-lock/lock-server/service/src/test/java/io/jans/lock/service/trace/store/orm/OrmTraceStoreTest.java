@@ -7,14 +7,28 @@
 package io.jans.lock.service.trace.store.orm;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
+import java.sql.SQLException;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
+import java.util.OptionalLong;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import org.junit.jupiter.api.Test;
 
+import io.jans.lock.model.trace.entity.TraceReceiptEntry;
+import io.jans.lock.model.trace.entity.TraceReceiptState;
 import io.jans.lock.service.trace.TraceConstants;
+import io.jans.lock.service.trace.error.TraceStorageException;
 import io.jans.lock.service.trace.model.ChainIdentity;
 import io.jans.lock.service.trace.model.ChainPosition;
 import io.jans.lock.service.trace.model.ExecutionIdentity;
@@ -28,6 +42,10 @@ import io.jans.lock.service.trace.model.TokenRef;
 import io.jans.lock.service.trace.model.VerificationResult;
 import io.jans.lock.service.trace.store.TraceStore;
 import io.jans.lock.service.trace.store.TraceStoreContractTest;
+import io.jans.orm.PersistenceEntryManager;
+import io.jans.orm.exception.EntryPersistenceException;
+import io.jans.orm.model.SortOrder;
+import io.jans.orm.search.filter.Filter;
 
 /**
  * Runs the shared {@link TraceStoreContractTest} suite against {@link OrmTraceStore}, backed by
@@ -178,6 +196,65 @@ class OrmTraceStoreTest extends TraceStoreContractTest {
 				new PolicyRecordQuery("store-1", null, null, null, null), 0, 3)));
 	}
 
+	@Test
+	void testFindRecordsByReceiptRange_caseInsensitiveDomainCollation_fillsPageWithExactDomain() throws Exception {
+		TraceStore store = OrmTraceStores.create(FakeEntryManagerBehavior.createCaseInsensitiveDomain());
+		for (int i = 1; i <= 5; i++) {
+			store.insertRecord(inDomain(newRecord("producer-1", "other-" + i, "authority-1", "exec-1", i, i),
+					DOMAIN.toUpperCase()));
+		}
+		for (int i = 6; i <= 9; i++) {
+			store.insertRecord(newRecord("producer-1", "record-" + i, "authority-1", "exec-1", i, i));
+		}
+
+		assertEquals(Arrays.asList("record-6", "record-7", "record-8"),
+				recordIds(store.findRecordsByReceiptRange(DOMAIN, 0L, 100L, 3)));
+		assertEquals(Arrays.asList("record-9"), recordIds(store.findRecordsByReceiptRange(DOMAIN, 8L, 100L, 3)));
+	}
+
+	@Test
+	void testFindRecordsByReceiptRange_sequenceTieAtBatchEndKeepsExactDomainRow() throws Exception {
+		TraceStore store = OrmTraceStores.create(FakeEntryManagerBehavior.createCaseInsensitiveDomain());
+		store.insertRecord(inDomain(newRecord("producer-1", "other-1", "authority-1", "exec-1", 1L, 1L),
+				DOMAIN.toUpperCase()));
+		store.insertRecord(inDomain(newRecord("producer-1", "other-2", "authority-1", "exec-1", 2L, 2L),
+				DOMAIN.toUpperCase()));
+		store.insertRecord(newRecord("producer-1", "record-2", "authority-1", "exec-1", 2L, 2L));
+		store.insertRecord(newRecord("producer-1", "record-3", "authority-1", "exec-1", 3L, 3L));
+
+		assertEquals(Arrays.asList("record-2", "record-3"),
+				recordIds(store.findRecordsByReceiptRange(DOMAIN, 0L, 100L, 2)));
+	}
+
+	@Test
+	void testFindLowestPendingReceiptSequence_caseInsensitiveDomainCollation_ignoresOtherSpelling() throws Exception {
+		TraceStore store = OrmTraceStores.create(FakeEntryManagerBehavior.createCaseInsensitiveDomain());
+		store.insertReceipt(otherSpellingReceipt(3L));
+
+		assertFalse(store.findLowestPendingReceiptSequence(DOMAIN, 100L).isPresent());
+		store.insertReceipt(newReceiptRow(5L, 5000L, "producer-1", "record-5", TraceReceiptState.PENDING));
+		assertEquals(OptionalLong.of(5L), store.findLowestPendingReceiptSequence(DOMAIN, 100L));
+	}
+
+	@Test
+	void testFindLowestPendingReceiptSequence_sequenceTieAtBatchEndKeepsExactDomainRow() throws Exception {
+		TraceStore store = OrmTraceStores.create(FakeEntryManagerBehavior.createCaseInsensitiveDomain());
+		long tie = OrmTraceStore.PENDING_SCAN_BATCH;
+		for (long seq = 1; seq <= tie; seq++) {
+			store.insertReceipt(otherSpellingReceipt(seq));
+		}
+		store.insertReceipt(newReceiptRow(tie, 9000L, "producer-1", "record-tie", TraceReceiptState.PENDING));
+
+		assertEquals(OptionalLong.of(tie), store.findLowestPendingReceiptSequence(DOMAIN, 1000L));
+	}
+
+	private TraceReceiptEntry otherSpellingReceipt(long seq) {
+		TraceReceiptEntry receipt = newReceiptRow(seq, 1000L + seq, "producer-1", "other-" + seq,
+				TraceReceiptState.PENDING);
+		receipt.setDomainId(DOMAIN.toUpperCase());
+		return receipt;
+	}
+
 	private StoredTraceRecord policyRecord(int sequence, String domain) {
 		StoredTraceRecord row = newRecord("producer-1", "record-" + sequence, "authority-1", "exec-1", 1L, sequence);
 		return inDomain(new StoredTraceRecord(row.getIdentity(), row.getAssertionRaw(), row.getContentDigest(),
@@ -188,6 +265,72 @@ class OrmTraceStoreTest extends TraceStoreContractTest {
 
 	private static List<String> recordIds(List<StoredTraceRecord> records) {
 		return records.stream().map(r -> r.getIdentity().getRecordId()).collect(java.util.stream.Collectors.toList());
+	}
+
+	@Test
+	void testFindRecordsByExecutionsAndKind_capHit_otherExecutionsOfTheChunkStillFound() throws Exception {
+		String started = TraceConstants.EVENT_KIND_EXECUTION_STARTED;
+		int cap = OrmTraceStore.EXECUTION_LOOKUP_BATCH * 2;
+		for (int i = 1; i <= cap + 50; i++) {
+			store.insertRecord(newKindRecord("a-" + i, "authority-1", "exec-a", i, started));
+		}
+		store.insertRecord(newKindRecord("b-1", "authority-1", "exec-b", 5000L, started));
+		store.insertRecord(newKindRecord("c-1", "authority-1", "exec-c", 6000L, started));
+		store.insertRecord(newKindRecord("c-2", "authority-1", "exec-c", 6001L, started));
+		store.insertRecord(newKindRecord("c-3", "authority-1", "exec-c", 6002L, started));
+		ExecutionIdentity a = new ExecutionIdentity(DOMAIN, "authority-1", "exec-a");
+		ExecutionIdentity b = new ExecutionIdentity(DOMAIN, "authority-1", "exec-b");
+		ExecutionIdentity c = new ExecutionIdentity(DOMAIN, "authority-1", "exec-c");
+		ExecutionIdentity d = new ExecutionIdentity(DOMAIN, "authority-1", "exec-d");
+
+		Map<ExecutionIdentity, List<StoredTraceRecord>> found = store
+				.findRecordsByExecutionsAndKind(Arrays.asList(a, b, c, d), started, 2);
+
+		assertEquals(3, found.size());
+		assertEquals(Arrays.asList("a-1", "a-2"), recordIds(found.get(a)));
+		assertEquals(Arrays.asList("b-1"), recordIds(found.get(b)));
+		assertEquals(Arrays.asList("c-1", "c-2"), recordIds(found.get(c)));
+	}
+
+	@Test
+	void testFindRecordsByExecutionAndKind_backendFailure_throwsStorageException() {
+		PersistenceEntryManager manager = mock(PersistenceEntryManager.class);
+		when(manager.findEntries(anyString(), any(Class.class), any(Filter.class), any(), anyString(),
+				any(SortOrder.class), anyInt(), anyInt(), anyInt()))
+				.thenThrow(new EntryPersistenceException("Failed to find entries", new SQLException("connection lost")));
+		TraceStore failing = OrmTraceStores.create(manager);
+
+		TraceStorageException ex = assertThrows(TraceStorageException.class,
+				() -> failing.findRecordsByExecutionAndKind(new ExecutionIdentity(DOMAIN, "authority-1", "exec-a"),
+						TraceConstants.EVENT_KIND_EXECUTION_STARTED, 2));
+		assertEquals("read_failed", ex.getReason());
+	}
+
+	@Test
+	void testFindRecordsByExecutionsAndKind_capHitReReadFailure_throwsStorageException() throws Exception {
+		String started = TraceConstants.EVENT_KIND_EXECUTION_STARTED;
+		PersistenceEntryManager fake = FakeEntryManagerBehavior.create();
+		TraceStore seeded = OrmTraceStores.create(fake);
+		for (int i = 1; i <= 5; i++) {
+			seeded.insertRecord(newKindRecord("a-" + i, "authority-1", "exec-a", i, started));
+		}
+		seeded.insertRecord(newKindRecord("b-1", "authority-1", "exec-b", 100L, started));
+		AtomicInteger sortedReads = new AtomicInteger();
+		PersistenceEntryManager failing = mock(PersistenceEntryManager.class, invocation -> {
+			if ("findEntries".equals(invocation.getMethod().getName()) && invocation.getArguments().length == 9
+					&& sortedReads.incrementAndGet() > 1) {
+				throw new EntryPersistenceException("Failed to find entries", new SQLException("connection lost"));
+			}
+			return invocation.getMethod().invoke(fake, invocation.getArguments());
+		});
+		TraceStore reader = OrmTraceStores.create(failing);
+		List<ExecutionIdentity> executions = Arrays.asList(new ExecutionIdentity(DOMAIN, "authority-1", "exec-a"),
+				new ExecutionIdentity(DOMAIN, "authority-1", "exec-b"));
+
+		TraceStorageException ex = assertThrows(TraceStorageException.class,
+				() -> reader.findRecordsByExecutionsAndKind(executions, started, 2));
+		assertEquals("read_failed", ex.getReason());
+		assertEquals(2, sortedReads.get());
 	}
 
 }

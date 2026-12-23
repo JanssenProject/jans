@@ -35,7 +35,7 @@ RUN wget -nv ${CN_SOURCE_URL} -P /app/javalibs/
 # Assets sync
 # ===========
 
-ARG JANS_SOURCE_VERSION=beec597356bb1c5a41e6041831fd72b68c01f70d
+ARG JANS_SOURCE_VERSION=59e764d8e6a6f56ddb3a555d49da7ce74df6e04a
 ENV JANS_SOURCE_VERSION=${JANS_SOURCE_VERSION}
 
 # note that as we're pulling from a monorepo (with multiple project in it)

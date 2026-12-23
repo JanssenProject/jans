@@ -21,7 +21,7 @@ from io.jans.as.server.service.common import UserService
 from io.jans.util import StringHelper
 from io.jans.as.server.util import ServerUtil
 from java.util import Arrays
-from io.jans.as.server.service.net import HttpService
+from io.jans.as.server.service.net import HttpService2
 from org.apache.http.params import CoreConnectionPNames
 
 import sys
@@ -58,8 +58,8 @@ class PersonAuthentication(PersonAuthenticationType):
             self.customQrOptions = configurationAttributes.get("qr_options").getValue2()
 
         print "UAF. Initializing HTTP client"
-        httpService = CdiUtil.bean(HttpService)
-        self.http_client = httpService.getHttpsClient()
+        HttpService2 = CdiUtil.bean(HttpService2)
+        self.http_client = HttpService2.getHttpsClient()
         http_client_params = self.http_client.getParams()
         http_client_params.setIntParameter(CoreConnectionPNames.CONNECTION_TIMEOUT, 15 * 1000)
 
@@ -331,26 +331,26 @@ class PersonAuthentication(PersonAuthenticationType):
         return result
 
     def executePost(self, request_uri, request_data):
-        httpService = CdiUtil.bean(HttpService)
+        HttpService2 = CdiUtil.bean(HttpService2)
 
         request_headers = { "Content-type" : "application/json; charset=UTF-8", "Accept" : "application/json" }
 
         try:
-            http_service_response = httpService.executePost(self.http_client, request_uri, None, request_headers, request_data)
+            http_service_response = HttpService2.executePost(self.http_client, request_uri, None, request_headers, request_data)
             http_response = http_service_response.getHttpResponse()
         except (Exception, Throwable):
             print "UAF. Validate POST response. Exception: ", sys.exc_info()[1]
             return None
 
         try:
-            if not httpService.isResponseStastusCodeOk(http_response):
+            if not HttpService2.isResponseStastusCodeOk(http_response):
                 print "UAF. Validate POST response. Get invalid response from  server: %s" % str(http_response.getStatusLine().getStatusCode())
-                httpService.consume(http_response)
+                HttpService2.consume(http_response)
                 return None
     
-            response_bytes = httpService.getResponseContent(http_response)
-            response_string = httpService.convertEntityToString(response_bytes)
-            httpService.consume(http_response)
+            response_bytes = HttpService2.getResponseContent(http_response)
+            response_string = HttpService2.convertEntityToString(response_bytes)
+            HttpService2.consume(http_response)
             
             return response_string
         finally:

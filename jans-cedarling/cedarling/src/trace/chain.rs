@@ -111,7 +111,7 @@ impl ProducerChain {
                 "outcome": decision.outcome.as_str(),
             }),
         );
-        // `authorize_unsigned` uses no tokens; Lock wants no empty `tokens`.
+        // `authorize` uses no tokens; Lock wants no empty `tokens`.
         if !decision.tokens.is_empty() {
             let tokens = decision.tokens.iter().map(token).collect();
             event.insert("tokens".to_string(), Value::Array(tokens));

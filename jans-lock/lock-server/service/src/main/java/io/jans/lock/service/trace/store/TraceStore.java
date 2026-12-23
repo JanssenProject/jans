@@ -10,6 +10,7 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.OptionalLong;
 
 import io.jans.lock.model.trace.entity.TraceChainEntry;
 import io.jans.lock.model.trace.entity.TracePolicyReleaseEntry;
@@ -98,6 +99,21 @@ public interface TraceStore {
 	List<StoredTraceRecord> findRecordsByExecutionAndKind(ExecutionIdentity exec, String eventKind, int limit);
 
 	/**
+	 * Batch form of {@link #findRecordsByExecutionAndKind}: for each distinct execution, its first
+	 * {@code limitPerExecution} records of {@code eventKind}, in a bounded number of queries per chunk of
+	 * executions. A producer with many records of one execution never hides the records of another
+	 * execution.
+	 *
+	 * @return records keyed by execution, each list ordered by {@code receiptSequence} ascending with at
+	 *         most {@code limitPerExecution} entries; an execution without records is absent (it never
+	 *         maps to an empty list); never {@code null}; empty when {@code limitPerExecution} is not
+	 *         positive
+	 * @throws TraceStorageException on a persistence failure
+	 */
+	Map<ExecutionIdentity, List<StoredTraceRecord>> findRecordsByExecutionsAndKind(
+			Collection<ExecutionIdentity> executions, String eventKind, int limitPerExecution);
+
+	/**
 	 * Bare-{@code trace_execution_id} lookup, ignoring {@code execution_authority} — distinct
 	 * authorities that have used this execution id in the domain (design §14).
 	 */
@@ -155,6 +171,15 @@ public interface TraceStore {
 	 *         {@code start}/{@code count}
 	 */
 	List<StoredTraceRecord> findRecordsByPolicy(String domainId, PolicyRecordQuery query, int start, int count);
+
+	/**
+	 * @return records of the domain with {@code afterExclusive < receiptSequence <= upToInclusive},
+	 *         ascending by {@code receiptSequence}, at most {@code limit}; empty when {@code limit} is
+	 *         not positive or the range is empty
+	 * @throws TraceStorageException on a persistence failure
+	 */
+	List<StoredTraceRecord> findRecordsByReceiptRange(String domainId, long afterExclusive, long upToInclusive,
+			int limit);
 
 	long countRecords(String domainId);
 
@@ -216,6 +241,12 @@ public interface TraceStore {
 	 *
 	 */
 	Optional<ReceiptHead> findReceiptHead(String domainId);
+
+	/**
+	 * @return the lowest {@code PENDING} receipt sequence of the domain that is {@code <= upToInclusive}
+	 * @throws TraceStorageException on a persistence failure
+	 */
+	OptionalLong findLowestPendingReceiptSequence(String domainId, long upToInclusive);
 
 	Optional<TraceReceiptEntry> findReceipt(String domainId, long receiptSequence);
 

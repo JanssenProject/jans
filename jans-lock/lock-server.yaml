@@ -973,6 +973,75 @@ paths:
       summary: Retrieve one TRACE execution
       tags:
       - Lock - Audit Trace
+  /api/v1/audit/trace/export:
+    get:
+      description: "Pages through every record of the caller's evidence domain, of\
+        \ any event kind, in ascending receipt sequence. Returns only records below\
+        \ the first PENDING receipt, so a cursor never skips a record. Requires the\
+        \ trace.export scope"
+      operationId: exportRecords
+      parameters:
+      - description: Opaque cursor returned as next_cursor by the previous page; omit
+          for the first page
+        in: query
+        name: cursor
+        schema:
+          type: string
+      - description: "Page size, 1-1000, default 100"
+        in: query
+        name: count
+        schema:
+          type: integer
+          format: int32
+          default: 100
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TraceRecordExportResponse"
+          description: Ok
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TraceErrorResponse"
+          description: Bad Request
+        "401":
+          description: "Missing, expired, revoked or invalid access token"
+          headers:
+            WWW-Authenticate:
+              description: Bearer challenge; error="invalid_token" when a token was
+                sent
+              schema:
+                type: string
+              style: simple
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TraceErrorResponse"
+          description: "Access token lacks a required scope (WWW-Authenticate: Bearer\
+            \ error=\"insufficient_scope\"), or the request is not allowed for the\
+            \ client"
+          headers:
+            WWW-Authenticate:
+              description: Bearer challenge with error="insufficient_scope"
+              schema:
+                type: string
+              style: simple
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TraceErrorResponse"
+          description: InternalServerError
+      security:
+      - oauth2:
+        - https://jans.io/oauth/lock/trace.export
+      summary: Export TRACE records of the evidence domain
+      tags:
+      - Lock - Audit Trace
   /api/v1/audit/trace/invocations:
     get:
       description: "Capability invocations on the given resource whose signed_at lies\
@@ -2296,6 +2365,10 @@ components:
           type: string
           description: Subject at the issuer
           example: 7f3c9a
+        sub_masked:
+          type: boolean
+          description: true when sub is a pseudonym (lowercase hex SHA-256) instead
+            of the subject at the issuer; absent otherwise
     TraceIngestionResponse:
       type: object
       description: Receipt-chain position and ingestion flags for a TRACE record
@@ -2424,6 +2497,27 @@ components:
           type: string
           description: "Link status: resolved, pending, conflict or removed"
           example: resolved
+    TraceRecordExportResponse:
+      type: object
+      description: "One page of the bulk export of TRACE records, ordered by receipt\
+        \ sequence"
+      properties:
+        has_more:
+          type: boolean
+          description: True when more records can be returned right now
+        next_cursor:
+          type: string
+          description: Opaque cursor of the last returned record. An empty page repeats
+            the request cursor; absent when the request had none
+        ordering:
+          type: string
+          description: "Fixed: records are ordered by receipt_sequence"
+          example: receipt_sequence
+        records:
+          type: array
+          description: "Records of the page, of any event kind, ordered by receipt_sequence"
+          items:
+            $ref: "#/components/schemas/TraceRecordResponse"
     TraceRecordRef:
       type: object
       description: Producer-scoped identity of a TRACE record
@@ -2453,6 +2547,10 @@ components:
           type: string
           description: sha256:<hex> digest of the full signed assertion
           example: sha256:abc123...
+        human_principal:
+          $ref: "#/components/schemas/TraceIdentityResponse"
+        human_sponsor:
+          $ref: "#/components/schemas/TraceIdentityResponse"
         ingestion:
           $ref: "#/components/schemas/TraceIngestionResponse"
         producer_id:
@@ -2463,6 +2561,12 @@ components:
           type: string
           description: Signed record id
           example: 9f3e9e2a-6b0e-4b2c-9f6e-3a2f7b0c9d41
+        restricted:
+          type: boolean
+          description: true when Lock withheld assertion and assertion_raw because
+            the record names a human_principal or human_sponsor and the caller holds
+            neither trace.investigate nor trace.admin; absent otherwise. The signed
+            text is never returned in part
         verification:
           $ref: "#/components/schemas/TraceVerificationResponse"
     TraceRecordSearchResponse:
@@ -2521,6 +2625,8 @@ components:
             https://jans.io/oauth/lock/telemetry.write: Write telemetry health entries
             https://jans.io/oauth/lock/trace.admin: Permission to manage TRACE producer
               keys and chains
+            https://jans.io/oauth/lock/trace.export: Permission to export all TRACE
+              records of the client's evidence domain
             https://jans.io/oauth/lock/trace.investigate: Permission to run TRACE
               investigation queries over executions and invocations
             https://jans.io/oauth/lock/trace.readonly: Permission to read TRACE records

@@ -44,6 +44,9 @@ public class TraceEmitter {
 
 	static final String CHAIN_STATE_FILE_NAME = "trace-chain-state.json";
 
+	private static final String GENESIS_FIRST_OBSERVED = "first_observed";
+	private static final String GENESIS_PRE_REGISTERED = "pre_registered";
+
 	@Inject
 	private Logger log;
 
@@ -60,6 +63,9 @@ public class TraceEmitter {
 
 	/** Records waiting for delivery. A full queue drops the newest record and counts it; it never blocks a ceremony. */
 	static final int QUEUE_CAPACITY = 1000;
+
+	/** Names the key that verifies the record. Lock requires it and looks the key up by producer and kid. */
+	static final String FIELD_KID = "kid";
 
 	private final ExecutorService executor = new ThreadPoolExecutor(1, 1, 0L, TimeUnit.MILLISECONDS,
 			new ArrayBlockingQueue<>(QUEUE_CAPACITY), r -> {
@@ -103,6 +109,14 @@ public class TraceEmitter {
 	 */
 	public void emit(TraceRecordBuilder.CeremonyType type, TraceRecordBuilder.Outcome outcome, String sessionId,
 			String authenticatorAttachment, String credentialId) {
+		emit(type, outcome, sessionId, authenticatorAttachment, credentialId, null);
+	}
+
+	/**
+	 * Same as the 5-argument emit, with the attestation detail of a registration (null for assertions).
+	 */
+	public void emit(TraceRecordBuilder.CeremonyType type, TraceRecordBuilder.Outcome outcome, String sessionId,
+			String authenticatorAttachment, String credentialId, TraceAttestationDetail attestation) {
 		Fido2Configuration configuration = appConfiguration.getFido2Configuration();
 		if (configuration == null || !configuration.isFido2TraceEnabled()) {
 			return;
@@ -116,7 +130,8 @@ public class TraceEmitter {
 			return;
 		}
 		List<String> identity = deliveryIdentity(configuration, appConfiguration.getIssuer());
-		Runnable task = () -> deliver(identity, type, outcome, sessionId, authenticatorAttachment, credentialId);
+		Runnable task = () -> deliver(identity, type, outcome, sessionId, authenticatorAttachment, credentialId,
+				attestation);
 		try {
 			if (delivery != null) {
 				delivery.execute(task);
@@ -147,7 +162,7 @@ public class TraceEmitter {
 
 	void deliver(List<String> queuedIdentity, TraceRecordBuilder.CeremonyType type,
 			TraceRecordBuilder.Outcome outcome, String sessionId, String authenticatorAttachment,
-			String credentialId) {
+			String credentialId, TraceAttestationDetail attestation) {
 		try {
 			// The transport reads the endpoint and credentials from the current configuration. A record queued
 			// under different settings would be posted to the new ones, so it is dropped before it is signed.
@@ -163,7 +178,8 @@ public class TraceEmitter {
 			}
 			Pipeline current = pipeline(configuration);
 			ObjectNode unsigned = current.builder.build(new TraceRecordBuilder.Ceremony(type, outcome, sessionId,
-					appConfiguration.getIssuer(), authenticatorAttachment, credentialId));
+					appConfiguration.getIssuer(), authenticatorAttachment, credentialId, attestation));
+			unsigned.put(FIELD_KID, configuration.getFido2TraceKeyAlias());
 			ObjectNode signed = current.chainState.signAndAdvance(unsigned);
 			TraceLockTransport.Outcome result = transport.deliver(signed.toString(), queuedIdentity);
 			if (result != TraceLockTransport.Outcome.ACCEPTED) {
@@ -189,16 +205,30 @@ public class TraceEmitter {
 			if (StringHelper.isEmpty(producerId)) {
 				throw new IllegalStateException("fido2TraceProducerId is not set");
 			}
+			boolean preRegistered = isPreRegistered(configuration.getFido2TraceChainGenesis());
 			PrivateKey key = keySupplier != null ? keySupplier.get() : TraceKeyLoader.fromConfiguration(configuration, s -> s);
 			TraceSigner signer = new TraceSigner(key);
 			Path stateFile = Path.of(configuration.getFido2TraceKeyStorePath()).resolveSibling(CHAIN_STATE_FILE_NAME);
-			TraceChainState chainState = new TraceChainState(stateFile, producerId, signer);
+			TraceChainState chainState = new TraceChainState(stateFile, producerId, signer, preRegistered);
 			TraceRecordBuilder builder = new TraceRecordBuilder(producerId, producerId, Clock.systemUTC(),
-					() -> UUID.randomUUID().toString(), configuration.isFido2TraceIncludeCredentialIdHash());
+					() -> UUID.randomUUID().toString(), configuration.isFido2TraceIncludeCredentialIdHash(),
+					configuration.isFido2TraceIncludeAttestationDetail());
 			current = new Pipeline(configuration, builder, chainState);
 			pipelineRef.set(current);
 			return current;
 		}
+	}
+
+	/** An unknown value is refused rather than treated as the default, which would open a chain the operator did not ask for. */
+	private static boolean isPreRegistered(String chainGenesis) {
+		if (StringHelper.isEmpty(chainGenesis) || GENESIS_FIRST_OBSERVED.equalsIgnoreCase(chainGenesis)) {
+			return false;
+		}
+		if (GENESIS_PRE_REGISTERED.equalsIgnoreCase(chainGenesis)) {
+			return true;
+		}
+		throw new IllegalStateException("fido2TraceChainGenesis must be " + GENESIS_FIRST_OBSERVED + " or "
+				+ GENESIS_PRE_REGISTERED + ", not '" + chainGenesis + "'");
 	}
 
 	@PreDestroy

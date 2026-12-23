@@ -142,6 +142,13 @@ The following sub-commands are supported by the certmanager command:
         If the push to a listed container fails, or the listing fails or lists no container, and `privkey-push-retries` allows another round, an extra round lists the containers again and pushes to those that have not verified the new `auth-keys.jks` yet.
         A container that has verified it is not checked again.
         If no container verified the new `auth-keys.jks`, the second `jansRevision` increase and the switch to `privkey-push-strategy` are skipped and a warning is logged.
+        The second write reads the jans-auth configuration again and sets `keySelectionStrategy`.
+        It also sets `keyStoreFile`, `keyStoreSecret` and `webKeysStorage` back to the values `auth-keys.jks` was built with, and logs a warning when that reverts a change.
+        Other changes made to the configuration during the wait are kept.
+        `jansConfWebKeys` and `jansRevision` are written as before.
+        If `jansConfDyn` cannot be read, the copy from before the delay is written back and an error is logged.
+        The second write is skipped with a log message if the configuration is missing, `jansRevision` is missing or not an integer, `keyRegenerationEnabled` is `true`, or `jwksUri` points to an external JWKS.
+        The job still ends successfully in these cases.
 
         Example:
 

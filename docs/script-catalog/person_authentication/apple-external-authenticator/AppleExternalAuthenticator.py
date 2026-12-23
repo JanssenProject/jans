@@ -9,7 +9,7 @@ from io.jans.service.cdi.util import CdiUtil
 from io.jans.model.security import Identity
 from io.jans.as.common.model.common import User
 from jakarta.faces.context import FacesContext
-from io.jans.as.server.service.net import HttpService
+from io.jans.as.server.service.net import HttpService2
 from io.jans.model.custom.script.type.auth import PersonAuthenticationType
 from io.jans.as.server.service import AuthenticationService, UserService
 from io.jans.orm import PersistenceEntryManager
@@ -186,8 +186,8 @@ class PersonAuthentication(PersonAuthenticationType):
 
             facesContext = CdiUtil.bean(FacesContext)
             request = facesContext.getExternalContext().getRequest()
-            httpService = CdiUtil.bean(HttpService)
-            url = httpService.constructServerUrl(request) + "/postlogin.htm"
+            HttpService2 = CdiUtil.bean(HttpService2)
+            url = HttpService2.constructServerUrl(request) + "/postlogin.htm"
 
             identity.setWorkingParameter("aredirectURI",url)
             return True

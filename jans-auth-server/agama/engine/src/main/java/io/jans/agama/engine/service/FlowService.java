@@ -5,9 +5,7 @@ import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 import io.jans.agama.dsl.Transpiler;
-import io.jans.agama.engine.continuation.PendingException;
-import io.jans.agama.engine.continuation.PendingRedirectException;
-import io.jans.agama.engine.continuation.PendingRenderException;
+import io.jans.agama.engine.continuation.*;
 import io.jans.agama.engine.exception.FlowCrashException;
 import io.jans.agama.engine.exception.FlowTimeoutException;
 import io.jans.agama.engine.misc.FlowUtils;
@@ -57,7 +55,7 @@ public class FlowService {
 
     @Inject
     private FlowUtils flowUtils;
-    
+
     @Inject
     private HttpServletRequest request;
     
@@ -65,9 +63,10 @@ public class FlowService {
     private Context scriptCtx;
     private Scriptable globalScope;
     private Deque<Map<String, String>> parentsMappings;
+    private Integer trackHash;
 
     private class JSValueInspector {       
-        
+
         private boolean undefined;
         private NativeObject nobj;
         private Exception ex;
@@ -84,7 +83,7 @@ public class FlowService {
                         ex = Exception.class.cast(NativeJavaObject.class.cast(obj).unwrap());
                     } catch (ClassCastException e2) { }
                 }
-            }           
+            }
             
         }
         
@@ -95,7 +94,7 @@ public class FlowService {
         NativeObject asNativeObject() {
             return nobj;            
         }
-        
+
         Exception asException() {
             return ex;
         }
@@ -108,7 +107,18 @@ public class FlowService {
      * @throws IOException
      */
     public FlowStatus getRunningFlowStatus() throws IOException {
-        return aps.getFlowStatus(sessionId);
+
+        FlowStatus st = aps.getFlowStatus(sessionId);
+        if (st != null) {
+            trackHash = st.getTrackHash();
+        }
+        return st;
+
+    }
+
+    public Integer trackHash() {
+        //Returns the hash of the flow qualified name (when it is subject to tracking)
+        return trackHash;
     }
 
     public FlowStatus startFlow(FlowStatus status) throws FlowCrashException {
@@ -145,7 +155,7 @@ public class FlowService {
             return processPause(pe, status);
 
         } catch (IOException ie) {
-            reportAndThrow(ie, flowName, 0);
+            reportAndThrow(ie, status);
         }
 
         wrapUpExecution(flowName, status, val);
@@ -180,7 +190,7 @@ public class FlowService {
             return processPause(pe, status);
 
         } catch (IOException ie) {
-            reportAndThrow(ie, flowName, 0);
+            reportAndThrow(ie, status);
         }
         
         wrapUpExecution(flowName, status, val);
@@ -223,12 +233,11 @@ public class FlowService {
         //before the unauthenticated unused time
         if (System.currentTimeMillis() + TIMEOUT_SKEW > flstatus.getFinishBefore()) {
 
-            String flowName = flstatus.getQname();
             FlowTimeoutException te = new FlowTimeoutException("You have exceeded the amount of " + 
-                    "time required to complete your authentication", flowName);
+                    "time required to complete your authentication", flstatus.getQname());
             //"Your authentication attempt has run for more than " + time + " seconds"
-            terminateFlowWithReport(flowName);
-            reportEx(te, flowName, 0);
+            terminateFlowWithReport(flstatus);
+            reportEx(te, flstatus);
             throw te;
         }
 
@@ -241,23 +250,28 @@ public class FlowService {
     public void terminateFlow() throws IOException {
         aps.terminateFlow(sessionId);
     }
-    
-    public void terminateFlowWithReport(String flowQname) {
+
+    public void terminateFlowWithReport(FlowStatus status) {
         
         try {
             terminateFlow();
         } catch (IOException ie) {
-            reportEx(ie, flowQname, 0);
+            reportEx(ie, status);
         }
 
     }
 
-    private void reportEx(Exception e, String flowQname, int line) {
-        tracker.track(flowQname, line, e);
+    private void reportEx(Exception e, FlowStatus status) {
+        tracker.track(status.getQname(), status.getTrackHash(), e);
     }
 
     private void reportAndThrow(Exception e, String flowQname, int line) throws FlowCrashException {
-        reportEx(e, flowQname, line);
+        tracker.track(flowQname, flowQname.hashCode(), line, e);
+        throwFlowCrashEx(e);
+    }
+    
+    private void reportAndThrow(Exception e, FlowStatus status) throws FlowCrashException {
+        reportEx(e, status);
         throwFlowCrashEx(e);
     }
 
@@ -276,17 +290,17 @@ public class FlowService {
                         //Truthy value may only arise for top-level flows. For subflows see util.js#_flowCall
                         "No Finish instruction was reached during execution of flow" :
                         "Unexpected value received upon flow termination");
-                reportEx(ex, flowQname, 0);
+                reportEx(ex, status);
             }
         }
 
         if (ex != null) {
-            terminateFlowWithReport(flowQname);
+            terminateFlowWithReport(status);
         } else {
             try {
                 finishFlow(result, status);
             } catch (IOException e) {
-                reportEx(e, flowQname, 0);
+                reportEx(e, status);
                 ex = e;
             }
         }
@@ -300,6 +314,16 @@ public class FlowService {
         FlowResult res = flowResultFrom(result);
         status.setResult(res);
         aps.finishFlow(sessionId, res);
+        
+        if (!res.isAborted()) {     //A top-level flow is never aborted anyways
+            String error = null;
+            
+            if (!res.isSuccess()) {
+                error = Optional.ofNullable(res.getError()).orElse("");
+            }
+            tracker.reportFinished(status.getQname(), status.getTrackHash(), error,
+                    status.getStartedAt());
+        }
 
     }
     
@@ -335,7 +359,7 @@ public class FlowService {
                 if (!templPath.contains("."))
                     throw new IOException(
                             "Expecting file extension for the template to render: " + templPath);
-//TODO: track qname + templPath count, see https://github.com/JanssenProject/jans/issues/15437
+
                 status.setTemplatePath(templPath);
                 status.setTemplateDataModel(pre.getDataModel());
                 status.setExternalRedirectUrl(null);
@@ -360,7 +384,7 @@ public class FlowService {
             //Save the state
             aps.saveState(sessionId, status, pe.getContinuation(), globalScope);
         } catch (Exception e) {
-            terminateFlowWithReport(status.getQname());
+            terminateFlowWithReport(status);
             reportAndThrow(e, currQname, currLine);
         }
         return status;
@@ -389,7 +413,7 @@ public class FlowService {
         params[0] = wrapListOrMap(configs);
         
         if (strParams != null) {
-            Map<String, Object> map = mapper.readValue(strParams, new TypeReference<Map<String, Object>>() { });
+            Map<String, Object> map = mapper.readValue(strParams, new TypeReference<Map<String, Object>>(){});
             for (int i = 1; i < params.length; i++) {
                 params[i] = map.get(inputs.get(i - 1));
             }

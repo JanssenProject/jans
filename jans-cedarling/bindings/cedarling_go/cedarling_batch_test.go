@@ -44,7 +44,7 @@ func TestAuthorizeUnsignedBatchOrderedAllow(t *testing.T) {
 		Items:     []BatchItem{unsignedBatchItem(), unsignedBatchItem(), unsignedBatchItem()},
 	}
 
-	response, err := instance.AuthorizeUnsignedBatch(request)
+	response, err := instance.AuthorizeBatch(request)
 	if err != nil {
 		t.Fatalf("Batch authorization failed: %v", err)
 	}
@@ -85,7 +85,7 @@ func TestAuthorizeUnsignedBatchNoPrincipalResidualDenies(t *testing.T) {
 	}
 	privateItem := unsignedBatchItem()
 
-	response, err := instance.AuthorizeUnsignedBatch(BatchAuthorizeUnsignedRequest{
+	response, err := instance.AuthorizeBatch(BatchAuthorizeUnsignedRequest{
 		Principal: nil,
 		Items:     []BatchItem{publicItem, privateItem},
 	})
@@ -114,7 +114,7 @@ func TestAuthorizeUnsignedBatchEmptyItemsRejected(t *testing.T) {
 	}
 	defer instance.ShutDown()
 
-	_, err = instance.AuthorizeUnsignedBatch(BatchAuthorizeUnsignedRequest{
+	_, err = instance.AuthorizeBatch(BatchAuthorizeUnsignedRequest{
 		Principal: unsignedPrincipal(true),
 		Items:     []BatchItem{},
 	})
@@ -233,7 +233,7 @@ func TestAuthorizeUnsignedBatchBadActionSurfacesError(t *testing.T) {
 		Action:   "this is not a valid uid",
 	}
 
-	response, err := instance.AuthorizeUnsignedBatch(BatchAuthorizeUnsignedRequest{
+	response, err := instance.AuthorizeBatch(BatchAuthorizeUnsignedRequest{
 		Principal: unsignedPrincipal(true),
 		Items:     []BatchItem{good, bad, good},
 	})
@@ -257,5 +257,49 @@ func TestAuthorizeUnsignedBatchBadActionSurfacesError(t *testing.T) {
 	}
 	if !response.Results[2].IsOk() || !response.Results[2].Ok.Decision {
 		t.Error("item 2 must be Ok+Allow")
+	}
+}
+
+// TestAuthorizeBatchMatchesDeprecated checks that AuthorizeBatch and the
+// deprecated AuthorizeUnsignedBatch give the same per-item decisions in order.
+func TestAuthorizeBatchMatchesDeprecated(t *testing.T) {
+	config, err := loadUnsignedTestConfig()
+	if err != nil {
+		t.Fatalf("Failed to load test config: %v", err)
+	}
+	instance, err := NewCedarling(config)
+	if err != nil {
+		t.Fatalf("Failed to create Cedarling instance: %v", err)
+	}
+	defer instance.ShutDown()
+
+	for _, isOk := range []bool{true, false} {
+		request := BatchAuthorizeUnsignedRequest{
+			Principal: unsignedPrincipal(isOk),
+			Items:     []BatchItem{unsignedBatchItem(), unsignedBatchItem()},
+		}
+
+		old, err := instance.AuthorizeUnsignedBatch(request) //nolint:staticcheck // checks the deprecated name
+		if err != nil {
+			t.Fatalf("Deprecated batch failed for is_ok=%v: %v", isOk, err)
+		}
+		current, err := instance.AuthorizeBatch(request)
+		if err != nil {
+			t.Fatalf("Batch failed for is_ok=%v: %v", isOk, err)
+		}
+		if len(old.Results) != 2 || len(current.Results) != 2 {
+			t.Fatalf("Expected 2 results each, got %d and %d", len(old.Results), len(current.Results))
+		}
+		for i := range old.Results {
+			if !old.Results[i].IsOk() || !current.Results[i].IsOk() {
+				t.Fatalf("item %d expected Ok in both calls for is_ok=%v", i, isOk)
+			}
+			if old.Results[i].Ok.Decision != isOk {
+				t.Errorf("item %d of deprecated batch for is_ok=%v decided %v", i, isOk, old.Results[i].Ok.Decision)
+			}
+			if old.Results[i].Ok.Decision != current.Results[i].Ok.Decision {
+				t.Errorf("item %d: deprecated and new batch disagree for is_ok=%v", i, isOk)
+			}
+		}
 	}
 }

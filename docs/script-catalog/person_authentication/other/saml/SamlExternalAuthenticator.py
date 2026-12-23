@@ -17,7 +17,7 @@ from io.jans.model.custom.script.type.auth import PersonAuthenticationType
 from org.gluu.oxauth.model.common import User
 from io.jans.as.server.security import Identity
 from io.jans.as.server.service import UserService, ClientService, AuthenticationService, AttributeService
-from io.jans.as.server.service.net import HttpService
+from io.jans.as.server.service.net import HttpService2
 from io.jans.service.cdi.util import CdiUtil
 from io.jans.util import StringHelper, ArrayHelper, Util
 from io.jans.jsf2.service import FacesService
@@ -438,10 +438,10 @@ class PersonAuthentication(PersonAuthenticationType):
         if (step == 1):
             print "Asimba. Prepare for step 1"
             
-            httpService = CdiUtil.bean(HttpService)
+            HttpService2 = CdiUtil.bean(HttpService2)
             facesContext = CdiUtil.bean(FacesContext)
             request = facesContext.getExternalContext().getRequest()
-            assertionConsumerServiceUrl = httpService.constructServerUrl(request) + "/postlogin.htm"
+            assertionConsumerServiceUrl = HttpService2.constructServerUrl(request) + "/postlogin.htm"
             print "Asimba. Prepare for step 1. Prepared assertionConsumerServiceUrl: '%s'" % assertionConsumerServiceUrl
             
             currentSamlConfiguration = self.getCurrentSamlConfiguration(self.samlConfiguration, configurationAttributes, requestParameters)

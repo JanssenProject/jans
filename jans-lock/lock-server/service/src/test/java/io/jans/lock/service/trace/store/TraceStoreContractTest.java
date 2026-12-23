@@ -19,6 +19,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.OptionalLong;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -256,7 +257,7 @@ public abstract class TraceStoreContractTest {
 
 	// -- records: execution ordering -----------------------------------------------------------
 
-	private StoredTraceRecord newKindRecord(String recordId, String authority, String execId, long receiptSeq,
+	protected StoredTraceRecord newKindRecord(String recordId, String authority, String execId, long receiptSeq,
 			String eventKind) {
 		StoredTraceRecord row = newRecord("producer-1", recordId, authority, execId, 1L, receiptSeq);
 		return new StoredTraceRecord(row.getIdentity(), row.getAssertionRaw(), row.getContentDigest(),
@@ -279,6 +280,50 @@ public abstract class TraceStoreContractTest {
 		assertEquals(Arrays.asList("started-1", "started-3"), recordIds(store.findRecordsByExecutionAndKind(exec, started, 10)));
 		assertEquals(Arrays.asList("started-1"), recordIds(store.findRecordsByExecutionAndKind(exec, started, 1)));
 		assertTrue(store.findRecordsByExecutionAndKind(exec, started, 0).isEmpty());
+	}
+
+	@Test
+	void testFindRecordsByExecutionsAndKind_perExecutionLimitOrderAndMissing() throws Exception {
+		String started = TraceConstants.EVENT_KIND_EXECUTION_STARTED;
+		store.insertRecord(newKindRecord("a-3", "authority-1", "exec-a", 30L, started));
+		store.insertRecord(newKindRecord("a-1", "authority-1", "exec-a", 10L, started));
+		store.insertRecord(newKindRecord("a-2", "authority-1", "exec-a", 20L, started));
+		store.insertRecord(newKindRecord("a-invoked", "authority-1", "exec-a", 5L,
+				TraceConstants.EVENT_KIND_CAPABILITY_INVOKED));
+		store.insertRecord(newKindRecord("b-1", "authority-1", "exec-b", 40L, started));
+		store.insertRecord(newKindRecord("c-other-authority", "authority-2", "exec-c", 50L, started));
+		ExecutionIdentity a = new ExecutionIdentity(DOMAIN, "authority-1", "exec-a");
+		ExecutionIdentity b = new ExecutionIdentity(DOMAIN, "authority-1", "exec-b");
+		ExecutionIdentity c = new ExecutionIdentity(DOMAIN, "authority-1", "exec-c");
+		ExecutionIdentity otherDomain = new ExecutionIdentity("other-domain", "authority-1", "exec-a");
+
+		Map<ExecutionIdentity, List<StoredTraceRecord>> found = store
+				.findRecordsByExecutionsAndKind(Arrays.asList(a, b, c, a, otherDomain), started, 2);
+
+		assertEquals(2, found.size());
+		assertEquals(Arrays.asList("a-1", "a-2"), recordIds(found.get(a)));
+		assertEquals(Arrays.asList("b-1"), recordIds(found.get(b)));
+		assertTrue(store.findRecordsByExecutionsAndKind(Arrays.asList(a, b), started, 0).isEmpty());
+		assertTrue(store.findRecordsByExecutionsAndKind(Collections.emptyList(), started, 2).isEmpty());
+	}
+
+	@Test
+	void testFindRecordsByExecutionsAndKind_moreExecutionsThanOneChunk() throws Exception {
+		String started = TraceConstants.EVENT_KIND_EXECUTION_STARTED;
+		List<ExecutionIdentity> executions = new java.util.ArrayList<>();
+		for (int i = 0; i < 130; i++) {
+			store.insertRecord(newKindRecord("started-" + i, "authority-1", "exec-" + i, 100L + i, started));
+			executions.add(new ExecutionIdentity(DOMAIN, "authority-1", "exec-" + i));
+		}
+		executions.add(new ExecutionIdentity(DOMAIN, "authority-1", "exec-missing"));
+
+		Map<ExecutionIdentity, List<StoredTraceRecord>> found = store.findRecordsByExecutionsAndKind(executions,
+				started, 2);
+
+		assertEquals(130, found.size());
+		for (int i = 0; i < 130; i++) {
+			assertEquals(Arrays.asList("started-" + i), recordIds(found.get(executions.get(i))));
+		}
 	}
 
 	@Test
@@ -881,6 +926,130 @@ public abstract class TraceStoreContractTest {
 	@Test
 	void testFindReceiptHead_emptyDomain_empty() {
 		assertFalse(store.findReceiptHead("empty-domain").isPresent());
+	}
+
+	// -- records: receipt range -----------------------------------------------------------------
+
+	private void insertRangeRecords(long... receiptSequences) throws Exception {
+		for (long seq : receiptSequences) {
+			store.insertRecord(newRecord("producer-1", "record-" + seq, "authority-1", "exec-1", seq, seq));
+		}
+	}
+
+	private static List<Long> receiptSequences(List<StoredTraceRecord> records) {
+		return records.stream().map(r -> r.getReceipt().getReceiptSequence()).collect(Collectors.toList());
+	}
+
+	@Test
+	void testFindRecordsByReceiptRange_ascendingByReceiptSequence() throws Exception {
+		insertRangeRecords(5L, 2L, 4L, 1L, 3L);
+
+		assertEquals(Arrays.asList(1L, 2L, 3L, 4L, 5L),
+				receiptSequences(store.findRecordsByReceiptRange(DOMAIN, 0L, 100L, 100)));
+	}
+
+	@Test
+	void testFindRecordsByReceiptRange_afterExcludedUpToIncluded() throws Exception {
+		insertRangeRecords(1L, 2L, 3L, 4L, 5L);
+
+		assertEquals(Arrays.asList(3L, 4L), receiptSequences(store.findRecordsByReceiptRange(DOMAIN, 2L, 4L, 100)));
+		assertEquals(Arrays.asList(5L), receiptSequences(store.findRecordsByReceiptRange(DOMAIN, 4L, 5L, 100)));
+		assertEquals(Arrays.asList(1L), receiptSequences(store.findRecordsByReceiptRange(DOMAIN, 0L, 1L, 100)));
+	}
+
+	@Test
+	void testFindRecordsByReceiptRange_limitKeepsLowestSequences() throws Exception {
+		insertRangeRecords(1L, 2L, 3L, 4L, 5L);
+
+		assertEquals(Arrays.asList(2L, 3L), receiptSequences(store.findRecordsByReceiptRange(DOMAIN, 1L, 5L, 2)));
+	}
+
+	@Test
+	void testFindRecordsByReceiptRange_emptyRangeAndNonPositiveLimit_empty() throws Exception {
+		insertRangeRecords(1L, 2L, 3L);
+
+		assertTrue(store.findRecordsByReceiptRange(DOMAIN, 3L, 3L, 10).isEmpty());
+		assertTrue(store.findRecordsByReceiptRange(DOMAIN, 5L, 3L, 10).isEmpty());
+		assertTrue(store.findRecordsByReceiptRange(DOMAIN, 3L, 100L, 10).isEmpty());
+		assertTrue(store.findRecordsByReceiptRange(DOMAIN, 0L, 3L, 0).isEmpty());
+		assertTrue(store.findRecordsByReceiptRange(DOMAIN, 0L, 3L, -1).isEmpty());
+	}
+
+	@Test
+	void testFindRecordsByReceiptRange_sequenceWithoutRecord_skipped() throws Exception {
+		insertRangeRecords(1L, 3L, 4L);
+		store.insertReceipt(newReceiptRow(2L, 2000L, "producer-1", "record-void", TraceReceiptState.VOID));
+
+		assertEquals(Arrays.asList(1L, 3L, 4L), receiptSequences(store.findRecordsByReceiptRange(DOMAIN, 0L, 4L, 100)));
+		assertEquals(Arrays.asList(3L), receiptSequences(store.findRecordsByReceiptRange(DOMAIN, 1L, 3L, 100)));
+	}
+
+	@Test
+	void testFindRecordsByReceiptRange_otherDomain_neverReturned() throws Exception {
+		insertRangeRecords(1L, 2L, 3L);
+		StoredTraceRecord base = newRecord("producer-1", "record-foreign", "authority-1", "exec-1", 2L, 2L);
+		ChainIdentity chain = base.getChainPosition().getChainIdentity();
+		store.insertRecord(new StoredTraceRecord(new RecordIdentity("other-domain", "producer-1", "record-foreign"),
+				base.getAssertionRaw(), base.getContentDigest(), base.getVerification(), base.getReceipt(),
+				base.getFlags(), null,
+				new ChainPosition(new ChainIdentity("other-domain", chain.getProducerId(), chain.getProducerInstanceId(),
+						chain.getProducerChainId()), base.getChainPosition().getSequenceNumber()),
+				base.getPrevRecordHash(), base.getTokenRefs(), base.getEventKind(), base.getSignedAt(),
+				base.getNodeId(), base.getCreatedAtMs(), base.getVersion()));
+
+		assertEquals(Arrays.asList(1L, 2L, 3L), receiptSequences(store.findRecordsByReceiptRange(DOMAIN, 0L, 100L, 100)));
+		assertEquals(Arrays.asList("record-foreign"),
+				recordIds(store.findRecordsByReceiptRange("other-domain", 0L, 100L, 100)));
+		assertTrue(store.findRecordsByReceiptRange("empty-domain", 0L, 100L, 100).isEmpty());
+	}
+
+	// -- receipts: lowest pending ---------------------------------------------------------------
+
+	@Test
+	void testFindLowestPendingReceiptSequence_ignoresCommittedAndVoid() throws Exception {
+		store.insertReceipt(newReceiptRow(1L, 1000L, "producer-1", "record-1", TraceReceiptState.COMMITTED));
+		store.insertReceipt(newReceiptRow(2L, 2000L, "producer-1", "record-2", TraceReceiptState.VOID));
+		store.insertReceipt(newReceiptRow(3L, 3000L, "producer-1", "record-3", TraceReceiptState.PENDING));
+		store.insertReceipt(newReceiptRow(4L, 4000L, "producer-1", "record-4", TraceReceiptState.PENDING));
+
+		assertEquals(OptionalLong.of(3L), store.findLowestPendingReceiptSequence(DOMAIN, 100L));
+	}
+
+	@Test
+	void testFindLowestPendingReceiptSequence_boundInclusiveAndHigherIgnored() throws Exception {
+		store.insertReceipt(newReceiptRow(1L, 1000L, "producer-1", "record-1", TraceReceiptState.COMMITTED));
+		store.insertReceipt(newReceiptRow(5L, 5000L, "producer-1", "record-5", TraceReceiptState.PENDING));
+
+		assertEquals(OptionalLong.of(5L), store.findLowestPendingReceiptSequence(DOMAIN, 5L));
+		assertFalse(store.findLowestPendingReceiptSequence(DOMAIN, 4L).isPresent());
+	}
+
+	@Test
+	void testFindLowestPendingReceiptSequence_settledReceiptNoLongerPending() throws Exception {
+		store.insertReceipt(newReceiptRow(1L, 1000L, "producer-1", "record-1", TraceReceiptState.PENDING));
+		store.insertReceipt(newReceiptRow(2L, 2000L, "producer-1", "record-2", TraceReceiptState.PENDING));
+
+		assertEquals(OptionalLong.of(1L), store.findLowestPendingReceiptSequence(DOMAIN, 10L));
+		store.settleReceipt(DOMAIN, 1L, TraceReceiptState.COMMITTED);
+		assertEquals(OptionalLong.of(2L), store.findLowestPendingReceiptSequence(DOMAIN, 10L));
+	}
+
+	@Test
+	void testFindLowestPendingReceiptSequence_otherDomainIgnored() throws Exception {
+		TraceReceiptEntry foreign = newReceiptRow(1L, 1000L, "producer-1", "record-1", TraceReceiptState.PENDING);
+		foreign.setDomainId("other-domain");
+		store.insertReceipt(foreign);
+
+		assertFalse(store.findLowestPendingReceiptSequence(DOMAIN, 100L).isPresent());
+		assertEquals(OptionalLong.of(1L), store.findLowestPendingReceiptSequence("other-domain", 100L));
+	}
+
+	@Test
+	void testFindLowestPendingReceiptSequence_nonePending_empty() throws Exception {
+		assertFalse(store.findLowestPendingReceiptSequence(DOMAIN, 100L).isPresent());
+		store.insertReceipt(newReceiptRow(1L, 1000L, "producer-1", "record-1", TraceReceiptState.COMMITTED));
+
+		assertFalse(store.findLowestPendingReceiptSequence(DOMAIN, 100L).isPresent());
 	}
 
 	// -- receipts: pending cutoff ---------------------------------------------------------------

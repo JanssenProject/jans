@@ -11,6 +11,11 @@ updates:
     schedule:
       interval: daily
 
+  - package-ecosystem: pip
+    directory: /.github/requirements
+    schedule:
+      interval: weekly
+
   - package-ecosystem: docker
     directory: /demos/benchmarking/docker-jans-loadtesting-jmeter
     schedule:

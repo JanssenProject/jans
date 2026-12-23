@@ -74,11 +74,14 @@ Three independent checks apply. Do not confuse them:
 | `https://jans.io/oauth/lock/trace.write` | `POST /audit/trace`, `POST /audit/trace/bulk` |
 | `https://jans.io/oauth/lock/trace.readonly` | `GET /audit/trace/records`, `GET /audit/trace/records/{record_id}`, `GET /audit/trace/executions/{trace_execution_id}` |
 | `https://jans.io/oauth/lock/trace.investigate` | `GET /audit/trace/executions`, `GET /audit/trace/invocations` (see [Investigation queries](#investigation-queries)) |
+| `https://jans.io/oauth/lock/trace.export` | `GET /audit/trace/export` (see [Bulk export](#bulk-export)) |
 | `https://jans.io/oauth/lock/trace.admin` | `/audit/trace/admin/*` (producer keys and chains) |
 
 The scope for the two investigation endpoints is separate from `trace.readonly`. A token that has only `trace.readonly` gets `403` on both endpoints, and a token that has only `trace.investigate` gets `403` on the record and execution retrieval endpoints. The Lock endpoint policy for the investigation endpoints is `trace_investigate.cedar` (policy id `lock_audit_trace_investigate`) in the Lock policy store. It permits `GET` when the access token carries the `trace.investigate` scope. `GET /audit/trace/executions/{trace_execution_id}` keeps its `trace.readonly` scope and its own policy.
 
-The client created by the Lock setup script receives scopes from the config-api Lock plugin, not from the Lock Server's own OpenAPI file. A client that uses TRACE needs the scopes it uses granted to it explicitly. An investigation client needs `trace.investigate`.
+The scope of the export endpoint is also separate. `GET /audit/trace/export` returns `403` to a token without `trace.export`, also when the token has `trace.readonly` or `trace.investigate`. A token with `trace.export` and no other TRACE scope gets `403` on the record, execution, and investigation endpoints. The Lock endpoint policy is `trace_export.cedar` (policy id `lock_audit_trace_export`). It permits `GET` when the access token contains the `trace.export` scope.
+
+The client created by the Lock setup script receives scopes from the config-api Lock plugin, not from the Lock Server's own OpenAPI file. A client that uses TRACE needs the scopes it uses granted to it explicitly. An investigation client needs `trace.investigate`. An export client needs `trace.export`.
 
 ### Evidence domains
 
@@ -111,6 +114,7 @@ TRACE is configured in the `traceConfiguration` block of the Lock Server dynamic
   "policyReleaseRetentionDays": 30,
   "investigationSearchRetentionDays": 90,
   "investigationMaxPageSize": 1000,
+  "restrictHumanIdentityForReadonly": true,
   "maxFutureSkewSeconds": 300,
   "maxRequestBytes": 262144,
   "maxBulkRecords": 100,
@@ -164,6 +168,8 @@ A value that is not one of the two names is treated as `JAVA` and logged once at
 **Policy store release check.** `policyMismatchGraceSeconds` (default `300`) is how long after the last node stops serving a policy store release records judged under it still count as matching; see the acceptance window below. `policyReleaseRetentionDays` (default `30`) is how long a release no node serves any more is kept before it is deleted. A mismatch only sets `policy_mismatch_flag`; it never rejects a record. See [Policy store release check](#policy-store-release-check).
 
 **Investigation queries.** `investigationSearchRetentionDays` (default `90`) is how far back from now the [investigation queries](#investigation-queries) search. A value of `0` or less falls back to `90`. `investigationMaxPageSize` (default `1000`) is the largest `count` the two endpoints accept. A value of `0` or less falls back to `1000`, and a value above `1000` is capped at `1000`, so the effective maximum is always between `1` and `1000`.
+
+**Human identities in `trace.readonly` responses.** `restrictHumanIdentityForReadonly` (default `true`) restricts what a `trace.readonly` caller sees of a person. An installation that does not set the key has the restriction on, also after an upgrade. See [Restricting human identities for trace.readonly](#restricting-human-identities-for-tracereadonly).
 
 **Batch ingest.** `batchIngestEnabled` (default `false`) changes how Lock writes a request. Off, Lock ingests each element on its own: about three database commits per record (claim the receipt, insert the record, settle the receipt). On, Lock verifies and plans every element first, then writes the receipts and the records of the whole request in one database transaction; a single submission is written as a batch of one, with one commit. `batchVerifyThreads` and `postCommitCorrelationThreads` (both default `0`) move verification and the post-commit flag updates of the batch path to bounded thread pools. `rangeAllocationRetryLimit` (default `32`), `rangeAllocationBackoffMs` (default `5`) and `rangeAllocationMaxBackoffMs` (default `250`) bound how often, and after what random wait, a batch retries its receipt range when another node took a position first; `receiptAllocationRetryLimit` (default `8`) applies only to the per-record path. See [Batch ingest](#batch-ingest) for the behavior and for how to enable and roll back.
 
@@ -570,7 +576,7 @@ Errors use the structured body `{"error": "<id>", "error_description": "<text>",
 
 | Error id | HTTP | When |
 |---|---|---|
-| `invalid_request` | 400 | Malformed JSON, a limit exceeded, an unreadable body, bad query parameters, TRACE disabled (`trace_disabled`), or a bulk envelope problem such as `bulk_mixed_producers` (see [Bulk submission](#bulk-submission)). The investigation queries add the reasons `missing:<parameter>`, `invalid:from`, `invalid:to`, `invalid:interval`, `invalid:cursor` and `count_out_of_range` (see [Investigation queries](#investigation-queries)). |
+| `invalid_request` | 400 | Malformed JSON, a limit exceeded, an unreadable body, bad query parameters, TRACE turned off (`trace_disabled`), or a bulk envelope problem such as `bulk_mixed_producers` (see [Bulk submission](#bulk-submission)). The investigation queries add the reasons `missing:<parameter>`, `invalid:from`, `invalid:to`, `invalid:interval`, `invalid:cursor` and `count_out_of_range` (see [Investigation queries](#investigation-queries)). The export endpoint uses `invalid:cursor` and `count_out_of_range` too (see [Bulk export](#bulk-export)). |
 | `invalid_assertion` | 400 | A schema violation in the assertion. `reason` names the field. A `signed_at` ahead of Lock's clock by more than `maxFutureSkewSeconds` has reason `signed_at_in_future`. A `RUNTIME_EFFECT` without a valid `effect_status` has a reason from [Event kinds](#event-kinds). The new kinds and `target` add reasons such as `missing:trace.session_id`, `invalid:trace.session_issuer`, `missing:trace.subject.human_principal`, `invalid:parent_record_ids[<index>].relationship_type` and `invalid:trace.event.target.resource_type`. |
 | `unsupported_profile` | 400 | `trace.eat_profile` is not `tag:jans.io,2026:trace-v1`. |
 | `producer_mismatch` | 400 | `producer` does not equal `producer_chain.producer_id`. |
@@ -700,6 +706,142 @@ curl -s "$API/records?policy_store_id=https%3A%2F%2Fexample.org%2Fpolicy-stores%
 At least one of `policy_store_id` or `bundle_hash` is required; otherwise Lock returns `400 invalid_request` with reason `missing:policy_store_id`. The response is `{"ordering": "receipt_sequence", "records": [...]}` with record envelopes in receipt order. No match returns `200` with an empty list. Only records that carry `trace.policy` (`AUTHORIZATION_DECISION`, and `CAPABILITY_INVOKED` when present) are indexed. Records stored before this index existed are not returned.
 
 The execution response carries `execution_authority`, `trace_execution_id`, `"ordering": "receipt_sequence"`, `"completeness": "not_assessed"`, and `records`, ordered by Lock receipt sequence. `start` (default 0) and `count` (default 100, maximum 1000) page the list. The execution view contains the directly associated records only. It claims no global event order, does not traverse child executions, and does not assess completeness.
+
+### Restricting human identities for trace.readonly
+
+A record of kind `AUTHENTICATION_EVENT` names the person in `trace.subject.human_principal`, and the bootstrap `EXECUTION_STARTED` record names the sponsor in `trace.subject.human_sponsor`. By default (`restrictHumanIdentityForReadonly` is `true`) a `trace.readonly` client that is not an investigation client cannot read them. The administrator decides who sees identity data. To give a client access, grant it `trace.investigate` (together with `trace.readonly`) or `trace.admin`. To let every `trace.readonly` client read both in the signed assertion, set `restrictHumanIdentityForReadonly` to `false` in `traceConfiguration`. Lock reads the setting on every request, so a change takes effect within about 30 seconds and needs no restart.
+
+The key is new. A Lock installation whose `traceConfiguration` has no `restrictHumanIdentityForReadonly` key, including one upgraded from an earlier version, gets `true`. After such an upgrade a client that reads records with `trace.readonly` only receives restricted entries, and its parser must handle a missing `assertion` and `assertion_raw`, until the administrator sets the key to `false` or grants the client `trace.investigate` or `trace.admin`.
+
+With the setting on (the default), Lock restricts a record for a caller whose access token holds neither `trace.investigate` nor `trace.admin`. A token whose scopes Lock could not read counts as holding neither. A record is restricted when its parsed assertion has a `human_principal` or `human_sponsor` member that is not `null`, of any type and at any depth, or when the assertion does not parse. The setting applies to the three `trace.readonly` retrievals: `GET /audit/trace/records/{record_id}`, `GET /audit/trace/records` (policy search) and `GET /audit/trace/executions/{trace_execution_id}`, and to the gRPC methods `GetRecord`, `SearchRecords` and `GetExecution`. A record without such a member, and every record returned to a caller with `trace.investigate` or `trace.admin`, is returned in full.
+
+A restricted record entry looks like this:
+
+```json
+{
+  "producer_id": "op-1",
+  "record_id": "5c1f0e0a-1d2b-4e7e-8a39-2f6f4b7d9c10",
+  "content_digest": "sha256:...",
+  "verification": { "signature_valid": true, "...": "as for an unrestricted record" },
+  "ingestion": { "receipt_sequence": 108422, "...": "as for an unrestricted record" },
+  "restricted": true,
+  "human_principal": {
+    "issuer": "https://idp.example.org",
+    "sub": "3b1e0c5d7c2a8f46a1d9e0b4c7f3a2d85e6b9c1f0a4d7e2b8c3f6a9d1e4b7c05",
+    "sub_masked": true
+  }
+}
+```
+
+- `assertion` and `assertion_raw` are absent. Lock never returns the signed text in part, because a changed text no longer verifies. Everything else that does not come from the assertion text stays: `producer_id`, `record_id`, `content_digest`, `verification` and `ingestion` with its flags.
+- `restricted` is `true` and is present only on a restricted entry.
+- `human_principal` and `human_sponsor` appear only on a restricted entry, and only when the record has the member as an object with a text `issuer` and a text `sub`. `issuer` is unchanged. `sub` is a pseudonym and `sub_masked` is `true`. A member of another shape, such as a string, is withheld without a parsed field.
+- The pseudonym is the lowercase hexadecimal SHA-256 of the JCS array `["hsub", evidence_domain_id, issuer, sub]`. The same person always has the same pseudonym within an evidence domain, so a client can still tell that two records name the same person. It differs from the key of the initiator index of the same person, and between evidence domains.
+- The pseudonym is not salted. Anyone who can guess the `sub` of a person, for example from a list of employee ids, can hash it and compare. Treat it as protection against reading, not against a dictionary attack. A keyed HMAC with a Lock secret would remove that weakness and is a possible follow-up.
+- A restricted entry carries no event kind or `signed_at`, because those exist only inside the withheld assertion.
+- `GET /audit/trace/export` (scope `trace.export`) and the investigation endpoints (scope `trace.investigate`) are not changed by the setting. The config-api Lock plugin forwards the caller's own token to Lock, so Lock applies the setting to it as well.
+
+### Bulk export
+
+`GET /audit/trace/export` returns the records of the caller's evidence domain, of any event kind, in receipt order, one page at a time. It needs the `trace.export` scope. Use it to copy the evidence chain to another system, such as the training pipeline of a model that detects anomalies.
+
+Search by policy store release needs a release and skips records without `trace.policy`. The [investigation queries](#investigation-queries) need a person or a resource and return execution and invocation summaries.
+
+```bash
+API=https://lock.example.org/jans-lock/api/v1/audit/trace
+
+# First page.
+curl -s -G "$API/export" \
+  --data-urlencode "count=500" \
+  -H "Authorization: Bearer $EXPORT_TOKEN"
+
+# Next page. Pass the next_cursor of the previous response unchanged.
+curl -s -G "$API/export" \
+  --data-urlencode "cursor=$NEXT_CURSOR" \
+  --data-urlencode "count=500" \
+  -H "Authorization: Bearer $EXPORT_TOKEN"
+```
+
+| Parameter | Meaning |
+|---|---|
+| `cursor` | Position from the `next_cursor` of an earlier response. Omit it to start with the first record. |
+| `count` | Page size, from `1` to `1000`. The default is `100`. |
+
+The response has the following members:
+
+```json
+{
+  "ordering": "receipt_sequence",
+  "records": [ { "...": "one record response, as in Retrieval" } ],
+  "next_cursor": "<opaque cursor>",
+  "has_more": true
+}
+```
+
+| Field | Meaning |
+|---|---|
+| `ordering` | Always `receipt_sequence`. |
+| `records` | The record responses described in [Retrieval](#retrieval), with the same members as `GET /audit/trace/records/{record_id}`. They are in ascending `ingestion.receipt_sequence` order. The list is empty when Lock has no record to return. |
+| `next_cursor` | The position of the last record in `records`. On an empty page it repeats the `cursor` of the request. Lock omits it when the request had no `cursor`. |
+| `has_more` | `true` when Lock can return more records right now. |
+
+#### Paging and tail mode
+
+- Send the first request without `cursor`. Send each later request with the `next_cursor` of the previous response, unchanged. Do not read or build the cursor. `count` can differ between requests.
+- Request the next page when `has_more` is `true`.
+- When `has_more` is `false`, Lock has no more records to return at that moment. Store `next_cursor` and send it again later to get the records that Lock stored since (tail mode). A client can store `next_cursor` after every call, because an empty page repeats the cursor it received.
+- A cursor that Lock did not issue returns `400 invalid_request` with reason `invalid:cursor`. This includes the cursor of an investigation query.
+- Receipt sequence numbers can have gaps, because a `VOID` receipt has no record (see [Receipt states](#receipt-states)). A gap alone does not mean that a record is missing.
+
+#### Stable upper bound
+
+Per-record submissions claim a receipt as `PENDING`, store the record, then settle the receipt (see [Receipt chain](#receipt-chain)). Separate nodes can claim consecutive positions, and the record of the later position can become readable first. An export whose cursor moved past the later record would never return the earlier one.
+
+To prevent this, each request reads the receipt head first. It then looks for the lowest `PENDING` receipt at or below the head and ends the page below that receipt. When no receipt is `PENDING`, the limit is the head. The receipts below the limit are `COMMITTED` or `VOID`, so their records are readable.
+
+- An export waits behind a `PENDING` receipt. The page ends before it, and the next request with the same cursor continues after Lock settles the receipt. When the submitting node stopped, the repair timer settles the receipt after `pendingReceiptTimeoutSeconds`. See [Deployment constraints](#deployment-constraints) for the full delay. While the export waits, a page can be short or empty.
+- Records submitted in a [batch](#batch-ingest) never cause a wait. Lock writes their receipts as `COMMITTED` in the same transaction as the records.
+
+#### Flags are a snapshot
+
+Each record contains the flags it has when Lock reads it for the page. Flags can change later: `coverage_gap_flag` clears when the missing predecessor arrives (see [Flags explained](#flags-explained)). Export does not return a record a second time. `GET /audit/trace/records/{record_id}` returns the current flags of an exported record, and its signed assertion stays the same.
+
+#### Records stored under a VOID receipt
+
+A record stored by a [late insert after VOID](#late-insert-after-void) keeps its receipt sequence, and its `ingestion.receipt_state` is `VOID`. The producer gets the error `receipt_void_after_insert` (see the [error catalog](#error-catalog)). Export reads records by receipt sequence. The result depends on the export cursor:
+
+- The cursor has not passed the receipt sequence of the record. Export returns the record with `receipt_state` `VOID`. The client decides whether to use it.
+- The cursor has already passed that receipt sequence. Export never returns the record.
+
+The response has no marker for the second case. To find such a record, search the Lock log for the `ERROR` line `TRACE record stored under a VOID receipt`. It contains the `record_id`, the producer and the `receipt_sequence`. Compare `receipt_sequence` with the position of your export, and read the record with `GET /audit/trace/records/{record_id}` if you need it.
+
+#### Limits
+
+- Export is not limited by `investigationSearchRetentionDays`. It returns the records that Lock stored, whatever their age.
+- Export has no filter by event kind or time. A client can filter on `assertion.trace.event_kind`.
+- `count` is from `1` to `1000` and defaults to `100`. `investigationMaxPageSize` does not apply. A `count` outside the range returns `400 invalid_request` with reason `count_out_of_range`.
+
+#### Access checks, errors, and audit
+
+A token without `trace.export` gets `403`. When TRACE is off, Lock returns `400 invalid_request` with reason `trace_disabled`. Lock then validates `count` and `cursor` and derives the evidence domain from the client, as for the other retrieval endpoints. A client with no domain binding gets `403 client_not_bound`. A domain without records gets `200` with an empty `records` list and `has_more` set to `false`. Errors use the structured body that the [Error catalog](#error-catalog) describes.
+
+The call writes one audit entry with the action `TRACE_RECORD_READ`, the same action as for reading a record. Lock also writes one `INFO` log line per call with the client ID, `cursor`, `count`, the number of records returned and `has_more`. It never contains the content of the records.
+
+#### Index for existing installations
+
+Export reads the records of a domain by receipt sequence. The setup script creates the composite index on `("jansTraceDomainId", "jansTraceReceiptSeq")` of the table `jansTraceRecord` for a new installation. The script creates indexes during installation and never on upgrade. An existing installation needs the index added once. Run the statement for your database before the first export.
+
+For PostgreSQL, replace `public` with your schema if it differs. Like the setup script, the statement leaves the index name to PostgreSQL:
+
+```sql
+CREATE INDEX ON public."jansTraceRecord" ("jansTraceDomainId", "jansTraceReceiptSeq");
+```
+
+For MySQL, replace `jansdb` with your database name. The name is the one the setup script gives the first custom index of a table:
+
+```sql
+CREATE INDEX `jansTraceRecord_CustomIdx1` ON jansdb.jansTraceRecord (`jansTraceDomainId`, `jansTraceReceiptSeq`);
+```
 
 ### Investigation queries
 
@@ -1116,12 +1258,12 @@ All three require `global.auth-server.lockEnabled: true`. A custom proxy needs t
 Send the access token in the `authorization: Bearer <token>` metadata entry. The scope and Cedarling policy checks are the ones of the matching REST endpoint.
 
 - **Assertions travel as bytes.** `SubmitRecordRequest.assertion` and `SubmitBulkRecordsRequest.records` carry the exact bytes the producer signed, and Lock hands them unchanged to the REST pipeline. Do not re-serialize the assertion on the client.
-- **Retrieval.** `RecordEnvelope.assertion_raw` is the exact accepted text. `RecordEnvelope.assertion` is the same value re-emitted as JSON, as in REST.
+- **Retrieval.** `RecordEnvelope.assertion_raw` is the exact accepted text. `RecordEnvelope.assertion` is the same value re-emitted as JSON, as in REST. With `restrictHumanIdentityForReadonly` on (the default), a restricted record has `RecordEnvelope.restricted` set, empty `assertion` and `assertion_raw`, and the masked identity in `human_principal` or `human_sponsor` (`HumanIdentity` with `sub_masked`), as [described for REST](#restricting-human-identities-for-tracereadonly).
 - **Optional fields.** An unset optional field behaves like an absent REST query parameter. `SearchRecordsRequest` and `GetExecutionRequest` use `start` 0 and `count` 100 when unset.
 - **Bulk results.** `BulkResultEntry.flags` and `receipt_sequence` are set only for accepted entries, and `error` only for rejected ones.
 - **Message size.** Lock accepts inbound gRPC messages of up to `maxBulkRequestBytes` (4 MiB by default, at most 16 MiB) plus 64 KiB of envelope. The server reads the value at startup, so restart Lock after you change it. The limit applies to every gRPC method, including the audit service. The servlet bridge (`bridge` mode) accepts at least 10 MiB. A bulk body over `maxBulkRequestBytes` but inside the transport limit fails with `INVALID_ARGUMENT`; a larger message is rejected by gRPC with `RESOURCE_EXHAUSTED`.
 
-The investigation endpoints (`GET /audit/trace/executions` and `GET /audit/trace/invocations`) have no gRPC counterpart. `TraceService` has no method for them. Use the REST endpoints.
+The investigation endpoints (`GET /audit/trace/executions` and `GET /audit/trace/invocations`) and the [bulk export](#bulk-export) endpoint (`GET /audit/trace/export`) have no gRPC counterpart. `TraceService` has no method for them, and the config-api Lock plugin does not proxy the export endpoint. Use the REST endpoints.
 
 Errors use the gRPC status code that matches the HTTP status of the REST error. The status description is the structured JSON error body described in the [error catalog](#error-catalog).
 

@@ -271,6 +271,7 @@ verification. See [TRACE Evidence](./trace.md) for the feature description and A
 | `policyReleaseRetentionDays` | integer | `30` | Days a policy store release no node serves any more is kept before it is deleted; never less than the check's acceptance window. |
 | `investigationSearchRetentionDays` | integer | `90` | Days back from now that the investigation queries search. Lock raises the lower bound of `from` to now minus this many days. A value of `0` or less falls back to `90`. Records reached through a link are not limited by it. See [TRACE](./trace.md#investigation-queries). |
 | `investigationMaxPageSize` | integer | `1000` | Largest `count` the investigation queries accept. A value of `0` or less falls back to `1000`, and a value above `1000` is capped at `1000`. See [TRACE](./trace.md#investigation-queries). |
+| `restrictHumanIdentityForReadonly` | boolean | `true` | When `true` (the default, also for an installation whose configuration has no such key), a caller whose token holds `trace.readonly` but neither `trace.investigate` nor `trace.admin` gets a restricted entry for a record that names a `human_principal` or `human_sponsor`: no `assertion` and no `assertion_raw`, `restricted: true`, and the person with a pseudonym in place of `sub`. See [TRACE](./trace.md#restricting-human-identities-for-tracereadonly). |
 | `maxFutureSkewSeconds` | integer | `300` | Seconds `signed_at` may be ahead of Lock's clock. A later `signed_at` is rejected with `invalid_assertion` (`signed_at_in_future`). |
 | `maxRequestBytes` | integer | `262144` | Maximum accepted TRACE request body size, in bytes. |
 | `maxJsonDepth` | integer | `32` | Maximum accepted JSON nesting depth of a TRACE assertion. |
@@ -450,6 +451,20 @@ Content-Type: application/json
 
 
 
+#### Submit TRACE Records
+
+```http
+POST /jans-lock/api/v1/audit/trace
+Authorization: Bearer <access_token>
+Content-Type: application/json
+```
+
+The path is relative to the Lock host, for example `https://lock-server.example.com`. The full URL is published as
+`trace_endpoint` in `/.well-known/govops-trace-configuration`. The body is one complete signed TRACE record. The token needs the `https://jans.io/oauth/lock/trace.write` scope. Lock
+answers `202 Accepted` with a receipt. For the record format, the receipt and the error codes, see
+[Submitting records](trace.md#submitting-records). To send passkey ceremonies from the FIDO Server, see
+[TRACE producer](../fido/trace-producer.md).
+
 ### Well-Known Configuration
 
 #### Lock Server Configuration
@@ -518,6 +533,7 @@ The Lock Server uses OAuth 2.0 scopes to control access to different endpoints:
 | `https://jans.io/oauth/lock/trace.write` | `/audit/trace` | Submit TRACE evidence records |
 | `https://jans.io/oauth/lock/trace.readonly` | `/audit/trace/records`, `/audit/trace/records/*`, `/audit/trace/executions/*` | Read and search TRACE records and executions |
 | `https://jans.io/oauth/lock/trace.investigate` | `/audit/trace/executions`, `/audit/trace/invocations` | Run the TRACE investigation queries |
+| `https://jans.io/oauth/lock/trace.export` | `/audit/trace/export` | Export the TRACE records of the client's evidence domain |
 | `https://jans.io/oauth/lock/trace.admin` | `/audit/trace/admin/*` | Manage TRACE producer keys and chains |
 
 ## Logging and Monitoring
