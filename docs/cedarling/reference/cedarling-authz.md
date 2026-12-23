@@ -7,7 +7,7 @@ tags:
   - Cedarling
 ---
 
-# Authorization with cedarling
+# Authorization with Cedarling
 
 The **Policy Store** contains the Cedar Policies, Cedar Schema, and optionally, a list of the
 Trusted IDPs. The Cedarling loads its Policy Store during initialization from a local directory or
