@@ -232,7 +232,7 @@ impl Cedarling {
     ) -> Result<MultiIssuerAuthorizeResult, PyErr> {
         let cedarling_instance = self
             .inner
-            .authorize_multi_issuer(request.borrow().to_cedarling()?)
+            .authorize_with_tokens(request.borrow().to_cedarling()?)
             .map_err(authorize_error_to_py)?;
         Ok(cedarling_instance.into())
     }
@@ -283,7 +283,7 @@ impl Cedarling {
     ) -> Result<BatchAuthorizeMultiIssuerResponse, PyErr> {
         let response = self
             .inner
-            .authorize_multi_issuer_batch(request.borrow().to_cedarling()?)
+            .authorize_with_tokens_batch(request.borrow().to_cedarling()?)
             .map_err(authorize_error_to_py)?;
         Python::attach(|py| BatchAuthorizeMultiIssuerResponse::from_cedarling(py, response))
     }

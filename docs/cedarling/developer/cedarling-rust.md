@@ -260,13 +260,27 @@ Perform unsigned authorization with an optional directly-provided principal.
 pub async fn authorize(&self, request: RequestUnsigned) -> Result<AuthorizeResult, AuthorizeError>
 ```
 
-#### `authorize_multi_issuer()`
+#### `authorize_with_tokens()`
 
-Perform token-based authorization using multi-issuer tokens.
+Process a request using tokens from one or more issuers. Token processing follows the configured JWT validation and custom token processor settings.
 
 ```rust
-pub async fn authorize_multi_issuer(&self, request: AuthorizeMultiIssuerRequest) -> Result<MultiIssuerAuthorizeResult, AuthorizeError>
+pub async fn authorize_with_tokens(&self, request: AuthorizeMultiIssuerRequest) -> Result<MultiIssuerAuthorizeResult, AuthorizeError>
 ```
+
+#### `authorize_with_tokens_batch()`
+
+Process a shared token set once and check each item in input order. Batch-level failures return `AuthorizeError`. Per-item results distinguish Cedar decisions from `BatchItemError` failures.
+
+```rust
+pub async fn authorize_with_tokens_batch(&self, request: BatchAuthorizeMultiIssuerRequest) -> Result<BatchAuthorizeResponse<Result<MultiIssuerAuthorizeResult, BatchItemError>>, AuthorizeError>
+```
+
+The blocking client exposes both methods with the same request and response types.
+
+#### `authorize_multi_issuer()`
+
+`authorize_multi_issuer()` and `authorize_multi_issuer_batch()` delegate to `authorize_with_tokens()` and `authorize_with_tokens_batch()`. Version 2.8.0 deprecates the aliases for removal in 2.10.0. Replace the method calls without changing request or response types. Public language-binding methods keep their existing names.
 
 #### `pop_logs()`
 

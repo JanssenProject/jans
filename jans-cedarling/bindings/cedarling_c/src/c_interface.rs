@@ -286,7 +286,7 @@ pub fn authorize_unsigned(instance_id: u64, request_json: &str) -> CedarlingResu
 /// Authorize a multi-issuer request
 pub fn authorize_multi_issuer(instance_id: u64, request_json: &str) -> CedarlingResult {
     authorize_json(instance_id, request_json, "Authorization", |i, r| {
-        i.authorize_multi_issuer(r)
+        i.authorize_with_tokens(r)
     })
 }
 
@@ -300,7 +300,7 @@ pub fn authorize_unsigned_batch(instance_id: u64, request_json: &str) -> Cedarli
 /// Authorize a batch of multi-issuer requests
 pub fn authorize_multi_issuer_batch(instance_id: u64, request_json: &str) -> CedarlingResult {
     authorize_json(instance_id, request_json, "Batch authorization", |i, r| {
-        i.authorize_multi_issuer_batch(r)
+        i.authorize_with_tokens_batch(r)
     })
 }
 

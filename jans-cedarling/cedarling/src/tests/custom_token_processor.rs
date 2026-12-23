@@ -4,7 +4,7 @@
 // Copyright (c) 2024, Gluu, Inc.
 
 //! Integration tests for the custom (non-JWT) token processor feature end to end
-//! through `Cedarling::authorize_multi_issuer`.
+//! through `Cedarling::authorize_with_tokens`.
 
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -146,7 +146,7 @@ async fn custom_token_happy_path_allows() {
     cedarling.set_custom_token_processor(Some(Arc::new(ApiKeyProcessor)));
 
     let result = cedarling
-        .authorize_multi_issuer(read_doc_request("secret-admin-key"))
+        .authorize_with_tokens(read_doc_request("secret-admin-key"))
         .await
         .expect("authorization should succeed");
     assert!(
@@ -167,7 +167,7 @@ async fn custom_token_rejection_drops_token() {
     cedarling.set_custom_token_processor(Some(Arc::new(ApiKeyProcessor)));
 
     let err = cedarling
-        .authorize_multi_issuer(read_doc_request("not-a-real-key"))
+        .authorize_with_tokens(read_doc_request("not-a-real-key"))
         .await
         .expect_err("the only token was rejected by the processor");
     assert!(
@@ -194,7 +194,7 @@ async fn set_custom_token_processor_none_clears() {
 
     // Sanity: works while registered.
     cedarling
-        .authorize_multi_issuer(read_doc_request("secret-admin-key"))
+        .authorize_with_tokens(read_doc_request("secret-admin-key"))
         .await
         .expect("should authorize while a processor is registered");
 
@@ -202,7 +202,7 @@ async fn set_custom_token_processor_none_clears() {
     cedarling.set_custom_token_processor(None);
 
     let err = cedarling
-        .authorize_multi_issuer(read_doc_request("secret-admin-key"))
+        .authorize_with_tokens(read_doc_request("secret-admin-key"))
         .await
         .expect_err("after clearing, the only custom token should be dropped");
     assert!(
@@ -216,7 +216,7 @@ async fn set_custom_token_processor_none_clears() {
     );
 }
 
-/// Blocking client routes `authorize_multi_issuer` through the registered custom
+/// Blocking client routes `authorize_with_tokens` through the registered custom
 /// processor via `runtime.block_on`.
 #[cfg(feature = "blocking")]
 #[test]
@@ -227,7 +227,7 @@ fn blocking_client_routes_through_custom_processor() {
     cedarling.set_custom_token_processor(Some(Arc::new(ApiKeyProcessor)));
 
     let result = cedarling
-        .authorize_multi_issuer(read_doc_request("secret-admin-key"))
+        .authorize_with_tokens(read_doc_request("secret-admin-key"))
         .expect("blocking authorization should succeed");
     assert!(
         result.decision,
@@ -326,7 +326,7 @@ async fn custom_token_missing_required_claim_drops_token() {
     cedarling.set_custom_token_processor(Some(Arc::new(NoSubProcessor)));
 
     let err = cedarling
-        .authorize_multi_issuer(read_doc_request("secret-admin-key"))
+        .authorize_with_tokens(read_doc_request("secret-admin-key"))
         .await
         .expect_err("the only token lacks a required claim");
     assert!(
@@ -356,7 +356,7 @@ async fn custom_token_native_timeout_drops_token() {
     cedarling.set_custom_token_processor(Some(Arc::new(SlowProcessor)));
 
     let err = cedarling
-        .authorize_multi_issuer(read_doc_request("secret-admin-key"))
+        .authorize_with_tokens(read_doc_request("secret-admin-key"))
         .await
         .expect_err("the only token timed out");
     assert!(
@@ -387,7 +387,7 @@ async fn custom_token_cacheable_result_reused() {
 
     for _ in 0..2 {
         cedarling
-            .authorize_multi_issuer(read_doc_request("secret-admin-key"))
+            .authorize_with_tokens(read_doc_request("secret-admin-key"))
             .await
             .expect("cacheable custom token should authorize");
     }
@@ -415,7 +415,7 @@ async fn set_custom_token_processor_swap_invalidates_cache() {
         cacheable: true,
     })));
     cedarling
-        .authorize_multi_issuer(read_doc_request("secret-admin-key"))
+        .authorize_with_tokens(read_doc_request("secret-admin-key"))
         .await
         .expect("first processor should authorize");
     assert_eq!(
@@ -431,7 +431,7 @@ async fn set_custom_token_processor_swap_invalidates_cache() {
         cacheable: true,
     })));
     cedarling
-        .authorize_multi_issuer(read_doc_request("secret-admin-key"))
+        .authorize_with_tokens(read_doc_request("secret-admin-key"))
         .await
         .expect("replacement processor should authorize");
 
@@ -478,7 +478,7 @@ async fn custom_token_duplicate_mapping_skips_processing() {
         None,
     );
     cedarling
-        .authorize_multi_issuer(request)
+        .authorize_with_tokens(request)
         .await
         .expect("the first token should authorize the request");
 
@@ -505,7 +505,7 @@ async fn custom_token_non_cacheable_result_reprocessed() {
 
     for _ in 0..2 {
         cedarling
-            .authorize_multi_issuer(read_doc_request("secret-admin-key"))
+            .authorize_with_tokens(read_doc_request("secret-admin-key"))
             .await
             .expect("non-cacheable custom token should authorize");
     }
@@ -537,7 +537,7 @@ async fn batch_custom_token_allow_and_deny_items() {
     );
 
     let response = cedarling
-        .authorize_multi_issuer_batch(request)
+        .authorize_with_tokens_batch(request)
         .await
         .expect("batch authorization should succeed");
 
@@ -712,7 +712,7 @@ async fn entity_build_failure_is_dropped_and_not_logged_as_used() {
     let request = entity_build_failure_request();
 
     let result = cedarling
-        .authorize_multi_issuer(request)
+        .authorize_with_tokens(request)
         .await
         .expect("the buildable token should authorize the request");
 
@@ -752,7 +752,7 @@ async fn token_drop_logs_carry_the_request_id() {
     let cedarling = entity_build_failure_cedarling().await;
 
     let result = cedarling
-        .authorize_multi_issuer(entity_build_failure_request())
+        .authorize_with_tokens(entity_build_failure_request())
         .await
         .expect("the buildable token should authorize the request");
 
@@ -847,7 +847,7 @@ async fn entity_build_failure_still_takes_the_mapping() {
     )]);
 
     let result = cedarling
-        .authorize_multi_issuer(request)
+        .authorize_with_tokens(request)
         .await
         .expect("the API key should authorize the request");
 
@@ -870,7 +870,7 @@ async fn entity_build_failure_does_not_fall_back_to_later_token() {
     let request = genuine_first_token_request(Vec::new());
 
     let err = cedarling
-        .authorize_multi_issuer(request)
+        .authorize_with_tokens(request)
         .await
         .expect_err("no token entity is built, so the request must fail");
 

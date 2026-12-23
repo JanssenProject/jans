@@ -151,7 +151,7 @@ async fn migrated_v1_store_keeps_keys_and_issuer_types() {
     let cedarling = cedarling().await;
 
     let result = cedarling
-        .authorize_multi_issuer(read_doc(vec![
+        .authorize_with_tokens(read_doc(vec![
             ("Jans::Access_token", jwt(ISS, "a1")),
             ("Acme::Api_key", "key-1".to_string()),
         ]))
@@ -185,7 +185,7 @@ async fn migrated_v1_store_keeps_rejecting_what_v1_rejected() {
         ),
     ] {
         let result = cedarling
-            .authorize_multi_issuer(read_doc(tokens))
+            .authorize_with_tokens(read_doc(tokens))
             .await
             .expect("the API key alone should still validate");
         assert!(!result.decision, "{label} should not satisfy the policy");
@@ -214,7 +214,7 @@ async fn migrated_required_custom_token_is_optional_and_reported() {
     );
 
     let result = cedarling
-        .authorize_multi_issuer(read_doc(vec![("Jans::Access_token", jwt(ISS, "a1"))]))
+        .authorize_with_tokens(read_doc(vec![("Jans::Access_token", jwt(ISS, "a1"))]))
         .await
         .expect("a missing custom token no longer fails the request");
     assert!(

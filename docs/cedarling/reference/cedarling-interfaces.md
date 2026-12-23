@@ -88,7 +88,17 @@ These methods are called to create an authorization request, run authorization, 
 
 - `authorize_multi_issuer(request)`
 
-    Runs multi-issuer authorization against the provided `AuthorizeMultiIssuerRequest` object. Validates multiple JWT tokens from different issuers and evaluates policies based on token entities.
+    Runs token-based authorization against an `AuthorizeMultiIssuerRequest`. Tokens can come from one or more issuers. Language bindings keep this method name.
+
+- `authorize_with_tokens(request)` (Rust)
+
+    Processes tokens according to the configured JWT validation and custom token processor settings, then evaluates policies against the resulting token entities. Accepts the existing `AuthorizeMultiIssuerRequest` type. Both asynchronous and blocking clients expose this method.
+
+- `authorize_with_tokens_batch(request)` (Rust)
+
+    Processes one shared token set from a `BatchAuthorizeMultiIssuerRequest` and evaluates its items in input order. Returns a `BatchAuthorizeResponse` with a shared `batch_id`. See [Batch authorization](./cedarling-authz.md#batch-authorization) for validation and per-item errors.
+
+    Cedarling 2.8.0 deprecates the Rust methods `authorize_multi_issuer` and `authorize_multi_issuer_batch` for removal in 2.10.0. They delegate to `authorize_with_tokens` and `authorize_with_tokens_batch`. Request and response types keep their existing names, as do public language-binding methods.
 
 ### Policy Introspection
 
