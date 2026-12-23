@@ -100,6 +100,9 @@ public class OpenIdConfigurationResponse extends BaseResponse implements Seriali
 
     // SSA
     private String ssaEndpoint;
+    private String attestationEndpoint;
+    private String attestationChallengeEndpoint;
+    private List<String> attestationEvidenceFormatsSupported;
 
     public OpenIdConfigurationResponse() {
     }
@@ -1359,6 +1362,31 @@ public class OpenIdConfigurationResponse extends BaseResponse implements Seriali
 
     public void setSsaEndpoint(String ssaEndpoint) {
         this.ssaEndpoint = ssaEndpoint;
+    }
+
+    public String getAttestationEndpoint() {
+        return attestationEndpoint;
+    }
+
+    public void setAttestationEndpoint(String attestationEndpoint) {
+        this.attestationEndpoint = attestationEndpoint;
+    }
+
+    public String getAttestationChallengeEndpoint() {
+        return attestationChallengeEndpoint;
+    }
+
+    public void setAttestationChallengeEndpoint(String attestationChallengeEndpoint) {
+        this.attestationChallengeEndpoint = attestationChallengeEndpoint;
+    }
+
+    public List<String> getAttestationEvidenceFormatsSupported() {
+        if (attestationEvidenceFormatsSupported == null) attestationEvidenceFormatsSupported = new ArrayList<>();
+        return attestationEvidenceFormatsSupported;
+    }
+
+    public void setAttestationEvidenceFormatsSupported(List<String> attestationEvidenceFormatsSupported) {
+        this.attestationEvidenceFormatsSupported = attestationEvidenceFormatsSupported;
     }
 
     @Override
