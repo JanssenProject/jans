@@ -72,7 +72,7 @@ These methods are called to create an authorization request, run authorization, 
 
 - `authorize(request)`
 
-    Authorizes the provided `RequestUnsigned` object, with the principal supplied by the application. The principal is optional, as described in [Optional principal and partial evaluation](./cedarling-authz.md#optional-principal-and-partial-evaluation). A trusted issuer is not required for this call.
+    Authorizes the provided `RequestUnsigned` object, with the principal supplied by the app. The principal is optional. See [Optional principal and partial evaluation](./cedarling-authz.md#optional-principal-and-partial-evaluation) for details. A trusted issuer is not required for this call.
 
     The old method names are deprecated since 2.8.0 and removed in 2.10.0:
 

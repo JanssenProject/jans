@@ -35,7 +35,7 @@ See the complete [bootstrap properties reference](./cedarling-properties.md) for
 At startup, Cedarling fetches public keys from trusted identity providers (IDPs) defined in the [policy store](./cedarling-policy-store.md). These keys are used to validate the signature of incoming JWTs.
 
 !!! note "Running without trusted issuers"
-When `CEDARLING_JWT_SIG_VALIDATION` is enabled, if no trusted issuers (or local JWKS) are configured, Cedarling still starts and logs a **WARN** indicating that signed authorization is unavailable. Requests to `authorize` continue to work, but any attempt to validate signed JWTs fails with `SignedAuthzUnavailable` until at least one trusted issuer or JWKS is configured. When `CEDARLING_JWT_SIG_VALIDATION` is disabled, this warning does not appear as signature validation is not required.
+When `CEDARLING_JWT_SIG_VALIDATION` is on and the configuration has no trusted issuers or local JWKS, Cedarling still starts and logs a **WARN** indicating that signed authorization is unavailable. Requests to `authorize` continue to work, but signed JWT validation fails with `SignedAuthzUnavailable` until the configuration includes at least one trusted issuer or local JWKS. When `CEDARLING_JWT_SIG_VALIDATION` is off, Cedarling does not log this warning because it does not require signature validation.
 
 ### Configuration
 

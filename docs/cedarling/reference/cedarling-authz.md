@@ -66,9 +66,8 @@ This method does **not** use a principal entity — authorization decisions are 
 The OIDC [`id_token`](https://openid.net/specs/openid-connect-core-1_0.html#IDToken) JWT
 represents a Person authentication event. The
 [JWT access token](https://datatracker.ietf.org/doc/html/rfc9068) represents a Workload
-authentication event. These tokens contain other contextual data. The `id_token` tells you who
-authenticated, when they authenticated, how they authenticated, and optionally other claims like
-the User's roles. An OAuth 2.0 access token can tell you information about the Workload that obtained
+authentication event. These tokens contain other contextual data. The `id_token` provides information about the user's identity, authentication time, and
+authentication method. It can also contain other claims such as the user's roles. An OAuth 2.0 access token can tell you information about the Workload that obtained
 the JWT and its extent of access as defined by the OAuth 2.0 Authorization Server (the values of the
 [`scope` claim](https://datatracker.ietf.org/doc/html/rfc9068#section-2.2.3)). Domains often add
 business-specific claims to the access token for policy evaluation.
@@ -573,7 +572,7 @@ Every variant carries a `message` (diagnostic, Cedar-authored — subject to cha
 | Kind | Effect |
 |---|---|
 | **Batch-level** (empty `items`, empty `tokens`, JWT / status-list refresh failure, principal parse or build) | Returns `Err` at the call level; no `batch_id` issued. |
-| **Per-item** (any variant above except `principal_build`) | Surfaces as `Err(BatchItemError)` at `results[i]`; other items unaffected. |
+| **Per-item** (any preceding variant except `principal_build`) | Cedarling returns `Err(BatchItemError)` at `results[i]`. Other items remain unaffected. |
 
 ### Example
 
