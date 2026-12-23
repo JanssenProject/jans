@@ -144,7 +144,7 @@ Select the deployment method that best fits your environment and requirements.
 
     ```bash
     # Helm chart: janssen/janssen
-    wget https://raw.githubusercontent.com/JanssenProject/jans/nightly/automation/startjanssendemo.sh && chmod u+x startjanssendemo.sh && ./startjanssendemo.sh
+    wget https://raw.githubusercontent.com/JanssenProject/jans/vreplace-janssen-version/automation/startjanssendemo.sh && chmod u+x startjanssendemo.sh && ./startjanssendemo.sh
     ```
     
     [Complete Kubernetes Setup Guide](janssen-server/install/helm-install/README.md)
@@ -154,7 +154,7 @@ Select the deployment method that best fits your environment and requirements.
     **For Testing and Development Only**
     
     ```bash
-    wget https://raw.githubusercontent.com/JanssenProject/jans/nightly/automation/start_janssen_aio_demo.sh && chmod u+x start_janssen_aio_demo.sh && sudo bash start_janssen_aio_demo.sh demoexample.jans.io MYSQL "" <VM_IP>
+    wget https://raw.githubusercontent.com/JanssenProject/jans/vreplace-janssen-version/automation/start_janssen_aio_demo.sh && chmod u+x start_janssen_aio_demo.sh && sudo bash start_janssen_aio_demo.sh demoexample.jans.io MYSQL "" <VM_IP>
     ```
     
     [Complete Docker Setup Guide](janssen-server/install/docker-install/quick-start.md)
@@ -164,7 +164,7 @@ Select the deployment method that best fits your environment and requirements.
     **For Testing and Development Only**
     
     ```bash
-    curl https://raw.githubusercontent.com/JanssenProject/jans/nightly/jans-linux-setup/jans_setup/install.py > install.py
+    curl https://raw.githubusercontent.com/JanssenProject/jans/vreplace-janssen-version/jans-linux-setup/jans_setup/install.py > install.py
     sudo python3 install.py
     ```
     
@@ -608,7 +608,7 @@ configuration JSON response, which you can find at `.well-known/openid-configura
 in your specific deployment. Typically, it is
 `https://{hostname}/jans-auth/restv1/register`
 
-The OpenAPI specification for [/registration](https://gluu.org/swagger-ui/?url=https://raw.githubusercontent.com/JanssenProject/jans/nightly/jans-auth-server/docs/swagger.yaml#/Registration) documents Jans Auth Server's specific implementation,
+The OpenAPI specification for [/registration](https://gluu.org/swagger-ui/?url=https://raw.githubusercontent.com/JanssenProject/jans/vreplace-janssen-version/jans-auth-server/docs/swagger.yaml#/Registration) documents Jans Auth Server's specific implementation,
 which aligns with the requirements of OpenID Connect dynamic client
 registration. Also, check the
 [Registration Endpoint documentation](../endpoints/client-registration.md) for
@@ -3908,7 +3908,7 @@ If scope is not present, AS rejects the call with a 401 (unauthorized) HTTP stat
 Authorization Challenge Endpoint supports Proof Key for Code Exchange (PKCE).
 
 More information about request and response of the authorization challenge endpoint can be found in the OpenAPI specification
-of [jans-auth-server module](https://gluu.org/swagger-ui/?url=https://raw.githubusercontent.com/JanssenProject/jans/nightly/jans-auth-server/docs/swagger.yaml#/authorize-challenge).
+of [jans-auth-server module](https://gluu.org/swagger-ui/?url=https://raw.githubusercontent.com/JanssenProject/jans/vreplace-janssen-version/jans-auth-server/docs/swagger.yaml#/authorize-challenge).
 
 Sample request
 ```
@@ -4698,7 +4698,7 @@ https://janssen.server.host/jans-auth/restv1/authorize
 ```
 
 More information about request and response of the authorization endpoint can be found in the OpenAPI specification
-of [jans-auth-server module](https://gluu.org/swagger-ui/?url=https://raw.githubusercontent.com/JanssenProject/jans/nightly/jans-auth-server/docs/swagger.yaml#/Authorization).
+of [jans-auth-server module](https://gluu.org/swagger-ui/?url=https://raw.githubusercontent.com/JanssenProject/jans/vreplace-janssen-version/jans-auth-server/docs/swagger.yaml#/Authorization).
 
 
 ## Configuration Properties
@@ -6030,7 +6030,7 @@ https://janssen.server.host/jans-auth/restv1/clientinfo
 
 Since clientinfo endpoint is an OAuth2 protected resource, a valid access token with appropriate scope is required to
 access the endpoint. More information about request and response of the clientinfo endpoint can be found in
-the OpenAPI specification of [jans-auth-server module](https://gluu.org/swagger-ui/?url=https://raw.githubusercontent.com/JanssenProject/jans/nightly/jans-auth-server/docs/swagger.yaml#/Client_Info).
+the OpenAPI specification of [jans-auth-server module](https://gluu.org/swagger-ui/?url=https://raw.githubusercontent.com/JanssenProject/jans/vreplace-janssen-version/jans-auth-server/docs/swagger.yaml#/Client_Info).
 
 Send this access token in the HTTP `Authorization: Bearer` header and do not send as a URL query
 parameter.
@@ -6247,7 +6247,7 @@ Refer to [this](https://gluu.org/docs/gluu-server/4.4/operation/logout/#openid-c
 Gluu Server documentation to understand how end session endpoint works in Janssen Server.
 
 More information about request and response of the end session endpoint can be found in the OpenAPI specification
-of [jans-auth-server module](https://gluu.org/swagger-ui/?url=https://raw.githubusercontent.com/JanssenProject/jans/nightly/jans-auth-server/docs/swagger.yaml).
+of [jans-auth-server module](https://gluu.org/swagger-ui/?url=https://raw.githubusercontent.com/JanssenProject/jans/vreplace-janssen-version/jans-auth-server/docs/swagger.yaml).
 
 
 ## Disabling The Endpoint Using Feature Flag
@@ -6325,7 +6325,7 @@ https://janssen.server.host/jans-auth/restv1/global-token-revocation
 ```
 
 More information about request and response of the global token revocation endpoint can be found in
-the OpenAPI specification of [jans-auth-server module](https://gluu.org/swagger-ui/?url=https://raw.githubusercontent.com/JanssenProject/jans/nightly/jans-auth-server/docs/swagger.yaml).
+the OpenAPI specification of [jans-auth-server module](https://gluu.org/swagger-ui/?url=https://raw.githubusercontent.com/JanssenProject/jans/vreplace-janssen-version/jans-auth-server/docs/swagger.yaml).
 
 ## Usage
 
@@ -6656,7 +6656,7 @@ can be found by checking the `introspection_endpoint` claim of the OpenID Connec
  "introspection_endpoint" : "https://janssen.server.host/jans-auth/restv1/introspection" `
 
 More information about request and response of the Introspection endpoint can be found in
-the OpenAPI specification of [jans-auth-server module](https://gluu.org/swagger-ui/?url=https://raw.githubusercontent.com/JanssenProject/jans/nightly/jans-auth-server/docs/swagger.yaml#/Token/get-introspection).
+the OpenAPI specification of [jans-auth-server module](https://gluu.org/swagger-ui/?url=https://raw.githubusercontent.com/JanssenProject/jans/vreplace-janssen-version/jans-auth-server/docs/swagger.yaml#/Token/get-introspection).
 
 **Request parameters**
 
@@ -6940,7 +6940,7 @@ methods used are same as the ones used for client authentication at [token endpo
 
 More information about request and response of the PAR endpoint can be found in
 the OpenAPI specification of
-[jans-auth-server module](https://gluu.org/swagger-ui/?url=https://raw.githubusercontent.com/JanssenProject/jans/0.0.0-nightly/jans-auth-server/docs/swagger.yaml#/Authorization/post_par).
+[jans-auth-server module](https://gluu.org/swagger-ui/?url=https://raw.githubusercontent.com/JanssenProject/jans/replace-janssen-version/jans-auth-server/docs/swagger.yaml#/Authorization/post_par).
 
 ## Disabling The Endpoint Using Feature Flag
 
@@ -7092,7 +7092,7 @@ https://janssen.server.host/jans-auth/restv1/ssa
 
 More information about request and response of the revocation endpoint can be found in
 the OpenAPI specification
-of [jans-auth-server module](https://gluu.org/swagger-ui/?url=https://raw.githubusercontent.com/JanssenProject/jans/nightly/jans-auth-server/docs/swagger.yaml#/SSA).
+of [jans-auth-server module](https://gluu.org/swagger-ui/?url=https://raw.githubusercontent.com/JanssenProject/jans/vreplace-janssen-version/jans-auth-server/docs/swagger.yaml#/SSA).
 
 ## Disabling The Endpoint Using Feature Flag
 
@@ -7639,7 +7639,7 @@ https://jans-dynamic-mysql/jans-auth/restv1/revoke
 ```
 
 More information about request and response of the revocation endpoint can be found in
-the OpenAPI specification of [jans-auth-server module](https://gluu.org/swagger-ui/?url=https://raw.githubusercontent.com/JanssenProject/jans/nightly/jans-auth-server/docs/swagger.yaml#/Token/revoke).
+the OpenAPI specification of [jans-auth-server module](https://gluu.org/swagger-ui/?url=https://raw.githubusercontent.com/JanssenProject/jans/vreplace-janssen-version/jans-auth-server/docs/swagger.yaml#/Token/revoke).
 
 
 
@@ -7751,7 +7751,7 @@ sample response. Actual response can greatly vary in its contents based on reque
 ```
 
 More information about request and response of the token endpoint can be found in
-the OpenAPI specification of [jans-auth-server module](https://gluu.org/swagger-ui/?url=https://raw.githubusercontent.com/JanssenProject/jans/nightly/jans-auth-server/docs/swagger.yaml#/Token/post-token).
+the OpenAPI specification of [jans-auth-server module](https://gluu.org/swagger-ui/?url=https://raw.githubusercontent.com/JanssenProject/jans/vreplace-janssen-version/jans-auth-server/docs/swagger.yaml#/Token/post-token).
 
 ## Configuration Properties
 
@@ -7897,7 +7897,7 @@ User Info response should contain: `sub`, `jti` and `client_id` claims.
 
 Since userinfo endpoint is an OAuth2-protected resource, a valid access token with appropriate scope is required to
 access the endpoint. More information about request and response of the userinfo endpoint can be found in
-the OpenAPI specification of [jans-auth-server module](https://gluu.org/swagger-ui/?url=https://raw.githubusercontent.com/JanssenProject/jans/nightly/jans-auth-server/docs/swagger.yaml#/User_Info).
+the OpenAPI specification of [jans-auth-server module](https://gluu.org/swagger-ui/?url=https://raw.githubusercontent.com/JanssenProject/jans/vreplace-janssen-version/jans-auth-server/docs/swagger.yaml#/User_Info).
 
 
 ## Disabling The Endpoint Using Feature Flag
@@ -14919,7 +14919,7 @@ Command will be similar to the one below:
 ALTER TABLE  jansPerson  ADD COLUMN <claimName> <dataType>
 ```
 
-[Restart](https://docs.jans.io/nightly/janssen-server/vm-ops/jans-command/#restart) the Janssen services below in order to make this change effective:
+[Restart](https://docs.jans.io/vreplace-janssen-version/janssen-server/vm-ops/jans-command/#restart) the Janssen services below in order to make this change effective:
 
 ```
 jans-auth.service
@@ -16631,7 +16631,7 @@ Operation ID: patch-config-jwks
 
 To use this operation, specify the id of the key that needs to be updated using the `--url-suffix`
 and the property and the new value using the [JSON Patch ](https://jsonpatch.com/#the-patch).
-Refer [here](https://docs.jans.io/nightly/admin/config-guide/config-tools/jans-cli/#patch-request-schema) to know more about schema.
+Refer [here](https://docs.jans.io/vreplace-janssen-version/admin/config-guide/config-tools/jans-cli/#patch-request-schema) to know more about schema.
 
 In this example; We will change the value of the property `use` from `enc` to `sig`.
 
@@ -17925,7 +17925,7 @@ Operation ID: patch-oauth-uma-resources-by-id
 
 To use this operation, specify the id of the Uma that needs to be updated using the `--url-suffix`
 and the property and the new value using the [JSON Patch ](https://jsonpatch.com/#the-patch).
-Refer [here](https://docs.jans.io/nightly/admin/config-guide/config-tools/jans-cli/#patch-request-schema) to know more about schema.
+Refer [here](https://docs.jans.io/vreplace-janssen-version/admin/config-guide/config-tools/jans-cli/#patch-request-schema) to know more about schema.
 
 In this example; We will change the value of the property `name` from `uma resource` to `UMA`.
 
@@ -18694,7 +18694,7 @@ Another example is to delete session with **sid=c190667e-a186-421d-8679-420e8261
 curl -k -X DELETE "https://example.jans.io/jans-config-api/api/v1/jans-auth-server/session/sid/c190667e-a186-421d-8679-420e82615a38" -H "Authorization: Bearer 5abf61a6-b86f-49d7-8134-77168303d0f9"
 ```
 
-Navigate to **Auth - Session Management** for other endpoints of managing sessions in config-api [Swagger file](https://raw.githubusercontent.com/JanssenProject/jans/nightly/jans-config-api/docs/jans-config-api-swagger.yaml).
+Navigate to **Auth - Session Management** for other endpoints of managing sessions in config-api [Swagger file](https://raw.githubusercontent.com/JanssenProject/jans/vreplace-janssen-version/jans-config-api/docs/jans-config-api-swagger.yaml).
 
 # SSA Configuration
 
@@ -19311,7 +19311,7 @@ are published in the [Swagger document](./../../reference/openapi.md), see endpo
 [Jans Config API](https://github.com/JanssenProject/jans/tree/main/jans-config-api) provides a central place to manage and configure jans modules.
 It helps in configuring auth-server, users, fido2 and scim modules.
 
-Config API is a REST application that is developed using Weld 4.x (JSR-365) and JAX-RS. Its endpoints can be used to manage configuration and other properties of [Jans Auth Server](https://github.com/JanssenProject/jans/tree/nightly/jans-auth-server), which is an open-source OpenID Connect Provider (OP) and UMA Authorization Server (AS)
+Config API is a REST application that is developed using Weld 4.x (JSR-365) and JAX-RS. Its endpoints can be used to manage configuration and other properties of [Jans Auth Server](https://github.com/JanssenProject/jans/tree/vreplace-janssen-version/jans-auth-server), which is an open-source OpenID Connect Provider (OP) and UMA Authorization Server (AS)
 
 ![Config-API-Architecture](../../../../assets/config-api-architecture.png)
 
@@ -20699,7 +20699,7 @@ OpenID Connect Client is Relying Parties(RP) using the OAuth Implicit Flow.
 
 # Config-api
 
-[Jans Config API](https://github.com/JanssenProject/jans/tree/nightly/jans-config-api) is a REST application that is developed using Weld 4.x (JSR-365) and JAX-RS. Its endpoint can be used to manage configuration and other properties of [Jans Auth Server](https://github.com/JanssenProject/jans/tree/nightly/jans-auth-server).
+[Jans Config API](https://github.com/JanssenProject/jans/tree/vreplace-janssen-version/jans-config-api) is a REST application that is developed using Weld 4.x (JSR-365) and JAX-RS. Its endpoint can be used to manage configuration and other properties of [Jans Auth Server](https://github.com/JanssenProject/jans/tree/vreplace-janssen-version/jans-auth-server).
 
 ## Jans Config API Plugins
 Jans Config API follow a flexible plugin architecture in which the new features can be added using extensions called plugins without altering the application itself. In this section, we will discuss the steps to develop and add plugins in Jans Config API.
@@ -21222,7 +21222,7 @@ Janssen Config API endpoints are OAuth protected. It supports basic token as wel
 
 ### Invoking API using curl
 
-Janssen Config API has [REST endpoints](https://gluu.org/swagger-ui/?url=https://raw.githubusercontent.com/JanssenProject/jans/nightly/jans-config-api/docs/jans-config-api-swagger.yaml) and can be invoked using curl.
+Janssen Config API has [REST endpoints](https://gluu.org/swagger-ui/?url=https://raw.githubusercontent.com/JanssenProject/jans/vreplace-janssen-version/jans-config-api/docs/jans-config-api-swagger.yaml) and can be invoked using curl.
 
 #### Prerequisites
 
@@ -21233,7 +21233,7 @@ You will need:
 
 #### Steps
 
- * Refer to [API documentation](https://gluu.org/swagger-ui/?url=https://raw.githubusercontent.com/JanssenProject/jans/nightly/jans-config-api/docs/jans-config-api-swagger.yaml) to know the endpoint path and required OAuth scopes to access that 
+ * Refer to [API documentation](https://gluu.org/swagger-ui/?url=https://raw.githubusercontent.com/JanssenProject/jans/vreplace-janssen-version/jans-config-api/docs/jans-config-api-swagger.yaml) to know the endpoint path and required OAuth scopes to access that 
  endpoint. Example: Attribute Endpoint.
 
     ![image](../../../assets/jans-attribute.png)
@@ -29725,7 +29725,7 @@ For details on the technical architecture of the FIDO ecosystem, see the [FIDO2 
 Janssen Server provides native, out-of-the-box support for passkeys, offering users seamless cross-device synchronization and platform-level biometrics. To get started with passkey deployment, refer to the [Passkeys Implementation Guide](../recipes/passkey-impl-guide.md).
 
 ### FIDO Metric API 
-Janssen Server provides [FIDO Metric API](https://gluu.org/swagger-ui/?url=https://raw.githubusercontent.com/JanssenProject/jans/nightly/jans-fido2/docs/jansFido2Swagger.yaml). These APIs enable collection of vital operational metrics such as:
+Janssen Server provides [FIDO Metric API](https://gluu.org/swagger-ui/?url=https://raw.githubusercontent.com/JanssenProject/jans/vreplace-janssen-version/jans-fido2/docs/jansFido2Swagger.yaml). These APIs enable collection of vital operational metrics such as:
 
 - Number of active registrations
 - Registration requests
@@ -30511,15 +30511,15 @@ This nested block defines WebAuthn and FIDO2 attestation and assertion policy be
 | `lockAuditClientId` | String | — | OAuth2 client ID used to obtain a token, via the client credentials grant, for the `https://jans.io/oauth/lock/log.write` scope. |
 | `lockAuditClientPassword` | String | — | OAuth2 client secret paired with `lockAuditClientId`. Encrypted at rest, same as other client secrets, and deliberately excluded from configuration logging. |
 | `lockAuditFlushInterval` | Integer | `20` | Interval in seconds between batched deliveries of buffered Lock Server audit events. Delivery is asynchronous and batched, never one HTTP call per ceremony. Read once at server startup — unlike `lockAuditEnabled`, `lockAuditEndpoint` and the credential properties, which are re-read on every flush, changing this value requires a server restart to take effect. |
-| `fido2TraceEnabled` | Boolean | `false` | Planned. Master switch for emitting signed, hash-chained `FIDO_CEREMONY` records to the Lock Server. See [TRACE producer](trace-producer.md). |
-| `fido2TraceProducerId` | String | none | Planned. Stable producer ID for this FIDO Server, fleet or per node. Required when `fido2TraceEnabled` is `true`; records are not sent without it. A changed ID may need new Lock producer authorization. |
-| `fido2TraceChainGenesis` | String | `first_observed` | Planned. Chain genesis mode: `pre_registered` (Lock knows the genesis in advance) or `first_observed`. |
+| `fido2TraceEnabled` | Boolean | `false` | Master switch for emitting signed, hash-chained `FIDO_CEREMONY` records to the Lock Server. See [TRACE producer](trace-producer.md). |
+| `fido2TraceProducerId` | String | none | Stable producer ID for this FIDO Server, fleet or per node. Required when `fido2TraceEnabled` is `true`; records are not sent without it. A changed ID may need new Lock producer authorization. |
+| `fido2TraceChainGenesis` | String | `first_observed` | Chain genesis mode. `first_observed`: the node creates its own chain. `pre_registered`: the node uses only a chain registered on Lock beforehand, and sends nothing without one. See [Register a chain in advance](trace-producer.md#register-a-chain-in-advance). |
 | `fido2TraceIncludeCredentialIdHash` | Boolean | `false` | Whether records include `credential_id_hash`, a hash of the WebAuthn credential ID. |
 | `fido2TraceIncludeAttestationDetail` | Boolean | `false` | Whether registration records include `attestation_format`, `aaguid` and `mds_status`. `mds_status` is the MDS lookup outcome, not an attestation trust verdict. Assertion records never include these fields. |
-| `fido2TraceEndpoint` | String | discovered | Planned. Lock Server TRACE ingestion endpoint, `/jans-lock/api/v1/audit/trace`. When empty it may default to the discovered Lock audit endpoint. |
-| `fido2TraceKeyStorePath` | String | — | Planned. Path to a BCFKS keystore file that holds the Ed25519 TRACE producer signing key. The key stays in the file and is never stored in configuration. |
-| `fido2TraceKeyAlias` | String | — | Planned. Alias of the Ed25519 signing key inside `fido2TraceKeyStorePath`. |
-| `fido2TraceKeyStorePassword` | String | — | Planned. Keystore password, encrypted at rest like other client secrets. |
+| `fido2TraceEndpoint` | String | none | Lock Server TRACE ingestion endpoint, `/jans-lock/api/v1/audit/trace` on your Lock host. Required when `fido2TraceEnabled` is `true`, must use `https`, and not discovered. |
+| `fido2TraceKeyStorePath` | String | — | Path to a BCFKS keystore file that holds the Ed25519 TRACE producer signing key. The key stays in the file and is never stored in configuration. |
+| `fido2TraceKeyAlias` | String | — | Alias of the Ed25519 signing key inside `fido2TraceKeyStorePath`. |
+| `fido2TraceKeyStorePassword` | String | — | Keystore password. The configuration API stores it as submitted and does not encrypt it, so restrict who can read the FIDO2 configuration. |
 | `nativeReadinessEnabled` | Boolean | `false` | Makes the native app readiness endpoint available. When `false` the endpoint does no work. |
 | `nativeReadinessAllowExternalFetch` | Boolean | `false` | Allows the readiness checks to make outbound requests to a relying party's `/.well-known` association files. Outbound requests need both this and `nativeReadinessEnabled`. |
 | `nativeReadinessMaxResponseBytes` | Integer | `131072` | Maximum number of bytes read from one association file. The server also enforces a fixed upper bound, so a mis-set value cannot remove the limit. |
@@ -30534,8 +30534,7 @@ cadence, rather than one call per ceremony. A Lock Server that is unreachable, s
 never affects the registration/authentication request itself — delivery is fire-and-forget, and a failed
 batch is dropped rather than retried inline.
 
-No signing, hashing, or chaining of the delivered events is performed; that is planned as later work, not
-part of this delivery path.
+No signing, hashing, or chaining of the delivered events is performed.
 
 Passkey **registration** outcomes (both successful and failed) are recorded as `fido2_registration`
 events, with `decisionResult` of `ALLOW` or `DENY`, `principalId` set to the username where known, and
@@ -30550,6 +30549,9 @@ happened at — which is not necessarily the origin the credential was originall
 credential registered at one permitted origin of an RP can be used from a different permitted origin
 later. A failed authentication records only the exception's class name, never its message, since some
 authentication failure messages embed the username or challenge.
+
+For signed and hash-chained records of the same ceremonies, see [TRACE producer](trace-producer.md). It is a separate
+delivery path with its own properties.
 
 ### Per-relying-party policy
 
@@ -31399,7 +31401,7 @@ The telemetry API is a set of read-only `GET` endpoints grouped as raw entries,
 aggregations, analytics, and utility (`config`, `health`). For the complete list of paths,
 parameters, and response schemas, use the Swagger spec:
 
-- **[FIDO2 Metrics API — OpenAPI/Swagger](https://gluu.org/swagger-ui/?url=https://raw.githubusercontent.com/JanssenProject/jans/nightly/jans-fido2/docs/jansFido2Swagger.yaml)**
+- **[FIDO2 Metrics API — OpenAPI/Swagger](https://gluu.org/swagger-ui/?url=https://raw.githubusercontent.com/JanssenProject/jans/vreplace-janssen-version/jans-fido2/docs/jansFido2Swagger.yaml)**
 
 | Group | Endpoints |
 |---|---|
@@ -31634,21 +31636,17 @@ GET /jans-fido2/restv1/metrics/entries?startTime=<ISO-8601>&endTime=<ISO-8601>
 
 # TRACE Producer
 
-The planned TRACE producer makes jans-fido2 emit one record for each passkey registration and assertion outcome
+The TRACE producer makes jans-fido2 emit one record for each passkey registration and assertion outcome
 that has a session, to the Lock Server. Each record is signed and hash-chained. The chain lets a reader detect a
 gap or an altered record between records it has seen. It cannot by itself show that the newest records are
 missing: detecting tail loss needs an independently trusted checkpoint or an expected chain head. This page
-covers the planned configuration properties and what a record contains.
+covers the configuration properties and what a record contains.
 
-!!! note "Status"
-    This is planned behavior, not yet available. The properties are added in
-    [#15680](https://github.com/JanssenProject/jans/pull/15680) and take effect only after that PR and the
-    follow-up work tracked in [#15275](https://github.com/JanssenProject/jans/issues/15275) (record emission,
-    signing, and transport) are merged. Until then, setting `fido2TraceEnabled` to `true` does not change behavior.
-
-    **Lock dependency:** the producer's key must be registered on Lock with `FIDO_CEREMONY` in its
-    `authorized_event_kinds`. The current Lock Server does not define that event kind, so delivery will fail
-    until Lock adds support for it.
+!!! note "Lock dependency"
+    The producer's key must be registered on Lock with `FIDO_CEREMONY` in its `authorized_event_kinds`. The
+    current Lock Server does not define that event kind, so the key cannot be registered for it and Lock does not
+    accept the records. Until Lock adds support, setting `fido2TraceEnabled` to `true` builds, signs and sends
+    records, but none are stored on Lock.
 
 ## Configuration
 
@@ -31657,35 +31655,280 @@ All properties are set in the `fido2Configuration` object, the same place as the
 
 | Property | Type | Default | Description |
 |---|---|---|---|
-| `fido2TraceEnabled` | Boolean | `false` | Planned. Master switch. When `false`, nothing is emitted. |
+| `fido2TraceEnabled` | Boolean | `false` | Master switch. When `false`, nothing is emitted. |
 | `fido2TraceProducerId` | String | none | Stable producer ID. Required when `fido2TraceEnabled` is `true`; records are not sent without it. Changing it may need new Lock producer authorization. |
-| `fido2TraceChainGenesis` | String | `first_observed` | Planned. `pre_registered` if Lock knows each node's chain genesis in advance, otherwise `first_observed`. |
+| `fido2TraceChainGenesis` | String | `first_observed` | `first_observed`: the node creates its own chain. `pre_registered`: the node uses only a chain registered on Lock beforehand, and sends nothing without one. See [Register a chain in advance](#register-a-chain-in-advance). |
 | `fido2TraceIncludeCredentialIdHash` | Boolean | `false` | Include `credential_id_hash`, a hash of the credential ID, rather than the raw credential ID. |
 | `fido2TraceIncludeAttestationDetail` | Boolean | `false` | Registration records only. Include `attestation_format`, `aaguid` and `mds_status`, the MDS lookup outcome (not a trust verdict). `mds_status` is omitted when no lookup ran. Assertion records never include these fields. |
-| `fido2TraceEndpoint` | String | none | Planned. Lock Server ingestion endpoint, `/jans-lock/api/v1/audit/trace` on your Lock host. Required, must use `https`, and not discovered. |
-| `fido2TraceKeyStorePath` | String | — | Planned. Path to a BCFKS keystore file that holds the Ed25519 producer signing key. The key stays in the file and is never stored in configuration. |
-| `fido2TraceKeyAlias` | String | — | Planned. Alias of the Ed25519 signing key inside `fido2TraceKeyStorePath`. |
-| `fido2TraceKeyStorePassword` | String | — | Planned. Keystore password, encrypted at rest like other client secrets. |
+| `fido2TraceEndpoint` | String | none | Lock Server ingestion endpoint, `/jans-lock/api/v1/audit/trace` on your Lock host. Required, must use `https`, and not discovered. |
+| `fido2TraceKeyStorePath` | String | — | Path to a BCFKS keystore file that holds the Ed25519 producer signing key. The key stays in the file and is never stored in configuration. |
+| `fido2TraceKeyAlias` | String | — | Alias of the Ed25519 signing key inside `fido2TraceKeyStorePath`. |
+| `fido2TraceKeyStorePassword` | String | — | Keystore password. The configuration API stores it as submitted and does not encrypt it, so restrict who can read the FIDO2 configuration. |
 
 The TRACE properties are separate from the `lockAudit*` properties. Enabling one does not enable the other.
 
 The client that sends records uses the `trace.write` scope, requested when the FIDO Server registers as a client
 through the SSA-to-DCR client-credentials flow.
 
+### Attestation detail
+
+When `fido2TraceIncludeAttestationDetail` is `true`, registration records also carry these members in `trace.event`.
+Each one is left out when its value is not known, for example when a registration fails before the value was read.
+
+| Member | Value |
+|---|---|
+| `attestation_format` | The attestation statement format, for example `packed`, `tpm`, `fido-u2f` or `none`. |
+| `aaguid` | The AAGUID of the authenticator model, in lowercase `8-4-4-4-12` form. An authenticator that does not disclose its model reports all zeros. |
+| `mds_status` | The result of the FIDO Metadata Service (MDS) lookup. See the next table. |
+
+| `mds_status` | Meaning |
+|---|---|
+| `verified` | The authenticator has an entry in the MDS data, and the entry passed the server's check. |
+| `not_in_mds` | The MDS data has no entry for this authenticator. This is also the result when the MDS data is missing or expired. See [MDS health](trust-diagnostics.md#mds-health). |
+| `unavailable` | The lookup failed for another reason, for example because the MDS data lists an unacceptable status for the authenticator, such as `REVOKED`. |
+| `disabled` | MDS was not consulted, because `disableMetadataService` or `enterpriseAttestation` is `true`. |
+| left out | No lookup ran, for example because the format is `none` or [`attestationMode`](trust-diagnostics.md#attestation-modes) is `disabled`. |
+
+`mds_status` is the result of a lookup. It does not say whether the server trusted the attestation. In `monitor` mode
+a registration can have the outcome `SUCCESS` with `not_in_mds` or `unavailable`. To find out why a lookup failed, see
+[Trust Diagnostics](trust-diagnostics.md). For MDS setup, see [Vendor Metadata Service](vendor-metadata.md).
+
+For example, `trace.event` for a `packed` attestation:
+
+```json
+{
+  "ceremony_type": "REGISTRATION",
+  "ceremony_outcome": "SUCCESS",
+  "authenticator_attachment": "platform",
+  "attestation_format": "packed",
+  "aaguid": "adce0002-35bc-c60a-648b-0b25f1f05503",
+  "mds_status": "verified"
+}
+```
+
+These members add less than 200 bytes to a record, far below the default Lock limit of 262144 bytes
+(`maxRequestBytes`). The raw attestation is never included.
+
 ## What a record contains
 
-Each record is a `FIDO_CEREMONY` event.
+Each record is a `FIDO_CEREMONY` event. It records that a passkey ceremony happened and how it ended. It does not
+record an allow or deny judgement.
 
-- **Event kind:** `trace.event_kind` is `FIDO_CEREMONY`.
-- **Ceremony:** `ceremony_type` is `REGISTRATION` or `ASSERTION`.
-- **Outcome:** `ceremony_outcome` is `SUCCESS`, `FAILURE`, or `ABANDONED`.
-- **Authenticator:** `authenticator_attachment` is `platform` or `cross-platform`.
-- **Correlation:** `trace.session_id` is required. Ceremonies with no session do not emit a record by default.
-- **Integrity:** `record_id`, `sequence_number`, `prev_record_hash`, and an Ed25519 `signature` over the
-  RFC 8785 (JCS) canonical form of the record.
+| Member | Value |
+|---|---|
+| `record_id` | Producer-generated UUID. Unique per record. |
+| `producer` | Equal to `producer_chain.producer_id`. |
+| `kid` | The signing key alias, `fido2TraceKeyAlias`. Lock uses it to find the registered key. |
+| `producer_chain.producer_id` | The stable producer ID (`fido2TraceProducerId`). |
+| `producer_chain.producer_instance_id` | Currently the same value as `producer_chain.producer_id`. |
+| `trace.eat_profile` | Always `tag:jans.io,2026:trace-v1`. |
+| `trace.event_kind` | Always `FIDO_CEREMONY`. |
+| `trace.signed_at` | Epoch seconds at which the record was built. |
+| `trace.session_id` | Required. The session the ceremony belongs to. |
+| `trace.session_issuer` | Required. The issuer of that session: `https`, or `http` for `localhost` only. |
+| `trace.event.ceremony_type` | `REGISTRATION` or `ASSERTION`. |
+| `trace.event.ceremony_outcome` | `SUCCESS`, `FAILURE`, or `ABANDONED`. `ABANDONED` is currently reported for assertions only. |
+| `trace.event.authenticator_attachment` | Optional. `platform` or `cross-platform`. Omitted when it is not known. |
+| `trace.event.credential_id_hash` | Optional. `sha256:` followed by the lowercase hex SHA-256 of the raw credential ID. Present only when `fido2TraceIncludeCredentialIdHash` is `true` and the credential ID is known. |
+| `trace.event.attestation_format` | Optional, registrations only, when `fido2TraceIncludeAttestationDetail` is `true`. The attestation format, for example `packed` or `none`. |
+| `trace.event.aaguid` | Optional, registrations only, when `fido2TraceIncludeAttestationDetail` is `true`. The authenticator AAGUID. |
+| `trace.event.mds_status` | Optional, registrations only, when `fido2TraceIncludeAttestationDetail` is `true`. `verified`, `not_in_mds`, `unavailable` or `disabled`. Omitted when no MDS lookup ran. |
 
-Records do not contain policy decisions, invocations, or capability IDs. TRACE records describe what happened
-in a ceremony, and they do not affect how the ceremony is decided.
+The producer adds the chain fields (`producer_chain.producer_chain_id`, `sequence_number`, `prev_record_hash`,
+and `chain_link` on the first record) and the `signature` when it signs the record. See [Chains](#chains) and
+[Signing](#signing).
+
+Records never contain a policy decision, a policy invocation, a username, a raw credential ID, key material, or a
+raw attestation. A ceremony with no session does not produce a record.
+
+### Example: successful assertion
+
+The unsigned record as built by the producer, without the optional members:
+
+```json
+{
+  "record_id" : "7f3c2a10-9b4e-4d8a-8f1e-2c5d6e7f8a90",
+  "producer" : "fido2-prod-1",
+  "kid" : "trace-producer",
+  "producer_chain" : {
+    "producer_id" : "fido2-prod-1",
+    "producer_instance_id" : "fido2-prod-1"
+  },
+  "trace" : {
+    "eat_profile" : "tag:jans.io,2026:trace-v1",
+    "event_kind" : "FIDO_CEREMONY",
+    "signed_at" : 1795168800,
+    "session_id" : "sess-8d21",
+    "session_issuer" : "https://op.example.org",
+    "event" : {
+      "ceremony_type" : "ASSERTION",
+      "ceremony_outcome" : "SUCCESS"
+    }
+  }
+}
+```
+
+### Example: failed registration
+
+```json
+{
+  "record_id" : "b2e9d4c1-3a7f-4e6b-9c8d-1f0a2b3c4d5e",
+  "producer" : "fido2-prod-1",
+  "kid" : "trace-producer",
+  "producer_chain" : {
+    "producer_id" : "fido2-prod-1",
+    "producer_instance_id" : "fido2-prod-1"
+  },
+  "trace" : {
+    "eat_profile" : "tag:jans.io,2026:trace-v1",
+    "event_kind" : "FIDO_CEREMONY",
+    "signed_at" : 1795168800,
+    "session_id" : "sess-8d22",
+    "session_issuer" : "https://op.example.org",
+    "event" : {
+      "ceremony_type" : "REGISTRATION",
+      "ceremony_outcome" : "FAILURE"
+    }
+  }
+}
+```
+
+## Chains
+
+Each FIDO Server node keeps its own chain, provided it has its own state file (see [Clusters](#clusters)). A chain
+is a sequence of signed records that share one `producer_chain_id`. Each record carries:
+
+- `producer_chain.producer_chain_id`: the chain the record belongs to.
+- `producer_chain.sequence_number`: the position in the chain. The first record is `1`, and each record after it is
+  one higher.
+- `producer_chain.prev_record_hash`: the hash of the previous record in the same chain. The first record has the
+  all-zero sentinel, `sha256:` followed by 64 zeros.
+- `producer_chain.chain_link` (genesis only): an object with `prev_producer_chain_id`, which names the chain this one
+  follows after a restart. Only the first record of a chain can carry it.
+
+### Hash input
+
+`prev_record_hash` is `sha256:` followed by the lowercase hex SHA-256 of the RFC 8785 (JCS) canonical form of the
+previous record, including its `signature`. Hash the signed record, not the unsigned one. This is the same digest
+Lock calls `content_digest`, so a producer and Lock compute the same value for each record.
+
+### Restart
+
+On startup a node resumes its existing chain when the saved state is usable: it was saved under the same
+`fido2TraceProducerId` and holds a chain id, a next sequence number of at least 1, and a well-formed previous hash.
+The node then continues with the next sequence number and the saved previous hash.
+
+When the state is missing, malformed, or was saved under a different producer ID, the node starts a new chain:
+
+- It gets a new `producer_chain_id`, and its first record has `sequence_number` 1 and the zero sentinel.
+- If the previous chain id for this producer ID is still known, the genesis record carries `chain_link` pointing to it.
+  If it is not known, for example after the state file is corrupted, the new genesis has no `chain_link`.
+
+```mermaid
+flowchart LR
+    subgraph A["Chain A (before restart)"]
+        A1["seq 1, genesis"] --> A2["seq 2"] --> A3["seq 3"]
+    end
+    subgraph B["Chain B (after state is lost)"]
+        B1["seq 1, genesis<br/>chain_link: prev_producer_chain_id = A"] --> B2["seq 2"]
+    end
+    A3 -. "restart without usable state" .-> B1
+```
+
+Lock checks only the shape of `chain_link`, and only on a genesis record. It does not check the link against chain A.
+The link is therefore a claim in the signed record, not something Lock has verified.
+
+### Clusters
+
+Each node has its own chain, so N nodes produce N independent chains. Lock verifies each chain on its own: gaps,
+broken `prev_record_hash` links, and conflicting records at the same position (equivocation) are reported per chain.
+
+Each node needs its own state file, so do not put the keystore directory on storage that nodes share, and do not
+copy one node's state file to another node. The state file is matched by producer ID only: two nodes with the same
+`fido2TraceProducerId` that use the same state, shared or copied, continue the same chain and produce records with
+the same sequence numbers, which Lock reports as equivocation.
+
+### Where state lives and what a crash loses
+
+The producer keeps its chain state in `trace-chain-state.json`, in the same directory as `fido2TraceKeyStorePath`.
+The server needs write access to that directory. The file is written atomically: the producer writes a temporary
+file, flushes it to disk, and renames it over the old one. It writes the next state before it returns a signed
+record, so:
+
+- A crash before the state is written loses nothing that was sent. The next start reissues the same sequence number.
+- A crash after the state is written but before the record is sent leaves a gap in the sequence. Lock reports the gap
+  with `coverage_gap_flag`, and the chain continues after it.
+- A lost or corrupt state file starts a new chain. Records already sent on the old chain remain valid.
+- A state file that exists but cannot be read, for example because of its permissions, is left untouched. No record
+  is sent until it can be read.
+
+### Interaction with chain genesis
+
+Lock's `chainRegistrationMode` and the server's `fido2TraceChainGenesis` must agree:
+
+- `first_observed` on the server needs `FIRST_OBSERVED` on Lock. A new chain, including one opened after a restart
+  without usable state, starts with a genesis record that Lock accepts and registers.
+- `pre_registered` on the server works with `PRE_REGISTERED`, the default on Lock. The server never opens a chain by
+  itself: after a restart without usable state it sends nothing until you register a new chain on Lock and write it to
+  the state file. See [Register a chain in advance](#register-a-chain-in-advance).
+
+See [Chain registration modes](../lock/trace.md#chain-registration-modes) for how Lock treats genesis records.
+
+## Optional fields and privacy
+
+Two members of `trace.event` describe the authenticator and the credential. Each is left out when its value is not
+known.
+
+### `authenticator_attachment`
+
+The value is `platform` or `cross-platform`. Any other value is left out.
+
+| Record | Source of the value |
+|---|---|
+| Registration, `SUCCESS` | The value the client reported. If it reported none: `platform` when the transports include `internal`, otherwise `cross-platform`. |
+| Registration, `FAILURE` | Often the value requested in the registration options, because the response was rejected before its own value was read. Left out when the options requested none. |
+| Assertion | The value stored when the credential was registered. Left out when the credential was not found. |
+| `ABANDONED` | Left out. No credential was used. |
+
+### `credential_id_hash`
+
+This member is included only when `fido2TraceIncludeCredentialIdHash` is `true`. The default is `false`.
+
+The value is `sha256:` followed by the lowercase hex SHA-256 digest of the raw credential ID. The raw ID is the bytes
+that you get by decoding the base64url `id` that WebAuthn uses, not the base64url text. The hash has no salt. For a
+credential ID of `Y3JlZC0x`, which decodes to `cred-1`:
+
+```bash
+printf 'cred-1' | sha256sum
+# d9b90742146dc28626b7ac4ea88a3e2edfa2ad73830cf226e4b327375a13dcf1
+```
+
+It is left out of `ABANDONED` records, of assertions with an unknown credential, and of registrations rejected before
+the credential ID was verified.
+
+With both members present, `trace.event` looks like this:
+
+```json
+{
+  "ceremony_type": "REGISTRATION",
+  "ceremony_outcome": "SUCCESS",
+  "authenticator_attachment": "platform",
+  "credential_id_hash": "sha256:d9b90742146dc28626b7ac4ea88a3e2edfa2ad73830cf226e4b327375a13dcf1"
+}
+```
+
+### Privacy
+
+`credential_id_hash` is a pseudonym. It does not make the records anonymous:
+
+- The same credential always has the same hash, so anyone who can read the records can link all ceremonies of one
+  credential, also across sessions.
+- Anyone who knows a credential ID can compute its hash and find its records. This includes the relying party and
+  anyone with access to the FIDO2 registration entries.
+- Records already stored on Lock keep the hash after you turn the property off. Include them in your data retention
+  rules.
+
+Turn the property on only if you need to link ceremonies of the same credential.
 
 ## Signing
 
@@ -31717,7 +31960,7 @@ keytool -genkeypair -storetype BCFKS -keystore /etc/jans/conf/trace-producer.bcf
 ```
 
 Then set `fido2TraceKeyStorePath` to the file, `fido2TraceKeyAlias` to `trace-producer`, and
-`fido2TraceKeyStorePassword` to the keystore password. The password is encrypted when it is stored.
+`fido2TraceKeyStorePassword` to the keystore password. The password is stored as submitted, not encrypted.
 
 ### Register the public key on Lock
 
@@ -31739,6 +31982,71 @@ records with `400 unknown_producer_key`.
 Register the result with `{"kty": "OKP", "crv": "Ed25519", "x": "<output>"}` as described in
 [Register a key](../lock/trace.md#register-a-key). Lock does not yet define the `FIDO_CEREMONY` event kind, so
 registration with that kind cannot succeed until Lock adds it.
+
+### Register a chain in advance
+
+!!! note "Server version"
+    `pre_registered` needs a FIDO Server that includes
+    [#16220](https://github.com/JanssenProject/jans/pull/16220). An older server ignores `fido2TraceChainGenesis`
+    and behaves as with `first_observed`: it creates its own chain when the state file is missing or unusable.
+
+By default (`fido2TraceChainGenesis` is `first_observed`) a node creates its own chain, and Lock registers it from the
+first record. That needs `chainRegistrationMode` `FIRST_OBSERVED` on Lock. Lock's own default is `PRE_REGISTERED`: it
+rejects a record from a chain that an administrator has not registered.
+
+With `fido2TraceChainGenesis` set to `pre_registered`, the FIDO Server never creates a chain. It uses only a chain that
+you registered on Lock and wrote to the node's state file. Do this for each node, with a different chain ID for each:
+
+1. Create the signing key and register it on Lock, as described above.
+2. Choose a chain ID and register it on Lock. `$API` and `$TOKEN` are set as in
+   [Registering producer keys and chains](../lock/trace.md#registering-producer-keys-and-chains); the token needs the
+   `trace.admin` scope. `producer_id` and `producer_instance_id` are both the value of `fido2TraceProducerId`:
+
+    ```bash
+    curl -s -X POST "$API/admin/producer-chains" \
+      -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+      -d '{
+        "producer_id": "fido2-prod-1",
+        "producer_instance_id": "fido2-prod-1",
+        "producer_chain_id": "chain-fido2-prod-1-2026-01"
+      }'
+    ```
+
+    Lock answers `201` with `"genesis_kind": "pre_registered_genesis"`.
+
+3. On the node, write `trace-chain-state.json` in the same directory as `fido2TraceKeyStorePath`. `node_id` is the
+   value of `fido2TraceProducerId`, and `prev_record_hash` is `sha256:` followed by 64 zeros:
+
+    ```json
+    {
+      "node_id": "fido2-prod-1",
+      "producer_chain_id": "chain-fido2-prod-1-2026-01",
+      "next_sequence": 1,
+      "prev_record_hash": "sha256:0000000000000000000000000000000000000000000000000000000000000000"
+    }
+    ```
+
+    The server updates this file after each record, so its user needs write access to the file and the directory.
+
+4. Set `fido2TraceChainGenesis` to `pre_registered`.
+
+The first record is then the genesis of the registered chain, with `sequence_number` 1. A node that already has a
+usable state file keeps its current chain when you change the mode.
+
+!!! warning "Do not reuse a chain ID"
+    Write the state file once for each chain, and do not edit it while the server is running. If you write it again
+    with the same chain ID and `next_sequence` 1, the node signs different records at positions it has already used,
+    and Lock flags them as equivocation.
+
+| Situation | What happens | What to do |
+|---|---|---|
+| The state file is missing or malformed, or its `node_id` is not the configured producer ID | No record is sent, the file is left unchanged, and an error is logged for each ceremony. Ceremonies are not affected. | Register a new chain on Lock and write it to the state file. Sending starts with the next ceremony; no restart is needed. |
+| The state file is lost after records were sent | Same as above. The server does not open a new chain by itself. | Register a chain with a new ID. To link it to the old one, add `"chain_link_previous": "<old chain ID>"` to the state file. |
+| The chain in the state file is not registered on Lock | Lock rejects each record with `400 chain_not_registered`. Each one still uses a sequence number. | Register the chain on Lock. The records that were rejected show as a coverage gap. |
+| `fido2TraceChainGenesis` is neither `first_observed` nor `pre_registered` | No record is sent and an error is logged. | Correct the value. |
+
+To go back, set `fido2TraceChainGenesis` to `first_observed`. The node keeps its current chain. If it later needs a new
+one, it creates it, and Lock accepts that chain only in `FIRST_OBSERVED` mode.
 
 ### Rotating the signing key
 
@@ -31762,6 +32070,44 @@ Lock accepts a new key only under a new `kid`, and it never changes a registered
     For integers above 2^53, RFC 8785 requires rounding to an IEEE double before serialization. The current Lock
     canonicalizer does not do this, so records with such integers fail verification on Lock. Tracked in
     [#15703](https://github.com/JanssenProject/jans/issues/15703).
+
+## When a record is emitted
+
+The server creates a record when it finishes verifying a registration or assertion that belongs to a session. The
+session is the `session_id` sent in the options request that started the ceremony.
+
+| Ceremony | Outcome | When |
+|---|---|---|
+| Registration | `SUCCESS` | The new credential was stored. |
+| Registration | `FAILURE` | The server rejected the attestation response before the credential was stored. |
+| Assertion | `SUCCESS` | The authentication was stored. |
+| Assertion | `FAILURE` | The server rejected the assertion response before the authentication was stored. This includes a response that arrives after the ceremony expired or was already finished. |
+
+The outcome follows what was stored, not what the client received. If a later step fails, for example a custom script
+that runs after the credential was stored, the client gets an error but the record says `SUCCESS`.
+
+`FAILURE` always means that the server rejected a response it received. A user who cancels, or an authenticator that
+fails on the device, sends nothing to the server and does not produce a `FAILURE` record. See
+[The outcomes of an authentication ceremony](passkey-telemetry.md#the-outcomes-of-an-authentication-ceremony).
+
+### What does not produce a record
+
+- A ceremony whose options request had no `session_id`.
+- A response whose challenge is missing or matches no stored request, because the server then knows no session.
+- A repeated response for a registration that already succeeded. Its session is cleared when it completes.
+- A request for registration or assertion options, whether it succeeds or fails.
+- Any ceremony while `fido2TraceEnabled` is `false` or `fido2TraceProducerId` is empty.
+
+A record can also be created and then lost: see [Delivery](#delivery). For these reasons, a missing record does not
+show that no ceremony took place.
+
+### Effect on the ceremony
+
+The ceremony does not wait for the record. Records are built, signed and sent on a separate thread, from a queue that
+holds up to 1000 records. When the queue is full, the new record is dropped and an error is logged. A failure to
+build, sign or send a record is logged and does not change the response to the client.
+
+`trace.signed_at` is the time at which that thread built the record, so it can be later than the ceremony.
 
 ## Delivery
 
@@ -31795,9 +32141,86 @@ A record is accepted, rejected, or not delivered after its attempts run out. The
 that was not delivered; the caller decides what happens to it. A reload of the configuration during delivery
 stops the delivery, and nothing more is sent under the old settings.
 
+### Monitoring
+
+TRACE delivery has no metrics. Watch the FIDO Server log for these messages:
+
+| Message | Level | Meaning |
+|---|---|---|
+| `TRACE record accepted by Lock` | `DEBUG` | The record was delivered. |
+| `TRACE record <record_id> not delivered to Lock, outcome <outcome>` | `ERROR` | The record is lost, and Lock will show a coverage gap in the chain. The outcome is `REJECTED`, `EXHAUSTED` or `NOT_CONFIGURED`. |
+| `Lock rejected TRACE record, status: <status>` | `WARN` | Lock refused the record and it is not retried. |
+| `TRACE record not delivered after 5 attempts, last failure: <failure>` | `WARN` | All attempts failed. |
+| `TRACE record dropped: the delivery queue is full or the emitter is shut down; dropped so far <count>` | `ERROR` | The record was never signed, so there is no coverage gap. The count starts again at 0 when the server restarts. |
+| `Failed to build or sign a TRACE record, record not sent` | `ERROR` | Usually a problem with the keystore, the key alias or the chain state file. The log entry includes the exception. |
+| `Failed to obtain Lock TRACE access token` | `ERROR` | The token endpoint refused the client credentials or the scope. |
+
+One thread sends the records, in order, so a record that is being retried delays the ones behind it. Up to 1000
+records can wait. If Lock is unreachable for long enough to fill the queue, new records are dropped.
+
+### Troubleshooting
+
+| Symptom | Likely cause | What to do |
+|---|---|---|
+| Nothing is sent and nothing is logged | `fido2TraceEnabled` is `false`, or the ceremonies have no session (logged at `DEBUG`) | Enable the property, and send `session_id` in the options request. |
+| `fido2TraceProducerId is required` | The producer ID is empty | Set `fido2TraceProducerId`. |
+| `fido2TraceEndpoint is not configured` or `is not usable` | The endpoint is empty or does not use `https` | Set it to `https://<lock host>/jans-lock/api/v1/audit/trace`. |
+| Status `401` on every attempt | Lock does not accept the token | Check that Lock trusts the issuer that the FIDO Server uses. |
+| Status `403` | The client has no `trace.write` scope, is not bound to an evidence domain (`client_not_bound`), or may not submit for this producer (`producer_not_allowed`) | Grant the scope to `lockAuditClientId`, then add the client and the producer ID to `clientDomainBindings` on Lock. See [Lock TRACE configuration](../lock/trace.md#configuration). |
+| Status `400` | Lock refused the content of the record. The FIDO Server logs only the status | See [Register the public key on Lock](#register-the-public-key-on-lock) and the causes in the Lock [Error catalog](../lock/trace.md#error-catalog). |
+| Accepted, with `late_flag` set | The record reached Lock more than `latenessThresholdSeconds` after it was signed | Check for retries, and compare the clocks. A late record is still stored. |
+
 ### Current limits
 
 - Records are sent one at a time. Bulk and batched delivery are not implemented.
+
+## Abandoned ceremonies
+
+An assertion that was started but never finished produces a record with `ceremony_outcome` `ABANDONED`. This happens
+when the user cancels, closes the page or gives up, so that no response reaches the server.
+
+A background sweep finds these ceremonies. The same sweep is described in
+[The outcomes of an authentication ceremony](passkey-telemetry.md#the-outcomes-of-an-authentication-ceremony). It
+emits a record when all of these are true:
+
+- The ceremony is an assertion. Unfinished registrations are not reported.
+- The ceremony was started for a named user. Usernameless ceremonies are offered on every login page load, so the
+  server cannot tell an abandoned one from one that nobody used.
+- The options request that started it had a `session_id`.
+- `recordAbandonedAssertions` is `true`, which is the default.
+
+An `ABANDONED` record does not contain `authenticator_attachment` or `credential_id_hash`, because no credential was
+used.
+
+### Timing
+
+| Property | Default | Effect |
+|---|---|---|
+| `unfinishedRequestExpiration` | `120` | Seconds a ceremony stays open before it counts as abandoned. |
+| `abandonedRequestSweepInterval` | `30` | Seconds between sweeps. Values below 1, or above half of `unfinishedRequestExpiration`, are replaced with half of `unfinishedRequestExpiration`. |
+| `recordAbandonedAssertions` | `true` | Set to `false` to turn off the sweep, and with it these records. |
+
+With the defaults, the record is created between 120 and about 150 seconds after the ceremony started.
+
+`trace.signed_at` is the time at which the record was built after the sweep, not the time at which the user left. Lock
+sets `late_flag` by comparing `signed_at` with the time it receives the record, so the wait for the sweep does not by
+itself make an `ABANDONED` record late. See `latenessThresholdSeconds` in
+[Lock TRACE configuration](../lock/trace.md#configuration).
+
+### Clusters and repeated records
+
+Nodes run the sweep independently. Any node can report a ceremony that another node started, so a node that stops does
+not prevent the record. If two nodes sweep the same ceremony at the same moment, both emit a record, each with its own
+`record_id` on its own chain. Treat `ABANDONED` records as at-least-once when you count them. With a single node, each
+ceremony is reported once.
+
+A response that arrives after the sweep is rejected. If the server can still find the ceremony by the response's
+challenge, it also emits a `FAILURE` record. Rejecting the response does not remove the ceremony, so each such response
+produces its own `FAILURE` record until the ceremony is removed. Its expiration is measured from when the ceremony
+started, not from the sweep: it expires `abandonedRequestExpiration` (one day by default) after creation, and with some
+persistence backends it stays until the cleaner removes it after that. A response that is rejected before the ceremony
+is looked up produces no record, for example one without `id`, `rawId` or `response`, or with `clientDataJSON` that
+cannot be parsed.
 
 # Trust Diagnostics
 
@@ -32387,7 +32810,7 @@ System should meet the following requirements:
 To deploy the AIO Janssen Server, first download the installation script and make it executable:
 
 ```bash
-wget https://raw.githubusercontent.com/JanssenProject/jans/nightly/automation/start_janssen_aio_demo.sh 
+wget https://raw.githubusercontent.com/JanssenProject/jans/vreplace-janssen-version/automation/start_janssen_aio_demo.sh 
 chmod u+x start_janssen_aio_demo.sh
 ```
 
@@ -32444,7 +32867,7 @@ Janssen Server can be configured using the Text-based User Interface (TUI).
 1. Download the `jans-cli-tui` from the [release](https://github.com/JanssenProject/jans/releases/latest) assets depending on your OS. For example:
 
     ```bash
-    wget https://github.com/JanssenProject/jans/releases/download/nightly/jans-cli-tui-linux-ubuntu-X86-64.pyz
+    wget https://github.com/JanssenProject/jans/releases/download/vreplace-janssen-version/jans-cli-tui-linux-ubuntu-X86-64.pyz
     ```
 
 2. To connect to the TUI, you need your FQDN, Client ID, and Client Secret. Since the AIO deployment stores configurations in Consul and Vault, you can extract these credentials directly from the running Docker containers. 
@@ -32597,7 +33020,7 @@ For production environments, use a managed database service:
 Deploy PostgreSQL on your cluster for testing:
 
 ```bash
-wget https://raw.githubusercontent.com/JanssenProject/jans/nightly/automation/pgsql.yaml
+wget https://raw.githubusercontent.com/JanssenProject/jans/vreplace-janssen-version/automation/pgsql.yaml
 kubectl apply -f pgsql.yaml
 ```
 
@@ -32624,7 +33047,7 @@ config:
 Deploy MySQL on your cluster for testing:
 
 ```bash
-wget https://raw.githubusercontent.com/JanssenProject/jans/nightly/automation/mysql.yaml
+wget https://raw.githubusercontent.com/JanssenProject/jans/vreplace-janssen-version/automation/mysql.yaml
 kubectl apply -f mysql.yaml
 ```
 
@@ -33111,7 +33534,7 @@ Start a fresh Ubuntu VM with ports 443 and 80 open, then run:
 ```bash
 # Helm chart: janssen/janssen
 sudo su -
-wget https://raw.githubusercontent.com/JanssenProject/jans/nightly/automation/startjanssendemo.sh && chmod u+x startjanssendemo.sh && ./startjanssendemo.sh
+wget https://raw.githubusercontent.com/JanssenProject/jans/vreplace-janssen-version/automation/startjanssendemo.sh && chmod u+x startjanssendemo.sh && ./startjanssendemo.sh
 ```
 
 This installs Docker, MicroK8s, Helm, and Janssen Server with default settings.
@@ -33229,14 +33652,14 @@ Open a kubectl shell from the top right navigation menu `>_` and run:
 === "MySQL"
 
     ```bash
-    wget https://raw.githubusercontent.com/JanssenProject/jans/nightly/automation/mysql.yaml
+    wget https://raw.githubusercontent.com/JanssenProject/jans/vreplace-janssen-version/automation/mysql.yaml
     kubectl apply -f mysql.yaml # adjust values as preferred
     ```
 
 === "PostgreSQL"
 
     ```bash 
-    wget https://raw.githubusercontent.com/JanssenProject/jans/nightly/automation/pgsql.yaml
+    wget https://raw.githubusercontent.com/JanssenProject/jans/vreplace-janssen-version/automation/pgsql.yaml
     kubectl apply -f pgsql.yaml # adjust values as preferred
     ```
 
@@ -33646,7 +34069,7 @@ Before you install, check the [VM system requirements](vm-requirements.md).
 [Releases](https://github.com/JanssenProject/jans/releases/latest)
 
     ```shell title="Command"
-    wget https://github.com/JanssenProject/jans/releases/download/nightly/jans_0.0.0-nightly.debian13_amd64.deb -P /tmp
+    wget https://github.com/JanssenProject/jans/releases/download/vreplace-janssen-version/jans_replace-janssen-version-stable.debian13_amd64.deb -P /tmp
     ```
 
 - Go to `/tmp` directory:
@@ -33663,17 +34086,17 @@ Before you install, check the [VM system requirements](vm-requirements.md).
     - Download the Cosign bundle from the [Releases](https://github.com/JanssenProject/jans/releases/latest) page:
 
         ```bash title="Command"
-        wget https://github.com/JanssenProject/jans/releases/download/nightly/jans-debian13-0.0.0-nightly.bundle -P /tmp
+        wget https://github.com/JanssenProject/jans/releases/download/vreplace-janssen-version/jans-debian13-replace-janssen-version-stable.bundle -P /tmp
         ```
 
     - Verify the signature:
 
         ```bash title="Command"
         cosign verify-blob \
-          --bundle jans-debian13-0.0.0-nightly.bundle \
+          --bundle jans-debian13-replace-janssen-version-stable.bundle \
           --certificate-identity-regexp "https://github.com/JanssenProject/jans" \
           --certificate-oidc-issuer https://token.actions.githubusercontent.com \
-          jans_0.0.0-nightly.debian13_amd64.deb
+          jans_replace-janssen-version-stable.debian13_amd64.deb
         ```
 
         Output similar to below confirms the package was signed by the Janssen CI pipeline:
@@ -33685,19 +34108,19 @@ Before you install, check the [VM system requirements](vm-requirements.md).
 - Optionally, verify integrity using the published checksum file (secondary check):
 
     ```bash title="Command"
-    echo 'paste-release-sha256sum jans_0.0.0-nightly.debian13_amd64.deb' | sed 's/^sha256://' >jans_0.0.0-nightly.debian13_amd64.deb.sha256sum && sha256sum -c jans_0.0.0-nightly.debian13_amd64.deb.sha256sum
+    echo 'paste-release-sha256sum jans_replace-janssen-version-stable.debian13_amd64.deb' | sed 's/^sha256://' >jans_replace-janssen-version-stable.debian13_amd64.deb.sha256sum && sha256sum -c jans_replace-janssen-version-stable.debian13_amd64.deb.sha256sum
     ```
 
     Output similar to below should confirm the integrity of the downloaded package.
 
     ```text title="Output"
-    jans_0.0.0-nightly.debian13_amd64.deb: OK
+    jans_replace-janssen-version-stable.debian13_amd64.deb: OK
     ```
 
 - Install the package
 
 ```shell title="Command"
-sudo apt install ./jans_0.0.0-nightly.debian13_amd64.deb
+sudo apt install ./jans_replace-janssen-version-stable.debian13_amd64.deb
 ```
 
 ## Run the setup script
@@ -33807,7 +34230,7 @@ The following packages will be REMOVED:
 After this operation, 1631 MB disk space will be freed.
 Do you want to continue? [Y/n] y
 (Reading database ... 166839 files and directories currently installed.)
-Removing jans (0.0.0-nightly~debian13_amd64) ...
+Removing jans (replace-janssen-version~debian13_amd64) ...
 Checking to make sure service is down...
 ```
 
@@ -33831,7 +34254,7 @@ System should meet [minimum VM system requirements](vm-requirements.md)
 
 1. Download the installer
 ```
-curl https://raw.githubusercontent.com/JanssenProject/jans/nightly/jans-linux-setup/jans_setup/install.py > install.py
+curl https://raw.githubusercontent.com/JanssenProject/jans/vreplace-janssen-version/jans-linux-setup/jans_setup/install.py > install.py
 ```
 
 1. Execute Installer
@@ -33897,7 +34320,7 @@ sudo yum -y install mod_auth_openidc
   [Releases](https://github.com/JanssenProject/jans/releases/latest)
 
 ```
-wget https://github.com/JanssenProject/jans/releases/download/nightly/jans-0.0.0-nightly.el9.x86_64.rpm -P ~/
+wget https://github.com/JanssenProject/jans/releases/download/vreplace-janssen-version/jans-replace-janssen-version-stable.el9.x86_64.rpm -P ~/
 ```
 
 - Verify the cryptographic signature using Cosign (primary verification):
@@ -33908,17 +34331,17 @@ wget https://github.com/JanssenProject/jans/releases/download/nightly/jans-0.0.0
     - Download the Cosign bundle from the [Releases](https://github.com/JanssenProject/jans/releases/latest) page:
 
         ```bash title="Command"
-        wget https://github.com/JanssenProject/jans/releases/download/nightly/jans-el9-0.0.0-nightly.bundle -P ~/
+        wget https://github.com/JanssenProject/jans/releases/download/vreplace-janssen-version/jans-el9-replace-janssen-version-stable.bundle -P ~/
         ```
 
     - Verify the signature:
 
         ```bash title="Command"
         cosign verify-blob \
-          --bundle ~/jans-el9-0.0.0-nightly.bundle \
+          --bundle ~/jans-el9-replace-janssen-version-stable.bundle \
           --certificate-identity-regexp "https://github.com/JanssenProject/jans" \
           --certificate-oidc-issuer https://token.actions.githubusercontent.com \
-          ~/jans-0.0.0-nightly.el9.x86_64.rpm
+          ~/jans-replace-janssen-version-stable.el9.x86_64.rpm
         ```
 
         Output similar to below confirms the package was signed by the Janssen CI pipeline:
@@ -33930,19 +34353,19 @@ wget https://github.com/JanssenProject/jans/releases/download/nightly/jans-0.0.0
 - Optionally, verify integrity using the published checksum file (secondary check):
 
     ```bash title="Command"
-   echo 'paste-release-sha256sum jans-0.0.0-nightly.el9.x86_64.rpm' | sed 's/^sha256://' >jans-0.0.0-nightly.el9.x86_64.rpm.sha256sum && sha256sum -c jans-0.0.0-nightly.el9.x86_64.rpm.sha256sum
+   echo 'paste-release-sha256sum jans-replace-janssen-version-stable.el9.x86_64.rpm' | sed 's/^sha256://' >jans-replace-janssen-version-stable.el9.x86_64.rpm.sha256sum && sha256sum -c jans-replace-janssen-version-stable.el9.x86_64.rpm.sha256sum
     ```
 
     Output similar to below should confirm the integrity of the downloaded package.
 
       ```text
-      jans-0.0.0-nightly.el9.x86_64.rpm: OK
+      jans-replace-janssen-version-stable.el9.x86_64.rpm: OK
       ```
 
 - Install the package
 
 ```
-sudo yum install ~/jans-0.0.0-nightly.el9.x86_64.rpm
+sudo yum install ~/jans-replace-janssen-version-stable.el9.x86_64.rpm
 ```
 
 ### RHEL 10
@@ -33958,7 +34381,7 @@ sudo yum -y install mod_auth_openidc
   [Releases](https://github.com/JanssenProject/jans/releases/latest)
 
 ```
-wget https://github.com/JanssenProject/jans/releases/download/nightly/jans-0.0.0-nightly.el10.x86_64.rpm -P ~/
+wget https://github.com/JanssenProject/jans/releases/download/vreplace-janssen-version/jans-replace-janssen-version-stable.el10.x86_64.rpm -P ~/
 ```
 
 - Verify the cryptographic signature using Cosign (primary verification):
@@ -33969,17 +34392,17 @@ wget https://github.com/JanssenProject/jans/releases/download/nightly/jans-0.0.0
     - Download the Cosign bundle from the [Releases](https://github.com/JanssenProject/jans/releases/latest) page:
 
         ```bash title="Command"
-        wget https://github.com/JanssenProject/jans/releases/download/nightly/jans-el10-0.0.0-nightly.bundle -P ~/
+        wget https://github.com/JanssenProject/jans/releases/download/vreplace-janssen-version/jans-el10-replace-janssen-version-stable.bundle -P ~/
         ```
 
     - Verify the signature:
 
         ```bash title="Command"
         cosign verify-blob \
-          --bundle ~/jans-el10-0.0.0-nightly.bundle \
+          --bundle ~/jans-el10-replace-janssen-version-stable.bundle \
           --certificate-identity-regexp "https://github.com/JanssenProject/jans" \
           --certificate-oidc-issuer https://token.actions.githubusercontent.com \
-         ~/jans-0.0.0-nightly.el10.x86_64.rpm
+         ~/jans-replace-janssen-version-stable.el10.x86_64.rpm
         ```
 
         Output similar to below confirms the package was signed by the Janssen CI pipeline:
@@ -33991,19 +34414,19 @@ wget https://github.com/JanssenProject/jans/releases/download/nightly/jans-0.0.0
 - Optionally, verify integrity using the published checksum file (secondary check):
 
     ```bash title="Command"
-    echo 'paste-release-sha256sum jans-0.0.0-nightly.el10.x86_64.rpm' | sed 's/^sha256://' >jans-0.0.0-nightly.el10.x86_64.rpm.sha256sum && sha256sum -c jans-0.0.0-nightly.el10.x86_64.rpm.sha256sum
+    echo 'paste-release-sha256sum jans-replace-janssen-version-stable.el10.x86_64.rpm' | sed 's/^sha256://' >jans-replace-janssen-version-stable.el10.x86_64.rpm.sha256sum && sha256sum -c jans-replace-janssen-version-stable.el10.x86_64.rpm.sha256sum
     ```
 
     Output similar to below should confirm the integrity of the downloaded package.
 
       ```text
-      jans-0.0.0-nightly.el10.x86_64.rpm: OK
+      jans-replace-janssen-version-stable.el10.x86_64.rpm: OK
       ```
 
 - Install the package
 
 ```
-sudo yum install ~/jans-0.0.0-nightly.el10.x86_64.rpm
+sudo yum install ~/jans-replace-janssen-version-stable.el10.x86_64.rpm
 ```
 
 ## Run the setup script
@@ -34159,7 +34582,7 @@ sudo SUSEConnect -p PackageHub/15.5/x86_64
   [Releases](https://github.com/JanssenProject/jans/releases/latest)
 
 ```shell
-wget https://github.com/JanssenProject/jans/releases/download/nightly/jans-0.0.0-nightly.suse16.x86_64.rpm -P ~/
+wget https://github.com/JanssenProject/jans/releases/download/vreplace-janssen-version/jans-replace-janssen-version-stable.suse16.x86_64.rpm -P ~/
 ```
 
 - Verify the cryptographic signature using Cosign (primary verification):
@@ -34170,17 +34593,17 @@ wget https://github.com/JanssenProject/jans/releases/download/nightly/jans-0.0.0
     - Download the Cosign bundle from the [Releases](https://github.com/JanssenProject/jans/releases/latest) page:
 
         ```bash title="Command"
-        wget https://github.com/JanssenProject/jans/releases/download/nightly/jans-suse16-0.0.0-nightly.bundle
+        wget https://github.com/JanssenProject/jans/releases/download/vreplace-janssen-version/jans-suse16-replace-janssen-version-stable.bundle
         ```
 
     - Verify the signature:
 
         ```bash title="Command"
         cosign verify-blob \
-          --bundle jans-suse16-0.0.0-nightly.bundle \
+          --bundle jans-suse16-replace-janssen-version-stable.bundle \
           --certificate-identity-regexp "https://github.com/JanssenProject/jans" \
           --certificate-oidc-issuer https://token.actions.githubusercontent.com \
-          jans-0.0.0-nightly.suse16.x86_64.rpm
+          jans-replace-janssen-version-stable.suse16.x86_64.rpm
         ```
 
         Output similar to below confirms the package was signed by the Janssen CI pipeline:
@@ -34192,19 +34615,19 @@ wget https://github.com/JanssenProject/jans/releases/download/nightly/jans-0.0.0
 - Optionally, verify integrity using the published checksum file (secondary check):
 
     ```bash title="Command"
-    echo 'paste-release-sha256sum jans-0.0.0-nightly.suse16.x86_64.rpm' | sed 's/^sha256://' >jans-0.0.0-nightly.suse16.x86_64.rpm.sha256sum && sha256sum -c jans-0.0.0-nightly.suse16.x86_64.rpm.sha256sum
+    echo 'paste-release-sha256sum jans-replace-janssen-version-stable.suse16.x86_64.rpm' | sed 's/^sha256://' >jans-replace-janssen-version-stable.suse16.x86_64.rpm.sha256sum && sha256sum -c jans-replace-janssen-version-stable.suse16.x86_64.rpm.sha256sum
     ```
 
     Output similar to below should confirm the integrity of the downloaded package.
 
       ```text
-      jans-0.0.0-nightly.suse16.x86_64.rpm: OK
+      jans-replace-janssen-version-stable.suse16.x86_64.rpm: OK
       ```
 
 - Install the package
 
 ```
-sudo zypper install ~/jans-0.0.0-nightly.suse16.x86_64.rpm
+sudo zypper install ~/jans-replace-janssen-version-stable.suse16.x86_64.rpm
 ```
 
 !!! note "Expected zypper prompt during install"
@@ -34352,7 +34775,7 @@ Before you install, check the [VM system requirements](vm-requirements.md).
 [Releases](https://github.com/JanssenProject/jans/releases/latest)
 
     ```shell title="Command"
-    wget https://github.com/JanssenProject/jans/releases/download/nightly/jans_0.0.0-nightly.ubuntu24.04_amd64.deb -P /tmp
+    wget https://github.com/JanssenProject/jans/releases/download/vreplace-janssen-version/jans_replace-janssen-version-stable.ubuntu24.04_amd64.deb -P /tmp
     ```
 
 - Go to `/tmp` directory:
@@ -34369,17 +34792,17 @@ Before you install, check the [VM system requirements](vm-requirements.md).
     - Download the Cosign bundle from the [Releases](https://github.com/JanssenProject/jans/releases/latest) page:
 
         ```bash title="Command"
-        wget https://github.com/JanssenProject/jans/releases/download/nightly/jans-ubuntu24-0.0.0-nightly.bundle -P /tmp
+        wget https://github.com/JanssenProject/jans/releases/download/vreplace-janssen-version/jans-ubuntu24-replace-janssen-version-stable.bundle -P /tmp
         ```
 
     - Verify the signature:
 
         ```bash title="Command"
         cosign verify-blob \
-          --bundle jans-ubuntu24-0.0.0-nightly.bundle \
+          --bundle jans-ubuntu24-replace-janssen-version-stable.bundle \
           --certificate-identity-regexp "https://github.com/JanssenProject/jans" \
           --certificate-oidc-issuer https://token.actions.githubusercontent.com \
-          jans_0.0.0-nightly.ubuntu24.04_amd64.deb
+          jans_replace-janssen-version-stable.ubuntu24.04_amd64.deb
         ```
 
         Output similar to below confirms the package was signed by the Janssen CI pipeline:
@@ -34391,19 +34814,19 @@ Before you install, check the [VM system requirements](vm-requirements.md).
 - Optionally, verify integrity using the published checksum file (secondary check):
 
     ```bash title="Command"
-    echo 'paste-release-sha256sum jans_0.0.0-nightly.ubuntu24.04_amd64.deb' | sed 's/^sha256://' >jans_0.0.0-nightly.ubuntu24.04_amd64.deb.sha256sum && sha256sum -c jans_0.0.0-nightly.ubuntu24.04_amd64.deb.sha256sum
+    echo 'paste-release-sha256sum jans_replace-janssen-version-stable.ubuntu24.04_amd64.deb' | sed 's/^sha256://' >jans_replace-janssen-version-stable.ubuntu24.04_amd64.deb.sha256sum && sha256sum -c jans_replace-janssen-version-stable.ubuntu24.04_amd64.deb.sha256sum
     ```
 
     Output similar to below should confirm the integrity of the downloaded package.
 
     ```text title="Output"
-    jans_0.0.0-nightly.ubuntu24.04_amd64.deb: OK
+    jans_replace-janssen-version-stable.ubuntu24.04_amd64.deb: OK
     ```
 
 - Install the package
 
 ```shell title="Command"
-sudo apt install  ./jans_0.0.0-nightly.ubuntu24.04_amd64.deb
+sudo apt install  ./jans_replace-janssen-version-stable.ubuntu24.04_amd64.deb
 ```
 
 ### Ubuntu 22.04
@@ -34412,7 +34835,7 @@ sudo apt install  ./jans_0.0.0-nightly.ubuntu24.04_amd64.deb
 [Releases](https://github.com/JanssenProject/jans/releases/latest)
 
     ```shell title="Command"
-    wget https://github.com/JanssenProject/jans/releases/download/nightly/jans_0.0.0-nightly.ubuntu22.04_amd64.deb -P /tmp
+    wget https://github.com/JanssenProject/jans/releases/download/vreplace-janssen-version/jans_replace-janssen-version-stable.ubuntu22.04_amd64.deb -P /tmp
     ```
 
 - Go to `/tmp` directory:
@@ -34429,17 +34852,17 @@ sudo apt install  ./jans_0.0.0-nightly.ubuntu24.04_amd64.deb
     - Download the Cosign bundle from the [Releases](https://github.com/JanssenProject/jans/releases/latest) page:
 
         ```bash title="Command"
-        wget https://github.com/JanssenProject/jans/releases/download/nightly/jans-ubuntu22-0.0.0-nightly.bundle -P /tmp
+        wget https://github.com/JanssenProject/jans/releases/download/vreplace-janssen-version/jans-ubuntu22-replace-janssen-version-stable.bundle -P /tmp
         ```
 
     - Verify the signature:
 
         ```bash title="Command"
         cosign verify-blob \
-          --bundle jans-ubuntu22-0.0.0-nightly.bundle \
+          --bundle jans-ubuntu22-replace-janssen-version-stable.bundle \
           --certificate-identity-regexp "https://github.com/JanssenProject/jans" \
           --certificate-oidc-issuer https://token.actions.githubusercontent.com \
-          jans_0.0.0-nightly.ubuntu22.04_amd64.deb
+          jans_replace-janssen-version-stable.ubuntu22.04_amd64.deb
         ```
 
         Output similar to below confirms the package was signed by the Janssen CI pipeline:
@@ -34451,19 +34874,19 @@ sudo apt install  ./jans_0.0.0-nightly.ubuntu24.04_amd64.deb
 - Optionally, verify integrity using the published checksum file (secondary check):
 
     ```bash title="Command"
-    echo 'paste-release-sha256sum jans_0.0.0-nightly.ubuntu22.04_amd64.deb' | sed 's/^sha256://' >jans_0.0.0-nightly.ubuntu22.04_amd64.deb.sha256sum && sha256sum -c jans_0.0.0-nightly.ubuntu22.04_amd64.deb.sha256sum
+    echo 'paste-release-sha256sum jans_replace-janssen-version-stable.ubuntu22.04_amd64.deb' | sed 's/^sha256://' >jans_replace-janssen-version-stable.ubuntu22.04_amd64.deb.sha256sum && sha256sum -c jans_replace-janssen-version-stable.ubuntu22.04_amd64.deb.sha256sum
     ```
 
     Output similar to below should confirm the integrity of the downloaded package.
 
     ```text title="Output"
-    jans_0.0.0-nightly.ubuntu22.04_amd64.deb: OK
+    jans_replace-janssen-version-stable.ubuntu22.04_amd64.deb: OK
     ```
 
 - Install the package
 
 ```shell title="Command"
-sudo apt install  ./jans_0.0.0-nightly.ubuntu22.04_amd64.deb
+sudo apt install  ./jans_replace-janssen-version-stable.ubuntu22.04_amd64.deb
 ```
 
 Or,
@@ -34585,7 +35008,7 @@ The following packages will be REMOVED:
 After this operation, 1631 MB disk space will be freed.
 Do you want to continue? [Y/n] y
 (Reading database ... 166839 files and directories currently installed.)
-Removing jans (0.0.0-nightly~ubuntu20.04) ...
+Removing jans (replace-janssen-version~ubuntu20.04) ...
 Checking to make sure service is down...
 ```
 
@@ -34756,7 +35179,7 @@ kubectl get secret cn -n <namespace> -o yaml > secret-backup.yaml
 helm list -n <namespace>
 ```
 
-Keep note of the chart version. For example: `0.0.0-nightly`
+Keep note of the chart version. For example: `replace-janssen-version`
 
 ### Manual Restore
 
@@ -34778,7 +35201,7 @@ kubectl create -f secret-backup.yaml
 4.  Insall jans using the override or user supplied values with the same chart version:
 
 ```bash
-helm install <release-name> janssen/janssen -f values.yaml --version=<0.0.0-nightly> -n <namespace>
+helm install <release-name> janssen/janssen -f values.yaml --version=<replace-janssen-version> -n <namespace>
 ```
 
 ## Automatic Backup and Restore
@@ -34826,7 +35249,7 @@ Rotating Certificates and Keys in Kubernetes setup
           restartPolicy: Never
           containers:
             - name: web-key-rotation
-              image: ghcr.io/janssenproject/jans/cloudtools:0.0.0-nightly-1
+              image: ghcr.io/janssenproject/jans/cloudtools:replace-janssen-version-1
               envFrom:
               - configMapRef:
                   name: janssen-config-cm # This may be different in Helm
@@ -34878,7 +35301,7 @@ Rotating Certificates and Keys in Kubernetes setup
                   path: web_https.key
           containers:
             - name: load-web-key-rotation
-              image: ghcr.io/janssenproject/jans/cloudtools:0.0.0-nightly-1
+              image: ghcr.io/janssenproject/jans/cloudtools:replace-janssen-version-1
               envFrom:
               - configMapRef:
                   name: janssen-config-cm  #This may be different in Helm
@@ -34965,7 +35388,7 @@ Ingress or Gateway API controllers may use TLS secret named `tls-certificate` in
             spec:
               containers:
                 - name: auth-key-rotation
-                  image: ghcr.io/janssenproject/jans/cloudtools:0.0.0-nightly-1
+                  image: ghcr.io/janssenproject/jans/cloudtools:replace-janssen-version-1
                   resources:
                     requests:
                       memory: "300Mi"
@@ -35016,7 +35439,7 @@ Changing FQDN in Kubernetes setup
           restartPolicy: Never
           containers:
             - name: change-fqdn
-              image: ghcr.io/janssenproject/jans/cloudtools:0.0.0-nightly-1
+              image: ghcr.io/janssenproject/jans/cloudtools:replace-janssen-version-1
               envFrom:
               - configMapRef:
                   name: janssen-config-cm # This may be different in Helm
@@ -36324,7 +36747,7 @@ kubectl scale --replicas=3 deployment/auth-server -n <namespace>
 
 1. Download the `jans-cli-tui` from the [release](https://github.com/JanssenProject/jans/releases/latest) assets depending on your OS. For example: 
 
-    `wget https://github.com/JanssenProject/jans/releases/download/nightly/jans-cli-tui-linux-ubuntu-X86-64.pyz`
+    `wget https://github.com/JanssenProject/jans/releases/download/vreplace-janssen-version/jans-cli-tui-linux-ubuntu-X86-64.pyz`
 
     Now we have `jans-cli-tui-linux-ubuntu-X86-64.pyz` downloaded.
 
@@ -36353,7 +36776,7 @@ This guide shows how to upgrade a Janssen helm deployment.
 
 4.  Apply your upgrade:
 
-    `helm upgrade <janssen-release-name> janssen/janssen -n <namespace> -f override.yaml --version=0.0.0-nightly`
+    `helm upgrade <janssen-release-name> janssen/janssen -n <namespace> -f override.yaml --version=replace-janssen-version`
 
 # Janssen Lock Guide
 
@@ -36759,6 +37182,7 @@ verification. See [TRACE Evidence](./trace.md) for the feature description and A
 | `policyReleaseRetentionDays` | integer | `30` | Days a policy store release no node serves any more is kept before it is deleted; never less than the check's acceptance window. |
 | `investigationSearchRetentionDays` | integer | `90` | Days back from now that the investigation queries search. Lock raises the lower bound of `from` to now minus this many days. A value of `0` or less falls back to `90`. Records reached through a link are not limited by it. See [TRACE](./trace.md#investigation-queries). |
 | `investigationMaxPageSize` | integer | `1000` | Largest `count` the investigation queries accept. A value of `0` or less falls back to `1000`, and a value above `1000` is capped at `1000`. See [TRACE](./trace.md#investigation-queries). |
+| `restrictHumanIdentityForReadonly` | boolean | `true` | When `true` (the default, also for an installation whose configuration has no such key), a caller whose token holds `trace.readonly` but neither `trace.investigate` nor `trace.admin` gets a restricted entry for a record that names a `human_principal` or `human_sponsor`: no `assertion` and no `assertion_raw`, `restricted: true`, and the person with a pseudonym in place of `sub`. See [TRACE](./trace.md#restricting-human-identities-for-tracereadonly). |
 | `maxFutureSkewSeconds` | integer | `300` | Seconds `signed_at` may be ahead of Lock's clock. A later `signed_at` is rejected with `invalid_assertion` (`signed_at_in_future`). |
 | `maxRequestBytes` | integer | `262144` | Maximum accepted TRACE request body size, in bytes. |
 | `maxJsonDepth` | integer | `32` | Maximum accepted JSON nesting depth of a TRACE assertion. |
@@ -36937,6 +37361,20 @@ Content-Type: application/json
 ```
 
 
+
+#### Submit TRACE Records
+
+```http
+POST /jans-lock/api/v1/audit/trace
+Authorization: Bearer <access_token>
+Content-Type: application/json
+```
+
+The path is relative to the Lock host, for example `https://lock-server.example.com`. The full URL is published as
+`trace_endpoint` in `/.well-known/govops-trace-configuration`. The body is one complete signed TRACE record. The token needs the `https://jans.io/oauth/lock/trace.write` scope. Lock
+answers `202 Accepted` with a receipt. For the record format, the receipt and the error codes, see
+[Submitting records](trace.md#submitting-records). To send passkey ceremonies from the FIDO Server, see
+[TRACE producer](../fido/trace-producer.md).
 
 ### Well-Known Configuration
 
@@ -37435,6 +37873,7 @@ TRACE is configured in the `traceConfiguration` block of the Lock Server dynamic
   "policyReleaseRetentionDays": 30,
   "investigationSearchRetentionDays": 90,
   "investigationMaxPageSize": 1000,
+  "restrictHumanIdentityForReadonly": true,
   "maxFutureSkewSeconds": 300,
   "maxRequestBytes": 262144,
   "maxBulkRecords": 100,
@@ -37488,6 +37927,8 @@ A value that is not one of the two names is treated as `JAVA` and logged once at
 **Policy store release check.** `policyMismatchGraceSeconds` (default `300`) is how long after the last node stops serving a policy store release records judged under it still count as matching; see the acceptance window below. `policyReleaseRetentionDays` (default `30`) is how long a release no node serves any more is kept before it is deleted. A mismatch only sets `policy_mismatch_flag`; it never rejects a record. See [Policy store release check](#policy-store-release-check).
 
 **Investigation queries.** `investigationSearchRetentionDays` (default `90`) is how far back from now the [investigation queries](#investigation-queries) search. A value of `0` or less falls back to `90`. `investigationMaxPageSize` (default `1000`) is the largest `count` the two endpoints accept. A value of `0` or less falls back to `1000`, and a value above `1000` is capped at `1000`, so the effective maximum is always between `1` and `1000`.
+
+**Human identities in `trace.readonly` responses.** `restrictHumanIdentityForReadonly` (default `true`) restricts what a `trace.readonly` caller sees of a person. An installation that does not set the key has the restriction on, also after an upgrade. See [Restricting human identities for trace.readonly](#restricting-human-identities-for-tracereadonly).
 
 **Batch ingest.** `batchIngestEnabled` (default `false`) changes how Lock writes a request. Off, Lock ingests each element on its own: about three database commits per record (claim the receipt, insert the record, settle the receipt). On, Lock verifies and plans every element first, then writes the receipts and the records of the whole request in one database transaction; a single submission is written as a batch of one, with one commit. `batchVerifyThreads` and `postCommitCorrelationThreads` (both default `0`) move verification and the post-commit flag updates of the batch path to bounded thread pools. `rangeAllocationRetryLimit` (default `32`), `rangeAllocationBackoffMs` (default `5`) and `rangeAllocationMaxBackoffMs` (default `250`) bound how often, and after what random wait, a batch retries its receipt range when another node took a position first; `receiptAllocationRetryLimit` (default `8`) applies only to the per-record path. See [Batch ingest](#batch-ingest) for the behavior and for how to enable and roll back.
 
@@ -38025,6 +38466,40 @@ At least one of `policy_store_id` or `bundle_hash` is required; otherwise Lock r
 
 The execution response carries `execution_authority`, `trace_execution_id`, `"ordering": "receipt_sequence"`, `"completeness": "not_assessed"`, and `records`, ordered by Lock receipt sequence. `start` (default 0) and `count` (default 100, maximum 1000) page the list. The execution view contains the directly associated records only. It claims no global event order, does not traverse child executions, and does not assess completeness.
 
+### Restricting human identities for trace.readonly
+
+A record of kind `AUTHENTICATION_EVENT` names the person in `trace.subject.human_principal`, and the bootstrap `EXECUTION_STARTED` record names the sponsor in `trace.subject.human_sponsor`. By default (`restrictHumanIdentityForReadonly` is `true`) a `trace.readonly` client that is not an investigation client cannot read them. The administrator decides who sees identity data. To give a client access, grant it `trace.investigate` (together with `trace.readonly`) or `trace.admin`. To let every `trace.readonly` client read both in the signed assertion, set `restrictHumanIdentityForReadonly` to `false` in `traceConfiguration`. Lock reads the setting on every request, so a change takes effect within about 30 seconds and needs no restart.
+
+The key is new. A Lock installation whose `traceConfiguration` has no `restrictHumanIdentityForReadonly` key, including one upgraded from an earlier version, gets `true`. After such an upgrade a client that reads records with `trace.readonly` only receives restricted entries, and its parser must handle a missing `assertion` and `assertion_raw`, until the administrator sets the key to `false` or grants the client `trace.investigate` or `trace.admin`.
+
+With the setting on (the default), Lock restricts a record for a caller whose access token holds neither `trace.investigate` nor `trace.admin`. A token whose scopes Lock could not read counts as holding neither. A record is restricted when its parsed assertion has a `human_principal` or `human_sponsor` member that is not `null`, of any type and at any depth, or when the assertion does not parse. The setting applies to the three `trace.readonly` retrievals: `GET /audit/trace/records/{record_id}`, `GET /audit/trace/records` (policy search) and `GET /audit/trace/executions/{trace_execution_id}`, and to the gRPC methods `GetRecord`, `SearchRecords` and `GetExecution`. A record without such a member, and every record returned to a caller with `trace.investigate` or `trace.admin`, is returned in full.
+
+A restricted record entry looks like this:
+
+```json
+{
+  "producer_id": "op-1",
+  "record_id": "5c1f0e0a-1d2b-4e7e-8a39-2f6f4b7d9c10",
+  "content_digest": "sha256:...",
+  "verification": { "signature_valid": true, "...": "as for an unrestricted record" },
+  "ingestion": { "receipt_sequence": 108422, "...": "as for an unrestricted record" },
+  "restricted": true,
+  "human_principal": {
+    "issuer": "https://idp.example.org",
+    "sub": "3b1e0c5d7c2a8f46a1d9e0b4c7f3a2d85e6b9c1f0a4d7e2b8c3f6a9d1e4b7c05",
+    "sub_masked": true
+  }
+}
+```
+
+- `assertion` and `assertion_raw` are absent. Lock never returns the signed text in part, because a changed text no longer verifies. Everything else that does not come from the assertion text stays: `producer_id`, `record_id`, `content_digest`, `verification` and `ingestion` with its flags.
+- `restricted` is `true` and is present only on a restricted entry.
+- `human_principal` and `human_sponsor` appear only on a restricted entry, and only when the record has the member as an object with a text `issuer` and a text `sub`. `issuer` is unchanged. `sub` is a pseudonym and `sub_masked` is `true`. A member of another shape, such as a string, is withheld without a parsed field.
+- The pseudonym is the lowercase hexadecimal SHA-256 of the JCS array `["hsub", evidence_domain_id, issuer, sub]`. The same person always has the same pseudonym within an evidence domain, so a client can still tell that two records name the same person. It differs from the key of the initiator index of the same person, and between evidence domains.
+- The pseudonym is not salted. Anyone who can guess the `sub` of a person, for example from a list of employee ids, can hash it and compare. Treat it as protection against reading, not against a dictionary attack. A keyed HMAC with a Lock secret would remove that weakness and is a possible follow-up.
+- A restricted entry carries no event kind or `signed_at`, because those exist only inside the withheld assertion.
+- `GET /audit/trace/export` (scope `trace.export`) and the investigation endpoints (scope `trace.investigate`) are not changed by the setting. The config-api Lock plugin forwards the caller's own token to Lock, so Lock applies the setting to it as well.
+
 ### Bulk export
 
 `GET /audit/trace/export` returns the records of the caller's evidence domain, of any event kind, in receipt order, one page at a time. It needs the `trace.export` scope. Use it to copy the evidence chain to another system, such as the training pipeline of a model that detects anomalies.
@@ -38542,7 +39017,7 @@ All three require `global.auth-server.lockEnabled: true`. A custom proxy needs t
 Send the access token in the `authorization: Bearer <token>` metadata entry. The scope and Cedarling policy checks are the ones of the matching REST endpoint.
 
 - **Assertions travel as bytes.** `SubmitRecordRequest.assertion` and `SubmitBulkRecordsRequest.records` carry the exact bytes the producer signed, and Lock hands them unchanged to the REST pipeline. Do not re-serialize the assertion on the client.
-- **Retrieval.** `RecordEnvelope.assertion_raw` is the exact accepted text. `RecordEnvelope.assertion` is the same value re-emitted as JSON, as in REST.
+- **Retrieval.** `RecordEnvelope.assertion_raw` is the exact accepted text. `RecordEnvelope.assertion` is the same value re-emitted as JSON, as in REST. With `restrictHumanIdentityForReadonly` on (the default), a restricted record has `RecordEnvelope.restricted` set, empty `assertion` and `assertion_raw`, and the masked identity in `human_principal` or `human_sponsor` (`HumanIdentity` with `sub_masked`), as [described for REST](#restricting-human-identities-for-tracereadonly).
 - **Optional fields.** An unset optional field behaves like an absent REST query parameter. `SearchRecordsRequest` and `GetExecutionRequest` use `start` 0 and `count` 100 when unset.
 - **Bulk results.** `BulkResultEntry.flags` and `receipt_sequence` are set only for accepted entries, and `error` only for rejected ones.
 - **Message size.** Lock accepts inbound gRPC messages of up to `maxBulkRequestBytes` (4 MiB by default, at most 16 MiB) plus 64 KiB of envelope. The server reads the value at startup, so restart Lock after you change it. The limit applies to every gRPC method, including the audit service. The servlet bridge (`bridge` mode) accepts at least 10 MiB. A bulk body over `maxBulkRequestBytes` but inside the transport limit fails with `INVALID_ARGUMENT`; a larger message is rejected by gRPC with `RESOURCE_EXHAUSTED`.
@@ -38805,13 +39280,13 @@ In cloud-native architecture, the load testing is executed via k8s pods.
 
 ### Authorization Code Flow jmeter load test
 
-For load testing with Authorization Code Flow jmeter test, the following [script](https://github.com/JanssenProject/jans/blob/nightly/demos/benchmarking/docker-jans-loadtesting-jmeter/scripts/tests/authorization_code_flow.jmx) is used.
+For load testing with Authorization Code Flow jmeter test, the following [script](https://github.com/JanssenProject/jans/blob/vreplace-janssen-version/demos/benchmarking/docker-jans-loadtesting-jmeter/scripts/tests/authorization_code_flow.jmx) is used.
 
 See [Authorization code flow recipe](../recipes/benchmark.md#authorization-code-flow) for details.
 
 ### Resource Owner Password Grant (ROPC) Flow jmeter load test
 
-For load testing with Resource Owner Password Grant (ROPC) Flow jmeter test, the following [script](https://github.com/JanssenProject/jans/blob/nightly/demos/benchmarking/docker-jans-loadtesting-jmeter/scripts/tests/resource_owner_password_credentials.jmx) is used.
+For load testing with Resource Owner Password Grant (ROPC) Flow jmeter test, the following [script](https://github.com/JanssenProject/jans/blob/vreplace-janssen-version/demos/benchmarking/docker-jans-loadtesting-jmeter/scripts/tests/resource_owner_password_credentials.jmx) is used.
 
 See [ROPC flow recipe](../recipes/benchmark.md#resource-owner-password-credentials-ropc-flow) for details.
 
@@ -39788,7 +40263,7 @@ credentials on one page.
 
 You can build a page like Google on your own website. You need to be able to
 list, add, and remove 2FA credentials for a given user's account. But another
-good option is the [Jans Casa](https://docs.jans.io/nightly/casa) web application.
+good option is the [Jans Casa](https://docs.jans.io/vreplace-janssen-version/casa) web application.
 
 The holy grail of security policies since the introduction of RSA OTP tokens,
 stepped-up authentication is when the subject is presented with an additional
@@ -40250,13 +40725,13 @@ A Kubernetes cluster can be created with three nodes or more in one region and t
 
 3. Make sure [helm](https://helm.sh/docs/intro/install/) is installed.
 
-4. Prepare your [override.yaml](../install/helm-install/README.md). Copy the below into a file named override.yaml. At the time of writing this we are using image tags `0.0.0-nightly_dev` which are the bleeding edge images for release `0.0.0-nightly`. Stable images such as `0.0.0-nightly-1` should be used.
+4. Prepare your [override.yaml](../install/helm-install/README.md). Copy the below into a file named override.yaml. At the time of writing this we are using image tags `replace-janssen-version_dev` which are the bleeding edge images for release `replace-janssen-version`. Stable images such as `replace-janssen-version-1` should be used.
    
    ```yaml
    config:
       image:
         repository: ghcr.io/janssenproject/jans/configurator
-        tag: 0.0.0-nightly_dev 
+        tag: replace-janssen-version_dev 
       countryCode: US
       email: support@gluu.org
       orgName: Gluu
@@ -40300,17 +40775,17 @@ A Kubernetes cluster can be created with three nodes or more in one region and t
      image:
        pullPolicy: IfNotPresent
        repository: ghcr.io/janssenproject/jans/auth-server
-       tag: 0.0.0-nightly_dev
+       tag: replace-janssen-version_dev
    config-api:
      image:
        pullPolicy: IfNotPresent
        repository: ghcr.io/janssenproject/jans/config-api
-       tag: 0.0.0-nightly_dev
+       tag: replace-janssen-version_dev
    persistence:
      image:
        pullPolicy: IfNotPresent
        repository: ghcr.io/janssenproject/jans/persistence-loader
-       tag: 0.0.0-nightly_dev 
+       tag: replace-janssen-version_dev 
    nginx-ingress:
      ingress:
        path: /
@@ -40344,7 +40819,7 @@ Loading users requires a hefty but temporary amount of resources. By default, th
     mkdir -p add_users && cd add_users
     ```
 
-2. Copy the following [yaml](https://github.com/JanssenProject/jans/blob/nightly/demos/benchmarking/docker-jans-loadtesting-jmeter/yaml/load-users/load_users_rdbms_job.yaml) into the folder under the name `load_users.yaml`.
+2. Copy the following [yaml](https://github.com/JanssenProject/jans/blob/vreplace-janssen-version/demos/benchmarking/docker-jans-loadtesting-jmeter/yaml/load-users/load_users_rdbms_job.yaml) into the folder under the name `load_users.yaml`.
 
 3.  Open the file and modify the required parameters. Note that the following environments can be used as configmaps data to configure the pod.
 
@@ -40438,7 +40913,7 @@ Create the client needed to run the test by executing the following. Make sure t
     }
     EOF
     ```
-3. Copy the following [yaml](https://github.com/JanssenProject/jans/blob/nightly/demos/benchmarking/docker-jans-loadtesting-jmeter/yaml/load-test/load_test_auth_code.yaml) into the folder. You may run the soak auth code test by copying the [soak_test_auth_code.yaml](https://github.com/JanssenProject/jans/blob/nightly/demos/benchmarking/docker-jans-loadtesting-jmeter/yaml/load-test/soak_test_auth_code.yaml) instead. 
+3. Copy the following [yaml](https://github.com/JanssenProject/jans/blob/vreplace-janssen-version/demos/benchmarking/docker-jans-loadtesting-jmeter/yaml/load-test/load_test_auth_code.yaml) into the folder. You may run the soak auth code test by copying the [soak_test_auth_code.yaml](https://github.com/JanssenProject/jans/blob/vreplace-janssen-version/demos/benchmarking/docker-jans-loadtesting-jmeter/yaml/load-test/soak_test_auth_code.yaml) instead. 
 
 4. Download or build [config-cli-tui](../config-guide/config-tools/jans-tui/README.md) and run:
 
@@ -40538,7 +41013,7 @@ Create the client needed to run the test by executing the following. Make sure t
     EOF
     ```
 
-3. Copy the following [yaml](https://github.com/JanssenProject/jans/blob/nightly/demos/benchmarking/docker-jans-loadtesting-jmeter/yaml/load-test/load_test_ropc.yaml) into the folder.
+3. Copy the following [yaml](https://github.com/JanssenProject/jans/blob/vreplace-janssen-version/demos/benchmarking/docker-jans-loadtesting-jmeter/yaml/load-test/load_test_ropc.yaml) into the folder.
 
 4. Download or build [config-cli-tui](../config-guide/config-tools/jans-tui/README.md) and run:
 
@@ -40626,7 +41101,7 @@ Create the client needed to run the test by executing the following. Make sure t
     EOF
     ```
 
-3. Copy the following [yaml](https://github.com/JanssenProject/jans/blob/nightly/demos/benchmarking/docker-jans-loadtesting-jmeter/yaml/load-test/load_test_dcr.yaml) into the folder.
+3. Copy the following [yaml](https://github.com/JanssenProject/jans/blob/vreplace-janssen-version/demos/benchmarking/docker-jans-loadtesting-jmeter/yaml/load-test/load_test_dcr.yaml) into the folder.
 
 
 4. Download or build [config-cli-tui](../config-guide/config-tools/jans-tui/README.md) and run:
@@ -50459,6 +50934,7 @@ If you’d like to contribute to this document, get started with the [Contributi
 | rangeAllocationRetryLimit | Maximum attempts when reserving a contiguous receipt range for a batch (batchIngestEnabled is true) before the batch falls back to per-record ingest; 0 or less means the default | [Details](#rangeallocationretrylimit) |
 | receiptAllocationRetryLimit | Maximum attempts when claiming one receipt-chain sequence number for a single record on the one-by-one path; the batch path uses rangeAllocationRetryLimit | [Details](#receiptallocationretrylimit) |
 | receiptRepairIntervalSeconds | Interval in seconds between receipt repair timer runs | [Details](#receiptrepairintervalseconds) |
+| restrictHumanIdentityForReadonly | When true, a caller whose token has trace.readonly but neither trace.investigate nor trace.admin receives, for a record that names a human_principal or human_sponsor, no assertion text and a pseudonymized sub in place of the person's sub; false returns the full record to every trace.readonly caller; the default is true | [Details](#restricthumanidentityforreadonly) |
 | serverMode | gRPC server mode | [Details](#servermode) |
 | statEnabled | Active stat enabled | [Details](#statenabled) |
 | statTimerIntervalInSeconds | Statistical data capture time interval | [Details](#stattimerintervalinseconds) |
@@ -50964,6 +51440,15 @@ If you’d like to contribute to this document, get started with the [Contributi
 - Default value: 300
 
 
+## restrictHumanIdentityForReadonly
+
+- Description: When true, a caller whose token has trace.readonly but neither trace.investigate nor trace.admin receives, for a record that names a human_principal or human_sponsor, no assertion text and a pseudonymized sub in place of the person's sub; false returns the full record to every trace.readonly caller; the default is true
+
+- Required: No
+
+- Default value: true
+
+
 ## serverMode
 
 - Description: gRPC server mode
@@ -51266,22 +51751,22 @@ This Reference guide helps you learn about the components and architecture of Ja
 # Image references
 | Image                                                                                                                          |
 |--------------------------------------------------------------------------------------------------------------------------------|
-| [jans-all-in-one](https://github.com/JanssenProject/jans/blob/nightly/docker-jans-all-in-one/README.md)       |
-| [jans-auth-server](https://github.com/JanssenProject/jans/blob/nightly/docker-jans-auth-server/README.md)     |
-| [jans-casa](https://github.com/JanssenProject/jans/blob/nightly/docker-jans-casa/README.md)                   |
-| [jans-cloudtools](https://github.com/JanssenProject/jans/blob/nightly/docker-jans-cloudtools/README.md)       |
-| [jans-config-api](https://github.com/JanssenProject/jans/blob/nightly/docker-jans-config-api/README.md)       |
-| [jans-configurator](https://github.com/JanssenProject/jans/blob/nightly/docker-jans-configurator/README.md)   |
-| [jans-fido2](https://github.com/JanssenProject/jans/blob/nightly/docker-jans-fido2/README.md)                 |
-| [jans-persistence](https://github.com/JanssenProject/jans/blob/nightly/docker-jans-persistence/README.md)     |
-| [jans-saml](https://github.com/JanssenProject/jans/blob/nightly/docker-jans-saml/README.md)                   |
-| [jans-scim](https://github.com/JanssenProject/jans/blob/nightly/docker-jans-scim/README.md)                   |
+| [jans-all-in-one](https://github.com/JanssenProject/jans/blob/vreplace-janssen-version/docker-jans-all-in-one/README.md)       |
+| [jans-auth-server](https://github.com/JanssenProject/jans/blob/vreplace-janssen-version/docker-jans-auth-server/README.md)     |
+| [jans-casa](https://github.com/JanssenProject/jans/blob/vreplace-janssen-version/docker-jans-casa/README.md)                   |
+| [jans-cloudtools](https://github.com/JanssenProject/jans/blob/vreplace-janssen-version/docker-jans-cloudtools/README.md)       |
+| [jans-config-api](https://github.com/JanssenProject/jans/blob/vreplace-janssen-version/docker-jans-config-api/README.md)       |
+| [jans-configurator](https://github.com/JanssenProject/jans/blob/vreplace-janssen-version/docker-jans-configurator/README.md)   |
+| [jans-fido2](https://github.com/JanssenProject/jans/blob/vreplace-janssen-version/docker-jans-fido2/README.md)                 |
+| [jans-persistence](https://github.com/JanssenProject/jans/blob/vreplace-janssen-version/docker-jans-persistence/README.md)     |
+| [jans-saml](https://github.com/JanssenProject/jans/blob/vreplace-janssen-version/docker-jans-saml/README.md)                   |
+| [jans-scim](https://github.com/JanssenProject/jans/blob/vreplace-janssen-version/docker-jans-scim/README.md)                   |
 
 # Helm Chart references
 | Helm Chart                                                                                                                   |
 |------------------------------------------------------------------------------------------------------------------------------|
-| [All In One Chart](https://github.com/JanssenProject/jans/blob/nightly/charts/janssen-all-in-one/README.md) |
-| [Microservices Chart](https://github.com/JanssenProject/jans/blob/nightly/charts/janssen/README.md)         |
+| [All In One Chart](https://github.com/JanssenProject/jans/blob/vreplace-janssen-version/charts/janssen-all-in-one/README.md) |
+| [Microservices Chart](https://github.com/JanssenProject/jans/blob/vreplace-janssen-version/charts/janssen/README.md)         |
 
 
 ## Architectural diagram of Janssen Server
@@ -52035,12 +52520,12 @@ Follow the links below to access respective documentation.
 
 | Service          | REST API                                                                                                                                                                              |
 |------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Jans Auth Server | [Swagger](https://gluu.org/swagger-ui/?url=https://raw.githubusercontent.com/JanssenProject/jans/nightly/jans-auth-server/docs/swagger.yaml)                         |
-| Jans Config API  | [Swagger](https://gluu.org/swagger-ui/?url=https://raw.githubusercontent.com/JanssenProject/jans/nightly/jans-config-api/docs/jans-config-api-swagger.yaml)          |
+| Jans Auth Server | [Swagger](https://gluu.org/swagger-ui/?url=https://raw.githubusercontent.com/JanssenProject/jans/vreplace-janssen-version/jans-auth-server/docs/swagger.yaml)                         |
+| Jans Config API  | [Swagger](https://gluu.org/swagger-ui/?url=https://raw.githubusercontent.com/JanssenProject/jans/vreplace-janssen-version/jans-config-api/docs/jans-config-api-swagger.yaml)          |
 | Jans Core        | NA                                                                                                                                                                                    |
-| Jans FIDO 2      | [Swagger](https://gluu.org/swagger-ui/?url=https://raw.githubusercontent.com/JanssenProject/jans/nightly/jans-fido2/docs/jansFido2Swagger.yaml)                      |
-| Jans SCIM API    | [Swagger](https://gluu.org/swagger-ui/?url=https://raw.githubusercontent.com/JanssenProject/jans/nightly/jans-scim/server/src/main/resources/jans-scim-openapi.yaml)                      |
-| Jans Lock Server | [Swagger](https://gluu.org/swagger-ui/?url=https://raw.githubusercontent.com/JanssenProject/jans/nightly/jans-lock/lock-server.yaml) |
+| Jans FIDO 2      | [Swagger](https://gluu.org/swagger-ui/?url=https://raw.githubusercontent.com/JanssenProject/jans/vreplace-janssen-version/jans-fido2/docs/jansFido2Swagger.yaml)                      |
+| Jans SCIM API    | [Swagger](https://gluu.org/swagger-ui/?url=https://raw.githubusercontent.com/JanssenProject/jans/vreplace-janssen-version/jans-scim/server/src/main/resources/jans-scim-openapi.yaml)                      |
+| Jans Lock Server | [Swagger](https://gluu.org/swagger-ui/?url=https://raw.githubusercontent.com/JanssenProject/jans/vreplace-janssen-version/jans-lock/lock-server.yaml) |
 
 ## Javadocs
 
@@ -55614,11 +56099,11 @@ This guide shows how to upgrade a Janssen VM deployment.
     Custom scripts are considered external configuration and are not updated automatically during an upgrade.
     Please review and adapt your custom scripts to work with the newer version of the Janssen Server.
 
-Let's assume we are upgrading Jans VM installation from `current version` to `nightly`
+Let's assume we are upgrading Jans VM installation from `current version` to `vreplace-janssen-version`
 
 1. Keep the old VM installation running.
 
-2. [Install](../install/vm-install/README.md) on a separate VM the target new Jans installation, i.e. `nightly`.
+2. [Install](../install/vm-install/README.md) on a separate VM the target new Jans installation, i.e. `vreplace-janssen-version`.
 
     You can install with a test client. For example:
 
@@ -55626,11 +56111,11 @@ Let's assume we are upgrading Jans VM installation from `current version` to `ni
 
     This `client-id` and `client-pw` will then be used to import Terraform configurations
 
-3. Use our Terraform [docs](../terraform/README.md) on the new installation, i.e. `nightly` to:
+3. Use our Terraform [docs](../terraform/README.md) on the new installation, i.e. `vreplace-janssen-version` to:
     - import all the global configurations from the new installation using `terraform import`
     - define all the custom IDP configurations and apply them using `terraform apply`
 
-4. At this point there should be two versions up, `old version` and `nightly`.
+4. At this point there should be two versions up, `old version` and `vreplace-janssen-version`.
 
 5. Traffic should be switched gradually from the old setup to the new setup.
    Once confidence is gained, drain the old VM.
@@ -57288,7 +57773,7 @@ Use this guide to install and configure your Casa deployment.
 
 ## Installation
 
-Jans Casa can be used with [Janssen Server](https://jans.io) or [Gluu Flex Server](https://gluu.org). At [installation](https://docs.jans.io/nightly/admin/install/) time (applies to any of these two products), you will be prompted if you desire to include Casa. If you want to add Casa post-installation, you will simply have to re-run the installer and ensure to select Casa.
+Jans Casa can be used with [Janssen Server](https://jans.io) or [Gluu Flex Server](https://gluu.org). At [installation](https://docs.jans.io/vreplace-janssen-version/admin/install/) time (applies to any of these two products), you will be prompted if you desire to include Casa. If you want to add Casa post-installation, you will simply have to re-run the installer and ensure to select Casa.
 
 ## Configuration
 
@@ -57375,7 +57860,7 @@ The _casa_ project allows onboarding new types of second factors (authentication
 
 ### Flow requisites
 
-To code the flow corresponding to the authentication method to add, you can use the Agama project found  [here](https://github.com/JanssenProject/jans/tree/nightly/jans-casa/plugins/samples/sample-cred/agama#readme) as a canvas. Ensure the following conditions are met so that it properly integrates in the main Casa flow:
+To code the flow corresponding to the authentication method to add, you can use the Agama project found  [here](https://github.com/JanssenProject/jans/tree/vreplace-janssen-version/jans-casa/plugins/samples/sample-cred/agama#readme) as a canvas. Ensure the following conditions are met so that it properly integrates in the main Casa flow:
 
 The flow will be passed an Agama _map_ containing information of the person attempting the authentication. This input parameter will contain at least three keys: `uid`, `inum`, and `name`. `uid` and `inum` map directly to attributes stored in the user's profile and are never empty, `name` is a displayable name which may come from attribute `givenName` or `displayName`. All values are _strings_.
 
@@ -57502,7 +57987,7 @@ Depending on the answers, you may like to start instead with plugin development 
 
 ## Enrollment plugin
 
-Coding a Casa plugin is mainly a Java development task. You can use the "Sample credential" [plugin](https://github.com/JanssenProject/jans/tree/nightly/jans-casa/plugins/samples/sample-cred#readme) as a template to start the work. Ensure you have:
+Coding a Casa plugin is mainly a Java development task. You can use the "Sample credential" [plugin](https://github.com/JanssenProject/jans/tree/vreplace-janssen-version/jans-casa/plugins/samples/sample-cred#readme) as a template to start the work. Ensure you have:
 
 - A Jans Server installation that includes Jans Casa - prefer a VM environment over the CN edition for development purposes. Also, you'll need a way to connect to your server via SSH
 
@@ -57595,15 +58080,15 @@ Acquaintance with the following technologies is recommended:
 ### Sample plugins
 
 The best way to start learning Casa plugin development is by playing with the sample plugins you can find [here](
-https://github.com/JanssenProject/jans/tree/nightly/jans-casa/plugins/samples). Clone the repository (a shallow clone of `main` branch is fine), `cd` to one of the directories in the folder and run `mvn package`, then upload the resulting `jar-with-dependencies` through the administration console.
+https://github.com/JanssenProject/jans/tree/vreplace-janssen-version/jans-casa/plugins/samples). Clone the repository (a shallow clone of `main` branch is fine), `cd` to one of the directories in the folder and run `mvn package`, then upload the resulting `jar-with-dependencies` through the administration console.
 
 ## Configuration management
 
-Most aspects of Casa that are configurable through the admin console UI can be programmatically operated using the configuration API. A formal description  can be found [here](https://github.com/JanssenProject/jans/raw/nightly/jans-casa/app/src/main/webapp/admin-api.yaml). Note all endpoints are protected by OAuth tokens which must have the `https://jans.io/casa.config` scope.
+Most aspects of Casa that are configurable through the admin console UI can be programmatically operated using the configuration API. A formal description  can be found [here](https://github.com/JanssenProject/jans/raw/vreplace-janssen-version/jans-casa/app/src/main/webapp/admin-api.yaml). Note all endpoints are protected by OAuth tokens which must have the `https://jans.io/casa.config` scope.
 
 ## Credentials enrollment
 
-Casa has enrollment capabilities built-in but there are use cases where credential enrollment needs to happen elsewhere in your app ecosystem. A typical scenario is in a user registration application, where users are asked to enroll strong authentication credentials during account creation. To facilitate these tasks, Casa exposes [APIs](https://github.com/JanssenProject/jans/raw/nightly/jans-casa/app/src/main/webapp/enrollment-api.yaml)  for enrolling the following types of authenticators:
+Casa has enrollment capabilities built-in but there are use cases where credential enrollment needs to happen elsewhere in your app ecosystem. A typical scenario is in a user registration application, where users are asked to enroll strong authentication credentials during account creation. To facilitate these tasks, Casa exposes [APIs](https://github.com/JanssenProject/jans/raw/vreplace-janssen-version/jans-casa/app/src/main/webapp/enrollment-api.yaml)  for enrolling the following types of authenticators:
 
 - Phone numbers for SMS OTP
 - OTP apps or tokens  
@@ -57643,7 +58128,7 @@ Given the warning above, there has to be a way to launch a different Agama flow 
 
 Regardless of the customization required, it is desirable to get acquaintance with Agama [framework](../../agama/introduction.md). This is a good time to go through the Agama developer guide pages found in the  Administration section of Janssen Server docs. Specifically, several of the Agama [advanced usages](../../janssen-server/developer/agama/advanced-usages.md#advanced-usages) will help you materialize your requirements.
 
-Extract [the Agama project](https://github.com/JanssenProject/jans/releases/download/nightly/casa-agama-nightly-project.zip) to your development machine. It is useful to get an idea of how and what the out-of-the-box project does. Also, keep the [Freemarker](https://freemarker.apache.org/docs/index.html) manual at hand.
+Extract [the Agama project](https://github.com/JanssenProject/jans/releases/download/vreplace-janssen-version/casa-agama-vreplace-janssen-version-project.zip) to your development machine. It is useful to get an idea of how and what the out-of-the-box project does. Also, keep the [Freemarker](https://freemarker.apache.org/docs/index.html) manual at hand.
 
 ### Page customizations
 
@@ -57734,7 +58219,7 @@ Additional authenticators and use cases can be supported via [custom plugins](#e
 
 ## 2FA enrollment APIs
 
-To facilitate 2FA device enrollment during account registration, or elsewhere in an application ecosystem, Casa exposes [APIs](https://github.com/JanssenProject/jans/raw/nightly/jans-casa/app/src/main/webapp/enrollment-api.yaml)  for enrolling the following types of authenticators:
+To facilitate 2FA device enrollment during account registration, or elsewhere in an application ecosystem, Casa exposes [APIs](https://github.com/JanssenProject/jans/raw/vreplace-janssen-version/jans-casa/app/src/main/webapp/enrollment-api.yaml)  for enrolling the following types of authenticators:
 
 - Phone numbers for SMS OTP
 - OTP apps, cards, or dongles  
@@ -57742,7 +58227,7 @@ To facilitate 2FA device enrollment during account registration, or elsewhere in
 
 ## Configuration via APIs
 
-Besides a comprehensive graphical [admin console](./administration/admin-console.md), application settings can also be manipulated by means of a configuration [API](https://github.com/JanssenProject/jans/raw/nightly/jans-casa/app/src/main/webapp/admin-api.yaml).
+Besides a comprehensive graphical [admin console](./administration/admin-console.md), application settings can also be manipulated by means of a configuration [API](https://github.com/JanssenProject/jans/raw/vreplace-janssen-version/jans-casa/app/src/main/webapp/admin-api.yaml).
 
 ## Existing plugins
 
@@ -57837,7 +58322,7 @@ A device/location is considered trustworthy when the user has presented a strong
 
 ## Installation
 
-1. [Download the plugin](https://github.com/JanssenProject/jans/releases/download/nightly/strong-authn-settings-0.0.0-nightly-jar-with-dependencies.jar)
+1. [Download the plugin](https://github.com/JanssenProject/jans/releases/download/vreplace-janssen-version/strong-authn-settings-replace-janssen-version-jar-with-dependencies.jar)
 
 1. Log in to Casa using an administrator account
 
@@ -57861,7 +58346,7 @@ For regular users, proper details appear in the widget where 2FA is turned on.
 
 ## API
 
-Configurations provided by this plugin can also be applied by means of the API exposed for this purpose. A formal description of the API can be found in this [swagger](https://raw.githubusercontent.com/JanssenProject/jans/nightly/jans-casa/plugins/strong-authn-settings/src/main/resources/assets/2fa-admin-api.yaml) file. Note all endpoints are protected by tokens which must have the `https://jans.io/casa.config` OAuth scope.
+Configurations provided by this plugin can also be applied by means of the API exposed for this purpose. A formal description of the API can be found in this [swagger](https://raw.githubusercontent.com/JanssenProject/jans/vreplace-janssen-version/jans-casa/plugins/strong-authn-settings/src/main/resources/assets/2fa-admin-api.yaml) file. Note all endpoints are protected by tokens which must have the `https://jans.io/casa.config` OAuth scope.
 
 # Accounts Linking Plugin
 
@@ -57899,9 +58384,9 @@ Most of work is demanded on setting up project _c_, where configuration of ident
 
 In the following, it is assumed you have a VM-based installation of Jans Server (or Gluu Flex) available with Casa installed. In a separate machine, ensure you have SSH/SCP/SFTP access to such server and `git` installed.
 
-1. Download the plugin jar file `https://github.com/JanssenProject/jans/releases/download/nightly/acct-linking-0.0.0-nightly-jar-with-dependencies.jar` and copy to your server's `/opt/jans/jetty/jans-casa/plugins`
+1. Download the plugin jar file `https://github.com/JanssenProject/jans/releases/download/vreplace-janssen-version/acct-linking-replace-janssen-version-jar-with-dependencies.jar` and copy to your server's `/opt/jans/jetty/jans-casa/plugins`
 
-1. Download the utility jar file `https://github.com/JanssenProject/jans/releases/download/nightly/agama-inbound-0.0.0-nightly.jar` and copy to your server's `/opt/jans/jetty/jans-auth/custom/libs`
+1. Download the utility jar file `https://github.com/JanssenProject/jans/releases/download/vreplace-janssen-version/agama-inbound-replace-janssen-version.jar` and copy to your server's `/opt/jans/jetty/jans-auth/custom/libs`
 
 1. In TUI, visit the Clients screen, locate the client labeled "Client for Casa". Add the following redirect URI to the list: `https://<your-jans-host>/jans-casa/pl/acct-linking/user/interlude.zul`. Replace the name of your Janssen Server accordingly. Also, add the scope `https://jans.io/oauth/config/agama.readonly` to the list of scopes  
 
@@ -57913,7 +58398,7 @@ In the following, it is assumed you have a VM-based installation of Jans Server 
     zip -r inbound.zip *
     ```
 
-1. Download the Casa accounts linking Agama project `https://github.com/JanssenProject/jans/releases/download/nightly/acct-linking-agama-0.0.0-nightly-project.zip`
+1. Download the Casa accounts linking Agama project `https://github.com/JanssenProject/jans/releases/download/vreplace-janssen-version/acct-linking-agama-replace-janssen-version-project.zip`
 
 1. Transfer the two zip files to a location in the server, deploy both archives separately using TUI (Agama menu -> "Add a New Project" ). So, there will be two projects: `casa-account-linking` and `agama-inbound-oauth`. 
 
@@ -58241,7 +58726,7 @@ The instructions to set up this URL vary depending on the TLS version required a
 
     This configuration requires creating a subdomain or opening a new port for serving HTTPs. There will be only one URL served in this case, e.g. `https://acme.co:444/`; all other content will respond with HTTP 404 (not found). Hitting this URL will bring up the native web browser dialog for selecting a user certificate.  
 
-    The easiest way to set this up is adding a `VirtualHost` directive associated to a new port, for instance 444. This [snippet](https://github.com/JanssenProject/jans/raw/nightly/jans-casa/plugins/cert-authn/apache/certauthn_vhost_tls1.3.conf) exemplifies a safe way to do so. Note you have to edit accordingly:
+    The easiest way to set this up is adding a `VirtualHost` directive associated to a new port, for instance 444. This [snippet](https://github.com/JanssenProject/jans/raw/vreplace-janssen-version/jans-casa/plugins/cert-authn/apache/certauthn_vhost_tls1.3.conf) exemplifies a safe way to do so. Note you have to edit accordingly:
 
     - The server name
     - The paths to the SSL certificate. This is the web serving certificate and is unrelated to the certificates used for authentication
@@ -58250,7 +58735,7 @@ The instructions to set up this URL vary depending on the TLS version required a
 
 === "Apache 2.4 with TLS 1.2"
 
-    This is the fastest approach and involves adding a directive inside the existing `VirtualHost` for port 443 in  `/etc/apache2/sites-enabled/https_jans.conf`. Copy this [snippet](https://github.com/JanssenProject/jans/raw/nightly/jans-casa/plugins/cert-authn/apache/locationmatch_tls1.2.conf) and paste it just after the closing of the `Location` directive associated to `/jans-casa`.
+    This is the fastest approach and involves adding a directive inside the existing `VirtualHost` for port 443 in  `/etc/apache2/sites-enabled/https_jans.conf`. Copy this [snippet](https://github.com/JanssenProject/jans/raw/vreplace-janssen-version/jans-casa/plugins/cert-authn/apache/locationmatch_tls1.2.conf) and paste it just after the closing of the `Location` directive associated to `/jans-casa`.
 
     In this case your cert pickup URL is `https://<your-host-name>/jans-casa/pl/cert-authn/index.zul`.
 
@@ -58279,7 +58764,7 @@ Offering users the login page and the account onboarding regarded above is up to
 !!! Note
     Instructions provided here assume usage of TUI. Do the equivalent in admin-ui or other configuration mechanism
 
-1. Download the certificate authentication Agama project archive: `https://github.com/JanssenProject/jans/releases/download/nightly/cert-authn-agama-0.0.0-nightly-project.zip`
+1. Download the certificate authentication Agama project archive: `https://github.com/JanssenProject/jans/releases/download/vreplace-janssen-version/cert-authn-agama-replace-janssen-version-project.zip`
 
 1. Transfer the zip file to a location in the server and deploy it. For example, if using TUI, go to Agama menu -> "Upload project". Wait one minute
 
@@ -58319,7 +58804,7 @@ The next **optional** step is assigning an icon to certificate authentication fo
 
 ## Install the cert-authn plugin
 
-1. Download the plugin jar file `https://github.com/JanssenProject/jans/releases/download/nightly/cert-authn-0.0.0-nightly-jar-with-dependencies.jar` and copy to your server's `/opt/jans/jetty/jans-casa/plugins`. Alternatively upload the file using Casa itself: go to `Administration console` > `Casa plugins`
+1. Download the plugin jar file `https://github.com/JanssenProject/jans/releases/download/vreplace-janssen-version/cert-authn-replace-janssen-version-jar-with-dependencies.jar` and copy to your server's `/opt/jans/jetty/jans-casa/plugins`. Alternatively upload the file using Casa itself: go to `Administration console` > `Casa plugins`
 
 1. Wait one minute. In the admin console, navigate to the "Authentication methods" page. A new "User certificates" widget will appear. Enable the authentication method, drag it to the location (priority) desired, and hit "Save"
 
@@ -58331,7 +58816,7 @@ This step is required only if account onboarding via certificate attributes is d
 
 Note these instructions apply for VM-based installations. On containers-based environments, please open a GitHub discussion or a support ticket.
 
-1. Download file `https://github.com/JanssenProject/jans/releases/download/nightly/jans-scim-model-0.0.0-nightly.jar` and place it in your server under `/opt/jans/jetty/jans-auth/custom/libs`
+1. Download file `https://github.com/JanssenProject/jans/releases/download/vreplace-janssen-version/jans-scim-model-replace-janssen-version.jar` and place it in your server under `/opt/jans/jetty/jans-auth/custom/libs`
 
 1. Edit the file `/etc/default/jans-casa`: locate a segment that reads `-Dacr=` and assign `agama_io.jans.casa.cert.oneStepAuthn` as new value. Save the change
 
@@ -58485,7 +58970,7 @@ The Consent Management plugin gives end-users the ability to view and revoke pre
 
 ## Installation
 
-1. [Download the plugin](https://github.com/JanssenProject/jans/releases/download/nightly/authorized-clients-0.0.0-nightly-jar-with-dependencies.jar)
+1. [Download the plugin](https://github.com/JanssenProject/jans/releases/download/vreplace-janssen-version/authorized-clients-replace-janssen-version-jar-with-dependencies.jar)
 
 1. Login to Casa using an administrator account
 
@@ -58511,7 +58996,7 @@ This plugin allows admins to apply a design customization by choosing colors, fa
 
 ## Installation
 
-1. [Download the plugin](https://github.com/JanssenProject/jans/releases/download/nightly/custom-branding-0.0.0-nightly-jar-with-dependencies.jar)
+1. [Download the plugin](https://github.com/JanssenProject/jans/releases/download/vreplace-janssen-version/custom-branding-replace-janssen-version-jar-with-dependencies.jar)
 
 1. Login to Casa using an administrator account
 
@@ -58544,7 +59029,7 @@ The SMTP configuration must be previously populated in the Jans Server. For this
 
 ### Plugin
 
-1. Download the plugin [jar](https://github.com/JanssenProject/jans/releases/download/nightly/email_2fa-0.0.0-nightly-jar-with-dependencies.jar) file
+1. Download the plugin [jar](https://github.com/JanssenProject/jans/releases/download/vreplace-janssen-version/email_2fa-replace-janssen-version-jar-with-dependencies.jar) file
 
 1. Login to Casa using an administrative account
 
@@ -58560,7 +59045,7 @@ The SMTP configuration must be previously populated in the Jans Server. For this
 
 ### Agama project
 
-1. Download the project [archive](https://github.com/JanssenProject/jans/releases/download/nightly/email_2fa-agama-0.0.0-nightly-project.zip)
+1. Download the project [archive](https://github.com/JanssenProject/jans/releases/download/vreplace-janssen-version/email_2fa-agama-replace-janssen-version-project.zip)
 
 1. Deploy the project onto the server - you can use TUI for this task
 
@@ -60525,7 +61010,7 @@ with the `student` entity type in the schema:
 }
 ```
 
-For this, follow the steps found [here](https://docs.jans.io/nightly/cedarling/quick-start/cedarling-quick-start/#implement-rbac-using-signed-tokens-tbac) as a guide. Note it is highly recommended to use Agama Lab's policy designer in this case as well as Tarp for quickly testing the policy. 
+For this, follow the steps found [here](https://docs.jans.io/vreplace-janssen-version/cedarling/quick-start/cedarling-quick-start/#implement-rbac-using-signed-tokens-tbac) as a guide. Note it is highly recommended to use Agama Lab's policy designer in this case as well as Tarp for quickly testing the policy. 
 
 For the short of time, there is a readily available policy store [here](https://github.com/jgomer2001/CedarlingQuickstart/releases/download/v0.0.2/tarpDemo.cjar).
 
@@ -73829,7 +74314,7 @@ This installation uses Gluu Testing certificate.
 ### Download Installer
 
 ```
-wget https://raw.githubusercontent.com/JanssenProject/jans/nightly/jans-linux-setup/jans_setup/install.py -O install.py
+wget https://raw.githubusercontent.com/JanssenProject/jans/vreplace-janssen-version/jans-linux-setup/jans_setup/install.py -O install.py
 ```
 
 ### Execute Installer
@@ -77816,7 +78301,7 @@ The Janssen Authorization Server uses **interception scripts** to enable you to 
 
 ## Configuration Prerequisites
 - A Janssen Authorization Server installation
-- [Client Registration script](https://github.com/JanssenProject/jans/blob/nightly/jans-linux-setup/jans_setup/openbanking/static/extension/client_registration/Registration.py) - included in the default Janssen OpenBanking distribution
+- [Client Registration script](https://github.com/JanssenProject/jans/blob/vreplace-janssen-version/jans-linux-setup/jans_setup/openbanking/static/extension/client_registration/Registration.py) - included in the default Janssen OpenBanking distribution
 - Setting configuration parameters
 - Setting third party library (Jose4j) in classpath 
 
@@ -78431,9 +78916,9 @@ To access information in your Agama consent flow related to the user attempting 
 
 |Method|Description|Reference class|
 |-|-|-|
-|`getClient`|Gets a reference to the OAuth client associated to the authentication request|[Client](https://github.com/JanssenProject/jans/tree/nightly/jans-auth-server/common/src/main/java/io/jans/as/common/model/registration/Client.java)|
-|`getScopes`|A list of OAuth scopes requested|[Scope](https://github.com/JanssenProject/jans/tree/nightly/jans-auth-server/persistence-model/src/main/java/io/jans/as/persistence/model/Scope.java)|
-|`getUser`|A reference to the user attempting authentication|[User](https://github.com/JanssenProject/jans/tree/nightly/jans-auth-server/common/src/main/java/io/jans/as/common/model/common/User.java) / [SimpleUser](https://github.com/JanssenProject/jans/tree/nightly/jans-core/model/src/main/java/io/jans/model/user/SimpleUser.java)|
+|`getClient`|Gets a reference to the OAuth client associated to the authentication request|[Client](https://github.com/JanssenProject/jans/tree/vreplace-janssen-version/jans-auth-server/common/src/main/java/io/jans/as/common/model/registration/Client.java)|
+|`getScopes`|A list of OAuth scopes requested|[Scope](https://github.com/JanssenProject/jans/tree/vreplace-janssen-version/jans-auth-server/persistence-model/src/main/java/io/jans/as/persistence/model/Scope.java)|
+|`getUser`|A reference to the user attempting authentication|[User](https://github.com/JanssenProject/jans/tree/vreplace-janssen-version/jans-auth-server/common/src/main/java/io/jans/as/common/model/common/User.java) / [SimpleUser](https://github.com/JanssenProject/jans/tree/vreplace-janssen-version/jans-core/model/src/main/java/io/jans/model/user/SimpleUser.java)|
 |`getSessionAttributes`|A map containing the parameters of the OAuth authentication request issued||
 
 Java example code:
@@ -79915,7 +80400,7 @@ The ParType interception script also adds the following method(s):
 
 # Persistence Script
 
-By overriding the interface methods in [PersistenceType](https://github.com/JanssenProject/jans/blob/nightly/jans-core/script/src/main/java/io/jans/model/custom/script/type/persistence/PersistenceType.java) inside a custom script you can
+By overriding the interface methods in [PersistenceType](https://github.com/JanssenProject/jans/blob/vreplace-janssen-version/jans-core/script/src/main/java/io/jans/model/custom/script/type/persistence/PersistenceType.java) inside a custom script you can
 
 1. Load initialization data from DB or initialize services after the creation of Entry Manager. 
 2. Release resources, terminate services etc. after the destruction of Entry Manager.
@@ -80002,7 +80487,7 @@ The custom script has the following properties:
 |`apple_client_id`		|Name of Service ID on developer.apple.com. 	| `com.company.name`|
 |`apple_jwks`		| Apple’s public JWK to validate Apple Identity Token | `https://appleid.apple.com/auth/keys`|
 
-To update this setting in Jans persistence, follow this [link](https://github.com/JanssenProject/jans-cli-tui/blob/nightly/docs/cli/cli-custom-scripts.md#update-an-existing-custom-script)
+To update this setting in Jans persistence, follow this [link](https://github.com/JanssenProject/jans-cli-tui/blob/vreplace-janssen-version/docs/cli/cli-custom-scripts.md#update-an-existing-custom-script)
 
 ### Enable Sign-in with Apple Authentication script
 By default, users will get the default authentication mechanism as specified above. However, using the OpenID Connect acr_values parameter, web and mobile clients can request any enabled authentication mechanism.
@@ -80018,7 +80503,7 @@ Now Sign-in with Apple is an available authentication mechanism for your Janssen
 
 ### Make Sign-in with Apple Script as default authentication script:
 
-Use this [link](https://github.com/JanssenProject/jans-cli-tui/blob/nightly/docs/cli/cli-default-authentication-method.md) as a reference.
+Use this [link](https://github.com/JanssenProject/jans-cli-tui/blob/vreplace-janssen-version/docs/cli/cli-default-authentication-method.md) as a reference.
 
 Steps:
 1. Create a file say `apple-auth-default.json` with the following contents
@@ -80047,7 +80532,7 @@ https://<your.jans.server>/jans-auth/authorize.htm?response_type=code&redirect_u
 
 ## Integrating Duo's Universal Prompt as an authentication method in Janssen Server
 
-[Duo Security](https://duosecurity.com) is a SaaS authentication provider. This document will explain how to use Janssen Server's [Duo interception script](https://github.com/JanssenProject/jans/blob/nightly/docs/script-catalog/person_authentication/duo-external-authenticator/DuoExternalAuthenticator.py) to configure the Janssen Server for a two-step authentication process with username and password as the first step, and Duo as the second step. The script invokes the Universal Prompt which is a redesign of Duo’s traditional authentication prompt.
+[Duo Security](https://duosecurity.com) is a SaaS authentication provider. This document will explain how to use Janssen Server's [Duo interception script](https://github.com/JanssenProject/jans/blob/vreplace-janssen-version/docs/script-catalog/person_authentication/duo-external-authenticator/DuoExternalAuthenticator.py) to configure the Janssen Server for a two-step authentication process with username and password as the first step, and Duo as the second step. The script invokes the Universal Prompt which is a redesign of Duo’s traditional authentication prompt.
 
 ## Authentication flow
 ```mermaid
@@ -80074,7 +80559,7 @@ Jans AS->>RP: 10. write Jans session cookie
 ```
 
 ## Administrator prerequisites
-- [Duo interception script](https://github.com/JanssenProject/jans/blob/nightly/docs/script-catalog/person_authentication/duo-external-authenticator/DuoExternalAuthenticator.py) (included in the default Janssen Server distribution);
+- [Duo interception script](https://github.com/JanssenProject/jans/blob/vreplace-janssen-version/docs/script-catalog/person_authentication/duo-external-authenticator/DuoExternalAuthenticator.py) (included in the default Janssen Server distribution);
 - An account with [Duo Security](https://duo.com/).   
 
 ## User prerequisites
@@ -80188,7 +80673,7 @@ Now Duo is an available authentication mechanism for your Janssen Server. This m
     To make sure Duo has been enabled successfully, you can check your Janssen Server's OpenID Connect configuration by navigating to the following URL: `https://<hostname>/.well-known/openid-configuration`. Find `"acr_values_supported":` and you should see `"duo"`.
 
 ## Make Duo the Default Authentication Mechanism
-For CURL commands, use this [link](https://github.com/JanssenProject/jans/blob/nightly/docs/admin/config-guide/curl.md#2-enable-an-authentication-script) as a reference.
+For CURL commands, use this [link](https://github.com/JanssenProject/jans/blob/vreplace-janssen-version/docs/admin/config-guide/curl.md#2-enable-an-authentication-script) as a reference.
 
 Steps:
 1. Create a file say `duo-auth-default.json` with the following contents
@@ -80246,8 +80731,8 @@ An out-of-the-box feature, the Google Authentication script is a `PersonAuthenti
 
 ## Prerequisites
 
-- A Jans-auth Server (installation instructions [here](https://github.com/JanssenProject/jans/tree/nightly/jans-linux-setup#readme))    
-- The [Google authentication script](https://github.com/JanssenProject/jans/tree/nightly/jans-linux-setup/jans_setup/static/extension/person_authentication/GoogleExternalAuthenticator.py) (included in the default Jans-auth Server distribution);   
+- A Jans-auth Server (installation instructions [here](https://github.com/JanssenProject/jans/tree/vreplace-janssen-version/jans-linux-setup#readme))    
+- The [Google authentication script](https://github.com/JanssenProject/jans/tree/vreplace-janssen-version/jans-linux-setup/jans_setup/static/extension/person_authentication/GoogleExternalAuthenticator.py) (included in the default Jans-auth Server distribution);   
 - A [Google account](https://accounts.google.com/).     
 - Google API jars namely [google-api-client](https://repo1.maven.org/maven2/com/google/api-client/google-api-client/1.33.2/google-api-client-1.33.2.jar), [google-oauth-client](https://repo1.maven.org/maven2/com/google/oauth-client/google-oauth-client/1.33.1/google-oauth-client-1.33.1.jar) and [google-http-client-jackson2](https://repo1.maven.org/maven2/com/google/http-client/google-http-client-jackson2/1.41.5/google-http-client-jackson2-1.41.5.jar) added to jans-auth-server
 
@@ -80296,7 +80781,7 @@ The custom script has the following properties:
 |-----------------------|-------------------------------|---------------|
 |`google_creds_file`		|Details of the client created on https://console.cloud.google.com/apis/credentials. See [this](https://github.com/maduvena/jans-docs/wiki/Google-Authentication-Script/_edit#download-google-client-json-file) step.		| `/etc/certs/google_client_secret.json`|
 
-To update this setting in Jans persistence, follow this [link](https://github.com/JanssenProject/jans-cli/blob/nightly/docs/cli/cli-custom-scripts.md#update-an-existing-custom-script)
+To update this setting in Jans persistence, follow this [link](https://github.com/JanssenProject/jans-cli/blob/vreplace-janssen-version/docs/cli/cli-custom-scripts.md#update-an-existing-custom-script)
 
 ### Enable Sign-in with Google Authentication script
 By default, users will get the default authentication mechanism as specified above. However, using the OpenID Connect acr_values parameter, web and mobile clients can request any enabled authentication mechanism.
@@ -80312,7 +80797,7 @@ Now Google is an available authentication mechanism for your Janssen Server. Thi
 
 ### Make Sign-in with Google Script as default authentication script:
 
-Use this [link](https://github.com/JanssenProject/jans-cli-tui/blob/nightly/docs/cli/cli-default-authentication-method.md) as a reference.
+Use this [link](https://github.com/JanssenProject/jans-cli-tui/blob/vreplace-janssen-version/docs/cli/cli-default-authentication-method.md) as a reference.
 
 Steps:
 1. Create a file say `google-auth-default.json` with the following contents
@@ -81948,7 +82433,7 @@ SMS to the person's mobile number.
 
 Script contents [here](https://github.com/JanssenProject/jans/jans-linux-setup/static/extension/person_authentication/twilio2FA.py)
 
-Script contents [here](https://github.com/JanssenProject/jans/blob/nightly/jans-linux-setup/jans_setup/static/extension/person_authentication/other/uaf/UafExternalAuthenticator.py)
+Script contents [here](https://github.com/JanssenProject/jans/blob/vreplace-janssen-version/jans-linux-setup/jans_setup/static/extension/person_authentication/other/uaf/UafExternalAuthenticator.py)
 
 This is a person authentication script for jans-auth-server that enables [UAF](https://www.noknok.com) for user authentication.
 
@@ -81971,7 +82456,7 @@ The module has a few properties:
 5) qr_options - Specify width and height of QR image. It's optional property.
     Example: qr_options: { width: 400, height: 400 }
 
-Script contents [here](https://github.com/JanssenProject/jans/blob/nightly/jans-linux-setup/jans_setup/static/extension/person_authentication/other/uaf/UafExternalAuthenticator.py)
+Script contents [here](https://github.com/JanssenProject/jans/blob/vreplace-janssen-version/jans-linux-setup/jans_setup/static/extension/person_authentication/other/uaf/UafExternalAuthenticator.py)
 
 This is a person authentication script for jans-auth-server that enables [UAF](https://www.noknok.com) for user authentication.
 
@@ -82303,13 +82788,13 @@ can be used in place of the password of the users for authentication.
 FIDO2 is comprised of the [W3C’s Web Authentication specification (WebAuthn)](https://www.w3.org/TR/webauthn/) and FIDO’s corresponding [Client-to-Authenticator Protocol (CTAP)](https://fidoalliance.org/specs/fido-v2.0-ps-20170927/fido-client-to-authenticator-protocol-v2.0-ps-20170927.html). WebAuthn defines a standard web API that can be built into browsers and related web platform infrastructure to enable online services to use FIDO Authentication. CTAP enables external devices such as mobile handsets or FIDO Security Keys to work with WebAuthn and serve as authenticators to desktop applications and web services.
 
 This document explains how to use the Janssen Auth Server's built-in
-[Passkey Interception Script](https://github.com/JanssenProject/jans/blob/nightly/docs/script-catalog/person_authentication/passkey/PasskeyInterceptionScript.py)
+[Passkey Interception Script](https://github.com/JanssenProject/jans/blob/vreplace-janssen-version/docs/script-catalog/person_authentication/passkey/PasskeyInterceptionScript.py)
 to implement a two-step, two-factor authentication (2FA) with username / password as the first step, and any FIDO2 device as the second step.
 
 ## Prerequisites
 
 - A Janssen Server ([installation instructions](https://github.com/JanssenProject/jans#installation))      
-- [Passkey Interception Script](https://github.com/JanssenProject/jans/blob/nightly/docs/script-catalog/person_authentication/passkey/PasskeyInterceptionScript.py) (included in the default Janssen Server distribution);     
+- [Passkey Interception Script](https://github.com/JanssenProject/jans/blob/vreplace-janssen-version/docs/script-catalog/person_authentication/passkey/PasskeyInterceptionScript.py) (included in the default Janssen Server distribution);     
 - At least one FIDO2 device for testing, like one of the devices [listed below](#fido2-devices).
 
 ### FIDO2 devices
@@ -82349,7 +82834,7 @@ Now FIDO2 is an available authentication mechanism for your Janssen Server. This
     Find `"acr_values_supported":` and you should see `"fido2"`.
 
 ## Enable FIDO2 Script as default authentication script:
-Use this [link](https://github.com/JanssenProject/jans-cli-tui/blob/nightly/docs/cli/cli-default-authentication-method.md) as a reference.
+Use this [link](https://github.com/JanssenProject/jans-cli-tui/blob/vreplace-janssen-version/docs/cli/cli-default-authentication-method.md) as a reference.
 Follow the steps below to enable FIDO2 authentication:
 1. Create a file say `fido2-auth-default.json` with the following contents
 ```
@@ -82379,9 +82864,9 @@ https://<your.jans.server>/jans-auth/authorize.htm?response_type=code&redirect_u
 ## FIDO2 login page
 Below is an illustration of the Janssen Server's default FIDO2 login page:
 
-![fido2](https://github.com/JanssenProject/jans/raw/nightly/docs/assets/image_fido2.png)
+![fido2](https://github.com/JanssenProject/jans/raw/vreplace-janssen-version/docs/assets/image_fido2.png)
 
-The design is being rendered from the [FIDO2 xhtml page](https://github.com/JanssenProject/jans/blob/nightly/jans-auth-server/server/src/main/webapp/auth/fido2/login.xhtml). To customize the look and feel of this page, follow the [customization guide](https://docs.jans.io/nightly/admin/developer/customization/customize-web-pages/).
+The design is being rendered from the [FIDO2 xhtml page](https://github.com/JanssenProject/jans/blob/vreplace-janssen-version/jans-auth-server/server/src/main/webapp/auth/fido2/login.xhtml). To customize the look and feel of this page, follow the [customization guide](https://docs.jans.io/vreplace-janssen-version/admin/developer/customization/customize-web-pages/).
 
 ## Using FIDO2 tokens
 
@@ -82398,7 +82883,7 @@ All subsequent FIDO2 authentications for that user account will require the enro
 ### FIDO2 credential management
 A user's FIDO2 devices can be removed by a Janssen administrator in LDAP under the user entry as shown in the below screenshot.
 
-![fido2](https://github.com/JanssenProject/jans/raw/nightly/docs/assets/image-fido2-ldap-structure.png)
+![fido2](https://github.com/JanssenProject/jans/raw/vreplace-janssen-version/docs/assets/image-fido2-ldap-structure.png)
 Diagram source in mermaid.live
 ```
 graph TD
@@ -83230,7 +83715,7 @@ Now Sign-in with Super-Gluu is an available authentication mechanism for your Ja
 
 ### Make Sign-in with Super-Gluu Script as default authentication script:
 
-Use this [link](https://github.com/JanssenProject/jans-cli-tui/blob/nightly/docs/cli/cli-default-authentication-method.md) as a reference.
+Use this [link](https://github.com/JanssenProject/jans-cli-tui/blob/vreplace-janssen-version/docs/cli/cli-default-authentication-method.md) as a reference.
 
 Steps:
 1. Create a file say `sg-auth-default.json` with the following contents
@@ -83254,9 +83739,9 @@ https://<your.jans.server>/jans-auth/authorize.htm?response_type=code&redirect_u
 
 ### Customizations to Super Gluu Login Pages
 
-The Gluu Server includes a [default public-facing pages for Super Gluu ](https://github.com/JanssenProject/jans/blob/nightly/jans-auth-server/server/src/main/webapp/auth/super-gluu/login.xhtml) for enrollment and authentication.
+The Gluu Server includes a [default public-facing pages for Super Gluu ](https://github.com/JanssenProject/jans/blob/vreplace-janssen-version/jans-auth-server/server/src/main/webapp/auth/super-gluu/login.xhtml) for enrollment and authentication.
 
-To customize the look and feel of the pages, follow the [customization guide](https://github.com/JanssenProject/jans/blob/nightly/docs/admin/developer/customization/customize-web-pages.md).
+To customize the look and feel of the pages, follow the [customization guide](https://github.com/JanssenProject/jans/blob/vreplace-janssen-version/docs/admin/developer/customization/customize-web-pages.md).
 
 ### Self-service
 To offer end-users a portal where they can manage their own account security preferences, including two-factor authentication credentials like Super Gluu, check out our new app, [Gluu Casa](https://casa.gluu.org).
@@ -83334,7 +83819,7 @@ By default, users will get the default authentication mechanism as specified abo
 
 e.g : `/opt/jans/jans-cli/config-cli.py --operation-id get-config-scripts-by-type --url-suffix type:PERSON_AUTHENTICATION` , `/opt/jans/jans-cli/config-cli.py --operation-id get-config-scripts-by-inum --url-suffix inum:6122281b-b55d-4dd0-8115-b098eeeee2b7`
 
-2. [Update the custom script](https://github.com/JanssenProject/jans-cli/blob/nightly/docs/cli/cli-custom-scripts.md#update-an-existing-custom-script) and change the `enabled` attribute to `true`  
+2. [Update the custom script](https://github.com/JanssenProject/jans-cli/blob/vreplace-janssen-version/docs/cli/cli-custom-scripts.md#update-an-existing-custom-script) and change the `enabled` attribute to `true`  
 
 Now `twilio_sms` is an available authentication mechanism for your Janssen Server. This means that, using OpenID Connect `acr_values`, applications can now request `twilio_sms` authentication for users.
 
@@ -83345,7 +83830,7 @@ Now `twilio_sms` is an available authentication mechanism for your Janssen Serve
 
 ## Enable `twilio_sms` Script as default authentication script:
 
-Use this [link](https://github.com/JanssenProject/jans-cli-tui/blob/nightly/docs/cli/cli-default-authentication-method.md) as a reference.
+Use this [link](https://github.com/JanssenProject/jans-cli-tui/blob/vreplace-janssen-version/docs/cli/cli-default-authentication-method.md) as a reference.
 Follow the steps below to enable `twilio_sms` authentication:
 1. Create a file say `twilio_sms` -auth-default.json` with the following contents
 ```
@@ -83569,7 +84054,7 @@ Resource Owner Password Credentials script allows modifying the behavior of Reso
 The script is invoked after normal authentication and can either leave current result or change it - authenticate if not authenticated - it should return True and optionally set user (via `context.setUser(user)`).
 
 ## Interface
-The ROPC script implements the [ResourceOwnerPasswordCredentialsType](https://github.com/JanssenProject/jans/blob/nightly/jans-core/script/src/main/java/io/jans/model/custom/script/type/owner/ResourceOwnerPasswordCredentialsType.java) interface. This extends methods from the base script type in addition to adding new method:
+The ROPC script implements the [ResourceOwnerPasswordCredentialsType](https://github.com/JanssenProject/jans/blob/vreplace-janssen-version/jans-core/script/src/main/java/io/jans/model/custom/script/type/owner/ResourceOwnerPasswordCredentialsType.java) interface. This extends methods from the base script type in addition to adding new method:
 
 ### Inherited Methods
 | Method header | Method description |
@@ -83586,10 +84071,10 @@ The ROPC script implements the [ResourceOwnerPasswordCredentialsType](https://gi
 ### Objects
 | Object name | Object description |
 |:-----|:------|
-|`customScript`| The custom script object. [Reference](https://github.com/JanssenProject/jans/blob/nightly/jans-core/script/src/main/java/io/jans/model/custom/script/model/CustomScript.java) |
+|`customScript`| The custom script object. [Reference](https://github.com/JanssenProject/jans/blob/vreplace-janssen-version/jans-core/script/src/main/java/io/jans/model/custom/script/model/CustomScript.java) |
 |`configurationAttributes`| `configurationProperties` passed in when adding custom script. `Map<String, SimpleCustomProperty> configurationAttributes` |
-|`SimpleCustomProperty`| Map of configuration properties. [Reference](https://github.com/JanssenProject/jans/blob/nightly/jans-core/util/src/main/java/io/jans/model/SimpleCustomProperty.java) |
-| `context` | [Reference](https://github.com/JanssenProject/jans/blob/nightly/jans-auth-server/server/src/main/java/io/jans/as/server/service/external/context/ExternalResourceOwnerPasswordCredentialsContext.java) |
+|`SimpleCustomProperty`| Map of configuration properties. [Reference](https://github.com/JanssenProject/jans/blob/vreplace-janssen-version/jans-core/util/src/main/java/io/jans/model/SimpleCustomProperty.java) |
+| `context` | [Reference](https://github.com/JanssenProject/jans/blob/vreplace-janssen-version/jans-auth-server/server/src/main/java/io/jans/as/server/service/external/context/ExternalResourceOwnerPasswordCredentialsContext.java) |
 
 ## Use case: Basic ROPC authentication script
 

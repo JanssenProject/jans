@@ -1893,6 +1893,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#restricting-human-identities-for-tracereadonly" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Restricting human identities for trace.readonly
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#bulk-export" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -2851,6 +2862,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#restricting-human-identities-for-tracereadonly" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Restricting human identities for trace.readonly
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#bulk-export" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -3557,6 +3579,7 @@
 <span class="w">  </span><span class="nt">&quot;policyReleaseRetentionDays&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">30</span><span class="p">,</span>
 <span class="w">  </span><span class="nt">&quot;investigationSearchRetentionDays&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">90</span><span class="p">,</span>
 <span class="w">  </span><span class="nt">&quot;investigationMaxPageSize&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">1000</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;restrictHumanIdentityForReadonly&quot;</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span>
 <span class="w">  </span><span class="nt">&quot;maxFutureSkewSeconds&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">300</span><span class="p">,</span>
 <span class="w">  </span><span class="nt">&quot;maxRequestBytes&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">262144</span><span class="p">,</span>
 <span class="w">  </span><span class="nt">&quot;maxBulkRecords&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">100</span><span class="p">,</span>
@@ -3595,6 +3618,7 @@
 <p>A value that is not one of the two names is treated as <code>JAVA</code> and logged once at <code>WARN</code>: <code>Unknown traceConfiguration.cryptoProvider '&lt;value&gt;', using JAVA</code>.</p>
 <p><strong>Policy store release check.</strong> <code>policyMismatchGraceSeconds</code> (default <code>300</code>) is how long after the last node stops serving a policy store release records judged under it still count as matching; see the acceptance window below. <code>policyReleaseRetentionDays</code> (default <code>30</code>) is how long a release no node serves any more is kept before it is deleted. A mismatch only sets <code>policy_mismatch_flag</code>; it never rejects a record. See <a href="#policy-store-release-check">Policy store release check</a>.</p>
 <p><strong>Investigation queries.</strong> <code>investigationSearchRetentionDays</code> (default <code>90</code>) is how far back from now the <a href="#investigation-queries">investigation queries</a> search. A value of <code>0</code> or less falls back to <code>90</code>. <code>investigationMaxPageSize</code> (default <code>1000</code>) is the largest <code>count</code> the two endpoints accept. A value of <code>0</code> or less falls back to <code>1000</code>, and a value above <code>1000</code> is capped at <code>1000</code>, so the effective maximum is always between <code>1</code> and <code>1000</code>.</p>
+<p><strong>Human identities in <code>trace.readonly</code> responses.</strong> <code>restrictHumanIdentityForReadonly</code> (default <code>true</code>) restricts what a <code>trace.readonly</code> caller sees of a person. An installation that does not set the key has the restriction on, also after an upgrade. See <a href="#restricting-human-identities-for-tracereadonly">Restricting human identities for trace.readonly</a>.</p>
 <p><strong>Batch ingest.</strong> <code>batchIngestEnabled</code> (default <code>false</code>) changes how Lock writes a request. Off, Lock ingests each element on its own: about three database commits per record (claim the receipt, insert the record, settle the receipt). On, Lock verifies and plans every element first, then writes the receipts and the records of the whole request in one database transaction; a single submission is written as a batch of one, with one commit. <code>batchVerifyThreads</code> and <code>postCommitCorrelationThreads</code> (both default <code>0</code>) move verification and the post-commit flag updates of the batch path to bounded thread pools. <code>rangeAllocationRetryLimit</code> (default <code>32</code>), <code>rangeAllocationBackoffMs</code> (default <code>5</code>) and <code>rangeAllocationMaxBackoffMs</code> (default <code>250</code>) bound how often, and after what random wait, a batch retries its receipt range when another node took a position first; <code>receiptAllocationRetryLimit</code> (default <code>8</code>) applies only to the per-record path. See <a href="#batch-ingest">Batch ingest</a> for the behavior and for how to enable and roll back.</p>
 <p><strong>Timers.</strong> The receipt repair timer runs every <code>receiptRepairIntervalSeconds</code>. It settles receipt claims that stayed <code>PENDING</code> longer than <code>pendingReceiptTimeoutSeconds</code>, up to 500 per run (see <a href="#receipt-chain">Receipt chain</a> and <a href="#deployment-constraints">Deployment constraints</a>). Lock derives its ingest deadline from <code>pendingReceiptTimeoutSeconds</code>. It has no setting of its own. Setting <code>enabled</code> to <code>false</code> makes every TRACE endpoint return a structured <code>invalid_request</code> error with reason <code>trace_disabled</code> and stops the timer.</p>
 <h2 id="registering-producer-keys-and-chains">Registering producer keys and chains<a class="headerlink" href="#registering-producer-keys-and-chains" title="Permanent link">#</a></h2>
@@ -4468,6 +4492,34 @@ curl<span class="w"> </span>-s<span class="w"> </span><span class="s2">&quot;</s
 </table>
 <p>At least one of <code>policy_store_id</code> or <code>bundle_hash</code> is required; otherwise Lock returns <code>400 invalid_request</code> with reason <code>missing:policy_store_id</code>. The response is <code>{"ordering": "receipt_sequence", "records": [...]}</code> with record envelopes in receipt order. No match returns <code>200</code> with an empty list. Only records that carry <code>trace.policy</code> (<code>AUTHORIZATION_DECISION</code>, and <code>CAPABILITY_INVOKED</code> when present) are indexed. Records stored before this index existed are not returned.</p>
 <p>The execution response carries <code>execution_authority</code>, <code>trace_execution_id</code>, <code>"ordering": "receipt_sequence"</code>, <code>"completeness": "not_assessed"</code>, and <code>records</code>, ordered by Lock receipt sequence. <code>start</code> (default 0) and <code>count</code> (default 100, maximum 1000) page the list. The execution view contains the directly associated records only. It claims no global event order, does not traverse child executions, and does not assess completeness.</p>
+<h3 id="restricting-human-identities-for-tracereadonly">Restricting human identities for trace.readonly<a class="headerlink" href="#restricting-human-identities-for-tracereadonly" title="Permanent link">#</a></h3>
+<p>A record of kind <code>AUTHENTICATION_EVENT</code> names the person in <code>trace.subject.human_principal</code>, and the bootstrap <code>EXECUTION_STARTED</code> record names the sponsor in <code>trace.subject.human_sponsor</code>. By default (<code>restrictHumanIdentityForReadonly</code> is <code>true</code>) a <code>trace.readonly</code> client that is not an investigation client cannot read them. The administrator decides who sees identity data. To give a client access, grant it <code>trace.investigate</code> (together with <code>trace.readonly</code>) or <code>trace.admin</code>. To let every <code>trace.readonly</code> client read both in the signed assertion, set <code>restrictHumanIdentityForReadonly</code> to <code>false</code> in <code>traceConfiguration</code>. Lock reads the setting on every request, so a change takes effect within about 30 seconds and needs no restart.</p>
+<p>The key is new. A Lock installation whose <code>traceConfiguration</code> has no <code>restrictHumanIdentityForReadonly</code> key, including one upgraded from an earlier version, gets <code>true</code>. After such an upgrade a client that reads records with <code>trace.readonly</code> only receives restricted entries, and its parser must handle a missing <code>assertion</code> and <code>assertion_raw</code>, until the administrator sets the key to <code>false</code> or grants the client <code>trace.investigate</code> or <code>trace.admin</code>.</p>
+<p>With the setting on (the default), Lock restricts a record for a caller whose access token holds neither <code>trace.investigate</code> nor <code>trace.admin</code>. A token whose scopes Lock could not read counts as holding neither. A record is restricted when its parsed assertion has a <code>human_principal</code> or <code>human_sponsor</code> member that is not <code>null</code>, of any type and at any depth, or when the assertion does not parse. The setting applies to the three <code>trace.readonly</code> retrievals: <code>GET /audit/trace/records/{record_id}</code>, <code>GET /audit/trace/records</code> (policy search) and <code>GET /audit/trace/executions/{trace_execution_id}</code>, and to the gRPC methods <code>GetRecord</code>, <code>SearchRecords</code> and <code>GetExecution</code>. A record without such a member, and every record returned to a caller with <code>trace.investigate</code> or <code>trace.admin</code>, is returned in full.</p>
+<p>A restricted record entry looks like this:</p>
+<div class="highlight"><pre><span></span><code><span class="p">{</span>
+<span class="w">  </span><span class="nt">&quot;producer_id&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;op-1&quot;</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;record_id&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;5c1f0e0a-1d2b-4e7e-8a39-2f6f4b7d9c10&quot;</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;content_digest&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;sha256:...&quot;</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;verification&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nt">&quot;signature_valid&quot;</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span><span class="w"> </span><span class="nt">&quot;...&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;as for an unrestricted record&quot;</span><span class="w"> </span><span class="p">},</span>
+<span class="w">  </span><span class="nt">&quot;ingestion&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nt">&quot;receipt_sequence&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">108422</span><span class="p">,</span><span class="w"> </span><span class="nt">&quot;...&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;as for an unrestricted record&quot;</span><span class="w"> </span><span class="p">},</span>
+<span class="w">  </span><span class="nt">&quot;restricted&quot;</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;human_principal&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="nt">&quot;issuer&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;https://idp.example.org&quot;</span><span class="p">,</span>
+<span class="w">    </span><span class="nt">&quot;sub&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;3b1e0c5d7c2a8f46a1d9e0b4c7f3a2d85e6b9c1f0a4d7e2b8c3f6a9d1e4b7c05&quot;</span><span class="p">,</span>
+<span class="w">    </span><span class="nt">&quot;sub_masked&quot;</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span>
+<span class="w">  </span><span class="p">}</span>
+<span class="p">}</span>
+</code></pre></div>
+<ul>
+<li><code>assertion</code> and <code>assertion_raw</code> are absent. Lock never returns the signed text in part, because a changed text no longer verifies. Everything else that does not come from the assertion text stays: <code>producer_id</code>, <code>record_id</code>, <code>content_digest</code>, <code>verification</code> and <code>ingestion</code> with its flags.</li>
+<li><code>restricted</code> is <code>true</code> and is present only on a restricted entry.</li>
+<li><code>human_principal</code> and <code>human_sponsor</code> appear only on a restricted entry, and only when the record has the member as an object with a text <code>issuer</code> and a text <code>sub</code>. <code>issuer</code> is unchanged. <code>sub</code> is a pseudonym and <code>sub_masked</code> is <code>true</code>. A member of another shape, such as a string, is withheld without a parsed field.</li>
+<li>The pseudonym is the lowercase hexadecimal SHA-256 of the JCS array <code>["hsub", evidence_domain_id, issuer, sub]</code>. The same person always has the same pseudonym within an evidence domain, so a client can still tell that two records name the same person. It differs from the key of the initiator index of the same person, and between evidence domains.</li>
+<li>The pseudonym is not salted. Anyone who can guess the <code>sub</code> of a person, for example from a list of employee ids, can hash it and compare. Treat it as protection against reading, not against a dictionary attack. A keyed HMAC with a Lock secret would remove that weakness and is a possible follow-up.</li>
+<li>A restricted entry carries no event kind or <code>signed_at</code>, because those exist only inside the withheld assertion.</li>
+<li><code>GET /audit/trace/export</code> (scope <code>trace.export</code>) and the investigation endpoints (scope <code>trace.investigate</code>) are not changed by the setting. The config-api Lock plugin forwards the caller's own token to Lock, so Lock applies the setting to it as well.</li>
+</ul>
 <h3 id="bulk-export">Bulk export<a class="headerlink" href="#bulk-export" title="Permanent link">#</a></h3>
 <p><code>GET /audit/trace/export</code> returns the records of the caller's evidence domain, of any event kind, in receipt order, one page at a time. It needs the <code>trace.export</code> scope. Use it to copy the evidence chain to another system, such as the training pipeline of a model that detects anomalies.</p>
 <p>Search by policy store release needs a release and skips records without <code>trace.policy</code>. The <a href="#investigation-queries">investigation queries</a> need a person or a resource and return execution and invocation summaries.</p>
@@ -5283,7 +5335,7 @@ curl<span class="w"> </span>-s<span class="w"> </span>-G<span class="w"> </span>
 <p>Send the access token in the <code>authorization: Bearer &lt;token&gt;</code> metadata entry. The scope and Cedarling policy checks are the ones of the matching REST endpoint.</p>
 <ul>
 <li><strong>Assertions travel as bytes.</strong> <code>SubmitRecordRequest.assertion</code> and <code>SubmitBulkRecordsRequest.records</code> carry the exact bytes the producer signed, and Lock hands them unchanged to the REST pipeline. Do not re-serialize the assertion on the client.</li>
-<li><strong>Retrieval.</strong> <code>RecordEnvelope.assertion_raw</code> is the exact accepted text. <code>RecordEnvelope.assertion</code> is the same value re-emitted as JSON, as in REST.</li>
+<li><strong>Retrieval.</strong> <code>RecordEnvelope.assertion_raw</code> is the exact accepted text. <code>RecordEnvelope.assertion</code> is the same value re-emitted as JSON, as in REST. With <code>restrictHumanIdentityForReadonly</code> on (the default), a restricted record has <code>RecordEnvelope.restricted</code> set, empty <code>assertion</code> and <code>assertion_raw</code>, and the masked identity in <code>human_principal</code> or <code>human_sponsor</code> (<code>HumanIdentity</code> with <code>sub_masked</code>), as <a href="#restricting-human-identities-for-tracereadonly">described for REST</a>.</li>
 <li><strong>Optional fields.</strong> An unset optional field behaves like an absent REST query parameter. <code>SearchRecordsRequest</code> and <code>GetExecutionRequest</code> use <code>start</code> 0 and <code>count</code> 100 when unset.</li>
 <li><strong>Bulk results.</strong> <code>BulkResultEntry.flags</code> and <code>receipt_sequence</code> are set only for accepted entries, and <code>error</code> only for rejected ones.</li>
 <li><strong>Message size.</strong> Lock accepts inbound gRPC messages of up to <code>maxBulkRequestBytes</code> (4 MiB by default, at most 16 MiB) plus 64 KiB of envelope. The server reads the value at startup, so restart Lock after you change it. The limit applies to every gRPC method, including the audit service. The servlet bridge (<code>bridge</code> mode) accepts at least 10 MiB. A bulk body over <code>maxBulkRequestBytes</code> but inside the transport limit fails with <code>INVALID_ARGUMENT</code>; a larger message is rejected by gRPC with <code>RESOURCE_EXHAUSTED</code>.</li>
@@ -5735,7 +5787,7 @@ curl<span class="w"> </span>-s<span class="w"> </span>-G<span class="w"> </span>
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    December 17, 2026
+    December 22, 2026
   </span>
 
     
