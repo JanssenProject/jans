@@ -27,7 +27,7 @@ An authorization request contains the action, the resource, the context (optiona
 `authorize_multi_issuer`), and the identity data in one of two forms:
 
 * With `authorize`, the app supplies the principal as entity data, or omits it. See
-  [Authorization (authorize)](#authorization-authorize).
+  [Authorization](#authorization-authorize).
 * With `authorize_multi_issuer`, the app passes tokens and no principal. The Cedarling
   validates each token and turns it into a Cedar entity under `context.tokens`, named after its
   trusted issuer and token type (for example `context.tokens.bar_access_token`). Policies read
@@ -52,14 +52,14 @@ Cedarling provides two authorization methods. Choose the one that fits your depl
 
 | | `authorize_multi_issuer` | `authorize` |
 |---|---|---|
-| **When to use** | You have JWT tokens from trusted IDPs and want Cedarling to validate them | Your application knows the principal: it authenticates callers itself, or the principal is a workload, agent, device, or service without a token |
+| **When to use** | You have JWT tokens from trusted IDPs and want Cedarling to verify them | Your app knows the principal: it authenticates callers itself, or the principal is a workload, agent, device, or service without a token |
 | **JWT validation** | Yes — signature and status validation; `exp`/`nbf` are checked when present and required when listed in `required_claims` | No — accepts raw entity data as-is |
 | **Principal source** | None — validated tokens become entities in `context.tokens` | Supplied directly by the application |
-| **Typical scenarios** | Apps with OIDC/OAuth IDPs, federation, API gateways | Workloads and agents whose identity the host system already established, service-to-service with upstream verification, custom auth flows |
+| **Typical scenarios** | Apps with OIDC/OAuth 2.0 IDPs, federation, API gateways | Workloads and agents whose identity the host system already established, service-to-service with upstream verification, custom auth flows |
 | **Trust** | By default, Cedarling verifies token authenticity itself | Cedarling relies on the principal identity supplied by the calling app |
 ## Multi-issuer authorization (authorize_multi_issuer)
 
-The `authorize_multi_issuer` method enables authorization decisions based on multiple JWT tokens from different issuers in a single request.
+The `authorize_multi_issuer` method makes authorization decisions based on JWTs from more than one issuer in one request.
 
 This method does **not** use a principal entity — authorization decisions are based solely on token claims placed in the context. Each validated token becomes a Cedar entity accessible via `context.tokens.{issuer_name}_{token_type}`.
 
@@ -68,8 +68,8 @@ represents a Person authentication event. The
 [JWT access token](https://datatracker.ietf.org/doc/html/rfc9068) represents a Workload
 authentication event. These tokens contain other contextual data. The `id_token` tells you who
 authenticated, when they authenticated, how they authenticated, and optionally other claims like
-the User's roles. An OAuth access token can tell you information about the Workload that obtained
-the JWT and its extent of access as defined by the OAuth Authorization Server (the values of the
+the User's roles. An OAuth 2.0 access token can tell you information about the Workload that obtained
+the JWT and its extent of access as defined by the OAuth 2.0 Authorization Server (the values of the
 [`scope` claim](https://datatracker.ietf.org/doc/html/rfc9068#section-2.2.3)). Domains often add
 business-specific claims to the access token for policy evaluation.
 
@@ -404,9 +404,9 @@ let context = {
 };
 ```
 
-## Authorization (authorize)
+## Authorization (`authorize`)
 
-With `authorize`, the application supplies the principal and resource as entity data and the
+With `authorize`, the app supplies the principal and resource as entity data and the
 context as a JSON object, and the Cedarling evaluates them without token validation. Use `authorize` when:
 
 - Your application has already verified the principals through other means (for example, a host
