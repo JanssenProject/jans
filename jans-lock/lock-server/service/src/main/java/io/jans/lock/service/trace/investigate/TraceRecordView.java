@@ -74,16 +74,20 @@ public final class TraceRecordView {
 	}
 
 	/**
-	 * @return the view of {@code record}; an unparseable {@code assertionRaw} yields a view with no
-	 *         members rather than an exception
+	 * @return the view of {@code record}; an unparseable {@code assertionRaw}, and a removed record that has
+	 *         no assertion, yield a view with no members rather than an exception
 	 */
 	public static TraceRecordView of(StoredTraceRecord record) {
 		Objects.requireNonNull(record, "record");
 		JsonNode root;
-		try {
-			root = MAPPER.readTree(record.getAssertionRaw());
-		} catch (IOException ex) {
+		if (record.getAssertionRaw() == null) {
 			root = MAPPER.missingNode();
+		} else {
+			try {
+				root = MAPPER.readTree(record.getAssertionRaw());
+			} catch (IOException ex) {
+				root = MAPPER.missingNode();
+			}
 		}
 		return new TraceRecordView(record, root == null ? MAPPER.missingNode() : root);
 	}

@@ -19,7 +19,9 @@ import io.swagger.v3.oas.annotations.media.Schema;
  * request body text re-parsed as a JSON value, never re-serialized by hand:
  * Jackson re-emits it, so semantic identity with the originally signed bytes is preserved, not
  * byte-for-byte identity. {@code assertionRaw} carries the exact accepted text (design §10, §14). When
- * {@code restricted} is {@code true} both are absent and the masked identities stand in their place.
+ * {@code restricted} is {@code true} both are absent and the masked identities stand in their place. When
+ * {@code retention} is present, evidence retention removed the content: both are absent and the record is not
+ * restricted.
  *
  * @author Yuriy Movchan
  */
@@ -57,6 +59,11 @@ public class TraceRecordResponse {
 	@Schema(description = "Receipt-chain position and ingestion flags")
 	private TraceIngestionResponse ingestion;
 
+	@JsonProperty("retention")
+	@JsonInclude(JsonInclude.Include.NON_NULL)
+	@Schema(description = "Present when evidence retention removed the stored content of the record. assertion and assertion_raw are then absent, and the record is not marked restricted. content_digest, verification and ingestion are kept")
+	private TraceRetentionResponse retention;
+
 	@JsonProperty("restricted")
 	@JsonInclude(JsonInclude.Include.NON_NULL)
 	@Schema(description = "true when Lock withheld assertion and assertion_raw because the record names a human_principal or human_sponsor and the caller holds neither trace.investigate nor trace.admin; absent otherwise. The signed text is never returned in part")
@@ -71,6 +78,14 @@ public class TraceRecordResponse {
 	@JsonInclude(JsonInclude.Include.NON_NULL)
 	@Schema(description = "trace.subject.human_sponsor of a restricted record with sub replaced by a pseudonym; present only when restricted is true and the record carries the member as an issuer and sub pair")
 	private TraceIdentityResponse humanSponsor;
+
+	public TraceRetentionResponse getRetention() {
+		return retention;
+	}
+
+	public void setRetention(TraceRetentionResponse retention) {
+		this.retention = retention;
+	}
 
 	public Boolean getRestricted() {
 		return restricted;

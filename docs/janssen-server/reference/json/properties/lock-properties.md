@@ -33,6 +33,8 @@ tags:
 | enabled | Enable TRACE evidence ingestion endpoints | [Details](#enabled) |
 | errorReasonEnabled | Boolean value specifying whether to return detailed reason of the error from AS. Default value is false | [Details](#errorreasonenabled) |
 | evidenceDomainId | Evidence domain id the client is bound to | [Details](#evidencedomainid) |
+| evidenceRetentionDays | Days after receipt when evidence retention removes the stored assertion text and the derived token, index and policy keys of a record and keeps a tombstone with the record identity, execution pair, content digest and receipt data; 0 or less disables evidence retention and Lock keeps the content forever | [Details](#evidenceretentiondays) |
+| evidenceRetentionTestSeconds | Test stands only: when above 0, replaces evidenceRetentionDays with this many seconds, never less than 60; Lock logs a warning at each retention run while it is set | [Details](#evidenceretentiontestseconds) |
 | externalLoggerConfiguration | The path to the external log4j2 logging configuration | [Details](#externalloggerconfiguration) |
 | grpcConfiguration | gRPC server configuration | [Details](#grpcconfiguration) |
 | grpcPort | Specify grpc port | [Details](#grpcport) |
@@ -281,6 +283,24 @@ tags:
 - Required: No
 
 - Default value: None
+
+
+## evidenceRetentionDays
+
+- Description: Days after receipt when evidence retention removes the stored assertion text and the derived token, index and policy keys of a record and keeps a tombstone with the record identity, execution pair, content digest and receipt data; 0 or less disables evidence retention and Lock keeps the content forever
+
+- Required: No
+
+- Default value: 0
+
+
+## evidenceRetentionTestSeconds
+
+- Description: Test stands only: when above 0, replaces evidenceRetentionDays with this many seconds, never less than 60; Lock logs a warning at each retention run while it is set
+
+- Required: No
+
+- Default value: 0
 
 
 ## externalLoggerConfiguration

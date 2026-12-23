@@ -96,6 +96,19 @@ class GrpcTraceServiceImplTest {
 		return dto;
 	}
 
+	private static TraceRecordResponse tombstone(String recordId) {
+		TraceRecordResponse dto = new TraceRecordResponse();
+		dto.setProducerId("producer-1");
+		dto.setRecordId(recordId);
+		dto.setContentDigest("sha256:def");
+		io.jans.lock.model.trace.api.TraceRetentionResponse retention = new io.jans.lock.model.trace.api.TraceRetentionResponse();
+		retention.setStatus("removed");
+		retention.setReason("retention");
+		retention.setRemovedAt("2026-12-20T10:00:00Z");
+		dto.setRetention(retention);
+		return dto;
+	}
+
 	@Test
 	void testSubmitRecord_PassesExactBytesAndNoServletRequest() throws Exception {
 		TraceAcceptanceResponse dto = new TraceAcceptanceResponse();
@@ -291,6 +304,52 @@ class GrpcTraceServiceImplTest {
 		assertEquals("receipt_sequence", result.getOrdering());
 		assertEquals("not_assessed", result.getCompleteness());
 		assertEquals(1, result.getRecordsCount());
+	}
+
+	@Test
+	void testGetRecord_RemovedRecord_MapsRetentionWithoutAssertion() {
+		when(rest.getRecord(eq("record-1"), isNull())).thenReturn(Response.ok(tombstone("record-1")).build());
+
+		RecordingObserver<RecordEnvelope> observer = new RecordingObserver<>();
+		service.getRecord(GetRecordRequest.newBuilder().setRecordId("record-1").build(), observer);
+
+		RecordEnvelope result = observer.values.get(0);
+		assertTrue(result.hasRetention());
+		assertEquals("2026-12-20T10:00:00Z", result.getRetention().getRemovedAt());
+		assertEquals("", result.getAssertion());
+		assertEquals("", result.getAssertionRaw());
+		assertEquals("sha256:def", result.getContentDigest());
+		assertFalse(result.getRestricted());
+	}
+
+	@Test
+	void testGetRecord_LiveRecord_HasNoRetention() throws Exception {
+		when(rest.getRecord(eq("record-1"), isNull())).thenReturn(Response.ok(record("record-1")).build());
+
+		RecordingObserver<RecordEnvelope> observer = new RecordingObserver<>();
+		service.getRecord(GetRecordRequest.newBuilder().setRecordId("record-1").build(), observer);
+
+		assertFalse(observer.values.get(0).hasRetention());
+	}
+
+	@Test
+	void testGetExecution_RemovedRecord_MapsRetentionNextToLiveRecord() throws Exception {
+		TraceExecutionResponse dto = new TraceExecutionResponse();
+		dto.setExecutionAuthority("spiffe://example.org/agent");
+		dto.setTraceExecutionId("exec-1");
+		dto.setRecords(List.of(tombstone("r1"), record("r2")));
+		when(rest.getExecution(eq("exec-1"), isNull(), eq(0), eq(100))).thenReturn(Response.ok(dto).build());
+
+		RecordingObserver<ExecutionResult> observer = new RecordingObserver<>();
+		service.getExecution(GetExecutionRequest.newBuilder().setTraceExecutionId("exec-1").build(), observer);
+
+		ExecutionResult result = observer.values.get(0);
+		assertEquals(2, result.getRecordsCount());
+		assertTrue(result.getRecords(0).hasRetention());
+		assertEquals("2026-12-20T10:00:00Z", result.getRecords(0).getRetention().getRemovedAt());
+		assertEquals("", result.getRecords(0).getAssertionRaw());
+		assertFalse(result.getRecords(1).hasRetention());
+		assertEquals("{ \"a\": 1 }", result.getRecords(1).getAssertionRaw());
 	}
 
 	@Test
