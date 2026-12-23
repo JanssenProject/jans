@@ -74,34 +74,29 @@ def resolve_trace_workload_id(
 
 
 class CedarlingInstance:
-    def __init__(self, app=None):
-        self._bootstrap_config: str | None
-        self._cedarling: Cedarling
-        self.trace_workload_id = DEFAULT_TRACE_WORKLOAD_ID
-        self._is_shut_down = False
-        if app is not None:
-            self.init_app(app)
-
-    def init_app(self, app: Flask):
-        self._bootstrap_config = app.config.get("CEDARLING_BOOTSTRAP_CONFIG", None)
-        self.debug_response: bool = app.config.get("SIDECAR_DEBUG_RESPONSE", False)
-        self.trace_workload_id = resolve_trace_workload_id(
-            app.config.get("SIDECAR_TRACE_WORKLOAD_ID"), self._bootstrap_config
-        )
-        app.extensions = getattr(app, "extensions", {})
-        app.extensions["cedarling_client"] = self
-        self.initialize_cedarling()
+    def __init__(
+        self,
+        bootstrap_config: str | None = None,
+        trace_workload_id=DEFAULT_TRACE_WORKLOAD_ID,
+        debug_response: bool = False,
+    ):
+        self.bootstrap_config: str | None = bootstrap_config
+        self.trace_workload_id: str = trace_workload_id
+        self.debug_response: bool = debug_response
+        self._cedarling: Cedarling | None = None
+        self._is_shut_down: bool = False
 
     def initialize_cedarling(self):
-        if self._bootstrap_config is None:
+        if self.bootstrap_config is None:
             logger.info("Loading bootstrap from environment")
             bootstrap_config = BootstrapConfig.from_env()
         else:
-            bootstrap_config = BootstrapConfig.load_from_json(self._bootstrap_config)
+            bootstrap_config = BootstrapConfig.load_from_json(self.bootstrap_config)
         self._cedarling = Cedarling(bootstrap_config)
+        self._is_shut_down = False
 
     def shut_down(self) -> None:
-        cedarling = getattr(self, "_cedarling", None)
+        cedarling = self._cedarling
         if cedarling is None or self._is_shut_down:
             return
         self._is_shut_down = True
@@ -110,7 +105,7 @@ class CedarlingInstance:
         except Exception as e:
             logger.warning(f"Exception during cedarling shutdown: {e}")
 
-    def get_cedarling_instance(self) -> Cedarling:
+    def get_cedarling_instance(self) -> Cedarling | None:
         return self._cedarling
 
     def generate_principal(self, principal: Principal) -> EntityData:
@@ -174,6 +169,8 @@ class CedarlingInstance:
         )
 
     def authorize_multi_issuer(self, request: CedarlingMultiIssuerRequest) -> Decision:
+        if self._cedarling is None:
+            return Decision(decision=False, context={})
         action_entity = request.action
         resource = request.resource
         resource_entity = self.generate_resource(resource)

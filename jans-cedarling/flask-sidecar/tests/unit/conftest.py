@@ -14,9 +14,12 @@ See the License for the specific language governing permissions and
 limitations under the License.
 """
 
+from main.base.shared.constants import EvaluationMode
+
 import os
 
 import pytest
+from main.base.cedarling.cedarling import CedarlingInstance
 from main.extensions import cedarling
 from unittest.mock import patch
 
@@ -31,7 +34,7 @@ def env_setup(monkeypatch):
         os.path.join(current_path, "cedarling_test_config.json"),
     )
     monkeypatch.setenv("SIDECAR_EVALUATION_MODE", "MULTI_ISSUER")
-    monkeypatch.setattr(cedarling, "initialize_cedarling", lambda: None)
+    monkeypatch.setattr(CedarlingInstance, "initialize_cedarling", lambda _: None)
 
 
 @pytest.fixture(scope="session")
@@ -40,12 +43,9 @@ def app():
 
     from main.app import create_app
 
-    os.environ["APP_MODE"] = "testing"
-    os.environ["CEDARLING_BOOTSTRAP_CONFIG_FILE"] = os.path.join(
-        current_path, "cedarling_test_config.json"
-    )
     with patch.object(cedarling, "init_app", return_value=None):
         app = create_app()
+        app.config["SIDECAR_EVALUATION_MODE"] = EvaluationMode.MULTI_ISSUER
     ctx = app.app_context()
     ctx.push()
     yield app

@@ -16,6 +16,8 @@ limitations under the License.
 
 
 def worker_exit(server, worker):
-    from main.extensions import cedarling
+    from main.core import app
 
-    cedarling.shut_down()
+    client = app.extensions.get("cedarling_client")
+    if client is not None:
+        client.shut_down()

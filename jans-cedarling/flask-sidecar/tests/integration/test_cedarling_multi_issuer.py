@@ -14,15 +14,28 @@ See the License for the specific language governing permissions and
 limitations under the License.
 """
 
+import os
+import pytest
+import json
 from main.domain.entities.authzen import (
     CedarlingMultiIssuerRequest,
     Resource,
     EntityMapping,
     Token,
+    CedarlingRequest,
+    Principal,
 )
 
 
-class TestCedarlingIntegration:
+class TestCedarlingMultiIssuer:
+    @pytest.fixture(scope="module")
+    def cedarling_app(self, cedarling_app_factory):
+        return cedarling_app_factory("policy-store-multi-issuer", "MULTI_ISSUER")
+
+    @pytest.fixture(scope="module")
+    def cedarling_instance(self, cedarling_app):
+        return cedarling_app.extensions["cedarling_client"]
+
     def test_initialized(self, cedarling_instance):
         assert cedarling_instance is not None
         assert cedarling_instance.get_cedarling_instance() is not None
@@ -69,3 +82,20 @@ class TestCedarlingIntegration:
         assert result.decision is True
         assert "request_id" in result.context
         assert "policy_store_id" in result.context
+
+    # def test_unsigned_authorize_allowed(self, unsigned_cedarling_instance):
+    #    request = CedarlingRequest(
+    #        principal=Principal(
+    #            cedar_entity_mapping=EntityMapping(
+    #                entity_type="Jans::TestPrincipal1", id="p1"
+    #            ),
+    #            attributes={"is_ok": True},
+    #        ),
+    #        action='Jans::Action::"UpdateForTestPrincipals"',
+    #        resource=Resource(
+    #            cedar_entity_mapping=EntityMapping(entity_type="Jans::Issue", id="i1"),
+    #            attributes={"country": "US", "org_id": "some_long_id"},
+    #        ),
+    #        context={},
+    #    )
+    #    assert unsigned_cedarling_instance.authorize(request).decision is True
