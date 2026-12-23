@@ -130,17 +130,17 @@ app that supplied the data. Use `authorize` when:
 
 ### Token-based access control (TBAC)
 
-With `authorize_multi_issuer`, the application passes one or more JWTs from trusted issuers
+With `authorize_multi_issuer`, the app passes one or more JWTs from trusted issuers
 such as identity providers, hardware platforms, and federations. By default, the Cedarling
 verifies each token itself. The decision then depends on signed evidence from the issuers
-instead of the application's assertion. Use `authorize_multi_issuer` for federation, API gateways
-that accept tokens from multiple identity providers, and decisions that depend on capabilities
+instead of the app's assertion. Use `authorize_multi_issuer` for federation, API gateways
+that accept tokens from more than one identity providers, and decisions that depend on capabilities
 asserted by different issuers.
 
 Validation includes checking the signature against a list of trusted issuers and validating the
 contents of the token (for example `exp` and `nbf`). Cedarling also checks whether the JWT is active or
 revoked using the
-[OAuth Status List](https://www.ietf.org/archive/id/draft-ietf-oauth-status-list-19.html)
+[OAuth 2.0 Status List](https://www.ietf.org/archive/id/draft-ietf-oauth-status-list-19.html)
 specification. The signature and status checks are on by default. To turn them off, use
 [`CEDARLING_JWT_SIG_VALIDATION` and `CEDARLING_JWT_STATUS_VALIDATION`](./reference/cedarling-properties.md#authorize_multi_issuer-method-properties).
 Claims mapping turns data from the JWT payload into Cedar entity attributes that policies can
