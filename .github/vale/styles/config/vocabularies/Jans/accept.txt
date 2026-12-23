@@ -1,3 +1,5 @@
 OAuth 2.1
 [Ff]or example
 [Ff]or instance
+[Ii]mplement
+[Vv]alidate
