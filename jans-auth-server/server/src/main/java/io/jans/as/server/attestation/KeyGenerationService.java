@@ -33,6 +33,13 @@ public class KeyGenerationService {
     @Inject
     private AttestationStore store;
 
+    /**
+     * Allocates the next appraisal generation of a key with a compare-and-set on its counter row.
+     * <p>
+     * Generations are unique while the counter row exists, and the server never deletes it. If the row is removed
+     * outside the server, the counter restarts from the highest generation stored in challenges, assessments and key
+     * states. A generation that was allocated but whose challenge was not stored yet can then be allocated again.
+     */
     public long next(String jkt) {
         for (int attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
             KeyGeneration counter = store.findKeyGeneration(jkt);

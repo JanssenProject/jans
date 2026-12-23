@@ -40,6 +40,9 @@ import io.jans.as.persistence.model.attestation.AttestationAssessment;
 import io.jans.as.persistence.model.attestation.AttestationChallenge;
 import io.jans.as.persistence.model.attestation.KeyAttestationState;
 import io.jans.as.persistence.model.attestation.KeyGeneration;
+import io.jans.as.server.auth.DpopService;
+import jakarta.ws.rs.WebApplicationException;
+import jakarta.ws.rs.core.Response;
 
 public class AttestationServiceTest {
 
@@ -774,6 +777,51 @@ public class AttestationServiceTest {
         long next = f.keyGenerationService.next(jkt);
 
         assertTrue(next > last, next + " <= " + last);
+    }
+
+    @Test
+    public void attest_dpopNonceRequired_returnsNonceChallengeAndKeepsChallengePending() throws Exception {
+        f.seedKeyState(CLIENT_ID, jkt, "affirming", 0);
+        WebApplicationException nonceChallenge = new WebApplicationException(
+                Response.status(400).header(DpopService.DPOP_NONCE, "server-nonce").build());
+        when(f.dpopService.validateDpopForRequest(eq("no-nonce"), eq("POST"), anyString())).thenThrow(nonceChallenge);
+        JSONObject challenge = newChallenge(CLIENT_ID);
+
+        WebApplicationException thrown = expectThrows(WebApplicationException.class, () -> attest(challenge, CLIENT_ID, "no-nonce"));
+
+        assertEquals(thrown.getResponse().getHeaderString(DpopService.DPOP_NONCE), "server-nonce");
+        assertEquals(f.challengeState(challenge.getString("challenge_id")), ChallengeState.PENDING);
+        assertEquals(f.keyState(CLIENT_ID, jkt).getStatus(), "affirming");
+
+        AttestationOutcome retry = attest(challenge, CLIENT_ID, DPOP);
+
+        assertEquals(retry.getStatus(), 200);
+        assertTrue(retry.isStateUpdated());
+    }
+
+    @Test
+    public void attest_evidenceIsResult_storesDigestAndResultOfTheEvidence() {
+        JSONObject challenge = newChallenge(null);
+        String evidence = f.eat(challenge.getString("nonce"), agentKey.getPublic());
+
+        AttestationOutcome outcome = f.service.attest(f.attestRequest(challenge.getString("challenge_id"), evidence, agentKey.getPublic(), null), null, null);
+
+        assertEquals(outcome.getAssessment().getAttributes().getVerifierResultDigest(), AttestationUtil.sha256Digest(evidence));
+        assertEquals(outcome.getAssessment().getAttributes().getVerifierResultJwt(), evidence);
+    }
+
+    @Test
+    public void attest_echoEnabledWithStorageDisabled_returnsVerifierResultWithoutStoringIt() {
+        f.appConfiguration.setAttestationEchoVerifierResult(true);
+        f.appConfiguration.setAttestationStoreVerifierResult(false);
+        JSONObject challenge = newChallenge(null);
+        String evidence = f.eat(challenge.getString("nonce"), agentKey.getPublic());
+
+        AttestationOutcome outcome = f.service.attest(f.attestRequest(challenge.getString("challenge_id"), evidence, agentKey.getPublic(), null), null, null);
+
+        assertEquals(outcome.getBody().getString("verifier_result"), evidence);
+        assertNull(outcome.getAssessment().getAttributes().getVerifierResultJwt());
+        assertNull(f.db.get(outcome.getAssessment().getDn(), AttestationAssessment.class).getAttributes().getVerifierResultJwt());
     }
 
     private JSONObject newChallenge(String clientId) {

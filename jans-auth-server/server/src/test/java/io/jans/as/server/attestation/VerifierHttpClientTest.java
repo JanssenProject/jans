@@ -13,6 +13,8 @@ import static org.testng.Assert.expectThrows;
 
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
+import java.io.PipedInputStream;
+import java.io.PipedOutputStream;
 import java.net.URI;
 import java.net.http.HttpRequest;
 import java.nio.charset.StandardCharsets;
@@ -20,6 +22,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.TimeUnit;
 
 import org.slf4j.LoggerFactory;
 import org.testng.annotations.BeforeMethod;
@@ -156,6 +159,47 @@ public class VerifierHttpClientTest {
     }
 
     @Test
+    public void post_tooManyRequests_isVerifierUnavailable() {
+        client.respond(429, "slow down");
+
+        expectThrows(VerifierUnavailableException.class, () -> client.post(ENDPOINT, "{}", null, 1000));
+    }
+
+    @Test
+    public void post_bodyStallsAfterHeaders_failsWithinTheTimeout() {
+        client.respondWithStalledBody(200);
+
+        long start = System.nanoTime();
+        expectThrows(VerifierUnavailableException.class, () -> client.post(ENDPOINT, "{}", null, 200));
+
+        assertTrue(TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - start) < 5_000);
+    }
+
+    @Test
+    public void post_interrupted_keepsInterruptFlagAndReleasesHalfOpenTrial() {
+        client.failWithInterrupt();
+
+        try {
+            expectThrows(VerifierUnavailableException.class, () -> client.post(ENDPOINT, "{}", null, 1000));
+            assertTrue(Thread.currentThread().isInterrupted());
+        } finally {
+            Thread.interrupted();
+        }
+    }
+
+    @Test
+    public void circuitState_releasedTrial_allowsNextTrial() {
+        VerifierHttpClient.CircuitState state = new VerifierHttpClient.CircuitState();
+        state.recordFailure(0, 1, 30);
+        assertTrue(state.allowCall(31_000));
+        assertFalse(state.allowCall(31_001));
+
+        state.releaseTrial();
+
+        assertTrue(state.allowCall(31_002));
+    }
+
+    @Test
     public void get_requiresHttpsButNotTheEndpointAllowlist() {
         client.respond(200, "{\"keys\":[]}");
 
@@ -181,11 +225,24 @@ public class VerifierHttpClientTest {
         private int status;
         private String body;
         private IOException failure;
+        private boolean interrupt;
+        private boolean stallBody;
 
         void respond(int status, String body) {
             this.status = status;
             this.body = body;
             this.failure = null;
+            this.interrupt = false;
+            this.stallBody = false;
+        }
+
+        void respondWithStalledBody(int status) {
+            respond(status, "");
+            this.stallBody = true;
+        }
+
+        void failWithInterrupt() {
+            this.interrupt = true;
         }
 
         void failWith(IOException failure) {
@@ -193,10 +250,16 @@ public class VerifierHttpClientTest {
         }
 
         @Override
-        protected RawResponse send(HttpRequest request) throws IOException {
+        protected RawResponse send(HttpRequest request) throws IOException, InterruptedException {
             requests.add(request);
             if (failure != null) {
                 throw failure;
+            }
+            if (interrupt) {
+                throw new InterruptedException("interrupted");
+            }
+            if (stallBody) {
+                return new RawResponse(status, new PipedInputStream(new PipedOutputStream()));
             }
             return new RawResponse(status, new ByteArrayInputStream(body.getBytes(StandardCharsets.UTF_8)));
         }

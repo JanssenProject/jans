@@ -101,6 +101,27 @@ public abstract class BaseCacheService implements CacheInterface {
 		cacheProvider.put(expirationInSeconds, key, object);
 	}
 
+    /**
+     * Stores the object only when the key holds no live entry. The check and the write are one atomic operation on
+     * the Redis, memcached and native persistence providers, so concurrent callers on any node see exactly one
+     * success.
+     *
+     * @return true when this call stored the object; false when the key already held an entry or no cache provider
+     * is available
+     */
+    public boolean putIfAbsent(int expirationInSeconds, String key, Object object) {
+        CacheProvider cacheProvider = getCacheProvider();
+        if (cacheProvider == null) {
+            log.error("Cache provider is invalid!");
+            return false;
+        }
+
+        key = addKeyPrefix(key, cacheProvider);
+
+        log.trace("Put data if absent, key '{}': '{}'", key, object);
+        return cacheProvider.putIfAbsent(expirationInSeconds, key, object);
+    }
+
 	public void remove(String key) {
     	CacheProvider cacheProvider = getCacheProvider();
     	if (cacheProvider == null) {

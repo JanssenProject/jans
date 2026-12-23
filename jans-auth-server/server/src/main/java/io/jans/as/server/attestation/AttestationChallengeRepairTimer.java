@@ -6,6 +6,7 @@
 
 package io.jans.as.server.attestation;
 
+import java.time.Clock;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 import org.slf4j.Logger;
@@ -50,6 +51,8 @@ public class AttestationChallengeRepairTimer {
     @Inject
     private AttestationStore store;
 
+    private Clock clock = Clock.systemUTC();
+
     private final AtomicBoolean active = new AtomicBoolean(false);
     private volatile long lastFinishedTime;
 
@@ -61,7 +64,7 @@ public class AttestationChallengeRepairTimer {
         }
         timerEvent.fire(new TimerEvent(new TimerSchedule(TIMER_TICK_SECONDS, TIMER_TICK_SECONDS),
                 new AttestationChallengeRepairEvent(), Scheduled.Literal.INSTANCE));
-        lastFinishedTime = System.currentTimeMillis();
+        lastFinishedTime = clock.millis();
     }
 
     @Asynchronous
@@ -87,8 +90,12 @@ public class AttestationChallengeRepairTimer {
                 log.debug("Repaired {} attestation challenges with expired processing leases", repaired);
             }
         } finally {
-            lastFinishedTime = System.currentTimeMillis();
+            lastFinishedTime = clock.millis();
         }
+    }
+
+    public void setClock(Clock clock) {
+        this.clock = clock;
     }
 
     boolean isDue() {
@@ -96,6 +103,6 @@ public class AttestationChallengeRepairTimer {
             return false;
         }
         long intervalMillis = Math.max(1, appConfiguration.getAttestationChallengeRepairIntervalSeconds()) * 1000L;
-        return System.currentTimeMillis() - lastFinishedTime >= intervalMillis;
+        return clock.millis() - lastFinishedTime >= intervalMillis;
     }
 }

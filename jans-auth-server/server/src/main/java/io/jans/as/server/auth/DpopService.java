@@ -239,7 +239,6 @@ public class DpopService {
         String htu = dpop.getClaims().getClaimAsString(DPoPJwtPayloadParam.HTU);
         String nonce = dpop.getClaims().getClaimAsString(DPoPJwtPayloadParam.NONCE);
         String cacheKey = "dpop_jti_" + jti;
-        DPoPJti dPoPJti = (DPoPJti) cacheService.get(cacheKey);
 
         // Validate the token was issued within an acceptable timeframe.
         int seconds = appConfiguration.getDpopTimeframe();
@@ -250,10 +249,7 @@ public class DpopService {
             throw new InvalidJwtException("The DPoP token has expired.");
         }
 
-        if (dPoPJti == null) {
-            dPoPJti = new DPoPJti(jti, iat, htu);
-            cacheService.put(appConfiguration.getDpopJtiCacheTime(), cacheKey, dPoPJti);
-        } else {
+        if (!cacheService.putIfAbsent(appConfiguration.getDpopJtiCacheTime(), cacheKey, new DPoPJti(jti, iat, htu))) {
             throw new InvalidJwtException("Invalid DPoP Proof. The jti param has been used before.");
         }
 
@@ -325,6 +321,9 @@ public class DpopService {
      *
      * @return RFC 7638 thumbprint of the proof key
      * @throws InvalidJwtException the proof is not valid for this request
+     * @throws WebApplicationException the server requires a DPoP nonce and the proof has none or a stale one; the
+     *                                  response is the {@code use_dpop_nonce} or {@code use_new_dpop_nonce} error
+     *                                  with a fresh {@code DPoP-Nonce} header
      */
     public String validateDpopForRequest(String dpopStr, String expectedHtm, String expectedHtu) throws InvalidJwtException {
         if (StringUtils.isBlank(dpopStr)) {
@@ -369,16 +368,11 @@ public class DpopService {
         }
 
         final String cacheKey = "dpop_jti_" + jti;
-        if (cacheService.get(cacheKey) != null) {
+        if (!cacheService.putIfAbsent(appConfiguration.getDpopJtiCacheTime(), cacheKey, new DPoPJti(jti, iat, htu))) {
             throw new InvalidJwtException("Invalid DPoP Proof. The jti param has been used before.");
         }
-        cacheService.put(appConfiguration.getDpopJtiCacheTime(), cacheKey, new DPoPJti(jti, iat, htu));
 
-        try {
-            validateDpopNonce(dpop.getClaims().getClaimAsString(DPoPJwtPayloadParam.NONCE));
-        } catch (WebApplicationException e) {
-            throw new InvalidJwtException("Invalid DPoP Proof. Server nonce is missing or stale.");
-        }
+        validateDpopNonce(dpop.getClaims().getClaimAsString(DPoPJwtPayloadParam.NONCE));
         return thumbprint;
     }
 

@@ -162,29 +162,34 @@ public class NativePersistenceCacheProvider extends AbstractCacheProvider<Persis
         putImpl(key, object, creationDate, expirationInSeconds);
     }
 
-	private void putImpl(String key, Object object, Date creationDate, int expirationInSeconds) {
-        Calendar expirationDate = Calendar.getInstance();
-		expirationDate.setTime(creationDate);
-		expirationDate.add(Calendar.SECOND, expirationInSeconds);
+    /**
+     * Inserts the entry and relies on the unique DN to reject a second writer, so the check and the write are atomic
+     * across nodes. An expired entry that the cleanup timer has not removed yet still blocks the key.
+     */
+    @Override
+    public boolean putIfAbsent(int expirationInSeconds, String key, Object object) {
+        expirationInSeconds = expirationInSeconds > 0 ? expirationInSeconds : cacheConfiguration.getNativePersistenceConfiguration().getDefaultPutExpiration();
 
-		
+        NativePersistenceCacheEntity entity = buildEntity(hashKey(key), object, new Date(), expirationInSeconds);
+        try {
+            entryManager.persist(entity);
+            return true;
+        } catch (EntryPersistenceException e) {
+            if (!(e.getCause() instanceof DuplicateEntryException)) {
+                log.error("Failed to put entry if absent, key: " + key + ", message: " + e.getMessage(), e);
+            }
+        } catch (Exception e) {
+            log.error("Failed to put entry if absent, key: " + key + ", message: " + e.getMessage(), e);
+        }
+        return false;
+    }
+
+	private void putImpl(String key, Object object, Date creationDate, int expirationInSeconds) {
 		String originalKey = key;
 
         key = hashKey(key);
 
-        NativePersistenceCacheEntity entity = new NativePersistenceCacheEntity();
-        entity.setTtl(expirationInSeconds);
-        byte[] data = serialize(object);
-        if (sqlPersistence) {
-            entity.setData(data);
-        } else {
-            entity.setLegacyData(data);
-        }
-        entity.setId(key);
-        entity.setDn(createDn(key));
-        entity.setCreationDate(creationDate);
-        entity.setExpirationDate(expirationDate.getTime());
-        entity.setDeletable(true);
+        NativePersistenceCacheEntity entity = buildEntity(key, object, creationDate, expirationInSeconds);
 
         try {
         	if (attemptUpdateBeforeInsert) {
@@ -220,6 +225,27 @@ public class NativePersistenceCacheProvider extends AbstractCacheProvider<Persis
         	log.error("Failed to put entry, key: " + originalKey + ", hashedKey: " + key + ", message: " + e.getMessage(), e); // log as trace since it is perfectly valid that entry is removed by timer for example
         }
 	}
+
+    private NativePersistenceCacheEntity buildEntity(String key, Object object, Date creationDate, int expirationInSeconds) {
+        Calendar expirationDate = Calendar.getInstance();
+        expirationDate.setTime(creationDate);
+        expirationDate.add(Calendar.SECOND, expirationInSeconds);
+
+        NativePersistenceCacheEntity entity = new NativePersistenceCacheEntity();
+        entity.setTtl(expirationInSeconds);
+        byte[] data = serialize(object);
+        if (sqlPersistence) {
+            entity.setData(data);
+        } else {
+            entity.setLegacyData(data);
+        }
+        entity.setId(key);
+        entity.setDn(createDn(key));
+        entity.setCreationDate(creationDate);
+        entity.setExpirationDate(expirationDate.getTime());
+        entity.setDeletable(true);
+        return entity;
+    }
 
     private boolean silentlyRemoveEntityIfExists(String dn) {
         try {

@@ -52,6 +52,7 @@ public class AttestationResponse extends BaseResponse {
     }
 
     public void injectDataFromJson(String entity) {
+        reset();
         if (StringUtils.isBlank(entity)) {
             return;
         }
@@ -77,6 +78,26 @@ public class AttestationResponse extends BaseResponse {
         error = json.optString("error", null);
         errorDescription = json.optString("error_description", null);
         reason = json.optString("reason", null);
+    }
+
+    private void reset() {
+        json = null;
+        challengeId = null;
+        nonce = null;
+        expiresIn = null;
+        evidenceFormatsSupported.clear();
+        attestationId = null;
+        attestationStatus = null;
+        attestedJkt = null;
+        keyBindingStrength = null;
+        platform = null;
+        verifier = null;
+        appraisedAt = null;
+        expiresAt = null;
+        reasons.clear();
+        error = null;
+        errorDescription = null;
+        reason = null;
     }
 
     public JSONObject getJson() {

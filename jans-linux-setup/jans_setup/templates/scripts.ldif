@@ -767,7 +767,7 @@ jansEnabled: false
 jansLevel: 1
 jansModuleProperty: {"value1":"location_type","value2":"db","description":""}
 jansConfProperty: {"value1":"formats","value2":"eat+jwt","description":"Comma separated evidence formats handled by this script"}
-jansConfProperty: {"value1":"verifier_kind","value2":"local","description":"Name of an attestationVerifierProfiles entry"}
+jansConfProperty: {"value1":"verifier_kind","value2":"local","description":"Specifies the attestationVerifierProfiles entry to verify under"}
 jansConfProperty: {"value1":"allowed_measurements","value2":"","description":"Comma separated allowed measurements; empty means record only (warning)"}
 jansConfProperty: {"value1":"policy_version","value2":"agent-policy-1","description":"Policy version echoed in the verdict"}
 jansConfProperty: {"value1":"require_debug_disabled","value2":"true","description":"Reject evidence of a debuggable platform"}

@@ -1104,7 +1104,7 @@ public class AppConfiguration implements Configuration {
     @DocProperty(description = "Evidence formats accepted by `/attestation` and advertised in discovery", defaultValue = "[\"azure-cvm-sev-snp+json\", \"tpm2-quote+json\", \"eat+jwt\"]")
     private List<String> attestationEvidenceFormatsSupported;
 
-    @DocProperty(description = "Maximum size in bytes of an `/attestation` request body", defaultValue = "65536")
+    @DocProperty(description = "Maximum size in bytes of the serialized `evidence` value of an `/attestation` request. The whole request body may be up to this value plus 16 KiB", defaultValue = "65536")
     private Integer attestationMaxEvidenceBytes = 65536;
 
     @DocProperty(description = "When true, the raw evidence is stored with the assessment (it may contain platform identifiers). Its digest is always stored", defaultValue = "false")
@@ -1113,13 +1113,13 @@ public class AppConfiguration implements Configuration {
     @DocProperty(description = "When true, the platform verifier result JWT is stored with the assessment for later re-verification", defaultValue = "true")
     private Boolean attestationStoreVerifierResult = true;
 
-    @DocProperty(description = "When true, the platform verifier result JWT is returned to the agent in the `/attestation` response", defaultValue = "false")
+    @DocProperty(description = "When true, the platform verifier result JWT is returned to the agent in the `/attestation` response. This does not depend on `attestationStoreVerifierResult`", defaultValue = "false")
     private Boolean attestationEchoVerifierResult = false;
 
     @DocProperty(description = "Name of the attestation script to use. When empty, enabled attestation scripts are tried in level order until one claims the evidence format")
     private String attestationScriptName;
 
-    @DocProperty(description = "Server-side attestation verifier trust anchors and claim paths. A script `verifier_kind` must name one of these profiles")
+    @DocProperty(description = "Server-side attestation verifier trust anchors and claim paths. A script `verifier_kind` must specify one of these profiles")
     private List<AttestationVerifierProfile> attestationVerifierProfiles;
 
     @DocProperty(description = "Maximum number of `processing -> pending` transitions of a challenge after infrastructure failures (verifier unavailable)", defaultValue = "3")

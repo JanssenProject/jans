@@ -13,7 +13,7 @@ The attestation script appraises hardware evidence (TPM / TEE) presented to the
 server that talks to a platform verifier, such as Azure Attestation or Intel Trust Authority.
 
 The script makes **policy** decisions only. These checks are always done by the server core, against the
-`attestationVerifierProfiles` entry that the script's `verifier_kind` names:
+`attestationVerifierProfiles` entry that the script's `verifier_kind` specifies:
 
 - the verifier result signature and issuer;
 - the challenge nonce;
@@ -56,13 +56,13 @@ The Python class name must be `Attestation`.
 | Member | Description |
 |--------|-------------|
 | `getChallenge()` | Read-only challenge: `getNonce()`, `getJkt()`, `getClientId()`, `getPurpose()` |
-| `getClient()` | The client named by `client_id`, or `None` before enrollment |
+| `getClient()` | The client that `client_id` references, or `None` before enrollment |
 | `getEvidenceFormat()`, `getEvidenceRaw()`, `getEvidenceJson()`, `getEvidenceJwt()` | The raw evidence |
 | `callVerifier(url, body, headers, timeoutMs)` | POST to the platform verifier. Rules: HTTPS only; the destination must match a `verifierEndpoints` entry of a profile; redirects are not followed; the response size is bounded. Throws `VerifierUnavailableException`, which the endpoint answers with `503 verifier_unavailable` and keeps the challenge for a retry. |
 | `newHeaders()` | An empty header map for `callVerifier` |
 | `verifyResult()` | Hands `getResult().getVerifierResultJwt()` to core. If the profile sets `evidenceIsResult`, the evidence JWT is handed over instead. Core verifies it under the profile. Returns `True` when it is valid. |
 | `getVerifiedResultClaims()` | A copy of the verified claims. `None` before a successful `verifyResult()`. |
-| `getVerifierProfile()` | The profile named by `verifier_kind` |
+| `getVerifierProfile()` | The profile that `verifier_kind` specifies |
 | `thumbprint(jwkJson)`, `cacheGet(key)`, `cachePut(key, value, seconds)` | Helpers |
 | `getResult()` | The script verdict. Setters: `setStatus("affirming" \| "warning" \| "contraindicated")`, `setVerifierResultJwt`, `setPlatform`, `setMeasurement`, `setPolicyVersion`, `setVerifier`, `addReason`, `setLifetimeSeconds` (can only shorten), `putClaim` |
 

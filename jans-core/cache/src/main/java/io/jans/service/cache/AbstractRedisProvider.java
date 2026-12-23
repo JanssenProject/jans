@@ -76,6 +76,8 @@ public abstract class AbstractRedisProvider {
 
 	public abstract void put(int expirationInSeconds, String key, Object object);
 
+	public abstract boolean putIfAbsent(int expirationInSeconds, String key, Object object);
+
 	public abstract void put(String key, Object object);
 
 }

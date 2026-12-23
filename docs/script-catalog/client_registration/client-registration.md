@@ -214,13 +214,13 @@ No in-process lock is used.
 | Marker state | Response to a request with the same key |
 |:-----|:------|
 | in progress, same request | `409 registration_in_progress` |
-| completed, same request, client exists | `201` with the existing client (same body as the registration response) |
+| completed, same request, client exists | `201` with the current representation of the existing client |
 | completed, same request, client was deleted | marker is replaced and a new client is registered |
 | any state, different request body | `422 idempotency_key_reused` |
 
 To return the existing client, `createClient` calls `context.createWebApplicationException(201, body)` and returns `false`.
 The server then throws that `WebApplicationException` and sends its response. The body is built by `RegisterJsonService`,
-so it holds the current client data, including `client_id`, `client_secret`, `registration_access_token` and `registration_client_uri`.
+so it contains the current client data, including `client_id`, `client_secret`, `registration_access_token` and `registration_client_uri`.
 `modifyPostResponse` is not applied to this replayed response.
 
 `modifyPostResponse` changes the marker to `completed` after the client is persisted. This method runs only for the
@@ -230,7 +230,7 @@ Configuration properties:
 
 | Property | Default | Description |
 |:-----|:------|:------|
-| `header_name` | `Idempotency-Key` | Name of the request header that holds the key |
+| `header_name` | `Idempotency-Key` | The request header that carries the key |
 | `require_key` | `false` | If `true`, a request without a key gets `400 invalid_request` |
 | `in_progress_ttl` | `120` | Seconds an in-progress marker blocks retries. It also bounds the block after a failed registration |
 | `completed_ttl` | `86400` | Seconds a completed marker blocks duplicates |

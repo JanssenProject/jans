@@ -9,7 +9,7 @@
 #   4. certifies K with the vTPM attestation key (TPM2_Certify, qualifyingData = nonce),
 #   5. submits the evidence to /attestation and prints the verdict.
 #
-# Requirements: tpm2-tools >= 5, curl, python3, root (vTPM access).
+# Requirements: tpm2-tools >= 5.8 (tpm2_certify -q), curl, python3, root (vTPM access).
 # The NV index, the AK handle and the HCL report layout below follow Microsoft's documentation for Azure
 # confidential VMs. Verify them against your VM; capture the exchange as a vector for AzureVectorReplayTest.
 #

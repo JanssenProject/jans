@@ -18,26 +18,34 @@ import java.time.Duration;
 import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 
 import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
 
 import io.jans.as.model.configuration.AppConfiguration;
 import io.jans.as.model.configuration.AttestationVerifierProfile;
+import jakarta.annotation.PreDestroy;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 
 /**
  * The only outbound HTTP path to platform verifiers (design §16.3): HTTPS only, destination must match a
- * {@code verifierEndpoints} entry of a configured verifier profile, redirects are never followed, connect and read
- * time are bounded, the response size is capped, header values are never logged, and repeated failures per host open
- * a circuit breaker. Every infrastructure failure surfaces as {@link VerifierUnavailableException}.
+ * {@code verifierEndpoints} entry of a configured verifier profile, redirects are never followed, connect time and
+ * the whole exchange (body included) are bounded, the response size is capped, header values are never logged, and
+ * repeated failures per host open a circuit breaker. Every infrastructure failure surfaces as {@link VerifierUnavailableException}.
  */
 @ApplicationScoped
 public class VerifierHttpClient {
 
     public static final int DEFAULT_TIMEOUT_MS = 5000;
     private static final int MAX_TIMEOUT_MS = 60000;
+    private static final int TOO_MANY_REQUESTS = 429;
 
     @Inject
     private Logger log;
@@ -49,12 +57,14 @@ public class VerifierHttpClient {
 
     private volatile HttpClient httpClient;
 
+    private volatile ExecutorService bodyReaderExecutor;
+
     /**
      * POSTs {@code body} to a platform verifier endpoint.
      *
-     * @return status and body of a non-redirect, non-5xx response (a 4xx is returned: it may carry the verifier's
-     * rejection of the evidence, which the script turns into a verdict)
-     * @throws VerifierUnavailableException destination not allowed, timeout, I/O or TLS failure, redirect, 5xx,
+     * @return status and body of a non-redirect, non-5xx response (a 4xx other than 429 is returned: it may carry
+     * the verifier's rejection of the evidence, which the script turns into a verdict)
+     * @throws VerifierUnavailableException destination not allowed, timeout, I/O or TLS failure, redirect, 5xx, 429,
      *                                      oversized response or open circuit breaker
      */
     public VerifierResponse post(String url, String body, Map<String, String> headers, int timeoutMs) {
@@ -95,17 +105,18 @@ public class VerifierHttpClient {
             throw new VerifierUnavailableException("Circuit breaker is open for verifier host " + host);
         }
 
+        final long deadlineNanos = System.nanoTime() + request.timeout().orElse(Duration.ofMillis(DEFAULT_TIMEOUT_MS)).toNanos();
         try {
             RawResponse response = send(request);
             try (InputStream stream = response.body) {
                 if (response.status >= 300 && response.status < 400) {
                     throw new VerifierUnavailableException("Verifier answered with a redirect (HTTP " + response.status + "), redirects are not followed");
                 }
-                if (response.status >= 500) {
+                if (response.status >= 500 || response.status == TOO_MANY_REQUESTS) {
                     throw new VerifierUnavailableException("Verifier answered HTTP " + response.status);
                 }
                 int maxBytes = appConfiguration.getAttestationVerifierMaxResponseSize();
-                byte[] bytes = stream != null ? stream.readNBytes(maxBytes + 1) : new byte[0];
+                byte[] bytes = readBody(stream, maxBytes + 1, deadlineNanos);
                 if (bytes.length > maxBytes) {
                     throw new VerifierUnavailableException("Verifier response exceeds " + maxBytes + " bytes");
                 }
@@ -123,8 +134,64 @@ public class VerifierHttpClient {
             log.debug("Verifier call to {} failed: {}", host, e.getMessage());
             throw new VerifierUnavailableException("Verifier call failed: " + e.getMessage(), e);
         } catch (InterruptedException e) {
+            circuit.releaseTrial();
             Thread.currentThread().interrupt();
             throw new VerifierUnavailableException("Verifier call interrupted", e);
+        }
+    }
+
+    /**
+     * Reads at most {@code limit} bytes before {@code deadlineNanos}. The request timeout of {@link HttpClient} ends
+     * when the response headers arrive, so a verifier that stalls while sending the body is bounded here.
+     */
+    private byte[] readBody(InputStream stream, int limit, long deadlineNanos) throws IOException, InterruptedException {
+        if (stream == null) {
+            return new byte[0];
+        }
+        final long remainingNanos = deadlineNanos - System.nanoTime();
+        if (remainingNanos <= 0) {
+            throw new VerifierUnavailableException("Verifier response was not received within the timeout");
+        }
+        final Future<byte[]> read = bodyReader().submit(() -> stream.readNBytes(limit));
+        try {
+            return read.get(remainingNanos, TimeUnit.NANOSECONDS);
+        } catch (TimeoutException e) {
+            read.cancel(true);
+            throw new VerifierUnavailableException("Verifier response body was not received within the timeout");
+        } catch (InterruptedException e) {
+            read.cancel(true);
+            throw e;
+        } catch (ExecutionException e) {
+            if (e.getCause() instanceof IOException) {
+                throw (IOException) e.getCause();
+            }
+            throw new VerifierUnavailableException("Verifier response could not be read", e.getCause());
+        }
+    }
+
+    private ExecutorService bodyReader() {
+        ExecutorService executor = bodyReaderExecutor;
+        if (executor == null) {
+            synchronized (this) {
+                executor = bodyReaderExecutor;
+                if (executor == null) {
+                    executor = Executors.newCachedThreadPool(runnable -> {
+                        Thread thread = new Thread(runnable, "attestation-verifier-body-reader");
+                        thread.setDaemon(true);
+                        return thread;
+                    });
+                    bodyReaderExecutor = executor;
+                }
+            }
+        }
+        return executor;
+    }
+
+    @PreDestroy
+    public void destroy() {
+        ExecutorService executor = bodyReaderExecutor;
+        if (executor != null) {
+            executor.shutdownNow();
         }
     }
 
@@ -278,6 +345,10 @@ public class VerifierHttpClient {
         synchronized void recordSuccess() {
             consecutiveFailures = 0;
             openUntil = 0;
+            halfOpenTrialInFlight = false;
+        }
+
+        synchronized void releaseTrial() {
             halfOpenTrialInFlight = false;
         }
 

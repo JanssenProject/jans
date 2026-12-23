@@ -267,7 +267,13 @@ paths:
                 $ref: '#/components/schemas/AttestationResponse'
         400:
           description: invalid_challenge (with reason and, except for challenge_in_progress, a fresh challenge), invalid_request,
-            invalid_client, unsupported_evidence_format or evidence_too_large.
+            invalid_client, unsupported_evidence_format or evidence_too_large. With dpopUseNonce enabled, a DPoP proof without
+            a valid server nonce gets use_dpop_nonce or use_new_dpop_nonce with a DPoP-Nonce header; the challenge stays pending.
+          headers:
+            DPoP-Nonce:
+              description: Server nonce to include in the next DPoP proof. Sent only with use_dpop_nonce and use_new_dpop_nonce.
+              schema:
+                type: string
           content:
             application/json:
               schema:
@@ -275,6 +281,7 @@ paths:
                   - $ref: '#/components/schemas/AttestationInvalidChallengeError'
                   - $ref: '#/components/schemas/AttestationChallengeInProgressError'
                   - $ref: '#/components/schemas/AttestationRequestError'
+                  - $ref: '#/components/schemas/AttestationDpopNonceError'
         403:
           description: The attestation feature flag is disabled.
         503:
@@ -5519,6 +5526,17 @@ components:
         error:
           type: string
           enum: [invalid_request, invalid_client, unsupported_evidence_format, evidence_too_large]
+        error_description:
+          type: string
+    AttestationDpopNonceError:
+      type: object
+      description: The DPoP proof has no server nonce or a stale one. Retry the same challenge with a new proof that carries the DPoP-Nonce value.
+      required:
+        - error
+      properties:
+        error:
+          type: string
+          enum: [use_dpop_nonce, use_new_dpop_nonce]
         error_description:
           type: string
     AttestationInvalidChallengeError:

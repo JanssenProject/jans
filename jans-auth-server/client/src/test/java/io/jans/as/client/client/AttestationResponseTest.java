@@ -103,6 +103,44 @@ public class AttestationResponseTest {
         assertNull(response.getAppraisedAt());
     }
 
+    @Test
+    public void injectDataFromJson_calledAgain_replacesArraysInsteadOfAccumulating() {
+        AttestationResponse response = parse(new JSONObject()
+                .put("reasons", new JSONArray().put("nonce_mismatch"))
+                .put("evidence_formats_supported", new JSONArray().put("eat+jwt")).toString());
+
+        response.injectDataFromJson(new JSONObject()
+                .put("reasons", new JSONArray())
+                .put("evidence_formats_supported", new JSONArray().put("eat+jwt")).toString());
+
+        assertTrue(response.getReasons().isEmpty());
+        assertEquals(response.getEvidenceFormatsSupported(), Collections.singletonList("eat+jwt"));
+    }
+
+    @Test
+    public void injectDataFromJson_laterDocumentOmitsMembers_clearsThem() {
+        AttestationResponse response = parse(new JSONObject()
+                .put("status", "affirming")
+                .put("reasons", new JSONArray().put("measurement_policy_not_configured")).toString());
+
+        response.injectDataFromJson(new JSONObject().put("error", "invalid_request").toString());
+
+        assertNull(response.getAttestationStatus());
+        assertTrue(response.getReasons().isEmpty());
+        assertEquals(response.getError(), "invalid_request");
+        assertEquals(response.getJson().toString(), new JSONObject().put("error", "invalid_request").toString());
+    }
+
+    @Test
+    public void injectDataFromJson_invalidEntityAfterValidOne_clearsEarlierData() {
+        AttestationResponse response = parse(new JSONObject().put("status", "affirming").toString());
+
+        response.injectDataFromJson("not json");
+
+        assertNull(response.getAttestationStatus());
+        assertNull(response.getJson());
+    }
+
     private static AttestationResponse parse(String entity) {
         AttestationResponse response = new AttestationResponse(200);
         response.injectDataFromJson(entity);

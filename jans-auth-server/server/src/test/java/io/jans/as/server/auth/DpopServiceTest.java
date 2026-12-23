@@ -26,7 +26,15 @@ import org.testng.annotations.Test;
 import java.security.KeyPairGenerator;
 import java.security.Security;
 import java.security.interfaces.RSAPublicKey;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 
 import com.nimbusds.jose.JOSEObjectType;
 import com.nimbusds.jose.JWSAlgorithm;
@@ -42,6 +50,8 @@ import io.jans.util.security.SecurityProviderUtility;
 
 import static org.junit.Assert.fail;
 import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.testng.Assert.expectThrows;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.lenient;
@@ -278,7 +288,7 @@ public class DpopServiceTest {
         stubValidProofChecks();
 
         assertTrue(dpopService.validateDpop(validDpop("POST", TOKEN_ENDPOINT), request("POST", TOKEN_PATH)));
-        verify(cacheService).put(anyInt(), anyString(), any());
+        verify(cacheService).putIfAbsent(anyInt(), anyString(), any());
     }
 
     @Test
@@ -287,7 +297,7 @@ public class DpopServiceTest {
 
         assertFalse(dpopService.validateDpop(validDpop("POST", "https://attacker.example.org" + TOKEN_PATH), request("POST", TOKEN_PATH)));
         verify(cacheService, never()).get(anyString());
-        verify(cacheService, never()).put(anyInt(), anyString(), any());
+        verify(cacheService, never()).putIfAbsent(anyInt(), anyString(), any());
     }
 
     @Test
@@ -296,7 +306,7 @@ public class DpopServiceTest {
 
         assertFalse(dpopService.validateDpop(validDpop("GET", TOKEN_ENDPOINT), request("POST", TOKEN_PATH)));
         verify(cacheService, never()).get(anyString());
-        verify(cacheService, never()).put(anyInt(), anyString(), any());
+        verify(cacheService, never()).putIfAbsent(anyInt(), anyString(), any());
     }
 
     @Test
@@ -330,13 +340,14 @@ public class DpopServiceTest {
         stubValidProofChecks();
 
         assertFalse(dpopService.validateDpop(validDpop("POST", MTLS_TOKEN_ENDPOINT), request("POST", TOKEN_PATH)));
-        verify(cacheService, never()).put(anyInt(), anyString(), any());
+        verify(cacheService, never()).putIfAbsent(anyInt(), anyString(), any());
     }
 
     private void stubValidProofChecks() throws Exception {
         lenient().when(appConfiguration.getBaseEndpoint()).thenReturn(BASE_ENDPOINT);
         lenient().when(appConfiguration.getDpopTimeframe()).thenReturn(60);
         lenient().when(appConfiguration.getDpopUseNonce()).thenReturn(false);
+        lenient().when(cacheService.putIfAbsent(anyInt(), anyString(), any())).thenReturn(true);
         lenient().when(cryptoProvider.verifySignature(any(), any(), any(), any(), any(), any())).thenReturn(true);
     }
 
@@ -420,7 +431,7 @@ public class DpopServiceTest {
     public void validateDpopForRequest_replayedJti_isRejected() throws Exception {
         when(appConfiguration.getDpopTimeframe()).thenReturn(5);
         when(cryptoProvider.verifySignature(anyString(), anyString(), any(), any(), any(), any())).thenReturn(true);
-        when(cacheService.get("dpop_jti_used")).thenReturn(new Object());
+        when(cacheService.putIfAbsent(anyInt(), eq("dpop_jti_used"), any())).thenReturn(false);
 
         dpopService.validateDpopForRequest(proof(proofKey(), "POST", ATTESTATION_URI, nowSeconds(), "used"), "POST", ATTESTATION_URI);
     }
@@ -433,15 +444,57 @@ public class DpopServiceTest {
         dpopService.validateDpopForRequest(proof(proofKey(), "POST", ATTESTATION_URI, nowSeconds(), "jti"), "POST", ATTESTATION_URI);
     }
 
-    @Test(expectedExceptions = InvalidJwtException.class)
-    public void validateDpopForRequest_requiredServerNonceMissing_isRejected() throws Exception {
+    @Test
+    public void validateDpopForRequest_requiredServerNonceMissing_returnsNonceChallenge() throws Exception {
         when(appConfiguration.getDpopTimeframe()).thenReturn(5);
         when(appConfiguration.getDpopJtiCacheTime()).thenReturn(60);
         when(appConfiguration.getDpopNonceCacheTime()).thenReturn(60);
         when(appConfiguration.getDpopUseNonce()).thenReturn(true);
         when(cryptoProvider.verifySignature(anyString(), anyString(), any(), any(), any(), any())).thenReturn(true);
+        when(cacheService.putIfAbsent(anyInt(), anyString(), any())).thenReturn(true);
 
-        dpopService.validateDpopForRequest(proof(proofKey(), "POST", ATTESTATION_URI, nowSeconds(), "jti-n"), "POST", ATTESTATION_URI);
+        WebApplicationException thrown = expectThrows(WebApplicationException.class, () -> dpopService.validateDpopForRequest(
+                proof(proofKey(), "POST", ATTESTATION_URI, nowSeconds(), "jti-n"), "POST", ATTESTATION_URI));
+
+        assertEquals(thrown.getResponse().getStatus(), 400);
+        assertTrue(StringUtils.isNotBlank(thrown.getResponse().getHeaderString(DpopService.DPOP_NONCE)));
+    }
+
+    @Test
+    public void validateDpopForRequest_sameProofSubmittedConcurrently_exactlyOneSucceeds() throws Exception {
+        stubValidProofEnvironment();
+        Map<String, Object> cache = new ConcurrentHashMap<>();
+        when(cacheService.putIfAbsent(anyInt(), anyString(), any()))
+                .thenAnswer(invocation -> cache.putIfAbsent(invocation.getArgument(1), invocation.getArgument(2)) == null);
+        String proof = proof(proofKey(), "POST", ATTESTATION_URI, nowSeconds(), "jti-concurrent");
+        int callers = 8;
+        ExecutorService executor = Executors.newFixedThreadPool(callers);
+        CountDownLatch start = new CountDownLatch(1);
+        try {
+            List<Future<Boolean>> results = new ArrayList<>();
+            for (int i = 0; i < callers; i++) {
+                results.add(executor.submit(() -> {
+                    start.await();
+                    try {
+                        dpopService.validateDpopForRequest(proof, "POST", ATTESTATION_URI);
+                        return true;
+                    } catch (InvalidJwtException e) {
+                        return false;
+                    }
+                }));
+            }
+            start.countDown();
+
+            int accepted = 0;
+            for (Future<Boolean> result : results) {
+                if (result.get()) {
+                    accepted++;
+                }
+            }
+            assertEquals(accepted, 1);
+        } finally {
+            executor.shutdownNow();
+        }
     }
 
     @Test(expectedExceptions = InvalidJwtException.class)
@@ -466,6 +519,7 @@ public class DpopServiceTest {
         when(appConfiguration.getDpopJtiCacheTime()).thenReturn(60);
         when(appConfiguration.getDpopUseNonce()).thenReturn(false);
         when(cryptoProvider.verifySignature(anyString(), anyString(), any(), any(), any(), any())).thenReturn(true);
+        lenient().when(cacheService.putIfAbsent(anyInt(), anyString(), any())).thenReturn(true);
     }
 
     private static ECKey proofKey() throws Exception {

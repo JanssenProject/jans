@@ -52,6 +52,7 @@ final class InMemoryEntryManager {
 
     InMemoryEntryManager() {
         lenient().when(mock.isTransactionSupported(anyString())).thenAnswer(invocation -> transactional);
+        lenient().when(mock.isTransactionSupported(anyString(), anyString())).thenAnswer(invocation -> transactional);
         lenient().when(mock.contains(anyString(), any())).thenAnswer(invocation -> contains(invocation.getArgument(0)));
         lenient().when(mock.find(any(Class.class), any())).thenAnswer(invocation -> find(invocation.getArgument(1)));
         lenient().when(mock.findForUpdate(any(Class.class), any())).thenAnswer(invocation -> {

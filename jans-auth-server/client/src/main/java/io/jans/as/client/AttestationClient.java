@@ -36,6 +36,7 @@ public class AttestationClient extends BaseClient<AttestationRequest, Attestatio
     }
 
     public AttestationResponse exec() {
+        setResponse(null);
         initClient();
 
         Invocation.Builder clientRequest = webTarget.request();

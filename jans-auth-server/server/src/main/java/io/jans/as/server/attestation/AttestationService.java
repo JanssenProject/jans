@@ -41,6 +41,7 @@ import io.jans.model.custom.script.conf.CustomScriptConfiguration;
 import io.jans.service.CacheService;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
+import jakarta.ws.rs.WebApplicationException;
 
 /**
  * Attestation endpoint logic (design §9): issues challenges and appraises evidence. The script only appraises policy;
@@ -175,7 +176,13 @@ public class AttestationService {
             throw AttestationException.badRequest(AttestationErrorResponseType.INVALID_CLIENT, "Unknown client_id");
         }
 
-        final boolean supersedesEligible = isSupersedesEligible(client, dpopHeader, challenge.getJkt());
+        final boolean supersedesEligible;
+        try {
+            supersedesEligible = isSupersedesEligible(client, dpopHeader, challenge.getJkt());
+        } catch (WebApplicationException e) {
+            challengeService.release(challenge);
+            throw e;
+        }
         final Appraisal appraisal = appraise(script, challenge, client, evidenceFormat, evidence, requestJkt, executionContext);
         final AttestationAssessment assessment = buildAssessment(challenge, clientId, evidenceFormat, evidence, appraisal, supersedesEligible);
 
@@ -191,7 +198,7 @@ public class AttestationService {
             return new AttestationOutcome(503, body, assessment, false);
         }
 
-        JSONObject body = assessmentJson(assessment);
+        JSONObject body = assessmentJson(assessment, appraisal.context.getEffectiveVerifierResult());
         externalAttestationService.executeModifyResponse(script, body, appraisal.context);
         return new AttestationOutcome(200, body, assessment, stateUpdated);
     }
@@ -343,7 +350,7 @@ public class AttestationService {
         }
 
         String verifierResult = context.getEffectiveVerifierResult();
-        if (StringUtils.isNotBlank(context.getResult().getVerifierResultJwt())) {
+        if (StringUtils.isNotBlank(verifierResult)) {
             attributes.setVerifierResultDigest(AttestationUtil.sha256Digest(verifierResult));
             if (Boolean.TRUE.equals(appConfiguration.getAttestationStoreVerifierResult())) {
                 attributes.setVerifierResultJwt(verifierResult);
@@ -360,6 +367,10 @@ public class AttestationService {
         return assessment;
     }
 
+    /**
+     * @throws WebApplicationException the server requires a DPoP nonce; the response carries a fresh {@code DPoP-Nonce}
+     *                                  so the client can retry the same challenge with a new proof
+     */
     boolean isSupersedesEligible(Client client, String dpopHeader, String challengeJkt) {
         if (client == null || StringUtils.isBlank(dpopHeader)) {
             return false;
@@ -413,7 +424,7 @@ public class AttestationService {
         return json;
     }
 
-    JSONObject assessmentJson(AttestationAssessment assessment) {
+    JSONObject assessmentJson(AttestationAssessment assessment, String verifierResult) {
         AttestationAssessmentAttributes attributes = assessment.getAttributes();
         JSONObject json = new JSONObject();
         json.put(AttestationConstants.ATTESTATION_ID, assessment.getId());
@@ -430,7 +441,7 @@ public class AttestationService {
         json.put(AttestationConstants.REASONS, new JSONArray(attributes.getReasons()));
         putIfNotNull(json, AttestationConstants.TRACE_RECORD_ID, attributes.getTraceRecordId());
         if (Boolean.TRUE.equals(appConfiguration.getAttestationEchoVerifierResult())) {
-            putIfNotNull(json, AttestationConstants.VERIFIER_RESULT, attributes.getVerifierResultJwt());
+            putIfNotNull(json, AttestationConstants.VERIFIER_RESULT, StringUtils.trimToNull(verifierResult));
         }
         return json;
     }

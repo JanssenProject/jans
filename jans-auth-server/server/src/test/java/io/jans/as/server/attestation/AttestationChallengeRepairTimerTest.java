@@ -88,17 +88,26 @@ public class AttestationChallengeRepairTimerTest {
     }
 
     @Test
-    public void process_intervalLongerThanTick_skippedTicksDoNotPostponeRepair() throws Exception {
+    public void process_intervalLongerThanTick_skippedTicksDoNotPostponeRepair() {
         when(appConfiguration.isFeatureEnabled(FeatureFlagType.ATTESTATION)).thenReturn(true);
         when(store.isTransactional()).thenReturn(true);
         when(appConfiguration.getAttestationChallengeRepairIntervalSeconds()).thenReturn(60);
-        AttestationTestFixture.set(timer, "lastFinishedTime", System.currentTimeMillis() - 59_500L);
+        AttestationTestFixture.MutableClock clock = new AttestationTestFixture.MutableClock();
+        timer.setClock(clock);
+        AttestationTestFixture.set(timer, "lastFinishedTime", clock.millis());
 
-        for (int tick = 0; tick < 4; tick++) {
+        for (int tick = 0; tick < 5; tick++) {
+            clock.advanceSeconds(10);
             timer.process(new AttestationChallengeRepairEvent());
-            Thread.sleep(300);
         }
+        verify(challengeService, never()).repairExpiredLeases();
 
+        clock.advanceSeconds(10);
+        timer.process(new AttestationChallengeRepairEvent());
+        verify(challengeService, times(1)).repairExpiredLeases();
+
+        clock.advanceSeconds(10);
+        timer.process(new AttestationChallengeRepairEvent());
         verify(challengeService, times(1)).repairExpiredLeases();
     }
 

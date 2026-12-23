@@ -202,6 +202,19 @@ public class CoreBindingEvaluatorTest {
     }
 
     @Test
+    public void evaluate_profileDeclaringNone_grantsNoBinding() {
+        MaaSimulator maa = new MaaSimulator();
+        MaaSimulator.Scenario scenario = maa.scenario(nonceBytes);
+        AttestationVerifierProfile profile = maa.profile();
+        profile.setKeyBindingStrength("none");
+
+        CoreBindingResult result = evaluator.evaluate(profile, valid(scenario.resultClaims()), scenario.evidence(), nonce, scenario.appJkt());
+
+        assertContraindicated(result, AttestationReason.BINDING_UNESTABLISHED);
+        assertEquals(result.getKeyBindingStrength(), KeyBindingStrength.NONE);
+    }
+
+    @Test
     public void evaluate_profileDeclaringMeasuredGuest_capsCertified() {
         MaaSimulator maa = new MaaSimulator();
         MaaSimulator.Scenario scenario = maa.scenario(nonceBytes);

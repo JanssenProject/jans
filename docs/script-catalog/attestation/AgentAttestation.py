@@ -49,7 +49,7 @@ class Attestation(AttestationType):
         return True
 
     def getApiVersion(self):
-        return 1
+        return 11
 
     def createChallenge(self, context):
         return True

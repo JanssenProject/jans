@@ -53,7 +53,10 @@ public class AttestationStore {
 
     public boolean isTransactional() {
         try {
-            return entryManager.isTransactionSupported(challengesBaseDn());
+            final String challenges = challengesBaseDn();
+            return entryManager.isTransactionSupported(challenges, assessmentsBaseDn())
+                    && entryManager.isTransactionSupported(challenges, keyStatesBaseDn())
+                    && entryManager.isTransactionSupported(challenges, keyGenerationsBaseDn());
         } catch (RuntimeException e) {
             log.error("Failed to check transaction support of the persistence backend", e);
             return false;
@@ -109,14 +112,21 @@ public class AttestationStore {
         return find(KeyGeneration.class, keyGenerationDn(jkt));
     }
 
+    /**
+     * @return the entry, or {@code null} when no entry has this DN
+     * @throws EntryPersistenceException the lookup failed; a failure is never reported as a missing entry
+     */
     public <T> T find(Class<T> entryClass, String dn) {
+        if (!entryManager.contains(dn, entryClass)) {
+            return null;
+        }
         try {
-            if (!entryManager.contains(dn, entryClass)) {
-                return null;
-            }
             return entryManager.find(entryClass, dn);
         } catch (EntryPersistenceException e) {
-            log.trace("Entry not found: {}", dn, e);
+            if (entryManager.contains(dn, entryClass)) {
+                throw e;
+            }
+            log.trace("Entry removed concurrently: {}", dn);
             return null;
         }
     }

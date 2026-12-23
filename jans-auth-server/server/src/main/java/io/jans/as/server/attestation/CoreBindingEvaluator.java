@@ -143,6 +143,10 @@ public class CoreBindingEvaluator {
         }
 
         KeyBindingStrength declared = KeyBindingStrength.fromString(profile.getKeyBindingStrength());
+        if (declared == KeyBindingStrength.NONE) {
+            return builder.attestedJkt(attestedJkt).reason(AttestationReason.BINDING_UNESTABLISHED)
+                    .detail("Profile '" + profile.getKind() + "' grants no key binding strength").build();
+        }
         if (declared == KeyBindingStrength.MEASURED_GUEST && strength == KeyBindingStrength.CERTIFIED) {
             strength = KeyBindingStrength.MEASURED_GUEST;
         }

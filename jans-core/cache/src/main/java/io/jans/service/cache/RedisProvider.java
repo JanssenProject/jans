@@ -121,6 +121,11 @@ public class RedisProvider extends AbstractCacheProvider<AbstractRedisProvider> 
     }
 
     @Override
+    public boolean putIfAbsent(int expirationInSeconds, String key, Object object) {
+        return redisProvider.putIfAbsent(expirationInSeconds > 0 ? expirationInSeconds : defaultPutExpiration, key, object);
+    }
+
+    @Override
     public void remove(String key) {
         redisProvider.remove(key);
     }

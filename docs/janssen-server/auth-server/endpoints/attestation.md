@@ -139,16 +139,16 @@ Errors:
 - `400 invalid_request`
 - `400 unsupported_evidence_format`
 - `400 evidence_too_large`
-- `503 verifier_unavailable`: the platform verifier could not be reached. No verdict is implied. The challenge is
-  kept, so the agent can resubmit the same evidence, up to `attestationChallengeMaxRetries` times. The outage is still
-  recorded as an assessment with status `none`.
+- `503 verifier_unavailable`: the platform verifier could not be reached, timed out, or answered with a redirect, a
+  `5xx` or `429`. No verdict is implied. The challenge is kept, so the agent can resubmit the same evidence, up to
+  `attestationChallengeMaxRetries` times. The outage is still recorded as an assessment with status `none`.
 
 `500` is never used for a verdict.
 
 ## Proof of Possession and Who Can Change a Client's State
 
-Each `(client_id, key)` has one authoritative attestation state, which issuance reads. A verdict from a submission
-that names a `client_id` overwrites that state only when both of these are true:
+Each `(client_id, key)` has one authoritative attestation state. A verdict from a submission that includes a
+`client_id` overwrites that state only when both of these are true:
 
 - The request carries a valid `DPoP` proof (RFC 9449) signed by `K`, with `htm=POST` and
   `htu=<issuer>/jans-auth/restv1/attestation`.
@@ -157,15 +157,23 @@ that names a `client_id` overwrites that state only when both of these are true:
 Without that proof the verdict is stored as evidence only. A third party who knows a client's public identifiers
 therefore cannot knock the agent offline with a forged negative verdict.
 
-The newest evidence wins, ordered by a per-key generation number assigned when the challenge is issued, not by
-whichever request finishes first. A verifier outage (`none`) never changes the state.
+When `dpopUseNonce` is enabled and the proof has no server nonce, or a stale one, the endpoint returns `400` with
+`use_dpop_nonce` or `use_new_dpop_nonce` and a fresh `DPoP-Nonce` header. The challenge stays `pending`, so the agent
+can resubmit the same evidence with a new proof that carries the nonce.
 
-A pre-enrollment attestation (no `client_id`) needs no client authentication. Enrollment, which uses the
+Each challenge gets a per-key generation number when it is issued. The state keeps the verdict with the highest
+generation, regardless of which request finishes first. A verifier outage (`none`) never changes the state.
+
+A pre-enrollment attestation (no `client_id`) does not require client authentication. Enrollment, which uses the
 `attestation_id`, is a separate step.
+
+Token issuance does not read the attestation state yet. Until that integration exists,
+`attestationMaxAgeForIssuanceSeconds`, `attestationRequireFreshPerIssuance` and `attestationAcceptWarning` have no
+effect.
 
 ## Verifier Profiles
 
-`attestationVerifierProfiles` holds the server-side trust anchors. The script names a profile with `verifier_kind`,
+`attestationVerifierProfiles` holds the server-side trust anchors. The script specifies a profile with `verifier_kind`,
 but cannot change it. Core verifies the verifier result only against the profile:
 
 - signature with the profile `jwksUri`;
@@ -230,7 +238,7 @@ The test is skipped while the folder holds no vectors. Each file is one vector:
 ```json
 {
   "profile": { "...": "the attestationVerifierProfiles entry to verify under" },
-  "verifier_jwks": { "keys": [ "...": "MAA signing keys at capture time (from <instance>/certs)" ] },
+  "verifier_jwks": { "keys": [ { "...": "MAA signing keys at capture time (from <instance>/certs)" } ] },
   "nonce": "<challenge nonce, base64url>",
   "attested_jkt": "<RFC 7638 thumbprint of the agent key>",
   "evidence": { "snp_report": "...", "hcl_runtime_data": "...", "key_certification": { "...": "..." } },
@@ -265,14 +273,14 @@ It does **not** prove which process on that platform uses `K`, or that the agent
 |----------|---------|-------------|
 | `attestationChallengeLifetimeSeconds` | 300 | Challenge lifetime |
 | `attestationAssessmentLifetimeSeconds` | 900 | Validity window of a verdict. A script may only shorten it. |
-| `attestationMaxAgeForIssuanceSeconds` | 300 | Oldest verdict accepted for token issuance |
-| `attestationRequireFreshPerIssuance` | false | One verdict authorizes one issuance |
-| `attestationAcceptWarning` | false | Accept `warning` verdicts |
+| `attestationMaxAgeForIssuanceSeconds` | 300 | Oldest verdict accepted for token issuance. Not enforced yet, see [Proof of Possession](#proof-of-possession-and-who-can-change-a-clients-state). |
+| `attestationRequireFreshPerIssuance` | false | One verdict authorizes one issuance. Not enforced yet, see [Proof of Possession](#proof-of-possession-and-who-can-change-a-clients-state). |
+| `attestationAcceptWarning` | false | Accept `warning` verdicts for issuance. Not enforced yet, see [Proof of Possession](#proof-of-possession-and-who-can-change-a-clients-state). |
 | `attestationEvidenceFormatsSupported` | `azure-cvm-sev-snp+json`, `tpm2-quote+json`, `eat+jwt` | Accepted formats, advertised in discovery |
-| `attestationMaxEvidenceBytes` | 65536 | Maximum evidence size |
+| `attestationMaxEvidenceBytes` | 65536 | Maximum size of the serialized `evidence` value. The whole request body may be up to this value plus 16 KiB. |
 | `attestationStoreEvidence` | false | Store the raw evidence. Its digest is always stored. |
 | `attestationStoreVerifierResult` | true | Store the verifier result JWT |
-| `attestationEchoVerifierResult` | false | Return the verifier result JWT to the agent |
+| `attestationEchoVerifierResult` | false | Return the verifier result JWT to the agent. Independent of `attestationStoreVerifierResult`. |
 | `attestationScriptName` | - | Pin one attestation script |
 | `attestationVerifierProfiles` | [] | Verifier trust anchors and claim paths |
 | `attestationChallengeMaxRetries` | 3 | Resubmissions allowed after verifier outages |

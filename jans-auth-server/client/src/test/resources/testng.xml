@@ -40,6 +40,7 @@
         <classes>
             <class name="io.jans.as.client.client.AttestationRequestTest"/>
             <class name="io.jans.as.client.client.AttestationResponseTest"/>
+            <class name="io.jans.as.client.client.AttestationClientTest"/>
         </classes>
     </test>
     <test name="RegisterRequest Client test" enabled="true">
