@@ -27,6 +27,8 @@ import java.util.function.Consumer;
 import org.mockito.invocation.InvocationOnMock;
 
 import io.jans.lock.model.trace.entity.TracePolicyReleaseEntry;
+import io.jans.lock.model.trace.entity.TraceRecordEntry;
+import io.jans.lock.model.trace.entity.TraceRecordRetentionEntry;
 import io.jans.orm.PersistenceEntryManager;
 import io.jans.orm.annotation.AttributeName;
 import io.jans.orm.annotation.DataEntry;
@@ -64,6 +66,13 @@ import io.jans.orm.search.filter.Filter;
 final class FakeEntryManagerBehavior {
 
 	private static final Map<Class<?>, Map<String, Field>> ATTRIBUTE_CACHE = new ConcurrentHashMap<>();
+
+	/** Partial entity classes, mapped to the entity class whose rows they read and update. */
+	private static final Map<Class<?>, Class<?>> PROJECTIONS = new HashMap<>();
+
+	static {
+		PROJECTIONS.put(TraceRecordRetentionEntry.class, TraceRecordEntry.class);
+	}
 
 	private final Map<Class<?>, Map<String, Object>> storesByClass = new HashMap<>();
 
@@ -126,7 +135,74 @@ final class FakeEntryManagerBehavior {
 	}
 
 	private Map<String, Object> storeFor(Class<?> entryClass) {
-		return storesByClass.computeIfAbsent(entryClass, c -> new LinkedHashMap<>());
+		return storesByClass.computeIfAbsent(PROJECTIONS.getOrDefault(entryClass, entryClass),
+				c -> new LinkedHashMap<>());
+	}
+
+	private static boolean isProjection(Class<?> entryClass) {
+		return PROJECTIONS.containsKey(entryClass);
+	}
+
+	/**
+	 * Like a backend reading a row through a partial entity class: a new instance of {@code targetClass}
+	 * with the DN and every attribute it declares, copied by attribute name from the stored entry.
+	 */
+	@SuppressWarnings("unchecked")
+	private static <T> T project(Object stored, Class<T> targetClass) {
+		try {
+			T projection = targetClass.getDeclaredConstructor().newInstance();
+			((BaseEntry) projection).setDn(dnOf(stored));
+			Map<String, Field> source = attributesOf(stored.getClass());
+			for (Map.Entry<String, Field> target : attributesOf(targetClass).entrySet()) {
+				Field from = source.get(target.getKey());
+				Object value = from == null ? null : from.get(stored);
+				target.getValue().set(projection, value instanceof List ? new ArrayList<>((List<Object>) value) : value);
+			}
+			return projection;
+		} catch (ReflectiveOperationException e) {
+			throw new IllegalStateException("Failed to project " + stored.getClass() + " to " + targetClass, e);
+		}
+	}
+
+	/*
+	 * Like the ORM merge of a partial entity class: every attribute the class declares and does not mark
+	 * ignoreDuringUpdate is written, a null value clears it, and every other attribute is kept.
+	 */
+	private void updateProjectionWithVersion(Object entity, Map<String, Object> store, String dn)
+			throws ReflectiveOperationException {
+		Object current = store.get(dn);
+		if (current == null) {
+			throw new EntryPersistenceException("No such entry: " + dn);
+		}
+		Field storedVersion = versionFieldOrNull(current.getClass());
+		Field projectionVersion = versionFieldOrNull(entity.getClass());
+		if (pendingVersionConflicts > 0) {
+			pendingVersionConflicts--;
+			concurrentWriter.accept(current);
+			Long racedVersion = (Long) storedVersion.get(current);
+			storedVersion.set(current, (racedVersion == null ? 0L : racedVersion) + 1);
+			throw new VersionMismatchException(dn, (Long) projectionVersion.get(entity));
+		}
+		Long expected = (Long) projectionVersion.get(entity);
+		Long storedValue = (Long) storedVersion.get(current);
+		long stored = storedValue == null ? 0L : storedValue;
+		if (expected == null || expected.longValue() != stored) {
+			throw new VersionMismatchException(dn, expected);
+		}
+		Object updated = shallowCopy(current);
+		Map<String, Field> target = attributesOf(current.getClass());
+		for (Field field : entity.getClass().getDeclaredFields()) {
+			AttributeName annotation = field.getAnnotation(AttributeName.class);
+			if (annotation == null || annotation.ignoreDuringUpdate()) {
+				continue;
+			}
+			String name = annotation.name().isEmpty() ? field.getName() : annotation.name();
+			field.setAccessible(true);
+			target.get(name).set(updated, field.get(entity));
+		}
+		storedVersion.set(updated, stored + 1);
+		projectionVersion.set(entity, stored + 1);
+		store.put(dn, updated);
 	}
 
 	@SuppressWarnings({ "unchecked", "rawtypes" })
@@ -173,6 +249,10 @@ final class FakeEntryManagerBehavior {
 			String dn = dnOf(entity);
 			Class<?> entryClass = entity.getClass();
 			Map<String, Object> store = storeFor(entryClass);
+			if (isProjection(entryClass)) {
+				updateProjectionWithVersion(entity, store, dn);
+				return null;
+			}
 			Object current = store.get(dn);
 			if (current == null) {
 				throw new EntryPersistenceException("No such entry: " + dn);
@@ -211,15 +291,15 @@ final class FakeEntryManagerBehavior {
 			// A defensive copy, like a real backend deserializing a fresh row: without it, a caller
 			// mutating the found entity before updateWithVersion would alias the very state the CAS
 			// check above is supposed to compare against.
-			return shallowCopy(entity);
+			return isProjection(entryClass) ? project(entity, entryClass) : shallowCopy(entity);
 		});
 
 		when(mock.findEntries(anyString(), any(Class.class), any(Filter.class)))
-				.thenAnswer(inv -> readCopies(matchAll(inv, -1)));
+				.thenAnswer(inv -> readCopies(matchAll(inv, -1), inv.getArgument(1)));
 		when(mock.findEntries(anyString(), any(Class.class), any(Filter.class), anyInt()))
-				.thenAnswer(inv -> readCopies(matchAll(inv, (Integer) inv.getArgument(3))));
+				.thenAnswer(inv -> readCopies(matchAll(inv, (Integer) inv.getArgument(3)), inv.getArgument(1)));
 		when(mock.findEntries(anyString(), any(Class.class), any(Filter.class), any(String[].class)))
-				.thenAnswer(inv -> readCopies(matchAll(inv, -1)));
+				.thenAnswer(inv -> readCopies(matchAll(inv, -1), inv.getArgument(1)));
 
 		when(mock.findPagedEntries(anyString(), any(Class.class), any(Filter.class), any(), anyString(),
 				any(SortOrder.class), anyInt(), anyInt(), anyInt())).thenAnswer(inv -> pagedAnswer(inv, true));
@@ -280,10 +360,14 @@ final class FakeEntryManagerBehavior {
 	 * changes a found release cannot also change the stored one. Other entry types keep returning
 	 * the stored instances the existing tests rely on.
 	 */
-	private static List<Object> readCopies(List<Object> matched) {
+	private static List<Object> readCopies(List<Object> matched, Class<?> entryClass) {
 		List<Object> result = new ArrayList<>(matched.size());
 		for (Object entity : matched) {
-			result.add(entity instanceof TracePolicyReleaseEntry ? shallowCopy(entity) : entity);
+			if (isProjection(entryClass)) {
+				result.add(project(entity, entryClass));
+			} else {
+				result.add(entity instanceof TracePolicyReleaseEntry ? shallowCopy(entity) : entity);
+			}
 		}
 		return result;
 	}
@@ -353,7 +437,7 @@ final class FakeEntryManagerBehavior {
 		result.setStart(start);
 		result.setTotalEntriesCount(total);
 		result.setEntriesCount(page.size());
-		result.setEntries(new ArrayList<>(page));
+		result.setEntries(isProjection(entryClass) ? readCopies(page, entryClass) : new ArrayList<>(page));
 		if (count == 100 && afterPolicyBatch != null) {
 			Runnable action = afterPolicyBatch;
 			afterPolicyBatch = null;

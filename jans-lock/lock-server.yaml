@@ -885,7 +885,10 @@ paths:
       - Lock - Audit Trace
   /api/v1/audit/trace/executions/{trace_execution_id}:
     get:
-      description: "All direct records of an execution, ordered by receipt sequence"
+      description: "All direct records of an execution, ordered by receipt sequence.\
+        \ A record whose content evidence retention removed is listed in the same\
+        \ envelope as a record retrieved by identity, without assertion and assertion_raw\
+        \ and with a retention member"
       operationId: getExecution
       parameters:
       - in: path
@@ -977,8 +980,10 @@ paths:
     get:
       description: "Pages through every record of the caller's evidence domain, of\
         \ any event kind, in ascending receipt sequence. Returns only records below\
-        \ the first PENDING receipt, so a cursor never skips a record. Requires the\
-        \ trace.export scope"
+        \ the first PENDING receipt, so a cursor never skips a record. A record whose\
+        \ content evidence retention removed is listed in its place, without assertion\
+        \ and assertion_raw and with a retention member. Requires the trace.export\
+        \ scope"
       operationId: exportRecords
       parameters:
       - description: Opaque cursor returned as next_cursor by the previous page; omit
@@ -1231,7 +1236,10 @@ paths:
       - Lock - Audit Trace
   /api/v1/audit/trace/records/{record_id}:
     get:
-      description: Domain-scoped retrieval of a stored envelope by record identity
+      description: "Domain-scoped retrieval of a stored envelope by record identity.\
+        \ A record whose content evidence retention removed is returned with status\
+        \ 200, without assertion and assertion_raw, with a retention member and with\
+        \ its content_digest, verification and ingestion"
       operationId: getRecord
       parameters:
       - in: path
@@ -2495,7 +2503,10 @@ components:
           $ref: "#/components/schemas/TraceRecordRef"
         status:
           type: string
-          description: "Link status: resolved, pending, conflict or removed"
+          description: "Link status: resolved, pending, conflict or removed. removed\
+            \ (always with reason retention) means the record was received and evidence\
+            \ retention removed its stored content; a record that never arrived is\
+            \ pending with reason record_not_received"
           example: resolved
     TraceRecordExportResponse:
       type: object
@@ -2567,6 +2578,8 @@ components:
             the record names a human_principal or human_sponsor and the caller holds
             neither trace.investigate nor trace.admin; absent otherwise. The signed
             text is never returned in part
+        retention:
+          $ref: "#/components/schemas/TraceRetentionResponse"
         verification:
           $ref: "#/components/schemas/TraceVerificationResponse"
     TraceRecordSearchResponse:
@@ -2583,6 +2596,25 @@ components:
           description: "Matching records, ordered by receipt_sequence"
           items:
             $ref: "#/components/schemas/TraceRecordResponse"
+    TraceRetentionResponse:
+      type: object
+      description: "Present when evidence retention removed the stored content of\
+        \ the record. The record was received; its assertion text and derived keys\
+        \ are no longer stored. The signed record itself is not changed by Lock, and\
+        \ copies held outside the Lock TRACE tables are not removed"
+      properties:
+        reason:
+          type: string
+          description: Always retention
+          example: retention
+        removed_at:
+          type: string
+          description: "When evidence retention removed the content, RFC 3339 UTC"
+          example: 2026-12-20T10:00:00.000Z
+        status:
+          type: string
+          description: Always removed
+          example: removed
     TraceVerificationResponse:
       type: object
       description: Signature verification outcome for a TRACE record

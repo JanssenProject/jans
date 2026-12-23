@@ -61,6 +61,7 @@ import io.jans.lock.model.trace.api.TraceRecordExportResponse;
 import io.jans.lock.model.trace.api.TraceRecordRef;
 import io.jans.lock.model.trace.api.TraceRecordResponse;
 import io.jans.lock.model.trace.api.TraceRecordSearchResponse;
+import io.jans.lock.model.trace.api.TraceRetentionResponse;
 import io.jans.lock.model.trace.api.TraceVerificationResponse;
 import io.jans.lock.model.trace.config.TraceConfiguration;
 import io.jans.lock.service.app.audit.ApplicationAuditLogger;
@@ -79,6 +80,8 @@ import io.jans.lock.service.trace.ingest.TraceIngestionService;
 import io.jans.lock.service.trace.investigate.ExecutionItem;
 import io.jans.lock.service.trace.investigate.InvestigationPage;
 import io.jans.lock.service.trace.investigate.InvocationItem;
+import io.jans.lock.service.trace.investigate.LinkReason;
+import io.jans.lock.service.trace.investigate.LinkStatus;
 import io.jans.lock.service.trace.investigate.RecordRef;
 import io.jans.lock.service.trace.investigate.TraceFinding;
 import io.jans.lock.service.trace.investigate.TraceInvestigationService;
@@ -281,10 +284,11 @@ public class TraceRestWebServiceImpl extends BaseResource implements TraceRestWe
 			checkEnabled();
 			requireMaxLength(recordId, MAX_RECORD_ID_LENGTH, FIELD_RECORD_ID);
 
-			TraceRequestContext context = resolveContext();
+			SubmitterIdentity identity = submitterIdentityService.resolve(currentRequest());
+			TraceRequestContext context = evidenceDomainResolver.resolve(identity);
 			StoredTraceRecord stored = retrievalService.findRecord(context.getEvidenceDomainId(), recordId, producerId);
 
-			response = Response.ok(toRecordResponse(stored, retrievalService.findReceiptState(stored), mustRestrictHumanIdentity())).cacheControl(ServerUtil.cacheControl(true))
+			response = Response.ok(toRecordResponse(stored, retrievalService.findReceiptState(stored), mustRestrictHumanIdentity(identity))).cacheControl(ServerUtil.cacheControl(true))
 					.header(ServerUtil.PRAGMA, ServerUtil.NO_CACHE).build();
 			return response;
 		} catch (RuntimeException ex) {
@@ -323,12 +327,13 @@ public class TraceRestWebServiceImpl extends BaseResource implements TraceRestWe
 				throw new TraceValidationException(TraceErrorResponseType.INVALID_REQUEST, "invalid:received_to");
 			}
 
-			TraceRequestContext context = resolveContext();
+			SubmitterIdentity identity = submitterIdentityService.resolve(currentRequest());
+			TraceRequestContext context = evidenceDomainResolver.resolve(identity);
 			List<StoredTraceRecord> records = retrievalService.findRecordsByPolicy(context.getEvidenceDomainId(),
 					new PolicyRecordQuery(storeId, version, hash, fromMs, toMs), start, count);
 
 			TraceRecordSearchResponse dto = new TraceRecordSearchResponse();
-			dto.setRecords(toRecordResponses(records, mustRestrictHumanIdentity()));
+			dto.setRecords(toRecordResponses(records, mustRestrictHumanIdentity(identity)));
 			response = Response.ok(dto).cacheControl(ServerUtil.cacheControl(true))
 					.header(ServerUtil.PRAGMA, ServerUtil.NO_CACHE).build();
 			return response;
@@ -374,14 +379,15 @@ public class TraceRestWebServiceImpl extends BaseResource implements TraceRestWe
 				requireMaxLength(executionAuthority, MAX_EXECUTION_ID_LENGTH, "execution_authority");
 			}
 			requireCountInRange(count);
-			TraceRequestContext context = resolveContext();
+			SubmitterIdentity identity = submitterIdentityService.resolve(currentRequest());
+			TraceRequestContext context = evidenceDomainResolver.resolve(identity);
 			String domainId = context.getEvidenceDomainId();
 			TraceRetrievalService.ExecutionResult result = retrievalService.getExecution(domainId, traceExecutionId,
 					executionAuthority, start, count);
 
 			response = Response
 					.ok(toExecutionResponse(result.getExecutionAuthority(), traceExecutionId, result.getRecords(),
-						mustRestrictHumanIdentity()))
+						mustRestrictHumanIdentity(identity)))
 					.cacheControl(ServerUtil.cacheControl(true)).header(ServerUtil.PRAGMA, ServerUtil.NO_CACHE).build();
 			return response;
 		} catch (RuntimeException ex) {
@@ -402,12 +408,13 @@ public class TraceRestWebServiceImpl extends BaseResource implements TraceRestWe
 		int resultCount = -1;
 		try {
 			checkEnabled();
-			clientId = readClientIdQuietly();
+			CallerLookup caller = lookupCaller();
+			clientId = caller.clientIdOrNull();
 			String issuer = requireText(personIssuer, "person_issuer");
 			String sub = requireText(personSub, "person_sub");
 			InvestigationWindow window = parseWindow(from, to, cursor, count);
 
-			TraceRequestContext context = resolveContext();
+			TraceRequestContext context = evidenceDomainResolver.resolve(caller.require());
 			clientId = context.getClientId();
 			personSubPseudonym = traceKeys.humanSubjectKey(context.getEvidenceDomainId(), issuer, sub);
 			TraceExecutionPageResponse dto = new TraceExecutionPageResponse();
@@ -446,12 +453,13 @@ public class TraceRestWebServiceImpl extends BaseResource implements TraceRestWe
 		int resultCount = -1;
 		try {
 			checkEnabled();
-			clientId = readClientIdQuietly();
+			CallerLookup caller = lookupCaller();
+			clientId = caller.clientIdOrNull();
 			String type = requireText(resourceType, "resource_type");
 			String id = requireText(resourceId, "resource_id");
 			InvestigationWindow window = parseWindow(from, to, cursor, count);
 
-			TraceRequestContext context = resolveContext();
+			TraceRequestContext context = evidenceDomainResolver.resolve(caller.require());
 			clientId = context.getClientId();
 			TraceInvocationPageResponse dto = new TraceInvocationPageResponse();
 			if (window.isEmpty()) {
@@ -489,11 +497,12 @@ public class TraceRestWebServiceImpl extends BaseResource implements TraceRestWe
 		boolean hasMore = false;
 		try {
 			checkEnabled();
-			clientId = readClientIdQuietly();
+			CallerLookup caller = lookupCaller();
+			clientId = caller.clientIdOrNull();
 			requireCountInRange(count);
 			long afterSeq = ExportCursor.decode(cursor);
 
-			TraceRequestContext context = resolveContext();
+			TraceRequestContext context = evidenceDomainResolver.resolve(caller.require());
 			clientId = context.getClientId();
 			TraceRetrievalService.ExportPage page = retrievalService.exportRecords(context.getEvidenceDomainId(),
 					afterSeq, count);
@@ -601,34 +610,51 @@ public class TraceRestWebServiceImpl extends BaseResource implements TraceRestWe
 	}
 
 	/**
-	 * Reads the client ID of the caller for the investigation log line. A failure is swallowed here: the
-	 * same lookup runs again in {@link #resolveContext()} at its original position and raises the error
-	 * there, so the order of errors is unchanged.
+	 * Resolves the caller once and keeps a failure instead of raising it: {@link CallerLookup#require()} raises it
+	 * at the position where the lookup originally ran, so the order of errors is unchanged while the client ID
+	 * stays available for the investigation log line.
 	 */
-	private String readClientIdQuietly() {
+	private CallerLookup lookupCaller() {
 		try {
-			return submitterIdentityService.resolve(currentRequest()).getClientId();
+			return new CallerLookup(submitterIdentityService.resolve(currentRequest()), null);
 		} catch (RuntimeException ex) {
-			return null;
+			return new CallerLookup(null, ex);
 		}
 	}
 
 	/**
-	 * Tells whether the response to the current caller must withhold human identities: the switch is on and the
+	 * Tells whether the response to the caller must withhold human identities: the switch is on and the
 	 * token of the caller holds neither {@code trace.investigate} nor {@code trace.admin}.
 	 */
-	private boolean mustRestrictHumanIdentity() {
+	private boolean mustRestrictHumanIdentity(SubmitterIdentity identity) {
 		TraceConfiguration config = appConfiguration.getTraceConfiguration();
 		if (!config.isRestrictHumanIdentityForReadonly()) {
 			return false;
 		}
-		return HumanIdentityRestriction.appliesTo(config,
-				submitterIdentityService.resolve(currentRequest()).getScopes());
+		return HumanIdentityRestriction.appliesTo(config, identity.getScopes());
 	}
 
-	private TraceRequestContext resolveContext() {
-		SubmitterIdentity identity = submitterIdentityService.resolve(currentRequest());
-		return evidenceDomainResolver.resolve(identity);
+	private static final class CallerLookup {
+
+		private final SubmitterIdentity identity;
+
+		private final RuntimeException failure;
+
+		private CallerLookup(SubmitterIdentity identity, RuntimeException failure) {
+			this.identity = identity;
+			this.failure = failure;
+		}
+
+		private String clientIdOrNull() {
+			return identity == null ? null : identity.getClientId();
+		}
+
+		private SubmitterIdentity require() {
+			if (failure != null) {
+				throw failure;
+			}
+			return identity;
+		}
 	}
 
 	private void requireMaxLength(String value, int maxLength, String fieldName) {
@@ -966,6 +992,13 @@ public class TraceRestWebServiceImpl extends BaseResource implements TraceRestWe
 		TraceRecordResponse dto = new TraceRecordResponse();
 		dto.setProducerId(stored.getIdentity().getProducerId());
 		dto.setRecordId(stored.getIdentity().getRecordId());
+		if (stored.isRemoved()) {
+			dto.setContentDigest(stored.getContentDigest());
+			dto.setVerification(toVerificationResponse(stored.getVerification()));
+			dto.setIngestion(toIngestionResponse(stored.getReceipt(), stored.getFlags(), receiptState));
+			dto.setRetention(toRetentionResponse(stored.getRemovedAtMs()));
+			return dto;
+		}
 		JsonNode assertion = restrictHumanIdentity ? parseAssertionOrNull(stored.getAssertionRaw())
 				: parseAssertion(stored.getAssertionRaw());
 		dto.setAssertion(assertion);
@@ -976,6 +1009,14 @@ public class TraceRestWebServiceImpl extends BaseResource implements TraceRestWe
 		if (restrictHumanIdentity) {
 			humanIdentityRestriction.restrict(dto, stored.getIdentity().getDomainId(), assertion);
 		}
+		return dto;
+	}
+
+	private static TraceRetentionResponse toRetentionResponse(long removedAtMs) {
+		TraceRetentionResponse dto = new TraceRetentionResponse();
+		dto.setStatus(LinkStatus.REMOVED.getWireValue());
+		dto.setReason(LinkReason.RETENTION.getWireValue());
+		dto.setRemovedAt(TraceTime.formatMillis(removedAtMs));
 		return dto;
 	}
 

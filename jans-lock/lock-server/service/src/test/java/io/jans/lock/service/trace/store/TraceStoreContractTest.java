@@ -44,6 +44,8 @@ import io.jans.lock.service.trace.model.PolicyRef;
 import io.jans.lock.service.trace.model.ReceiptHead;
 import io.jans.lock.service.trace.model.ReceiptSettlement;
 import io.jans.lock.service.trace.model.RecordIdentity;
+import io.jans.lock.service.trace.model.RetentionCandidate;
+import io.jans.lock.service.trace.model.RetentionOutcome;
 import io.jans.lock.service.trace.model.StoredTraceRecord;
 import io.jans.lock.service.trace.model.TokenRef;
 import io.jans.lock.service.trace.testkit.TraceTestCrypto;
@@ -770,6 +772,173 @@ public abstract class TraceStoreContractTest {
 
 		assertEquals(Arrays.asList(key),
 				store.findRecordsByIndexKey(DOMAIN, key, 0L, 1000L, null, 10).get(0).getIndexKeys());
+	}
+
+	// -- records: evidence retention (T3.7) ---------------------------------------------------------
+
+	private static final PolicyRef RETENTION_POLICY = new PolicyRef("store-ret", "1.0.0", "sha256:" + "9".repeat(64));
+
+	/**
+	 * A record with every kind of content evidence retention removes: a token, an index key and a policy.
+	 * Its {@code received_at} is {@code 2000 + receiptSeq}.
+	 */
+	private StoredTraceRecord withContent(String domain, String recordId, long receiptSeq) {
+		TokenRef token = new TokenRef("issuer-1", "access_token", "jti-" + recordId, null);
+		StoredTraceRecord base = newRecord("producer-1", recordId, "authority-1", "exec-" + recordId, "producer-1",
+				"instance-1", "chain-" + recordId, 1L, receiptSeq, Collections.singletonList(token));
+		ChainIdentity chain = base.getChainPosition().getChainIdentity();
+		return new StoredTraceRecord(new RecordIdentity(domain, "producer-1", recordId), base.getAssertionRaw(),
+				base.getContentDigest(), base.getVerification(), base.getReceipt(), new IngestionFlags(true, false, false, true),
+				new ExecutionIdentity(domain, "authority-1", "exec-" + recordId),
+				new ChainPosition(new ChainIdentity(domain, chain.getProducerId(), chain.getProducerInstanceId(),
+						chain.getProducerChainId()), 1L),
+				base.getPrevRecordHash(), base.getTokenRefs(), TraceConstants.EVENT_KIND_EXECUTION_STARTED,
+				base.getSignedAt(), base.getNodeId(), base.getCreatedAtMs(), 0L, RETENTION_POLICY,
+				Collections.singletonList(TRACE_KEYS.sessionKey(domain, "issuer-1", "session-" + recordId)));
+	}
+
+	private static String key(StoredTraceRecord record) {
+		return TRACE_KEYS.recordKey(record.getIdentity());
+	}
+
+	@Test
+	void testFindRecordsForRetention_dueRowsAcrossDomainsOldestFirstAtMostLimit() throws Exception {
+		StoredTraceRecord r1 = withContent(DOMAIN, "record-1", 3L);
+		StoredTraceRecord r2 = withContent("other-domain", "record-2", 1L);
+		StoredTraceRecord r3 = withContent(DOMAIN, "record-3", 2L);
+		StoredTraceRecord notDue = withContent(DOMAIN, "record-4", 10L);
+		for (StoredTraceRecord r : Arrays.asList(r1, r2, r3, notDue)) {
+			store.insertRecord(r);
+		}
+
+		List<RetentionCandidate> due = store.findRecordsForRetention(2010L, 10);
+
+		assertEquals(Arrays.asList(new RetentionCandidate(key(r2), "other-domain", 2001L),
+				new RetentionCandidate(key(r3), DOMAIN, 2002L), new RetentionCandidate(key(r1), DOMAIN, 2003L)), due);
+		assertEquals(Arrays.asList(key(r2), key(r3)), store.findRecordsForRetention(2010L, 2).stream()
+				.map(RetentionCandidate::getRecordKey).collect(Collectors.toList()));
+		assertEquals(4, store.findRecordsForRetention(2011L, 10).size());
+		assertTrue(store.findRecordsForRetention(2001L, 10).isEmpty());
+		assertTrue(store.findRecordsForRetention(2010L, 0).isEmpty());
+	}
+
+	@Test
+	void testFindRecordsForRetention_neverReturnsTombstones() throws Exception {
+		StoredTraceRecord r1 = withContent(DOMAIN, "record-1", 1L);
+		StoredTraceRecord r2 = withContent(DOMAIN, "record-2", 2L);
+		store.insertRecord(r1);
+		store.insertRecord(r2);
+
+		assertEquals(RetentionOutcome.REMOVED, store.removeRecordContent(key(r1), 2003L, 5000L));
+
+		assertEquals(Collections.singletonList(key(r2)), store.findRecordsForRetention(9999L, 10).stream()
+				.map(RetentionCandidate::getRecordKey).collect(Collectors.toList()));
+	}
+
+	@Test
+	void testRemoveRecordContent_isConditional() throws Exception {
+		StoredTraceRecord r1 = withContent(DOMAIN, "record-1", 1L);
+		store.insertRecord(r1);
+
+		assertEquals(RetentionOutcome.NOT_DUE, store.removeRecordContent(key(r1), 2001L, 5000L));
+		assertFalse(store.findRecord(r1.getIdentity()).get().isRemoved());
+		assertEquals(RetentionOutcome.REMOVED, store.removeRecordContent(key(r1), 2002L, 5000L));
+		assertEquals(RetentionOutcome.ALREADY_REMOVED, store.removeRecordContent(key(r1), 2002L, 6000L));
+		assertEquals(Long.valueOf(5000L), store.findRecord(r1.getIdentity()).get().getRemovedAtMs());
+		assertEquals(RetentionOutcome.NOT_FOUND, store.removeRecordContent(
+				TRACE_KEYS.recordKey(new RecordIdentity(DOMAIN, "producer-1", "unknown")), 9999L, 5000L));
+	}
+
+	@Test
+	void testRemoveRecordContent_clearsContentAndKeepsEverythingElse() throws Exception {
+		StoredTraceRecord live = withContent(DOMAIN, "record-1", 1L);
+		store.insertRecord(live);
+		StoredTraceRecord before = store.findRecord(live.getIdentity()).get();
+
+		store.removeRecordContent(key(live), 2002L, 5000L);
+
+		StoredTraceRecord tombstone = store.findRecord(live.getIdentity()).get();
+		assertTrue(tombstone.isRemoved());
+		assertEquals(Long.valueOf(5000L), tombstone.getRemovedAtMs());
+		assertNull(tombstone.getAssertionRaw());
+		assertTrue(tombstone.getTokenRefs().isEmpty());
+		assertTrue(tombstone.getIndexKeys().isEmpty());
+		assertNull(tombstone.getPolicy());
+		assertEquals(before.getIdentity(), tombstone.getIdentity());
+		assertEquals(before.getExecution(), tombstone.getExecution());
+		assertEquals(before.getChainPosition(), tombstone.getChainPosition());
+		assertEquals(before.getPrevRecordHash(), tombstone.getPrevRecordHash());
+		assertEquals(before.getContentDigest(), tombstone.getContentDigest());
+		assertEquals(before.getReceipt(), tombstone.getReceipt());
+		assertEquals(before.getEventKind(), tombstone.getEventKind());
+		assertEquals(before.getSignedAt(), tombstone.getSignedAt());
+		assertEquals(before.getNodeId(), tombstone.getNodeId());
+		assertEquals(before.getVerification().getKeyId(), tombstone.getVerification().getKeyId());
+		assertTrue(tombstone.getFlags().isCoverageGap());
+		assertTrue(tombstone.getFlags().isLate());
+		assertEquals(before.getVersion() + 1, tombstone.getVersion());
+	}
+
+	@Test
+	void testTombstone_visibleToIdentityExecutionChainReceiptAndCountLookups() throws Exception {
+		StoredTraceRecord live = withContent(DOMAIN, "record-1", 1L);
+		store.insertRecord(live);
+		store.removeRecordContent(key(live), 2002L, 5000L);
+		RecordIdentity id = live.getIdentity();
+
+		assertTrue(store.findRecord(id).get().isRemoved());
+		assertTrue(store.findRecords(Collections.singletonList(id)).get(id).isRemoved());
+		assertEquals(1, store.findRecordsByBareRecordId(DOMAIN, "record-1").size());
+		assertEquals(1, store.findRecordsByExecution(live.getExecution(), 0, 10).size());
+		assertEquals(1, store.findRecordsByExecutionAndKind(live.getExecution(),
+				TraceConstants.EVENT_KIND_EXECUTION_STARTED, 2).size());
+		assertEquals(1, store.findRecordsByExecutionsAndKind(Collections.singletonList(live.getExecution()),
+				TraceConstants.EVENT_KIND_EXECUTION_STARTED, 2).get(live.getExecution()).size());
+		assertEquals(Collections.singletonList("authority-1"), store.findExecutionAuthorities(DOMAIN, "exec-record-1"));
+		assertEquals(1, store.findRecordsByChainPosition(live.getChainPosition()).size());
+		assertEquals(1, store.findRecordsByChainPositions(Collections.singletonList(live.getChainPosition()))
+				.get(live.getChainPosition()).size());
+		assertEquals(1, store.findRecordsByReceiptRange(DOMAIN, 0L, 10L, 10).size());
+		assertEquals(1, store.countRecords(DOMAIN));
+	}
+
+	@Test
+	void testTombstone_notVisibleToIndexPolicyAndTokenLookups() throws Exception {
+		StoredTraceRecord live = withContent(DOMAIN, "record-1", 1L);
+		store.insertRecord(live);
+		String indexKey = live.getIndexKeys().get(0);
+		TokenRef token = live.getTokenRefs().get(0);
+		assertEquals(1, store.findRecordsByIndexKey(DOMAIN, indexKey, 0L, 1000L, null, 10).size());
+		assertEquals(1, store.findRecordsByPolicy(DOMAIN,
+				new PolicyRecordQuery(RETENTION_POLICY.getPolicyStoreId(), null, null, null, null), 0, 10).size());
+		assertEquals(1, store.findRecordsByToken(DOMAIN, token).size());
+
+		store.removeRecordContent(key(live), 2002L, 5000L);
+
+		assertTrue(store.findRecordsByIndexKey(DOMAIN, indexKey, 0L, 1000L, null, 10).isEmpty());
+		assertTrue(store.findRecordsByPolicy(DOMAIN,
+				new PolicyRecordQuery(RETENTION_POLICY.getPolicyStoreId(), null, null, null, null), 0, 10).isEmpty());
+		assertTrue(store.findRecordsByPolicy(DOMAIN,
+				new PolicyRecordQuery(null, null, RETENTION_POLICY.getBundleHash(), null, null), 0, 10).isEmpty());
+		assertTrue(store.findRecordsByToken(DOMAIN, token).isEmpty());
+	}
+
+	@Test
+	void testUpdateRecordFlags_onTombstone_succeedsAndKeepsTheTombstone() throws Exception {
+		StoredTraceRecord live = withContent(DOMAIN, "record-1", 1L);
+		store.insertRecord(live);
+		store.removeRecordContent(key(live), 2002L, 5000L);
+		StoredTraceRecord tombstone = store.findRecord(live.getIdentity()).get();
+
+		assertTrue(store.updateRecordFlags(live.getIdentity(), new IngestionFlags(true, true, true, false),
+				tombstone.getVersion()));
+
+		StoredTraceRecord updated = store.findRecord(live.getIdentity()).get();
+		assertTrue(updated.isRemoved());
+		assertTrue(updated.getFlags().isChainLinkFailure());
+		assertTrue(updated.getFlags().isEquivocation());
+		assertTrue(updated.getFlags().isLate());
+		assertNull(updated.getAssertionRaw());
 	}
 
 	// -- receipts: insert / duplicate ------------------------------------------------------------

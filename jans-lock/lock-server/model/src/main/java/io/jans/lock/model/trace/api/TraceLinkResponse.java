@@ -22,7 +22,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 public class TraceLinkResponse {
 
 	@JsonProperty("status")
-	@Schema(description = "Link status: resolved, pending, conflict or removed", example = "resolved")
+	@Schema(description = "Link status: resolved, pending, conflict or removed. removed (always with reason retention) means the record was received and evidence retention removed its stored content; a record that never arrived is pending with reason record_not_received", example = "resolved")
 	private String status;
 
 	@JsonProperty("reason")

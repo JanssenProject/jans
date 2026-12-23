@@ -91,7 +91,7 @@ public interface TraceRestWebService {
 	@ProtectedCedarlingApi(action = "Jans::Action::\"POST\"", resource = "Jans::HTTP_Request", id = "lock_audit_trace_bulk_write", path = "/audit/trace/bulk")
 	Response submitBulkRecords(InputStream body, @Context HttpServletRequest request, @Context SecurityContext sec);
 
-	@Operation(summary = "Retrieve one TRACE record", description = "Domain-scoped retrieval of a stored envelope by record identity", tags = {
+	@Operation(summary = "Retrieve one TRACE record", description = "Domain-scoped retrieval of a stored envelope by record identity. A record whose content evidence retention removed is returned with status 200, without assertion and assertion_raw, with a retention member and with its content_digest, verification and ingestion", tags = {
 			"Lock - Audit Trace" }, security = @SecurityRequirement(name = "oauth2", scopes = {
 					ApiAccessConstants.LOCK_TRACE_READ_ACCESS }))
 	@ApiResponses(value = {
@@ -133,7 +133,7 @@ public interface TraceRestWebService {
 			@Parameter(description = "Paging offset") @QueryParam("start") @DefaultValue("0") int start,
 			@Parameter(description = "Paging size, 1-1000") @QueryParam("count") @DefaultValue("100") int count);
 
-	@Operation(summary = "Retrieve one TRACE execution", description = "All direct records of an execution, ordered by receipt sequence", tags = {
+	@Operation(summary = "Retrieve one TRACE execution", description = "All direct records of an execution, ordered by receipt sequence. A record whose content evidence retention removed is listed in the same envelope as a record retrieved by identity, without assertion and assertion_raw and with a retention member", tags = {
 			"Lock - Audit Trace" }, security = @SecurityRequirement(name = "oauth2", scopes = {
 					ApiAccessConstants.LOCK_TRACE_READ_ACCESS }))
 	@ApiResponses(value = {
@@ -198,7 +198,7 @@ public interface TraceRestWebService {
 			@Parameter(description = "Opaque cursor returned as next_cursor by the previous page") @QueryParam("cursor") String cursor,
 			@Parameter(description = "Page size, at most traceConfiguration.investigationMaxPageSize (default 1000, never above 1000), default 100") @QueryParam("count") @DefaultValue("100") int count);
 
-	@Operation(summary = "Export TRACE records of the evidence domain", description = "Pages through every record of the caller's evidence domain, of any event kind, in ascending receipt sequence. Returns only records below the first PENDING receipt, so a cursor never skips a record. Requires the trace.export scope", tags = {
+	@Operation(summary = "Export TRACE records of the evidence domain", description = "Pages through every record of the caller's evidence domain, of any event kind, in ascending receipt sequence. Returns only records below the first PENDING receipt, so a cursor never skips a record. A record whose content evidence retention removed is listed in its place, without assertion and assertion_raw and with a retention member. Requires the trace.export scope", tags = {
 			"Lock - Audit Trace" }, security = @SecurityRequirement(name = "oauth2", scopes = {
 					ApiAccessConstants.LOCK_TRACE_EXPORT_ACCESS }))
 	@ApiResponses(value = {

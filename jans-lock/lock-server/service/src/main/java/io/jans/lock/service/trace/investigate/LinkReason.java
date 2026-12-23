@@ -30,7 +30,10 @@ public enum LinkReason {
 
 	MULTIPLE_CANDIDATES("multiple_candidates"),
 
-	/** Defined by MVP+1 §7.2 and LOCK-16; never produced until evidence retention exists. */
+	/**
+	 * MVP+1 §7.2 and LOCK-16: the reason of every {@link LinkStatus#REMOVED} link. The target was received and
+	 * its content was removed by evidence retention, unlike {@link #RECORD_NOT_RECEIVED}.
+	 */
 	RETENTION("retention");
 
 	private final String wireValue;
