@@ -7,6 +7,7 @@
 package io.jans.lock.service.trace.correlation;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -21,7 +22,9 @@ import org.slf4j.Logger;
 
 import io.jans.lock.model.config.AppConfiguration;
 import io.jans.lock.model.trace.config.ChainRegistrationMode;
+import io.jans.lock.service.trace.TraceConstants;
 import io.jans.lock.service.trace.error.TraceStorageException;
+import io.jans.lock.service.trace.error.TraceValidationException;
 import io.jans.lock.service.trace.identity.TraceRequestContext;
 import io.jans.lock.service.trace.model.ChainIdentity;
 import io.jans.lock.service.trace.model.ChainPosition;
@@ -105,13 +108,33 @@ public class TraceCorrelationService {
 	 * Same as {@link #plan(VerifiedAssertion, TraceRequestContext)}, reading the existing records
 	 * from {@code lookup} instead of the store.
 	 *
-	 * @throws io.jans.lock.service.trace.error.TraceValidationException {@code chain_not_registered}
-	 * or {@code invalid_genesis}
+	 * @throws io.jans.lock.service.trace.error.TraceValidationException {@code invalid_assertion} when a
+	 * column of the record would hold more than {@link TraceConstants#MAX_KEYS_PER_COLUMN} distinct keys,
+	 * {@code chain_not_registered} or {@code invalid_genesis}
 	 */
 	public CorrelationPlan plan(VerifiedAssertion verified, TraceRequestContext ctx, PlanLookup lookup) {
 		CorrelationInputs inputs = verified.getInputs();
 		ParsedAssertion.ProducerChain producerChain = inputs.getChainPosition();
 		String domainId = ctx.getEvidenceDomainId();
+
+		List<String> tokenKeys = dedupKeys(inputs.getTokenRefs(), token -> traceKeys.tokenKey(domainId, token));
+
+		Set<String> indexKeys = new LinkedHashSet<>();
+		CorrelationInputs.IndexComponents session = inputs.getSessionIndex();
+		if (session != null) {
+			indexKeys.add(traceKeys.sessionKey(domainId, session.getFirst(), session.getSecond()));
+		}
+		CorrelationInputs.IndexComponents initiator = inputs.getInitiatorIndex();
+		if (initiator != null) {
+			indexKeys.add(traceKeys.initiatorKey(domainId, initiator.getFirst(), initiator.getSecond()));
+		}
+		CorrelationInputs.IndexComponents resource = inputs.getResourceIndex();
+		if (resource != null) {
+			indexKeys.add(traceKeys.resourceKey(domainId, resource.getFirst(), resource.getSecond()));
+		}
+
+		requireWithinKeyLimit(tokenKeys, "max_token_keys_exceeded");
+		requireWithinKeyLimit(indexKeys, "max_index_keys_exceeded");
 
 		boolean late = ProducerChainRules.isLate(ctx.getReceivedAtMs(), inputs.getSignedAt(),
 				appConfiguration.getTraceConfiguration().getLatenessThresholdSeconds());
@@ -160,22 +183,6 @@ public class TraceCorrelationService {
 
 		ExecutionIdentity execution = inputs.getTraceExecutionId() == null ? null
 				: new ExecutionIdentity(domainId, inputs.getExecutionAuthority(), inputs.getTraceExecutionId());
-
-		List<String> tokenKeys = dedupKeys(inputs.getTokenRefs(), token -> traceKeys.tokenKey(domainId, token));
-
-		Set<String> indexKeys = new LinkedHashSet<>();
-		CorrelationInputs.IndexComponents session = inputs.getSessionIndex();
-		if (session != null) {
-			indexKeys.add(traceKeys.sessionKey(domainId, session.getFirst(), session.getSecond()));
-		}
-		CorrelationInputs.IndexComponents initiator = inputs.getInitiatorIndex();
-		if (initiator != null) {
-			indexKeys.add(traceKeys.initiatorKey(domainId, initiator.getFirst(), initiator.getSecond()));
-		}
-		CorrelationInputs.IndexComponents resource = inputs.getResourceIndex();
-		if (resource != null) {
-			indexKeys.add(traceKeys.resourceKey(domainId, resource.getFirst(), resource.getSecond()));
-		}
 
 		return new CorrelationPlan(flags, position, execution, tokenKeys, equivocationPeers,
 				successors, rowsAtPosition, inputs.getWarnings(), new ArrayList<>(indexKeys));
@@ -529,6 +536,12 @@ public class TraceCorrelationService {
 				throw ex;
 			}
 			return false;
+		}
+	}
+
+	private static void requireWithinKeyLimit(Collection<String> distinctKeys, String reason) {
+		if (distinctKeys.size() > TraceConstants.MAX_KEYS_PER_COLUMN) {
+			throw new TraceValidationException(TraceValidationException.ERROR_INVALID_ASSERTION, reason);
 		}
 	}
 

@@ -109,6 +109,13 @@ message RecordIngestion {
   TraceFlags flags = 6;
 }
 
+// A human identity of a restricted record: issuer and sub, where sub is a pseudonym when sub_masked is true.
+message HumanIdentity {
+  string issuer = 1;
+  string sub = 2;
+  bool sub_masked = 3;
+}
+
 message RecordEnvelope {
   string producer_id = 1;
   string record_id = 2;
@@ -119,6 +126,12 @@ message RecordEnvelope {
   string content_digest = 5;
   RecordVerification verification = 6;
   RecordIngestion ingestion = 7;
+  // true when assertion and assertion_raw are empty because Lock withheld them: the record names a human
+  // identity and the caller holds neither trace.investigate nor trace.admin.
+  bool restricted = 8;
+  // Set only when restricted is true and the record carries the member as an issuer and sub pair.
+  HumanIdentity human_principal = 9;
+  HumanIdentity human_sponsor = 10;
 }
 
 message RecordSearchResult {

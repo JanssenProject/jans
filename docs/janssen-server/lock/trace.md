@@ -114,6 +114,7 @@ TRACE is configured in the `traceConfiguration` block of the Lock Server dynamic
   "policyReleaseRetentionDays": 30,
   "investigationSearchRetentionDays": 90,
   "investigationMaxPageSize": 1000,
+  "restrictHumanIdentityForReadonly": true,
   "maxFutureSkewSeconds": 300,
   "maxRequestBytes": 262144,
   "maxBulkRecords": 100,
@@ -167,6 +168,8 @@ A value that is not one of the two names is treated as `JAVA` and logged once at
 **Policy store release check.** `policyMismatchGraceSeconds` (default `300`) is how long after the last node stops serving a policy store release records judged under it still count as matching; see the acceptance window below. `policyReleaseRetentionDays` (default `30`) is how long a release no node serves any more is kept before it is deleted. A mismatch only sets `policy_mismatch_flag`; it never rejects a record. See [Policy store release check](#policy-store-release-check).
 
 **Investigation queries.** `investigationSearchRetentionDays` (default `90`) is how far back from now the [investigation queries](#investigation-queries) search. A value of `0` or less falls back to `90`. `investigationMaxPageSize` (default `1000`) is the largest `count` the two endpoints accept. A value of `0` or less falls back to `1000`, and a value above `1000` is capped at `1000`, so the effective maximum is always between `1` and `1000`.
+
+**Human identities in `trace.readonly` responses.** `restrictHumanIdentityForReadonly` (default `true`) restricts what a `trace.readonly` caller sees of a person. An installation that does not set the key has the restriction on, also after an upgrade. See [Restricting human identities for trace.readonly](#restricting-human-identities-for-tracereadonly).
 
 **Batch ingest.** `batchIngestEnabled` (default `false`) changes how Lock writes a request. Off, Lock ingests each element on its own: about three database commits per record (claim the receipt, insert the record, settle the receipt). On, Lock verifies and plans every element first, then writes the receipts and the records of the whole request in one database transaction; a single submission is written as a batch of one, with one commit. `batchVerifyThreads` and `postCommitCorrelationThreads` (both default `0`) move verification and the post-commit flag updates of the batch path to bounded thread pools. `rangeAllocationRetryLimit` (default `32`), `rangeAllocationBackoffMs` (default `5`) and `rangeAllocationMaxBackoffMs` (default `250`) bound how often, and after what random wait, a batch retries its receipt range when another node took a position first; `receiptAllocationRetryLimit` (default `8`) applies only to the per-record path. See [Batch ingest](#batch-ingest) for the behavior and for how to enable and roll back.
 
@@ -704,6 +707,40 @@ At least one of `policy_store_id` or `bundle_hash` is required; otherwise Lock r
 
 The execution response carries `execution_authority`, `trace_execution_id`, `"ordering": "receipt_sequence"`, `"completeness": "not_assessed"`, and `records`, ordered by Lock receipt sequence. `start` (default 0) and `count` (default 100, maximum 1000) page the list. The execution view contains the directly associated records only. It claims no global event order, does not traverse child executions, and does not assess completeness.
 
+### Restricting human identities for trace.readonly
+
+A record of kind `AUTHENTICATION_EVENT` names the person in `trace.subject.human_principal`, and the bootstrap `EXECUTION_STARTED` record names the sponsor in `trace.subject.human_sponsor`. By default (`restrictHumanIdentityForReadonly` is `true`) a `trace.readonly` client that is not an investigation client cannot read them. The administrator decides who sees identity data. To give a client access, grant it `trace.investigate` (together with `trace.readonly`) or `trace.admin`. To let every `trace.readonly` client read both in the signed assertion, set `restrictHumanIdentityForReadonly` to `false` in `traceConfiguration`. Lock reads the setting on every request, so a change takes effect within about 30 seconds and needs no restart.
+
+The key is new. A Lock installation whose `traceConfiguration` has no `restrictHumanIdentityForReadonly` key, including one upgraded from an earlier version, gets `true`. After such an upgrade a client that reads records with `trace.readonly` only receives restricted entries, and its parser must handle a missing `assertion` and `assertion_raw`, until the administrator sets the key to `false` or grants the client `trace.investigate` or `trace.admin`.
+
+With the setting on (the default), Lock restricts a record for a caller whose access token holds neither `trace.investigate` nor `trace.admin`. A token whose scopes Lock could not read counts as holding neither. A record is restricted when its parsed assertion has a `human_principal` or `human_sponsor` member that is not `null`, of any type and at any depth, or when the assertion does not parse. The setting applies to the three `trace.readonly` retrievals: `GET /audit/trace/records/{record_id}`, `GET /audit/trace/records` (policy search) and `GET /audit/trace/executions/{trace_execution_id}`, and to the gRPC methods `GetRecord`, `SearchRecords` and `GetExecution`. A record without such a member, and every record returned to a caller with `trace.investigate` or `trace.admin`, is returned in full.
+
+A restricted record entry looks like this:
+
+```json
+{
+  "producer_id": "op-1",
+  "record_id": "5c1f0e0a-1d2b-4e7e-8a39-2f6f4b7d9c10",
+  "content_digest": "sha256:...",
+  "verification": { "signature_valid": true, "...": "as for an unrestricted record" },
+  "ingestion": { "receipt_sequence": 108422, "...": "as for an unrestricted record" },
+  "restricted": true,
+  "human_principal": {
+    "issuer": "https://idp.example.org",
+    "sub": "3b1e0c5d7c2a8f46a1d9e0b4c7f3a2d85e6b9c1f0a4d7e2b8c3f6a9d1e4b7c05",
+    "sub_masked": true
+  }
+}
+```
+
+- `assertion` and `assertion_raw` are absent. Lock never returns the signed text in part, because a changed text no longer verifies. Everything else that does not come from the assertion text stays: `producer_id`, `record_id`, `content_digest`, `verification` and `ingestion` with its flags.
+- `restricted` is `true` and is present only on a restricted entry.
+- `human_principal` and `human_sponsor` appear only on a restricted entry, and only when the record has the member as an object with a text `issuer` and a text `sub`. `issuer` is unchanged. `sub` is a pseudonym and `sub_masked` is `true`. A member of another shape, such as a string, is withheld without a parsed field.
+- The pseudonym is the lowercase hexadecimal SHA-256 of the JCS array `["hsub", evidence_domain_id, issuer, sub]`. The same person always has the same pseudonym within an evidence domain, so a client can still tell that two records name the same person. It differs from the key of the initiator index of the same person, and between evidence domains.
+- The pseudonym is not salted. Anyone who can guess the `sub` of a person, for example from a list of employee ids, can hash it and compare. Treat it as protection against reading, not against a dictionary attack. A keyed HMAC with a Lock secret would remove that weakness and is a possible follow-up.
+- A restricted entry carries no event kind or `signed_at`, because those exist only inside the withheld assertion.
+- `GET /audit/trace/export` (scope `trace.export`) and the investigation endpoints (scope `trace.investigate`) are not changed by the setting. The config-api Lock plugin forwards the caller's own token to Lock, so Lock applies the setting to it as well.
+
 ### Bulk export
 
 `GET /audit/trace/export` returns the records of the caller's evidence domain, of any event kind, in receipt order, one page at a time. It needs the `trace.export` scope. Use it to copy the evidence chain to another system, such as the training pipeline of a model that detects anomalies.
@@ -1221,7 +1258,7 @@ All three require `global.auth-server.lockEnabled: true`. A custom proxy needs t
 Send the access token in the `authorization: Bearer <token>` metadata entry. The scope and Cedarling policy checks are the ones of the matching REST endpoint.
 
 - **Assertions travel as bytes.** `SubmitRecordRequest.assertion` and `SubmitBulkRecordsRequest.records` carry the exact bytes the producer signed, and Lock hands them unchanged to the REST pipeline. Do not re-serialize the assertion on the client.
-- **Retrieval.** `RecordEnvelope.assertion_raw` is the exact accepted text. `RecordEnvelope.assertion` is the same value re-emitted as JSON, as in REST.
+- **Retrieval.** `RecordEnvelope.assertion_raw` is the exact accepted text. `RecordEnvelope.assertion` is the same value re-emitted as JSON, as in REST. With `restrictHumanIdentityForReadonly` on (the default), a restricted record has `RecordEnvelope.restricted` set, empty `assertion` and `assertion_raw`, and the masked identity in `human_principal` or `human_sponsor` (`HumanIdentity` with `sub_masked`), as [described for REST](#restricting-human-identities-for-tracereadonly).
 - **Optional fields.** An unset optional field behaves like an absent REST query parameter. `SearchRecordsRequest` and `GetExecutionRequest` use `start` 0 and `count` 100 when unset.
 - **Bulk results.** `BulkResultEntry.flags` and `receipt_sequence` are set only for accepted entries, and `error` only for rejected ones.
 - **Message size.** Lock accepts inbound gRPC messages of up to `maxBulkRequestBytes` (4 MiB by default, at most 16 MiB) plus 64 KiB of envelope. The server reads the value at startup, so restart Lock after you change it. The limit applies to every gRPC method, including the audit service. The servlet bridge (`bridge` mode) accepts at least 10 MiB. A bulk body over `maxBulkRequestBytes` but inside the transport limit fails with `INVALID_ARGUMENT`; a larger message is rejected by gRPC with `RESOURCE_EXHAUSTED`.

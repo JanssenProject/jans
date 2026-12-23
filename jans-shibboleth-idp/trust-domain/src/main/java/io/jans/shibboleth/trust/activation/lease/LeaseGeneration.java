@@ -1,7 +1,5 @@
 package io.jans.shibboleth.trust.activation.lease;
 
-import java.util.Objects;
-
 /**
  * The monotonic counter that identifies a lease generation and serves as its fencing token. The first
  * generation is 1; a takeover creates the {@link #next()} generation. Because generations only ever

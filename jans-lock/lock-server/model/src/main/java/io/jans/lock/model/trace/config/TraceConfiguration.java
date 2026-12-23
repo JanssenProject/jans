@@ -47,6 +47,7 @@ public class TraceConfiguration {
     public static final String DEFAULT_CHAIN_REGISTRATION_MODE = "PRE_REGISTERED";
     public static final String DEFAULT_CRYPTO_PROVIDER = "JAVA";
     public static final boolean DEFAULT_BATCH_INGEST_ENABLED = false;
+    public static final boolean DEFAULT_RESTRICT_HUMAN_IDENTITY_FOR_READONLY = true;
     public static final int DEFAULT_BATCH_VERIFY_THREADS = 0;
     public static final int DEFAULT_POST_COMMIT_CORRELATION_THREADS = 0;
     /** Ceiling the two ingest thread counts clamp to regardless of configuration. */
@@ -91,6 +92,10 @@ public class TraceConfiguration {
     @DocProperty(description = "Maximum count accepted by the investigation endpoints, 1-1000", defaultValue = "1000")
     @Schema(description = "Maximum count accepted by the investigation endpoints, 1-1000")
     private int investigationMaxPageSize = DEFAULT_INVESTIGATION_MAX_PAGE_SIZE;
+
+    @DocProperty(description = "When true, a caller whose token has trace.readonly but neither trace.investigate nor trace.admin receives, for a record that names a human_principal or human_sponsor, no assertion text and a pseudonymized sub in place of the person's sub; false returns the full record to every trace.readonly caller; the default is true", defaultValue = "true")
+    @Schema(description = "When true, a caller whose token has trace.readonly but neither trace.investigate nor trace.admin receives, for a record that names a human_principal or human_sponsor, no assertion text and a pseudonymized sub in place of the person's sub; false returns the full record to every trace.readonly caller; the default is true")
+    private boolean restrictHumanIdentityForReadonly = DEFAULT_RESTRICT_HUMAN_IDENTITY_FOR_READONLY;
 
     @DocProperty(description = "Seconds a signed_at may be ahead of Lock's clock before the record is rejected", defaultValue = "300")
     @Schema(description = "Seconds a signed_at may be ahead of Lock's clock before the record is rejected")
@@ -245,6 +250,14 @@ public class TraceConfiguration {
 
     public void setInvestigationMaxPageSize(int investigationMaxPageSize) {
         this.investigationMaxPageSize = investigationMaxPageSize;
+    }
+
+    public boolean isRestrictHumanIdentityForReadonly() {
+        return restrictHumanIdentityForReadonly;
+    }
+
+    public void setRestrictHumanIdentityForReadonly(boolean restrictHumanIdentityForReadonly) {
+        this.restrictHumanIdentityForReadonly = restrictHumanIdentityForReadonly;
     }
 
     public int getMaxFutureSkewSeconds() {
@@ -431,6 +444,7 @@ public class TraceConfiguration {
                 + ", policyReleaseRetentionDays=" + getPolicyReleaseRetentionDays()
                 + ", investigationSearchRetentionDays=" + getInvestigationSearchRetentionDays()
                 + ", investigationMaxPageSize=" + getInvestigationMaxPageSize()
+                + ", restrictHumanIdentityForReadonly=" + isRestrictHumanIdentityForReadonly()
                 + ", maxFutureSkewSeconds=" + getMaxFutureSkewSeconds()
                 + ", maxRequestBytes=" + getMaxRequestBytes() + ", maxJsonDepth="
                 + getMaxJsonDepth() + ", maxStringLength=" + getMaxStringLength() + ", maxArrayLength="

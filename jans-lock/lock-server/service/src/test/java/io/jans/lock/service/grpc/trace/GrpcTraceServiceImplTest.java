@@ -191,6 +191,42 @@ class GrpcTraceServiceImplTest {
 	}
 
 	@Test
+	void testGetRecord_RestrictedRecord_MapsMarkerAndMaskedIdentity() throws Exception {
+		TraceRecordResponse restricted = new TraceRecordResponse();
+		restricted.setRecordId("record-1");
+		restricted.setRestricted(Boolean.TRUE);
+		io.jans.lock.model.trace.api.TraceIdentityResponse principal = new io.jans.lock.model.trace.api.TraceIdentityResponse();
+		principal.setIssuer("https://idp.example.org");
+		principal.setSub("ab".repeat(32));
+		principal.setSubMasked(Boolean.TRUE);
+		restricted.setHumanPrincipal(principal);
+		when(rest.getRecord(eq("record-1"), isNull())).thenReturn(Response.ok(restricted).build());
+
+		RecordingObserver<RecordEnvelope> observer = new RecordingObserver<>();
+		service.getRecord(GetRecordRequest.newBuilder().setRecordId("record-1").build(), observer);
+
+		RecordEnvelope result = observer.values.get(0);
+		assertTrue(result.getRestricted());
+		assertEquals("", result.getAssertion());
+		assertEquals("", result.getAssertionRaw());
+		assertEquals("https://idp.example.org", result.getHumanPrincipal().getIssuer());
+		assertEquals("ab".repeat(32), result.getHumanPrincipal().getSub());
+		assertTrue(result.getHumanPrincipal().getSubMasked());
+		assertFalse(result.hasHumanSponsor());
+	}
+
+	@Test
+	void testGetRecord_UnrestrictedRecord_HasNoMarker() throws Exception {
+		when(rest.getRecord(eq("record-1"), isNull())).thenReturn(Response.ok(record("record-1")).build());
+
+		RecordingObserver<RecordEnvelope> observer = new RecordingObserver<>();
+		service.getRecord(GetRecordRequest.newBuilder().setRecordId("record-1").build(), observer);
+
+		assertFalse(observer.values.get(0).getRestricted());
+		assertFalse(observer.values.get(0).hasHumanPrincipal());
+	}
+
+	@Test
 	void testGetRecord_BlankProducerIsNull() {
 		when(rest.getRecord(eq("record-1"), isNull())).thenReturn(Response.ok(new TraceRecordResponse()).build());
 

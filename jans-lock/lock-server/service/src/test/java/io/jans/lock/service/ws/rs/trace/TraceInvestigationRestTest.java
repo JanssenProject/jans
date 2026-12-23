@@ -182,12 +182,14 @@ class TraceInvestigationRestTest extends BaseLockServiceTest {
 		setField(impl, "retrievalService", retrievalService);
 		setField(impl, "investigationService", investigationService);
 		setField(impl, "applicationAuditLogger", applicationAuditLogger);
+		setField(impl, "traceKeys", traceKeys);
 
 		impl.setClock(Clock.fixed(Instant.ofEpochSecond(T0 + 3600), ZoneOffset.UTC));
 		traceConfiguration = new TraceConfiguration();
 		traceConfiguration.setEnabled(true);
 		lenient().when(appConfiguration.getTraceConfiguration()).thenReturn(traceConfiguration);
-		lenient().when(submitterIdentityService.resolve(any())).thenReturn(new SubmitterIdentity(CLIENT_ID, true));
+		lenient().when(submitterIdentityService.resolve(any())).thenReturn(
+				new SubmitterIdentity(CLIENT_ID, true, Set.of(ApiAccessConstants.LOCK_TRACE_READ_ACCESS, ApiAccessConstants.LOCK_TRACE_INVESTIGATE_ACCESS)));
 		lenient().when(errorResponseFactory.traceException(any(TraceErrorResponseType.class), anyString()))
 				.thenAnswer(inv -> toWebApplicationException(inv.getArgument(0), inv.getArgument(1)));
 		lenient().when(errorResponseFactory.traceException(any(TraceErrorResponseType.class), anyString(), any()))
@@ -987,7 +989,7 @@ class TraceInvestigationRestTest extends BaseLockServiceTest {
 	}
 
 	@Test
-	void lockT24_auditEntryDoesNotCarryResultContent() {
+	void lockT24_auditEntryDoesNotCarryResultContent() throws Exception {
 		Chain chain = ingestFullChain(DOMAIN, EXEC, T0);
 
 		TraceInvocationPageResponse invocationPage = invocationPage(invocations(iso(T0 - 10), iso(T0 + 10), null, 100));
@@ -999,13 +1001,127 @@ class TraceInvestigationRestTest extends BaseLockServiceTest {
 		ArgumentCaptor<AuditLogEntry> entries = ArgumentCaptor.forClass(AuditLogEntry.class);
 		verify(applicationAuditLogger, times(3)).log(entries.capture(), anyBoolean());
 		for (AuditLogEntry entry : entries.getAllValues()) {
-			String content = entry.getIp() + "|" + entry.getAction() + "|" + entry.getTimestamp() + "|"
-					+ entry.getMacAddress() + "|" + entry.isSuccess();
+			String content = new ObjectMapper().writeValueAsString(entry);
 			for (String leaked : Arrays.asList(chain.invoked, chain.started, chain.auth, chain.decision, WORKLOAD,
-					RESOURCE_ID, RESOURCE_TYPE)) {
+					"PublishReport", "SUCCESS", PERSON_SUB)) {
 				assertFalse(content.contains(leaked), "audit entry leaks " + leaked + ": " + content);
 			}
 		}
+	}
+
+	@Test
+	void lockT16_executionsAuditEntry_carriesParametersAndResultCount_withPseudonymOfPerson() {
+		ingestFullChain(DOMAIN, EXEC, T0);
+		String from = iso(T0 - 10);
+		String to = iso(T0 + 10);
+
+		executions(from, to, null, 25);
+
+		AuditLogEntry entry = captureSingleEntry(true);
+		Map<String, Object> details = entry.getDetails();
+		assertEquals(CLIENT_ID, details.get("client_id"));
+		assertEquals("investigateExecutions", details.get("endpoint"));
+		assertEquals(IDP, details.get("person_issuer"));
+		assertEquals(traceKeys.humanSubjectKey(DOMAIN, IDP, PERSON_SUB), details.get("person_sub_pseudonym"));
+		assertEquals(from, details.get("from"));
+		assertEquals(to, details.get("to"));
+		assertEquals(25, details.get("count"));
+		assertEquals(1, details.get("result_count"));
+		assertFalse(details.containsKey("resource_type"));
+		assertFalse(details.containsKey("resource_id"));
+		assertFalse(details.containsKey("person_sub"));
+		assertFalse(details.values().contains(PERSON_SUB));
+	}
+
+	@Test
+	void lockT16_invocationsAuditEntry_carriesResourceAndResultCount_withoutPersonFields() {
+		ingestFullChain(DOMAIN, EXEC, T0);
+		String from = iso(T0 - 10);
+		String to = iso(T0 + 10);
+
+		invocations(from, to, null, 100);
+
+		Map<String, Object> details = captureSingleEntry(true).getDetails();
+		assertEquals(CLIENT_ID, details.get("client_id"));
+		assertEquals("investigateInvocations", details.get("endpoint"));
+		assertEquals(RESOURCE_TYPE, details.get("resource_type"));
+		assertEquals(RESOURCE_ID, details.get("resource_id"));
+		assertEquals(from, details.get("from"));
+		assertEquals(to, details.get("to"));
+		assertEquals(100, details.get("count"));
+		assertEquals(1, details.get("result_count"));
+		assertFalse(details.containsKey("person_issuer"));
+		assertFalse(details.containsKey("person_sub_pseudonym"));
+	}
+
+	@Test
+	void lockT16_auditPseudonym_isStablePerPerson_andFollowsTheEvidenceDomain() {
+		executions(iso(T0 - 10), iso(T0 + 10), null, 100);
+		executions(iso(T0 - 10), iso(T0 + 10), null, 100);
+		boundToDomain(OTHER_DOMAIN);
+		executions(iso(T0 - 10), iso(T0 + 10), null, 100);
+		impl.investigateExecutions(IDP, "someone-else", iso(T0 - 10), iso(T0 + 10), null, 100);
+
+		ArgumentCaptor<AuditLogEntry> entries = ArgumentCaptor.forClass(AuditLogEntry.class);
+		verify(applicationAuditLogger, times(4)).log(entries.capture(), eq(true));
+		List<Object> pseudonyms = entries.getAllValues().stream().map(e -> e.getDetails().get("person_sub_pseudonym"))
+				.collect(Collectors.toList());
+		assertEquals(pseudonyms.get(0), pseudonyms.get(1));
+		assertEquals(traceKeys.humanSubjectKey(OTHER_DOMAIN, IDP, PERSON_SUB), pseudonyms.get(2));
+		assertEquals(traceKeys.humanSubjectKey(OTHER_DOMAIN, IDP, "someone-else"), pseudonyms.get(3));
+		assertEquals(3, new HashSet<>(pseudonyms).size());
+	}
+
+	@Test
+	void lockT16_rawPersonSub_appearsInNeitherLogLineNorAuditEntry() throws Exception {
+		ingestFullChain(DOMAIN, EXEC, T0);
+
+		executions(iso(T0 - 10), iso(T0 + 10), null, 100);
+
+		List<String> lines = infoLines();
+		assertEquals(1, lines.size());
+		assertFalse(lines.get(0).contains(PERSON_SUB), lines.get(0));
+		assertTrue(lines.get(0).contains(traceKeys.humanSubjectKey(DOMAIN, IDP, PERSON_SUB)), lines.get(0));
+		assertTrue(lines.get(0).contains("person_sub_pseudonym"), lines.get(0));
+		assertFalse(new ObjectMapper().writeValueAsString(captureSingleEntry(true)).contains(PERSON_SUB));
+	}
+
+	@Test
+	void lockT16_failedCallAfterDomainResolved_isAuditedAsFailureWithPseudonymAndWithoutResultCount() {
+		TraceInvestigationService failing = Mockito.mock(TraceInvestigationService.class);
+		when(failing.findExecutionsByInitiator(anyString(), anyString(), anyString(), Mockito.anyLong(),
+				Mockito.anyLong(), any(), Mockito.anyInt()))
+				.thenThrow(new TraceValidationException(TraceErrorResponseType.INVALID_REQUEST, "boom"));
+		setField(impl, "investigationService", failing);
+
+		assertBadRequest(() -> executions(iso(T0 - 10), iso(T0 + 10), null, 100), "boom");
+
+		Map<String, Object> details = captureSingleEntry(false).getDetails();
+		assertEquals(CLIENT_ID, details.get("client_id"));
+		assertEquals(traceKeys.humanSubjectKey(DOMAIN, IDP, PERSON_SUB), details.get("person_sub_pseudonym"));
+		assertFalse(details.containsKey("result_count"));
+		assertFalse(infoLines().get(0).contains(PERSON_SUB));
+	}
+
+	@Test
+	void lockT16_failedCallBeforeDomainIsKnown_isAuditedWithoutPseudonymAndWithoutRawSub() throws Exception {
+		assertBadRequest(() -> executions(null, null, null, 100), "missing:from");
+
+		AuditLogEntry entry = captureSingleEntry(false);
+		Map<String, Object> details = entry.getDetails();
+		assertEquals(CLIENT_ID, details.get("client_id"));
+		assertEquals("investigateExecutions", details.get("endpoint"));
+		assertEquals(IDP, details.get("person_issuer"));
+		assertFalse(details.containsKey("person_sub_pseudonym"));
+		assertFalse(details.containsKey("result_count"));
+		assertFalse(new ObjectMapper().writeValueAsString(entry).contains(PERSON_SUB));
+		assertFalse(infoLines().get(0).contains(PERSON_SUB));
+	}
+
+	private AuditLogEntry captureSingleEntry(boolean success) {
+		ArgumentCaptor<AuditLogEntry> entries = ArgumentCaptor.forClass(AuditLogEntry.class);
+		verify(applicationAuditLogger, times(1)).log(entries.capture(), eq(success));
+		return entries.getValue();
 	}
 
 	private List<String> infoLines() {

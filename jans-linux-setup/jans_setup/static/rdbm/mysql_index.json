@@ -294,7 +294,9 @@
       "jansTraceBundleHash"
     ],
     "custom": [
-      "`jansTraceDomainId`, `jansTraceReceiptSeq`"
+      "`jansTraceDomainId`, `jansTraceReceiptSeq`",
+      "(CAST(`jansTraceIdxKeys`->'$' AS CHAR(128) ARRAY))",
+      "(CAST(`jansTraceTokenKeys`->'$' AS CHAR(128) ARRAY))"
     ]
   },
   "jansTraceReceipt": {

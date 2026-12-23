@@ -69,8 +69,7 @@ public class ExecutionServlet extends BaseServlet {
             if (path.equals(expectedUrl)) {
                 page.setTemplatePath(engineConf.getTemplatesPath() + "/" + fstatus.getTemplatePath());
                 page.setDataModel(fstatus.getTemplateDataModel());
-                sendPageContents(response, fstatus.isNativeClient(),
-                        fstatus.getCurrentQname(), fstatus.getCurrentLine());                
+                sendPageContents(response, fstatus);                
             } else {
                 //This is an attempt to GET a page which is not the current page of this flow
                 //json-based clients must explicitly pass the content-type in GET requests

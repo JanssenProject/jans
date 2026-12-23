@@ -108,6 +108,15 @@ public class TraceKeys {
 		return key("init", domainId, issuer, sub);
 	}
 
+	/**
+	 * Key type {@code hsub}: {@code (domain, issuer, sub)} of a human identity, used as the pseudonym that
+	 * replaces {@code sub} in a restricted response. It is not stored, and differs from the {@code init} key
+	 * of the same identity because the type is a key component.
+	 */
+	public String humanSubjectKey(String domainId, String issuer, String sub) {
+		return key("hsub", domainId, issuer, sub);
+	}
+
 	/** Key type {@code res}: {@code (domain, resource_type, resource_id)} of an invoked capability's target. */
 	public String resourceKey(String domainId, String resourceType, String resourceId) {
 		return key("res", domainId, resourceType, resourceId);

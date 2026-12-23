@@ -84,6 +84,9 @@ public class ConfigurationFactory extends ApplicationConfigurationFactory {
 	@Inject
 	private Instance<Configuration> configurationInstance;
 
+	@Inject
+	private Instance<ErrorResponseFactory> errorResponseFactoryInstance;
+
 	private ErrorResponseFactory errorResponseFactory;
 
 	public final static String PERSISTENCE_CONFIGUARION_RELOAD_EVENT_TYPE = "persistenceConfigurationReloadEvent";
@@ -314,6 +317,7 @@ public class ConfigurationFactory extends ApplicationConfigurationFactory {
 					destroy(AppConfiguration.class);
 					destroy(StaticConfiguration.class);
 					destroy(CedarlingPolicyConfiguration.class);
+					destroyErrorResponseFactory();
 				}
 
 				this.loaded = true;
@@ -335,6 +339,10 @@ public class ConfigurationFactory extends ApplicationConfigurationFactory {
 	public void destroy(Class<? extends Configuration> clazz) {
 		Instance<? extends Configuration> confInstance = configurationInstance.select(clazz);
 		configurationInstance.destroy(confInstance.get());
+	}
+
+	private void destroyErrorResponseFactory() {
+		errorResponseFactoryInstance.destroy(errorResponseFactoryInstance.get());
 	}
 
 	private Conf loadConfigurationFromDB(String... returnAttributes) {

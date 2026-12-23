@@ -130,7 +130,8 @@ class TraceRestWebServiceImplTest extends BaseLockServiceTest {
 		traceConfiguration.setEnabled(true);
 		lenient().when(appConfiguration.getTraceConfiguration()).thenReturn(traceConfiguration);
 
-		SubmitterIdentity identity = new SubmitterIdentity(CLIENT_ID, true);
+		SubmitterIdentity identity = new SubmitterIdentity(CLIENT_ID, true,
+				java.util.Set.of(ApiAccessConstants.LOCK_TRACE_READ_ACCESS, ApiAccessConstants.LOCK_TRACE_INVESTIGATE_ACCESS));
 		lenient().when(submitterIdentityService.resolve(any())).thenReturn(identity);
 
 		context = new TraceRequestContext(CLIENT_ID, DOMAIN, List.of("*"), 5000L, "node-1");
@@ -755,7 +756,7 @@ class TraceRestWebServiceImplTest extends BaseLockServiceTest {
 		io.grpc.Context.current().withValue(io.jans.lock.util.ServerUtil.CLIENT_IP_CONTEXT_KEY, "10.1.2.3")
 				.run(() -> impl.getRecord("record-1", null));
 
-		verify(submitterIdentityService).resolve(null);
+		verify(submitterIdentityService, org.mockito.Mockito.atLeastOnce()).resolve(null);
 		org.mockito.Mockito.verifyNoInteractions(httpServletRequest);
 		org.mockito.ArgumentCaptor<io.jans.core.cedarling.model.AuditLogEntry> entry = org.mockito.ArgumentCaptor
 				.forClass(io.jans.core.cedarling.model.AuditLogEntry.class);
@@ -782,7 +783,7 @@ class TraceRestWebServiceImplTest extends BaseLockServiceTest {
 
 		impl.getRecord("record-1", null);
 
-		verify(submitterIdentityService).resolve(httpServletRequest);
+		verify(submitterIdentityService, org.mockito.Mockito.atLeastOnce()).resolve(httpServletRequest);
 	}
 
 	// -- annotation fixture check ------------------------

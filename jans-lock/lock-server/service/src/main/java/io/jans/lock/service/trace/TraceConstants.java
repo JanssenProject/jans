@@ -85,6 +85,16 @@ public final class TraceConstants {
 	/** Most Lock-derived member paths kept, logged, stored and returned for one record. */
 	public static final int MAX_RESERVED_MEMBERS = 32;
 
+	/**
+	 * Most distinct keys one record may store in each of the multi-valued key columns
+	 * {@code jansTraceTokenKeys} and {@code jansTraceIdxKeys}, counted per column. It comes from the MySQL
+	 * multi-valued index on each column: with 64-character keys one row holds at most 82 keys per column
+	 * ({@code innodb_page_size=16384}, 5270 bytes of key data), and MySQL rejects an {@code INSERT} of a
+	 * row above it, which fails the whole batch statement. The cap leaves a margin below that limit. Lock
+	 * applies it on every database so a record is accepted or rejected the same way everywhere.
+	 */
+	public static final int MAX_KEYS_PER_COLUMN = 64;
+
 	/** Path prefix of members of {@code trace.event}, used in error reasons and reserved-member paths. */
 	public static final String TRACE_EVENT_PATH = "trace.event.";
 
