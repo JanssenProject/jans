@@ -354,6 +354,14 @@ fn non_empty<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Option<String
     Ok(Option::<String>::deserialize(deserializer)?.filter(|reason| !reason.is_empty()))
 }
 
+/// A browser reports a response without CORS headers as a network error, like an
+/// outage, so on WASM the rediscovery warning names them.
+const BROWSER_HINT: &str = if cfg!(target_arch = "wasm32") {
+    ". If Lock Server is up, check that it serves the document with CORS headers"
+} else {
+    ""
+};
+
 /// Why Cedarling has no endpoint to send TRACE records to. TRACE is not needed
 /// to decide, so each is a startup warning rather than a failure.
 #[derive(Debug, thiserror::Error)]
@@ -374,21 +382,9 @@ pub(super) enum NoTraceEndpoint {
         source: GetGovOpsTraceConfigError,
     },
     /// A failure that may clear, such as Lock restarting: discovery is tried again.
-    /// A browser reports a response without CORS headers as a network error, like an outage.
-    #[cfg_attr(
-        not(target_arch = "wasm32"),
-        error(
-            "TRACE records are not sent until govops-trace-configuration can be read from \
-             Lock Server on {origin}; Cedarling tries again in the background"
-        )
-    )]
-    #[cfg_attr(
-        target_arch = "wasm32",
-        error(
-            "TRACE records are not sent until govops-trace-configuration can be read from \
-             Lock Server on {origin}; Cedarling tries again in the background. If Lock Server \
-             is up, check that it serves the document with CORS headers"
-        )
+    #[error(
+        "TRACE records are not sent until govops-trace-configuration can be read from \
+         Lock Server on {origin}; Cedarling tries again in the background{BROWSER_HINT}"
     )]
     Unavailable {
         origin: String,
