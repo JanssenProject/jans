@@ -1428,10 +1428,10 @@ fn policy_metric_keys<'a>(
         .flat_map(|d| d.reason.iter())
         .map(|policy| policy.id.as_str());
     let custom_key = custom_policies
-        .filter(|custom| ids.clone().any(|id| custom.owns_id(id)))
+        .filter(|custom| ids.clone().any(|id| custom.contains(id)))
         .map(CustomPolicies::metrics_key);
 
-    ids.filter(move |id| !custom_policies.is_some_and(|custom| custom.owns_id(id)))
+    ids.filter(move |id| !custom_policies.is_some_and(|custom| custom.contains(id)))
         .chain(custom_key)
 }
 

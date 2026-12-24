@@ -90,10 +90,12 @@ impl CustomPolicies {
         &self.0.metrics_key
     }
 
-    /// Whether a policy id carries the prefix this set gives its policies.
-    pub(super) fn owns_id(&self, id: &str) -> bool {
+    /// The prefix check spares most ids a `PolicyId` allocation, but cannot decide alone: ids of
+    /// legacy YAML/JSON stores may start with the same prefix.
+    pub(super) fn contains(&self, id: &str) -> bool {
         id.strip_prefix(self.set_id())
             .is_some_and(|rest| rest.starts_with('/'))
+            && self.policy_set().policy(&PolicyId::new(id)).is_some()
     }
 
     /// Like [`Cedarling::annotations_map`](crate::Cedarling::annotations_map), which only

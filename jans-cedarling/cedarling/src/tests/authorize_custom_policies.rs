@@ -517,18 +517,53 @@ async fn metrics_count_a_custom_set_under_one_key() {
     );
 }
 
+/// A legacy store takes any id, so its ids can look like those of a custom set.
 #[tokio::test]
-async fn metrics_leave_out_a_custom_set_that_did_not_decide() {
-    // The store id starts with the set id, but without the `/` it is not one of the set's.
+async fn metrics_keep_store_ids_that_look_custom() {
+    let store = r#"
+cedar_version: v4.0.0
+policy_stores:
+  legacy:
+    cedar_version: v4.0.0
+    name: "Legacy"
+    policies:
+      tenant/stored:
+        description: "permit all"
+        policy_content:
+          encoding: none
+          content_type: cedar
+          body: "permit(principal, action, resource);"
+    schema:
+      encoding: none
+      content_type: cedar
+      body: |-
+        namespace TestApp {
+          entity User;
+          entity Resource;
+          action "read" appliesTo { principal: [User], resource: [Resource], context: {} };
+        }
+"#;
     let cedarling =
-        cedarling_with(r#"@id("tenant-all") permit(principal, action, resource);"#).await;
+        get_cedarling_with_callback(PolicyStoreSource::Yaml(store.to_string()), collect_metrics)
+            .await;
+
     cedarling
         .authorize(read(Some(alice())).with_custom_policies(tenant(PERMIT_WRITE)))
         .await
         .expect("request should be evaluated");
     assert_counted(
         &cedarling,
-        HashMap::from([("tenant-all", 1)]),
+        HashMap::from([("tenant/stored", 1)]),
         "a decision by the store alone",
+    );
+
+    cedarling
+        .authorize(read(Some(alice())).with_custom_policies(tenant(PERMIT_ALL)))
+        .await
+        .expect("request should be evaluated");
+    assert_counted(
+        &cedarling,
+        HashMap::from([("tenant/stored", 1), ("tenant/*", 1)]),
+        "a decision by the store and the custom set",
     );
 }
