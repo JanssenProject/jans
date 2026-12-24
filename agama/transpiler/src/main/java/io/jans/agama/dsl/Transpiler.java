@@ -29,7 +29,7 @@ public class Transpiler {
     
     //Raise this number every time a backwards incompatible change is introduced
     //in generated JS code. This will provoke flows retranspilation, see #15455
-    public static final String VERSION = String.valueOf(1);
+    public static final String VERSION = String.valueOf(2);
     
     public static final String UTIL_SCRIPT_NAME = "util.js";    
     public static final String UTIL_SCRIPT_CONTENTS;
@@ -96,10 +96,10 @@ public class Transpiler {
         return fanny;
     }
     
-    private AuthnFlowParser.FlowContext getFlowContext(String DSLCode)
+    private AuthnFlowParser.FlowContext getFlowContext(String dslCode)
             throws SyntaxException, TranspilerException {
 
-        InputStream is = new ByteArrayInputStream(DSLCode.getBytes(UTF_8));
+        InputStream is = new ByteArrayInputStream(dslCode.getBytes(UTF_8));
         CharStream input = null;
 
         try {
@@ -143,15 +143,16 @@ public class Transpiler {
 
     }
 
-    public XdmNode asXML(String DSLCode) throws SyntaxException, TranspilerException, SaxonApiException {
+    public XdmNode asXML(String dslCode, int hash) 
+            throws SyntaxException, TranspilerException, SaxonApiException {
 
-        AuthnFlowParser.FlowContext flowContext = getFlowContext(DSLCode);
+        AuthnFlowParser.FlowContext flowContext = getFlowContext(dslCode);
         validateName(flowContext);
         logger.debug("Traversing parse tree");
 
         //Generate XML representation
         SaplingDocument document = Visitor.document(flowContext, AuthnFlowParser.RULE_flow,
-                Map.of("fqname", flowId, "fun", fanny));
+                Map.of("fun", fanny, "fqname", flowId, "hash", Integer.toString(hash)));
         applyValidations(document);
         return document.toXdmNode(processor);
 
@@ -253,7 +254,7 @@ public class Transpiler {
 
         Transpiler tr = new Transpiler(flowQname);
         try {
-            XdmNode doc = tr.asXML(source);
+            XdmNode doc = tr.asXML(source, flowQname.hashCode());
             
             TranspilationResult result = new TranspilationResult();
             result.setFuncName(tr.getFanny());
@@ -292,7 +293,7 @@ public class Transpiler {
         Transpiler tr = new Transpiler(args[1]);
         String dslCode = new String(Files.readAllBytes(Paths.get(args[0])), UTF_8);
         
-        XdmNode doc = tr.asXML(dslCode);
+        XdmNode doc = tr.asXML(dslCode, 0);
         tr.logXml(doc);
         System.out.println("\nInputs: " + tr.getInputs(doc));
         System.out.println("\nTimeout: " + tr.getTimeout(doc));

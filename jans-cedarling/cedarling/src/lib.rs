@@ -295,11 +295,10 @@ impl Cedarling {
             log_service: log.clone(),
             data_store: data.clone(),
             metrics: metrics.clone(),
-            trace_sink: initialized.trace_sink,
             pdp_id,
         });
 
-        let trace_emitter = service_factory.start_trace().await?;
+        let trace_emitter = service_factory.start_trace(initialized.trace_sink).await?;
 
         // Log policy store metadata if available (new format only)
         if let Some(metadata) = service_factory.policy_store_metadata() {

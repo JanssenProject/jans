@@ -426,4 +426,67 @@ class TraceChainStateTest {
             throw new IllegalStateException(e);
         }
     }
+
+    private TraceChainState openPreRegistered(Path file) {
+        return new TraceChainState(file, NODE, new TraceSigner(ed25519Key), true);
+    }
+
+    private static void provision(Path file, String node, String chainId, String nextSequence, String prevHash)
+            throws IOException {
+        Files.writeString(file, "{\"node_id\":\"" + node + "\",\"producer_chain_id\":\"" + chainId
+                + "\",\"next_sequence\":" + nextSequence + ",\"prev_record_hash\":\"" + prevHash + "\"}");
+    }
+
+    @Test
+    void preRegistered_firstRecordIsTheGenesisOfTheRegisteredChainAndRestartResumesIt() throws IOException {
+        Path file = dir.resolve("chain.json");
+        provision(file, NODE, "chain-registered", "1", TraceChainState.ZERO_HASH);
+
+        ObjectNode first = signNew(openPreRegistered(file));
+        ObjectNode second = signNew(openPreRegistered(file));
+
+        assertEquals("chain-registered", first.get("producer_chain").get("producer_chain_id").asText());
+        assertEquals(1, seq(first));
+        assertEquals(TraceChainState.ZERO_HASH, first.get("producer_chain").get("prev_record_hash").asText());
+        assertEquals("chain-registered", second.get("producer_chain").get("producer_chain_id").asText());
+        assertEquals(2, seq(second));
+        assertEquals(hashOf(first), second.get("producer_chain").get("prev_record_hash").asText());
+    }
+
+    @Test
+    void preRegistered_ifStateFileIsMissing_refusesAndCreatesNothing() {
+        Path file = dir.resolve("chain.json");
+
+        assertThrows(IllegalStateException.class, () -> openPreRegistered(file));
+
+        assertFalse(Files.exists(file));
+    }
+
+    @Test
+    void preRegistered_ifStateIsForAnotherProducerOrMalformed_refusesAndLeavesTheFileUnchanged() throws IOException {
+        Path file = dir.resolve("chain.json");
+        provision(file, "node-b", "chain-registered", "1", TraceChainState.ZERO_HASH);
+        assertRefusedUnchanged(file);
+
+        provision(file, NODE, "chain-registered", "1", HASH_A);
+        assertRefusedUnchanged(file);
+    }
+
+    private void assertRefusedUnchanged(Path file) throws IOException {
+        String before = Files.readString(file);
+        assertThrows(IllegalStateException.class, () -> openPreRegistered(file));
+        assertEquals(before, Files.readString(file));
+    }
+
+    @Test
+    void preRegistered_ifChainIsExhausted_refusesInsteadOfStartingAnUnregisteredChain() throws IOException {
+        Path file = dir.resolve("chain.json");
+        provision(file, NODE, "chain-registered", MAX_SEQUENCE, HASH_A);
+        TraceChainState state = openPreRegistered(file);
+        assertEquals(Long.parseLong(MAX_SEQUENCE), seq(signNew(state)));
+
+        assertThrows(IllegalStateException.class, () -> signNew(state));
+
+        assertEquals("chain-registered", state.getChainId());
+    }
 }

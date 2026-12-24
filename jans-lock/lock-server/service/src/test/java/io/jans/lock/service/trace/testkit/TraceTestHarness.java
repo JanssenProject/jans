@@ -34,6 +34,7 @@ import io.jans.lock.service.trace.ingest.BatchOutcome;
 import io.jans.lock.service.trace.ingest.TraceIngestExecutors;
 import io.jans.lock.service.trace.ingest.TraceIngestionService;
 import io.jans.lock.service.trace.model.ChainIdentity;
+import io.jans.lock.service.trace.model.RetentionOutcome;
 import io.jans.lock.service.trace.model.StoredTraceRecord;
 import io.jans.lock.service.trace.parse.CommonAssertionValidator;
 import io.jans.lock.service.trace.parse.TraceAssertionParser;
@@ -377,6 +378,23 @@ public final class TraceTestHarness {
 	public TraceRetrievalService.ExecutionResult getExecution(String domainId, String traceExecutionId,
 			String executionAuthorityOrNull, int start, int count) {
 		return retrievalService.getExecution(domainId, traceExecutionId, executionAuthorityOrNull, start, count);
+	}
+
+	/**
+	 * Turns a stored record into a tombstone the way evidence retention does, with a cutoff just after its
+	 * {@code received_at}.
+	 *
+	 * @return the tombstone as the store returns it
+	 */
+	public StoredTraceRecord removeRecordContent(String domainId, String recordId, String producerId) {
+		StoredTraceRecord record = getRecord(domainId, recordId, producerId);
+		long cutoffMs = record.getReceipt().getReceivedAtMs() + 1;
+		RetentionOutcome outcome = store.removeRecordContent(traceKeys.recordKey(record.getIdentity()), cutoffMs,
+				cutoffMs);
+		if (outcome != RetentionOutcome.REMOVED) {
+			throw new IllegalStateException("Record content not removed: " + outcome);
+		}
+		return getRecord(domainId, recordId, producerId);
 	}
 
 	/** Diagnostic walk of the whole domain (design §9); see {@link TraceReceiptChain#verifyDomain}. */

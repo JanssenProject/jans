@@ -143,7 +143,8 @@ class TraceExportRestTest extends BaseLockServiceTest {
 		traceConfiguration = new TraceConfiguration();
 		traceConfiguration.setEnabled(true);
 		lenient().when(appConfiguration.getTraceConfiguration()).thenReturn(traceConfiguration);
-		lenient().when(submitterIdentityService.resolve(any())).thenReturn(new SubmitterIdentity(CLIENT_ID, true));
+		lenient().when(submitterIdentityService.resolve(any())).thenReturn(
+				new SubmitterIdentity(CLIENT_ID, true, Set.of(ApiAccessConstants.LOCK_TRACE_READ_ACCESS, ApiAccessConstants.LOCK_TRACE_INVESTIGATE_ACCESS)));
 		lenient().when(errorResponseFactory.traceException(any(TraceErrorResponseType.class), anyString()))
 				.thenAnswer(inv -> toWebApplicationException(inv.getArgument(0), inv.getArgument(1)));
 		lenient().when(errorResponseFactory.traceException(any(TraceErrorResponseType.class), anyString(), any()))
@@ -305,6 +306,38 @@ class TraceExportRestTest extends BaseLockServiceTest {
 	}
 
 	@Test
+	void tombstone_isListedInReceiptOrderInTheSameEnvelopeAsGetRecord() throws Exception {
+		List<String> ids = ingestKinds(DOMAIN, 3);
+		harness.removeRecordContent(DOMAIN, ids.get(1), PRODUCER);
+
+		TraceRecordExportResponse page = export(null, 10);
+
+		assertEquals(ids, recordIds(page));
+		JsonNode removed = MAPPER.valueToTree(page.getRecords().get(1));
+		assertFalse(removed.has("assertion"));
+		assertFalse(removed.has("assertion_raw"));
+		assertEquals("removed", removed.path("retention").path("status").asText());
+		assertEquals("retention", removed.path("retention").path("reason").asText());
+		assertTrue(removed.path("retention").has("removed_at"));
+		assertEquals("COMMITTED", removed.path("ingestion").path("receipt_state").asText());
+		assertEquals(MAPPER.valueToTree(impl.getRecord(ids.get(1), null).getEntity()), removed);
+		assertTrue(MAPPER.valueToTree(page.getRecords().get(0)).has("assertion_raw"));
+		assertFalse(MAPPER.valueToTree(page.getRecords().get(2)).has("retention"));
+	}
+
+	@Test
+	void tombstone_pageOfOnlyRemovedRecords_advancesTheCursor() {
+		List<String> ids = ingestKinds(DOMAIN, 2);
+		ids.forEach(id -> harness.removeRecordContent(DOMAIN, id, PRODUCER));
+
+		TraceRecordExportResponse page = export(null, 10);
+
+		assertEquals(ids, recordIds(page));
+		assertFalse(page.isHasMore());
+		assertNotNull(page.getNextCursor());
+	}
+
+	@Test
 	void tailMode_storedCursorReturnsRecordsAddedLater() {
 		List<String> first = ingestKinds(DOMAIN, 3);
 		TraceRecordExportResponse page = export(null, 100);
@@ -417,6 +450,25 @@ class TraceExportRestTest extends BaseLockServiceTest {
 		assertError(() -> impl.exportRecords("garbage", 0), 400, "invalid_request", "trace_disabled");
 		assertError(() -> impl.searchRecords("store", null, null, null, null, 0, 10), 400, "invalid_request",
 				"trace_disabled");
+	}
+
+	@Test
+	void export_resolvesIdentityOnce() {
+		ingestKinds(DOMAIN, 1);
+
+		export(null, 100);
+
+		verify(submitterIdentityService, times(1)).resolve(any());
+	}
+
+	@Test
+	void export_unboundClient_resolvesIdentityOnce() {
+		when(submitterIdentityService.resolve(any()))
+				.thenThrow(new TraceValidationException(TraceErrorResponseType.CLIENT_NOT_BOUND, "no_authenticated_client"));
+
+		assertThrows(WebApplicationException.class, () -> impl.exportRecords(null, 10));
+
+		verify(submitterIdentityService, times(1)).resolve(any());
 	}
 
 	@Test

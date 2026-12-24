@@ -22,6 +22,12 @@
 #   G  iteration 2 checks: TRACE discovery document, missing from (400),
 #      count above the maximum (400), search retention (empty result),
 #      sub-millisecond period (200)
+#   H  evidence retention (opt-in, only with --retention, see below): the
+#      content of a whole chain is removed by evidence retention, the three
+#      links show removed/retention, there is no initiator, a resubmission of a
+#      removed record is an idempotent replay and a removed record is returned
+#      without its assertion and with a retention member. The letter G is
+#      already taken by the iteration 2 checks above.
 #
 # Requirements: bash 4+, curl, jq, python3 with the `cryptography` package
 # (or `uv`, used to fetch `cryptography` on the fly).
@@ -32,6 +38,22 @@
 #     jans-auth, cedarling-gw-1 and demo-gateway-1 (or "*")
 #   * CLIENT_ID holds the scopes https://jans.io/oauth/lock/ trace.write,
 #     trace.readonly, trace.admin and trace.investigate
+#
+# Additional prerequisites of scenario H (only with --retention)
+#   * traceConfiguration.evidenceRetentionTestSeconds = 120 and
+#     traceConfiguration.receiptRepairIntervalSeconds = 60 on every Lock node,
+#     set by the operator before the run. This script never changes the
+#     configuration of the server.
+#   * WARNING: the test retention removes the stored content (assertion text and
+#     derived keys) of EVERY record on the stand that is older than 2 minutes,
+#     including the records of other runs, other tests and other users. It
+#     cannot be undone. Use it only on a test stand, and set
+#     evidenceRetentionTestSeconds back to 0 afterwards.
+#   * Scenario H waits for the removal: up to 10 minutes, about 4 minutes
+#     expected. Without the two settings above it times out with a message that
+#     names them.
+#   * Scenario H runs last, after the answer for T1. Without --retention it
+#     does not run at all.
 #
 # Configuration
 #   --properties FILE (or -p FILE) loads an external key=value file using the
@@ -49,6 +71,9 @@
 #     cedarling-gw-1 and demo-gateway-1
 #   * 1 authentication record, 3 bootstrap records, 3 decisions and
 #     3 invocations (session S-<run>, executions T1/T2/T3-<run>)
+#   * with --retention, in addition: 1 authentication record (session
+#     S4-<run>), 1 bootstrap record, 1 decision and 1 invocation (execution
+#     T4-<run>), and one repeated submission of the T4 bootstrap record
 #   Queries use from = run start, so earlier runs never appear in the results.
 #   Private keys live in a mode-700 temp directory removed on exit. Tokens and
 #   the client secret are never printed.
@@ -59,8 +84,14 @@ set -uo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROPERTIES_FILE=""
 
+RETENTION=0
+
 usage() {
-  echo "Usage: ${0##*/} [-p FILE | --properties FILE]"
+  echo "Usage: ${0##*/} [-p FILE | --properties FILE] [--retention]"
+  echo "  --retention  also run scenario H (evidence retention). The stand needs"
+  echo "               evidenceRetentionTestSeconds=120 and receiptRepairIntervalSeconds=60,"
+  echo "               and the test retention removes the content of every record older"
+  echo "               than 2 minutes on the stand. See the header of this script."
 }
 
 while (( $# )); do
@@ -73,6 +104,7 @@ while (( $# )); do
       fi
       shift 2
       ;;
+    --retention) RETENTION=1; shift ;;
     -h|--help) usage; exit 0 ;;
     *) echo "Unknown option: $1" >&2; usage >&2; exit 2 ;;
   esac
@@ -397,6 +429,7 @@ submit() {
       sequence_number: $seq, prev_record_hash: $prev },
     parent_record_ids: $parents
   }' | py sign "$WORK/$pk.key")"
+  LAST_BODY="$body"
   post_json "$API" "$WRITE_TOKEN" "$body"
   if [[ "$HTTP_STATUS" == "202" ]]; then
     SEQ[$pk]=$seq
@@ -627,6 +660,99 @@ if [[ -n "$A_ITEM" ]]; then
   echo "  not established: independent passkey evidence, that the person asked for this task or approved this action, or the effect in the Reports API"
 else
   echo "T1 invocation item not available."
+fi
+
+# --- H ------------------------------------------------------------------------
+
+if (( RETENTION )); then
+  section "H. Evidence retention (execution T4-${RUN}, session S4-${RUN})"
+  echo "  The test retention removes the content of EVERY record older than 2 minutes on this stand."
+
+  refresh_tokens() { # the wait can outlive the lifetime of the tokens obtained at the start
+    WRITE_TOKEN="$(get_token trace.write)" && READ_TOKEN="$(get_token trace.readonly)" \
+      && INVESTIGATE_TOKEN="$(get_token trace.investigate)"
+  }
+  refresh_tokens || fail "refresh tokens for scenario H"
+
+  T4="T4-${RUN}"; J4="jti-${RUN}-4"; SESSION4="S4-${RUN}"
+  R_AUTH4="$(py uuid)"; R_START4="$(py uuid)"; R_DEC4="$(py uuid)"; R_INV4="$(py uuid)"
+
+  submit auth "AUTHENTICATION_EVENT session $SESSION4" "$R_AUTH4" "$(trace_authentication "$SESSION4")"
+  submit auth "EXECUTION_STARTED $T4" "$R_START4" "$(trace_bootstrap "$T4" "$SESSION4" "$J4")" jans-auth "$R_AUTH4" authenticated_by
+  START4_BODY="$LAST_BODY"
+  submit pdp "AUTHORIZATION_DECISION $T4" "$R_DEC4" "$(trace_decision "$T4" "$J4")"
+
+  retention_state() { # PRODUCER RECORD_ID -> 0 when the record carries retention, 1 when not yet, 2 on an unexpected HTTP status
+    http GET "$API/records/$2" "$READ_TOKEN" -G --data-urlencode "producer_id=$1"
+    [[ "$HTTP_STATUS" == "200" ]] || return 2
+    jq -e '.retention.status == "removed"' >/dev/null 2>&1 <<<"$HTTP_BODY"
+  }
+
+  H_TIMEOUT=600
+  H_INTERVAL=15
+  H_DEADLINE=$(( $(date +%s) + H_TIMEOUT ))
+  H_REMOVED=0
+  echo "  waiting for evidence retention to remove the three records (timeout ${H_TIMEOUT} s, about 4 minutes expected)"
+  while :; do
+    ALL_REMOVED=1
+    for ref in "jans-auth $R_AUTH4" "jans-auth $R_START4" "cedarling-gw-1 $R_DEC4"; do
+      retention_state $ref && continue
+      state=$?
+      if (( state == 2 )); then
+        fail "read of ${ref#* } while waiting for retention (HTTP $HTTP_STATUS)" "$HTTP_BODY"
+        ALL_REMOVED=2
+      else
+        ALL_REMOVED=0
+      fi
+      break
+    done
+    if (( ALL_REMOVED == 1 )); then H_REMOVED=1; break; fi
+    (( ALL_REMOVED == 2 )) && break
+    if (( $(date +%s) >= H_DEADLINE )); then
+      fail "evidence retention removed the T4 records within ${H_TIMEOUT} s" \
+        "check on every Lock node: traceConfiguration.enabled is true, evidenceRetentionTestSeconds is 120, receiptRepairIntervalSeconds is 60. The scenario cannot continue."
+      break
+    fi
+    echo "  not removed yet ($(date +%T)), next check in ${H_INTERVAL} s"
+    sleep "$H_INTERVAL"
+    refresh_tokens || { fail "refresh tokens while waiting for retention"; break; }
+  done
+
+  if (( H_REMOVED )); then
+    pass "T4 authentication, bootstrap and decision carry retention"
+
+    submit pep "CAPABILITY_INVOKED $T4" "$R_INV4" "$(trace_invocation "$T4" "$J4")" cedarling-gw-1 "$R_DEC4" authorized
+
+    RUN_END="$(py iso 300)"
+    q_invocations "$INVESTIGATE_TOKEN"
+    ITEM="$(invocation_item "$T4")"
+    if [[ -z "$ITEM" ]]; then
+      fail "T4 invocation item present" "$(compact "$HTTP_BODY")"
+    else
+      check "T4 decision removed/retention with record" ".decision.status == \"removed\" and .decision.reason == \"retention\" and .decision.record.record_id == \"$R_DEC4\"" "$ITEM"
+      check "T4 bootstrap removed/retention with record" ".bootstrap.status == \"removed\" and .bootstrap.reason == \"retention\" and .bootstrap.record.record_id == \"$R_START4\"" "$ITEM"
+      check "T4 authentication removed/retention without record" '.authentication.status == "removed" and .authentication.reason == "retention" and (.authentication | has("record") | not)' "$ITEM"
+      check "T4 no initiator" 'has("initiator") | not' "$ITEM"
+      check "T4 three findings in the order decision, bootstrap, authentication" '[.findings[] | .link + ":" + .status + "/" + .reason] == ["decision:removed/retention", "bootstrap:removed/retention", "authentication:removed/retention"]' "$ITEM"
+    fi
+    echo "  links after retention:"; invocation_table
+
+    post_json "$API" "$WRITE_TOKEN" "$START4_BODY"
+    if [[ "$HTTP_STATUS" == "202" ]]; then
+      check "resubmitted T4 bootstrap is an idempotent replay" '.idempotent_replay == true and .accepted == true' "$HTTP_BODY"
+    else
+      fail "resubmit of the removed T4 bootstrap (HTTP $HTTP_STATUS, expected 202)" "$HTTP_BODY"
+    fi
+
+    http GET "$API/records/$R_AUTH4" "$READ_TOKEN" -G --data-urlencode "producer_id=jans-auth"
+    if [[ "$HTTP_STATUS" == "200" ]]; then
+      check "removed authentication record: retention member with removed_at" '.retention.status == "removed" and .retention.reason == "retention" and (.retention.removed_at | type == "string")' "$HTTP_BODY"
+      check "removed authentication record: no assertion, no assertion_raw, not restricted" 'has("assertion") == false and has("assertion_raw") == false and has("restricted") == false' "$HTTP_BODY"
+      check "removed authentication record: digest, verification and receipt kept" '(.content_digest | startswith("sha256:")) and .verification.signature_valid == true and (.ingestion.receipt_sequence | type == "number") and .ingestion.receipt_state == "COMMITTED"' "$HTTP_BODY"
+    else
+      fail "GET /records/<authentication> (HTTP $HTTP_STATUS, expected 200)" "$HTTP_BODY"
+    fi
+  fi
 fi
 
 echo

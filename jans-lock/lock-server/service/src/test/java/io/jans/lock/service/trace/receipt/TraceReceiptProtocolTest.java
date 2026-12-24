@@ -19,6 +19,7 @@ import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.verify;
 
 import java.security.KeyPair;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CountDownLatch;
@@ -176,6 +177,45 @@ class TraceReceiptProtocolTest extends BaseLockServiceTest {
 		ChainVerificationReport report = harness.verifyDomain(DOMAIN);
 		assertFalse(report.isOk());
 		assertEquals(EntryStatus.RECORD_UNEXPECTED, report.getEntries().get(0).getStatus());
+	}
+
+	@Test
+	void testInterleavingA_OrphanBecameATombstone_ResendStillFailsAndReceiptStaysVoid() {
+		String json = genesisJson(TraceRecordBuilder.freshRecordId());
+		String recordId = jsonRecordId(json);
+		store.setBeforeInsertRecord(() -> {
+			store.setBeforeInsertRecord(null);
+			harness.repairPendingReceipts();
+		});
+		assertThrows(TraceStorageException.class, () -> ingest(json));
+
+		assertTrue(harness.removeRecordContent(DOMAIN, recordId, PRODUCER).isRemoved());
+
+		TraceStorageException retry = assertThrows(TraceStorageException.class, () -> ingest(json));
+		assertEquals(REASON_VOID_AFTER_INSERT, retry.getReason());
+		assertEquals(TraceReceiptState.VOID, stateOf(1L));
+		assertFalse(store.findReceipt(DOMAIN, 2L).isPresent());
+		ChainVerificationReport report = harness.verifyDomain(DOMAIN);
+		assertEquals(EntryStatus.RECORD_UNEXPECTED, report.getEntries().get(0).getStatus());
+	}
+
+	@Test
+	void testVerifyDomain_CommittedRecordsThatBecameTombstones_StillOk() {
+		List<String> recordIds = new ArrayList<>();
+		for (int i = 0; i < 3; i++) {
+			AcceptanceResult result = ingest(genesisJson(TraceRecordBuilder.freshRecordId()));
+			recordIds.add(result.getRecordId());
+		}
+		harness.removeRecordContent(DOMAIN, recordIds.get(0), PRODUCER);
+		harness.removeRecordContent(DOMAIN, recordIds.get(2), PRODUCER);
+
+		ChainVerificationReport report = harness.verifyDomain(DOMAIN);
+
+		assertTrue(report.isOk(), () -> "report: " + report);
+		assertEquals(3, report.getHeadSequence());
+		for (long seq = 1; seq <= 3; seq++) {
+			assertEquals(TraceReceiptState.COMMITTED, stateOf(seq));
+		}
 	}
 
 	private static String jsonRecordId(String json) {
