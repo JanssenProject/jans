@@ -1,5 +1,5 @@
 ### Stage 1: Dependencies
-FROM ghcr.io/astral-sh/uv:0.13.13-python3.11-trixie-slim@sha256:5c2b00914b14a8040e388dba53795b0d255047cb88feeef2d91d41504af2dc02 AS deps
+FROM ghcr.io/astral-sh/uv:0.14.0-python3.11-trixie-slim@sha256:7912fa31a978a2a88e440cac9342c3e3f0683323bd5d134ce3b05b456ff2c358 AS deps
 
 ENV PATH="/opt/venv/bin:${PATH}" \
     UV_PYTHON_DOWNLOADS=0 \
@@ -23,7 +23,7 @@ RUN find /opt/venv -name "__pycache__" -type d -exec rm -rf {} + && \
     find /opt/venv -name "*.pyo" -delete
 
 ### Stage 2: Final runtime
-FROM python:3.15.2-slim-trixie@sha256:08a4c22c92b79ec821a7ad49768480039ee5b7accac3955228e75366e30abc8e
+FROM python:3.11-slim-trixie@sha256:d53230baf257e695b3d3096b8bfe47bb24ebde171eb74b9d3c5164cf017849cf
 
 RUN apt-get update && \
     apt-get install -y --no-install-recommends \
