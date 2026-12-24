@@ -23,7 +23,7 @@ import io.jans.fido2.service.DataMapperService;
 import io.jans.fido2.service.util.DigestUtilService;
 import io.jans.fido2.service.util.HexUtilService;
 import io.jans.orm.model.fido2.Fido2AuthenticationData;
-import io.jans.orm.model.fido2.Fido2RegistrationData;
+import io.jans.orm.model.fido2.Fido2RegistrationEntry;
 import jakarta.inject.Inject;
 
 @ExtendWith(MockitoExtension.class)
@@ -70,7 +70,7 @@ class AssertionVerifierTest2 {
         Response response = new Response();
         response.setClientDataJSON("TEST-clientDataJSON");
         response.setSignature("TEST-signature");
-        Fido2RegistrationData registration = new Fido2RegistrationData();
+        Fido2RegistrationEntry registration = new Fido2RegistrationEntry();
         Fido2AuthenticationData authenticationEntity = new Fido2AuthenticationData();
 
         Fido2RuntimeException ex = assertThrows(Fido2RuntimeException.class, () -> assertionVerifier.verifyAuthenticatorAssertionResponse(response, registration, authenticationEntity));
@@ -85,7 +85,7 @@ class AssertionVerifierTest2 {
         response.setAuthenticatorData("TEST-authenticatorData");
         response.setSignature("TEST-signature");
 
-        Fido2RegistrationData registration = new Fido2RegistrationData();
+        Fido2RegistrationEntry registration = new Fido2RegistrationEntry();
         Fido2AuthenticationData authenticationEntity = new Fido2AuthenticationData();
 
         Fido2RuntimeException ex = assertThrows(Fido2RuntimeException.class, () -> assertionVerifier.verifyAuthenticatorAssertionResponse(response, registration, authenticationEntity));
@@ -99,7 +99,7 @@ class AssertionVerifierTest2 {
         Response response = new Response();
         response.setAuthenticatorData("TEST-authenticatorData");
         response.setSignature("TEST-signature");
-        Fido2RegistrationData registration = new Fido2RegistrationData();
+        Fido2RegistrationEntry registration = new Fido2RegistrationEntry();
         Fido2AuthenticationData authenticationEntity = new Fido2AuthenticationData();
 
         Fido2RuntimeException ex = assertThrows(Fido2RuntimeException.class, () -> assertionVerifier.verifyAuthenticatorAssertionResponse(response, registration, authenticationEntity));
