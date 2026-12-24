@@ -16,7 +16,13 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.testng.Assert.assertEquals;
+import static org.testng.Assert.assertFalse;
+import static org.testng.Assert.assertNotNull;
+import static org.testng.Assert.assertTrue;
 import static org.testng.Assert.expectThrows;
+
+import java.sql.SQLException;
+import java.util.List;
 
 import org.mockito.ArgumentCaptor;
 import org.testng.annotations.BeforeMethod;
@@ -24,7 +30,12 @@ import org.testng.annotations.Test;
 
 import io.jans.orm.event.DeleteNotifier;
 import io.jans.orm.exception.EntryDeleteException;
+import io.jans.orm.exception.EntryPersistenceException;
 import io.jans.orm.exception.operation.EntryNotFoundException;
+import io.jans.orm.exception.operation.PersistenceException;
+import io.jans.orm.model.AttributeData;
+import io.jans.orm.model.AttributeDataModification;
+import io.jans.orm.model.AttributeDataModification.AttributeModificationType;
 import io.jans.orm.sql.operation.SqlOperationService;
 import io.jans.orm.sql.operation.impl.SqlConnectionProvider;
 
@@ -113,5 +124,42 @@ public class SqlEntryManagerTest {
 
 		verify(operationService, never()).runAfterCommit(any());
 		verify(subscriber, never()).onAfterRemove(any(), any());
+	}
+
+	@Test
+	public void merge_whenNoRowIsUpdated_throwsWithEntryNotFoundCause() throws Exception {
+		stubInternalAttributeNames();
+		when(operationService.updateEntry(anyString(), eq("jansTest"), any())).thenReturn(false);
+
+		EntryPersistenceException failure = expectThrows(EntryPersistenceException.class,
+				() -> entryManager.merge(DN, OBJECT_CLASSES, replaceModification(), null));
+
+		assertTrue(failure.getCause() instanceof EntryNotFoundException,
+				"Cause was: " + failure.getCause());
+	}
+
+	@Test
+	public void merge_whenConnectionFails_doesNotReportEntryNotFound() throws Exception {
+		stubInternalAttributeNames();
+		SQLException connectionFailure = new SQLException("", "08001");
+		doThrow(new PersistenceException("update failed", connectionFailure)).when(operationService)
+				.updateEntry(anyString(), eq("jansTest"), any());
+
+		EntryPersistenceException failure = expectThrows(EntryPersistenceException.class,
+				() -> entryManager.merge(DN, OBJECT_CLASSES, replaceModification(), null));
+
+		assertFalse(failure.getCause() instanceof EntryNotFoundException, "Cause was: " + failure.getCause());
+		assertNotNull(failure.getCause(), "The failure must keep its cause");
+		assertEquals(failure.getCause().getCause(), connectionFailure);
+	}
+
+	private void stubInternalAttributeNames() {
+		when(operationService.toInternalAttribute(anyString(), anyString()))
+				.thenAnswer(invocation -> invocation.getArgument(1));
+	}
+
+	private static List<AttributeDataModification> replaceModification() {
+		return List.of(new AttributeDataModification(AttributeModificationType.REPLACE,
+				new AttributeData("jansName", "value")));
 	}
 }

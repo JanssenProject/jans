@@ -12,6 +12,7 @@ import java.sql.DatabaseMetaData;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -69,6 +70,9 @@ public class SqlConnectionProvider {
 
 	private static final String MYSQL_QUERY_CONSTRAINT_CHECK = "SELECT CONSTRAINT_SCHEMA AS TABLE_SCHEMA, TABLE_NAME, CONSTRAINT_NAME, CHECK_CLAUSE AS DEFINITION FROM INFORMATION_SCHEMA.CHECK_CONSTRAINTS WHERE CONSTRAINT_SCHEMA = ? ORDER BY TABLE_SCHEMA, TABLE_NAME";
 
+	private static final String VALIDATION_QUERY = "SELECT 1";
+	private static final int VALIDATION_QUERY_TIMEOUT_SECONDS = 5;
+
 	private static final String DRIVER_PROPERTIES_PREFIX = "connection.driver-property";
 	private static final String PASSWORD_METHOD_PREFIX = "password.method";
 
@@ -79,7 +83,8 @@ public class SqlConnectionProvider {
 			"connection.pool.max-wait-time-millis", "connection.pool.min-evictable-idle-time-millis",
 			"connection.pool.min-idle", "connection.pool.test-on-borrow", "connection.pool.test-on-create",
 			"connection.pool.test-on-return", "connection.pool.test-while-idle",
-			"connection.pool.time-between-eviction-runs-millis", "connection.pool.validation-enabled" };
+			"connection.pool.time-between-eviction-runs-millis", "connection.pool.validation-enabled",
+			"connection.pool.circuit-breaker-enabled" };
 
 	private Properties props;
 
@@ -115,6 +120,8 @@ public class SqlConnectionProvider {
 	private boolean validateAfterUpdate;
 
 	private boolean connectionPoolValidationEnabled;
+
+	private boolean circuitBreakerEnabled = true;
 
 	protected SqlConnectionProvider() {
 	}
@@ -214,6 +221,11 @@ public class SqlConnectionProvider {
 		Boolean connectionPoolValidationEnabled = StringHelper.toBoolean(props.getProperty("connection.pool.validation-enabled"), null);
 		this.connectionPoolValidationEnabled = (connectionPoolValidationEnabled == null) || connectionPoolValidationEnabled.booleanValue();
         LOG.debug("Connection pool validation enabled: '{}'", this.connectionPoolValidationEnabled);
+
+		this.circuitBreakerEnabled = parseCircuitBreakerEnabled(props.getProperty("connection.pool.circuit-breaker-enabled"), LOG);
+		if (!this.circuitBreakerEnabled) {
+			LOG.info("Connection pool circuit breaker is disabled");
+		}
 
 		Boolean testOnBorrow = StringHelper.toBoolean(props.getProperty("connection.pool.test-on-borrow"), null);
 		if (testOnBorrow != null) {
@@ -471,12 +483,48 @@ public class SqlConnectionProvider {
 		}
 	}
 
+	// Unlike the neighbouring boolean keys, an unrecognised value must not turn this protection off
+	static boolean parseCircuitBreakerEnabled(String rawValue, Logger log) {
+		if (rawValue == null || rawValue.trim().isEmpty()) {
+			return true;
+		}
+
+		String value = rawValue.trim();
+		if ("true".equalsIgnoreCase(value)) {
+			return true;
+		}
+		if ("false".equalsIgnoreCase(value)) {
+			return false;
+		}
+
+		log.warn("Ignoring value '{}' of connection.pool.circuit-breaker-enabled: expected true or false; the circuit breaker stays enabled", rawValue);
+		return true;
+	}
+
+	private ConnectionFactory createConnectionFactory(ConnectionFactory driverConnectionFactory) {
+		if (!circuitBreakerEnabled) {
+			return driverConnectionFactory;
+		}
+
+		boolean poolValidatesNewConnections = objectPoolConfig.getTestOnBorrow() || objectPoolConfig.getTestOnCreate();
+		if (!poolValidatesNewConnections) {
+			return new CircuitBreakerConnectionFactory(driverConnectionFactory);
+		}
+
+		// The pool validates a new connection only after the factory returned it (on borrow or on create), so the
+		// breaker validates it the same way to count a login accepted by a proxy, with the database down, as a
+		// failed attempt.
+		return new CircuitBreakerConnectionFactory(driverConnectionFactory,
+				connectionPoolValidationEnabled ? VALIDATION_QUERY : null, VALIDATION_QUERY_TIMEOUT_SECONDS);
+	}
+
 	private void open() {
-		ConnectionFactory connectionFactory = new DriverManagerConnectionFactory(connectionUri, connectionProperties);
+		DriverManagerConnectionFactory driverConnectionFactory = new DriverManagerConnectionFactory(connectionUri, connectionProperties);
+		ConnectionFactory connectionFactory = createConnectionFactory(driverConnectionFactory);
 		PoolableConnectionFactory poolableConnectionFactory = new PoolableConnectionFactory(connectionFactory, null);
 		if (connectionPoolValidationEnabled) {
-			poolableConnectionFactory.setValidationQuery("SELECT 1");
-			poolableConnectionFactory.setValidationQueryTimeout(5);
+			poolableConnectionFactory.setValidationQuery(VALIDATION_QUERY);
+			poolableConnectionFactory.setValidationQueryTimeout(Duration.ofSeconds(VALIDATION_QUERY_TIMEOUT_SECONDS));
 		}
 		ObjectPool<PoolableConnection> objectPool = new GenericObjectPool<>(poolableConnectionFactory,
 				objectPoolConfig);
