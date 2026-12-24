@@ -728,7 +728,7 @@ let result = cedarling.authorize(request).await?;
 
 Ids with `/` never match the ids of an archive (`.cjar`) or directory store. Legacy JSON and YAML stores accept any id, so avoid `/` there.
 
-The [partial evaluation](#optional-principal-and-partial-evaluation) rules apply to both sets together when a request has no principal, as in every multi-issuer request. A `forbid` that depends on the principal then gives Deny even when a custom `permit` applies.
+The [partial evaluation](#optional-principal-and-partial-evaluation) rules apply to both sets together when a request has no principal, as in every multi-issuer request. If Cedar cannot decide a `forbid` without the principal, the result is Deny even when a custom `permit` applies. Cedar evaluates conditions in order, and the principal in the policy scope comes first. A `forbid` does not block such a request if a condition before its first principal check is false. The condition `when { resource.restricted && principal.guest }` does not block a request for an unrestricted resource. The reverse order does.
 
 The ids of custom policies appear in `diagnostics().reason()`, and in the `policy_stats` metrics, which then grow with the number of custom policies that decide requests in an interval. Look up their annotations on the handle (`annotations_map`, `annotation_values`, `annotations_by_policy`). The methods of the same name on `Cedarling` do not return annotations of custom policies.
 
@@ -746,7 +746,7 @@ unless {
 };
 ```
 
-This example is for requests with a principal. Without one, as in every multi-issuer request, Cedar cannot decide a `forbid` that depends on the principal, and Cedarling denies the request. For those requests, compare token claims in `context.tokens` with the resource instead.
+This example is for requests with a principal. Without one, as in every multi-issuer request, Cedar cannot decide this `forbid`, and Cedarling denies the request. For those requests, compare token claims in `context.tokens` with the resource instead.
 
 Write such a `forbid` so that it cannot fail with an error, as the `has` checks do here: Cedar skips a policy that fails, and a skipped `forbid` denies nothing.
 
