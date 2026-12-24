@@ -1777,6 +1777,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#fido-ceremony-records" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        FIDO ceremony records
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#authentication-and-bootstrap-records" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -2774,6 +2785,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#fido-ceremony-records" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        FIDO ceremony records
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#authentication-and-bootstrap-records" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -3702,7 +3724,8 @@
 <span class="s1">  }&#39;</span>
 </code></pre></div>
 <p><code>producer_id</code> is the stable logical producer identifier, for example <code>cedarling-fleet-1</code>. It is not a <code>name/semver</code> string. Software version and build travel as separate signed metadata (see <a href="#single-record">Single record</a>), so a software upgrade does not force a new producer identity, key or chain. The identifier is 1 to 255 characters, starts with a letter or digit, and then uses letters, digits and <code>. _ : / -</code>. Lock compares it byte for byte and never normalizes it.</p>
-<p><code>authorized_event_kinds</code> is required. It is a non-empty list of <code>AUTHORIZATION_DECISION</code>, <code>CAPABILITY_INVOKED</code>, <code>RUNTIME_EFFECT</code>, <code>AUTHENTICATION_EVENT</code> and <code>EXECUTION_STARTED</code> without duplicates. A missing or empty list, an unknown kind or a duplicate returns <code>400 invalid_key</code> with reason <code>authorized_event_kinds</code>. The scope is immutable. To change it, register a new <code>kid</code>.</p>
+<p><code>valid_from</code> is required: a missing or blank value returns <code>400 invalid_key</code>. <code>valid_until</code> is optional.</p>
+<p><code>authorized_event_kinds</code> is required. It is a non-empty list of <code>AUTHORIZATION_DECISION</code>, <code>CAPABILITY_INVOKED</code>, <code>RUNTIME_EFFECT</code>, <code>AUTHENTICATION_EVENT</code>, <code>EXECUTION_STARTED</code> and <code>FIDO_CEREMONY</code> without duplicates. A missing or empty list, an unknown kind or a duplicate returns <code>400 invalid_key</code> with reason <code>authorized_event_kinds</code>. The scope is immutable. To change it, register a new <code>kid</code>.</p>
 <p>The response is <code>201</code> with the stored key, including <code>evidence_domain_id</code>, <code>authorized_event_kinds</code> and <code>revoked_at: null</code>. Registering the same <code>(producer_id, kid)</code> again returns <code>409 key_already_exists</code>. Keys are create-only: rotate by registering a new <code>kid</code>, and retire a key by revoking it. A JWK that is not <code>{kty: OKP, crv: Ed25519}</code> with a 32-byte <code>x</code>, or dates that do not parse, return <code>400 invalid_key</code>.</p>
 <p>A key verifies a record only when, at verification time:</p>
 <ul>
@@ -3847,7 +3870,7 @@ curl<span class="w"> </span>-s<span class="w"> </span><span class="s2">&quot;</s
 <li><code>producer</code> is the stable logical producer identifier. It must equal <code>producer_chain.producer_id</code> byte for byte. <code>kid</code> is part of the signed content. <code>producer_version</code>, when present, is a string of 1 to 255 characters. It is signed and stored unchanged, and Lock does not interpret it.</li>
 <li><code>record_id</code> is a producer-generated UUID or ULID. Record identity is <code>(evidence domain, producer, record_id)</code>, so two producers can use the same <code>record_id</code>.</li>
 <li><code>trace.policy.policy_store_id</code>, <code>policy_store_version</code> and <code>bundle_hash</code> are at most 255 characters each (<code>length:&lt;path&gt;</code>). Lock indexes them for <a href="#search-by-policy-store-release">search by policy store release</a>.</li>
-<li><code>trace_execution_id</code> and <code>execution_authority</code> are required and travel together, except on <code>AUTHENTICATION_EVENT</code>, where the pair is optional as a whole (see <a href="#correlation-rule-per-event-kind">Correlation rule per event kind</a>). Lock correlates records by them. Lock neither creates them nor authorizes the execution. They are different from <code>subject.workload_id</code>: the authority scopes the execution identifier, and the workload is the subject that takes part in it.</li>
+<li><code>trace_execution_id</code> and <code>execution_authority</code> are required and travel together, except on <code>AUTHENTICATION_EVENT</code> and <code>FIDO_CEREMONY</code>, where the pair is optional as a whole (see <a href="#correlation-rule-per-event-kind">Correlation rule per event kind</a>). Lock correlates records by them. Lock neither creates them nor authorizes the execution. They are different from <code>subject.workload_id</code>: the authority scopes the execution identifier, and the workload is the subject that takes part in it.</li>
 <li><code>trace.subject.workload_id</code> is required (non-empty string, at most 255 characters) for <code>AUTHORIZATION_DECISION</code>, <code>CAPABILITY_INVOKED</code> and <code>EXECUTION_STARTED</code>. <code>workload_instance_id</code> is optional. For <code>RUNTIME_EFFECT</code> the subject is optional and is validated when present.</li>
 <li>Producers sign capability <em>facts</em>, not a governance label. An <code>AUTHORIZATION_DECISION</code> carries a singular <code>decision</code> and a <code>CAPABILITY_INVOKED</code> carries a singular <code>invocation</code>. Each has <code>action</code> and <code>resource_type</code> (the Cedar action and resource type, never a resource id) and an <code>outcome</code>. See <a href="#event-kinds">Event kinds</a>. Lock does not resolve capability ids.</li>
 <li><code>tokens[]</code> holds references only: <code>issuer</code>, <code>token_type</code>, and either <code>jti</code> or <code>fingerprint</code>. Never send a raw bearer token. Lock rejects material that looks like a JWT. Token identity is <code>(domain, issuer, jti)</code>, never a bare <code>jti</code>.</li>
@@ -3879,7 +3902,7 @@ curl<span class="w"> </span>-s<span class="w"> </span><span class="s2">&quot;</s
 <tr>
 <td><code>trace</code></td>
 <td><code>session_id</code>, <code>session_issuer</code></td>
-<td>Non-empty strings. <code>session_issuer</code> is required when <code>session_id</code> is present (<code>missing:trace.session_issuer</code>). It must be an <code>https</code> URL, or an <code>http</code> URL for <code>localhost</code> (<code>invalid:trace.session_issuer</code>). The custom-issuer URN that <code>tokens[]</code> accepts is not accepted here. <code>AUTHENTICATION_EVENT</code> and <code>EXECUTION_STARTED</code> require both members: see <a href="#correlation-rule-per-event-kind">Correlation rule per event kind</a>.</td>
+<td>Non-empty strings. <code>session_issuer</code> is required when <code>session_id</code> is present (<code>missing:trace.session_issuer</code>). It must be an <code>https</code> URL, or an <code>http</code> URL for <code>localhost</code> (<code>invalid:trace.session_issuer</code>). The custom-issuer URN that <code>tokens[]</code> accepts is not accepted here. <code>AUTHENTICATION_EVENT</code>, <code>EXECUTION_STARTED</code> and <code>FIDO_CEREMONY</code> require both members: see <a href="#correlation-rule-per-event-kind">Correlation rule per event kind</a>.</td>
 </tr>
 <tr>
 <td><code>trace</code></td>
@@ -3947,6 +3970,11 @@ curl<span class="w"> </span>-s<span class="w"> </span><span class="s2">&quot;</s
 <td><code>EXECUTION_STARTED</code></td>
 <td>Identity provider (OP), at the token exchange that starts an execution</td>
 <td>The bootstrap form of <code>trace.event.bootstrap</code>. <code>trace.subject.workload_id</code> and <code>trace.subject.human_sponsor</code>. The execution pair and the session pair. See <a href="#authentication-and-bootstrap-records">Authentication and bootstrap records</a>.</td>
+</tr>
+<tr>
+<td><code>FIDO_CEREMONY</code></td>
+<td>FIDO Server</td>
+<td><code>trace.event.ceremony_type</code> (<code>REGISTRATION</code> or <code>ASSERTION</code>) and <code>trace.event.ceremony_outcome</code> (<code>SUCCESS</code>, <code>FAILURE</code> or <code>ABANDONED</code>). <code>trace.session_id</code> and <code>trace.session_issuer</code>. The optional members are not checked. It carries no <code>decision</code>, <code>decisions</code>, <code>invocation</code>, <code>invocations</code>, <code>tokens</code> or <code>trace.policy</code>. See <a href="#fido-ceremony-records">FIDO ceremony records</a>.</td>
 </tr>
 <tr>
 <td><code>RUNTIME_EFFECT</code></td>
@@ -4028,7 +4056,7 @@ curl<span class="w"> </span>-s<span class="w"> </span><span class="s2">&quot;</s
 </thead>
 <tbody>
 <tr>
-<td><code>AUTHENTICATION_EVENT</code></td>
+<td><code>AUTHENTICATION_EVENT</code>, <code>FIDO_CEREMONY</code></td>
 <td>Optional, all or nothing.</td>
 <td>Required.</td>
 </tr>
@@ -4045,10 +4073,84 @@ curl<span class="w"> </span>-s<span class="w"> </span><span class="s2">&quot;</s
 </tbody>
 </table>
 <ul>
-<li><strong>Execution pair on <code>AUTHENTICATION_EVENT</code>.</strong> If one of the two members is present, the other must be present too. Otherwise Lock returns <code>400 invalid_assertion</code> with reason <code>missing:trace.execution_authority</code> or <code>missing:trace.trace_execution_id</code>. A pair that is present follows the usual limits: non-empty strings of at most 255 characters.</li>
+<li><strong>Execution pair on <code>AUTHENTICATION_EVENT</code> and <code>FIDO_CEREMONY</code>.</strong> If one of the two members is present, the other must be present too. Otherwise Lock returns <code>400 invalid_assertion</code> with reason <code>missing:trace.execution_authority</code> or <code>missing:trace.trace_execution_id</code>. A pair that is present follows the usual limits: non-empty strings of at most 255 characters.</li>
 <li><strong>Session pair.</strong> A missing member returns <code>missing:trace.session_id</code> or <code>missing:trace.session_issuer</code>. On every event kind that carries <code>session_id</code>, it is a non-empty string of at most 255 characters, the same limit as <code>trace_execution_id</code> (<code>length:trace.session_id</code>). <code>session_issuer</code> must be an <code>https</code> URL, or an <code>http</code> URL for <code>localhost</code>, otherwise the reason is <code>invalid:trace.session_issuer</code>. It does not accept the Cedarling custom-issuer URN that <code>tokens[]</code> accepts, because a session is always issued by an identity provider.</li>
-<li><strong>Records without an execution pair.</strong> Lock stores an <code>AUTHENTICATION_EVENT</code> that has no execution pair and returns it from <code>GET /audit/trace/records/{record_id}</code>. It never matches an execution lookup and does not join the execution of any other record.</li>
+<li><strong>Records without an execution pair.</strong> Lock stores an <code>AUTHENTICATION_EVENT</code> or a <code>FIDO_CEREMONY</code> that has no execution pair and returns it from <code>GET /audit/trace/records/{record_id}</code>. It never matches an execution lookup and does not join the execution of any other record.</li>
 </ul>
+<h3 id="fido-ceremony-records">FIDO ceremony records<a class="headerlink" href="#fido-ceremony-records" title="Permanent link">#</a></h3>
+<p>The FIDO Server signs a <code>FIDO_CEREMONY</code> record for a passkey registration or assertion that has a session. Lock stores it as a session-scoped record, like <code>AUTHENTICATION_EVENT</code>. There is no unattributed form: the session pair is always required. Lock checks the shape and does not check that the ceremony happened.</p>
+<table>
+<thead>
+<tr>
+<th>Member</th>
+<th>Rule</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>trace.event.ceremony_type</code></td>
+<td>Required. <code>REGISTRATION</code> or <code>ASSERTION</code>, matched case-sensitively.</td>
+</tr>
+<tr>
+<td><code>trace.event.ceremony_outcome</code></td>
+<td>Required. <code>SUCCESS</code>, <code>FAILURE</code> or <code>ABANDONED</code>, matched case-sensitively.</td>
+</tr>
+<tr>
+<td><code>trace.session_id</code>, <code>trace.session_issuer</code></td>
+<td>Required. See <a href="#correlation-rule-per-event-kind">Correlation rule per event kind</a>.</td>
+</tr>
+<tr>
+<td><code>trace.trace_execution_id</code>, <code>trace.execution_authority</code></td>
+<td>Optional, both or neither.</td>
+</tr>
+<tr>
+<td><code>authenticator_attachment</code>, <code>credential_id_hash</code>, <code>attestation_format</code>, <code>aaguid</code>, <code>mds_status</code> (in <code>trace.event</code>)</td>
+<td>Optional. Lock accepts any value and does not check the format. They stay in the signed assertion.</td>
+</tr>
+</tbody>
+</table>
+<p>Lock rejects <code>trace.event.decision</code>, <code>decisions</code>, <code>invocation</code>, <code>invocations</code>, <code>tokens</code> and <code>trace.policy</code> on this kind with reason <code>forbidden:&lt;path&gt;</code>. The kind carries no token references, and Lock does not check an unexpected <code>tokens[]</code> for raw token material, so it refuses the member altogether. This is stricter than for <code>AUTHENTICATION_EVENT</code>. A <code>capability_ids</code> member is not rejected: Lock derives that member itself, so it ignores the signed value and flags the record. Lock accepts other members of <code>trace.event</code> that it does not know.</p>
+<p><code>trace.subject.human_principal</code> is not required. When it is present, the <a href="#restricting-human-identities-for-tracereadonly">restriction for <code>trace.readonly</code></a> applies to it as to any other record.</p>
+<p>Lock rejects a violation with <code>400 invalid_assertion</code> and one of these reasons:</p>
+<table>
+<thead>
+<tr>
+<th>Reason</th>
+<th>Cause</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>missing:trace.event.ceremony_type</code>, <code>missing:trace.event.ceremony_outcome</code></td>
+<td>The member is absent or <code>null</code>.</td>
+</tr>
+<tr>
+<td><code>type:trace.event.ceremony_type</code>, <code>type:trace.event.ceremony_outcome</code></td>
+<td>The member is not a string.</td>
+</tr>
+<tr>
+<td><code>empty:trace.event.ceremony_type</code>, <code>empty:trace.event.ceremony_outcome</code></td>
+<td>The member is an empty string.</td>
+</tr>
+<tr>
+<td><code>invalid:trace.event.ceremony_type</code>, <code>invalid:trace.event.ceremony_outcome</code></td>
+<td>The value is not in the list above, for example <code>registration</code> or <code>success</code>.</td>
+</tr>
+<tr>
+<td><code>forbidden:trace.event.decision</code>, <code>forbidden:trace.event.decisions</code>, <code>forbidden:trace.event.invocation</code>, <code>forbidden:trace.event.invocations</code>, <code>forbidden:trace.event.tokens</code>, <code>forbidden:trace.policy</code></td>
+<td>The member is present.</td>
+</tr>
+<tr>
+<td><code>missing:trace.session_id</code>, <code>missing:trace.session_issuer</code>, <code>invalid:trace.session_issuer</code>, <code>length:trace.session_id</code></td>
+<td>The session pair is incomplete or malformed.</td>
+</tr>
+<tr>
+<td><code>missing:trace.execution_authority</code>, <code>missing:trace.trace_execution_id</code></td>
+<td>Only one member of the execution pair is present.</td>
+</tr>
+</tbody>
+</table>
+<p>No endpoint queries <code>FIDO_CEREMONY</code> records by session (see <a href="#deferred-features">Deferred features</a>). Lock returns one from <code>GET /audit/trace/records/{record_id}</code>, from the execution lookup <code>GET /audit/trace/executions/{trace_execution_id}</code> when the record carries an execution pair, and from the <a href="#bulk-export">bulk export</a> <code>GET /audit/trace/export</code> (scope <code>trace.export</code>), which returns records of any event kind. Lock does not forbid <code>trace.subject</code> on this kind, so a record that carries a non-null <code>human_principal</code> or <code>human_sponsor</code> member at any depth is restricted for <code>trace.readonly</code> like any other record (see <a href="#restricting-human-identities-for-tracereadonly">Restricting human identities for trace.readonly</a>). A record from jans-fido2 carries neither member, so the caller receives it in full, including <code>session_id</code> and <code>credential_id_hash</code>. The <code>credential_id_hash</code> is a pseudonym, but it links the ceremonies of one credential.</p>
 <h3 id="authentication-and-bootstrap-records">Authentication and bootstrap records<a class="headerlink" href="#authentication-and-bootstrap-records" title="Permanent link">#</a></h3>
 <p>An identity provider signs these two kinds. Lock checks their shape and does not check that the claims are true.</p>
 <p><strong><code>AUTHENTICATION_EVENT</code></strong></p>
@@ -5896,6 +5998,8 @@ curl<span class="w"> </span>-s<span class="w"> </span>-G<span class="w"> </span>
 <li>user-intent and approval records;</li>
 <li>operation-binding commitments, including proof-of-possession binding;</li>
 <li>capability resolution (deriving a <code>capability_id</code> from the signed action and resource type) and a capability index. The signed facts stay in the stored assertion, so the index can be added later without re-emitting records;</li>
+<li>a reader of the session index. Lock writes the session key for every record with a session pair, including <code>FIDO_CEREMONY</code>, but no endpoint reads it, so a client cannot ask for the ceremonies of a session. Read a <code>FIDO_CEREMONY</code> record by its <code>record_id</code>, through the execution lookup when it carries an execution pair, or through the bulk export;</li>
+<li>unattributed records (a record without any execution or session pair, with <code>unattributed_flag</code>) and the <code>CORRELATION_ASSERTED</code> record that would attach one later. <code>FIDO_CEREMONY</code> is not one of them: Lock accepts it only with a session pair;</li>
 <li>the Producer-Key Authorization Statement and per-measurement-point key scoping (Lock enforces <code>authorized_event_kinds</code> against its live registry);</li>
 <li>the WIMSE agent identifier profile, credential metadata on <code>tokens[]</code> and the <code>workload_authentication</code> record;</li>
 <li>token-claim enrichment, current-state resolution, and token-exchange lineage;</li>
@@ -5973,7 +6077,7 @@ curl<span class="w"> </span>-s<span class="w"> </span>-G<span class="w"> </span>
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    December 23, 2026
+    December 24, 2026
   </span>
 
     
