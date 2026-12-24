@@ -6677,6 +6677,26 @@
     {
       "kind": "STRUCTURAL",
       "may": [
+        "inum",
+        "jansRevision",
+        "jansActive",
+        "document"
+      ],
+      "must": [
+        "objectclass"
+      ],
+      "names": [
+        "agmMetrics"
+      ],
+      "oid": "jansObjClass",
+      "sup": [
+        "top"
+      ],
+      "x_origin": "Jans created objectclass"
+    },
+    {
+      "kind": "STRUCTURAL",
+      "may": [
         "jansId",
         "jansStartDate",
         "jansActive",

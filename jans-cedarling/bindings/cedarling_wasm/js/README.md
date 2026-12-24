@@ -218,7 +218,7 @@ the initialization example retains Cedarling's validation defaults.
 
 #### Unsigned Authorization
 
-Use `authorizeUnsigned()` when your application supplies the principal and its
+Use `authorize()` when your application supplies the principal and its
 attributes. Obtain those values from trusted application state. The policy store
 for this example must define `Task::User` with a `role`, `Task::Document` with an
 `owner`, and the `Read` action with the `tenant` context field.
@@ -263,7 +263,7 @@ for this example must define `Task::User` with a `role`, `Task::Document` with a
 
    ```ts
    try {
-     const result = await cedarling.authorizeUnsigned(JSON.stringify(request));
+     const result = await cedarling.authorize(JSON.stringify(request));
      console.log(result.decision ? "Allowed" : "Denied", result.request_id);
    } catch (error) {
      console.error("Authorization failed", error);
@@ -301,7 +301,7 @@ For the unsigned walkthrough:
 ```ts
 let batch;
 try {
-  batch = await cedarling.authorizeUnsignedBatch(
+  batch = await cedarling.authorizeBatch(
     JSON.stringify({ principal, items }),
   );
 } catch (error) {
@@ -521,7 +521,7 @@ depends on your bundler.
 
 ## Upgrading Existing Applications
 
-Update calls such as `authorize_unsigned()` to `authorizeUnsigned()`,
+Update calls such as `authorize_unsigned()` and `authorizeUnsigned()` to `authorize()`,
 `shut_down()` to `shutDown()`, and `json_string()` to `jsonString()`.
 Bootstrap keys (`CEDARLING_*`), request JSON, result/data fields such as
 `request_id`, and serialized JSON retain their names.

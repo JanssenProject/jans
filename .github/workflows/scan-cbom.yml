@@ -51,7 +51,7 @@ jobs:
       HEAD_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
     steps:
     - name: Harden Runner
-      uses: step-security/harden-runner@8d3c67de8e2fe68ef647c8db1e6a09f647780f40 # v2.19.0
+      uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
       with:
         egress-policy: audit
 
@@ -72,6 +72,7 @@ jobs:
       if: steps.before.outputs.current == 'true'
       uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
       with:
+        persist-credentials: false
         ref: ${{ env.HEAD_SHA }}
 
     - name: Set up JDK 17
@@ -243,13 +244,14 @@ jobs:
         image: ${{ fromJSON(needs.images.outputs.list) }}
     steps:
     - name: Harden Runner
-      uses: step-security/harden-runner@8d3c67de8e2fe68ef647c8db1e6a09f647780f40 # v2.19.0
+      uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
       with:
         egress-policy: audit
 
     - name: Checkout
       uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
       with:
+        persist-credentials: false
         sparse-checkout: .github/workflows/scripts
 
     - name: Set up Go
@@ -320,13 +322,14 @@ jobs:
     runs-on: ubuntu-latest
     steps:
     - name: Harden Runner
-      uses: step-security/harden-runner@8d3c67de8e2fe68ef647c8db1e6a09f647780f40 # v2.19.0
+      uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
       with:
         egress-policy: audit
 
     - name: Checkout
       uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
       with:
+        persist-credentials: false
         sparse-checkout: .github/workflows/scripts
 
     - name: Download image CBOMs
@@ -378,13 +381,14 @@ jobs:
       HEAD_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
     steps:
     - name: Harden Runner
-      uses: step-security/harden-runner@8d3c67de8e2fe68ef647c8db1e6a09f647780f40 # v2.19.0
+      uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
       with:
         egress-policy: audit
 
     - name: Checkout
       uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
       with:
+        persist-credentials: false
         ref: ${{ env.HEAD_SHA }}
         sparse-checkout: |
           .github/workflows/scripts
@@ -453,7 +457,7 @@ jobs:
     - name: Upload CBOM to the release
       if: steps.tag.outputs.upload == 'true'
       env:
-        GH_TOKEN: ${{ secrets.MOAUTO2_WORKFLOW_TOKEN || secrets.MOAUTO_WORKFLOW_TOKEN }}
+        GH_TOKEN: ${{ secrets.MOAUTO2_WORKFLOW_TOKEN }}
       run: |
         for i in $(seq 1 20); do
           gh release view "${RELEASE_TAG}" -R "${GITHUB_REPOSITORY}" > /dev/null 2>&1 && break

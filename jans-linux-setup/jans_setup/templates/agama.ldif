@@ -17,3 +17,8 @@ dn: ou=deployments,ou=agama,o=jans
 objectClass: organizationalUnit
 objectClass: top
 ou: deployments
+
+dn: ou=agmMetrics,o=jans
+objectClass: organizationalUnit
+objectClass: top
+ou: agmMetrics

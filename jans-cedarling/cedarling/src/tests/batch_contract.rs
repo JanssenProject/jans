@@ -151,7 +151,7 @@ async fn batch_unsigned_matches_sequence_of_single() {
     let mut seq_ok = Vec::with_capacity(items.len());
     for item in &items {
         let r = cedarling
-            .authorize_unsigned(RequestUnsigned {
+            .authorize(RequestUnsigned {
                 principal: Some(principal_ok.clone()),
                 action: item.action.clone(),
                 resource: item.resource.clone(),
@@ -165,7 +165,7 @@ async fn batch_unsigned_matches_sequence_of_single() {
 
     // Same inputs via the batch call.
     let batch_ok = cedarling
-        .authorize_unsigned_batch(BatchAuthorizeUnsignedRequest::new(
+        .authorize_batch(BatchAuthorizeUnsignedRequest::new(
             Some(principal_ok.clone()),
             items.clone(),
         ))
@@ -199,7 +199,7 @@ async fn batch_unsigned_matches_sequence_of_single() {
     let mut seq_bad = Vec::with_capacity(items.len());
     for item in &items {
         let r = cedarling
-            .authorize_unsigned(RequestUnsigned {
+            .authorize(RequestUnsigned {
                 principal: Some(principal_bad.clone()),
                 action: item.action.clone(),
                 resource: item.resource.clone(),
@@ -211,7 +211,7 @@ async fn batch_unsigned_matches_sequence_of_single() {
         seq_bad.push(r);
     }
     let batch_bad = cedarling
-        .authorize_unsigned_batch(BatchAuthorizeUnsignedRequest::new(
+        .authorize_batch(BatchAuthorizeUnsignedRequest::new(
             Some(principal_bad),
             items,
         ))
@@ -326,7 +326,7 @@ async fn batch_unsigned_reverse_order_preserves_positional_mapping() {
         .collect();
 
     let baseline = cedarling
-        .authorize_unsigned_batch(BatchAuthorizeUnsignedRequest::new(
+        .authorize_batch(BatchAuthorizeUnsignedRequest::new(
             Some(principal.clone()),
             items.clone(),
         ))
@@ -336,7 +336,7 @@ async fn batch_unsigned_reverse_order_preserves_positional_mapping() {
     let mut reversed = items;
     reversed.reverse();
     let shuffled = cedarling
-        .authorize_unsigned_batch(BatchAuthorizeUnsignedRequest::new(
+        .authorize_batch(BatchAuthorizeUnsignedRequest::new(
             Some(principal),
             reversed,
         ))
@@ -400,7 +400,7 @@ async fn batch_unsigned_batch_id_is_uuidv7_and_indexes_per_item_logs() {
         .collect();
 
     let response = cedarling
-        .authorize_unsigned_batch(BatchAuthorizeUnsignedRequest::new(Some(principal), items))
+        .authorize_batch(BatchAuthorizeUnsignedRequest::new(Some(principal), items))
         .await
         .expect("batch should succeed");
 

@@ -28,10 +28,8 @@ mod jwt;
 mod lock;
 mod log;
 mod rt;
+mod sparkv;
 mod trace;
-// is reexported in hidden bindings module
-#[doc(hidden)]
-pub mod sparkv;
 
 #[cfg(not(target_arch = "wasm32"))]
 #[cfg(feature = "blocking")]
@@ -120,7 +118,6 @@ pub mod bindings {
         AuthorizationLogInfo, Decision, Diagnostics, LogEntry, PolicyEvaluationError,
     };
     pub use crate::rt::spawn_task;
-    pub use crate::sparkv;
     pub use serde_json;
     pub use serde_saphyr;
 }
@@ -298,11 +295,10 @@ impl Cedarling {
             log_service: log.clone(),
             data_store: data.clone(),
             metrics: metrics.clone(),
-            trace_sink: initialized.trace_sink,
             pdp_id,
         });
 
-        let trace_emitter = service_factory.start_trace().await?;
+        let trace_emitter = service_factory.start_trace(initialized.trace_sink).await?;
 
         // Log policy store metadata if available (new format only)
         if let Some(metadata) = service_factory.policy_store_metadata() {
@@ -390,17 +386,33 @@ impl Cedarling {
     // they no longer await internally. Future maintainers can safely remove
     // or refactor these methods when compatibility constraints allow.
 
-    /// Authorize request with unsigned data.
-    /// makes authorization decision based on the [`RequestUnverified`]
+    /// Authorize a request whose principal, action, resource and context the
+    /// caller supplies as entity data.
+    ///
+    /// The principal is optional: without it Cedar partial evaluation runs and
+    /// policies that depend on the principal fail closed.
     #[allow(unknown_lints, clippy::unused_async, clippy::unused_async_trait_impl)]
-    pub async fn authorize_unsigned(
+    pub async fn authorize(
         &self,
         request: RequestUnsigned,
     ) -> Result<AuthorizeResult, AuthorizeError> {
         self.authz.load().authorize_unsigned(&request)
     }
 
-    /// Authorize a batch of unsigned requests against one shared principal.
+    /// Old name of [`Cedarling::authorize`].
+    #[deprecated(
+        since = "2.8.0",
+        note = "Deprecated since 2.8.0, removed in 2.10.0: use `authorize`"
+    )]
+    pub async fn authorize_unsigned(
+        &self,
+        request: RequestUnsigned,
+    ) -> Result<AuthorizeResult, AuthorizeError> {
+        self.authorize(request).await
+    }
+
+    /// Authorize a batch of requests against one shared principal, with entity
+    /// data supplied by the caller.
     ///
     /// Runs setup work (principal build + pushed-data snapshot) once and
     /// evaluates each item with its own resource and context. Results are
@@ -411,12 +423,25 @@ impl Cedarling {
     /// per-item failures are returned as `Err(BatchItemError)` for that item,
     /// while genuine Cedar denials remain `Ok(AuthorizeResult)` with `decision=false`.
     #[allow(unknown_lints, clippy::unused_async, clippy::unused_async_trait_impl)]
-    pub async fn authorize_unsigned_batch(
+    pub async fn authorize_batch(
         &self,
         request: BatchAuthorizeUnsignedRequest,
     ) -> Result<BatchAuthorizeResponse<Result<AuthorizeResult, BatchItemError>>, AuthorizeError>
     {
         self.authz.load().authorize_unsigned_batch(&request)
+    }
+
+    /// Old name of [`Cedarling::authorize_batch`].
+    #[deprecated(
+        since = "2.8.0",
+        note = "Deprecated since 2.8.0, removed in 2.10.0: use `authorize_batch`"
+    )]
+    pub async fn authorize_unsigned_batch(
+        &self,
+        request: BatchAuthorizeUnsignedRequest,
+    ) -> Result<BatchAuthorizeResponse<Result<AuthorizeResult, BatchItemError>>, AuthorizeError>
+    {
+        self.authorize_batch(request).await
     }
 
     /// Authorize multi-issuer request.

@@ -46,7 +46,7 @@ jobs:
       synced_sha: ${{ steps.push.outputs.sha }}
     steps:
     - name: Harden Runner
-      uses: step-security/harden-runner@8d3c67de8e2fe68ef647c8db1e6a09f647780f40 # v2.19.0
+      uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
       with:
         egress-policy: audit
 
@@ -55,6 +55,7 @@ jobs:
       with:
         ref: ${{ inputs.ref || github.sha }}
         path: upstream
+        persist-credentials: false
 
     - name: Checkout downstream mirror
       uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2

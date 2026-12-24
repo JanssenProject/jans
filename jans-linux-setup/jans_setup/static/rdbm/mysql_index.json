@@ -292,6 +292,9 @@
       "jansTracePolicyStoreId",
       "jansTracePolicyStoreVersion",
       "jansTraceBundleHash"
+    ],
+    "custom": [
+      "`jansTraceDomainId`, `jansTraceReceiptSeq`"
     ]
   },
   "jansTraceReceipt": {
@@ -325,10 +328,7 @@
   },
   "__common__": {
     "JSON": [
-      "CAST($field->'$.v' AS CHAR(128) ARRAY)",
-      "CAST($field->'$.v[0]' AS CHAR(128))",
-      "CAST($field->'$.v[1]' AS CHAR(128))",
-      "CAST($field->'$.v[2]' AS CHAR(128))"
+      "CAST($field->'$' AS CHAR(255) ARRAY)"
     ],
     "fields": [
       "uid"

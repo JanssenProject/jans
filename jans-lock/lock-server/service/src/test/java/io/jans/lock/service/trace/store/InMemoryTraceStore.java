@@ -17,6 +17,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.OptionalLong;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CountDownLatch;
@@ -41,6 +42,8 @@ import io.jans.lock.service.trace.model.PolicyRecordQuery;
 import io.jans.lock.service.trace.model.ReceiptHead;
 import io.jans.lock.service.trace.model.ReceiptSettlement;
 import io.jans.lock.service.trace.model.RecordIdentity;
+import io.jans.lock.service.trace.model.RetentionCandidate;
+import io.jans.lock.service.trace.model.RetentionOutcome;
 import io.jans.lock.service.trace.model.StoredTraceRecord;
 import io.jans.lock.service.trace.model.TokenRef;
 import io.jans.lock.service.trace.testkit.TraceTestCrypto;
@@ -111,6 +114,12 @@ public class InMemoryTraceStore implements TraceStore {
 	private volatile CountDownLatch insertReceiptBarrier;
 
 	private volatile long insertReceiptBarrierTimeoutMs;
+
+	private final Set<String> failingRemovals = ConcurrentHashMap.newKeySet();
+
+	private volatile java.util.function.Consumer<String> beforeRemoveRecordContent;
+
+	private final AtomicInteger recordContentRemovals = new AtomicInteger();
 
 	public InMemoryTraceStore() {
 		this(TraceTestCrypto.traceKeys());
@@ -326,6 +335,21 @@ public class InMemoryTraceStore implements TraceStore {
 	}
 
 	@Override
+	public Map<ExecutionIdentity, List<StoredTraceRecord>> findRecordsByExecutionsAndKind(
+			Collection<ExecutionIdentity> executions, String eventKind, int limitPerExecution) {
+		Map<ExecutionIdentity, List<StoredTraceRecord>> result = new LinkedHashMap<>();
+		for (ExecutionIdentity exec : executions) {
+			if (!result.containsKey(exec)) {
+				List<StoredTraceRecord> found = findRecordsByExecutionAndKind(exec, eventKind, limitPerExecution);
+				if (!found.isEmpty()) {
+					result.put(exec, found);
+				}
+			}
+		}
+		return result;
+	}
+
+	@Override
 	public List<StoredTraceRecord> findRecordsByPolicy(String domainId, PolicyRecordQuery query, int start, int count) {
 		return recordsByKey.values().stream()
 				.filter(r -> r.getIdentity().getDomainId().equals(domainId) && query.matches(r))
@@ -410,8 +434,99 @@ public class InMemoryTraceStore implements TraceStore {
 	}
 
 	@Override
+	public List<StoredTraceRecord> findRecordsByReceiptRange(String domainId, long afterExclusive, long upToInclusive,
+			int limit) {
+		return recordsByKey.values().stream()
+				.filter(r -> r.getIdentity().getDomainId().equals(domainId)
+						&& r.getReceipt().getReceiptSequence() > afterExclusive
+						&& r.getReceipt().getReceiptSequence() <= upToInclusive)
+				.sorted(Comparator.comparingLong(r -> r.getReceipt().getReceiptSequence())).limit(Math.max(0, limit))
+				.map(StoredTraceRecord::copy).collect(Collectors.toList());
+	}
+
+	@Override
 	public long countRecords(String domainId) {
 		return recordsByKey.values().stream().filter(r -> r.getIdentity().getDomainId().equals(domainId)).count();
+	}
+
+	// -- evidence retention ---------------------------------------------------------------------
+
+	/**
+	 * Every {@link #removeRecordContent} call for {@code recordKey} throws {@link TraceStorageException}
+	 * until {@link #clearRemoveRecordContentFailures()}.
+	 */
+	public void failRemoveRecordContent(String recordKey) {
+		failingRemovals.add(recordKey);
+	}
+
+	public void clearRemoveRecordContentFailures() {
+		failingRemovals.clear();
+	}
+
+	/**
+	 * Runs {@code hook} with the record key at the start of every {@link #removeRecordContent} call, before
+	 * the row is read, to interleave another actor. Pass {@code null} to remove it.
+	 */
+	public void setBeforeRemoveRecordContent(java.util.function.Consumer<String> hook) {
+		this.beforeRemoveRecordContent = hook;
+	}
+
+	/** @return how many times {@link #removeRecordContent} turned a row into a tombstone */
+	public int getRecordContentRemovals() {
+		return recordContentRemovals.get();
+	}
+
+	@Override
+	public List<RetentionCandidate> findRecordsForRetention(long cutoffMs, RetentionCandidate after, int limit) {
+		if (limit <= 0) {
+			return Collections.emptyList();
+		}
+		return recordsByKey.entrySet().stream()
+				.filter(e -> !e.getValue().isRemoved() && e.getValue().getReceipt().getReceivedAtMs() <= cutoffMs - 1
+						&& isAfter(e.getValue().getReceipt().getReceivedAtMs(), e.getKey(), after))
+				.sorted(Comparator
+						.comparingLong((Map.Entry<String, StoredTraceRecord> e) -> e.getValue().getReceipt().getReceivedAtMs())
+						.thenComparing(Map.Entry::getKey))
+				.limit(limit).map(e -> new RetentionCandidate(e.getKey(), e.getValue().getIdentity().getDomainId(),
+						e.getValue().getReceipt().getReceivedAtMs()))
+				.collect(Collectors.toList());
+	}
+
+	private static boolean isAfter(long keyMs, String recordKey, RetentionCandidate after) {
+		if (after == null) {
+			return true;
+		}
+		return keyMs > after.getRetentionKeyMs()
+				|| (keyMs == after.getRetentionKeyMs() && recordKey.compareTo(after.getRecordKey()) > 0);
+	}
+
+	@Override
+	public RetentionOutcome removeRecordContent(String recordKey, long cutoffMs, long removedAtMs)
+			throws TraceStorageException {
+		java.util.function.Consumer<String> hook = beforeRemoveRecordContent;
+		if (hook != null) {
+			hook.accept(recordKey);
+		}
+		if (failingRemovals.contains(recordKey)) {
+			throw new TraceStorageException("test_fail_remove_record_content", "Forced test failure");
+		}
+		RetentionOutcome[] outcome = { RetentionOutcome.NOT_FOUND };
+		recordsByKey.computeIfPresent(recordKey, (k, existing) -> {
+			if (existing.isRemoved()) {
+				outcome[0] = RetentionOutcome.ALREADY_REMOVED;
+				return existing;
+			}
+			if (existing.getReceipt().getReceivedAtMs() > cutoffMs - 1) {
+				outcome[0] = RetentionOutcome.NOT_DUE;
+				return existing;
+			}
+			outcome[0] = RetentionOutcome.REMOVED;
+			return existing.asRemoved(removedAtMs, existing.getVersion() + 1);
+		});
+		if (outcome[0] == RetentionOutcome.REMOVED) {
+			recordContentRemovals.incrementAndGet();
+		}
+		return outcome[0];
 	}
 
 	// -- receipts -------------------------------------------------------------------------------
@@ -554,6 +669,14 @@ public class InMemoryTraceStore implements TraceStore {
 		return receiptsByKey.values().stream().filter(r -> r.getDomainId().equals(domainId))
 				.max(Comparator.comparingLong(TraceReceiptEntry::getReceiptSeq))
 				.map(r -> new ReceiptHead(r.getReceiptSeq(), r.getReceiptHash()));
+	}
+
+	@Override
+	public OptionalLong findLowestPendingReceiptSequence(String domainId, long upToInclusive) {
+		return receiptsByKey.values().stream()
+				.filter(r -> r.getDomainId().equals(domainId) && r.getReceiptStateEnum() == TraceReceiptState.PENDING
+						&& r.getReceiptSeq() <= upToInclusive)
+				.mapToLong(TraceReceiptEntry::getReceiptSeq).min();
 	}
 
 	@Override

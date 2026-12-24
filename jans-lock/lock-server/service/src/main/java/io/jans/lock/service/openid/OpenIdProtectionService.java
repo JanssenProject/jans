@@ -141,7 +141,7 @@ public class OpenIdProtectionService implements OpenIdProtection {
                     return AuthorizationOutcome.denied(introspectionFailure);
                 }
 
-                return AuthorizationOutcome.allowed(new AuthenticatedClient(iresp.getClientId(), false));
+                return AuthorizationOutcome.allowed(new AuthenticatedClient(iresp.getClientId(), false, iresp.getScope()));
             }
 
             // Process the JWT: validate isuer, expiration and signature
@@ -181,7 +181,7 @@ public class OpenIdProtectionService implements OpenIdProtection {
 
             List<String> tokenScopes = claims.getClaimAsStringList("scope");    //tokenScopes is never null
             if (tokenScopes.containsAll(scopes)) {
-                return AuthorizationOutcome.allowed(new AuthenticatedClient(clientIdFromClaims(claims), true));
+                return AuthorizationOutcome.allowed(new AuthenticatedClient(clientIdFromClaims(claims), true, tokenScopes));
             }
 
             String msg = "Insufficient scopes";

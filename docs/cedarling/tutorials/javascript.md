@@ -85,7 +85,7 @@ function readDocument(id) {
 try {
   for (const id of ["document-1", "document-2"]) {
     const request = { principal, ...readDocument(id) };
-    const result = await cedarling.authorizeUnsigned(JSON.stringify(request));
+    const result = await cedarling.authorize(JSON.stringify(request));
     try {
       console.log(id, result.decision ? "allow" : "deny");
       const logs = cedarling.getLogsByRequestId(result.request_id);
@@ -273,7 +273,7 @@ outer `try` in the unsigned example.
 
 ```js
 const items = [readDocument("document-1"), readDocument("document-2")];
-const batch = await cedarling.authorizeUnsignedBatch(JSON.stringify({ principal, items }));
+const batch = await cedarling.authorizeBatch(JSON.stringify({ principal, items }));
 try {
   console.log("Batch ID:", batch.batch_id);
   for (const item of batch.results) {

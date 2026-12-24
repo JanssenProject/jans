@@ -12,6 +12,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.OptionalLong;
 import java.util.TreeMap;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.LongAdder;
@@ -32,6 +33,8 @@ import io.jans.lock.service.trace.model.PolicyRecordQuery;
 import io.jans.lock.service.trace.model.ReceiptHead;
 import io.jans.lock.service.trace.model.ReceiptSettlement;
 import io.jans.lock.service.trace.model.RecordIdentity;
+import io.jans.lock.service.trace.model.RetentionCandidate;
+import io.jans.lock.service.trace.model.RetentionOutcome;
 import io.jans.lock.service.trace.model.StoredTraceRecord;
 import io.jans.lock.service.trace.model.TokenRef;
 import io.jans.lock.service.trace.store.TraceStore;
@@ -156,6 +159,17 @@ public class TimingTraceStore implements TraceStore {
 	}
 
 	@Override
+	public Map<ExecutionIdentity, List<StoredTraceRecord>> findRecordsByExecutionsAndKind(
+			Collection<ExecutionIdentity> executions, String eventKind, int limitPerExecution) {
+		long begin = System.nanoTime();
+		try {
+			return delegate.findRecordsByExecutionsAndKind(executions, eventKind, limitPerExecution);
+		} finally {
+			record("findRecordsByExecutionsAndKind", begin);
+		}
+	}
+
+	@Override
 	public List<String> findExecutionAuthorities(String domainId, String traceExecutionId) {
 		long start = System.nanoTime();
 		try {
@@ -228,12 +242,46 @@ public class TimingTraceStore implements TraceStore {
 	}
 
 	@Override
+	public List<StoredTraceRecord> findRecordsByReceiptRange(String domainId, long afterExclusive, long upToInclusive,
+			int limit) {
+		long start = System.nanoTime();
+		try {
+			return delegate.findRecordsByReceiptRange(domainId, afterExclusive, upToInclusive, limit);
+		} finally {
+			record("findRecordsByReceiptRange", start);
+		}
+	}
+
+	@Override
 	public long countRecords(String domainId) {
 		long start = System.nanoTime();
 		try {
 			return delegate.countRecords(domainId);
 		} finally {
 			record("countRecords", start);
+		}
+	}
+
+	// -- evidence retention ---------------------------------------------------------------------
+
+	@Override
+	public List<RetentionCandidate> findRecordsForRetention(long cutoffMs, RetentionCandidate after, int limit) {
+		long start = System.nanoTime();
+		try {
+			return delegate.findRecordsForRetention(cutoffMs, after, limit);
+		} finally {
+			record("findRecordsForRetention", start);
+		}
+	}
+
+	@Override
+	public RetentionOutcome removeRecordContent(String recordKey, long cutoffMs, long removedAtMs)
+			throws TraceStorageException {
+		long start = System.nanoTime();
+		try {
+			return delegate.removeRecordContent(recordKey, cutoffMs, removedAtMs);
+		} finally {
+			record("removeRecordContent", start);
 		}
 	}
 
@@ -283,6 +331,16 @@ public class TimingTraceStore implements TraceStore {
 			return delegate.findReceiptHead(domainId);
 		} finally {
 			record("findReceiptHead", start);
+		}
+	}
+
+	@Override
+	public OptionalLong findLowestPendingReceiptSequence(String domainId, long upToInclusive) {
+		long start = System.nanoTime();
+		try {
+			return delegate.findLowestPendingReceiptSequence(domainId, upToInclusive);
+		} finally {
+			record("findLowestPendingReceiptSequence", start);
 		}
 	}
 

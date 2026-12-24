@@ -292,6 +292,9 @@
       "jansTracePolicyStoreId",
       "jansTracePolicyStoreVersion",
       "jansTraceBundleHash"
+    ],
+    "custom": [
+      "(\"jansTraceDomainId\", \"jansTraceReceiptSeq\")"
     ]
   },
   "jansTraceReceipt": {
@@ -325,7 +328,7 @@
   },
   "__common__": {
     "JSON": [
-      "USING GIN (JSONB_PATH_QUERY_ARRAY(\"$field\", '$[*]'))"
+      "USING GIN (\"$field\")"
     ],
     "fields": [
       "uid"

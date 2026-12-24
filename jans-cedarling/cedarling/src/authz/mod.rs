@@ -1204,6 +1204,7 @@ impl Authz {
             base,
             policystore_id: self.config.policy_store.id.as_str().into(),
             policystore_version: self.config.policy_store.get_store_version().into(),
+            bundle_hash: self.config.policy_store.bundle_hash(),
             principal: metadata.principal.clone(),
             lock_client_id: None,
             action: metadata.action.clone(),
@@ -1644,7 +1645,7 @@ mod trace_record_tests {
     use crate::common::policy_store::test_utils::fixtures;
     use crate::log::{LogStrategy, TEST_LOGGER};
     use crate::trace::test_utils::{CjarStore, dolphin_token, multi_issuer_store};
-    use crate::trace::{Outcome, TraceRecorder};
+    use crate::trace::{DraftQueue, Outcome, TraceRecorder};
     use crate::{
         CustomTokenError, CustomTokenProcessor, LogConfig, LogStorage, LogTtl, LogTypeConfig,
         MemoryLogConfig, ProcessedTokenClaims, TokenInput,
@@ -1722,7 +1723,8 @@ mod trace_record_tests {
     async fn valid_unsigned_decision_is_emitted() {
         let metrics = Arc::new(MetricsCollector::new(MetricsMode::Local));
         let (tx, mut rx) = mpsc::channel(1);
-        let recorder = TraceRecorder::new(Some(tx), TEST_LOGGER.clone(), metrics.clone());
+        let recorder =
+            TraceRecorder::new(DraftQueue::from(tx), TEST_LOGGER.clone(), metrics.clone());
         let rebuilder = rebuilder(TEST_LOGGER.clone(), metrics.clone());
         let authz = bootstrap(
             &rebuilder,
@@ -1770,7 +1772,7 @@ mod trace_record_tests {
     async fn untraceable_store_is_warned_once_when_authz_is_built() {
         let log = memory_log();
         let metrics = Arc::new(MetricsCollector::new(MetricsMode::Disabled));
-        let recorder = TraceRecorder::new(None, log.clone(), metrics.clone());
+        let recorder = TraceRecorder::new(DraftQueue::default(), log.clone(), metrics.clone());
         let rebuilder = rebuilder(log.clone(), metrics);
         let store = parsed_store(&fixtures::minimal_valid().with_version(""))
             .await
@@ -1818,7 +1820,8 @@ mod trace_record_tests {
         for (trace, expected) in [(true, Some("not_emitted_no_endpoint")), (false, None)] {
             let log = memory_log();
             let metrics = Arc::new(MetricsCollector::new(MetricsMode::Disabled));
-            let recorder = trace.then(|| TraceRecorder::new(None, log.clone(), metrics.clone()));
+            let recorder = trace
+                .then(|| TraceRecorder::new(DraftQueue::default(), log.clone(), metrics.clone()));
             let rebuilder = rebuilder(log.clone(), metrics);
             let authz = bootstrap(
                 &rebuilder,
@@ -1882,7 +1885,8 @@ mod trace_record_tests {
     async fn unsigned_batch_of_three_sends_three_drafts_in_order() {
         let metrics = Arc::new(MetricsCollector::new(MetricsMode::Disabled));
         let (tx, mut rx) = mpsc::channel(4);
-        let recorder = TraceRecorder::new(Some(tx), TEST_LOGGER.clone(), metrics.clone());
+        let recorder =
+            TraceRecorder::new(DraftQueue::from(tx), TEST_LOGGER.clone(), metrics.clone());
         let rebuilder = rebuilder(TEST_LOGGER.clone(), metrics);
         let authz = bootstrap(
             &rebuilder,
@@ -1923,7 +1927,8 @@ mod trace_record_tests {
     async fn valid_multi_issuer_decision_is_emitted() {
         let metrics = Arc::new(MetricsCollector::new(MetricsMode::Disabled));
         let (tx, mut rx) = mpsc::channel(1);
-        let recorder = TraceRecorder::new(Some(tx), TEST_LOGGER.clone(), metrics.clone());
+        let recorder =
+            TraceRecorder::new(DraftQueue::from(tx), TEST_LOGGER.clone(), metrics.clone());
         let rebuilder = rebuilder(TEST_LOGGER.clone(), metrics);
         let authz = bootstrap(
             &rebuilder,
@@ -1995,7 +2000,8 @@ mod trace_record_tests {
     async fn custom_token_is_recorded_by_its_issuer_urn() {
         let metrics = Arc::new(MetricsCollector::new(MetricsMode::Disabled));
         let (tx, mut rx) = mpsc::channel(1);
-        let recorder = TraceRecorder::new(Some(tx), TEST_LOGGER.clone(), metrics.clone());
+        let recorder =
+            TraceRecorder::new(DraftQueue::from(tx), TEST_LOGGER.clone(), metrics.clone());
         let rebuilder = rebuilder(TEST_LOGGER.clone(), metrics);
         let authz = bootstrap(
             &rebuilder,
@@ -2048,7 +2054,8 @@ mod trace_record_tests {
     async fn unsigned_batch_records_share_the_trace_context() {
         let metrics = Arc::new(MetricsCollector::new(MetricsMode::Disabled));
         let (tx, mut rx) = mpsc::channel(4);
-        let recorder = TraceRecorder::new(Some(tx), TEST_LOGGER.clone(), metrics.clone());
+        let recorder =
+            TraceRecorder::new(DraftQueue::from(tx), TEST_LOGGER.clone(), metrics.clone());
         let rebuilder = rebuilder(TEST_LOGGER.clone(), metrics);
         let authz = bootstrap(
             &rebuilder,
@@ -2075,7 +2082,8 @@ mod trace_record_tests {
     async fn multi_issuer_batch_records_share_the_trace_context_and_tokens() {
         let metrics = Arc::new(MetricsCollector::new(MetricsMode::Disabled));
         let (tx, mut rx) = mpsc::channel(4);
-        let recorder = TraceRecorder::new(Some(tx), TEST_LOGGER.clone(), metrics.clone());
+        let recorder =
+            TraceRecorder::new(DraftQueue::from(tx), TEST_LOGGER.clone(), metrics.clone());
         let rebuilder = rebuilder(TEST_LOGGER.clone(), metrics);
         let authz = bootstrap(
             &rebuilder,
@@ -2113,7 +2121,8 @@ mod trace_record_tests {
     async fn multi_issuer_batch_item_error_sends_no_draft() {
         let metrics = Arc::new(MetricsCollector::new(MetricsMode::Disabled));
         let (tx, mut rx) = mpsc::channel(4);
-        let recorder = TraceRecorder::new(Some(tx), TEST_LOGGER.clone(), metrics.clone());
+        let recorder =
+            TraceRecorder::new(DraftQueue::from(tx), TEST_LOGGER.clone(), metrics.clone());
         let rebuilder = rebuilder(TEST_LOGGER.clone(), metrics);
         let authz = bootstrap(
             &rebuilder,
@@ -2183,7 +2192,7 @@ mod trace_record_tests {
         let log = memory_log();
         let metrics = Arc::new(MetricsCollector::new(MetricsMode::Disabled));
         let (tx, mut rx) = mpsc::channel(4);
-        let recorder = TraceRecorder::new(Some(tx), log.clone(), metrics.clone());
+        let recorder = TraceRecorder::new(DraftQueue::from(tx), log.clone(), metrics.clone());
         let rebuilder = rebuilder(log.clone(), metrics);
         let authz = bootstrap(
             &rebuilder,
@@ -2215,6 +2224,47 @@ mod trace_record_tests {
     }
 
     #[tokio::test]
+    async fn decision_log_uses_bundle_hash_from_evaluated_store() {
+        let CjarStore {
+            store: first,
+            bundle_hash: first_hash,
+        } = parsed_store(&fixtures::minimal_valid()).await;
+        let CjarStore {
+            store: second,
+            bundle_hash: second_hash,
+        } = parsed_store(&fixtures::minimal_valid().with_version("2.0.0")).await;
+        assert_ne!(first_hash, second_hash);
+
+        let log = memory_log();
+        let rebuilder = rebuilder(
+            log.clone(),
+            Arc::new(MetricsCollector::new(MetricsMode::Disabled)),
+        );
+        let snapshot = bootstrap(&rebuilder, first, None).await;
+        let refreshed = rebuilder
+            .rebuild(second, &snapshot)
+            .await
+            .expect("refreshed Authz should build");
+        log.pop_logs();
+
+        for (authz, expected_hash) in [(&snapshot, first_hash), (&refreshed, second_hash)] {
+            authz
+                .authorize_unsigned(&request(AuthorizeOptions::default()))
+                .expect("the decision should be made");
+            let decision_log = log
+                .pop_logs()
+                .into_iter()
+                .find(|entry| entry["log_kind"] == "Decision")
+                .expect("the decision should be logged");
+            assert_eq!(
+                decision_log["bundle_hash"],
+                json!(expected_hash.to_string()),
+                "the decision should log the digest of the snapshot that evaluated it"
+            );
+        }
+    }
+
+    #[tokio::test]
     async fn refreshed_authz_keeps_recorder() {
         let CjarStore { store: first, .. } = parsed_store(&fixtures::minimal_valid()).await;
         let CjarStore {
@@ -2223,7 +2273,8 @@ mod trace_record_tests {
         } = parsed_store(&fixtures::minimal_valid().with_version("2.0.0")).await;
         let metrics = Arc::new(MetricsCollector::new(MetricsMode::Disabled));
         let (tx, mut rx) = mpsc::channel(1);
-        let recorder = TraceRecorder::new(Some(tx), TEST_LOGGER.clone(), metrics.clone());
+        let recorder =
+            TraceRecorder::new(DraftQueue::from(tx), TEST_LOGGER.clone(), metrics.clone());
         let rebuilder = rebuilder(TEST_LOGGER.clone(), metrics);
         let bootstrap = bootstrap(&rebuilder, first, Some(recorder)).await;
 

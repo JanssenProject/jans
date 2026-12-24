@@ -17,7 +17,6 @@ One row per workflow under `.github/workflows/`. See
 | `build-docker-images.yml` | `workflow_run` (Build: Publish), push/PR, dispatch | build & push the 14 container images to ghcr, cosign-signed. |
 | `build-packages.yml` | `workflow_run` (Build: Publish), dispatch | deb/rpm, Python wheels, Cedarling wasm/python/go/uniffi packages + SLSA provenance. |
 | `build-nightly.yml` | cron 23:00, dispatch | recreate the `nightly` tag/release; call `release-cedarling`. |
-| `build-sandbox.yml` | dispatch | build a branch and deploy to an ephemeral DigitalOcean VM. |
 | `build-docs.yml` | push/PR to docs, release, dispatch | Zensical build published to GitHub Pages, retiring versions past the retention window. |
 | `release-helm-charts.yml` | release, dispatch | package, cosign-sign and publish the Helm charts to the release, GHCR (OCI) and the chart index, with SLSA provenance. |
 | `release-trigger.yml` | dispatch | version bump, tag `v<version>`, create release; call `release-cedarling`. |
@@ -55,6 +54,7 @@ One row per workflow under `.github/workflows/`. See
 |---|---|---|
 | `ops-label.yml` | PR/issue events, dispatch | apply labels, add issues to the project board. |
 | `ops-pr-ref-issue.yml` | PR opened, dispatch | ensure each PR references an open issue. |
+| `ops-pr-close-autocreated-issue.yml` | PR closed | close the issue auto-created for that PR. |
 | `ops-sync-tf.yml` | push main (tf paths), `workflow_call`, dispatch | rsync `terraform-provider-jans/` onto the downstream mirror repo (its `.github/` excluded); with a `tag` input, push that tag to cut the registry release. |
 | `ops-cache-cleanup.yml` | PR closed, dispatch | delete Actions caches for the branch. |
 | `ops-runs-cleanup.yml` | cron every 2 days, dispatch | prune old workflow runs. |

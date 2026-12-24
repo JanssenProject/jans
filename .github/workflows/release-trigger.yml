@@ -42,13 +42,18 @@ concurrency:
   group: release-trigger-${{ github.event.inputs.version }}
   cancel-in-progress: false
 
+env:
+  INPUT_DOCKER_SUFFIX: ${{ github.event.inputs.docker_suffix }}
+  INPUT_REF: ${{ github.event.inputs.ref }}
+  INPUT_VERSION: ${{ github.event.inputs.version }}
+
 jobs:
   bump-and-tag:
     if: github.repository == 'JanssenProject/jans'
     runs-on: ubuntu-22.04
     steps:
     - name: Harden Runner
-      uses: step-security/harden-runner@8d3c67de8e2fe68ef647c8db1e6a09f647780f40 # v2.19.0
+      uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
       with:
         egress-policy: audit
 
@@ -80,8 +85,8 @@ jobs:
 
     - name: Refuse if tag already exists
       run: |
-        if git ls-remote --tags origin "refs/tags/v${{ github.event.inputs.version }}" | grep -q .; then
-          echo "::error::tag v${{ github.event.inputs.version }} already exists on origin"
+        if git ls-remote --tags origin "refs/tags/v${INPUT_VERSION}" | grep -q .; then
+          echo "::error::tag v${INPUT_VERSION} already exists on origin"
           exit 1
         fi
 
@@ -95,12 +100,12 @@ jobs:
         if [[ "${{ github.event.inputs.pin_source_sha }}" == "true" ]]; then
           EXTRA="--pin-source-sha $(git rev-parse HEAD)"
         fi
-        python3 automation/release/version_bump.py "${{ github.event.inputs.version }}" \
-          --docker-suffix "${{ github.event.inputs.docker_suffix }}" $EXTRA
+        python3 automation/release/version_bump.py "${INPUT_VERSION}" \
+          --docker-suffix "${INPUT_DOCKER_SUFFIX}" $EXTRA
 
     # Safety net: abort BEFORE committing/pushing if any owned version was missed.
     - name: Verify the tree is fully bumped
-      run: python3 automation/release/version_bump.py "${{ github.event.inputs.version }}" --verify
+      run: python3 automation/release/version_bump.py "${INPUT_VERSION}" --verify
 
     - name: Assert HEAD is detached
       run: |
@@ -115,17 +120,17 @@ jobs:
         git config user.name "jans-release-bot"
         git config user.email "mo@gluu.org"
         git add -A
-        git commit -m "release: v${{ github.event.inputs.version }}"
+        git commit -m "release: v${INPUT_VERSION}"
         SHA="$(git rev-parse HEAD)"
         echo "sha=${SHA}" >> "$GITHUB_OUTPUT"
-        git tag -a "v${{ github.event.inputs.version }}" -m "Janssen v${{ github.event.inputs.version }}"
+        git tag -a "v${INPUT_VERSION}" -m "Janssen v${INPUT_VERSION}"
 
     - name: Push ONLY the tag (main is never pushed)
       if: ${{ github.event.inputs.dry_run != 'true' }}
       run: |
         # Single fully-qualified tag refspec. NEVER push a branch / HEAD / --all / --follow-tags.
         git symbolic-ref -q HEAD >/dev/null && { echo "::error::HEAD not detached"; exit 1; }
-        git push origin "refs/tags/v${{ github.event.inputs.version }}"
+        git push origin "refs/tags/v${INPUT_VERSION}"
 
     - name: Create the GitHub Release on the tag
       if: ${{ github.event.inputs.dry_run != 'true' }}
@@ -134,22 +139,22 @@ jobs:
       run: |
         # build-publish.yml uploads WAR/jar assets to this release, so it must exist.
         # --target is the bump commit (already on origin via the tag), not a branch.
-        gh release create "v${{ github.event.inputs.version }}" \
-          --title "v${{ github.event.inputs.version }}" \
+        gh release create "v${INPUT_VERSION}" \
+          --title "v${INPUT_VERSION}" \
           --target "${{ steps.commit.outputs.sha }}" \
           --generate-notes
 
     - name: Summary
       if: always()
       run: |
-        echo "## Release v${{ github.event.inputs.version }}" >> "$GITHUB_STEP_SUMMARY"
+        echo "## Release v${INPUT_VERSION}" >> "$GITHUB_STEP_SUMMARY"
         echo "" >> "$GITHUB_STEP_SUMMARY"
-        echo "- Source ref: \`${{ github.event.inputs.ref }}\`" >> "$GITHUB_STEP_SUMMARY"
+        echo "- Source ref: \`${INPUT_REF}\`" >> "$GITHUB_STEP_SUMMARY"
         echo "- Dry run: \`${{ github.event.inputs.dry_run }}\`" >> "$GITHUB_STEP_SUMMARY"
         if [[ "${{ github.event.inputs.dry_run }}" == "true" ]]; then
           echo "- Bumped + verified only; no tag pushed." >> "$GITHUB_STEP_SUMMARY"
         else
-          echo "- Pushed tag \`v${{ github.event.inputs.version }}\` and created its release." >> "$GITHUB_STEP_SUMMARY"
+          echo "- Pushed tag \`v${INPUT_VERSION}\` and created its release." >> "$GITHUB_STEP_SUMMARY"
           echo "- \`main\` was not modified." >> "$GITHUB_STEP_SUMMARY"
         fi
 

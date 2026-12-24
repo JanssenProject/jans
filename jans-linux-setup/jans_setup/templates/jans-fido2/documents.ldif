@@ -4,7 +4,7 @@ objectClass: jansDocument
 creationDate: %(fido_document_creation_date)s
 description: mdsCertsFolder
 displayName: mdsCertsFolder
-document: %(fido_document_certs_base64)s
+jansDocumentBin::%(fido_document_certs_base64)s
 inum: %(fido_document_certs_inum)s
 jansEnabled: true
 jansFilePath: %(fido_document_certs_dir)s
@@ -30,7 +30,7 @@ objectClass: jansDocument
 creationDate: %(fido_document_creation_date)s
 description: yubico-u2f-ca-cert.crt
 displayName: yubico-u2f-ca-cert.crt
-document: %(yubico_u2f_ca_cert_base64)s
+jansDocumentBin::%(yubico_u2f_ca_cert_base64)s
 inum: %(yubico_u2f_ca_cert_inum)s
 jansEnabled: true
 jansFilePath: %(fido_document_authenticator_cert_dir)s
@@ -43,7 +43,7 @@ objectClass: jansDocument
 creationDate: %(fido_document_creation_date)s
 description: HyperFIDO_CA_Cert_V1.pem
 displayName: HyperFIDO_CA_Cert_V1.pem
-document: %(HyperFIDO_CA_Cert_V1_base64)s
+jansDocumentBin::%(HyperFIDO_CA_Cert_V1_base64)s
 inum: %(HyperFIDO_CA_Cert_V1_inum)s
 jansEnabled: true
 jansFilePath: %(fido_document_authenticator_cert_dir)s
@@ -56,7 +56,7 @@ objectClass: jansDocument
 creationDate: %(fido_document_creation_date)s
 description: HyperFIDO_CA_Cert_V2.pem
 displayName: HyperFIDO_CA_Cert_V2.pem
-document: %(HyperFIDO_CA_Cert_V2_base64)s
+jansDocumentBin::%(HyperFIDO_CA_Cert_V2_base64)s
 inum: %(HyperFIDO_CA_Cert_V2_inum)s
 jansEnabled: true
 jansFilePath: %(fido_document_authenticator_cert_dir)s
@@ -69,7 +69,7 @@ objectClass: jansDocument
 creationDate: %(fido_document_creation_date)s
 description: Apple_WebAuthn_Root_CA.pem
 displayName: Apple_WebAuthn_Root_CA.pem
-document: %(Apple_WebAuthn_Root_CA_base64)s
+jansDocumentBin::%(Apple_WebAuthn_Root_CA_base64)s
 inum: %(Apple_WebAuthn_Root_CA_inum)s
 jansEnabled: true
 jansFilePath: %(fido_document_certs_dir)s

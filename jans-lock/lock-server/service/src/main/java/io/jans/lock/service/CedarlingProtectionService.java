@@ -150,7 +150,7 @@ public class CedarlingProtectionService extends io.jans.core.cedarling.service.C
                     return AuthorizationOutcome.denied(policyFailure);
                 }
 
-                return AuthorizationOutcome.allowed(new AuthenticatedClient(clientIdFromClaims(claims), true));
+                return AuthorizationOutcome.allowed(new AuthenticatedClient(clientIdFromClaims(claims), true, claims.getClaimAsStringList("scope")));
             }
 
             // See section 3.12 RFC 7644

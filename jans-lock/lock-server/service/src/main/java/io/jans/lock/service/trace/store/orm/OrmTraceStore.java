@@ -17,6 +17,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.OptionalLong;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -30,6 +31,7 @@ import io.jans.lock.model.trace.entity.TraceProducerKeyEntry;
 import io.jans.lock.model.trace.entity.TraceReceiptEntry;
 import io.jans.lock.model.trace.entity.TraceReceiptState;
 import io.jans.lock.model.trace.entity.TraceRecordEntry;
+import io.jans.lock.model.trace.entity.TraceRecordRetentionEntry;
 import io.jans.lock.service.trace.error.DuplicateEntryException;
 import io.jans.lock.service.trace.error.TraceStorageException;
 import io.jans.lock.service.trace.model.ChainIdentity;
@@ -41,6 +43,8 @@ import io.jans.lock.service.trace.model.PolicyRecordQuery;
 import io.jans.lock.service.trace.model.ReceiptHead;
 import io.jans.lock.service.trace.model.ReceiptSettlement;
 import io.jans.lock.service.trace.model.RecordIdentity;
+import io.jans.lock.service.trace.model.RetentionCandidate;
+import io.jans.lock.service.trace.model.RetentionOutcome;
 import io.jans.lock.service.trace.model.StoredTraceRecord;
 import io.jans.lock.service.trace.model.TokenRef;
 import io.jans.lock.service.trace.store.PolicyReleaseServed;
@@ -86,10 +90,14 @@ public class OrmTraceStore implements TraceStore {
 
 	static final int CHAIN_POSITION_LOOKUP_BATCH = 100;
 
+	static final int EXECUTION_LOOKUP_BATCH = 50;
+
 	/** Rows (receipts plus records) one {@code insertIngestBatch} may write: the ORM batch guard. */
 	public static final int MAX_INGEST_BATCH_ROWS = SqlOperationService.MAX_BATCH_INSERT_SIZE;
 
 	private static final int POLICY_SCAN_BATCH = 100;
+
+	static final int PENDING_SCAN_BATCH = 32;
 	private static final String ATTR_RECEIPT_HASH = "jansTraceReceiptHash";
 	private static final String ATTR_RECEIPT_STATE = "jansTraceReceiptState";
 	private static final String ATTR_RECEIVED_AT_MS = "jansTraceReceivedAtMs";
@@ -98,6 +106,10 @@ public class OrmTraceStore implements TraceStore {
 	private static final String ATTR_POLICY_STORE_VERSION = "jansTracePolicyStoreVersion";
 	private static final String ATTR_BUNDLE_HASH = "jansTraceBundleHash";
 	private static final String ATTR_LAST_SERVED_AT_MS = "jansTraceLastServedAtMs";
+	private static final String ATTR_RETENTION_KEY_MS = "jansTraceRetentionKeyMs";
+
+	/** The retention scan reads no record content. */
+	private static final String[] RETENTION_SCAN_ATTRIBUTES = { ATTR_ID, ATTR_DOMAIN_ID, ATTR_RETENTION_KEY_MS };
 
 	/**
 	 * Bound on {@code settleReceipt}/{@code revokeProducerKey}'s internal, caller-invisible
@@ -278,9 +290,78 @@ public class OrmTraceStore implements TraceStore {
 		String key = traceKeys.executionKey(exec);
 		Filter filter = Filter.createANDFilter(Filter.createEqualityFilter(ATTR_DOMAIN_ID, exec.getDomainId()),
 				Filter.createEqualityFilter(ATTR_EXEC_KEY, key), Filter.createEqualityFilter(ATTR_EVENT_KIND, eventKind));
-		List<TraceRecordEntry> entries = persistenceEntryManager.findEntries(recordsBase(), TraceRecordEntry.class,
-				filter, null, ATTR_RECEIPT_SEQ, SortOrder.ASCENDING, 0, limit, limit);
+		List<TraceRecordEntry> entries;
+		try {
+			entries = persistenceEntryManager.findEntries(recordsBase(), TraceRecordEntry.class, filter, null,
+					ATTR_RECEIPT_SEQ, SortOrder.ASCENDING, 0, limit, limit);
+		} catch (BasePersistenceException e) {
+			throw new TraceStorageException("read_failed", "Failed to read " + eventKind + " records of an execution", e);
+		}
 		return toStoredList(exec.getDomainId(), entries);
+	}
+
+	/*
+	 * One OR query over the indexed execution key per chunk, sorted by receipt sequence and capped at
+	 * chunk size * limitPerExecution rows. The cap is a prefix of the global order, so an execution with
+	 * limitPerExecution rows in it has its true first rows. If the cap is hit, only the executions with
+	 * fewer rows are read again, one bounded query each: the rows of one execution cannot hide another.
+	 * The exact execution identity of each row decides where it belongs, which drops rows matched for
+	 * another spelling of the domain by a case-insensitive collation.
+	 */
+	@Override
+	public Map<ExecutionIdentity, List<StoredTraceRecord>> findRecordsByExecutionsAndKind(
+			Collection<ExecutionIdentity> executions, String eventKind, int limitPerExecution) {
+		Map<ExecutionIdentity, List<StoredTraceRecord>> result = new LinkedHashMap<>();
+		if (limitPerExecution <= 0) {
+			return result;
+		}
+		List<ExecutionIdentity> distinct = new ArrayList<>(new LinkedHashSet<>(executions));
+		for (int from = 0; from < distinct.size(); from += EXECUTION_LOOKUP_BATCH) {
+			List<ExecutionIdentity> chunk = distinct.subList(from,
+					Math.min(distinct.size(), from + EXECUTION_LOOKUP_BATCH));
+			Set<ExecutionIdentity> requested = new LinkedHashSet<>(chunk);
+			List<Filter> keyFilters = chunk.stream()
+					.map(exec -> Filter.createEqualityFilter(ATTR_EXEC_KEY, traceKeys.executionKey(exec)))
+					.collect(Collectors.toList());
+			Filter filter = Filter.createANDFilter(Filter.createORFilter(keyFilters),
+					Filter.createEqualityFilter(ATTR_EVENT_KIND, eventKind));
+			int cap = chunk.size() * limitPerExecution;
+			List<TraceRecordEntry> entities;
+			try {
+				entities = persistenceEntryManager.findEntries(recordsBase(), TraceRecordEntry.class, filter, null,
+						ATTR_RECEIPT_SEQ, SortOrder.ASCENDING, 0, cap, cap);
+			} catch (BasePersistenceException e) {
+				throw new TraceStorageException("read_failed",
+						"Failed to read bootstraps of " + chunk.size() + " executions", e);
+			}
+			Map<ExecutionIdentity, List<StoredTraceRecord>> found = new LinkedHashMap<>();
+			for (TraceRecordEntry entity : entities) {
+				StoredTraceRecord stored = TraceEntityMapper.toStoredTraceRecord(entity);
+				if (requested.contains(stored.getExecution())) {
+					List<StoredTraceRecord> list = found.computeIfAbsent(stored.getExecution(),
+							e -> new ArrayList<>());
+					if (list.size() < limitPerExecution) {
+						list.add(stored);
+					}
+				}
+			}
+			if (entities.size() >= cap) {
+				for (ExecutionIdentity exec : chunk) {
+					List<StoredTraceRecord> list = found.get(exec);
+					if (list == null || list.size() < limitPerExecution) {
+						List<StoredTraceRecord> exact = findRecordsByExecutionAndKind(exec, eventKind,
+								limitPerExecution);
+						if (exact.isEmpty()) {
+							found.remove(exec);
+						} else {
+							found.put(exec, exact);
+						}
+					}
+				}
+			}
+			result.putAll(found);
+		}
+		return result;
 	}
 
 	@Override
@@ -459,6 +540,52 @@ public class OrmTraceStore implements TraceStore {
 		return sorted;
 	}
 
+	/*
+	 * A case-insensitive collation can match rows of a domain id spelled differently, and the limit
+	 * applies before toStoredList drops them, so the scan goes on until the exact domain fills the
+	 * page. The domain has at most one record per receipt sequence. When a full batch ends on a
+	 * sequence without an exact-domain row, the limit may have cut that row, so that sequence is
+	 * read on its own.
+	 */
+	@Override
+	public List<StoredTraceRecord> findRecordsByReceiptRange(String domainId, long afterExclusive, long upToInclusive,
+			int limit) {
+		if (limit <= 0 || afterExclusive >= upToInclusive) {
+			return Collections.emptyList();
+		}
+		Filter domain = Filter.createEqualityFilter(ATTR_DOMAIN_ID, domainId);
+		List<StoredTraceRecord> result = new ArrayList<>();
+		long lower = afterExclusive + 1;
+		try {
+			while (result.size() < limit) {
+				int batch = limit - result.size();
+				Filter range = Filter.createANDFilter(domain, Filter.createGreaterOrEqualFilter(ATTR_RECEIPT_SEQ, lower),
+						Filter.createLessOrEqualFilter(ATTR_RECEIPT_SEQ, upToInclusive));
+				List<TraceRecordEntry> entries = persistenceEntryManager.findEntries(recordsBase(),
+						TraceRecordEntry.class, range, null, ATTR_RECEIPT_SEQ, SortOrder.ASCENDING, 0, batch, batch);
+				result.addAll(toStoredList(domainId, entries));
+				if (entries.size() < batch) {
+					break;
+				}
+				long boundary = entries.get(entries.size() - 1).getReceiptSeq();
+				boolean boundaryRead = entries.stream()
+						.anyMatch(entry -> entry.getReceiptSeq() == boundary && domainId.equals(entry.getDomainId()));
+				if (!boundaryRead) {
+					Filter group = Filter.createANDFilter(domain, Filter.createEqualityFilter(ATTR_RECEIPT_SEQ, boundary));
+					result.addAll(toStoredList(domainId,
+							persistenceEntryManager.findEntries(recordsBase(), TraceRecordEntry.class, group)));
+				}
+				if (boundary >= upToInclusive) {
+					break;
+				}
+				lower = boundary + 1;
+			}
+		} catch (BasePersistenceException e) {
+			throw new TraceStorageException("read_failed", "Failed to read records by receipt range", e);
+		}
+		return result.size() > limit ? new ArrayList<>(result.subList(0, limit)) : result;
+	}
+
 	@Override
 	public List<StoredTraceRecord> findRecordsByPolicy(String domainId, PolicyRecordQuery query, int start, int count) {
 		if (count <= 0) {
@@ -562,6 +689,136 @@ public class OrmTraceStore implements TraceStore {
 	public long countRecords(String domainId) {
 		Filter filter = Filter.createEqualityFilter(ATTR_DOMAIN_ID, domainId);
 		return persistenceEntryManager.countEntries(recordsBase(), TraceRecordEntry.class, filter);
+	}
+
+	// -- evidence retention ---------------------------------------------------------------------
+
+	/*
+	 * Keyset page in (scan key, record key) order, in at most three bounded queries, none of which relies
+	 * on a secondary sort of the ORM. The scan key holds received_at while the row has content and is
+	 * cleared with it, so tombstones are never visited. jans-orm has no strict less-than or greater-than
+	 * filter: milliseconds are integral, so "< cutoffMs" is "<= cutoffMs - 1", and "key > k" is
+	 * "key >= k and not key = k".
+	 *
+	 * 1. With a cursor: the rest of the cursor millisecond, jansId above the cursor key, sorted by jansId.
+	 * 2. If the page is not full: the rows of later milliseconds, sorted by the scan key. Rows before the
+	 *    last millisecond of this read are complete groups and are ordered by record key in memory.
+	 * 3. If query 2 was full: the rows of its last millisecond, sorted by jansId, which decide which of
+	 *    them enter the page, because query 2 cuts that millisecond in an arbitrary order.
+	 *
+	 * Record keys are lowercase hex, so the database and Java agree on their order. Every filter stays on
+	 * the indexed scan key, with a range on the primary key inside one millisecond.
+	 */
+	@Override
+	public List<RetentionCandidate> findRecordsForRetention(long cutoffMs, RetentionCandidate after, int limit) {
+		if (limit <= 0) {
+			return Collections.emptyList();
+		}
+		long upperMs = cutoffMs - 1;
+		List<RetentionCandidate> page = new ArrayList<>();
+		long windowStart = Long.MIN_VALUE;
+		if (after != null) {
+			if (after.getRetentionKeyMs() > upperMs) {
+				return Collections.emptyList();
+			}
+			Filter sameMs = Filter.createANDFilter(
+					Filter.createEqualityFilter(ATTR_RETENTION_KEY_MS, after.getRetentionKeyMs()),
+					Filter.createGreaterOrEqualFilter(ATTR_ID, after.getRecordKey()),
+					Filter.createNOTFilter(Filter.createEqualityFilter(ATTR_ID, after.getRecordKey())));
+			page.addAll(retentionRows(sameMs, ATTR_ID, limit));
+			windowStart = after.getRetentionKeyMs() + 1;
+		}
+		int remaining = limit - page.size();
+		if (remaining > 0 && windowStart <= upperMs) {
+			Filter window = Filter.createANDFilter(Filter.createGreaterOrEqualFilter(ATTR_RETENTION_KEY_MS, windowStart),
+					Filter.createLessOrEqualFilter(ATTR_RETENTION_KEY_MS, upperMs));
+			List<RetentionCandidate> byKey = retentionRows(window, ATTR_RETENTION_KEY_MS, remaining);
+			if (byKey.size() < remaining) {
+				page.addAll(sortByKeyThenRecord(byKey));
+			} else {
+				long lastMs = byKey.get(byKey.size() - 1).getRetentionKeyMs();
+				List<RetentionCandidate> complete = new ArrayList<>(byKey);
+				complete.removeIf(row -> row.getRetentionKeyMs() == lastMs);
+				page.addAll(sortByKeyThenRecord(complete));
+				Filter lastGroup = Filter.createEqualityFilter(ATTR_RETENTION_KEY_MS, lastMs);
+				page.addAll(retentionRows(lastGroup, ATTR_ID, remaining - complete.size()));
+			}
+		}
+		return page;
+	}
+
+	private List<RetentionCandidate> retentionRows(Filter filter, String sortBy, int limit) {
+		List<TraceRecordRetentionEntry> entries;
+		try {
+			entries = persistenceEntryManager.findEntries(recordsBase(), TraceRecordRetentionEntry.class, filter,
+					RETENTION_SCAN_ATTRIBUTES, sortBy, SortOrder.ASCENDING, 0, limit, limit);
+		} catch (BasePersistenceException e) {
+			throw new TraceStorageException("read_failed", "Failed to read records due for evidence retention", e);
+		}
+		List<RetentionCandidate> result = new ArrayList<>(entries.size());
+		for (TraceRecordRetentionEntry entry : entries) {
+			if (entry.getId() != null && entry.getRetentionKeyMs() != null) {
+				result.add(new RetentionCandidate(entry.getId(), entry.getDomainId(), entry.getRetentionKeyMs()));
+			}
+		}
+		return result;
+	}
+
+	private static List<RetentionCandidate> sortByKeyThenRecord(List<RetentionCandidate> rows) {
+		List<RetentionCandidate> sorted = new ArrayList<>(rows);
+		sorted.sort(Comparator.comparingLong(RetentionCandidate::getRetentionKeyMs)
+				.thenComparing(RetentionCandidate::getRecordKey));
+		return sorted;
+	}
+
+	/*
+	 * Reads and writes only the attributes of TraceRecordRetentionEntry, so the update sets NULL in the
+	 * content columns and the scan key, sets the removal time and keeps every other column. The version
+	 * check makes it a compare-and-swap against updateRecordFlags and against other replicas.
+	 */
+	@Override
+	public RetentionOutcome removeRecordContent(String recordKey, long cutoffMs, long removedAtMs)
+			throws TraceStorageException {
+		String dn = TraceKeys.recordDn(baseDn(), recordKey);
+		for (int attempt = 1; attempt <= INTERNAL_CAS_RETRY_LIMIT; attempt++) {
+			TraceRecordRetentionEntry entry;
+			try {
+				entry = persistenceEntryManager.find(dn, TraceRecordRetentionEntry.class, null);
+			} catch (EntryPersistenceException e) {
+				if (!persistenceEntryManager.contains(dn, TraceRecordRetentionEntry.class)) {
+					return RetentionOutcome.NOT_FOUND;
+				}
+				throw new TraceStorageException("read_failed", "Failed to read record " + recordKey, e);
+			}
+			if (entry.getRemovedAtMs() != null) {
+				return RetentionOutcome.ALREADY_REMOVED;
+			}
+			if (entry.getRetentionKeyMs() == null || entry.getRetentionKeyMs() > cutoffMs - 1) {
+				return RetentionOutcome.NOT_DUE;
+			}
+			entry.setAssertion(null);
+			entry.setTokenKeys(null);
+			entry.setIndexKeys(null);
+			entry.setPolicyStoreId(null);
+			entry.setPolicyStoreVersion(null);
+			entry.setBundleHash(null);
+			entry.setRetentionKeyMs(null);
+			entry.setRemovedAtMs(removedAtMs);
+			try {
+				persistenceEntryManager.updateWithVersion(entry);
+				return RetentionOutcome.REMOVED;
+			} catch (VersionMismatchException e) {
+				log.debug("TRACE record {} version conflict removing content, re-reading (attempt {}/{})", recordKey,
+						attempt, INTERNAL_CAS_RETRY_LIMIT);
+			} catch (EntryPersistenceException e) {
+				if (!persistenceEntryManager.contains(dn, TraceRecordRetentionEntry.class)) {
+					return RetentionOutcome.NOT_FOUND;
+				}
+				throw new TraceStorageException("merge_failed", "Failed to remove content of record " + recordKey, e);
+			}
+		}
+		throw new TraceStorageException(TraceStore.VERSION_CONFLICT_REASON, "Failed to remove content of record "
+				+ recordKey + " after " + INTERNAL_CAS_RETRY_LIMIT + " retries");
 	}
 
 	/**
@@ -709,6 +966,49 @@ public class OrmTraceStore implements TraceStore {
 		TraceReceiptEntry entity = heads.get(0);
 		return Optional.of(new ReceiptHead(entity.getReceiptSeq() == null ? 0L : entity.getReceiptSeq(),
 				entity.getReceiptHash()));
+	}
+
+	/*
+	 * Skips PENDING receipts that a case-insensitive collation matched for another spelling of the
+	 * domain, in the same way as findRecordsByReceiptRange.
+	 */
+	@Override
+	public OptionalLong findLowestPendingReceiptSequence(String domainId, long upToInclusive) {
+		Filter pending = Filter.createANDFilter(Filter.createEqualityFilter(ATTR_DOMAIN_ID, domainId),
+				Filter.createEqualityFilter(ATTR_RECEIPT_STATE, TraceReceiptState.PENDING.name()));
+		long lower = Long.MIN_VALUE;
+		try {
+			while (true) {
+				Filter range = Filter.createANDFilter(pending, Filter.createGreaterOrEqualFilter(ATTR_RECEIPT_SEQ, lower),
+						Filter.createLessOrEqualFilter(ATTR_RECEIPT_SEQ, upToInclusive));
+				List<TraceReceiptEntry> entries = persistenceEntryManager.findEntries(receiptsBase(),
+						TraceReceiptEntry.class, range, new String[] { ATTR_DOMAIN_ID, ATTR_RECEIPT_SEQ },
+						ATTR_RECEIPT_SEQ, SortOrder.ASCENDING, 0, PENDING_SCAN_BATCH, PENDING_SCAN_BATCH);
+				OptionalLong lowest = lowestExactReceipt(domainId, entries);
+				if (lowest.isPresent() || entries.size() < PENDING_SCAN_BATCH) {
+					return lowest;
+				}
+				long boundary = entries.get(entries.size() - 1).getReceiptSeq();
+				Filter group = Filter.createANDFilter(pending, Filter.createEqualityFilter(ATTR_RECEIPT_SEQ, boundary));
+				lowest = lowestExactReceipt(domainId,
+						persistenceEntryManager.findEntries(receiptsBase(), TraceReceiptEntry.class, group));
+				if (lowest.isPresent() || boundary >= upToInclusive) {
+					return lowest;
+				}
+				lower = boundary + 1;
+			}
+		} catch (BasePersistenceException e) {
+			throw new TraceStorageException("read_failed", "Failed to read the lowest pending receipt", e);
+		}
+	}
+
+	private static OptionalLong lowestExactReceipt(String domainId, List<TraceReceiptEntry> ascending) {
+		for (TraceReceiptEntry entry : ascending) {
+			if (entry.getReceiptSeq() != null && domainId.equals(entry.getDomainId())) {
+				return OptionalLong.of(entry.getReceiptSeq());
+			}
+		}
+		return OptionalLong.empty();
 	}
 
 	@Override
