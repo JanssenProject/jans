@@ -186,7 +186,8 @@ public final class StoredTraceRecord {
 
 	/**
 	 * @return the execution the record belongs to, or {@code null} for a record without an execution
-	 *         pair (an {@code AUTHENTICATION_EVENT}); such a record matches no execution lookup
+	 *         pair (a session-scoped kind: {@code AUTHENTICATION_EVENT} or {@code FIDO_CEREMONY}); such a
+	 *         record matches no execution lookup
 	 */
 	public ExecutionIdentity getExecution() {
 		return execution;

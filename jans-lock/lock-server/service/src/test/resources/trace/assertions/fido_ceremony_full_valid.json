@@ -1,0 +1,29 @@
+{
+  "producer": "jans-fido2-node-1",
+  "kid": "jans-fido2-trace-2026-01",
+  "record_id": "6e1d3f5a-2b8c-4d7e-a1f9-3c5b7d9e0f21",
+  "trace": {
+    "eat_profile": "tag:jans.io,2026:trace-v1",
+    "event_kind": "FIDO_CEREMONY",
+    "signed_at": 1700000000,
+    "session_id": "sess-1",
+    "session_issuer": "https://issuer.example.com",
+    "event": {
+      "ceremony_type": "REGISTRATION",
+      "ceremony_outcome": "SUCCESS",
+      "authenticator_attachment": "platform",
+      "credential_id_hash": "sha256:5f2c9a1e7b3d4c6f8a0e2b4d6f8a1c3e5b7d9f0a2c4e6b8d0f1a3c5e7b9d2f4a",
+      "attestation_format": "packed",
+      "aaguid": "adce0002-35bc-c60a-648b-0b25f1f05503",
+      "mds_status": "verified"
+    }
+  },
+  "producer_chain": {
+    "producer_id": "jans-fido2-node-1",
+    "producer_instance_id": "jans-fido2-node-1",
+    "producer_chain_id": "chain-fido-01",
+    "sequence_number": 1,
+    "prev_record_hash": "sha256:0000000000000000000000000000000000000000000000000000000000000000"
+  },
+  "signature": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8gISIjJCUmJygpKissLS4vMDEyMzQ1Njc4OTo7PD0-Pw"
+}

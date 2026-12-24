@@ -41,7 +41,8 @@ public class EventKindValidatorRegistry {
 
 	public EventKindValidatorRegistry() {
 		this(Arrays.asList(new AuthorizationDecisionValidator(), new CapabilityInvokedValidator(),
-				new RuntimeEffectValidator(), new AuthenticationEventValidator(), new ExecutionStartedValidator()));
+				new RuntimeEffectValidator(), new AuthenticationEventValidator(), new ExecutionStartedValidator(),
+				new FidoCeremonyValidator()));
 	}
 
 	/**

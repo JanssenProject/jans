@@ -321,6 +321,33 @@ class ProducerKeyRegistryTest extends BaseLockServiceTest {
 	}
 
 	@Test
+	void testRegister_FidoCeremonyKind_StoredResolvedAndAuthorized() {
+		List<String> kinds = List.of(TraceConstants.EVENT_KIND_FIDO_CEREMONY);
+
+		TraceProducerKeyEntry key = registry.register(DOMAIN, PRODUCER, KID, jwk, kinds, 1000L, null, REGISTERED_BY,
+				1000L);
+
+		assertEquals(kinds, key.getAuthorizedEventKinds());
+		ProducerKeyRegistry.ResolvedKey resolved = registry.resolveForVerification(DOMAIN, PRODUCER, KID, 5000L);
+		assertEquals(kinds, resolved.getAuthorizedEventKinds());
+		registry.requireEventKindAuthorized(resolved, TraceConstants.EVENT_KIND_FIDO_CEREMONY);
+		TraceValidationException ex = assertThrows(TraceValidationException.class,
+				() -> registry.requireEventKindAuthorized(resolved, TraceConstants.EVENT_KIND_AUTHENTICATION_EVENT));
+		assertEquals(TraceErrorResponseType.UNKNOWN_PRODUCER_KEY, ex.getErrorId());
+		assertEquals(ProducerKeyRegistry.REASON_EVENT_KIND_NOT_AUTHORIZED, ex.getReason());
+	}
+
+	@Test
+	void testRegister_FidoCeremonyKindWrongCase_InvalidKey() {
+		TraceValidationException ex = assertThrows(TraceValidationException.class, () -> registry.register(DOMAIN,
+				PRODUCER, KID, jwk, List.of("fido_ceremony"), 1000L, null, REGISTERED_BY, 1000L));
+
+		assertEquals(TraceErrorResponseType.INVALID_KEY, ex.getErrorId());
+		assertEquals(ProducerKeyRegistry.REASON_AUTHORIZED_EVENT_KINDS, ex.getReason());
+		assertTrue(registry.list(DOMAIN, null).isEmpty());
+	}
+
+	@Test
 	void testRegister_AuthorizedEventKindsInvalid_InvalidKeyAndNothingStored() {
 		List<List<String>> invalid = new java.util.ArrayList<>();
 		invalid.add(null);

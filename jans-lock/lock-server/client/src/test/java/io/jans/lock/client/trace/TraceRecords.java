@@ -14,8 +14,8 @@ import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 
 /**
- * Builds and signs MVP+1 TRACE assertions of the five event kinds for the investigation tests
- * ({@code TraceInvestigationEndToEndTest}). Only the members the Lock validators require are set;
+ * Builds and signs MVP+1 TRACE assertions for the stand tests ({@code TraceInvestigationEndToEndTest},
+ * {@code TraceFidoCeremonyStandTest}). Only the members the Lock validators require are set;
  * {@link TraceAssertions} keeps the two kinds the MVP end-to-end test uses.
  */
 public final class TraceRecords {
@@ -23,6 +23,8 @@ public final class TraceRecords {
 	public static final String RELATIONSHIP_AUTHORIZED = "authorized";
 
 	public static final String RELATIONSHIP_AUTHENTICATED_BY = "authenticated_by";
+
+	private static final String FIDO_CEREMONY = "FIDO_CEREMONY";
 
 	private static final ObjectMapper MAPPER = new ObjectMapper();
 
@@ -72,6 +74,11 @@ public final class TraceRecords {
 		return new Builder("CAPABILITY_INVOKED");
 	}
 
+	/** A {@code FIDO_CEREMONY} in the jans-fido2 form: no subject; set the session pair with {@link Builder#session}. */
+	public static Builder fidoCeremony() {
+		return new Builder(FIDO_CEREMONY).withoutSubject();
+	}
+
 	public static final class Builder {
 
 		private static final String ACTION = "Acme::Action::\"Pay\"";
@@ -97,6 +104,9 @@ public final class TraceRecords {
 		private TokenRef sourceToken;
 		private TokenRef issuedToken;
 		private String resourceId;
+		private boolean withSubject = true;
+		private String ceremonyType = "REGISTRATION";
+		private String ceremonyOutcome = "SUCCESS";
 		private final List<TokenRef> tokens = new ArrayList<>();
 		private final List<String[]> parents = new ArrayList<>();
 
@@ -123,6 +133,11 @@ public final class TraceRecords {
 		public Builder execution(String executionId, String executionAuthority) {
 			this.executionId = executionId;
 			this.executionAuthority = executionAuthority;
+			return this;
+		}
+
+		private Builder withoutSubject() {
+			this.withSubject = false;
 			return this;
 		}
 
@@ -159,6 +174,13 @@ public final class TraceRecords {
 			return this;
 		}
 
+		/** The {@code ceremony_type} and {@code ceremony_outcome} of a FIDO ceremony. */
+		public Builder ceremony(String type, String outcome) {
+			this.ceremonyType = type;
+			this.ceremonyOutcome = outcome;
+			return this;
+		}
+
 		public Builder tokens(List<TokenRef> tokens) {
 			this.tokens.addAll(tokens);
 			return this;
@@ -187,7 +209,7 @@ public final class TraceRecords {
 				trace.put("session_id", sessionId);
 				trace.put("session_issuer", sessionIssuer);
 			}
-			ObjectNode subject = trace.putObject("subject");
+			ObjectNode subject = withSubject ? trace.putObject("subject") : MAPPER.createObjectNode();
 			ObjectNode event = trace.putObject("event");
 			fillKind(trace, subject, event);
 			if (!tokens.isEmpty()) {
@@ -258,6 +280,10 @@ public final class TraceRecords {
 					target.put("resource_type", RESOURCE_TYPE);
 					target.put("resource_id", resourceId);
 				}
+				break;
+			case FIDO_CEREMONY:
+				event.put("ceremony_type", ceremonyType);
+				event.put("ceremony_outcome", ceremonyOutcome);
 				break;
 			default:
 				throw new IllegalStateException("Unsupported event kind " + eventKind);
