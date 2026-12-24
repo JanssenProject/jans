@@ -134,7 +134,7 @@ With `authorize_multi_issuer`, the app passes one or more JWTs from trusted issu
 such as identity providers, hardware platforms, and federations. By default, the Cedarling
 verifies each token itself. The decision then depends on signed evidence from the issuers
 instead of the app's assertion. Use `authorize_multi_issuer` for federation, API gateways
-that accept tokens from more than one identity providers, and decisions that depend on capabilities
+that accept tokens from more than one identity provider, and decisions that depend on capabilities
 asserted by different issuers.
 
 Validation includes checking the signature against a list of trusted issuers and validating the
