@@ -684,15 +684,15 @@ request := cedarling_go.RequestUnsigned{
 }
 ```
 
-## Custom Policies per Request
+## Custom policies per request
 
-A host that serves many tenants or agents can pass extra policies with a request, without adding them to the shared policy store. Cedar decides as if they were part of the store for that request:
+A multi-tenant host can pass extra policies with a request, without adding them to the shared policy store. Cedar decides as if they were part of the store for that request:
 
 - any satisfied `forbid`, from the store or the custom set, gives Deny;
 - otherwise any satisfied `permit`, from either, gives Allow;
 - otherwise Deny.
 
-This is available in the Rust API only. All four request types have an optional `custom_policies` field and a `with_custom_policies` builder; a batch applies one set to all its items. The field is not part of the JSON form of a request.
+The Rust API supports custom policies, but the language bindings do not. The unsigned and multi-issuer requests, single and batch, have an optional `custom_policies` field and a `with_custom_policies` builder. A batch applies one set to all its items. The field is not part of the JSON form of a request.
 
 ```rust
 let policies = CustomPolicies::compile(
@@ -718,19 +718,21 @@ let result = cedarling.authorize(request).await?;
 
 ### Compiling a set
 
-`CustomPolicies::compile(set_id, policy_text)` takes Cedar policy text and returns a handle. Compiling parses the whole text, so do it outside the request path: at startup, when a tenant is added, and when its text changes. Keep one handle per tenant and pass a clone with each request; cloning does not copy the policies. A handle needs no `Cedarling` instance, works with several of them, and stays valid when the policy store is refreshed.
+`CustomPolicies::compile(set_id, policy_text)` takes Cedar policy text and returns a handle. Compiling parses the whole text, so do it outside the request path: at startup and when a tenant's text changes. Keep one handle per tenant and pass a clone with each request. Cloning does not copy the policies. A handle does not depend on a `Cedarling` instance: you can use one handle with different instances, and a policy store refresh does not affect it.
 
-- `set_id` must not be empty and may contain only alphanumerics, `_`, `-` and `:`.
-- Each policy gets the id `{set_id}/{id}`, where `id` is its `@id("...")` annotation. The same characters are allowed as in `set_id`, and an id can be used only once.
-- Put `@id` on every policy. Without it Cedar numbers the policies by position (`policy0`, `policy1`, ...), so the ids in results and logs change when the text changes.
-- The text must hold at least one policy, and no templates.
-- Policies are not checked against the schema. A policy that fails to evaluate is skipped and reported in `diagnostics().errors()`, as for store policies.
+- `set_id` must consist of one or more alphanumerics, `_`, `-` or `:`.
+- Each policy gets the id `{set_id}/{id}`, where `id` is its `@id("...")` annotation. An `id` follows the same character rule as `set_id` and must be unique in the set.
+- Put `@id` on every policy. Without it Cedar numbers the policies by position (`policy0`, `policy1`). An edit to the text can then change the ids in results and logs.
+- The text must contain at least one policy, and no templates.
+- Policies are not checked against the schema. Cedar skips a policy that fails with an error and reports it in `diagnostics().errors()`, as for store policies.
 
 Ids with `/` never match the ids of an archive (`.cjar`) or directory store. Legacy JSON and YAML stores accept any id, so avoid `/` there.
 
-A request without a principal, which includes every multi-issuer request, follows the [partial evaluation](#optional-principal-and-partial-evaluation) rules over both sets together: a `forbid` that depends on the principal gives Deny even when a custom `permit` applies.
+The [partial evaluation](#optional-principal-and-partial-evaluation) rules apply to both sets together when a request has no principal, as in every multi-issuer request. A `forbid` that depends on the principal then gives Deny even when a custom `permit` applies.
 
-The ids of custom policies appear in `diagnostics().reason()`, and in the `policy_stats` metrics, which then grow with the number of custom policies that decide requests in an interval. Look up their annotations on the handle (`annotations_map`, `annotation_values`, `annotations_by_policy`); the methods of the same name on `Cedarling` see only the store's policies.
+The ids of custom policies appear in `diagnostics().reason()`, and in the `policy_stats` metrics, which then grow with the number of custom policies that decide requests in an interval. Look up their annotations on the handle (`annotations_map`, `annotation_values`, `annotations_by_policy`). The methods of the same name on `Cedarling` do not return annotations of custom policies.
+
+The [decision log](./cedarling-logs.md#decision-log) identifies the custom set of each request. [TRACE records](./cedarling-trace.md) do not: their `bundle_hash` covers the policy store alone. A replay against that archive can give a different decision. Compare such records with the decision log.
 
 ### Trust model
 
@@ -744,9 +746,9 @@ unless {
 };
 ```
 
-This example is for requests with a principal. Without one, as in every multi-issuer request, a `forbid` that depends on the principal stays undecided and denies all requests; compare token claims in `context.tokens` with the resource instead.
+This example is for requests with a principal. Without one, as in every multi-issuer request, Cedar cannot decide a `forbid` that depends on the principal, and Cedarling denies the request. For those requests, compare token claims in `context.tokens` with the resource instead.
 
-Write such a `forbid` so that it cannot fail to evaluate, as the `has` checks do here: Cedar skips a policy that fails, and a skipped `forbid` denies nothing.
+Write such a `forbid` so that it cannot fail with an error, as the `has` checks do here: Cedar skips a policy that fails, and a skipped `forbid` denies nothing.
 
 ## Policy Introspection
 
