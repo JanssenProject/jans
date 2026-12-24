@@ -17,8 +17,9 @@ devices. At less than 2M in size, it's small enough to load into your browser or
 mobile application. When embedded, the Cedarling avoids slow cloud policy decisions,
 enabling sub-millisecond performance. The Cedarling never fetches data to make a
 decision as this is a performance killer and would make the PDP unreliable. Each request
-contains the action, the resource, the context, and either a principal supplied by the
-app or tokens (for example JWTs) that the Cedarling validates. The app can
+contains the action, the resource, the context, and either an
+[optional principal](./reference/cedarling-authz.md#optional-principal-and-partial-evaluation)
+supplied by the app or tokens (for example JWTs) that the Cedarling validates. The app can
 also push data into the Cedarling ahead of the request.
 
 The Cedarling can be:
@@ -132,8 +133,9 @@ app that supplied the data. Use `authorize` when:
 
 With `authorize_multi_issuer`, the app passes one or more JWTs from trusted issuers
 such as identity providers, hardware platforms, and federations. By default, the Cedarling
-verifies each token itself. The decision then depends on signed evidence from the issuers
-instead of the app's assertion. Use `authorize_multi_issuer` for federation, API gateways
+verifies each token itself. The identity data is then signed evidence from the issuers
+instead of the app's assertion. The app still supplies the action, resource, and context, and
+is responsible for them. Use `authorize_multi_issuer` for federation, API gateways
 that accept tokens from more than one identity provider, and decisions that depend on capabilities
 asserted by different issuers.
 

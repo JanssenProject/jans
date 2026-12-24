@@ -61,7 +61,7 @@ Cedarling provides two authorization methods. Choose the one that fits your depl
 
 The `authorize_multi_issuer` method makes authorization decisions based on JWTs from more than one issuer in one request.
 
-This method does **not** use a principal entity — authorization decisions are based solely on token claims placed in the context. Each validated token becomes a Cedar entity accessible via `context.tokens.{issuer_name}_{token_type}`.
+This method does **not** use a principal entity. Policies read identity data from token claims placed in the context. Each validated token becomes a Cedar entity accessible via `context.tokens.{issuer_name}_{token_type}`.
 
 The OIDC [`id_token`](https://openid.net/specs/openid-connect-core-1_0.html#IDToken) JWT
 represents a Person authentication event. The
