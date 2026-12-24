@@ -89,7 +89,7 @@ class TestAuthorizeUseCase:
             )
         )
 
-    def test_authorize_reject_tokens(self, mock_dependencies, mock_usecase):
+    def test_authorize_reject_tokens(self, mock_usecase):
         input_port = CedarlingAuthorizeInputPort(
             subject={
                 "type_field": "User",
@@ -99,8 +99,11 @@ class TestAuthorizeUseCase:
             action={"name": "Read"},
             resource={"type_field": "Issue", "id": "1"},
         )
-        with pytest.raises(BadRequestException):
+        with pytest.raises(BadRequestException) as error:
             mock_usecase.execute(input_port, EvaluationMode.AUTHORIZE)
+        assert error.value.message == "Tokens not supported in AUTHORIZE mode", (
+            "Error should say Tokens not supported in AUTHORIZE mode"
+        )
 
     def test_authorize_success(self, mock_dependencies, mock_usecase):
         input_port = CedarlingAuthorizeInputPort(
