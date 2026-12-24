@@ -470,7 +470,7 @@ Lock rejects a violation with `400 invalid_assertion` and one of these reasons:
 | `missing:trace.session_id`, `missing:trace.session_issuer`, `invalid:trace.session_issuer`, `length:trace.session_id` | The session pair is incomplete or malformed. |
 | `missing:trace.execution_authority`, `missing:trace.trace_execution_id` | Only one member of the execution pair is present. |
 
-Lock returns a `FIDO_CEREMONY` record from `GET /audit/trace/records/{record_id}`, and nothing else reads it yet (see [Deferred features](#deferred-features)). A record without a `human_principal` is not restricted for `trace.readonly`, so the caller receives it in full, including `session_id` and `credential_id_hash`. The `credential_id_hash` is a pseudonym, but it links the ceremonies of one credential.
+No endpoint queries `FIDO_CEREMONY` records by session (see [Deferred features](#deferred-features)). Lock returns one from `GET /audit/trace/records/{record_id}`, from the execution lookup `GET /audit/trace/executions/{trace_execution_id}` when the record carries an execution pair, and from the [bulk export](#bulk-export) `GET /audit/trace/export` (scope `trace.export`), which returns records of any event kind. Lock does not forbid `trace.subject` on this kind, so a record that carries a non-null `human_principal` or `human_sponsor` member at any depth is restricted for `trace.readonly` like any other record (see [Restricting human identities for trace.readonly](#restricting-human-identities-for-tracereadonly)). A record from jans-fido2 carries neither member, so the caller receives it in full, including `session_id` and `credential_id_hash`. The `credential_id_hash` is a pseudonym, but it links the ceremonies of one credential.
 
 ### Authentication and bootstrap records
 
@@ -1565,7 +1565,7 @@ The current release does not implement:
 - user-intent and approval records;
 - operation-binding commitments, including proof-of-possession binding;
 - capability resolution (deriving a `capability_id` from the signed action and resource type) and a capability index. The signed facts stay in the stored assertion, so the index can be added later without re-emitting records;
-- a reader of the session index. Lock writes the session key for every record with a session pair, including `FIDO_CEREMONY`, but no endpoint reads it, so a client cannot ask for the ceremonies of a session. Read a `FIDO_CEREMONY` record by its `record_id`;
+- a reader of the session index. Lock writes the session key for every record with a session pair, including `FIDO_CEREMONY`, but no endpoint reads it, so a client cannot ask for the ceremonies of a session. Read a `FIDO_CEREMONY` record by its `record_id`, through the execution lookup when it carries an execution pair, or through the bulk export;
 - unattributed records (a record without any execution or session pair, with `unattributed_flag`) and the `CORRELATION_ASSERTED` record that would attach one later. `FIDO_CEREMONY` is not one of them: Lock accepts it only with a session pair;
 - the Producer-Key Authorization Statement and per-measurement-point key scoping (Lock enforces `authorized_event_kinds` against its live registry);
 - the WIMSE agent identifier profile, credential metadata on `tokens[]` and the `workload_authentication` record;
