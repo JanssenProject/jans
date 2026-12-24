@@ -2141,6 +2141,34 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#evidence-retention" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Evidence retention
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Evidence retention">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#records-whose-content-was-removed" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Records whose content was removed
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#receipt-chain" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -3110,6 +3138,34 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#evidence-retention" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Evidence retention
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Evidence retention">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#records-whose-content-was-removed" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Records whose content was removed
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#receipt-chain" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -3578,6 +3634,7 @@
 <span class="w">  </span><span class="nt">&quot;policyMismatchGraceSeconds&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">300</span><span class="p">,</span>
 <span class="w">  </span><span class="nt">&quot;policyReleaseRetentionDays&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">30</span><span class="p">,</span>
 <span class="w">  </span><span class="nt">&quot;investigationSearchRetentionDays&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">90</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;evidenceRetentionDays&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">0</span><span class="p">,</span>
 <span class="w">  </span><span class="nt">&quot;investigationMaxPageSize&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">1000</span><span class="p">,</span>
 <span class="w">  </span><span class="nt">&quot;restrictHumanIdentityForReadonly&quot;</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span>
 <span class="w">  </span><span class="nt">&quot;maxFutureSkewSeconds&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">300</span><span class="p">,</span>
@@ -3618,9 +3675,10 @@
 <p>A value that is not one of the two names is treated as <code>JAVA</code> and logged once at <code>WARN</code>: <code>Unknown traceConfiguration.cryptoProvider '&lt;value&gt;', using JAVA</code>.</p>
 <p><strong>Policy store release check.</strong> <code>policyMismatchGraceSeconds</code> (default <code>300</code>) is how long after the last node stops serving a policy store release records judged under it still count as matching; see the acceptance window below. <code>policyReleaseRetentionDays</code> (default <code>30</code>) is how long a release no node serves any more is kept before it is deleted. A mismatch only sets <code>policy_mismatch_flag</code>; it never rejects a record. See <a href="#policy-store-release-check">Policy store release check</a>.</p>
 <p><strong>Investigation queries.</strong> <code>investigationSearchRetentionDays</code> (default <code>90</code>) is how far back from now the <a href="#investigation-queries">investigation queries</a> search. A value of <code>0</code> or less falls back to <code>90</code>. <code>investigationMaxPageSize</code> (default <code>1000</code>) is the largest <code>count</code> the two endpoints accept. A value of <code>0</code> or less falls back to <code>1000</code>, and a value above <code>1000</code> is capped at <code>1000</code>, so the effective maximum is always between <code>1</code> and <code>1000</code>.</p>
+<p><strong>Evidence retention.</strong> <code>evidenceRetentionDays</code> (default <code>0</code>) is how many days after receipt Lock removes the stored content of a record. <code>0</code> or less disables evidence retention: Lock keeps the content forever. Unlike <code>investigationSearchRetentionDays</code>, a value of <code>0</code> or less never falls back to a positive number, because a misread value must never remove evidence. The setting is separate from <code>investigationSearchRetentionDays</code> and is global, not per evidence domain. <code>evidenceRetentionTestSeconds</code> (default <code>0</code>) is for test stands only. See <a href="#evidence-retention">Evidence retention</a>.</p>
 <p><strong>Human identities in <code>trace.readonly</code> responses.</strong> <code>restrictHumanIdentityForReadonly</code> (default <code>true</code>) restricts what a <code>trace.readonly</code> caller sees of a person. An installation that does not set the key has the restriction on, also after an upgrade. See <a href="#restricting-human-identities-for-tracereadonly">Restricting human identities for trace.readonly</a>.</p>
 <p><strong>Batch ingest.</strong> <code>batchIngestEnabled</code> (default <code>false</code>) changes how Lock writes a request. Off, Lock ingests each element on its own: about three database commits per record (claim the receipt, insert the record, settle the receipt). On, Lock verifies and plans every element first, then writes the receipts and the records of the whole request in one database transaction; a single submission is written as a batch of one, with one commit. <code>batchVerifyThreads</code> and <code>postCommitCorrelationThreads</code> (both default <code>0</code>) move verification and the post-commit flag updates of the batch path to bounded thread pools. <code>rangeAllocationRetryLimit</code> (default <code>32</code>), <code>rangeAllocationBackoffMs</code> (default <code>5</code>) and <code>rangeAllocationMaxBackoffMs</code> (default <code>250</code>) bound how often, and after what random wait, a batch retries its receipt range when another node took a position first; <code>receiptAllocationRetryLimit</code> (default <code>8</code>) applies only to the per-record path. See <a href="#batch-ingest">Batch ingest</a> for the behavior and for how to enable and roll back.</p>
-<p><strong>Timers.</strong> The receipt repair timer runs every <code>receiptRepairIntervalSeconds</code>. It settles receipt claims that stayed <code>PENDING</code> longer than <code>pendingReceiptTimeoutSeconds</code>, up to 500 per run (see <a href="#receipt-chain">Receipt chain</a> and <a href="#deployment-constraints">Deployment constraints</a>). Lock derives its ingest deadline from <code>pendingReceiptTimeoutSeconds</code>. It has no setting of its own. Setting <code>enabled</code> to <code>false</code> makes every TRACE endpoint return a structured <code>invalid_request</code> error with reason <code>trace_disabled</code> and stops the timer.</p>
+<p><strong>Timers.</strong> The receipt repair timer runs every <code>receiptRepairIntervalSeconds</code>. It settles receipt claims that stayed <code>PENDING</code> longer than <code>pendingReceiptTimeoutSeconds</code>, up to 500 per run (see <a href="#receipt-chain">Receipt chain</a> and <a href="#deployment-constraints">Deployment constraints</a>). In the same run it prunes policy releases and runs <a href="#evidence-retention">evidence retention</a>. Lock derives its ingest deadline from <code>pendingReceiptTimeoutSeconds</code>. It has no setting of its own. Setting <code>enabled</code> to <code>false</code> makes every TRACE endpoint return a structured <code>invalid_request</code> error with reason <code>trace_disabled</code> and stops the timer.</p>
 <h2 id="registering-producer-keys-and-chains">Registering producer keys and chains<a class="headerlink" href="#registering-producer-keys-and-chains" title="Permanent link">#</a></h2>
 <p>Lock accepts a producer key only through the admin API. It never accepts a public key because it accompanied a record. Possession of a signing key does not let the holder define its own producer identity. Registration, in the administrator's evidence domain, grants the authority.</p>
 <p>The examples below use a token with the <code>trace.admin</code> scope:</p>
@@ -4452,6 +4510,7 @@ curl<span class="w"> </span>-s<span class="w"> </span><span class="s2">&quot;</s
 <li><code>maxRequestBytes</code> bounds the size of <code>assertion_raw</code>. The <code>MEDIUMTEXT</code> and <code>TEXT</code> storage columns are larger.</li>
 <li><code>verification</code> records the admission decision Lock made at <code>verified_at</code>. It is written once at ingestion and never recomputed from the current key registry. <code>key_thumbprint</code> pins the exact key, independently of the non-unique <code>kid</code> selector: it is <code>sha256:</code> plus the lowercase hex SHA-256 of the RFC 7638 required-members JSON of the key (<code>{"crv":"Ed25519","kty":"OKP","x":"&lt;x&gt;"}</code>). <code>key_authorized</code> is a single boolean. It states that the key existed, was inside its validity window, was not revoked, was registered for the <code>producer_id</code> and was authorized for the record's <code>event_kind</code>. Every stored record has <code>key_authorized: true</code>, because a record that fails any admission check is rejected and never stored. Later revocation, expiry or re-scoping of the key never rewrites these values. Records stored before these two members existed omit them.</li>
 <li><code>ingestion</code> is Lock-derived metadata.</li>
+<li><code>retention</code> is present only when <a href="#evidence-retention">evidence retention</a> removed the stored content of the record. The envelope then has no <code>assertion</code> and no <code>assertion_raw</code>, and it is not <code>restricted</code>. See <a href="#records-whose-content-was-removed">Records whose content was removed</a>.</li>
 <li><code>ingestion.receipt_state</code> is <code>COMMITTED</code>, or <code>PENDING</code> for the short time before Lock settles the entry. Lock reads it from the receipt entry when it builds the response. It is not stored on the record. A stored record never shows <code>VOID</code>, with one exception: a record stored by a <a href="#late-insert-after-void">late insert after <code>VOID</code></a> shows <code>VOID</code>.</li>
 </ul>
 <p>If <code>producer_id</code> (or <code>execution_authority</code>) is omitted and the bare identifier matches more than one producer (or authority) in the domain, Lock returns <code>409 ambiguous_identifier</code>. It never guesses.</p>
@@ -4495,7 +4554,7 @@ curl<span class="w"> </span>-s<span class="w"> </span><span class="s2">&quot;</s
 <h3 id="restricting-human-identities-for-tracereadonly">Restricting human identities for trace.readonly<a class="headerlink" href="#restricting-human-identities-for-tracereadonly" title="Permanent link">#</a></h3>
 <p>A record of kind <code>AUTHENTICATION_EVENT</code> names the person in <code>trace.subject.human_principal</code>, and the bootstrap <code>EXECUTION_STARTED</code> record names the sponsor in <code>trace.subject.human_sponsor</code>. By default (<code>restrictHumanIdentityForReadonly</code> is <code>true</code>) a <code>trace.readonly</code> client that is not an investigation client cannot read them. The administrator decides who sees identity data. To give a client access, grant it <code>trace.investigate</code> (together with <code>trace.readonly</code>) or <code>trace.admin</code>. To let every <code>trace.readonly</code> client read both in the signed assertion, set <code>restrictHumanIdentityForReadonly</code> to <code>false</code> in <code>traceConfiguration</code>. Lock reads the setting on every request, so a change takes effect within about 30 seconds and needs no restart.</p>
 <p>The key is new. A Lock installation whose <code>traceConfiguration</code> has no <code>restrictHumanIdentityForReadonly</code> key, including one upgraded from an earlier version, gets <code>true</code>. After such an upgrade a client that reads records with <code>trace.readonly</code> only receives restricted entries, and its parser must handle a missing <code>assertion</code> and <code>assertion_raw</code>, until the administrator sets the key to <code>false</code> or grants the client <code>trace.investigate</code> or <code>trace.admin</code>.</p>
-<p>With the setting on (the default), Lock restricts a record for a caller whose access token holds neither <code>trace.investigate</code> nor <code>trace.admin</code>. A token whose scopes Lock could not read counts as holding neither. A record is restricted when its parsed assertion has a <code>human_principal</code> or <code>human_sponsor</code> member that is not <code>null</code>, of any type and at any depth, or when the assertion does not parse. The setting applies to the three <code>trace.readonly</code> retrievals: <code>GET /audit/trace/records/{record_id}</code>, <code>GET /audit/trace/records</code> (policy search) and <code>GET /audit/trace/executions/{trace_execution_id}</code>, and to the gRPC methods <code>GetRecord</code>, <code>SearchRecords</code> and <code>GetExecution</code>. A record without such a member, and every record returned to a caller with <code>trace.investigate</code> or <code>trace.admin</code>, is returned in full.</p>
+<p>With the setting on (the default), Lock restricts a record for a caller whose access token holds neither <code>trace.investigate</code> nor <code>trace.admin</code>. A token whose scopes Lock could not read counts as holding neither. A record is restricted when its parsed assertion has a <code>human_principal</code> or <code>human_sponsor</code> member that is not <code>null</code>, of any type and at any depth, or when the assertion does not parse. A record whose content <a href="#records-whose-content-was-removed">evidence retention removed</a> has no assertion and holds no human identity, so Lock never marks it <code>restricted</code>: a <code>trace.readonly</code> caller gets the same envelope with a <code>retention</code> member as every other caller. The setting applies to the three <code>trace.readonly</code> retrievals: <code>GET /audit/trace/records/{record_id}</code>, <code>GET /audit/trace/records</code> (policy search) and <code>GET /audit/trace/executions/{trace_execution_id}</code>, and to the gRPC methods <code>GetRecord</code>, <code>SearchRecords</code> and <code>GetExecution</code>. A record without such a member, and every record returned to a caller with <code>trace.investigate</code> or <code>trace.admin</code>, is returned in full.</p>
 <p>A restricted record entry looks like this:</p>
 <div class="highlight"><pre><span></span><code><span class="p">{</span>
 <span class="w">  </span><span class="nt">&quot;producer_id&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;op-1&quot;</span><span class="p">,</span>
@@ -4615,6 +4674,7 @@ curl<span class="w"> </span>-s<span class="w"> </span>-G<span class="w"> </span>
 <h4 id="limits">Limits<a class="headerlink" href="#limits" title="Permanent link">#</a></h4>
 <ul>
 <li>Export is not limited by <code>investigationSearchRetentionDays</code>. It returns the records that Lock stored, whatever their age.</li>
+<li>Export lists a record whose content <a href="#records-whose-content-was-removed">evidence retention removed</a> in its receipt position, in the envelope with a <code>retention</code> member and without <code>assertion</code> and <code>assertion_raw</code>. Export stays a complete list of what Lock received. A client that copies records must accept an entry without <code>assertion_raw</code>, and cannot recover the content of a record that it did not export before retention removed it.</li>
 <li>Export has no filter by event kind or time. A client can filter on <code>assertion.trace.event_kind</code>.</li>
 <li><code>count</code> is from <code>1</code> to <code>1000</code> and defaults to <code>100</code>. <code>investigationMaxPageSize</code> does not apply. A <code>count</code> outside the range returns <code>400 invalid_request</code> with reason <code>count_out_of_range</code>.</li>
 </ul>
@@ -4672,7 +4732,7 @@ curl<span class="w"> </span>-s<span class="w"> </span>-G<span class="w"> </span>
 </tbody>
 </table>
 <p>Both endpoints also take the optional <code>cursor</code> and <code>count</code>. A missing or blank required parameter returns <code>400 invalid_request</code> with reason <code>missing:&lt;parameter&gt;</code>. The existing <code>GET /audit/trace/executions/{trace_execution_id}</code> is a different endpoint with the <code>trace.readonly</code> scope. It keeps its behavior. To see what an execution invoked, read its direct records with that endpoint, using the <code>trace_execution_id</code> and <code>execution_authority</code> of an execution item.</p>
-<p>Lock matches <code>person_issuer</code> and <code>person_sub</code> against the <code>human_sponsor</code> of the bootstrap record, and <code>resource_type</code> and <code>resource_id</code> against the <code>trace.event.target</code> of the invocation record. The match is exact. Lock does not resolve an e-mail address to a <code>sub</code>. The caller does that.</p>
+<p>Lock matches <code>person_issuer</code> and <code>person_sub</code> against the <code>human_sponsor</code> of the bootstrap record, and <code>resource_type</code> and <code>resource_id</code> against the <code>trace.event.target</code> of the invocation record. The match is exact. <code>resource_id</code> is an opaque string without a required form: Lock does not depend on Cedar. A query must use the string that the producer signed, for example the full Cedar entity UID <code>Report::"q3-revenue"</code> if the producer signs that form. <code>(resource_type, resource_id)</code> must name one resource within an evidence domain, and Lock has no service namespace for it. Lock does not resolve an e-mail address to a <code>sub</code>. The caller does that.</p>
 <h4 id="period">Period<a class="headerlink" href="#period" title="Permanent link">#</a></h4>
 <p><code>from</code> and <code>to</code> are RFC 3339 timestamps with an offset, for example <code>2026-06-11T00:00:00Z</code> or <code>2026-06-11T02:00:00+02:00</code>. The interval is half-open: <code>from</code> is inclusive and <code>to</code> is exclusive. A timestamp that does not parse, for example one without an offset, returns <code>400 invalid_request</code> with reason <code>invalid:from</code> or <code>invalid:to</code>. A <code>from</code> that is not before <code>to</code> returns reason <code>invalid:interval</code>.</p>
 <p>A producer signs <code>signed_at</code> as whole seconds, and Lock stores it that way. Lock keeps the full precision of <code>from</code> and <code>to</code>, including digits below the millisecond. It checks that <code>from</code> is before <code>to</code> on the full values, then rounds each up to the next whole second. A value that has no fraction is not changed. A record matches when its <code>signed_at</code> is not before the rounded <code>from</code> and is before the rounded <code>to</code>. With a record signed at <code>2026-06-11T00:41:02Z</code>:</p>
@@ -4713,7 +4773,7 @@ curl<span class="w"> </span>-s<span class="w"> </span>-G<span class="w"> </span>
 </tbody>
 </table>
 <h4 id="search-retention">Search retention<a class="headerlink" href="#search-retention" title="Permanent link">#</a></h4>
-<p>Lock raises the lower bound of the period to now minus <code>investigationSearchRetentionDays</code> (default <code>90</code>), using its own clock. Records older than that are not returned, even when <code>from</code> asks for them. A period that lies entirely before that bound returns <code>200</code> with an empty <code>items</code> list and no <code>next_cursor</code>. The limit applies to the search only. It does not delete or change any stored record, and the records that a returned item links to (decision, bootstrap, authentication) are found whatever their age.</p>
+<p>Lock raises the lower bound of the period to now minus <code>investigationSearchRetentionDays</code> (default <code>90</code>), using its own clock. Records older than that are not returned, even when <code>from</code> asks for them. A period that lies entirely before that bound returns <code>200</code> with an empty <code>items</code> list and no <code>next_cursor</code>. The limit applies to the search only. It does not delete or change any stored record, and the records that a returned item links to (decision, bootstrap, authentication) are found whatever their age. When <a href="#evidence-retention">evidence retention</a> is on, a linked record whose content it removed is reported with the link status <code>removed</code>.</p>
 <h4 id="page-size-and-cursor">Page size and cursor<a class="headerlink" href="#page-size-and-cursor" title="Permanent link">#</a></h4>
 <p><code>count</code> is the page size. It is an integer from <code>1</code> to <code>investigationMaxPageSize</code> (default <code>1000</code>, never above <code>1000</code>) and defaults to <code>100</code>. A <code>count</code> outside that range returns <code>400 invalid_request</code> with reason <code>count_out_of_range</code>. When <code>investigationMaxPageSize</code> is below <code>100</code>, a request without <code>count</code> (or with <code>count=100</code>) uses <code>investigationMaxPageSize</code>.</p>
 <p>Lock orders the items by <code>signed_at</code>, oldest first, then by the Lock record key, a hash of the record identity. Two records signed in the same second have a fixed order that carries no meaning. The <code>next_cursor</code> of a page is an opaque string. To get the next page, send the same parameters and pass it back as <code>cursor</code>, unchanged. Do not read or build it.</p>
@@ -4906,11 +4966,11 @@ curl<span class="w"> </span>-s<span class="w"> </span>-G<span class="w"> </span>
 </tr>
 <tr>
 <td><code>removed</code></td>
-<td>The linked record was removed by evidence retention. Lock defines this status (with reason <code>retention</code>) but does not produce it yet, because evidence retention does not exist yet.</td>
+<td>Lock received the linked record, and <a href="#evidence-retention">evidence retention</a> removed its stored content. The reason is always <code>retention</code>. A record that Lock never received is <code>pending</code> with reason <code>record_not_received</code>, never <code>removed</code>.</td>
 </tr>
 </tbody>
 </table>
-<p>Lock computes the statuses when it answers a query and stores nothing. A record that arrives later changes the status on the next query. Lock never infers a missing edge: it follows only a relationship that a producer signed in <code>parent_record_ids</code>, and the execution pair of the records. It never links records because their times are close. Lock looks up every linked record in the evidence domain of the record that the link starts from.</p>
+<p>Lock computes the statuses when it answers a query and stores nothing. A record that arrives later changes the status on the next query. A link to a record whose content was removed is <code>removed</code> whatever else the removed content would have said: when the target is a tombstone, Lock does not run the checks that need content (execution pair, event kind, session, token) and always reports <code>removed</code> / <code>retention</code>. Lock never infers a missing edge: it follows only a relationship that a producer signed in <code>parent_record_ids</code>, and the execution pair of the records. It never links records because their times are close. Lock looks up every linked record in the evidence domain of the record that the link starts from.</p>
 <p><strong>Decision link</strong> (<code>decision</code> on an invocation item). The invocation record points to its authorization decision with a parent entry whose <code>relationship_type</code> is <code>authorized</code>.</p>
 <table>
 <thead>
@@ -4940,6 +5000,10 @@ curl<span class="w"> </span>-s<span class="w"> </span>-G<span class="w"> </span>
 <td><code>conflict</code> / <code>execution_mismatch</code></td>
 <td>The decision record exists, but its execution pair differs from the invocation's.</td>
 </tr>
+<tr>
+<td><code>removed</code> / <code>retention</code></td>
+<td>The decision record was received and evidence retention removed its content. <code>record</code> names it.</td>
+</tr>
 </tbody>
 </table>
 <p>Lock does not check the event kind of the <code>authorized</code> parent.</p>
@@ -4968,8 +5032,13 @@ curl<span class="w"> </span>-s<span class="w"> </span>-G<span class="w"> </span>
 <td><code>conflict</code> / <code>token_mismatch</code></td>
 <td>One bootstrap record exists, but the invocation does not carry the token that the bootstrap record issued. This includes an invocation that has no <code>tokens[]</code>. The person behind the bootstrap record cannot be tied to this invocation.</td>
 </tr>
+<tr>
+<td><code>removed</code> / <code>retention</code></td>
+<td>Exactly one bootstrap record exists and evidence retention removed its content. <code>record</code> names it. The token check cannot run, because the issued token reference was removed.</td>
+</tr>
 </tbody>
 </table>
+<p>A removed bootstrap record counts as a candidate: one removed and one live bootstrap record for the same execution pair give <code>conflict</code> / <code>multiple_candidates</code>.</p>
 <p>Tokens match on <code>(issuer, jti)</code>, or on <code>(issuer, fingerprint)</code> when a reference has no <code>jti</code>. A reference with a <code>jti</code> never matches one with a fingerprint. Lock does not compare <code>token_type</code>. The token check applies to <code>CAPABILITY_INVOKED</code> records only. A record without an execution pair has the bootstrap link <code>pending</code> / <code>no_reference</code>. The two endpoints do not return such records.</p>
 <p><strong>Authentication link</strong> (<code>authentication</code> on both item types). Lock follows the <code>authenticated_by</code> parent of the bootstrap record. On an invocation item Lock follows it whenever exactly one bootstrap record exists, also when the bootstrap link is <code>conflict</code> / <code>token_mismatch</code>.</p>
 <table>
@@ -5004,18 +5073,27 @@ curl<span class="w"> </span>-s<span class="w"> </span>-G<span class="w"> </span>
 <td><code>conflict</code> / <code>multiple_candidates</code></td>
 <td>The bootstrap record names more than one <code>authenticated_by</code> parent. Ingestion rejects such a record, so this status is not expected in practice.</td>
 </tr>
+<tr>
+<td><code>removed</code> / <code>retention</code> with <code>record</code></td>
+<td>The parent record was received and evidence retention removed its content.</td>
+</tr>
+<tr>
+<td><code>removed</code> / <code>retention</code> without <code>record</code></td>
+<td>Evidence retention removed the bootstrap record. Its <code>authenticated_by</code> reference was part of the removed content, so Lock cannot follow the link. Evidence needed to follow the link is gone.</td>
+</tr>
 </tbody>
 </table>
 <p>A resolved authentication link shows that the bootstrap record names an authentication record of the same session. Lock does not compare the <code>human_principal</code> of that record with the <code>human_sponsor</code> of the bootstrap record.</p>
-<p><strong>Initiator.</strong> The <code>initiator</code> of an invocation item is the <code>human_sponsor</code> of the bootstrap record, and Lock includes it only when the <code>bootstrap</code> link is <code>resolved</code>. When the link is <code>pending</code> or <code>conflict</code>, Lock omits <code>initiator</code>, so that a missing or conflicting record cannot give a wrong answer about who started the operation. The <code>findings</code> then show which link is in doubt. The <code>initiator</code> can be present while the <code>authentication</code> link is <code>pending</code>, as in the example above.</p>
+<p><strong>Initiator.</strong> The <code>initiator</code> of an invocation item is the <code>human_sponsor</code> of the bootstrap record, and Lock includes it only when the <code>bootstrap</code> link is <code>resolved</code>. When the link is <code>pending</code>, <code>conflict</code> or <code>removed</code>, Lock omits <code>initiator</code>, so that a missing or conflicting record cannot give a wrong answer about who started the operation. The <code>findings</code> then show which link is in doubt. The <code>initiator</code> can be present while the <code>authentication</code> link is <code>pending</code>, as in the example above.</p>
 <p><strong>Findings.</strong> <code>findings</code> lists each link that is not <code>resolved</code>, in the order decision, bootstrap, authentication. Each entry has the link name (<code>decision</code>, <code>bootstrap</code> or <code>authentication</code>), the <code>status</code> and the <code>reason</code>. An empty list means that all three links are <code>resolved</code>. Lock does not rank findings or compute a verdict. TRACE still claims neither completeness nor truth: see <a href="#what-trace-does-not-claim">What TRACE does not claim</a>.</p>
 <p>Lock resolves the links of each item with its own store lookups.</p>
 <h4 id="audit-and-logging">Audit and logging<a class="headerlink" href="#audit-and-logging" title="Permanent link">#</a></h4>
-<p>Every call to an investigation endpoint writes one audit entry with the action <code>TRACE_INVESTIGATE</code>. The entry records the outcome (success or failure), as for the other TRACE endpoints. A rejected call, for example one with a bad parameter, also writes one entry, marked as failed.</p>
-<p>Lock also writes one <code>INFO</code> log line per call. It contains the endpoint, the client ID, the query parameters (<code>from</code>, <code>to</code>, <code>cursor</code>, <code>count</code> and the person or resource parameters) and the number of items returned (<code>resultCount</code>, <code>-1</code> when the call failed). It never contains the content of the result. For a call that fails before Lock has resolved the client, the client ID in the line can be missing.</p>
-<p>The person and resource parameters are personal or business data. Protect the Lock log like the evidence itself. A <code>trace.readonly</code> client that reads a record still receives the full assertion, including <code>human_principal</code> and <code>human_sponsor</code>. Lock has no switch yet that hides those members in the <code>trace.readonly</code> responses.</p>
+<p>Every call to an investigation endpoint writes one audit entry with the action <code>TRACE_INVESTIGATE</code>. The entry records the outcome (success or failure), as for the other TRACE endpoints, and a <code>details</code> member with the client ID, the endpoint, <code>from</code>, <code>to</code>, <code>cursor</code>, <code>count</code>, the number of items returned (<code>result_count</code>, only on success) and the person or resource parameters. The person is recorded as <code>person_issuer</code> and <code>person_sub_pseudonym</code>, never as the raw <code>sub</code>. A rejected call, for example one with a bad parameter, also writes one entry, marked as failed. The audit entries go to <code>jans-lock_audit.log</code>.</p>
+<p>Lock also writes one <code>INFO</code> log line per call. It contains the endpoint, the client ID, the query parameters (<code>from</code>, <code>to</code>, <code>cursor</code>, <code>count</code> and the person or resource parameters, where the person's <code>sub</code> is replaced by a pseudonym) and the number of items returned (<code>resultCount</code>, <code>-1</code> when the call failed). It never contains the content of the result. For a call that fails before Lock has resolved the client, the client ID in the line can be missing.</p>
+<p>The person and resource parameters are personal or business data. Protect the Lock log like the evidence itself. By default (<code>restrictHumanIdentityForReadonly</code> is <code>true</code>) a <code>trace.readonly</code> client that reads a record that names a person receives a restricted entry, without the assertion and with a masked <code>sub</code>; see the setting in the configuration section.</p>
 <h3 id="derived-indexes">Derived indexes<a class="headerlink" href="#derived-indexes" title="Permanent link">#</a></h3>
 <p>Lock keeps three derived indexes so the investigation queries do not scan records. Each entry is a key in the multi-valued column <code>jansTraceIdxKeys</code> of the stored record. The key is a typed hash: the lowercase hex SHA-256 of the canonical JSON array of the key type and its components, so the column holds hashes and not the person or resource values. The evidence domain is a component of every key, so a key from one domain never matches another.</p>
+<p>The keys are not salted. Anyone who can guess the inputs, for example the <code>sub</code> of a person from a list of employee ids, can hash a candidate and compare it with the stored key. The keys are therefore pseudonymous, not anonymous. They are a search aid. Hiding or removing them is not a way to remove personal data from the signed records. <a href="#evidence-retention">Evidence retention</a> removes them together with the assertion text, and it does not change the signed record.</p>
 <table>
 <thead>
 <tr>
@@ -5106,6 +5184,113 @@ curl<span class="w"> </span>-s<span class="w"> </span>-G<span class="w"> </span>
 <li>The check is best-effort: if it or the store fails, Lock logs a warning and accepts the record without the flag.</li>
 </ul>
 <p>The flag is a statement about what Lock served. It does not show that the producer used a tampered policy.</p>
+<h2 id="evidence-retention">Evidence retention<a class="headerlink" href="#evidence-retention" title="Permanent link">#</a></h2>
+<p>Evidence retention removes the stored content of old records. It is off by default: a new installation keeps the content of every record forever, and an operator turns retention on.</p>
+<table>
+<thead>
+<tr>
+<th>Setting</th>
+<th>Default</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>evidenceRetentionDays</code></td>
+<td><code>0</code></td>
+<td>Days after <code>received_at</code> when Lock removes the content of a record. <code>0</code> or less disables evidence retention.</td>
+</tr>
+<tr>
+<td><code>evidenceRetentionTestSeconds</code></td>
+<td><code>0</code></td>
+<td>Test stands only. Above <code>0</code>, it replaces <code>evidenceRetentionDays</code> with this many seconds, never less than <code>60</code>.</td>
+</tr>
+</tbody>
+</table>
+<div class="admonition warning">
+<p class="admonition-title">evidenceRetentionTestSeconds is for test stands only</p>
+<p>When <code>evidenceRetentionTestSeconds</code> is above <code>0</code>, Lock removes the content of every record on the stand that is older than that many seconds, including the records of other tests and other users. It cannot be undone. Never set it on an installation that holds evidence you need. Lock logs a <code>WARN</code> at every run while the setting is on.</p>
+</div>
+<div class="admonition warning">
+<p class="admonition-title">Removal cannot be undone</p>
+<p>Lock cannot restore removed content. Export the records you need, for example with the <a href="#bulk-export">bulk export</a>, before you set <code>evidenceRetentionDays</code> above <code>0</code>.</p>
+</div>
+<p>Evidence retention removes the stored assertion text and the derived token, index and policy keys from Lock's record row once the record was received more than <code>evidenceRetentionDays</code> ago. It keeps a tombstone with the record identity, execution pair, content digest and receipt data. It does not change the signed record, and it does not remove copies outside the Lock TRACE tables.</p>
+<p><strong>What the tombstone keeps.</strong> <code>producer_id</code>, <code>record_id</code> and the evidence domain; the event kind; the execution pair (<code>trace_execution_id</code> and <code>execution_authority</code>); <code>signed_at</code>; the producer chain identity, <code>sequence_number</code> position and <code>prev_record_hash</code>; <code>content_digest</code>; the verification metadata; the receipt fields; the flags and the names of the reserved members; the node id; and the removal time.</p>
+<p><strong>What retention removes from the record row.</strong> The stored assertion text (<code>assertion</code> and <code>assertion_raw</code>); the token keys; the derived index keys (the session, initiator and resource keys of <a href="#derived-indexes">Derived indexes</a>); and the policy store columns, so a removed record is no longer found by the <a href="#search-by-policy-store-release">search by policy store release</a>.</p>
+<p><strong>What retention does not remove.</strong></p>
+<ul>
+<li>The signed record. It is immutable and exists at the producer and wherever it was copied.</li>
+<li>Exports, archives and any other copy of the record outside the Lock TRACE tables.</li>
+<li>The receipt entries. Lock never deletes or changes them, so the <a href="#receipt-chain">receipt chain</a> verifies unchanged.</li>
+<li>The tombstone data listed above. The execution pair and <code>signed_at</code> can be joined with data held elsewhere, and <code>content_digest</code> is a SHA-256 of the full signed record: it cannot be reversed, but anyone who holds a candidate copy can confirm it.</li>
+<li>Database backups, the PostgreSQL write-ahead log and dead tuples, and the MySQL binary log and undo log, until the database reclaims or rotates them. Removal frees the large text value, but the database returns the space later (vacuum or purge), not at once.</li>
+<li>The Lock audit log and the <code>INFO</code> log lines of the investigation calls. They contain the <code>resource_id</code> parameter and a pseudonym of the person <code>sub</code>, not the <code>sub</code> itself. The web server access log can still contain the full query string, including <code>person_sub</code>.</li>
+</ul>
+<p>Evidence retention is not erasure of personal data, it does not anonymize anything, and it does not make a TRACE installation compliant with any data protection law. Decide retention periods with your data protection officer.</p>
+<p><strong>Age.</strong> The age of a record is its <code>received_at</code>, Lock's own clock. A producer cannot move it, whereas <code>signed_at</code> is a claim of the producer. A record that arrives late therefore keeps its content up to <code>evidenceRetentionDays</code> after it was received, which can be longer than that after the event.</p>
+<p><strong>How the job runs.</strong> The job runs inside the receipt repair timer, after the policy release prune, every <code>receiptRepairIntervalSeconds</code> (default <code>300</code>) on every Lock node, while TRACE is enabled. Lock reads the settings at every run. Each run reads batches of up to 500 due records, oldest first, and stops after 60 seconds. A backlog, for example the first run after you turn retention on for a large table, drains over several runs. Each removal is one conditional update of one row, so two nodes never clear a row twice and a concurrent flag update is never lost. A reader sees a record either complete or as a tombstone, never in between. A record that fails to update is skipped, does not stop the others and does not hold back records that are due later. When a run ends on the 60 second limit, the next run on the same node continues after the last record the run tried. When a run reaches the newest due record, the next run starts at the oldest due record again. A node also remembers up to 500 records that failed. At the start of each run it retries them for at most 15 seconds, and the rest of the run goes to the scan. A record that fails again moves to the end of that list. A failure beyond 500 is not remembered and waits until the scan starts at the oldest record again. A node keeps the scan position and the list in memory only, and a restart starts the scan at the oldest due record. Lock logs one <code>INFO</code> line per run that did work (counts only, never record content).</p>
+<p><strong>Relation to search retention.</strong> <code>investigationSearchRetentionDays</code> and <code>evidenceRetentionDays</code> are independent. Search retention only limits the search window and removes nothing. Evidence retention removes content. Lock accepts an evidence retention that is shorter than the search retention and logs a <code>WARN</code> once per value: the investigation queries then return fewer items, because a tombstone has no index keys, and links to removed records show <code>removed</code> / <code>retention</code>. Set <code>evidenceRetentionDays</code> to at least <code>investigationSearchRetentionDays</code> plus the longest session or execution lifetime you expect. Then an item shows a <code>removed</code> link only for chains that span more than the difference of the two values.</p>
+<h3 id="records-whose-content-was-removed">Records whose content was removed<a class="headerlink" href="#records-whose-content-was-removed" title="Permanent link">#</a></h3>
+<p>Lock answers for a tombstone as follows.</p>
+<table>
+<thead>
+<tr>
+<th>Request</th>
+<th>Result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>GET /audit/trace/records/{record_id}</code></td>
+<td><code>200</code>. The envelope has no <code>assertion</code> and no <code>assertion_raw</code>, and it has a <code>retention</code> member. It keeps <code>producer_id</code>, <code>record_id</code>, <code>content_digest</code>, <code>verification</code> and <code>ingestion</code>.</td>
+</tr>
+<tr>
+<td><code>GET /audit/trace/executions/{trace_execution_id}</code></td>
+<td>The tombstone is listed in receipt order, in the same envelope.</td>
+</tr>
+<tr>
+<td><code>GET /audit/trace/records</code> (search by policy store release)</td>
+<td>A tombstone is not returned.</td>
+</tr>
+<tr>
+<td><code>GET /audit/trace/export</code></td>
+<td>The tombstone is listed in its receipt position, in the same envelope. Export stays a complete list of what Lock received.</td>
+</tr>
+<tr>
+<td>Investigation queries</td>
+<td>A tombstone is never an item, because it has no index keys. A link to a tombstone is <code>removed</code> / <code>retention</code>. See <a href="#link-statuses">Link statuses</a>.</td>
+</tr>
+<tr>
+<td>gRPC <code>GetRecord</code>, <code>GetExecution</code></td>
+<td>As REST. <code>RecordEnvelope.retention</code> is set.</td>
+</tr>
+<tr>
+<td>gRPC <code>SearchRecords</code></td>
+<td>A tombstone is not returned, as for the REST search.</td>
+</tr>
+</tbody>
+</table>
+<div class="highlight"><pre><span></span><code><span class="p">{</span>
+<span class="w">  </span><span class="nt">&quot;producer_id&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;cedarling-fleet-1&quot;</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;record_id&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;9f3e9e2a-6b0e-4b2c-9f6e-3a2f7b0c9d41&quot;</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;content_digest&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;sha256:...&quot;</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;verification&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nt">&quot;signature_valid&quot;</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span><span class="w"> </span><span class="nt">&quot;...&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;as for a stored record&quot;</span><span class="w"> </span><span class="p">},</span>
+<span class="w">  </span><span class="nt">&quot;ingestion&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nt">&quot;receipt_sequence&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">108422</span><span class="p">,</span><span class="w"> </span><span class="nt">&quot;receipt_state&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;COMMITTED&quot;</span><span class="p">,</span><span class="w"> </span><span class="nt">&quot;...&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;as for a stored record&quot;</span><span class="w"> </span><span class="p">},</span>
+<span class="w">  </span><span class="nt">&quot;retention&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="nt">&quot;status&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;removed&quot;</span><span class="p">,</span>
+<span class="w">    </span><span class="nt">&quot;reason&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;retention&quot;</span><span class="p">,</span>
+<span class="w">    </span><span class="nt">&quot;removed_at&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;2026-12-20T10:00:00.000Z&quot;</span>
+<span class="w">  </span><span class="p">}</span>
+<span class="p">}</span>
+</code></pre></div>
+<ul>
+<li>A tombstone holds no human identity, so the setting <code>restrictHumanIdentityForReadonly</code> does not apply: the envelope has <code>retention</code>, not <code>restricted</code>, for every caller.</li>
+<li><code>removed_at</code> is the time at which Lock removed the content, not the time at which the record became due.</li>
+<li>A client must accept an envelope without <code>assertion</code> and <code>assertion_raw</code>.</li>
+</ul>
+<p><strong>Resubmission.</strong> Submitting a removed record again is answered as for any stored record. The same identity with the same <code>content_digest</code> gives <code>202</code> with the original receipt and <code>idempotent_replay: true</code>, unless the receipt of the record is <code>VOID</code>. Retention does not skip such a record, and a same-digest resend of it still fails with <code>500 storage_failure</code> and reason <code>receipt_void_after_insert</code>: see <a href="#late-insert-after-void">Late insert after VOID</a>. The same identity with another <code>content_digest</code> gives <code>409 record_conflict</code>. Lock does not store the content again, so retention cannot be used to rewrite history under an old <code>record_id</code>.</p>
+<p><strong>Tombstones are kept forever.</strong> Lock has no setting that deletes a tombstone or a receipt entry. See <a href="#deferred-features">Deferred features</a>.</p>
 <h2 id="receipt-chain">Receipt chain<a class="headerlink" href="#receipt-chain" title="Permanent link">#</a></h2>
 <p>For every accepted record Lock assigns, within the evidence domain:</p>
 <ul>
@@ -5216,11 +5401,11 @@ curl<span class="w"> </span>-s<span class="w"> </span>-G<span class="w"> </span>
 <tbody>
 <tr>
 <td>A record exists.</td>
-<td>An online lookup in the same evidence domain.</td>
+<td>An online lookup in the same evidence domain. The lookup has three answers: Lock stores the record, Lock has no record, or Lock received the record and <a href="#evidence-retention">evidence retention</a> removed its content (the envelope has a <code>retention</code> member).</td>
 </tr>
 <tr>
 <td>A record is authentic.</td>
-<td>Check the record's signature and <code>content_digest</code>.</td>
+<td>Check the record's signature and <code>content_digest</code>. After evidence retention removed the content, Lock cannot do this check any more. See below.</td>
 </tr>
 <tr>
 <td>An authenticated statement of an entry's state.</td>
@@ -5228,6 +5413,7 @@ curl<span class="w"> </span>-s<span class="w"> </span>-G<span class="w"> </span>
 </tr>
 </tbody>
 </table>
+<p>A record whose content evidence retention removed is a received record. Its tombstone keeps the receipt sequence and the <code>content_digest</code>, so the receipt entry stays <code>COMMITTED</code> and the chain verifies unchanged: evidence retention never changes or deletes a receipt entry. A verifier must not report a tombstone as a missing record. After removal, a verifier that holds a copy of the record, for example an archive taken from <code>assertion_raw</code> or from the export before removal, can still show that the copy is the accepted record: the SHA-256 of its JCS form equals the <code>content_digest</code> of the receipt entry, and its signature verifies against the producer key. A verifier without a copy can no longer check the content.</p>
 <p>A <code>VOID</code> entry keeps the chain continuous. It does not prove cryptographically that Lock accepted no record at that position.</p>
 <p>A verifier must accept a <code>VOID</code> entry whose hash and <code>prev_receipt_hash</code> linkage verify and which has no stored record. It is a position that Lock allocated and then abandoned, not a missing entry. A verifier must not report it as a gap. With an online lookup, a verifier reports these as defects:</p>
 <ul>
@@ -5335,7 +5521,7 @@ curl<span class="w"> </span>-s<span class="w"> </span>-G<span class="w"> </span>
 <p>Send the access token in the <code>authorization: Bearer &lt;token&gt;</code> metadata entry. The scope and Cedarling policy checks are the ones of the matching REST endpoint.</p>
 <ul>
 <li><strong>Assertions travel as bytes.</strong> <code>SubmitRecordRequest.assertion</code> and <code>SubmitBulkRecordsRequest.records</code> carry the exact bytes the producer signed, and Lock hands them unchanged to the REST pipeline. Do not re-serialize the assertion on the client.</li>
-<li><strong>Retrieval.</strong> <code>RecordEnvelope.assertion_raw</code> is the exact accepted text. <code>RecordEnvelope.assertion</code> is the same value re-emitted as JSON, as in REST. With <code>restrictHumanIdentityForReadonly</code> on (the default), a restricted record has <code>RecordEnvelope.restricted</code> set, empty <code>assertion</code> and <code>assertion_raw</code>, and the masked identity in <code>human_principal</code> or <code>human_sponsor</code> (<code>HumanIdentity</code> with <code>sub_masked</code>), as <a href="#restricting-human-identities-for-tracereadonly">described for REST</a>.</li>
+<li><strong>Retrieval.</strong> <code>RecordEnvelope.assertion_raw</code> is the exact accepted text. <code>RecordEnvelope.assertion</code> is the same value re-emitted as JSON, as in REST. With <code>restrictHumanIdentityForReadonly</code> on (the default), a restricted record has <code>RecordEnvelope.restricted</code> set, empty <code>assertion</code> and <code>assertion_raw</code>, and the masked identity in <code>human_principal</code> or <code>human_sponsor</code> (<code>HumanIdentity</code> with <code>sub_masked</code>), as <a href="#restricting-human-identities-for-tracereadonly">described for REST</a>. A record whose content <a href="#records-whose-content-was-removed">evidence retention removed</a> has the <code>RecordEnvelope.retention</code> message (<code>RecordRetention</code>, with <code>removed_at</code>) and empty <code>assertion</code> and <code>assertion_raw</code>, and <code>restricted</code> is not set. <code>GetRecord</code> and <code>GetExecution</code> return it as REST does.</li>
 <li><strong>Optional fields.</strong> An unset optional field behaves like an absent REST query parameter. <code>SearchRecordsRequest</code> and <code>GetExecutionRequest</code> use <code>start</code> 0 and <code>count</code> 100 when unset.</li>
 <li><strong>Bulk results.</strong> <code>BulkResultEntry.flags</code> and <code>receipt_sequence</code> are set only for accepted entries, and <code>error</code> only for rejected ones.</li>
 <li><strong>Message size.</strong> Lock accepts inbound gRPC messages of up to <code>maxBulkRequestBytes</code> (4 MiB by default, at most 16 MiB) plus 64 KiB of envelope. The server reads the value at startup, so restart Lock after you change it. The limit applies to every gRPC method, including the audit service. The servlet bridge (<code>bridge</code> mode) accepts at least 10 MiB. A bulk body over <code>maxBulkRequestBytes</code> but inside the transport limit fails with <code>INVALID_ARGUMENT</code>; a larger message is rejected by gRPC with <code>RESOURCE_EXHAUSTED</code>.</li>
@@ -5717,10 +5903,10 @@ curl<span class="w"> </span>-s<span class="w"> </span>-G<span class="w"> </span>
 <li>cross-domain correlation or import;</li>
 <li>Lock emitting TRACE records for access to its own endpoints;</li>
 <li>graph traversal beyond direct execution membership;</li>
-<li>evidence retention as a setting of its own, and with it the <code>removed</code> link status with reason <code>retention</code>. The model defines the status, but Lock does not produce it. The search retention of the <a href="#search-retention">investigation queries</a> only limits the search and removes nothing;</li>
+<li>evidence retention per evidence domain: <code>evidenceRetentionDays</code> is one global value;</li>
+<li>deleting tombstones. <a href="#evidence-retention">Evidence retention</a> keeps a tombstone for every removed record forever, and Lock never deletes a receipt entry. Deleting either needs signed receipt checkpoints, which are deferred;</li>
+<li>a set-based bulk removal for a large backlog. Lock removes the content of one record at a time;</li>
 <li>rebuilding the session, initiator and resource indexes from the stored records. Lock writes <code>jansTraceIdxKeys</code> only when it stores a record and never backfills it, so the investigation queries assume an installation where every record was stored by a Lock version that writes these keys. An upgraded installation has records without keys, and the investigation queries do not return them;</li>
-<li>resolving the links of a page in one batch instead of one lookup per item;</li>
-<li>a switch that hides <code>human_principal</code> and <code>human_sponsor</code> in the <code>trace.readonly</code> responses;</li>
 <li>investigation queries over gRPC.</li>
 </ul>
 <p>Later features are meant to be additive. They may assess, correlate, checkpoint, or package an accepted assertion, but they never rewrite it.</p>
@@ -5787,7 +5973,7 @@ curl<span class="w"> </span>-s<span class="w"> </span>-G<span class="w"> </span>
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    December 22, 2026
+    December 23, 2026
   </span>
 
     
