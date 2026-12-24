@@ -255,5 +255,5 @@ Use these short courses to learn the basics of technical writing:
 
 ### Core modules
 
-* Do not use `the` before module names. Use `Cedarling`, not `the Cedarling`
-* Do not use `Jans` before module names. Use `Lock Server`, not `Jans Lock Server`
+* Do not use `the` before module names. For example, write `Cedarling` instead of `the Cedarling`
+* Do not use `Jans` before module names. For example, write `Lock Server` instead of `Jans Lock Server`
