@@ -27,6 +27,7 @@ def cedarling_app_factory(tmp_path_factory):
             from main.app import create_app
 
             app = create_app()
+            app.config["SIDECAR_EVALUATION_MODE"] = evaluation_mode
 
         ctx = app.app_context()
         ctx.push()

@@ -247,10 +247,12 @@ class CedarlingInstance:
         return result
 
     def authorize(self, request: CedarlingRequest) -> Decision:
+        if self._cedarling is None:
+            return Decision(decision=False, context={})
         context_dict = {}
-        principal = self.generate_principal(request.principal)
-        resource = self.generate_resource(request.resource)
         try:
+            principal = self.generate_principal(request.principal)
+            resource = self.generate_resource(request.resource)
             cedarling_request = RequestUnsigned(
                 principal=principal,
                 action=request.action,

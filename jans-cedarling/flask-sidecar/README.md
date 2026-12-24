@@ -44,7 +44,7 @@ SIDECAR_EVALUATION_MODE=MULTI_ISSUER
 ```
 ## Tests
 
-- Install [tox](https://tox.wiki/en/3.1.3/install.html)
+- Install [tox](https://tox.wiki) and the `tox-uv` plugin: `uv tool install tox --with tox-uv`
 - From the `flask-sidecar` folder, run `tox`
 
 ## Docker Instructions
