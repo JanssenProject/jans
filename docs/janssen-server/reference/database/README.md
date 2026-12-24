@@ -315,14 +315,16 @@ return incomplete statistics after an updated node writes binary records.
 
 Existing FIDO2 credentials remain usable through the Base64URL key in
 `jansRegistrationData`. On SQL, updated nodes store the key only in
-`jansCosePublicKey` for credentials registered after the update and for legacy
-FIDO U2F devices they migrate. Older versions read the key only from
-`jansRegistrationData`, so:
+`jansCosePublicKey` for credentials registered after the update, for Super Gluu
+devices they attach to users, and for legacy FIDO U2F devices they migrate.
+Older versions read the key only from `jansRegistrationData`, so:
 
-- Update every FIDO2 Server node that shares the table, and every Auth Server
-  node that attaches Super Gluu devices to users, before accepting new
-  registrations. An older Auth Server rewrites the attached entry without
-  `jansCosePublicKey`, and the credential loses its key.
+- Finish or stop in-flight Super Gluu enrollments before updating the first
+  node, then update every FIDO2 Server node that shares the table, and every
+  Auth Server node that attaches Super Gluu devices to users, before accepting
+  new registrations. An older Auth Server rewrites the attached entry without
+  `jansCosePublicKey`, and the credential loses its key. An older FIDO2 Server
+  cannot read a key that an updated Auth Server moved.
 - Rolling back to an older version leaves those credentials unusable.
 
 Upgrade Config API and all Auth Server nodes that share Agama tables together.
