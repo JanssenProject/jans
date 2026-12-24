@@ -315,7 +315,10 @@ return incomplete statistics after an updated node writes binary records.
 
 Existing FIDO2 credentials remain usable through the Base64URL key in
 `jansRegistrationData`. Update every FIDO2 Server node that shares the
-table before accepting new registrations.
+table before accepting new registrations. On SQL, an updated node stores the key
+of each credential it writes only in `jansCosePublicKey`. Older FIDO2 Server
+versions read the key only from `jansRegistrationData`, so rolling back to one
+leaves those credentials unusable.
 
 Upgrade Config API and all Auth Server nodes that share Agama tables together.
 Older nodes read deployment archives and paused flow state from the original
