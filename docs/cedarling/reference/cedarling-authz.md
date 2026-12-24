@@ -710,9 +710,8 @@ let request = RequestUnsigned {
     resource: document,
     context: json!({}),
     options: AuthorizeOptions::default(),
-    custom_policies: None,
-}
-.with_custom_policies(policies.clone());
+    custom_policies: Some(policies.clone()),
+};
 let result = cedarling.authorize(request).await?;
 ```
 
