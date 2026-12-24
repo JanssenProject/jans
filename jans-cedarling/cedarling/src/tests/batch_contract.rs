@@ -123,6 +123,18 @@ fn diagnostic_reasons(result_response: &cedar_policy::Response) -> Vec<String> {
 
 // ── Result equivalence ──────────────────────────────────────────────
 
+/// The single-item call that `item` of a batch stands for.
+fn single_request(principal: &EntityData, item: &BatchItem) -> RequestUnsigned {
+    RequestUnsigned {
+        principal: Some(principal.clone()),
+        action: item.action.clone(),
+        resource: item.resource.clone(),
+        context: item.context.clone(),
+        options: AuthorizeOptions::default(),
+        custom_policies: None,
+    }
+}
+
 /// Batch must produce the same per-item decisions and diagnostic reasons as
 /// the sequence of single-item calls with the same inputs.
 #[tokio::test]
@@ -151,13 +163,7 @@ async fn batch_unsigned_matches_sequence_of_single() {
     let mut seq_ok = Vec::with_capacity(items.len());
     for item in &items {
         let r = cedarling
-            .authorize(RequestUnsigned {
-                principal: Some(principal_ok.clone()),
-                action: item.action.clone(),
-                resource: item.resource.clone(),
-                context: item.context.clone(),
-                options: AuthorizeOptions::default(),
-            })
+            .authorize(single_request(&principal_ok, item))
             .await
             .expect("single call should succeed");
         seq_ok.push(r);
@@ -199,13 +205,7 @@ async fn batch_unsigned_matches_sequence_of_single() {
     let mut seq_bad = Vec::with_capacity(items.len());
     for item in &items {
         let r = cedarling
-            .authorize(RequestUnsigned {
-                principal: Some(principal_bad.clone()),
-                action: item.action.clone(),
-                resource: item.resource.clone(),
-                context: item.context.clone(),
-                options: AuthorizeOptions::default(),
-            })
+            .authorize(single_request(&principal_bad, item))
             .await
             .expect("single call should succeed");
         seq_bad.push(r);

@@ -27,7 +27,7 @@ use crate::trace::{
     DecisionFacts, DraftError, Outcome, TokenRef, TraceRecordStatus, TraceRecorder, token_facts,
 };
 use build_ctx::{build_context, build_multi_issuer_context};
-use cedar_policy::{Entities, Entity, EntityUid, PolicyId};
+use cedar_policy::{Entities, Entity, EntityUid, PolicyId, PolicySet};
 use chrono::Utc;
 use metrics::MetricsCollector;
 use multi_issuer_setup::MultiIssuerSetup;
@@ -37,6 +37,7 @@ use request::{
 };
 use serde_json::json;
 use smol_str::SmolStr;
+use stages::{StageOutcome, fail_closed_deny, partial_errors};
 use std::cell::OnceCell;
 use std::collections::{HashMap, HashSet};
 use std::str::FromStr;
@@ -52,6 +53,7 @@ mod errors;
 pub(crate) mod metrics;
 mod multi_issuer_setup;
 mod options;
+mod stages;
 
 pub(crate) mod request;
 
@@ -307,6 +309,7 @@ impl Authz {
                 action: action.clone(),
                 resource: resource_uid.clone(),
                 context,
+                custom_policies: request.custom_policies.as_ref(),
             })
             .map_err(AuthorizeError::RequestValidation)
             .inspect_err(|e| self.config.metrics.record_authz_error(e))?;
@@ -489,6 +492,7 @@ impl Authz {
                 &setup_entities,
                 &pushed_data,
                 schema_ref,
+                request.custom_policies.as_ref(),
             ) {
                 Ok(decided) => decided,
                 Err(e) => {
@@ -591,6 +595,7 @@ impl Authz {
         setup: &MultiIssuerSetupEntities,
         pushed_data: &HashMap<String, serde_json::Value>,
         schema_ref: Option<&cedar_policy::Schema>,
+        custom_policies: Option<&CustomPolicies>,
     ) -> Result<(cedar_policy::Response, EntityUid), AuthorizeError> {
         let action =
             cedar_policy::EntityUid::from_str(&item.action).map_err(AuthorizeError::from)?;
@@ -631,6 +636,7 @@ impl Authz {
                 action,
                 resource: resource_uid.clone(),
                 context,
+                custom_policies,
             })
             .map_err(AuthorizeError::RequestValidation)?;
 
@@ -700,6 +706,7 @@ impl Authz {
                 action: action.clone(),
                 resource: resource_uid.clone(),
                 context,
+                custom_policies: request.custom_policies.as_ref(),
             })
             .map_err(AuthorizeError::RequestValidation)
             .inspect_err(|e| self.config.metrics.record_authz_error(e))?;
@@ -850,10 +857,10 @@ impl Authz {
             let (response, resource_uid) = match self.try_batch_item_unsigned(
                 item,
                 principal.as_ref(),
-                principal_uid.as_ref(),
                 &built_entities,
                 &pushed_data,
                 schema_ref,
+                request.custom_policies.as_ref(),
             ) {
                 Ok(decided) => decided,
                 Err(e) => {
@@ -951,10 +958,10 @@ impl Authz {
         &self,
         item: &BatchItem,
         principal: Option<&Entity>,
-        principal_uid: Option<&EntityUid>,
         built_entities: &BuiltEntities,
         pushed_data: &HashMap<String, serde_json::Value>,
         schema_ref: Option<&cedar_policy::Schema>,
+        custom_policies: Option<&CustomPolicies>,
     ) -> Result<(cedar_policy::Response, EntityUid), AuthorizeError> {
         let action =
             cedar_policy::EntityUid::from_str(&item.action).map_err(AuthorizeError::from)?;
@@ -979,10 +986,11 @@ impl Authz {
         let response = self
             .execute_authorize(ExecuteAuthorizeParameters {
                 entities: &entities,
-                principal: principal_uid.cloned(),
+                principal: principal.map(Entity::uid),
                 action,
                 resource: resource_uid.clone(),
                 context,
+                custom_policies,
             })
             .map_err(AuthorizeError::RequestValidation)?;
 
@@ -1072,25 +1080,36 @@ impl Authz {
                 None => request_builder_base.build(),
             }
         };
-        if has_principal {
-            Ok(self.authorizer.is_authorized(
-                &request,
-                self.config.policy_store.policies.get_set(),
-                parameters.entities,
-            ))
-        } else {
-            Ok(self.is_authorized_partial(&request, parameters.entities))
-        }
+
+        let store = self.config.policy_store.policies.get_set();
+        let entities = parameters.entities;
+        let Some(custom) = parameters.custom_policies else {
+            return Ok(if has_principal {
+                self.authorizer.is_authorized(&request, store, entities)
+            } else {
+                self.is_authorized_partial(&request, entities)
+            });
+        };
+
+        // Both sets are always evaluated, so `reason` and `errors` name every policy involved.
+        let evaluate = |policies: &PolicySet| -> StageOutcome {
+            if has_principal {
+                self.authorizer
+                    .is_authorized(&request, policies, entities)
+                    .into()
+            } else {
+                self.authorizer
+                    .is_authorized_partial(&request, policies, entities)
+                    .into()
+            }
+        };
+        Ok(evaluate(store).combine(evaluate(custom.policy_set())))
     }
 
     /// Run a partial Cedar authorization and convert the result to a concrete [`cedar_policy::Response`].
     ///
     /// When the partial evaluation already yields a concrete decision the original diagnostics are
-    /// preserved via [`cedar_policy::PartialResponse::concretize`].  When residuals remain (no
-    /// concrete decision), a fail-closed Deny is synthesized: the nontrivial-residual policy IDs
-    /// become the `reason` set and evaluation errors are extracted through `concretize()` — the
-    /// only public API in cedar-policy 4.9 that surfaces `AuthorizationError` objects from a
-    /// `PartialResponse`.
+    /// preserved via [`cedar_policy::PartialResponse::concretize`]; otherwise it fails closed.
     fn is_authorized_partial(
         &self,
         request: &cedar_policy::Request,
@@ -1108,17 +1127,11 @@ impl Authz {
         if partial.decision().is_some() {
             partial.concretize()
         } else {
-            let residual_ids: HashSet<cedar_policy::PolicyId> = partial
+            let residual_ids = partial
                 .nontrivial_residuals()
                 .map(|p| p.id().clone())
                 .collect();
-            let errors: Vec<cedar_policy::AuthorizationError> = partial
-                .concretize()
-                .diagnostics()
-                .errors()
-                .cloned()
-                .collect();
-            cedar_policy::Response::new(cedar_policy::Decision::Deny, residual_ids, errors)
+            fail_closed_deny(residual_ids, partial_errors(partial))
         }
     }
 
@@ -1454,6 +1467,7 @@ struct ExecuteAuthorizeParameters<'a> {
     action: EntityUid,
     resource: EntityUid,
     context: cedar_policy::Context,
+    custom_policies: Option<&'a CustomPolicies>,
 }
 
 /// Resource-independent setup shared across all items in an unsigned batch.
@@ -1675,6 +1689,7 @@ mod trace_record_tests {
             resource: entity("TestApp::Resource", "r1"),
             context: json!({}),
             options,
+            custom_policies: None,
         }
     }
 

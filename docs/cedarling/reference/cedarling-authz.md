@@ -493,6 +493,8 @@ let request = RequestUnsigned {
     action: "Jans::Action::\"View\"".to_string(),
     resource: issue_entity,
     context: json!({ "ip_address": "54.9.21.201" }),
+    options: AuthorizeOptions::default(),
+    custom_policies: None,
 };
 let result = cedarling.authorize(request).await?;
 ```
@@ -681,6 +683,70 @@ request := cedarling_go.RequestUnsigned{
     }},
 }
 ```
+
+## Custom Policies per Request
+
+A host that serves many tenants or agents can pass extra policies with a request, without adding them to the shared policy store. Cedar decides as if they were part of the store for that request:
+
+- any satisfied `forbid`, from the store or the custom set, gives Deny;
+- otherwise any satisfied `permit`, from either, gives Allow;
+- otherwise Deny.
+
+This is available in the Rust API only. All four request types have an optional `custom_policies` field and a `with_custom_policies` builder; a batch applies one set to all its items. The field is not part of the JSON form of a request.
+
+```rust
+let policies = CustomPolicies::compile(
+    "tenant-42",
+    r#"
+    @id("read-own-docs")
+    permit(principal, action == Jans::Action::"Read", resource is Jans::Document)
+    when { resource.owner == principal };
+    "#,
+)?;
+
+let request = RequestUnsigned {
+    principal: Some(user),
+    action: "Jans::Action::\"Read\"".to_string(),
+    resource: document,
+    context: json!({}),
+    options: AuthorizeOptions::default(),
+    custom_policies: None,
+}
+.with_custom_policies(policies.clone());
+let result = cedarling.authorize(request).await?;
+```
+
+### Compiling a set
+
+`CustomPolicies::compile(set_id, policy_text)` takes Cedar policy text and returns a handle. Compiling parses the whole text, so do it outside the request path: at startup, when a tenant is added, and when its text changes. Keep one handle per tenant and pass a clone with each request; cloning does not copy the policies. A handle needs no `Cedarling` instance, works with several of them, and stays valid when the policy store is refreshed.
+
+- `set_id` must not be empty and may contain only alphanumerics, `_`, `-` and `:`.
+- Each policy gets the id `{set_id}/{id}`, where `id` is its `@id("...")` annotation. The same characters are allowed as in `set_id`, and an id can be used only once.
+- Put `@id` on every policy. Without it Cedar numbers the policies by position (`policy0`, `policy1`, ...), so the ids in results and logs change when the text changes.
+- The text must hold at least one policy, and no templates.
+- Policies are not checked against the schema. A policy that fails to evaluate is skipped and reported in `diagnostics().errors()`, as for store policies.
+
+Ids with `/` never match the ids of an archive (`.cjar`) or directory store. Legacy JSON and YAML stores accept any id, so avoid `/` there.
+
+A request without a principal, which includes every multi-issuer request, follows the [partial evaluation](#optional-principal-and-partial-evaluation) rules over both sets together: a `forbid` that depends on the principal gives Deny even when a custom `permit` applies.
+
+The ids of custom policies appear in `diagnostics().reason()`, and in the `policy_stats` metrics, which then grow with the number of custom policies that decide requests in an interval. Look up their annotations on the handle (`annotations_map`, `annotation_values`, `annotations_by_policy`); the methods of the same name on `Cedarling` see only the store's policies.
+
+### Trust model
+
+Cedarling does not limit what a custom `permit` may allow: `permit(principal, action, resource);` allows every request that no `forbid` stops. If tenants write their own policies, bound them with `forbid` policies in the store, because a store `forbid` always wins. This one keeps tenants apart:
+
+```cedar
+@id("tenant-isolation")
+forbid(principal, action, resource)
+unless {
+  principal has tenant && resource has tenant && principal.tenant == resource.tenant
+};
+```
+
+This example is for requests with a principal. Without one, as in every multi-issuer request, a `forbid` that depends on the principal stays undecided and denies all requests; compare token claims in `context.tokens` with the resource instead.
+
+Write such a `forbid` so that it cannot fail to evaluate, as the `has` checks do here: Cedar skips a policy that fails, and a skipped `forbid` denies nothing.
 
 ## Policy Introspection
 

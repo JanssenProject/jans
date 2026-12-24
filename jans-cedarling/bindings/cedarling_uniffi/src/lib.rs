@@ -507,6 +507,7 @@ impl Cedarling {
                 .try_into()
                 .map_err(|_| AuthorizeError::InvalidContext)?,
             options: options_to_core(options),
+            custom_policies: None,
         };
 
         let result = self.inner.authorize(core_request).map_err(|e| {
@@ -564,6 +565,7 @@ impl Cedarling {
             action,
             context: core_context,
             options: options_to_core(options),
+            custom_policies: None,
         };
 
         let result = self
@@ -598,6 +600,7 @@ impl Cedarling {
             principal: principal.map(|p| p.inner.clone()),
             items: core_items,
             options: options_to_core(options),
+            custom_policies: None,
         };
         let response = self.inner.authorize_batch(core_request).map_err(|e| {
             AuthorizeError::AuthorizationFailed {
@@ -649,6 +652,7 @@ impl Cedarling {
             tokens: core_tokens,
             items: core_items,
             options: options_to_core(options),
+            custom_policies: None,
         };
         let response = self
             .inner

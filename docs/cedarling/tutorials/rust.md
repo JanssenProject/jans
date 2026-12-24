@@ -175,13 +175,15 @@ let context = json!({});
 **5. Build and execute the request**
 
 ```rust
-use cedarling::AuthorizeMultiIssuerRequest;
+use cedarling::{AuthorizeMultiIssuerRequest, AuthorizeOptions};
 
 let request = AuthorizeMultiIssuerRequest {
     tokens,
     action,
     resource,
     context: Some(context),
+    options: AuthorizeOptions::default(),
+    custom_policies: None,
 };
 
 let result = cedarling.authorize_multi_issuer(request).await?;
@@ -277,6 +279,8 @@ let request = RequestUnsigned {
     action,
     resource,
     context,
+    options: AuthorizeOptions::default(),
+    custom_policies: None,
 };
 ```
 

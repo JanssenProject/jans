@@ -339,6 +339,7 @@ fn bench_authorization_with_data(c: &mut Criterion) {
         }))
         .unwrap(),
         options: AuthorizeOptions::default(),
+        custom_policies: None,
     };
 
     // Validate that the authorization request executes correctly before benchmarking
@@ -414,6 +415,7 @@ fn bench_authorization_varying_data_size(c: &mut Criterion) {
             }))
             .unwrap(),
             options: AuthorizeOptions::default(),
+            custom_policies: None,
         };
 
         // Validate that the authorization request executes correctly before benchmarking

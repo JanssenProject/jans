@@ -532,6 +532,9 @@ impl Cedarling {
     /// Resolve annotations promptly after `authorize*()`: a concurrent policy-store
     /// refresh may swap the store, in which case IDs that no longer resolve are
     /// silently dropped from the result.
+    ///
+    /// Only the store's policies resolve here; use [`CustomPolicies::annotations_map`] for
+    /// policies passed with the request.
     pub fn annotations_map<'a>(
         &self,
         ids: impl IntoIterator<Item = &'a PolicyId>,
@@ -548,6 +551,9 @@ impl Cedarling {
     /// Resolve annotations promptly after `authorize*()`: a concurrent policy-store
     /// refresh may swap the store, in which case IDs that no longer resolve are
     /// silently dropped from the result.
+    ///
+    /// Only the store's policies resolve here; use [`CustomPolicies::annotation_values`] for
+    /// policies passed with the request.
     pub fn annotation_values<'a>(
         &self,
         ids: impl IntoIterator<Item = &'a PolicyId>,
@@ -565,6 +571,9 @@ impl Cedarling {
     /// Resolve annotations promptly after `authorize*()`: a concurrent policy-store
     /// refresh may swap the store, in which case IDs that no longer resolve are
     /// silently dropped from the result.
+    ///
+    /// Only the store's policies resolve here; use [`CustomPolicies::annotations_by_policy`] for
+    /// policies passed with the request.
     pub fn annotations_by_policy<'a>(
         &self,
         ids: impl IntoIterator<Item = &'a PolicyId>,

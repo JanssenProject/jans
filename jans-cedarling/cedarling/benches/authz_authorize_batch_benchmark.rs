@@ -59,6 +59,7 @@ fn unsigned_batch_vs_sequence(c: &mut Criterion) {
                 resource: item.resource.clone(),
                 context: item.context.clone(),
                 options: AuthorizeOptions::default(),
+                custom_policies: None,
             })
             .collect();
 
@@ -311,6 +312,7 @@ fn prepare_unsigned_request() -> RequestUnsigned {
         context: json!({}),
         resource,
         options: AuthorizeOptions::default(),
+        custom_policies: None,
     }
 }
 

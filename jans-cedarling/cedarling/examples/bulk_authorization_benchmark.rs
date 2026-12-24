@@ -299,6 +299,7 @@ fn generate_test_documents(count: usize) -> Vec<RequestUnsigned> {
                 ]),
             },
             options: AuthorizeOptions::default(),
+            custom_policies: None,
         };
 
         documents.push(document);

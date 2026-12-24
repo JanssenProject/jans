@@ -77,6 +77,10 @@ impl CustomPolicies {
         &self.0.set_id
     }
 
+    pub(super) fn policy_set(&self) -> &PolicySet {
+        self.0.policies.get_set()
+    }
+
     /// Like [`Cedarling::annotations_map`](crate::Cedarling::annotations_map), which only
     /// sees the store's policies. Ids from outside this set are skipped.
     pub fn annotations_map<'a>(

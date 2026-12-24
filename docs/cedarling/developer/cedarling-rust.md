@@ -161,6 +161,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         action: r#"Jans::Action::"Read""#.to_string(),
         resource,
         context: json!({}),
+        options: AuthorizeOptions::default(),
+        custom_policies: None,
     };
 
     let result = cedarling.authorize(request).await?;
@@ -217,6 +219,8 @@ pub struct RequestUnsigned {
     pub action: String,
     pub resource: EntityData,
     pub context: serde_json::Value,
+    pub options: AuthorizeOptions,
+    pub custom_policies: Option<CustomPolicies>,
 }
 ```
 

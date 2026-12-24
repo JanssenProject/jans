@@ -543,6 +543,7 @@ async fn test_run_cedarling() {
         }))
         .expect("ResourceData should be deserialized correctly"),
         options: AuthorizeOptions::default(),
+        custom_policies: None,
     };
 
     let request_str =
@@ -687,6 +688,7 @@ async fn test_memory_log_interface() {
         }))
         .expect("ResourceData should be deserialized correctly"),
         options: AuthorizeOptions::default(),
+        custom_policies: None,
     };
 
     let request_str =
@@ -775,6 +777,7 @@ async fn test_authorize_unsigned_single_principal_allow() {
         .expect("ResourceData should be deserialized correctly"),
         context: json!({}),
         options: AuthorizeOptions::default(),
+        custom_policies: None,
     };
 
     let result = instance
@@ -828,6 +831,7 @@ async fn test_annotations_of_determining_policies() {
         .expect("ResourceData should be deserialized correctly"),
         context: json!({}),
         options: AuthorizeOptions::default(),
+        custom_policies: None,
     };
 
     let result = instance
@@ -905,6 +909,7 @@ async fn test_authorize_unsigned_no_principal_public_action_allow() {
         .expect("ResourceData should be deserialized correctly"),
         context: json!({}),
         options: AuthorizeOptions::default(),
+        custom_policies: None,
     };
 
     let result = instance
@@ -946,6 +951,7 @@ async fn test_authorize_unsigned_no_principal_principal_dependent_deny() {
         .expect("ResourceData should be deserialized correctly"),
         context: json!({}),
         options: AuthorizeOptions::default(),
+        custom_policies: None,
     };
 
     let result = instance
@@ -1019,6 +1025,7 @@ async fn test_multi_issuer_authorize_single_token() {
         action: "Jans::Action::\"Update\"".to_string(),
         context: Some(json!({})),
         options: AuthorizeOptions::default(),
+        custom_policies: None,
     };
 
     let request_str = serde_json::to_string(&multi_issuer_request)
@@ -1139,6 +1146,7 @@ async fn test_multi_issuer_authorize_multiple_tokens() {
         action: "Jans::Action::\"Update\"".to_string(),
         context: Some(json!({})),
         options: AuthorizeOptions::default(),
+        custom_policies: None,
     };
 
     let request_str = serde_json::to_string(&multi_issuer_request)
@@ -1216,6 +1224,7 @@ async fn test_multi_issuer_authorize_validation_graceful_degradation_invalid_tok
         action: "Jans::Action::\"Update\"".to_string(),
         context: Some(json!({})),
         options: AuthorizeOptions::default(),
+        custom_policies: None,
     };
 
     let request_str = serde_json::to_string(&multi_issuer_request)
@@ -1274,12 +1283,12 @@ async fn test_multi_issuer_dropped_tokens_expose_core_values() {
         }
     }));
 
-    let multi_issuer_request = AuthorizeMultiIssuerRequest {
-        tokens: vec![
+    let multi_issuer_request = AuthorizeMultiIssuerRequest::new_with_fields(
+        vec![
             TokenInput::new("Jans::Access_Token".to_string(), valid_token),
             TokenInput::new("Invalid::Token".to_string(), "not-a-valid-jwt".to_string()),
         ],
-        resource: EntityData::deserialize(json!({
+        EntityData::deserialize(json!({
             "cedar_entity_mapping": {
                 "entity_type": "Jans::Issue",
                 "id": "random_id"
@@ -1288,10 +1297,9 @@ async fn test_multi_issuer_dropped_tokens_expose_core_values() {
             "country": "US"
         }))
         .expect("Resource should be deserialized correctly"),
-        action: "Jans::Action::\"Update\"".to_string(),
-        context: Some(json!({})),
-        options: AuthorizeOptions::default(),
-    };
+        "Jans::Action::\"Update\"".to_string(),
+        Some(json!({})),
+    );
     let request_str = serde_json::to_string(&multi_issuer_request)
         .expect("Multi-issuer request should serialize to JSON");
     let result = instance
@@ -1376,6 +1384,7 @@ async fn test_multi_issuer_authorize_validation_empty_token_array() {
         action: "Jans::Action::\"Update\"".to_string(),
         context: Some(json!({})),
         options: AuthorizeOptions::default(),
+        custom_policies: None,
     };
 
     let request_str = serde_json::to_string(&multi_issuer_request)
@@ -2140,6 +2149,7 @@ async fn test_drain_metrics_local_mode_snapshot_and_reset() {
         }))
         .expect("resource EntityData should be deserialized correctly"),
         options: AuthorizeOptions::default(),
+        custom_policies: None,
     };
     let request_str =
         serde_json::to_string(&request).expect("RequestUnsigned should serialize to JSON");
@@ -2355,6 +2365,7 @@ fn request_json_with_is_ok(is_ok: bool) -> String {
         resource: test_issue("random_id"),
         context: json!({}),
         options: AuthorizeOptions::default(),
+        custom_policies: None,
     };
     serde_json::to_string(&request).expect("request should serialize to JSON")
 }

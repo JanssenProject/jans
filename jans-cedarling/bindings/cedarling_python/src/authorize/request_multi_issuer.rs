@@ -120,6 +120,7 @@ impl AuthorizeMultiIssuerRequest {
             action: self.action.clone(),
             context,
             options: authorize_options::to_cedarling(self.options.as_ref()),
+            custom_policies: None,
         })
     }
 }
