@@ -37,7 +37,7 @@ use request::{
 };
 use serde_json::json;
 use smol_str::SmolStr;
-use stages::{StageOutcome, fail_closed_deny, partial_errors};
+use stages::StageOutcome;
 use std::cell::OnceCell;
 use std::collections::{HashMap, HashSet};
 use std::str::FromStr;
@@ -1071,17 +1071,8 @@ impl Authz {
             }
         };
 
-        let store = self.config.policy_store.policies.get_set();
         let entities = parameters.entities;
-        let Some(custom) = parameters.custom_policies else {
-            return Ok(if has_principal {
-                self.authorizer.is_authorized(&request, store, entities)
-            } else {
-                self.is_authorized_partial(&request, entities)
-            });
-        };
 
-        // Both sets are always evaluated, so `reason` and `errors` name every policy involved.
         let evaluate = |policies: &PolicySet| -> StageOutcome {
             if has_principal {
                 self.authorizer
@@ -1093,36 +1084,16 @@ impl Authz {
                     .into()
             }
         };
-        Ok(evaluate(store).combine(evaluate(custom.policy_set())))
-    }
 
-    /// Run a partial Cedar authorization and convert the result to a concrete [`cedar_policy::Response`].
-    ///
-    /// When the partial evaluation already yields a concrete decision the original diagnostics are
-    /// preserved via [`cedar_policy::PartialResponse::concretize`]; otherwise it fails closed.
-    fn is_authorized_partial(
-        &self,
-        request: &cedar_policy::Request,
-        entities: &cedar_policy::Entities,
-    ) -> cedar_policy::Response {
-        let partial = self.authorizer.is_authorized_partial(
-            request,
-            self.config.policy_store.policies.get_set(),
-            entities,
-        );
+        let internal_policy_set = self.config.policy_store.policies.get_set();
 
-        // `decision()` is preferred over `concretize()`: it returns `Some` iff the partial
-        // response already has a concrete decision, letting us preserve the original
-        // diagnostics; only residual-dependent requests fall through to a synthesized Deny.
-        if partial.decision().is_some() {
-            partial.concretize()
-        } else {
-            let residual_ids = partial
-                .nontrivial_residuals()
-                .map(|p| p.id().clone())
-                .collect();
-            fail_closed_deny(residual_ids, partial_errors(partial))
-        }
+        let outcome = match parameters.custom_policies {
+            // Both sets are always evaluated, so `reason` and `errors` name every policy involved.
+            Some(custom) => evaluate(internal_policy_set).combine(evaluate(custom.policy_set())),
+            None => evaluate(internal_policy_set),
+        };
+
+        Ok(outcome.into_response())
     }
 
     /// Log policy evaluation errors for diagnostics

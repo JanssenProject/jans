@@ -27,16 +27,24 @@ struct PoliciesByEffect {
 }
 
 impl StageOutcome {
-    /// Decides over the policies of both stages.
-    pub(super) fn combine(self, other: Self) -> Response {
+    /// Joins the policies of both stages, as if they were in one set.
+    pub(super) fn combine(self, other: Self) -> Self {
+        let mut errors = self.errors;
+        errors.extend(other.errors);
+        Self {
+            satisfied: self.satisfied.union(other.satisfied),
+            residual: self.residual.union(other.residual),
+            errors,
+        }
+    }
+
+    /// Decides over the collected policies.
+    pub(super) fn into_response(self) -> Response {
         let Self {
             satisfied,
             residual,
-            mut errors,
+            errors,
         } = self;
-        let satisfied = satisfied.union(other.satisfied);
-        let residual = residual.union(other.residual);
-        errors.extend(other.errors);
 
         // The order follows `PartialResponse::decision`.
         if !satisfied.forbids.is_empty() {
@@ -113,15 +121,12 @@ impl FromIterator<Policy> for PoliciesByEffect {
 
 /// The answer when a decision depends on the missing principal: the residual policies become
 /// the `reason`, so the caller sees which ones blocked it.
-pub(super) fn fail_closed_deny(
-    residuals: HashSet<PolicyId>,
-    errors: Vec<AuthorizationError>,
-) -> Response {
+fn fail_closed_deny(residuals: HashSet<PolicyId>, errors: Vec<AuthorizationError>) -> Response {
     Response::new(Decision::Deny, residuals, errors)
 }
 
 /// `concretize` is the only public way to get the errors out of a [`PartialResponse`].
-pub(super) fn partial_errors(response: PartialResponse) -> Vec<AuthorizationError> {
+fn partial_errors(response: PartialResponse) -> Vec<AuthorizationError> {
     response
         .concretize()
         .diagnostics()
@@ -253,7 +258,9 @@ mod tests {
                     let store = policy_set("store", store_text);
                     let custom = policy_set("custom", custom_text);
 
-                    let combined = stage(&request, &store).combine(stage(&request, &custom));
+                    let combined = stage(&request, &store)
+                        .combine(stage(&request, &custom))
+                        .into_response();
 
                     assert_eq!(
                         Observed::from(&combined),
