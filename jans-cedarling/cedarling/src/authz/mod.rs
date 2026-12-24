@@ -406,16 +406,12 @@ impl Authz {
 
         // Record metrics
         let decision = Decision::from(result.decision);
-        let policy_decisions = multi_diagnostics
-            .iter()
-            .flat_map(|d| d.reason.iter())
-            .map(|policy| (policy.id.as_str(), decision));
-
         self.config.metrics.record_evaluation(
             decision_time_micro_sec,
             decision,
             false,
-            policy_decisions,
+            policy_metric_keys(multi_diagnostics, request.custom_policies.as_ref())
+                .map(|key| (key, decision)),
         );
 
         Ok(result)
@@ -556,16 +552,13 @@ impl Authz {
                 self.log_failed_diagnostics(diagnostics_slice, item_request_id, Some(batch_id));
             }
 
-            let cedar_decision = Decision::from(decision);
-            let policy_decisions = diagnostics
-                .reason
-                .iter()
-                .map(|p| (p.id.as_str(), cedar_decision));
+            let decision = Decision::from(decision);
             self.config.metrics.record_evaluation(
                 decision_time_micro_sec,
-                cedar_decision,
+                decision,
                 false,
-                policy_decisions,
+                policy_metric_keys(diagnostics_slice, request.custom_policies.as_ref())
+                    .map(|key| (key, decision)),
             );
 
             results.push(Ok(MultiIssuerAuthorizeResult::new(
@@ -796,16 +789,12 @@ impl Authz {
 
         // Record metrics
         let decision = Decision::from(result.decision);
-        let policy_decisions = diagnostics
-            .iter()
-            .flat_map(|d| d.reason.iter())
-            .map(|policy| (policy.id.as_str(), decision));
-
         self.config.metrics.record_evaluation(
             decision_time_micro_sec,
             decision,
             true,
-            policy_decisions,
+            policy_metric_keys(diagnostics, request.custom_policies.as_ref())
+                .map(|key| (key, decision)),
         );
 
         Ok(result)
@@ -926,16 +915,13 @@ impl Authz {
                 self.log_failed_diagnostics(diagnostics_slice, item_request_id, Some(batch_id));
             }
 
-            let cedar_decision = Decision::from(decision);
-            let policy_decisions = diagnostics
-                .reason
-                .iter()
-                .map(|p| (p.id.as_str(), cedar_decision));
+            let decision = Decision::from(decision);
             self.config.metrics.record_evaluation(
                 decision_time_micro_sec,
-                cedar_decision,
+                decision,
                 true,
-                policy_decisions,
+                policy_metric_keys(diagnostics_slice, request.custom_policies.as_ref())
+                    .map(|key| (key, decision)),
             );
 
             results.push(Ok(AuthorizeResult::new(response, item_request_id)));
@@ -1429,6 +1415,24 @@ fn calculate_elapsed_time(start_time: chrono::DateTime<Utc>) -> i64 {
         //overflow (exceeding 2^63 microseconds in either direction)
         i64::MAX,
     )
+}
+
+/// The `policy_stats` keys one decision counts under. A custom set counts once under its own key,
+/// so tenant-written policy ids cannot grow the map.
+fn policy_metric_keys<'a>(
+    diagnostics: &'a [Diagnostics],
+    custom_policies: Option<&'a CustomPolicies>,
+) -> impl Iterator<Item = &'a str> {
+    let ids = diagnostics
+        .iter()
+        .flat_map(|d| d.reason.iter())
+        .map(|policy| policy.id.as_str());
+    let custom_key = custom_policies
+        .filter(|custom| ids.clone().any(|id| custom.owns_id(id)))
+        .map(CustomPolicies::metrics_key);
+
+    ids.filter(move |id| !custom_policies.is_some_and(|custom| custom.owns_id(id)))
+        .chain(custom_key)
 }
 
 fn serialize_entities(entities: &Entities) -> serde_json::Value {

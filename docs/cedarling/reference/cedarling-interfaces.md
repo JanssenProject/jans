@@ -392,7 +392,8 @@ The Context Data API allows you to push external data into the Cedarling evaluat
 
   Destructive read: returns a `MetricsSnapshot` with `policy_stats`,
   `error_counters`, `operational_stats`, and the elapsed interval, then
-  resets the counters for the next interval.
+  resets the counters for the next interval. `policy_stats` counts
+  [custom policies](./cedarling-authz.md#custom-policies-per-request) per set.
 
   Only available when `CEDARLING_METRICS_COLLECTION` is `enabled` at bootstrap
   and no Lock telemetry ticker owns the collector. Returns a `LockTelemetry`

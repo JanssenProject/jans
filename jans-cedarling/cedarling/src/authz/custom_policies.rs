@@ -25,6 +25,8 @@ pub struct CustomPolicies(Arc<CompiledSet>);
 struct CompiledSet {
     set_id: SmolStr,
     hash: Digest,
+    /// `*` is not allowed in a policy id, so no policy of the set can share this key.
+    metrics_key: String,
     policies: PoliciesContainer,
 }
 
@@ -68,6 +70,7 @@ impl CustomPolicies {
         Ok(Self(Arc::new(CompiledSet {
             set_id: set_id.into(),
             hash: custom_policies_hash(policy_text),
+            metrics_key: format!("{set_id}/*"),
             policies: PoliciesContainer::new_empty(policy_set),
         })))
     }
@@ -80,6 +83,17 @@ impl CustomPolicies {
 
     pub(super) fn policy_set(&self) -> &PolicySet {
         self.0.policies.get_set()
+    }
+
+    /// Names the whole set in metrics: its policy ids may come from a tenant, `set_id` does not.
+    pub(super) fn metrics_key(&self) -> &str {
+        &self.0.metrics_key
+    }
+
+    /// Whether a policy id carries the prefix this set gives its policies.
+    pub(super) fn owns_id(&self, id: &str) -> bool {
+        id.strip_prefix(self.set_id())
+            .is_some_and(|rest| rest.starts_with('/'))
     }
 
     /// Like [`Cedarling::annotations_map`](crate::Cedarling::annotations_map), which only

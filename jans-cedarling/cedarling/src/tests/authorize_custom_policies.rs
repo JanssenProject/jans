@@ -15,8 +15,8 @@ use crate::common::policy_store::test_utils::PolicyStoreTestBuilder;
 use crate::log::LogStorage;
 use crate::{
     AuthorizeMultiIssuerRequest, BatchAuthorizeMultiIssuerRequest, BatchAuthorizeUnsignedRequest,
-    BatchItem, Cedarling, CustomPolicies, EntityData, PolicyStoreSource, RequestUnsigned,
-    TokenInput,
+    BatchItem, BootstrapConfig, Cedarling, CustomPolicies, EntityData, PolicyStoreSource,
+    RequestUnsigned, TokenInput,
 };
 
 const READ: &str = r#"TestApp::Action::"read""#;
@@ -30,12 +30,16 @@ const PERMIT_ALICE: &str =
 const FORBID_ALICE: &str =
     r#"@id("alice") forbid(principal == TestApp::User::"alice", action, resource);"#;
 
+fn collect_metrics(config: &mut BootstrapConfig) {
+    config.authorization_config.metrics_collection = true;
+}
+
 async fn cedarling_with(store_policy: &str) -> Cedarling {
     let archive = PolicyStoreTestBuilder::new("abc123def456")
         .with_policy("store", store_policy)
         .build_archive()
         .expect("test archive should build");
-    get_cedarling_with_callback(PolicyStoreSource::ArchiveBytes(archive), |_| {}).await
+    get_cedarling_with_callback(PolicyStoreSource::ArchiveBytes(archive), collect_metrics).await
 }
 
 fn tenant(policy_text: &str) -> CustomPolicies {
@@ -254,7 +258,7 @@ async fn unsigned_batch_applies_one_set_to_every_item() {
 /// The store permits `CheckRoleFoodApprover` on `ApprovedDolphinFoods` and nothing else.
 async fn multi_issuer_cedarling() -> Cedarling {
     let store = include_str!("../../../test_files/policy-store-multi-issuer-basic.yaml");
-    get_cedarling_with_callback(PolicyStoreSource::Yaml(store.to_string()), |_| {}).await
+    get_cedarling_with_callback(PolicyStoreSource::Yaml(store.to_string()), collect_metrics).await
 }
 
 fn dolphin_tokens() -> Vec<TokenInput> {
@@ -424,4 +428,107 @@ async fn decision_log_names_the_custom_policies() {
             .expect("batch should be processed");
         assert_logged(&multi_issuer, 2, expected, "authorize_multi_issuer_batch");
     }
+}
+
+/// Compares the whole map, so an id of a custom policy would show up as an extra key.
+fn assert_counted(cedarling: &Cedarling, allowed: HashMap<&str, i64>, path: &str) {
+    let expected: HashMap<String, i64> = allowed
+        .into_iter()
+        .flat_map(|(key, count)| {
+            [
+                (key.to_string(), count),
+                (format!("{key}.allow"), count),
+                (format!("{key}.deny"), 0),
+            ]
+        })
+        .collect();
+    let metrics = cedarling.drain_metrics().expect("metrics are collected");
+    assert_eq!(metrics.policy_stats, expected, "policy stats of {path}");
+}
+
+#[tokio::test]
+async fn metrics_count_a_custom_set_under_one_key() {
+    // Both policies decide each request, which still counts once for the set.
+    let custom = tenant(
+        r#"@id("a") permit(principal, action, resource);
+        @id("b") permit(principal, action, resource);"#,
+    );
+    let item = || BatchItem {
+        resource: entity("TestApp::Resource", "r1"),
+        action: READ.to_string(),
+        context: json!({}),
+    };
+    let unsigned = cedarling_with(PERMIT_ALL).await;
+    unsigned
+        .authorize(read(Some(alice())).with_custom_policies(custom.clone()))
+        .await
+        .expect("request should be evaluated");
+    assert_counted(
+        &unsigned,
+        HashMap::from([("all", 1), ("tenant/*", 1)]),
+        "authorize",
+    );
+
+    unsigned
+        .authorize_batch(
+            BatchAuthorizeUnsignedRequest::new(Some(alice()), vec![item(), item()])
+                .with_custom_policies(custom.clone()),
+        )
+        .await
+        .expect("batch should be processed");
+    assert_counted(
+        &unsigned,
+        HashMap::from([("all", 2), ("tenant/*", 2)]),
+        "authorize_batch",
+    );
+
+    // The store denies `Other`, so only the custom set decides.
+    let multi_issuer = multi_issuer_cedarling().await;
+    let BatchItem {
+        resource, action, ..
+    } = food("Other");
+    multi_issuer
+        .authorize_multi_issuer(
+            AuthorizeMultiIssuerRequest::new(dolphin_tokens(), resource, action)
+                .with_custom_policies(custom.clone()),
+        )
+        .await
+        .expect("request should be evaluated");
+    assert_counted(
+        &multi_issuer,
+        HashMap::from([("tenant/*", 1)]),
+        "authorize_multi_issuer",
+    );
+
+    multi_issuer
+        .authorize_multi_issuer_batch(
+            BatchAuthorizeMultiIssuerRequest::new(
+                dolphin_tokens(),
+                vec![food("Other"), food("Other")],
+            )
+            .with_custom_policies(custom),
+        )
+        .await
+        .expect("batch should be processed");
+    assert_counted(
+        &multi_issuer,
+        HashMap::from([("tenant/*", 2)]),
+        "authorize_multi_issuer_batch",
+    );
+}
+
+#[tokio::test]
+async fn metrics_leave_out_a_custom_set_that_did_not_decide() {
+    // The store id starts with the set id, but without the `/` it is not one of the set's.
+    let cedarling =
+        cedarling_with(r#"@id("tenant-all") permit(principal, action, resource);"#).await;
+    cedarling
+        .authorize(read(Some(alice())).with_custom_policies(tenant(PERMIT_WRITE)))
+        .await
+        .expect("request should be evaluated");
+    assert_counted(
+        &cedarling,
+        HashMap::from([("tenant-all", 1)]),
+        "a decision by the store alone",
+    );
 }
