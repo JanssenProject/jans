@@ -723,6 +723,7 @@ let result = cedarling.authorize(request).await?;
 - Each policy gets the id `{set_id}/{id}`, where `id` is its `@id("...")` annotation. An `id` follows the same character rule as `set_id` and must be unique in the set.
 - Put `@id` on every policy. Without it Cedar numbers the policies by position (`policy0`, `policy1`). An edit to the text can then change the ids in results and logs.
 - The text must contain at least one policy, and no templates.
+- The expression depth of a policy must not exceed 24. See [Expression depth](#expression-depth).
 - Policies are not checked against the schema. Cedar skips a policy that fails with an error and reports it in `diagnostics().errors()`, as for store policies.
 
 Ids with `/` never match the ids of an archive (`.cjar`) or directory store. Legacy JSON and YAML stores accept any id, so avoid `/` there.
@@ -732,6 +733,41 @@ The [partial evaluation](#optional-principal-and-partial-evaluation) rules apply
 The ids of custom policies appear in `diagnostics().reason()` and in the decision log. The `policy_stats` metrics do not list them. A decision counts once under `{set_id}/*` if at least one policy of the set determined it. These metrics have one entry per `set_id`, so keep the `set_id` of a tenant the same when its text changes. Look up the annotations of custom policies on the handle (`annotations_map`, `annotation_values`, `annotations_by_policy`). The methods of the same name on `Cedarling` do not return them.
 
 The [decision log](./cedarling-logs.md#decision-log) identifies the custom set of each request. [TRACE records](./cedarling-trace.md) do not: their `bundle_hash` covers the policy store alone. A replay against that archive can give a different decision. Compare such records with the decision log.
+
+### Expression depth
+
+`CustomPolicies::compile` returns a `Parse` error for a policy with an expression depth above 24. The limit prevents a stack overflow, which would abort the host process. Parentheses, `if`, nested sets and records add depth, and so does each condition in a chain of `||` or `&&`. A chain of 15 simple conditions, such as `context.geo.country == "US"`, is within the limit. The longest allowed chain depends on the conditions and the rest of the policy.
+
+To reduce the depth of a policy:
+
+- Compare one attribute with many values through a set. The number of values does not add depth:
+
+    ```cedar
+    permit(principal, action, resource)
+    when { ["US", "CA", "MX"].contains(resource.country) };
+    ```
+
+- Split a long `&&` chain into several `when` clauses. Cedar requires all of them to be true:
+
+    ```cedar
+    permit(principal, action, resource)
+    when { resource.published && resource.reviewed }
+    when { context.mfa && context.device_trusted };
+    ```
+
+- Split a long `||` chain into several policies with the same effect. One satisfied policy is enough:
+
+    ```cedar
+    @id("read-as-owner")
+    permit(principal, action, resource)
+    when { resource.owner == principal };
+
+    @id("read-as-editor")
+    permit(principal, action, resource)
+    when { resource.editors.contains(principal) };
+    ```
+
+- Replace nested `if` expressions with separate policies, one for each case.
 
 ### Trust model
 

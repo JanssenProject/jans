@@ -5,7 +5,6 @@
 
 use std::collections::HashMap;
 use std::fmt;
-use std::str::FromStr;
 use std::sync::Arc;
 
 use cedar_policy::{ParseErrors, Policy, PolicyId, PolicySet, Template};
@@ -16,6 +15,10 @@ use smol_str::SmolStr;
 use crate::common::policy_store::PoliciesContainer;
 use crate::common::policy_store::policy_parser::is_valid_policy_id;
 use crate::log::CustomPoliciesLogInfo;
+
+/// Policy text may come from a tenant, and deep nesting overflows the stack, which aborts the
+/// process. The value is low because wasm32 has a 1 MiB stack by default.
+const MAX_POLICY_DEPTH: usize = 24;
 
 /// Policies of one tenant or agent, compiled once so requests never pay for parsing.
 /// Cloning shares the compiled set, and a handle is not tied to a `Cedarling` instance.
@@ -40,7 +43,7 @@ impl CustomPolicies {
             });
         }
 
-        let parsed = PolicySet::from_str(policy_text)
+        let parsed = PolicySet::from_str_with_depth_limit(policy_text, MAX_POLICY_DEPTH)
             .map_err(|err| CompileCustomPoliciesError::Parse(Box::new(err)))?;
         if let Some(id) = parsed.templates().map(template_id).min() {
             return Err(CompileCustomPoliciesError::TemplateNotSupported { id: id.to_string() });
@@ -179,8 +182,11 @@ pub enum CompileCustomPoliciesError {
         /// The rejected set id.
         set_id: String,
     },
-    /// The text is not valid Cedar.
-    #[error("failed to parse the custom policies: expected Cedar policy text")]
+    /// The text is not valid Cedar, or an expression in it is nested too deeply.
+    #[error(
+        "failed to parse the custom policies: expected Cedar policy text with an expression depth of at most {max}",
+        max = MAX_POLICY_DEPTH
+    )]
     Parse(#[source] Box<ParseErrors>),
     /// The text parses but is empty or holds only comments.
     #[error("found no custom policies: expected at least one")]
@@ -268,6 +274,40 @@ mod tests {
             err.source().is_some(),
             "Cedar's own error should be reachable, it says where the text is wrong"
         );
+    }
+
+    /// Without the limit, the parentheses overflow the stack while parsing. A long chain parses,
+    /// but can overflow the wasm32 stack during authorization.
+    #[test]
+    fn too_deep_policies_are_rejected() {
+        let nested = format!("{}true{}", "(".repeat(200), ")".repeat(200));
+        let chained = vec!["resource.a == 1"; 200].join(" || ");
+
+        for condition in [nested, chained] {
+            let err = compile_err(&format!(
+                "permit(principal, action, resource) when {{ {condition} }};"
+            ));
+            assert!(
+                matches!(&err, CompileCustomPoliciesError::Parse(_)),
+                "expected Parse, got: {err:?}"
+            );
+            let source = err.source().expect("Cedar's own error should be reachable");
+            assert!(
+                source.to_string().contains("depth"),
+                "the error should name the depth, not the syntax, got: {source}"
+            );
+        }
+    }
+
+    /// The docs promise this length to policy authors. `unless` and the nested attribute add depth.
+    #[test]
+    fn chain_of_fifteen_conditions_compiles() {
+        for operator in [" || ", " && "] {
+            let condition = vec!["context.geo.country == \"US\""; 15].join(operator);
+            compile(&format!(
+                "permit(principal, action, resource) when {{ {condition} }} unless {{ resource.archived }};"
+            ));
+        }
     }
 
     #[test]
