@@ -177,6 +177,96 @@ class TraceConfigurationTest {
     }
 
     @Test
+    void testRestrictHumanIdentityForReadonly_defaultOnAndDeserialized() throws Exception {
+        assertTrue(new TraceConfiguration().isRestrictHumanIdentityForReadonly());
+        assertTrue(TraceConfiguration.DEFAULT_RESTRICT_HUMAN_IDENTITY_FOR_READONLY);
+
+        AppConfiguration absent = mapper.readValue("{\"traceConfiguration\": {}}", AppConfiguration.class);
+        assertTrue(absent.getTraceConfiguration().isRestrictHumanIdentityForReadonly());
+
+        AppConfiguration noTrace = mapper.readValue("{\"traceConfiguration\": {\"investigationMaxPageSize\": 10}}",
+                AppConfiguration.class);
+        assertTrue(noTrace.getTraceConfiguration().isRestrictHumanIdentityForReadonly());
+
+        AppConfiguration off = mapper.readValue(
+                "{\"traceConfiguration\": {\"restrictHumanIdentityForReadonly\": false}}", AppConfiguration.class);
+        assertFalse(off.getTraceConfiguration().isRestrictHumanIdentityForReadonly());
+        assertTrue(off.getTraceConfiguration().toString().contains("restrictHumanIdentityForReadonly=false"));
+
+        AppConfiguration on = mapper.readValue(
+                "{\"traceConfiguration\": {\"restrictHumanIdentityForReadonly\": true}}", AppConfiguration.class);
+        assertTrue(on.getTraceConfiguration().isRestrictHumanIdentityForReadonly());
+        assertTrue(on.getTraceConfiguration().toString().contains("restrictHumanIdentityForReadonly=true"));
+
+        String json = mapper.writeValueAsString(on.getTraceConfiguration());
+        assertTrue(json.contains("\"restrictHumanIdentityForReadonly\":true"), json);
+
+        String offJson = mapper.writeValueAsString(off.getTraceConfiguration());
+        assertTrue(offJson.contains("\"restrictHumanIdentityForReadonly\":false"), offJson);
+    }
+
+    @Test
+    void testEvidenceRetention_defaultIsDisabled() throws Exception {
+        TraceConfiguration defaults = new TraceConfiguration();
+        assertEquals(0, defaults.getEvidenceRetentionDays());
+        assertEquals(0, defaults.getEvidenceRetentionTestSeconds());
+        assertEquals(0, TraceConfiguration.DEFAULT_EVIDENCE_RETENTION_DAYS);
+
+        AppConfiguration absent = mapper.readValue("{\"traceConfiguration\": {}}", AppConfiguration.class);
+        assertEquals(0, absent.getTraceConfiguration().getEvidenceRetentionDays());
+        assertEquals(0, absent.getTraceConfiguration().getEvidenceRetentionTestSeconds());
+    }
+
+    @Test
+    void testEvidenceRetentionDays_nonPositiveStaysDisabled() {
+        TraceConfiguration traceConfiguration = new TraceConfiguration();
+
+        traceConfiguration.setEvidenceRetentionDays(-5);
+        assertEquals(-5, traceConfiguration.getEvidenceRetentionDays());
+
+        traceConfiguration.setEvidenceRetentionDays(0);
+        assertEquals(0, traceConfiguration.getEvidenceRetentionDays());
+
+        traceConfiguration.setEvidenceRetentionDays(400);
+        assertEquals(400, traceConfiguration.getEvidenceRetentionDays());
+    }
+
+    @Test
+    void testEvidenceRetentionTestSeconds_floorAndDisabled() {
+        TraceConfiguration traceConfiguration = new TraceConfiguration();
+
+        traceConfiguration.setEvidenceRetentionTestSeconds(-1);
+        assertEquals(0, traceConfiguration.getEvidenceRetentionTestSeconds());
+
+        traceConfiguration.setEvidenceRetentionTestSeconds(1);
+        assertEquals(60, traceConfiguration.getEvidenceRetentionTestSeconds());
+
+        traceConfiguration.setEvidenceRetentionTestSeconds(59);
+        assertEquals(TraceConfiguration.MIN_EVIDENCE_RETENTION_TEST_SECONDS,
+                traceConfiguration.getEvidenceRetentionTestSeconds());
+
+        traceConfiguration.setEvidenceRetentionTestSeconds(120);
+        assertEquals(120, traceConfiguration.getEvidenceRetentionTestSeconds());
+    }
+
+    @Test
+    void testEvidenceRetention_deserializedAndInToString() throws Exception {
+        AppConfiguration appConfiguration = mapper.readValue(
+                "{\"traceConfiguration\": {\"evidenceRetentionDays\": 365, \"evidenceRetentionTestSeconds\": 120}}",
+                AppConfiguration.class);
+        TraceConfiguration traceConfiguration = appConfiguration.getTraceConfiguration();
+
+        assertEquals(365, traceConfiguration.getEvidenceRetentionDays());
+        assertEquals(120, traceConfiguration.getEvidenceRetentionTestSeconds());
+        assertTrue(traceConfiguration.toString().contains("evidenceRetentionDays=365"));
+        assertTrue(traceConfiguration.toString().contains("evidenceRetentionTestSeconds=120"));
+
+        String json = mapper.writeValueAsString(traceConfiguration);
+        assertTrue(json.contains("\"evidenceRetentionDays\":365"), json);
+        assertTrue(json.contains("\"evidenceRetentionTestSeconds\":120"), json);
+    }
+
+    @Test
     void testRangeAllocation_deserializeDefaultsAndFallbacks() throws Exception {
         TraceConfiguration defaults = new TraceConfiguration();
         assertEquals(32, defaults.getRangeAllocationRetryLimit());

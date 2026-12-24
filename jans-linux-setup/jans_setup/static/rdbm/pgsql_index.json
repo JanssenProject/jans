@@ -294,7 +294,9 @@
       "jansTraceBundleHash"
     ],
     "custom": [
-      "(\"jansTraceDomainId\", \"jansTraceReceiptSeq\")"
+      "(\"jansTraceDomainId\", \"jansTraceReceiptSeq\")",
+      "USING GIN (\"jansTraceIdxKeys\")",
+      "USING GIN (\"jansTraceTokenKeys\")"
     ]
   },
   "jansTraceReceipt": {

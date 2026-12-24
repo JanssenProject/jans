@@ -493,6 +493,76 @@ class TraceCorrelationServiceTest extends BaseLockServiceTest {
 		assertEquals(2, plan.getTokenKeys().size());
 	}
 
+	private static String withTokens(String json, int distinctTokens, int repeatedFirstToken) throws IOException {
+		ObjectNode root = (ObjectNode) MAPPER.readTree(json);
+		ArrayNode tokens = MAPPER.createArrayNode();
+		for (int i = 0; i < distinctTokens; i++) {
+			tokens.add(token("jti-" + i, "access_token"));
+		}
+		for (int i = 0; i < repeatedFirstToken; i++) {
+			tokens.add(token("jti-0", i % 2 == 0 ? "id_token" : "access_token"));
+		}
+		((ObjectNode) root.at("/trace/event")).set("tokens", tokens);
+		return MAPPER.writeValueAsString(root);
+	}
+
+	private static ObjectNode token(String jti, String tokenType) {
+		ObjectNode token = MAPPER.createObjectNode();
+		token.put("issuer", "https://issuer.example.org");
+		token.put("token_type", tokenType);
+		token.put("jti", jti);
+		return token;
+	}
+
+	@Test
+	void testPlan_TokenKeysAtLimit_Accepted() throws IOException {
+		registerChain();
+		String json = withTokens(SignedAssertionFactory.capabilityInvoked().recordId(recordId()).genesis().unsignedJson(),
+				TraceConstants.MAX_KEYS_PER_COLUMN, 0);
+
+		CorrelationPlan plan = service.plan(buildVerified(json, context()), context());
+
+		assertEquals(TraceConstants.MAX_KEYS_PER_COLUMN, plan.getTokenKeys().size());
+	}
+
+	@Test
+	void testPlan_TokenKeysAboveLimit_MaxTokenKeysExceeded() throws IOException {
+		registerChain();
+		String json = withTokens(SignedAssertionFactory.capabilityInvoked().recordId(recordId()).genesis().unsignedJson(),
+				TraceConstants.MAX_KEYS_PER_COLUMN + 1, 0);
+		VerifiedAssertion verified = buildVerified(json, context());
+
+		TraceRequestContext ctx = context();
+		TraceValidationException ex = assertThrows(TraceValidationException.class, () -> service.plan(verified, ctx));
+
+		assertEquals(TraceErrorResponseType.INVALID_ASSERTION, ex.getErrorId());
+		assertEquals("max_token_keys_exceeded", ex.getReason());
+	}
+
+	@Test
+	void testPlan_RepeatedTokenRefs_CountedOnceAgainstLimit() throws IOException {
+		registerChain();
+		String json = withTokens(SignedAssertionFactory.capabilityInvoked().recordId(recordId()).genesis().unsignedJson(),
+				TraceConstants.MAX_KEYS_PER_COLUMN, 10);
+
+		CorrelationPlan plan = service.plan(buildVerified(json, context()), context());
+
+		assertEquals(TraceConstants.MAX_KEYS_PER_COLUMN, plan.getTokenKeys().size());
+	}
+
+	@Test
+	void testPlan_TokenKeysAboveLimitUnderFirstObserved_NothingRegistered() throws IOException {
+		traceConfiguration.setChainRegistrationMode("FIRST_OBSERVED");
+		String json = withTokens(SignedAssertionFactory.capabilityInvoked().recordId(recordId()).genesis().unsignedJson(),
+				TraceConstants.MAX_KEYS_PER_COLUMN + 1, 0);
+		VerifiedAssertion verified = buildVerified(json, context());
+
+		TraceRequestContext ctx = context();
+		assertThrows(TraceValidationException.class, () -> service.plan(verified, ctx));
+
+		assertFalse(store.findChain(chainIdentity()).isPresent());
+	}
+
 	private static final String FIXTURE_BUNDLE_HASH = "sha256:84fd9bac333ad79154348296204fa7f8c537a96e08983e5f73b3f5aca8e8edf7";
 
 	private void serveNewReleaseAfterFixtureRelease(long fixtureReleaseLastServedMs) {

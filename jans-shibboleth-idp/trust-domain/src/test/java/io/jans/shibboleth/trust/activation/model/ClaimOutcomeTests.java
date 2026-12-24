@@ -18,7 +18,7 @@ public class ClaimOutcomeTests {
         WorkItem item = WorkItem.create(PROCESS_AGGREGATE_METADATA,
             TrustRelationshipRef.of(UUID.randomUUID()).getValue(), Instant.parse("2026-01-01T00:00:00Z")).getValue();
 
-        return WorkItemActivation.unassigned(item);
+        return WorkItemActivation.unassigned(item).getValue();
     }
 
     @Test

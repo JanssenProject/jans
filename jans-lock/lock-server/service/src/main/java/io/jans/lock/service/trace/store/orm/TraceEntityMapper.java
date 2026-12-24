@@ -40,15 +40,16 @@ import io.jans.lock.service.trace.store.TraceKeys;
  * differ enough (structured identities vs. flat hashed keys, defensive copies on read) that a
  * dedicated value type still earns its keep for records.
  *
- * <p>{@code TraceRecordEntry} only carries <em>hashed</em> keys for the producer chain
- * identity and token references ({@code jansTraceChainKey}, {@code jansTraceTokenKeys}) — it
- * never stores {@code producer_instance_id}, {@code producer_chain_id} or the raw token references
- * as separate attributes.
- * On the read path ({@link #toStoredTraceRecord(TraceRecordEntry)}) those raw values are recovered
- * by re-parsing the verbatim {@code jansTraceAssertion} text, consistent with the design's
- * "assertion is the source of truth, retrieval re-parses it" principle. This is a
- * deliberate re-derivation, not a schema round trip: the stored hashes remain the only thing that
- * is ever compared for equality/lookup.
+ * <p>{@code TraceRecordEntry} carries <em>hashed</em> keys for the producer chain identity and
+ * token references ({@code jansTraceChainKey}, {@code jansTraceTokenKeys}); the raw token references
+ * are not stored as separate attributes. On the read path ({@link #toStoredTraceRecord(TraceRecordEntry)})
+ * they are recovered by re-parsing the verbatim {@code jansTraceAssertion} text, consistent with the
+ * design's "assertion is the source of truth, retrieval re-parses it" principle; the stored hashes
+ * remain the only thing that is ever compared for equality/lookup. A record whose content evidence
+ * retention removed ({@code jansTraceRemovedAtMs} set) has no assertion to parse: such a tombstone reads
+ * its producer chain identity from {@code jansTraceProducerInstanceId} and
+ * {@code jansTraceProducerChainId}, which every insert writes, and maps to a {@link StoredTraceRecord}
+ * without assertion, token references, index keys and policy.
  *
  * @author Yuriy Movchan
  */
@@ -85,17 +86,20 @@ final class TraceEntityMapper {
 		entity.setChainPosKey(traceKeys.chainPositionKey(chainPosition));
 		entity.setSeqNum(chainPosition.getSequenceNumber());
 		entity.setPrevRecordHash(stored.getPrevRecordHash());
-		entity.setTokenKeys(stored.getTokenRefs().stream()
-				.map(tokenRef -> traceKeys.tokenKey(identity.getDomainId(), tokenRef)).distinct()
-				.collect(Collectors.toList()));
-		entity.setIndexKeys(stored.getIndexKeys().stream().distinct().collect(Collectors.toList()));
+		if (!stored.isRemoved()) {
+			entity.setTokenKeys(stored.getTokenRefs().stream()
+					.map(tokenRef -> traceKeys.tokenKey(identity.getDomainId(), tokenRef)).distinct()
+					.collect(Collectors.toList()));
+			entity.setIndexKeys(stored.getIndexKeys().stream().distinct().collect(Collectors.toList()));
+		}
 		entity.setAssertion(stored.getAssertionRaw());
 		entity.setContentDigest(stored.getContentDigest());
 		entity.setVerification(toVerificationPojo(stored.getVerification()));
 		entity.setReceiptSeq(receipt.getReceiptSequence());
 		entity.setReceivedAt(new Date(receipt.getReceivedAtMs()));
 		entity.setReceivedAtMs(receipt.getReceivedAtMs());
-		entity.setRetentionKeyMs(receipt.getReceivedAtMs());
+		entity.setRetentionKeyMs(stored.isRemoved() ? null : receipt.getReceivedAtMs());
+		entity.setRemovedAtMs(stored.getRemovedAtMs());
 		entity.setProducerInstanceId(chainPosition.getChainIdentity().getProducerInstanceId());
 		entity.setProducerChainId(chainPosition.getChainIdentity().getProducerChainId());
 		entity.setPrevReceiptHash(receipt.getPrevReceiptHash());
@@ -125,11 +129,18 @@ final class TraceEntityMapper {
 		ExecutionIdentity execution = entity.getExecKey() == null ? null
 				: new ExecutionIdentity(entity.getDomainId(), entity.getExecAuthority(), entity.getExecId());
 
-		JsonNode assertionRoot = parseAssertion(entity.getAssertion(), key);
-		ChainIdentity chainIdentity = extractChainIdentity(assertionRoot, entity.getDomainId(),
-				entity.getProducerId(), key);
+		boolean removed = entity.getRemovedAtMs() != null;
+		JsonNode assertionRoot = null;
+		if (!removed) {
+			if (entity.getAssertion() == null) {
+				throw new TraceStorageException("assertion_missing",
+						"Stored record " + key + " has no assertion and is not removed");
+			}
+			assertionRoot = parseAssertion(entity.getAssertion(), key);
+		}
+		ChainIdentity chainIdentity = chainIdentity(entity, assertionRoot, key);
 		ChainPosition chainPosition = new ChainPosition(chainIdentity, nvl(entity.getSeqNum()));
-		List<TokenRef> tokenRefs = extractTokenRefs(assertionRoot);
+		List<TokenRef> tokenRefs = assertionRoot == null ? null : extractTokenRefs(assertionRoot);
 
 		VerificationResult verification = toVerificationResult(entity.getVerification());
 		ReceiptEntry receipt = new ReceiptEntry(nvl(entity.getReceiptSeq()), nvl(entity.getReceivedAtMs()),
@@ -140,10 +151,27 @@ final class TraceEntityMapper {
 
 		long createdAtMs = entity.getCreationDate() == null ? 0L : entity.getCreationDate().getTime();
 
-		return new StoredTraceRecord(identity, entity.getAssertion(), entity.getContentDigest(), verification,
-				receipt, flags, execution, chainPosition, entity.getPrevRecordHash(), tokenRefs, entity.getEventKind(),
-				nvl(entity.getSignedAt()), entity.getNodeId(), createdAtMs, nvl(entity.getVersion()),
-				toPolicyRef(entity), entity.getIndexKeys());
+		return new StoredTraceRecord(identity, removed ? null : entity.getAssertion(), entity.getContentDigest(),
+				verification, receipt, flags, execution, chainPosition, entity.getPrevRecordHash(), tokenRefs,
+				entity.getEventKind(), nvl(entity.getSignedAt()), entity.getNodeId(), createdAtMs,
+				nvl(entity.getVersion()), removed ? null : toPolicyRef(entity), removed ? null : entity.getIndexKeys(),
+				entity.getRemovedAtMs());
+	}
+
+	/*
+	 * A row that holds content keeps reading the producer chain identity from its assertion. A tombstone
+	 * has no assertion, so it reads the producer chain identity columns, which every insert writes.
+	 */
+	private static ChainIdentity chainIdentity(TraceRecordEntry entity, JsonNode assertionRoot, String key) {
+		if (assertionRoot != null) {
+			return extractChainIdentity(assertionRoot, entity.getDomainId(), entity.getProducerId(), key);
+		}
+		if (entity.getProducerInstanceId() == null || entity.getProducerChainId() == null) {
+			throw new TraceStorageException("chain_identity_missing",
+					"Removed record " + key + " has no producer chain identity columns");
+		}
+		return new ChainIdentity(entity.getDomainId(), entity.getProducerId(), entity.getProducerInstanceId(),
+				entity.getProducerChainId());
 	}
 
 	private static PolicyRef toPolicyRef(TraceRecordEntry entity) {
