@@ -756,7 +756,7 @@ class TraceRestWebServiceImplTest extends BaseLockServiceTest {
 		io.grpc.Context.current().withValue(io.jans.lock.util.ServerUtil.CLIENT_IP_CONTEXT_KEY, "10.1.2.3")
 				.run(() -> impl.getRecord("record-1", null));
 
-		verify(submitterIdentityService, org.mockito.Mockito.atLeastOnce()).resolve(null);
+		verify(submitterIdentityService, times(1)).resolve(null);
 		org.mockito.Mockito.verifyNoInteractions(httpServletRequest);
 		org.mockito.ArgumentCaptor<io.jans.core.cedarling.model.AuditLogEntry> entry = org.mockito.ArgumentCaptor
 				.forClass(io.jans.core.cedarling.model.AuditLogEntry.class);
@@ -783,7 +783,7 @@ class TraceRestWebServiceImplTest extends BaseLockServiceTest {
 
 		impl.getRecord("record-1", null);
 
-		verify(submitterIdentityService, org.mockito.Mockito.atLeastOnce()).resolve(httpServletRequest);
+		verify(submitterIdentityService, times(1)).resolve(httpServletRequest);
 	}
 
 	// -- annotation fixture check ------------------------

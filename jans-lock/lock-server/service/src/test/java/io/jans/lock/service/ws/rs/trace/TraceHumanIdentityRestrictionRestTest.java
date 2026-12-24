@@ -13,7 +13,10 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.util.List;
@@ -289,6 +292,85 @@ class TraceHumanIdentityRestrictionRestTest extends BaseLockServiceTest {
 		lenient().when(submitterIdentityService.resolve(any())).thenReturn(new SubmitterIdentity(CLIENT_ID, true));
 
 		assertRestricted(getRecord("auth-record"));
+	}
+
+	@Test
+	void testEachReadEndpoint_ResolvesIdentityOnce() throws Exception {
+		traceConfiguration.setRestrictHumanIdentityForReadonly(true);
+		caller(ApiAccessConstants.LOCK_TRACE_READ_ACCESS);
+
+		getRecord("auth-record");
+		verify(submitterIdentityService, times(1)).resolve(any());
+		clearInvocations(submitterIdentityService);
+
+		search();
+		verify(submitterIdentityService, times(1)).resolve(any());
+		clearInvocations(submitterIdentityService);
+
+		execution();
+		verify(submitterIdentityService, times(1)).resolve(any());
+	}
+
+	private void removeContent(String recordId) {
+		io.jans.lock.service.trace.model.RecordIdentity identity = new io.jans.lock.service.trace.model.RecordIdentity(
+				DOMAIN, "producer-1", recordId);
+		long receivedAtMs = traceStore.findRecord(identity).orElseThrow().getReceipt().getReceivedAtMs();
+		assertEquals(io.jans.lock.service.trace.model.RetentionOutcome.REMOVED, traceStore.removeRecordContent(
+				io.jans.lock.service.trace.testkit.TraceTestCrypto.traceKeys().recordKey(identity), receivedAtMs + 1,
+				receivedAtMs + 1));
+	}
+
+	private static void assertRemovedNotRestricted(TraceRecordResponse dto) throws Exception {
+		assertNotNull(dto.getRetention());
+		assertEquals("removed", dto.getRetention().getStatus());
+		assertNull(dto.getRestricted());
+		assertNull(dto.getAssertion());
+		assertNull(dto.getAssertionRaw());
+		assertNull(dto.getHumanPrincipal());
+		assertNull(dto.getHumanSponsor());
+		assertNotNull(dto.getContentDigest());
+		assertNotNull(dto.getVerification());
+		assertNotNull(dto.getIngestion());
+		String wire = MAPPER.writeValueAsString(dto);
+		assertFalse(wire.contains("restricted"), wire);
+	}
+
+	@Test
+	void testSettingOn_ReadonlyOnlyCaller_TombstoneCarriesRetentionNotRestricted() throws Exception {
+		traceConfiguration.setRestrictHumanIdentityForReadonly(true);
+		caller(ApiAccessConstants.LOCK_TRACE_READ_ACCESS);
+		removeContent("auth-record");
+		removeContent("bootstrap-record");
+
+		assertRemovedNotRestricted(getRecord("auth-record"));
+		assertRemovedNotRestricted(byId(execution(), "bootstrap-record"));
+		assertFull(byId(execution(), "decision-record"), DECISION_RAW);
+		assertEquals(2, execution().size());
+	}
+
+	@Test
+	void testSettingOn_InvestigateCaller_TombstoneCarriesRetention() throws Exception {
+		traceConfiguration.setRestrictHumanIdentityForReadonly(true);
+		caller(ApiAccessConstants.LOCK_TRACE_READ_ACCESS, ApiAccessConstants.LOCK_TRACE_INVESTIGATE_ACCESS);
+		removeContent("auth-record");
+
+		assertRemovedNotRestricted(getRecord("auth-record"));
+	}
+
+	@Test
+	void testSettingOn_ExportOfTombstone_CarriesRetention() throws Exception {
+		traceConfiguration.setRestrictHumanIdentityForReadonly(true);
+		caller(ApiAccessConstants.LOCK_TRACE_EXPORT_ACCESS);
+		removeContent("auth-record");
+		TraceRetrievalService exporting = mock(TraceRetrievalService.class);
+		when(exporting.exportRecords(DOMAIN, 0L, 100)).thenReturn(new TraceRetrievalService.ExportPage(
+				traceStore.findRecordsByReceiptRange(DOMAIN, 0L, 10L, 10), false));
+		setField(impl, "retrievalService", exporting);
+
+		TraceRecordExportResponse dto = (TraceRecordExportResponse) impl.exportRecords(null, 100).getEntity();
+
+		assertRemovedNotRestricted(byId(dto.getRecords(), "auth-record"));
+		assertFull(byId(dto.getRecords(), "bootstrap-record"), BOOTSTRAP_RAW);
 	}
 
 	@Test

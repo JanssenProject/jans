@@ -42,6 +42,7 @@ import io.jans.lock.model.trace.grpc.ProducerKeyList;
 import io.jans.lock.model.trace.grpc.RecordAcceptance;
 import io.jans.lock.model.trace.grpc.RecordEnvelope;
 import io.jans.lock.model.trace.grpc.RecordIngestion;
+import io.jans.lock.model.trace.grpc.RecordRetention;
 import io.jans.lock.model.trace.grpc.RecordSearchResult;
 import io.jans.lock.model.trace.grpc.RecordVerification;
 import io.jans.lock.model.trace.grpc.RegisterProducerChainRequest;
@@ -123,6 +124,10 @@ public class GrpcTraceMapper {
                 .setAssertionRaw(nullToEmpty(response.getAssertionRaw()))
                 .setContentDigest(nullToEmpty(response.getContentDigest()))
                 .setRestricted(Boolean.TRUE.equals(response.getRestricted()));
+        if (response.getRetention() != null) {
+            builder.setRetention(RecordRetention.newBuilder()
+                    .setRemovedAt(nullToEmpty(response.getRetention().getRemovedAt())).build());
+        }
         if (response.getHumanPrincipal() != null) {
             builder.setHumanPrincipal(toHumanIdentity(response.getHumanPrincipal()));
         }

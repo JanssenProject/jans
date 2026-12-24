@@ -27,6 +27,10 @@ public class TraceConfiguration {
     public static final int DEFAULT_POLICY_MISMATCH_GRACE_SECONDS = 300;
     public static final int DEFAULT_POLICY_RELEASE_RETENTION_DAYS = 30;
     public static final int DEFAULT_INVESTIGATION_SEARCH_RETENTION_DAYS = 90;
+    public static final int DEFAULT_EVIDENCE_RETENTION_DAYS = 0;
+    public static final int DEFAULT_EVIDENCE_RETENTION_TEST_SECONDS = 0;
+    /** Lowest effective {@link #getEvidenceRetentionTestSeconds()} when the test setting is used. */
+    public static final int MIN_EVIDENCE_RETENTION_TEST_SECONDS = 60;
     public static final int DEFAULT_INVESTIGATION_MAX_PAGE_SIZE = 1000;
     public static final int MAX_INVESTIGATION_MAX_PAGE_SIZE = 1000;
     public static final int DEFAULT_MAX_FUTURE_SKEW_SECONDS = 300;
@@ -88,6 +92,14 @@ public class TraceConfiguration {
     @DocProperty(description = "Days back from now an investigation search returns index entries; older entries are not returned", defaultValue = "90")
     @Schema(description = "Days back from now an investigation search returns index entries; older entries are not returned")
     private int investigationSearchRetentionDays = DEFAULT_INVESTIGATION_SEARCH_RETENTION_DAYS;
+
+    @DocProperty(description = "Days after receipt when evidence retention removes the stored assertion text and the derived token, index and policy keys of a record and keeps a tombstone with the record identity, execution pair, content digest and receipt data; 0 or less disables evidence retention and Lock keeps the content forever", defaultValue = "0")
+    @Schema(description = "Days after receipt when evidence retention removes the stored assertion text and the derived token, index and policy keys of a record and keeps a tombstone with the record identity, execution pair, content digest and receipt data; 0 or less disables evidence retention and Lock keeps the content forever")
+    private int evidenceRetentionDays = DEFAULT_EVIDENCE_RETENTION_DAYS;
+
+    @DocProperty(description = "Test stands only: when above 0, replaces evidenceRetentionDays with this many seconds, never less than 60; Lock logs a warning at each retention run while it is set", defaultValue = "0")
+    @Schema(description = "Test stands only: when above 0, replaces evidenceRetentionDays with this many seconds, never less than 60; Lock logs a warning at each retention run while it is set")
+    private int evidenceRetentionTestSeconds = DEFAULT_EVIDENCE_RETENTION_TEST_SECONDS;
 
     @DocProperty(description = "Maximum count accepted by the investigation endpoints, 1-1000", defaultValue = "1000")
     @Schema(description = "Maximum count accepted by the investigation endpoints, 1-1000")
@@ -239,6 +251,34 @@ public class TraceConfiguration {
 
     public void setInvestigationSearchRetentionDays(int investigationSearchRetentionDays) {
         this.investigationSearchRetentionDays = investigationSearchRetentionDays;
+    }
+
+    /**
+     * @return the configured value; {@code 0} or less means evidence retention is disabled. Unlike
+     *         {@link #getInvestigationSearchRetentionDays()}, a value of {@code 0} or less never falls
+     *         back to a positive default, because a misread value must never remove evidence
+     */
+    public int getEvidenceRetentionDays() {
+        return evidenceRetentionDays;
+    }
+
+    public void setEvidenceRetentionDays(int evidenceRetentionDays) {
+        this.evidenceRetentionDays = evidenceRetentionDays;
+    }
+
+    /**
+     * @return {@code 0} when the test setting is not used ({@code 0} or less), otherwise the configured
+     *         seconds, never less than {@value #MIN_EVIDENCE_RETENTION_TEST_SECONDS}
+     */
+    public int getEvidenceRetentionTestSeconds() {
+        if (evidenceRetentionTestSeconds <= 0) {
+            return 0;
+        }
+        return Math.max(evidenceRetentionTestSeconds, MIN_EVIDENCE_RETENTION_TEST_SECONDS);
+    }
+
+    public void setEvidenceRetentionTestSeconds(int evidenceRetentionTestSeconds) {
+        this.evidenceRetentionTestSeconds = evidenceRetentionTestSeconds;
     }
 
     public int getInvestigationMaxPageSize() {
@@ -443,6 +483,8 @@ public class TraceConfiguration {
                 + getLatenessThresholdSeconds() + ", policyMismatchGraceSeconds=" + getPolicyMismatchGraceSeconds()
                 + ", policyReleaseRetentionDays=" + getPolicyReleaseRetentionDays()
                 + ", investigationSearchRetentionDays=" + getInvestigationSearchRetentionDays()
+                + ", evidenceRetentionDays=" + getEvidenceRetentionDays()
+                + ", evidenceRetentionTestSeconds=" + getEvidenceRetentionTestSeconds()
                 + ", investigationMaxPageSize=" + getInvestigationMaxPageSize()
                 + ", restrictHumanIdentityForReadonly=" + isRestrictHumanIdentityForReadonly()
                 + ", maxFutureSkewSeconds=" + getMaxFutureSkewSeconds()

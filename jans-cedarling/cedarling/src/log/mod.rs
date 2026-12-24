@@ -79,7 +79,7 @@ pub(crate) use log_strategy::LogStrategy;
 use crate::app_types::{ApplicationName, PdpID};
 use crate::authz::metrics::MetricsCollector;
 use crate::bootstrap_config::log_config::LogConfig;
-use crate::lock::TraceSink;
+use crate::lock::TraceSinkState;
 use crate::lock::{InitLockServiceError, LockService, TraceRoute};
 use crate::{HttpClientConfig, LockServiceConfig};
 
@@ -96,7 +96,7 @@ pub(crate) static TEST_LOGGER: LazyLock<Logger> = LazyLock::new(init_test_logger
 /// read back through the logger, because sending TRACE records is not logging.
 pub(crate) struct InitializedLogger {
     pub(crate) log: Logger,
-    pub(crate) trace_sink: Option<Arc<TraceSink>>,
+    pub(crate) trace_sink: Option<TraceSinkState>,
 }
 
 /// Initialize logger.
@@ -114,7 +114,7 @@ pub(crate) async fn init_logger(
     let logger_weak = Arc::downgrade(&logger);
     let mut trace_sink = None;
     if let Some(lock_config) = lock_config {
-        let lock_service = LockService::new(
+        let mut lock_service = LockService::new(
             pdp_id,
             lock_config,
             Some(logger_weak),
@@ -124,7 +124,7 @@ pub(crate) async fn init_logger(
             trace,
         )
         .await?;
-        trace_sink = lock_service.trace_sink();
+        trace_sink = lock_service.take_trace_sink();
         logger.set_lock_service(lock_service);
     }
     Ok(InitializedLogger {

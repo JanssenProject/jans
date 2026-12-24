@@ -132,6 +132,14 @@ message RecordEnvelope {
   // Set only when restricted is true and the record carries the member as an issuer and sub pair.
   HumanIdentity human_principal = 9;
   HumanIdentity human_sponsor = 10;
+  // Set when evidence retention removed the stored content of the record: assertion and assertion_raw are
+  // empty, restricted is false. content_digest, verification and ingestion are kept.
+  RecordRetention retention = 11;
+}
+
+message RecordRetention {
+  // RFC 3339 UTC time at which evidence retention removed the content.
+  string removed_at = 1;
 }
 
 message RecordSearchResult {
