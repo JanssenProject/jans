@@ -28,6 +28,8 @@ import io.jans.lock.service.trace.model.PolicyRecordQuery;
 import io.jans.lock.service.trace.model.ReceiptHead;
 import io.jans.lock.service.trace.model.ReceiptSettlement;
 import io.jans.lock.service.trace.model.RecordIdentity;
+import io.jans.lock.service.trace.model.RetentionCandidate;
+import io.jans.lock.service.trace.model.RetentionOutcome;
 import io.jans.lock.service.trace.model.StoredTraceRecord;
 import io.jans.lock.service.trace.model.TokenRef;
 
@@ -42,6 +44,12 @@ import io.jans.lock.service.trace.model.TokenRef;
  * domain and, for the "bare identifier" lookups that intentionally omit part
  * of the identity (producer, execution authority), by an explicit {@code domainId} filter — a
  * client of one evidence domain must never see another domain's rows.
+ *
+ * <p>A record whose content evidence retention removed ({@link StoredTraceRecord#isRemoved()}) stays a
+ * row: every lookup by identity, bare record id, execution, execution authority, chain position and
+ * receipt range, and {@link #countRecords}, still returns it. {@link #findRecordsByIndexKey},
+ * {@link #findRecordsByPolicy} and {@link #findRecordsByToken} never return it, because the keys they
+ * match on were removed with the content.
  *
  * @author Yuriy Movchan
  */
@@ -182,6 +190,42 @@ public interface TraceStore {
 			int limit);
 
 	long countRecords(String domainId);
+
+	// -- evidence retention ---------------------------------------------------------------------
+
+	/**
+	 * The retention scan, across every evidence domain like {@link #findPendingReceiptsOlderThan}: record
+	 * rows that still hold content and were received strictly before {@code cutoffMs} (a record received
+	 * exactly at {@code cutoffMs} is excluded). A tombstone is never returned. Reads no record content.
+	 *
+	 * <p>The order is total and stable: by the time Lock received the record, then by record key (lowercase
+	 * hex). {@code after} is a keyset cursor in that order, so a caller pages through the rows, also
+	 * through a group of rows that share one millisecond, and a row it has already attempted, removed or
+	 * not, is never returned again.
+	 *
+	 * @param after the last candidate of the previous page, or {@code null} to start at the oldest row;
+	 *        only its record key and scan key are used
+	 * @return at most {@code limit} candidates that sort strictly after {@code after}, oldest first; empty
+	 *         when {@code limit} is not positive
+	 * @throws TraceStorageException on a persistence failure
+	 */
+	List<RetentionCandidate> findRecordsForRetention(long cutoffMs, RetentionCandidate after, int limit);
+
+	/**
+	 * Turns one record row into a tombstone by compare-and-swap: re-reads the row and, only while it still
+	 * holds content received strictly before {@code cutoffMs}, removes the assertion text, the token keys,
+	 * the index keys, the policy columns and the retention scan key, and sets the removal time. Every other
+	 * column, including the correlation flags, is kept. A lost compare-and-swap (for example against
+	 * {@link #updateRecordFlags}) is re-read and re-evaluated, so a concurrent change is never lost.
+	 *
+	 * @param recordKey   the record key ({@link TraceKeys#recordKey}) of a {@link RetentionCandidate}
+	 * @param removedAtMs the removal time to store, epoch milliseconds
+	 * @return {@link RetentionOutcome#REMOVED}, {@link RetentionOutcome#ALREADY_REMOVED},
+	 *         {@link RetentionOutcome#NOT_DUE} or {@link RetentionOutcome#NOT_FOUND}
+	 * @throws TraceStorageException on a persistence failure, including exhausted compare-and-swap retries
+	 */
+	RetentionOutcome removeRecordContent(String recordKey, long cutoffMs, long removedAtMs)
+			throws TraceStorageException;
 
 	// -- receipts -------------------------------------------------------------------------------
 

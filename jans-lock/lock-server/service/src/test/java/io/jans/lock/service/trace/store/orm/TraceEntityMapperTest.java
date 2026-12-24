@@ -113,6 +113,93 @@ class TraceEntityMapperTest {
 		assertNull(entity.getRemovedAtMs());
 	}
 
+	private static final String DN = "jansId=x,ou=records,ou=trace,ou=lock,o=jans";
+
+	/** The row as evidence retention leaves it: content columns cleared, removal time set. */
+	private static TraceRecordEntry tombstoneEntity() {
+		StoredTraceRecord live = new StoredTraceRecord(newRecord(ASSERTION).getIdentity(), ASSERTION,
+				"sha256:" + "2".repeat(64), new VerificationResult(true, "kid-1", 1000L, "Ed25519"),
+				new ReceiptEntry(42L, 5000L, TraceConstants.ZERO_HASH, "sha256:" + "1".repeat(64)),
+				new IngestionFlags(true, false, true, false), new ExecutionIdentity(DOMAIN, "authority-1", "exec-1"),
+				newRecord(ASSERTION).getChainPosition(), TraceConstants.ZERO_HASH, newRecord(ASSERTION).getTokenRefs(),
+				TraceConstants.EVENT_KIND_CAPABILITY_INVOKED, 500L, "node-1", 9000L, 7L,
+				new PolicyRef("store-1", "1.0", "sha256:" + "3".repeat(64)),
+				Collections.singletonList(TRACE_KEYS.resourceKey(DOMAIN, "Report", "r-1")));
+		TraceRecordEntry entity = TraceEntityMapper.toEntity(live, DN, TRACE_KEYS);
+		entity.setAssertion(null);
+		entity.setTokenKeys(null);
+		entity.setIndexKeys(null);
+		entity.setPolicyStoreId(null);
+		entity.setPolicyStoreVersion(null);
+		entity.setBundleHash(null);
+		entity.setRetentionKeyMs(null);
+		entity.setRemovedAtMs(8000L);
+		return entity;
+	}
+
+	@Test
+	void testToStoredTraceRecord_tombstone_mapsWithoutContentAndChainPositionFromColumns() {
+		TraceRecordEntry entity = tombstoneEntity();
+
+		StoredTraceRecord tombstone = TraceEntityMapper.toStoredTraceRecord(entity);
+
+		assertTrue(tombstone.isRemoved());
+		assertEquals(Long.valueOf(8000L), tombstone.getRemovedAtMs());
+		assertNull(tombstone.getAssertionRaw());
+		assertTrue(tombstone.getTokenRefs().isEmpty());
+		assertTrue(tombstone.getIndexKeys().isEmpty());
+		assertNull(tombstone.getPolicy());
+		assertEquals(newRecord(ASSERTION).getChainPosition(), tombstone.getChainPosition());
+		assertEquals(newRecord(ASSERTION).getIdentity(), tombstone.getIdentity());
+		assertEquals(new ExecutionIdentity(DOMAIN, "authority-1", "exec-1"), tombstone.getExecution());
+		assertEquals("sha256:" + "2".repeat(64), tombstone.getContentDigest());
+		assertEquals(42L, tombstone.getReceipt().getReceiptSequence());
+		assertEquals(5000L, tombstone.getReceipt().getReceivedAtMs());
+		assertEquals(500L, tombstone.getSignedAt());
+		assertEquals(TraceConstants.EVENT_KIND_CAPABILITY_INVOKED, tombstone.getEventKind());
+		assertTrue(tombstone.getFlags().isCoverageGap());
+		assertEquals("kid-1", tombstone.getVerification().getKeyId());
+	}
+
+	@Test
+	void testToStoredTraceRecord_tombstoneWithoutChainIdentityColumns_throwsTraceStorageException() {
+		TraceRecordEntry entity = tombstoneEntity();
+		entity.setProducerChainId(null);
+
+		TraceStorageException ex = assertThrows(TraceStorageException.class,
+				() -> TraceEntityMapper.toStoredTraceRecord(entity));
+		assertEquals("chain_identity_missing", ex.getReason());
+	}
+
+	@Test
+	void testToStoredTraceRecord_liveRowWithoutAssertion_throwsTraceStorageException() {
+		TraceRecordEntry entity = TraceEntityMapper.toEntity(newRecord(ASSERTION), DN, TRACE_KEYS);
+		entity.setAssertion(null);
+
+		TraceStorageException ex = assertThrows(TraceStorageException.class,
+				() -> TraceEntityMapper.toStoredTraceRecord(entity));
+		assertEquals("assertion_missing", ex.getReason());
+	}
+
+	@Test
+	void testToEntity_tombstone_writesNoContentNoRetentionKeyAndTheRemovalTime() {
+		StoredTraceRecord tombstone = TraceEntityMapper.toStoredTraceRecord(tombstoneEntity());
+
+		TraceRecordEntry entity = TraceEntityMapper.toEntity(tombstone, DN, TRACE_KEYS);
+
+		assertNull(entity.getAssertion());
+		assertNull(entity.getTokenKeys());
+		assertNull(entity.getIndexKeys());
+		assertNull(entity.getPolicyStoreId());
+		assertNull(entity.getBundleHash());
+		assertNull(entity.getRetentionKeyMs());
+		assertEquals(Long.valueOf(8000L), entity.getRemovedAtMs());
+		assertEquals("instance-1", entity.getProducerInstanceId());
+		assertEquals("chain-1", entity.getProducerChainId());
+		assertEquals(TRACE_KEYS.chainPositionKey(tombstone.getChainPosition()), entity.getChainPosKey());
+		assertTrue(TraceEntityMapper.toStoredTraceRecord(entity).isRemoved());
+	}
+
 	@Test
 	void testToEntity_thenToStoredTraceRecord_roundTripsIdentityAndCoreFields() {
 		StoredTraceRecord stored = newRecord(ASSERTION);

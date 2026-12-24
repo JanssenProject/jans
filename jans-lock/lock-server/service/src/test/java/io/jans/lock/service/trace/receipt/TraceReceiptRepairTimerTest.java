@@ -7,8 +7,13 @@
 package io.jans.lock.service.trace.receipt;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -18,6 +23,10 @@ import io.jans.lock.model.config.AppConfiguration;
 import io.jans.lock.model.trace.config.TraceConfiguration;
 import io.jans.lock.model.trace.entity.TraceReceiptState;
 import io.jans.lock.service.BaseLockServiceTest;
+import io.jans.lock.service.event.TraceReceiptRepairEvent;
+import io.jans.lock.service.trace.correlation.PolicyMismatchCheck;
+import io.jans.lock.service.trace.model.RetentionOutcome;
+import io.jans.lock.service.trace.retention.TraceEvidenceRetention;
 import io.jans.lock.service.trace.error.DuplicateEntryException;
 import io.jans.lock.service.trace.model.StoredTraceRecord;
 import io.jans.lock.service.trace.store.InMemoryTraceStore;
@@ -149,6 +158,42 @@ class TraceReceiptRepairTimerTest extends BaseLockServiceTest {
 		timer.repairPendingReceipts();
 
 		assertEquals(TraceReceiptState.VOID, store.findReceipt(DOMAIN, claim.getSeq()).get().getReceiptStateEnum());
+	}
+
+	@Test
+	void testRepairPendingReceipts_RecordBecameATombstone_Committed() throws DuplicateEntryException {
+		traceConfiguration.setPendingReceiptTimeoutSeconds(1);
+		long receivedAtMs = System.currentTimeMillis() - 10_000L;
+		ReceiptClaim claim = receiptChain.claim(DOMAIN, PRODUCER, "rec-8", "rec-8-key", "sha256:" + digest('8'),
+				receivedAtMs, NODE_ID);
+		insertMatchingRecord("rec-8", "sha256:" + digest('8'), claim.getSeq());
+		StoredTraceRecord record = store.findRecordsByBareRecordId(DOMAIN, "rec-8").get(0);
+		assertEquals(RetentionOutcome.REMOVED, store.removeRecordContent(
+				TraceTestCrypto.traceKeys().recordKey(record.getIdentity()), Long.MAX_VALUE, receivedAtMs));
+		assertTrue(store.findRecordsByBareRecordId(DOMAIN, "rec-8").get(0).isRemoved());
+
+		timer.repairPendingReceipts();
+
+		assertEquals(TraceReceiptState.COMMITTED,
+				store.findReceipt(DOMAIN, claim.getSeq()).get().getReceiptStateEnum());
+	}
+
+	@Test
+	void testProcess_PolicyReleasePruneFails_EvidenceRetentionStillRuns() {
+		traceConfiguration.setEnabled(true);
+		traceConfiguration.setReceiptRepairIntervalSeconds(0);
+		PolicyMismatchCheck policyMismatchCheck = mock(PolicyMismatchCheck.class);
+		doThrow(new IllegalStateException("prune failed")).when(policyMismatchCheck).pruneExpiredReleases();
+		TraceEvidenceRetention evidenceRetention = mock(TraceEvidenceRetention.class);
+		doThrow(new IllegalStateException("retention failed")).when(evidenceRetention).pruneExpiredEvidence();
+		setField(timer, "policyMismatchCheck", policyMismatchCheck);
+		setField(timer, "evidenceRetention", evidenceRetention);
+		setField(timer, "isActive", new AtomicBoolean(false));
+
+		timer.process(new TraceReceiptRepairEvent());
+
+		verify(policyMismatchCheck).pruneExpiredReleases();
+		verify(evidenceRetention).pruneExpiredEvidence();
 	}
 
 	private static String digest(char c) {

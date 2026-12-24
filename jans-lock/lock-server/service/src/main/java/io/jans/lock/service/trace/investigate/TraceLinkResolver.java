@@ -30,8 +30,17 @@ import jakarta.inject.Inject;
  * Computes, at query time, the link status between the records of the evidence chain (MVP+1 §5, §7.2;
  * LOCK-11 to LOCK-15, LOCK-17). Nothing is stored: a record that arrives later changes the status on
  * the next query, and a missing edge is never inferred. Every lookup is scoped to the evidence domain of
- * the record the link starts from. {@code removed/retention} (LOCK-16) is not produced: evidence
- * retention does not exist yet.
+ * the record the link starts from.
+ *
+ * <p>Evidence retention (LOCK-16) leaves a tombstone row for every removed record, so a target that was
+ * received is always found. When the target row is a tombstone the link is {@code removed/retention} with
+ * {@code record} set to the target, and no check that needs content (execution pair, event kind, session,
+ * token) runs. When the bootstrap is a tombstone, its {@code authenticated_by} reference is gone with its
+ * content: the authentication link is {@code removed/retention} without {@code record}. A target without a
+ * row stays {@code pending/record_not_received}, so a removed record is never mistaken for one that was
+ * never received. Several bootstrap candidates stay {@code conflict/multiple_candidates} whether or not
+ * some are tombstones. Links are computed for records that hold their content: a tombstone has no index
+ * keys, so it is never an investigation item.
  *
  * <p>Choices where the contract is silent:
  * <ul>
@@ -84,7 +93,8 @@ public class TraceLinkResolver {
 	 *
 	 * @return {@code pending/no_reference} without an {@code authorized} parent;
 	 *         {@code conflict/multiple_candidates} with several; {@code pending/record_not_received}
-	 *         when the parent is not stored; {@code conflict/execution_mismatch} when the execution
+	 *         when the parent is not stored; {@code removed/retention} when the parent is a tombstone;
+	 *         {@code conflict/execution_mismatch} when the execution
 	 *         pair of the parent differs from that of the invocation or either is missing; otherwise
 	 *         {@code resolved}
 	 */
@@ -111,6 +121,9 @@ public class TraceLinkResolver {
 		if (decision == null) {
 			return TraceLink.pending(LinkReason.RECORD_NOT_RECEIVED, ref);
 		}
+		if (decision.isRemoved()) {
+			return TraceLink.removed(ref);
+		}
 		ExecutionIdentity own = invocation.getExecution();
 		ExecutionIdentity other = decision.getExecution();
 		if (own == null || other == null || !own.equals(other)) {
@@ -131,8 +144,10 @@ public class TraceLinkResolver {
 	/**
 	 * Bootstrap to authentication (LOCK-15): the {@code authenticated_by} parent of {@code bootstrap}.
 	 *
-	 * @return {@code pending/no_reference} without such a parent; {@code pending/record_not_received}
-	 *         when it is not stored; {@code conflict/wrong_parent_kind} when it is not an
+	 * @return {@code removed/retention} without {@code record} when {@code bootstrap} is a tombstone;
+	 *         {@code pending/no_reference} without such a parent; {@code pending/record_not_received}
+	 *         when it is not stored; {@code removed/retention} when it is a tombstone;
+	 *         {@code conflict/wrong_parent_kind} when it is not an
 	 *         {@code AUTHENTICATION_EVENT}; {@code conflict/session_mismatch} when its session pair
 	 *         differs from that of the bootstrap; otherwise {@code resolved}
 	 */
@@ -147,6 +162,9 @@ public class TraceLinkResolver {
 
 	private TraceLink authenticationLink(StoredTraceRecord bootstrap, Lookup lookup) {
 		Objects.requireNonNull(bootstrap, "bootstrap");
+		if (bootstrap.isRemoved()) {
+			return TraceLink.removed(null);
+		}
 		TraceRecordView view = TraceRecordView.of(bootstrap);
 		List<TraceRecordView.ParentRef> parents = view.getParents(TraceConstants.RELATIONSHIP_AUTHENTICATED_BY);
 		if (parents.isEmpty()) {
@@ -159,6 +177,9 @@ public class TraceLinkResolver {
 		StoredTraceRecord authentication = lookup.parent(parentIdentity(bootstrap, ref));
 		if (authentication == null) {
 			return TraceLink.pending(LinkReason.RECORD_NOT_RECEIVED, ref);
+		}
+		if (authentication.isRemoved()) {
+			return TraceLink.removed(ref);
 		}
 		if (!TraceConstants.EVENT_KIND_AUTHENTICATION_EVENT.equals(authentication.getEventKind())) {
 			return TraceLink.conflict(LinkReason.WRONG_PARENT_KIND, ref, authentication);
@@ -176,7 +197,9 @@ public class TraceLinkResolver {
 	 * Execution to bootstrap and bootstrap to authentication for {@code record}, with one bootstrap
 	 * lookup (LOCK-14, LOCK-15). The bootstrap records are the {@code EXECUTION_STARTED} records with the
 	 * execution identity of {@code record}: none gives {@code pending/record_not_received}, several
-	 * {@code conflict/multiple_candidates}. With exactly one, a {@code CAPABILITY_INVOKED} record whose
+	 * {@code conflict/multiple_candidates}, tombstones included. Exactly one that is a tombstone gives
+	 * {@code removed/retention} with {@code record} set, without the token check. With exactly one live
+	 * bootstrap, a {@code CAPABILITY_INVOKED} record whose
 	 * {@code tokens[]} does not contain the bootstrap {@code issued_token_ref} gets
 	 * {@code conflict/token_mismatch}; tokens match with {@link TraceKeys#tokenKey}, so on
 	 * {@code (issuer, jti)} or on {@code (issuer, fingerprint)} and never on {@code token_type}.
@@ -206,6 +229,10 @@ public class TraceLinkResolver {
 					null);
 		}
 		StoredTraceRecord bootstrap = bootstraps.get(0);
+		if (bootstrap.isRemoved()) {
+			return new ExecutionLinks(TraceLink.removed(TraceLink.refOf(bootstrap)), authenticationLink(bootstrap, lookup),
+					bootstrap);
+		}
 		TraceLink bootstrapLink = TraceLink.resolved(bootstrap);
 		if (TraceConstants.EVENT_KIND_CAPABILITY_INVOKED.equals(record.getEventKind())
 				&& !containsIssuedToken(record, bootstrap)) {
