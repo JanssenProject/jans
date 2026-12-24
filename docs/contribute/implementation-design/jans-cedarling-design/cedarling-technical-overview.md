@@ -22,7 +22,7 @@ The Cedarling performs other tasks associated with a Policy Decision Point, or "
 * `authz`: Policy evaluation logic
 * `bootstrap_config`: Loads config structs via Serde::Deserialize
 * `common`: Shared data structures across the app
-* `entity_builder`: Builds Cedar entities from JWTs or from entity data the application supplies
+* `entity_builder`: Builds Cedar entities from JWTs or from entity data the app supplies
 * `http`: HTTP helpers (multi-target safe)
 * `init`: Initializes the services using the bootstrap configs
 * `jwt`: JWT parsing and validation
