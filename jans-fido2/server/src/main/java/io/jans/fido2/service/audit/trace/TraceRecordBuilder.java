@@ -24,13 +24,12 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
  * username, no credential material, and no raw attestation. The producer_chain member holds only producer_id and
  * producer_instance_id. {@link TraceChainState#signAndAdvance(ObjectNode)} adds the chain fields and the signature.
  *
- * <p>Lock does not accept FIDO_CEREMONY yet. The event kind and member names are set in one place here so a rename
- * is a one-line change. The field placement follows docs/janssen-server/lock/trace.md; the exact profile is still
- * pending.
+ * <p>The event kind and member names are set in one place here so a rename is a one-line change. The field
+ * placement follows docs/janssen-server/lock/trace.md (FIDO ceremony records).
  */
 public final class TraceRecordBuilder {
 
-    /** Event kind. Lock does not accept this value yet. */
+    /** Event kind. */
     public static final String EVENT_KIND = "FIDO_CEREMONY";
 
     /** trace.eat_profile required by Lock (TraceConstants.EAT_PROFILE). */
