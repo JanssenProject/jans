@@ -202,7 +202,7 @@ See [Multi-Issuer Authorization](../reference/cedarling-multi-issuer.md) for mor
 
 #### `authorize`
 
-With `authorize`, you pass a Principal directly. Use it when the application authenticates the principal itself, or when the principal is a workload or service without a token. The principal is optional: pass `None` to run the request with partial evaluation. If partial evaluation leaves unresolved residuals (the decision cannot be fully determined without a concrete principal), the request is **denied** (fail-closed). The unresolved residuals are surfaced in the diagnostics of the authorization result, so you can inspect which policies could not be evaluated to understand why the request was denied.
+With `authorize`, you pass a Principal directly. Use it when the app authenticates the principal itself, or when the principal is a workload or service without a token. The principal is optional: pass `None` to run the request with partial evaluation. If partial evaluation leaves unresolved residuals (Cedarling cannot fully determine the decision without a concrete principal), Cedarling denies the request (fail-closed). The authorization result diagnostics include the unresolved residuals, so you can identify the unresolved policies and understand why Cedarling denied the request.
 
 **1. Define the Principal**
 
@@ -280,13 +280,13 @@ result = cedarling.authorize(request)
 
 **Key differences between authorization methods**:
 
-| Feature         | authorize                                       | authorize_multi_issuer                     |
+| Feature         | `authorize`                                     | `authorize_multi_issuer`                   |
 | --------------- | ----------------------------------------------- | ------------------------------------------ |
-| Identity data   | Principal entity supplied by the application    | Validated tokens in `context.tokens`       |
+| Identity data   | Principal entity supplied by the app            | Validated tokens in `context.tokens`       |
 | Token sources   | No tokens required                              | One or more trusted issuers                |
 | Result type     | `AuthorizeResult`                               | `MultiIssuerAuthorizeResult`               |
 | Decision access | `result.is_allowed()`, `result.response`        | `result.is_allowed()`, `result.response()` |
-| Use case        | Users the application authenticates, and workloads or services without tokens | Federation, OIDC, multi-org access |
+| Use case        | Users the app authenticates, and workloads or services without tokens | Federation, OIDC, multi-org access |
 
 #### Batch Authorization
 
