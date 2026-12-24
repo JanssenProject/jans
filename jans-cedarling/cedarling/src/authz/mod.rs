@@ -377,6 +377,7 @@ impl Authz {
                 batch_id: None,
                 dropped_tokens: &result.dropped_tokens,
                 trace_record_status,
+                custom_policies: request.custom_policies.as_ref(),
             },
         );
 
@@ -547,6 +548,7 @@ impl Authz {
                     batch_id: Some(batch_id),
                     dropped_tokens: &dropped_tokens,
                     trace_record_status,
+                    custom_policies: request.custom_policies.as_ref(),
                 },
             );
 
@@ -769,6 +771,7 @@ impl Authz {
                 batch_id: None,
                 dropped_tokens: &[],
                 trace_record_status,
+                custom_policies: request.custom_policies.as_ref(),
             },
         );
 
@@ -915,6 +918,7 @@ impl Authz {
                     batch_id: Some(batch_id),
                     dropped_tokens: &[],
                     trace_record_status,
+                    custom_policies: request.custom_policies.as_ref(),
                 },
             );
 
@@ -1232,6 +1236,7 @@ impl Authz {
             batch_id: metadata.batch_id,
             dropped_tokens: metadata.dropped_tokens.to_vec(),
             trace_record_status: metadata.trace_record_status,
+            custom_policies: metadata.custom_policies.map(Into::into),
         });
         self.config.log_service.log_fn(entry);
     }
@@ -1448,6 +1453,7 @@ struct DecisionLogMetadata<'a> {
     dropped_tokens: &'a [DroppedToken],
     /// `None` when TRACE is disabled.
     trace_record_status: Option<TraceRecordStatus>,
+    custom_policies: Option<&'a CustomPolicies>,
 }
 
 /// Helper struct to hold named parameters for [`Authz::log_debug`] method.

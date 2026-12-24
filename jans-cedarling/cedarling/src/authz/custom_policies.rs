@@ -15,6 +15,7 @@ use smol_str::SmolStr;
 
 use crate::common::policy_store::PoliciesContainer;
 use crate::common::policy_store::policy_parser::is_valid_policy_id;
+use crate::log::CustomPoliciesLogInfo;
 
 /// Policies of one tenant or agent, compiled once so requests never pay for parsing.
 /// Cloning shares the compiled set, and a handle is not tied to a `Cedarling` instance.
@@ -118,6 +119,15 @@ impl PartialEq for CustomPolicies {
 }
 
 impl Eq for CustomPolicies {}
+
+impl From<&CustomPolicies> for CustomPoliciesLogInfo {
+    fn from(custom_policies: &CustomPolicies) -> Self {
+        Self {
+            set_id: custom_policies.0.set_id.clone(),
+            hash: custom_policies.0.hash,
+        }
+    }
+}
 
 /// Leaves the policies out, so a host that prints a request does not leak a tenant's rules.
 impl fmt::Debug for CustomPolicies {

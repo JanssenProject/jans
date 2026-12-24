@@ -5,12 +5,14 @@
 
 use std::collections::{BTreeSet, HashMap};
 
-use serde_json::json;
+use jans_trace_core::inputs::custom_policies_hash;
+use serde_json::{Value, json};
 
 use super::utils::cedarling_util::get_cedarling_with_callback;
 use super::utils::generate_token_using_claims;
 use super::utils::test_helpers::{create_test_principal, create_test_unsigned_request};
 use crate::common::policy_store::test_utils::PolicyStoreTestBuilder;
+use crate::log::LogStorage;
 use crate::{
     AuthorizeMultiIssuerRequest, BatchAuthorizeMultiIssuerRequest, BatchAuthorizeUnsignedRequest,
     BatchItem, Cedarling, CustomPolicies, EntityData, PolicyStoreSource, RequestUnsigned,
@@ -250,12 +252,13 @@ async fn unsigned_batch_applies_one_set_to_every_item() {
 }
 
 /// The store permits `CheckRoleFoodApprover` on `ApprovedDolphinFoods` and nothing else.
-#[tokio::test]
-async fn multi_issuer_requests_use_custom_policies() {
+async fn multi_issuer_cedarling() -> Cedarling {
     let store = include_str!("../../../test_files/policy-store-multi-issuer-basic.yaml");
-    let cedarling =
-        get_cedarling_with_callback(PolicyStoreSource::Yaml(store.to_string()), |_| {}).await;
-    let tokens = vec![TokenInput::new(
+    get_cedarling_with_callback(PolicyStoreSource::Yaml(store.to_string()), |_| {}).await
+}
+
+fn dolphin_tokens() -> Vec<TokenInput> {
+    vec![TokenInput::new(
         "Dolphin::Userinfo_token".to_string(),
         generate_token_using_claims(json!({
             "iss": "https://idp.dolphin.sea",
@@ -267,13 +270,22 @@ async fn multi_issuer_requests_use_custom_policies() {
             "iat": 1_516_239_022,
             "role": ["admin", "user"],
         })),
-    )];
-    let item = |id: &str| BatchItem {
+    )]
+}
+
+fn food(id: &str) -> BatchItem {
+    BatchItem {
         resource: create_test_principal("Acme::Resource", id, json!({"name": "food"}))
             .expect("resource should build"),
         action: r#"Acme::Action::"CheckRoleFoodApprover""#.to_string(),
         context: json!({}),
-    };
+    }
+}
+
+#[tokio::test]
+async fn multi_issuer_requests_use_custom_policies() {
+    let cedarling = multi_issuer_cedarling().await;
+    let tokens = dolphin_tokens();
     // Reverses the store's decision for both resources.
     let custom = tenant(
         r#"@id("allow") permit(principal, action, resource == Acme::Resource::"Other");
@@ -283,7 +295,7 @@ async fn multi_issuer_requests_use_custom_policies() {
     for (id, allowed_by_store) in [("ApprovedDolphinFoods", true), ("Other", false)] {
         let BatchItem {
             resource, action, ..
-        } = item(id);
+        } = food(id);
         let request = AuthorizeMultiIssuerRequest::new(tokens.clone(), resource, action);
         let store_only = cedarling
             .authorize_multi_issuer(request.clone())
@@ -306,7 +318,7 @@ async fn multi_issuer_requests_use_custom_policies() {
 
     let batch = BatchAuthorizeMultiIssuerRequest::new(
         tokens,
-        vec![item("ApprovedDolphinFoods"), item("Other")],
+        vec![food("ApprovedDolphinFoods"), food("Other")],
     )
     .with_custom_policies(custom);
     let response = cedarling
@@ -341,4 +353,75 @@ fn json_form_of_a_request_leaves_the_handle_out() {
         parsed.custom_policies, None,
         "a request read from JSON carries no custom policies"
     );
+}
+
+/// Checks every decision logged since the last call, so none may be missing the field.
+fn assert_logged(cedarling: &Cedarling, decisions: usize, expected: Option<&Value>, path: &str) {
+    let logs = cedarling.pop_logs();
+    let logged: Vec<Option<&Value>> = logs
+        .iter()
+        .filter(|entry| entry["log_kind"] == "Decision")
+        .map(|entry| entry.get("custom_policies"))
+        .collect();
+    assert_eq!(
+        logged,
+        vec![expected; decisions],
+        "custom policies in the decision log of {path}"
+    );
+}
+
+#[tokio::test]
+async fn decision_log_names_the_custom_policies() {
+    let custom = tenant(PERMIT_ALL);
+    let logged = json!({
+        "set_id": "tenant",
+        "hash": custom_policies_hash(PERMIT_ALL).to_string(),
+    });
+    let unsigned = cedarling_with(PERMIT_ALL).await;
+    let multi_issuer = multi_issuer_cedarling().await;
+
+    for (custom, expected) in [(Some(custom), Some(&logged)), (None, None)] {
+        let mut request = read(Some(alice()));
+        request.custom_policies.clone_from(&custom);
+        unsigned
+            .authorize(request)
+            .await
+            .expect("request should be evaluated");
+        assert_logged(&unsigned, 1, expected, "authorize");
+
+        let item = || BatchItem {
+            resource: entity("TestApp::Resource", "r1"),
+            action: READ.to_string(),
+            context: json!({}),
+        };
+        let mut batch = BatchAuthorizeUnsignedRequest::new(Some(alice()), vec![item(), item()]);
+        batch.custom_policies.clone_from(&custom);
+        unsigned
+            .authorize_batch(batch)
+            .await
+            .expect("batch should be processed");
+        assert_logged(&unsigned, 2, expected, "authorize_batch");
+
+        let BatchItem {
+            resource, action, ..
+        } = food("Other");
+        let mut request = AuthorizeMultiIssuerRequest::new(dolphin_tokens(), resource, action);
+        request.custom_policies.clone_from(&custom);
+        multi_issuer
+            .authorize_multi_issuer(request)
+            .await
+            .expect("request should be evaluated");
+        assert_logged(&multi_issuer, 1, expected, "authorize_multi_issuer");
+
+        let mut batch = BatchAuthorizeMultiIssuerRequest::new(
+            dolphin_tokens(),
+            vec![food("Other"), food("ApprovedDolphinFoods")],
+        );
+        batch.custom_policies = custom;
+        multi_issuer
+            .authorize_multi_issuer_batch(batch)
+            .await
+            .expect("batch should be processed");
+        assert_logged(&multi_issuer, 2, expected, "authorize_multi_issuer_batch");
+    }
 }

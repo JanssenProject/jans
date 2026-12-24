@@ -332,6 +332,9 @@ pub(crate) struct DecisionLogEntry {
     /// SHA-256 digest of the policy archive used for this decision.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub bundle_hash: Option<Digest>,
+    /// `bundle_hash` covers only the store, so the request's own policies are named here.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub custom_policies: Option<CustomPoliciesLogInfo>,
     /// describe what principal was active on authorization request
     pub principal: Vec<SmolStr>,
     /// If this Cedarling has registered with a Lock Server, what is the `client_id` it received
@@ -389,6 +392,14 @@ pub(crate) struct MetricsLogEntry {
     pub operational_stats: HashMap<String, i64>,
     /// Duration of the collection interval in seconds
     pub interval_secs: i64,
+}
+
+/// Which custom policies took part in a decision, without logging a tenant's rules.
+#[derive(Debug, Clone, PartialEq, serde::Serialize)]
+pub(crate) struct CustomPoliciesLogInfo {
+    pub set_id: SmolStr,
+    /// Tells apart two versions of one set.
+    pub hash: Digest,
 }
 
 /// Information about pushed data injected into the authorization context
