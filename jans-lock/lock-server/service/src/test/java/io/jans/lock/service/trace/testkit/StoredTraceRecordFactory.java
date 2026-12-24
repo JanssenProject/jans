@@ -90,6 +90,8 @@ public final class StoredTraceRecordFactory {
 
 	private PolicyRef policy;
 
+	private List<String> indexKeys;
+
 	private StoredTraceRecordFactory() {
 	}
 
@@ -252,6 +254,11 @@ public final class StoredTraceRecordFactory {
 		return this;
 	}
 
+	public StoredTraceRecordFactory indexKeys(List<String> indexKeys) {
+		this.indexKeys = indexKeys;
+		return this;
+	}
+
 	public StoredTraceRecord build() {
 		if (recordId == null) {
 			throw new IllegalStateException("recordId must be set");
@@ -272,7 +279,7 @@ public final class StoredTraceRecordFactory {
 
 		return new StoredTraceRecord(identity, assertionRaw, contentDigest, verificationResult, receipt, flags,
 				execution, chainPosition, prevRecordHash, tokenRefs, eventKind, signedAt, nodeId, createdAtMs, version,
-				policy);
+				policy, indexKeys);
 	}
 
 }

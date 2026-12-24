@@ -453,6 +453,126 @@ class TraceInvestigationRestTest extends BaseLockServiceTest {
 		assertEquals(chain.auth, item.get("authentication").get("record").get("record_id").asText());
 	}
 
+	// -- evidence retention: removed/retention on the wire ---------------------------------------------
+
+	private JsonNode onlyInvocationItem() {
+		JsonNode items = json(invocationPage(invocations(iso(T0 - 10), iso(T0 + 10), null, 100))).get("items");
+		assertEquals(1, items.size());
+		return items.get(0);
+	}
+
+	@Test
+	void invocations_removedBootstrapAndAuthentication_wireStatusNoInitiatorFindingsInOrder() {
+		Chain chain = ingestFullChain(DOMAIN, EXEC, T0);
+		harness.removeRecordContent(DOMAIN, chain.started, AUTH_PRODUCER);
+
+		JsonNode item = onlyInvocationItem();
+
+		assertFalse(item.has("initiator"));
+		assertEquals("resolved", item.get("decision").get("status").asText());
+		JsonNode bootstrap = item.get("bootstrap");
+		assertEquals(Arrays.asList("status", "reason", "record"), names(bootstrap));
+		assertEquals("removed", bootstrap.get("status").asText());
+		assertEquals("retention", bootstrap.get("reason").asText());
+		assertEquals(chain.started, bootstrap.get("record").get("record_id").asText());
+		JsonNode authentication = item.get("authentication");
+		assertEquals(Arrays.asList("status", "reason"), names(authentication));
+		assertEquals("removed", authentication.get("status").asText());
+		assertEquals("retention", authentication.get("reason").asText());
+		JsonNode findings = item.get("findings");
+		assertEquals(2, findings.size());
+		assertEquals(Arrays.asList("link", "status", "reason"), names(findings.get(0)));
+		assertEquals("bootstrap", findings.get(0).get("link").asText());
+		assertEquals("removed", findings.get(0).get("status").asText());
+		assertEquals("retention", findings.get(0).get("reason").asText());
+		assertEquals("authentication", findings.get(1).get("link").asText());
+		assertEquals("removed", findings.get(1).get("status").asText());
+		assertEquals("retention", findings.get(1).get("reason").asText());
+	}
+
+	@Test
+	void invocations_removedDecision_wireStatusWithRecordAndOneFinding() {
+		Chain chain = ingestFullChain(DOMAIN, EXEC, T0);
+		harness.removeRecordContent(DOMAIN, chain.decision, PDP_PRODUCER);
+
+		JsonNode item = onlyInvocationItem();
+
+		JsonNode decision = item.get("decision");
+		assertEquals("removed", decision.get("status").asText());
+		assertEquals("retention", decision.get("reason").asText());
+		assertEquals(chain.decision, decision.get("record").get("record_id").asText());
+		assertEquals(PDP_PRODUCER, decision.get("record").get("producer_id").asText());
+		assertEquals("resolved", item.get("bootstrap").get("status").asText());
+		assertEquals(PERSON_SUB, item.get("initiator").get("sub").asText());
+		JsonNode findings = item.get("findings");
+		assertEquals(1, findings.size());
+		assertEquals("decision", findings.get(0).get("link").asText());
+		assertEquals("removed", findings.get(0).get("status").asText());
+		assertEquals("retention", findings.get(0).get("reason").asText());
+	}
+
+	@Test
+	void invocations_removedAuthenticationOfLiveBootstrap_wireStatusWithRecord() {
+		Chain chain = ingestFullChain(DOMAIN, EXEC, T0);
+		harness.removeRecordContent(DOMAIN, chain.auth, AUTH_PRODUCER);
+
+		JsonNode item = onlyInvocationItem();
+
+		JsonNode authentication = item.get("authentication");
+		assertEquals("removed", authentication.get("status").asText());
+		assertEquals("retention", authentication.get("reason").asText());
+		assertEquals(chain.auth, authentication.get("record").get("record_id").asText());
+		assertEquals("resolved", item.get("bootstrap").get("status").asText());
+		assertEquals(PERSON_SUB, item.get("initiator").get("sub").asText());
+		assertEquals(1, item.get("findings").size());
+		assertEquals("authentication", item.get("findings").get(0).get("link").asText());
+	}
+
+	@Test
+	void invocations_neverReceivedBootstrapNextToRemovedAuthentication_staysPending() {
+		Chain chain = new Chain();
+		ingest(DOMAIN, authentication(DOMAIN, chain.auth, T0));
+		harness.removeRecordContent(DOMAIN, chain.auth, AUTH_PRODUCER);
+		ingest(DOMAIN, invocation(DOMAIN, chain.invoked, EXEC, T0));
+
+		JsonNode item = onlyInvocationItem();
+
+		assertEquals("pending", item.get("bootstrap").get("status").asText());
+		assertEquals("record_not_received", item.get("bootstrap").get("reason").asText());
+	}
+
+	@Test
+	void invocations_removedInvocation_isNotAnItem() {
+		Chain chain = ingestFullChain(DOMAIN, EXEC, T0);
+		harness.removeRecordContent(DOMAIN, chain.invoked, PEP_PRODUCER);
+
+		JsonNode page = json(invocationPage(invocations(iso(T0 - 10), iso(T0 + 10), null, 100)));
+
+		assertEquals(0, page.get("items").size());
+	}
+
+	@Test
+	void executions_removedBootstrap_isNotAnItem() {
+		Chain chain = ingestFullChain(DOMAIN, EXEC, T0);
+		harness.removeRecordContent(DOMAIN, chain.started, AUTH_PRODUCER);
+
+		TraceExecutionPageResponse page = executionPage(executions(iso(T0 - 10), iso(T0 + 10), null, 100));
+
+		assertTrue(page.getItems().isEmpty());
+	}
+
+	@Test
+	void executions_removedAuthentication_wireStatusWithRecord() {
+		Chain chain = ingestFullChain(DOMAIN, EXEC, T0);
+		harness.removeRecordContent(DOMAIN, chain.auth, AUTH_PRODUCER);
+
+		JsonNode item = json(executionPage(executions(iso(T0 - 10), iso(T0 + 10), null, 100))).get("items").get(0);
+
+		assertEquals("removed", item.get("authentication").get("status").asText());
+		assertEquals("retention", item.get("authentication").get("reason").asText());
+		assertEquals(chain.auth, item.get("authentication").get("record").get("record_id").asText());
+	}
+
 	@Test
 	void executions_otherPerson_returnsNothing() {
 		ingestFullChain(DOMAIN, EXEC, T0);
@@ -973,6 +1093,28 @@ class TraceInvestigationRestTest extends BaseLockServiceTest {
 			assertTrue(line.contains("clientId: {}"), line);
 			assertTrue(line.contains(CLIENT_ID), line);
 		}
+	}
+
+	@Test
+	void lockT311_everyInvestigationEndpointResolvesIdentityOnce() {
+		ingestFullChain(DOMAIN, EXEC, T0);
+
+		invocations(iso(T0 - 10), iso(T0 + 10), null, 100);
+		verify(submitterIdentityService, times(1)).resolve(any());
+		org.mockito.Mockito.clearInvocations(submitterIdentityService);
+
+		executions(iso(T0 - 10), iso(T0 + 10), null, 100);
+		verify(submitterIdentityService, times(1)).resolve(any());
+	}
+
+	@Test
+	void lockT311_unboundClient_resolvesIdentityOnce() {
+		when(submitterIdentityService.resolve(any()))
+				.thenThrow(new TraceValidationException(TraceErrorResponseType.CLIENT_NOT_BOUND, "no_authenticated_client"));
+
+		assertThrows(WebApplicationException.class, () -> invocations(iso(T0 - 10), iso(T0 + 10), null, 100));
+
+		verify(submitterIdentityService, times(1)).resolve(any());
 	}
 
 	@Test

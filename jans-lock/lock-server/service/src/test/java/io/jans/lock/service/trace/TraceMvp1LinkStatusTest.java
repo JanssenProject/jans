@@ -44,6 +44,7 @@ import io.jans.lock.service.trace.investigate.TraceInvestigationService;
 import io.jans.lock.service.trace.investigate.TraceLink;
 import io.jans.lock.service.trace.investigate.TraceLinkResolver;
 import io.jans.lock.service.trace.investigate.TraceRecordView;
+import io.jans.lock.service.trace.model.RecordIdentity;
 import io.jans.lock.service.trace.model.StoredTraceRecord;
 import io.jans.lock.service.trace.store.TraceKeys;
 import io.jans.lock.service.trace.store.TraceStore;
@@ -844,6 +845,239 @@ public class TraceMvp1LinkStatusTest {
 		assertTrue(firstPageOfExecutions(DOMAIN, IDP, "someone-else", 0L, T0 + 10, 10).isEmpty());
 		assertTrue(firstPageOfExecutions(DOMAIN, "https://other.example.org", PERSON_SUB, 0L, T0 + 10, 10)
 				.isEmpty());
+	}
+
+	// -- LOCK-16 evidence retention (T3.7) ---------------------------------------------------------
+
+	private void tombstone(String producer, String recordId) {
+		assertTrue(harness.removeRecordContent(DOMAIN, recordId, producer).isRemoved());
+	}
+
+	private static void assertRemoved(RecordRef expectedRef, TraceLink link) {
+		assertLink(LinkStatus.REMOVED, LinkReason.RETENTION, link);
+		assertEquals(expectedRef, link.getTargetRef());
+		assertNull(link.getTarget());
+	}
+
+	private InvocationItem assertSameItemOverPrefetch(InvocationItem single) {
+		InvocationItem batch = onlyInvocation();
+		StoredTraceRecord invocation = harness.getRecord(DOMAIN, single.getInvocationRef().getRecordId(),
+				single.getInvocationRef().getProducerId());
+		InvocationItem direct = service.buildInvocationItem(invocation);
+		assertEquals(direct.getDecisionLink(), batch.getDecisionLink());
+		assertEquals(direct.getBootstrapLink(), batch.getBootstrapLink());
+		assertEquals(direct.getAuthenticationLink(), batch.getAuthenticationLink());
+		assertEquals(direct.getFindings(), batch.getFindings());
+		assertEquals(direct.getInitiator() == null, batch.getInitiator() == null);
+		return batch;
+	}
+
+	@Test
+	void retention_decisionTargetIsATombstone_removedWithReference() {
+		Chain chain = env.fullChain();
+		tombstone(PDP_PRODUCER, chain.decision);
+
+		InvocationItem item = assertSameItemOverPrefetch(onlyInvocation());
+
+		assertRemoved(new RecordRef(PDP_PRODUCER, chain.decision), item.getDecisionLink());
+		assertResolved(item.getBootstrapLink());
+		assertResolved(item.getAuthenticationLink());
+		assertEquals(PERSON_SUB, item.getInitiator().getSub());
+		assertEquals(Collections.singletonList(
+				new TraceFinding(LinkKind.DECISION, LinkStatus.REMOVED, LinkReason.RETENTION)), item.getFindings());
+	}
+
+	@Test
+	void retention_singleBootstrapIsATombstone_bootstrapAndAuthenticationRemoved_noInitiator() {
+		Chain chain = env.fullChain();
+		tombstone(AUTH_PRODUCER, chain.started);
+
+		InvocationItem item = assertSameItemOverPrefetch(onlyInvocation());
+
+		assertResolved(item.getDecisionLink());
+		assertRemoved(new RecordRef(AUTH_PRODUCER, chain.started), item.getBootstrapLink());
+		assertRemoved(null, item.getAuthenticationLink());
+		assertNull(item.getInitiator());
+		assertEquals(Arrays.asList(
+				new TraceFinding(LinkKind.BOOTSTRAP, LinkStatus.REMOVED, LinkReason.RETENTION),
+				new TraceFinding(LinkKind.AUTHENTICATION, LinkStatus.REMOVED, LinkReason.RETENTION)),
+				item.getFindings());
+		StoredTraceRecord bootstrap = harness.getRecord(DOMAIN, chain.started, AUTH_PRODUCER);
+		assertRemoved(null, resolver.resolveAuthenticationLink(bootstrap));
+		assertRemoved(null, resolver.resolveAuthenticationLink(bootstrap,
+				resolver.prefetchAuthenticationLinks(Collections.singletonList(bootstrap))));
+		assertTrue(executions(DOMAIN).isEmpty());
+	}
+
+	@Test
+	void retention_authenticationTargetIsATombstone_removedOnBothItemTypes() {
+		Chain chain = env.fullChain();
+		tombstone(AUTH_PRODUCER, chain.auth);
+
+		InvocationItem item = assertSameItemOverPrefetch(onlyInvocation());
+
+		assertResolved(item.getDecisionLink());
+		assertResolved(item.getBootstrapLink());
+		assertRemoved(new RecordRef(AUTH_PRODUCER, chain.auth), item.getAuthenticationLink());
+		assertEquals(PERSON_SUB, item.getInitiator().getSub());
+		assertEquals(Collections.singletonList(
+				new TraceFinding(LinkKind.AUTHENTICATION, LinkStatus.REMOVED, LinkReason.RETENTION)),
+				item.getFindings());
+		List<ExecutionItem> started = executions(DOMAIN);
+		assertEquals(1, started.size());
+		assertRemoved(new RecordRef(AUTH_PRODUCER, chain.auth), started.get(0).getAuthenticationLink());
+		assertEquals(started.get(0).getAuthenticationLink(), service.buildExecutionItem(
+				harness.getRecord(DOMAIN, chain.started, AUTH_PRODUCER)).getAuthenticationLink());
+	}
+
+	/** The distinction: a target never received stays pending while another record of the chain is a tombstone. */
+	@Test
+	void retention_neverReceivedTargetStaysPending_whileAnotherRecordOfTheChainIsATombstone() {
+		Chain chain = new Chain();
+		env.ingest(env.bootstrap(chain.started, EXEC, SESSION, TokenSpec.jti("access_token", JTI)).withParent(
+				AUTH_PRODUCER, chain.auth, TraceConstants.RELATIONSHIP_AUTHENTICATED_BY));
+		env.ingest(env.decision(chain.decision, EXEC, TokenSpec.jti("access_token", JTI)));
+		env.ingest(env.invocation(chain.invoked, EXEC, TokenSpec.jti("access_token", JTI)).withParent(PDP_PRODUCER,
+				chain.decision, TraceLinkResolver.RELATIONSHIP_AUTHORIZED));
+		tombstone(PDP_PRODUCER, chain.decision);
+
+		InvocationItem item = assertSameItemOverPrefetch(onlyInvocation());
+
+		assertRemoved(new RecordRef(PDP_PRODUCER, chain.decision), item.getDecisionLink());
+		assertResolved(item.getBootstrapLink());
+		assertLink(LinkStatus.PENDING, LinkReason.RECORD_NOT_RECEIVED, item.getAuthenticationLink());
+		assertEquals(new RecordRef(AUTH_PRODUCER, chain.auth), item.getAuthenticationLink().getTargetRef());
+		assertLink(LinkStatus.PENDING, LinkReason.RECORD_NOT_RECEIVED, executions(DOMAIN).get(0).getAuthenticationLink());
+	}
+
+	@Test
+	void retention_neverReceivedDecision_staysPending_whileTheBootstrapIsATombstone() {
+		Chain chain = new Chain();
+		env.ingest(env.authentication(chain.auth, SESSION));
+		env.ingest(env.bootstrap(chain.started, EXEC, SESSION, TokenSpec.jti("access_token", JTI)).withParent(
+				AUTH_PRODUCER, chain.auth, TraceConstants.RELATIONSHIP_AUTHENTICATED_BY));
+		env.ingest(env.invocation(chain.invoked, EXEC, TokenSpec.jti("access_token", JTI)).withParent(PDP_PRODUCER,
+				chain.decision, TraceLinkResolver.RELATIONSHIP_AUTHORIZED));
+		tombstone(AUTH_PRODUCER, chain.started);
+
+		InvocationItem item = assertSameItemOverPrefetch(onlyInvocation());
+
+		assertLink(LinkStatus.PENDING, LinkReason.RECORD_NOT_RECEIVED, item.getDecisionLink());
+		assertEquals(new RecordRef(PDP_PRODUCER, chain.decision), item.getDecisionLink().getTargetRef());
+		assertRemoved(new RecordRef(AUTH_PRODUCER, chain.started), item.getBootstrapLink());
+		assertRemoved(null, item.getAuthenticationLink());
+	}
+
+	@Test
+	void retention_oneLiveAndOneTombstoneBootstrap_multipleCandidates() {
+		Chain chain = new Chain();
+		String second = TraceRecordBuilder.freshRecordId();
+		env.ingest(env.bootstrap(chain.started, EXEC, SESSION, TokenSpec.jti("access_token", JTI)));
+		env.ingest(env.bootstrap(second, EXEC, SESSION, TokenSpec.jti("access_token", JTI)));
+		env.ingest(env.invocation(chain.invoked, EXEC, TokenSpec.jti("access_token", JTI)));
+		tombstone(AUTH_PRODUCER, chain.started);
+
+		InvocationItem item = assertSameItemOverPrefetch(onlyInvocation());
+
+		assertLink(LinkStatus.CONFLICT, LinkReason.MULTIPLE_CANDIDATES, item.getBootstrapLink());
+		assertLink(LinkStatus.PENDING, LinkReason.RECORD_NOT_RECEIVED, item.getAuthenticationLink());
+		assertNull(item.getInitiator());
+	}
+
+	@Test
+	void retention_lateTargetForANeverReceivedReference_turnsResolved_neverRemoved() {
+		Chain chain = new Chain();
+		env.ingest(env.authentication(chain.auth, SESSION));
+		env.ingest(env.bootstrap(chain.started, EXEC, SESSION, TokenSpec.jti("access_token", JTI)).withParent(
+				AUTH_PRODUCER, chain.auth, TraceConstants.RELATIONSHIP_AUTHENTICATED_BY));
+		env.ingest(env.invocation(chain.invoked, EXEC, TokenSpec.jti("access_token", JTI)).withParent(PDP_PRODUCER,
+				chain.decision, TraceLinkResolver.RELATIONSHIP_AUTHORIZED));
+		tombstone(AUTH_PRODUCER, chain.auth);
+
+		assertLink(LinkStatus.PENDING, LinkReason.RECORD_NOT_RECEIVED, onlyInvocation().getDecisionLink());
+
+		env.ingest(env.decision(chain.decision, EXEC, TokenSpec.jti("access_token", JTI)));
+
+		InvocationItem item = assertSameItemOverPrefetch(onlyInvocation());
+		assertResolved(item.getDecisionLink());
+		assertResolved(item.getBootstrapLink());
+		assertRemoved(new RecordRef(AUTH_PRODUCER, chain.auth), item.getAuthenticationLink());
+	}
+
+	@Test
+	void retention_tombstonedInvocationIsNotAnItem() {
+		Chain chain = env.fullChain();
+		tombstone(PEP_PRODUCER, chain.invoked);
+
+		assertTrue(invocations(DOMAIN).isEmpty());
+		assertEquals(1, executions(DOMAIN).size());
+	}
+
+	@Test
+	void prefetch_withTombstones_linksEqualTheSingleRecordLinks() {
+		ingestMixedScenario();
+		List<StoredTraceRecord> bootstraps = storedBootstraps();
+		int removed = 0;
+		for (StoredTraceRecord invocation : storedInvocations()) {
+			List<TraceRecordView.ParentRef> decisions = TraceRecordView.of(invocation)
+					.getParents(TraceLinkResolver.RELATIONSHIP_AUTHORIZED);
+			if (decisions.size() == 1 && harness.traceStore().findRecord(new RecordIdentity(DOMAIN,
+					decisions.get(0).getProducerId(), decisions.get(0).getRecordId())).isPresent()) {
+				tombstone(decisions.get(0).getProducerId(), decisions.get(0).getRecordId());
+				removed++;
+				break;
+			}
+		}
+		boolean multiTombstoned = false;
+		for (StoredTraceRecord bootstrap : bootstraps) {
+			String exec = bootstrap.getExecution().getTraceExecutionId();
+			if ("T-token".equals(exec) || ("T-multi".equals(exec) && !multiTombstoned)) {
+				tombstone(AUTH_PRODUCER, bootstrap.getIdentity().getRecordId());
+				removed++;
+				multiTombstoned |= "T-multi".equals(exec);
+			}
+		}
+		for (StoredTraceRecord bootstrap : bootstraps) {
+			if ("T-session".equals(bootstrap.getExecution().getTraceExecutionId())) {
+				List<TraceRecordView.ParentRef> parents = TraceRecordView.of(bootstrap)
+						.getParents(TraceConstants.RELATIONSHIP_AUTHENTICATED_BY);
+				tombstone(AUTH_PRODUCER, parents.get(0).getRecordId());
+				removed++;
+			}
+		}
+		assertTrue(removed >= 4, "tombstones made: " + removed);
+
+		List<StoredTraceRecord> invocations = storedInvocations();
+		TraceLinkResolver.LinkPrefetch prefetch = resolver.prefetchInvocationLinks(invocations);
+		Set<String> seen = new HashSet<>();
+		for (StoredTraceRecord invocation : invocations) {
+			TraceLink decision = resolver.resolveDecisionLink(invocation);
+			assertEquals(decision, resolver.resolveDecisionLink(invocation, prefetch));
+			ExecutionLinks single = resolver.resolveExecutionLinks(invocation);
+			ExecutionLinks batch = resolver.resolveExecutionLinks(invocation, prefetch);
+			assertEquals(single.getBootstrapLink(), batch.getBootstrapLink());
+			assertEquals(single.getAuthenticationLink(), batch.getAuthenticationLink());
+			assertEquals(single.getBootstrap() == null, batch.getBootstrap() == null);
+			for (TraceLink link : Arrays.asList(decision, single.getBootstrapLink(), single.getAuthenticationLink())) {
+				seen.add(link.getStatus() + "/" + link.getReason() + "/" + (link.getTargetRef() != null));
+			}
+		}
+		assertEquals(11, invocations.size());
+		for (String expected : Arrays.asList("removed/retention/true", "removed/retention/false",
+				"conflict/multiple_candidates/false", "pending/record_not_received/true", "resolved/null/true")) {
+			assertTrue(seen.contains(expected), expected + " not covered, covered: " + seen);
+		}
+
+		List<StoredTraceRecord> liveBootstraps = storedBootstraps();
+		TraceLinkResolver.LinkPrefetch authPrefetch = resolver.prefetchAuthenticationLinks(liveBootstraps);
+		boolean removedAuthentication = false;
+		for (StoredTraceRecord bootstrap : liveBootstraps) {
+			TraceLink link = resolver.resolveAuthenticationLink(bootstrap);
+			assertEquals(link, resolver.resolveAuthenticationLink(bootstrap, authPrefetch));
+			removedAuthentication |= link.getStatus() == LinkStatus.REMOVED;
+		}
+		assertTrue(removedAuthentication);
+		assertEquals(bootstraps.size() - 2, liveBootstraps.size());
 	}
 
 	// -- batch prefetch (T3.1) ----------------------------------------------------------------------

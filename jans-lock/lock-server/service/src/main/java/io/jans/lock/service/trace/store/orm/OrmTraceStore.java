@@ -31,6 +31,7 @@ import io.jans.lock.model.trace.entity.TraceProducerKeyEntry;
 import io.jans.lock.model.trace.entity.TraceReceiptEntry;
 import io.jans.lock.model.trace.entity.TraceReceiptState;
 import io.jans.lock.model.trace.entity.TraceRecordEntry;
+import io.jans.lock.model.trace.entity.TraceRecordRetentionEntry;
 import io.jans.lock.service.trace.error.DuplicateEntryException;
 import io.jans.lock.service.trace.error.TraceStorageException;
 import io.jans.lock.service.trace.model.ChainIdentity;
@@ -42,6 +43,8 @@ import io.jans.lock.service.trace.model.PolicyRecordQuery;
 import io.jans.lock.service.trace.model.ReceiptHead;
 import io.jans.lock.service.trace.model.ReceiptSettlement;
 import io.jans.lock.service.trace.model.RecordIdentity;
+import io.jans.lock.service.trace.model.RetentionCandidate;
+import io.jans.lock.service.trace.model.RetentionOutcome;
 import io.jans.lock.service.trace.model.StoredTraceRecord;
 import io.jans.lock.service.trace.model.TokenRef;
 import io.jans.lock.service.trace.store.PolicyReleaseServed;
@@ -103,6 +106,10 @@ public class OrmTraceStore implements TraceStore {
 	private static final String ATTR_POLICY_STORE_VERSION = "jansTracePolicyStoreVersion";
 	private static final String ATTR_BUNDLE_HASH = "jansTraceBundleHash";
 	private static final String ATTR_LAST_SERVED_AT_MS = "jansTraceLastServedAtMs";
+	private static final String ATTR_RETENTION_KEY_MS = "jansTraceRetentionKeyMs";
+
+	/** The retention scan reads no record content. */
+	private static final String[] RETENTION_SCAN_ATTRIBUTES = { ATTR_ID, ATTR_DOMAIN_ID, ATTR_RETENTION_KEY_MS };
 
 	/**
 	 * Bound on {@code settleReceipt}/{@code revokeProducerKey}'s internal, caller-invisible
@@ -682,6 +689,136 @@ public class OrmTraceStore implements TraceStore {
 	public long countRecords(String domainId) {
 		Filter filter = Filter.createEqualityFilter(ATTR_DOMAIN_ID, domainId);
 		return persistenceEntryManager.countEntries(recordsBase(), TraceRecordEntry.class, filter);
+	}
+
+	// -- evidence retention ---------------------------------------------------------------------
+
+	/*
+	 * Keyset page in (scan key, record key) order, in at most three bounded queries, none of which relies
+	 * on a secondary sort of the ORM. The scan key holds received_at while the row has content and is
+	 * cleared with it, so tombstones are never visited. jans-orm has no strict less-than or greater-than
+	 * filter: milliseconds are integral, so "< cutoffMs" is "<= cutoffMs - 1", and "key > k" is
+	 * "key >= k and not key = k".
+	 *
+	 * 1. With a cursor: the rest of the cursor millisecond, jansId above the cursor key, sorted by jansId.
+	 * 2. If the page is not full: the rows of later milliseconds, sorted by the scan key. Rows before the
+	 *    last millisecond of this read are complete groups and are ordered by record key in memory.
+	 * 3. If query 2 was full: the rows of its last millisecond, sorted by jansId, which decide which of
+	 *    them enter the page, because query 2 cuts that millisecond in an arbitrary order.
+	 *
+	 * Record keys are lowercase hex, so the database and Java agree on their order. Every filter stays on
+	 * the indexed scan key, with a range on the primary key inside one millisecond.
+	 */
+	@Override
+	public List<RetentionCandidate> findRecordsForRetention(long cutoffMs, RetentionCandidate after, int limit) {
+		if (limit <= 0) {
+			return Collections.emptyList();
+		}
+		long upperMs = cutoffMs - 1;
+		List<RetentionCandidate> page = new ArrayList<>();
+		long windowStart = Long.MIN_VALUE;
+		if (after != null) {
+			if (after.getRetentionKeyMs() > upperMs) {
+				return Collections.emptyList();
+			}
+			Filter sameMs = Filter.createANDFilter(
+					Filter.createEqualityFilter(ATTR_RETENTION_KEY_MS, after.getRetentionKeyMs()),
+					Filter.createGreaterOrEqualFilter(ATTR_ID, after.getRecordKey()),
+					Filter.createNOTFilter(Filter.createEqualityFilter(ATTR_ID, after.getRecordKey())));
+			page.addAll(retentionRows(sameMs, ATTR_ID, limit));
+			windowStart = after.getRetentionKeyMs() + 1;
+		}
+		int remaining = limit - page.size();
+		if (remaining > 0 && windowStart <= upperMs) {
+			Filter window = Filter.createANDFilter(Filter.createGreaterOrEqualFilter(ATTR_RETENTION_KEY_MS, windowStart),
+					Filter.createLessOrEqualFilter(ATTR_RETENTION_KEY_MS, upperMs));
+			List<RetentionCandidate> byKey = retentionRows(window, ATTR_RETENTION_KEY_MS, remaining);
+			if (byKey.size() < remaining) {
+				page.addAll(sortByKeyThenRecord(byKey));
+			} else {
+				long lastMs = byKey.get(byKey.size() - 1).getRetentionKeyMs();
+				List<RetentionCandidate> complete = new ArrayList<>(byKey);
+				complete.removeIf(row -> row.getRetentionKeyMs() == lastMs);
+				page.addAll(sortByKeyThenRecord(complete));
+				Filter lastGroup = Filter.createEqualityFilter(ATTR_RETENTION_KEY_MS, lastMs);
+				page.addAll(retentionRows(lastGroup, ATTR_ID, remaining - complete.size()));
+			}
+		}
+		return page;
+	}
+
+	private List<RetentionCandidate> retentionRows(Filter filter, String sortBy, int limit) {
+		List<TraceRecordRetentionEntry> entries;
+		try {
+			entries = persistenceEntryManager.findEntries(recordsBase(), TraceRecordRetentionEntry.class, filter,
+					RETENTION_SCAN_ATTRIBUTES, sortBy, SortOrder.ASCENDING, 0, limit, limit);
+		} catch (BasePersistenceException e) {
+			throw new TraceStorageException("read_failed", "Failed to read records due for evidence retention", e);
+		}
+		List<RetentionCandidate> result = new ArrayList<>(entries.size());
+		for (TraceRecordRetentionEntry entry : entries) {
+			if (entry.getId() != null && entry.getRetentionKeyMs() != null) {
+				result.add(new RetentionCandidate(entry.getId(), entry.getDomainId(), entry.getRetentionKeyMs()));
+			}
+		}
+		return result;
+	}
+
+	private static List<RetentionCandidate> sortByKeyThenRecord(List<RetentionCandidate> rows) {
+		List<RetentionCandidate> sorted = new ArrayList<>(rows);
+		sorted.sort(Comparator.comparingLong(RetentionCandidate::getRetentionKeyMs)
+				.thenComparing(RetentionCandidate::getRecordKey));
+		return sorted;
+	}
+
+	/*
+	 * Reads and writes only the attributes of TraceRecordRetentionEntry, so the update sets NULL in the
+	 * content columns and the scan key, sets the removal time and keeps every other column. The version
+	 * check makes it a compare-and-swap against updateRecordFlags and against other replicas.
+	 */
+	@Override
+	public RetentionOutcome removeRecordContent(String recordKey, long cutoffMs, long removedAtMs)
+			throws TraceStorageException {
+		String dn = TraceKeys.recordDn(baseDn(), recordKey);
+		for (int attempt = 1; attempt <= INTERNAL_CAS_RETRY_LIMIT; attempt++) {
+			TraceRecordRetentionEntry entry;
+			try {
+				entry = persistenceEntryManager.find(dn, TraceRecordRetentionEntry.class, null);
+			} catch (EntryPersistenceException e) {
+				if (!persistenceEntryManager.contains(dn, TraceRecordRetentionEntry.class)) {
+					return RetentionOutcome.NOT_FOUND;
+				}
+				throw new TraceStorageException("read_failed", "Failed to read record " + recordKey, e);
+			}
+			if (entry.getRemovedAtMs() != null) {
+				return RetentionOutcome.ALREADY_REMOVED;
+			}
+			if (entry.getRetentionKeyMs() == null || entry.getRetentionKeyMs() > cutoffMs - 1) {
+				return RetentionOutcome.NOT_DUE;
+			}
+			entry.setAssertion(null);
+			entry.setTokenKeys(null);
+			entry.setIndexKeys(null);
+			entry.setPolicyStoreId(null);
+			entry.setPolicyStoreVersion(null);
+			entry.setBundleHash(null);
+			entry.setRetentionKeyMs(null);
+			entry.setRemovedAtMs(removedAtMs);
+			try {
+				persistenceEntryManager.updateWithVersion(entry);
+				return RetentionOutcome.REMOVED;
+			} catch (VersionMismatchException e) {
+				log.debug("TRACE record {} version conflict removing content, re-reading (attempt {}/{})", recordKey,
+						attempt, INTERNAL_CAS_RETRY_LIMIT);
+			} catch (EntryPersistenceException e) {
+				if (!persistenceEntryManager.contains(dn, TraceRecordRetentionEntry.class)) {
+					return RetentionOutcome.NOT_FOUND;
+				}
+				throw new TraceStorageException("merge_failed", "Failed to remove content of record " + recordKey, e);
+			}
+		}
+		throw new TraceStorageException(TraceStore.VERSION_CONFLICT_REASON, "Failed to remove content of record "
+				+ recordKey + " after " + INTERNAL_CAS_RETRY_LIMIT + " retries");
 	}
 
 	/**

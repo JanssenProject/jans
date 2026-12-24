@@ -18,12 +18,27 @@ use crate::rt::sleep;
 /// The longest delay of [`Backoff::exponential`].
 pub(crate) const MAX_EXPONENTIAL_DELAY: Duration = Duration::from_secs(300);
 
-/// The delay before each retry, computed from the retry number alone, so it holds
-/// no state and is copied rather than shared.
+/// The delay before each retry, computed from the retry number and, with
+/// [`Jitter::Half`], a random factor, so it holds no state and is copied rather
+/// than shared.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Backoff {
     /// Doubles from `base` up to `cap`.
-    Exponential { base: Duration, cap: Duration },
+    Exponential {
+        base: Duration,
+        cap: Duration,
+        jitter: Jitter,
+    },
+}
+
+/// Whether each delay of a [`Backoff`] is cut at random.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Jitter {
+    /// Each delay as computed.
+    None,
+    /// Each delay a random half to all of it, so PDPs that failed together do not
+    /// retry together.
+    Half,
 }
 
 impl Backoff {
@@ -36,16 +51,37 @@ impl Backoff {
         } else {
             MAX_EXPONENTIAL_DELAY
         };
-        Self::Exponential { base, cap }
+        Self::Exponential {
+            base,
+            cap,
+            jitter: Jitter::None,
+        }
+    }
+
+    /// The same doubling, each delay cut at random to between half and all of it.
+    pub(crate) const fn jittered(self) -> Self {
+        match self {
+            Self::Exponential { base, cap, .. } => Self::Exponential {
+                base,
+                cap,
+                jitter: Jitter::Half,
+            },
+        }
     }
 
     /// The delay before retry number `retry`, `0` being the first.
     pub(crate) fn delay(self, retry: u32) -> Duration {
         match self {
-            Self::Exponential { base, cap } => 2u32
-                .checked_pow(retry)
-                .and_then(|factor| base.checked_mul(factor))
-                .map_or(cap, |delay| delay.min(cap)),
+            Self::Exponential { base, cap, jitter } => {
+                let delay = 2u32
+                    .checked_pow(retry)
+                    .and_then(|factor| base.checked_mul(factor))
+                    .map_or(cap, |delay| delay.min(cap));
+                match jitter {
+                    Jitter::None => delay,
+                    Jitter::Half => delay.mul_f64(rand::random_range(0.5..=1.0)),
+                }
+            },
         }
     }
 }
@@ -262,6 +298,27 @@ mod tests {
             Duration::from_secs(600),
             "a base longer than the cap is the cap"
         );
+    }
+
+    #[test]
+    fn jittered_delay_is_half_to_all_of_the_exponential_one() {
+        let exponential = Backoff::exponential(Duration::from_secs(10));
+        let jittered = exponential.jittered();
+        for retry in [0, 3, 8] {
+            let full = exponential.delay(retry);
+            let delays: Vec<Duration> = (0..50).map(|_| jittered.delay(retry)).collect();
+            assert!(
+                delays
+                    .iter()
+                    .all(|delay| full / 2 <= *delay && *delay <= full),
+                "retry {retry}: every delay should be between {:?} and {full:?}, got {delays:?}",
+                full / 2
+            );
+            assert!(
+                delays.iter().any(|delay| *delay != delays[0]),
+                "retry {retry}: PDPs should not all wait the same, got {delays:?}"
+            );
+        }
     }
 
     #[tokio::test]
