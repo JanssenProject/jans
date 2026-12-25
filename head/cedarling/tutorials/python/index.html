@@ -1063,7 +1063,7 @@
   <a href="#token-based-authorization-multi-issuer" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Token-Based Authorization (Multi-Issuer)
+        Token-based authorization (multi-issuer)
       </span>
     </span>
   </a>
@@ -1071,21 +1071,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#unsigned-authorization" class="md-nav__link">
+  <a href="#authorize" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Unsigned Authorization
-      </span>
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#multi-issuer-authorization" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        Multi-Issuer Authorization
+        <code>authorize</code>
       </span>
     </span>
   </a>
@@ -1728,7 +1717,7 @@
   <a href="#token-based-authorization-multi-issuer" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Token-Based Authorization (Multi-Issuer)
+        Token-based authorization (multi-issuer)
       </span>
     </span>
   </a>
@@ -1736,21 +1725,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#unsigned-authorization" class="md-nav__link">
+  <a href="#authorize" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Unsigned Authorization
-      </span>
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#multi-issuer-authorization" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        Multi-Issuer Authorization
+        <code>authorize</code>
       </span>
     </span>
   </a>
@@ -1991,20 +1969,21 @@ cedarling_python = {path = &quot;path/to/wheel.whl&quot;}
 </code></pre></div>
 <p>See <a href="../../reference/cedarling-policy-store/#policy-store-formats">Policy Store Formats</a> for more details.</p>
 <h3 id="authorization">Authorization<a class="headerlink" href="#authorization" title="Permanent link">#</a></h3>
-<p>Cedarling provides two main interfaces for performing authorization checks: <strong>Token-Based Authorization</strong> and <strong>Unsigned Authorization</strong>. Both methods involve evaluating access requests based on various factors, including principals (entities), actions, resources, and context. The difference lies in how the Principals are provided.</p>
+<p>Cedarling provides two authorization methods. Both return a decision for an action on a resource in a context. They differ in where the identity data comes from:</p>
 <ul>
-<li><a href="#token-based-authorization-multi-issuer"><strong>Token-Based Authorization</strong></a> is the standard method where principals are extracted from JSON Web Tokens (JWTs), typically used in scenarios where you have existing user authentication and authorization data encapsulated in tokens.</li>
-<li><a href="#unsigned-authorization"><strong>Unsigned Authorization</strong></a> allows you to pass principals directly, bypassing tokens entirely. This is useful when you need to authorize based on internal application data, or when tokens are not available.</li>
+<li><a href="#token-based-authorization-multi-issuer"><strong>Token-based authorization</strong></a>: the app passes JSON Web Tokens (JWTs). The Cedarling validates them and maps them to Cedar entities under <code>context.tokens</code>.</li>
+<li><a href="#authorize"><strong><code>authorize</code></strong></a>: the app passes the principal directly, for example a user from its own login or a workload or service without a token.</li>
 </ul>
-<h4 id="token-based-authorization-multi-issuer">Token-Based Authorization (Multi-Issuer)<a class="headerlink" href="#token-based-authorization-multi-issuer" title="Permanent link">#</a></h4>
-<p>For token-based authorization, use <code>authorize_multi_issuer</code> which processes JWT tokens and maps them to Cedar entities based on the token types declared in your policy store's <a href="../../reference/cedarling-policy-store/#trusted-issuersjson"><code>trusted-issuers.json</code></a>.</p>
+<h4 id="token-based-authorization-multi-issuer">Token-based authorization (multi-issuer)<a class="headerlink" href="#token-based-authorization-multi-issuer" title="Permanent link">#</a></h4>
+<p>For token-based authorization, use <code>authorize_multi_issuer</code>. It validates JWTs from one or more issuers and maps them to Cedar entities based on the token types declared in your policy store's <a href="../../reference/cedarling-policy-store/#trusted-issuersjson"><code>trusted-issuers.json</code></a>. Cedarling does not build a principal entity. Policies read each token from <code>context.tokens.{issuer}_{token_type}</code>.</p>
 <p><strong>1. Prepare tokens</strong></p>
-<p>Tokens are provided as a list of <code>TokenInput</code> objects:</p>
+<p>Provide tokens as a list of <code>TokenInput</code> objects. For each token, <code>mapping</code> sets the Cedar entity type, including custom token types:</p>
 <div class="highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">cedarling_python</span><span class="w"> </span><span class="kn">import</span> <span class="n">TokenInput</span>
 
 <span class="n">tokens</span> <span class="o">=</span> <span class="p">[</span>
     <span class="n">TokenInput</span><span class="p">(</span><span class="n">mapping</span><span class="o">=</span><span class="s2">&quot;Jans::Access_token&quot;</span><span class="p">,</span> <span class="n">payload</span><span class="o">=</span><span class="s2">&quot;&lt;access_token_jwt&gt;&quot;</span><span class="p">),</span>
     <span class="n">TokenInput</span><span class="p">(</span><span class="n">mapping</span><span class="o">=</span><span class="s2">&quot;Jans::Id_token&quot;</span><span class="p">,</span> <span class="n">payload</span><span class="o">=</span><span class="s2">&quot;&lt;id_token_jwt&gt;&quot;</span><span class="p">),</span>
+    <span class="n">TokenInput</span><span class="p">(</span><span class="n">mapping</span><span class="o">=</span><span class="s2">&quot;Acme::DolphinToken&quot;</span><span class="p">,</span> <span class="n">payload</span><span class="o">=</span><span class="s2">&quot;&lt;custom_token_jwt&gt;&quot;</span><span class="p">),</span>
 <span class="p">]</span>
 </code></pre></div>
 <p><strong>2. Define the resource</strong></p>
@@ -2039,10 +2018,16 @@ cedarling_python = {path = &quot;path/to/wheel.whl&quot;}
     <span class="n">context</span><span class="o">=</span><span class="n">context</span>
 <span class="p">)</span>
 <span class="n">result</span> <span class="o">=</span> <span class="n">cedarling</span><span class="o">.</span><span class="n">authorize_multi_issuer</span><span class="p">(</span><span class="n">request</span><span class="p">)</span>
+
+<span class="k">if</span> <span class="n">result</span><span class="o">.</span><span class="n">is_allowed</span><span class="p">():</span>
+    <span class="nb">print</span><span class="p">(</span><span class="s2">&quot;Access allowed&quot;</span><span class="p">)</span>
+    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Request ID: </span><span class="si">{</span><span class="n">result</span><span class="o">.</span><span class="n">request_id</span><span class="p">()</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
+<span class="k">else</span><span class="p">:</span>
+    <span class="nb">print</span><span class="p">(</span><span class="s2">&quot;Access denied&quot;</span><span class="p">)</span>
 </code></pre></div>
 <p>See <a href="../../reference/cedarling-multi-issuer/">Multi-Issuer Authorization</a> for more details.</p>
-<h4 id="unsigned-authorization">Unsigned Authorization<a class="headerlink" href="#unsigned-authorization" title="Permanent link">#</a></h4>
-<p>In unsigned authorization, you pass a Principal directly, without relying on tokens. This can be useful when the application needs to perform authorization based on internal data, or when token-based data is not available. The principal is optional — pass <code>None</code> to run the request with partial evaluation. If partial evaluation leaves unresolved residuals (i.e. the decision cannot be fully determined without a concrete principal), the request is <strong>denied</strong> (fail-closed). The unresolved residuals are surfaced in the diagnostics of the authorization result, so you can inspect which policies could not be evaluated to understand why the request was denied.</p>
+<h4 id="authorize"><code>authorize</code><a class="headerlink" href="#authorize" title="Permanent link">#</a></h4>
+<p>With <code>authorize</code>, you pass a Principal directly. Use it when the app authenticates the principal itself, or when the principal is a workload or service without a token. The principal is optional: pass <code>None</code> to run the request with partial evaluation. If partial evaluation leaves unresolved residuals (Cedarling cannot fully determine the decision without a concrete principal), Cedarling denies the request (fail-closed). The authorization result diagnostics include the unresolved residuals, so you can identify the unresolved policies and understand why Cedarling denied the request.</p>
 <p><strong>1. Define the Principal</strong></p>
 <div class="highlight"><pre><span></span><code><span class="n">principal</span> <span class="o">=</span> <span class="n">EntityData</span><span class="p">(</span>
   <span class="n">cedar_entity_mapping</span><span class="o">=</span><span class="n">CedarEntityMapping</span><span class="p">(</span>
@@ -2094,98 +2079,39 @@ cedarling_python = {path = &quot;path/to/wheel.whl&quot;}
 <p>Finally, call the <code>authorize</code> function to check whether the principal is allowed to perform the specified action on the resource.</p>
 <div class="highlight"><pre><span></span><code><span class="n">result</span> <span class="o">=</span> <span class="n">cedarling</span><span class="o">.</span><span class="n">authorize</span><span class="p">(</span><span class="n">request</span><span class="p">)</span>
 </code></pre></div>
-<h4 id="multi-issuer-authorization">Multi-Issuer Authorization<a class="headerlink" href="#multi-issuer-authorization" title="Permanent link">#</a></h4>
-<p>Multi-issuer authorization allows you to make authorization decisions based on multiple JWT tokens from different issuers without requiring traditional User/Workload principals.</p>
-<p><strong>1. Create Tokens</strong></p>
-<div class="highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">cedarling_python</span><span class="w"> </span><span class="kn">import</span> <span class="n">TokenInput</span>
-
-<span class="n">tokens</span> <span class="o">=</span> <span class="p">[</span>
-  <span class="n">TokenInput</span><span class="p">(</span>
-    <span class="n">mapping</span><span class="o">=</span><span class="s2">&quot;Jans::Access_Token&quot;</span><span class="p">,</span>
-    <span class="n">payload</span><span class="o">=</span><span class="s2">&quot;&lt;access_token_jwt&gt;&quot;</span>
-  <span class="p">),</span>
-  <span class="n">TokenInput</span><span class="p">(</span>
-    <span class="n">mapping</span><span class="o">=</span><span class="s2">&quot;Jans::Id_Token&quot;</span><span class="p">,</span>
-    <span class="n">payload</span><span class="o">=</span><span class="s2">&quot;&lt;id_token_jwt&gt;&quot;</span>
-  <span class="p">),</span>
-  <span class="n">TokenInput</span><span class="p">(</span>
-    <span class="n">mapping</span><span class="o">=</span><span class="s2">&quot;Acme::DolphinToken&quot;</span><span class="p">,</span>  <span class="c1"># Custom token type</span>
-    <span class="n">payload</span><span class="o">=</span><span class="s2">&quot;&lt;custom_token_jwt&gt;&quot;</span>
-  <span class="p">)</span>
-<span class="p">]</span>
-</code></pre></div>
-<p><strong>2. Define the Resource</strong></p>
-<div class="highlight"><pre><span></span><code><span class="n">resource</span> <span class="o">=</span> <span class="n">EntityData</span><span class="p">(</span>
-  <span class="n">cedar_entity_mapping</span><span class="o">=</span><span class="n">CedarEntityMapping</span><span class="p">(</span>
-    <span class="n">entity_type</span><span class="o">=</span><span class="s2">&quot;Jans::Document&quot;</span><span class="p">,</span>
-    <span class="nb">id</span><span class="o">=</span><span class="s2">&quot;doc_123&quot;</span>
-  <span class="p">),</span>
-  <span class="n">owner</span><span class="o">=</span><span class="s2">&quot;alice@example.com&quot;</span><span class="p">,</span>
-  <span class="n">classification</span><span class="o">=</span><span class="s2">&quot;confidential&quot;</span>
-<span class="p">)</span>
-</code></pre></div>
-<p><strong>3. Define the Action</strong></p>
-<div class="highlight"><pre><span></span><code><span class="n">action</span> <span class="o">=</span> <span class="s1">&#39;Jans::Action::&quot;Read&quot;&#39;</span>
-</code></pre></div>
-<p><strong>4. Define Context</strong></p>
-<div class="highlight"><pre><span></span><code><span class="n">context</span> <span class="o">=</span> <span class="p">{</span>
-  <span class="s2">&quot;ip_address&quot;</span><span class="p">:</span> <span class="s2">&quot;54.9.21.201&quot;</span><span class="p">,</span>
-  <span class="s2">&quot;time&quot;</span><span class="p">:</span> <span class="nb">int</span><span class="p">(</span><span class="n">time</span><span class="o">.</span><span class="n">time</span><span class="p">())</span>
-<span class="p">}</span>
-</code></pre></div>
-<p><strong>5. Build the Request</strong></p>
-<div class="highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">cedarling_python</span><span class="w"> </span><span class="kn">import</span> <span class="n">AuthorizeMultiIssuerRequest</span>
-
-<span class="n">request</span> <span class="o">=</span> <span class="n">AuthorizeMultiIssuerRequest</span><span class="p">(</span>
-  <span class="n">tokens</span><span class="o">=</span><span class="n">tokens</span><span class="p">,</span>
-  <span class="n">action</span><span class="o">=</span><span class="n">action</span><span class="p">,</span>
-  <span class="n">resource</span><span class="o">=</span><span class="n">resource</span><span class="p">,</span>
-  <span class="n">context</span><span class="o">=</span><span class="n">context</span>
-<span class="p">)</span>
-</code></pre></div>
-<p><strong>6. Perform Authorization</strong></p>
-<div class="highlight"><pre><span></span><code><span class="n">result</span> <span class="o">=</span> <span class="n">cedarling</span><span class="o">.</span><span class="n">authorize_multi_issuer</span><span class="p">(</span><span class="n">request</span><span class="p">)</span>
-
-<span class="c1"># Check decision</span>
-<span class="k">if</span> <span class="n">result</span><span class="o">.</span><span class="n">decision</span><span class="p">:</span>
-  <span class="nb">print</span><span class="p">(</span><span class="s2">&quot;Access allowed&quot;</span><span class="p">)</span>
-  <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Request ID: </span><span class="si">{</span><span class="n">result</span><span class="o">.</span><span class="n">request_id</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
-<span class="k">else</span><span class="p">:</span>
-  <span class="nb">print</span><span class="p">(</span><span class="s2">&quot;Access denied&quot;</span><span class="p">)</span>
-</code></pre></div>
-<p><strong>Key Differences between authorization methods</strong>:</p>
+<p><strong>Key differences between authorization methods</strong>:</p>
 <table>
 <thead>
 <tr>
 <th>Feature</th>
-<th>authorize</th>
-<th>authorize_multi_issuer</th>
+<th><code>authorize</code></th>
+<th><code>authorize_multi_issuer</code></th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Principal Model</td>
-<td>Directly provided entities</td>
-<td>Token-derived (from <code>trusted-issuers.json</code>)</td>
+<td>Identity data</td>
+<td>Principal entity supplied by the app</td>
+<td>Validated tokens in <code>context.tokens</code></td>
 </tr>
 <tr>
-<td>Token Sources</td>
+<td>Token sources</td>
 <td>No tokens required</td>
-<td>Multiple issuers supported</td>
+<td>One or more trusted issuers</td>
 </tr>
 <tr>
-<td>Result Type</td>
+<td>Result type</td>
 <td><code>AuthorizeResult</code></td>
 <td><code>MultiIssuerAuthorizeResult</code></td>
 </tr>
 <tr>
-<td>Decision Access</td>
-<td><code>result.decision</code>, <code>result.response</code></td>
-<td><code>result.decision</code> (boolean)</td>
+<td>Decision access</td>
+<td><code>result.is_allowed()</code>, <code>result.response</code></td>
+<td><code>result.is_allowed()</code>, <code>result.response()</code></td>
 </tr>
 <tr>
-<td>Use Case</td>
-<td>Internal data, custom principals</td>
+<td>Use case</td>
+<td>Users the app authenticates, and workloads or services without tokens</td>
 <td>Federation, OIDC, multi-org access</td>
 </tr>
 </tbody>
@@ -2225,9 +2151,9 @@ cedarling_python = {path = &quot;path/to/wheel.whl&quot;}
 <h2 id="see-also">See Also<a class="headerlink" href="#see-also" title="Permanent link">#</a></h2>
 <ul>
 <li><a href="../../quick-start/cedarling-quick-start/#implement-rbac-using-signed-tokens-tbac">Cedarling TBAC quickstart</a></li>
-<li><a href="../../quick-start/cedarling-quick-start/#step-1-create-the-cedar-policy-and-schema">Cedarling Unsigned quickstart</a></li>
+<li><a href="../../quick-start/cedarling-quick-start/#implement-rbac-using-authorize">Cedarling <code>authorize</code> quickstart</a></li>
 <li><a href="../../sidecar/cedarling-sidecar-tutorial/">Cedarling Sidecar Tutorial</a></li>
-<li><a href="../../reference/cedarling-authz/#multi-issuer-authorization-authorize_multi_issuer-recommended">Multi-Issuer Authorization Details</a></li>
+<li><a href="../../reference/cedarling-authz/#multi-issuer-authorization-authorize_multi_issuer">Multi-Issuer Authorization Details</a></li>
 </ul>
 
 
@@ -2278,7 +2204,7 @@ cedarling_python = {path = &quot;path/to/wheel.whl&quot;}
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    December 16, 2026
+    December 25, 2026
   </span>
 
     

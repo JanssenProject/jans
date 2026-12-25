@@ -170,130 +170,22 @@ See [Policy Store Formats](../reference/cedarling-policy-store.md#policy-store-f
 
 ### Authorization
 
-Cedarling provides two main interfaces for performing authorization checks:
+Cedarling provides two authorization methods. Both return an allow or deny decision for an action on a resource in a context. They differ in where the identity data comes from:
 
-- [**Multi-Issuer Authorization**](#multi-issuer-authorization) processes JWT tokens from multiple issuers. Token data is mapped to Cedar entities based on the token types declared in the policy store's [`trusted-issuers.json`](../reference/cedarling-policy-store.md#trusted-issuersjson).
-- [**Unsigned Authorization**](#unsigned-authorization) allows you to pass a principal directly, bypassing tokens entirely. This is useful when you need to authorize based on internal application data.
+- [**Token-based authorization**](#token-based-authorization-multi-issuer): the app passes JSON Web Tokens (JWTs). The Cedarling validates them and maps them to Cedar entities under `context.tokens`.
+- [**`authorize`**](#authorize): the app passes the principal directly, for example a user from its own login or a workload or service without a token.
 
-#### Multi-Issuer Authorization
+#### Token-based authorization (multi-issuer)
 
-**1. Define the resource:**
-
-```go
-resource := cedarling_go.EntityData{
-    CedarMapping: cedarling_go.CedarMapping{
-        EntityType: "Jans::Issue",
-        ID:         "random_id",
-    },
-    Payload: map[string]any{
-        "org_id":  "some_long_id",
-        "country": "US",
-    },
-}
-```
-
-**2. Define the action:**
-
-```go
-action := `Jans::Action::"Update"`
-```
-
-**3. Build the request with tokens:**
-
-```go
-tokens := []cedarling_go.TokenInput{
-    {Mapping: "Jans::Access_token", Payload: "your.jwt.token"},
-    {Mapping: "Jans::Id_token", Payload: "your.id.token"},
-}
-
-request := cedarling_go.AuthorizeMultiIssuerRequest{
-    Tokens:   tokens,
-    Action:   action,
-    Resource: resource,
-}
-```
-
-**4. Authorize:**
-
-```go
-result, err := instance.AuthorizeMultiIssuer(request)
-if err != nil {
-    // Handle error
-}
-
-if result.Decision {
-    fmt.Println("Access granted")
-} else {
-    fmt.Println("Access denied")
-}
-```
-
-See [Multi-Issuer Authorization](../reference/cedarling-multi-issuer.md) for more details.
-
-#### Unsigned Authorization
-
-In unsigned authorization, you pass a Principal directly, without relying on tokens. This can be useful when the application needs to perform authorization based on internal data, or when token-based data is not available. The principal is optional — set it to `nil` to evaluate the request with partial evaluation.
-
-**1. Define the principal:**
-
-```go
-principal := &cedarling_go.EntityData{
-    CedarMapping: cedarling_go.CedarMapping{
-        EntityType: "Jans::User",
-        ID:         "random_id",
-    },
-    Payload: map[string]any{
-        "role":    []string{"admin"},
-        "country": "US",
-        "sub":     "random_sub",
-    },
-}
-```
-
-**2. Build the request:**
-
-```go
-request := cedarling_go.RequestUnsigned{
-    Principal: principal,
-    Action:    `Jans::Action::"Update"`,
-    Resource:  resource, // From previous example
-}
-```
-
-**3. Authorize:**
-
-```go
-result, err := instance.Authorize(request)
-if err != nil {
-    // Handle error
-}
-if result.Decision {
-   fmt.Println("Access granted")
-} else {
-    fmt.Println("Access denied")
-}
-```
-
-#### Multi-Issuer Authorization
-
-Multi-issuer authorization allows you to make authorization decisions based on multiple JWT tokens from different issuers in a single request without requiring traditional User/Workload principals.
+Use `AuthorizeMultiIssuer` with JWTs. Cedarling maps token data to Cedar entities based on the token types declared in the policy store's [`trusted-issuers.json`](../reference/cedarling-policy-store.md#trusted-issuersjson). Cedarling does not build a principal entity. Policies read each token from `context.tokens.{issuer}_{token_type}`.
 
 **1. Create tokens with explicit type mappings:**
 
 ```go
 tokens := []cedarling_go.TokenInput{
-    {
-        Mapping: "Jans::Access_Token",
-        Payload: "eyJhbGciOiJIUzI1NiIs...",
-    },
-    {
-        Mapping: "Jans::Id_Token",
-        Payload: "eyJhbGciOiJFZERTQSIs...",
-    },
-    {
-        Mapping: "Acme::DolphinToken",  // Custom token type
-        Payload: "ey1b6cfMef21084633a7...",
-    },
+    {Mapping: "Jans::Access_token", Payload: "your.jwt.token"},
+    {Mapping: "Jans::Id_token", Payload: "your.id.token"},
+    {Mapping: "Acme::DolphinToken", Payload: "your.custom.token"}, // Custom token type
 }
 ```
 
@@ -301,7 +193,7 @@ tokens := []cedarling_go.TokenInput{
 
 ```go
 resource := cedarling_go.EntityData{
-    CedarMapping: cedarling_go.CedarMapping{
+    CedarMapping: cedarling_go.CedarEntityMapping{
         EntityType: "Jans::Document",
         ID:         "doc_123",
     },
@@ -312,7 +204,7 @@ resource := cedarling_go.EntityData{
 }
 ```
 
-**3. Build the multi-issuer request:**
+**3. Build the request:**
 
 ```go
 request := cedarling_go.AuthorizeMultiIssuerRequest{
@@ -331,7 +223,6 @@ request := cedarling_go.AuthorizeMultiIssuerRequest{
 ```go
 result, err := instance.AuthorizeMultiIssuer(request)
 if err != nil {
-    // Handle error
     fmt.Printf("Authorization failed: %v\n", err)
     return
 }
@@ -339,31 +230,19 @@ if err != nil {
 if result.Decision {
     fmt.Println("Access granted")
     fmt.Printf("Request ID: %s\n", result.RequestID)
-
-    // Access detailed Cedar response
     fmt.Printf("Cedar decision: %s\n", result.Response.Decision().ToString())
-
-    // Get diagnostic information
-    diagnostics := result.Response.Diagnostics()
-    if len(diagnostics.Reason()) > 0 {
-        fmt.Printf("Policies used: %v\n", diagnostics.Reason())
+    if len(result.Response.Reason()) > 0 {
+        fmt.Printf("Policies used: %v\n", result.Response.Reason())
     }
-    if len(diagnostics.Errors()) > 0 {
-        fmt.Printf("Errors: %v\n", diagnostics.Errors())
+    if len(result.Response.Errors()) > 0 {
+        fmt.Printf("Errors: %v\n", result.Response.Errors())
     }
 } else {
     fmt.Println("Access denied")
 }
 ```
 
-**Key differences from standard authorization:**
-
-- No User/Workload principals - authorization based purely on token entities
-- Supports multiple tokens from different issuers in a single request
-- Tokens referenced in policies as `context.tokens.{issuer}_{token_type}`
-- Custom token types supported via `Mapping` field
-
-**Policy Example for Multi-Issuer:**
+**Policy example:**
 
 ```cedar
 // Require token from specific issuer with claim
@@ -389,6 +268,52 @@ permit(
   context has tokens.company_access_token &&
   context.tokens.company_access_token.hasTag("employee_id")
 };
+```
+
+See [Multi-Issuer Authorization](../reference/cedarling-multi-issuer.md) for more details.
+
+#### `authorize`
+
+With `Authorize`, you pass a Principal directly. Use it when the app authenticates the principal itself, or when the principal is a workload or service without a token. The principal is optional: set it to `nil` to process the request with partial evaluation.
+
+**1. Define the principal:**
+
+```go
+principal := &cedarling_go.EntityData{
+    CedarMapping: cedarling_go.CedarEntityMapping{
+        EntityType: "Jans::User",
+        ID:         "random_id",
+    },
+    Payload: map[string]any{
+        "role":    []string{"admin"},
+        "country": "US",
+        "sub":     "random_sub",
+    },
+}
+```
+
+**2. Build the request:**
+
+```go
+request := cedarling_go.RequestUnsigned{
+    Principal: principal,
+    Action:    `Jans::Action::"Update"`,
+    Resource:  resource, // From previous example
+}
+```
+
+**3. Run the authorization request:**
+
+```go
+result, err := instance.Authorize(request)
+if err != nil {
+    // Handle error
+}
+if result.Decision {
+   fmt.Println("Access granted")
+} else {
+    fmt.Println("Access denied")
+}
 ```
 
 #### Batch Authorization

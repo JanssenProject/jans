@@ -2,7 +2,7 @@
 
 **Cedarling** is a lightweight, embeddable Policy Decision Point (PDP) that enables fast, fine-grained, and decentralized access control across modern applications. Built on the Rust-based [Cedar](https://cedarpolicy.com/) engine, Cedarling is designed for both client-side and server-side use, supporting environments like browsers, mobile apps, cloud-native services, and API gateways.
 
-Cedarling supports both [Token-Based Access Control (TBAC)](../quick-start/cedarling-quick-start.md#implement-rbac-using-signed-tokens-tbac) using JWTs and unsigned authorization requests. In both cases, it enforces policies locally for low-latency and consistent Zero Trust security.
+Cedarling authorizes requests with or without tokens. The app either passes JWTs that Cedarling validates ([Token-Based Access Control (TBAC)](../quick-start/cedarling-quick-start.md#implement-rbac-using-signed-tokens-tbac)), or supplies the principal itself ([RBAC with `authorize`](../quick-start/cedarling-quick-start.md#implement-rbac-using-authorize)). In both cases, Cedarling evaluates policies locally, without a network call.
 
 You can integrate Cedarling into your application using the following language libraries:
 
@@ -168,21 +168,21 @@ When using Cedarling, **Action** and **Resource** are typically defined in the [
 
 Cedarling provides two authorization methods. Not sure which to use? See the [quick start decision guide](../reference/cedarling-authz.md#which-authorization-method-should-i-use).
 
-**Multi-Issuer Authorization (Token-based) — Recommended**
+**Multi-Issuer Authorization (Token-based)**
 
 - Uses `authorize_multi_issuer` to process JWT tokens from multiple issuers.
 - Token data is mapped to Cedar entities based on the token types declared in the policy store's [`trusted-issuers.json`](../reference/cedarling-policy-store.md#trusted-issuersjson).
 - Authorization decisions are made based on context values derived from token payloads.
-- **Recommended for most production deployments** where you have JWT tokens from trusted identity providers.
+- Use when you have JWT tokens from trusted identity providers.
 
 [More information](../reference/cedarling-multi-issuer.md)
 
-**Unsigned Authorization**
+**Authorization (`authorize`)**
 
 - Uses `authorize` to accept a **Principal** directly without requiring JWTs.
 - The **Context** is passed in as-is in a map-like structure.
 - The principal is optional. When omitted, Cedarling runs Cedar's partial evaluator, allowing policies that don't depend on the principal to resolve, and failing closed on residuals. See [Optional principal and partial evaluation](../reference/cedarling-authz.md#optional-principal-and-partial-evaluation).
-- Use when your application has already authenticated the principal, for testing, or for service-to-service calls with upstream verification.
+- Use when your app authenticates the principal itself, when the principal is a workload or service without a token, or when tokens were already validated upstream.
 
 See the language-specific tutorials for detailed examples of both authorization methods:
 
@@ -404,7 +404,7 @@ Cedarling supports logging of both **decision** and **system** events, useful fo
 
 You're now ready to dive deeper into Cedarling. From here, you could either:
 
-- See how you can use [RBAC with Cedarling using signed tokens (TBAC)](../quick-start/cedarling-quick-start.md#implement-rbac-using-signed-tokens-tbac) — the recommended starting point.
-- Explore how to use [Cedarling's Unsigned interface](../quick-start/cedarling-quick-start.md#implement-rbac-using-application-asserted-identity) for custom auth flows or testing.
+- See how you can use [RBAC with Cedarling using signed tokens (TBAC)](../quick-start/cedarling-quick-start.md#implement-rbac-using-signed-tokens-tbac).
+- See how you can use [RBAC with Cedarling using `authorize`](../quick-start/cedarling-quick-start.md#implement-rbac-using-authorize).
 - Use the [Cedarling Sidecar](../sidecar/cedarling-sidecar-overview.md) for a quick, zero-code deployment.
 - Learn more about [why Cedarling exists](../README.md#why-zero-trust-needs-cedarlings) and the problems it solves.

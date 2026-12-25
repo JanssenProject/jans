@@ -1226,7 +1226,7 @@
   <a href="#token-based-authorization-multi-issuer" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Token-Based Authorization (Multi-Issuer)
+        Token-based authorization (multi-issuer)
       </span>
     </span>
   </a>
@@ -1234,10 +1234,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#unsigned-authorization" class="md-nav__link">
+  <a href="#authorize" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Unsigned Authorization
+        <code>authorize</code>
       </span>
     </span>
   </a>
@@ -1762,7 +1762,7 @@
   <a href="#token-based-authorization-multi-issuer" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Token-Based Authorization (Multi-Issuer)
+        Token-based authorization (multi-issuer)
       </span>
     </span>
   </a>
@@ -1770,10 +1770,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#unsigned-authorization" class="md-nav__link">
+  <a href="#authorize" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Unsigned Authorization
+        <code>authorize</code>
       </span>
     </span>
   </a>
@@ -2044,13 +2044,13 @@
 <p>See <a href="../../reference/cedarling-policy-store/#policy-store-formats">Policy Store Formats</a> for more details.</p>
 <hr />
 <h3 id="authorization">Authorization<a class="headerlink" href="#authorization" title="Permanent link">#</a></h3>
-<p>Cedarling provides authorization interfaces for evaluating access requests based on a principal (entity), action, resource, and context.</p>
+<p>Cedarling provides two authorization methods. Both return a decision for an action on a resource in a context. They differ in where the identity data comes from:</p>
 <ul>
-<li><a href="#token-based-authorization-multi-issuer"><strong>Token-Based Authorization</strong></a> is the standard method where principals are extracted from JSON Web Tokens (JWTs), typically used in scenarios where you have existing user authentication and authorization data encapsulated in tokens.</li>
-<li><a href="#unsigned-authorization"><strong>Unsigned Authorization</strong></a> allows you to pass principals directly without JWTs. This is useful when you need to authorize based on internal application data.</li>
+<li><a href="#token-based-authorization-multi-issuer"><strong>Token-based authorization</strong></a>: the app passes JSON Web Tokens (JWTs). The Cedarling validates them and maps them to Cedar entities under <code>context.tokens</code>.</li>
+<li><a href="#authorize"><strong><code>authorize</code></strong></a>: the app passes the principal directly, for example a user from its own login or a workload or service without a token.</li>
 </ul>
 <hr />
-<h4 id="token-based-authorization-multi-issuer">Token-Based Authorization (Multi-Issuer)<a class="headerlink" href="#token-based-authorization-multi-issuer" title="Permanent link">#</a></h4>
+<h4 id="token-based-authorization-multi-issuer">Token-based authorization (multi-issuer)<a class="headerlink" href="#token-based-authorization-multi-issuer" title="Permanent link">#</a></h4>
 <p>For token-based authorization, use <code>authorizeMultiIssuer</code> which processes JWT tokens and maps them to Cedar entities based on the token types declared in your policy store's <a href="../../reference/cedarling-policy-store/#trusted-issuersjson"><code>trusted-issuers.json</code></a>.</p>
 <p><strong>1. Prepare tokens</strong></p>
 <p>Tokens are provided as a <code>[String: String]</code> dictionary with token type as key and its JWT value:</p>
@@ -2102,8 +2102,8 @@
 </code></pre></div>
 <p>See <a href="../../reference/cedarling-multi-issuer/">Multi-Issuer Authorization</a> for more details.</p>
 <hr />
-<h4 id="unsigned-authorization">Unsigned Authorization<a class="headerlink" href="#unsigned-authorization" title="Permanent link">#</a></h4>
-<p>For unsigned authorization, use <code>authorize</code> directly without JWTs. The principal is an optional <code>EntityData</code>; pass <code>nil</code> for no asserted principal.</p>
+<h4 id="authorize"><code>authorize</code><a class="headerlink" href="#authorize" title="Permanent link">#</a></h4>
+<p>To pass the principal directly, use <code>authorize</code>. The principal is an optional <code>EntityData</code>. Pass <code>nil</code> for no principal.</p>
 <p><strong>1. Define the resource</strong></p>
 <p>This represents the <em>resource</em> that the action will be performed on, such as a protected API endpoint or file.</p>
 <div class="highlight"><pre><span></span><code><span class="kd">let</span><span class="w"> </span><span class="nv">resource</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="s">&quot;&quot;&quot;</span>
@@ -2182,7 +2182,7 @@
 <ul>
 <li><a href="../../developer/mobile-apps/cedarling-ios/#using-pre-built-ios-release-assets">Using Pre-Built iOS Release Assets</a></li>
 <li><a href="../../quick-start/cedarling-quick-start/#implement-rbac-using-signed-tokens-tbac">Cedarling TBAC quickstart</a></li>
-<li><a href="../../quick-start/cedarling-quick-start/#implement-rbac-using-application-asserted-identity">Cedarling Unsigned quickstart</a></li>
+<li><a href="../../quick-start/cedarling-quick-start/#implement-rbac-using-authorize">Cedarling <code>authorize</code> quickstart</a></li>
 </ul>
 
 
@@ -2240,7 +2240,7 @@
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    December 16, 2026
+    December 25, 2026
   </span>
 
     

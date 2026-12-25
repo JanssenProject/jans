@@ -2,7 +2,7 @@
 
 > Janssen Project Deployment and Operation References
 
-Janssen Project is a Linux Foundation-hosted platform for building identity and access management infrastructure: OAuth 2.0, OpenID Connect, FIDO2, SCIM and UMA services, plus the Cedarling policy engine.
+Janssen Project is a Linux Foundation-hosted platform for building identity and access management infrastructure: OAuth 2.0, OpenID Connect, FIDO2, SCIM and UMA services, plus the Cedarling policy engine. The Cedarling is an embeddable Cedar policy decision point that authorizes requests with or without tokens: the application either supplies the principal itself, or passes JWTs that the Cedarling validates.
 
 # Introduction documentation
 
@@ -59378,9 +59378,11 @@ environments like browser-based applications, mobile apps, API gateways, and emb
 devices. At less than 2M in size, it's small enough to load into your browser or
 mobile application. When embedded, the Cedarling avoids slow cloud policy decisions,
 enabling sub-millisecond performance. The Cedarling never fetches data to make a
-decision as this is a performance killer and would make the PDP unreliable. Much of the
-data needed for Cedarling authorization decisions is contained in the tokens (e.g. JWTs).
-It's also possible to push data into the Cedarling for additional context.
+decision as this is a performance killer and would make the PDP unreliable. Each request
+contains the action, the resource, the context, and either an
+[optional principal](./reference/cedarling-authz.md#optional-principal-and-partial-evaluation)
+supplied by the app or tokens (for example JWTs) that the Cedarling validates. The app can
+also push data into the Cedarling ahead of the request.
 
 The Cedarling can be:
 
@@ -59399,13 +59401,6 @@ Janssen Lock Server, the evidence collector, to centralize decision logs (record
 denied access to a capability) and, when [TRACE](./reference/cedarling-trace.md)
 is enabled, signed evidence of each decision whose request carries a TRACE context. Lock Server
 can enable enterprises to perform threat detection and stream the logs to a SIEM or ITDR.
-
-The Cedarling supports JWT validation and claims mapping. Validation includes checking the
-signature against a list of trusted issuers, validating the contents of the token (e.g.
-checking the `exp` and `nbf`), and checking if the JWT is active or revoked via the
-[OAuth Status List](https://www.ietf.org/archive/id/draft-ietf-oauth-status-list-19.html)
-specification. Claims mapping provides a mechanism to map data from the JWT payload to Cedar
-entities, making the data available for policy evaluation.
 
 !!! tip "About Cedar"
 
@@ -59434,7 +59429,7 @@ application.
 At a high level, developers interact with the Cedarling using five core interfaces:
 
 * **Initialization** (`init`) - Loads the policy store and retrieves configuration settings.
-* **Authorization** (`authorize`) - Evaluates policies with an application-asserted principal.
+* **Authorization** (`authorize`) - Evaluates policies with a principal that the app passes.
 * **Multi-Issuer Authorization** (`authorize_multi_issuer`) - Evaluates policies based on JWT tokens from one or more issuers.
 * **Context Data API** (`data`) - Pushes external data into the evaluation context, making it available in Cedar policies through the `context.data` namespace.
 * **Logging** (`log`) - Retrieves decision and system logs for auditing. 
@@ -59444,9 +59439,9 @@ Cedarling to read its [bootstrap properties](./reference/cedarling-properties.md
 [policy store](./reference/cedarling-policy-store.md). If configured for JWT validation, the Cedarling
 will fetch the most recent issuer public keys and metadata.
 
-The `authorize` method is used when the application asserts the principal identity directly. This is useful when JWTs have already been validated by the application, or when working with non-token based principals. It answers the question: "Is this action, on this resource, given this context, allowed for this principal?" The Cedarling returns the decision-*allow* or *deny*. If denied, the Cedarling returns "diagnostics"-additional context to clarify why the decision was not allowed.
+Use the `authorize` method when the app asserts the principal identity directly. It answers the question: "Is this action, on this resource, with this context, allowed for this principal?" Cedarling returns an allow or deny decision. For a deny decision, Cedarling returns diagnostics that explain the decision.
 
-The `authorize_multi_issuer` method is designed for JWT-based authorization. Applications provide one or more JWT tokens, and the Cedarling validates each token, converts them to Cedar entities, and evaluates policies based on the token entities. This approach is useful for federation scenarios, API gateways handling tokens from multiple identity providers, or applications where authorization depends on capabilities asserted by different issuers. Policies can reference individual tokens using predictable naming conventions like `context.tokens.acme_access_token` or `context.tokens.google_id_token`.
+The `authorize_multi_issuer` method supports JWT-based authorization. Apps provide one or more JWTs. Cedarling validates each token and converts valid tokens to Cedar entities. Cedarling then evaluates policies based on the token entities. Policies can reference individual tokens using predictable naming conventions like `context.tokens.acme_access_token` or `context.tokens.google_id_token`.
 
 The `data` interface enables developers to push external data into the Cedarling's evaluation context. This data is automatically injected under the `context.data` namespace during policy evaluation, allowing policies to make decisions based on dynamically pushed data. Data can be stored with optional TTL (Time To Live) for automatic expiration. See the Cedarling [interfaces](./reference/cedarling-interfaces.md#context-data-api) documentation for more information.
 
@@ -59469,7 +59464,7 @@ The following diagram is a high-level picture of the Cedarling components:
   issuers' OpenID configuration and JWKS, and checks whether a token is revoked using the
   Status List JWT.
 * **Context Data Store** keeps data pushed through the Data API, with optional TTL.
-* **Entity & Context Builder** turns validated tokens or an asserted principal, the
+* **Entity & Context Builder** turns validated tokens or a principal, the
   resource, and pushed data into Cedar entities and context (`context.tokens`,
   `context.data`).
 * **Cedar Engine** is a recent release of the Rust Cedar Engine, thanks to Amazon. It
@@ -59481,16 +59476,43 @@ The following diagram is a high-level picture of the Cedarling components:
   **Lock Server** is the evidence collector: it receives logs, telemetry, and evidence
   for central storage, and can also provide the Policy Store.
 
-## Proof-based authorization: Token-Based Access Control (TBAC)
+## Authorization with and without tokens
 
-TBAC helps developers implement security based on JWTs from trusted issuers like identity
-providers, hardware platforms, and federations.
+The `authorize` and `authorize_multi_issuer` methods differ in where the identity data comes
+from and who vouches for it.
 
-The Cedarling `authorize_multi_issuer` interface allows the developer to pass one or more tokens, even if they are signed by different issuers.
-This enables the developer to assert not only the human identity, for example an `id_token`, but
-other tokens like access tokens or transaction tokens, or whatever new kind of tokens
-may next evolve. The Cedarling answers this question: *"Given this bundle of tokens, is this action on this resource allowed in this context?"*
-Or you could say more simply, *"Does this bundle of tokens authorize this capability?"*
+### Authorization (`authorize`)
+
+With `authorize`, the app builds the principal and resource as entity data and
+passes the context as a JSON object. The Cedarling evaluates that data as given. The decision is as trustworthy as the
+app that supplied the data. Use `authorize` when:
+
+* The app authenticates users itself, for example with sessions or API keys.
+* The principal is a workload, agent, device, or service that has no token.
+* A gateway or the app has already validated the caller's tokens.
+
+### Token-based access control (TBAC)
+
+With `authorize_multi_issuer`, the app passes one or more JWTs from trusted issuers
+such as identity providers, hardware platforms, and federations. By default, the Cedarling
+verifies each token itself. The identity data is then signed evidence from the issuers
+instead of the app's assertion. The app still supplies the action, resource, and context, and
+is responsible for them. Use `authorize_multi_issuer` for federation, API gateways
+that accept tokens from more than one identity provider, and decisions that depend on capabilities
+asserted by different issuers.
+
+Validation includes checking the signature against a list of trusted issuers and validating the
+contents of the token (for example `exp` and `nbf`). Cedarling also checks whether the JWT is active or
+revoked using the
+[OAuth 2.0 Status List](https://www.ietf.org/archive/id/draft-ietf-oauth-status-list-19.html)
+specification. The signature and status checks are on by default. To turn them off, use
+[`CEDARLING_JWT_SIG_VALIDATION` and `CEDARLING_JWT_STATUS_VALIDATION`](./reference/cedarling-properties.md#authorize_multi_issuer-method-properties).
+Claims mapping turns data from the JWT payload into Cedar entity attributes that policies can
+read.
+
+Besides tokens representing human identity, for example an `id_token`, the app can pass access
+tokens and transaction tokens. The app can also pass other token types that emerge in the future.
+Cedarling answers this question: *"With this bundle of tokens, is this action on this resource allowed in this context?"*
 
 ## Cedarling and Zero Trust
 
@@ -59831,7 +59853,7 @@ cargo doc -p cedarling --no-deps --open
 **5. Build examples**
 
 ```bash
-# Run unsigned authorization example
+# Run the authorize example
 cargo run -p cedarling --example authorize_unsigned
 
 # Run multi-issuer profiling example
@@ -59888,7 +59910,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         lock_config: None,
     }).await?;
 
-    // Perform unsigned authorization
+    // Authorize with a principal that the application passes
     let principal = Some(EntityData {
         cedar_entity_mapping: CedarEntityMapping {
             entity_type: "Jans::User".to_string(),
@@ -59962,7 +59984,7 @@ pub struct BootstrapConfig {
 
 #### `RequestUnsigned`
 
-Unsigned authorization request. `principal` is optional — when `None`, Cedarling evaluates the request with Cedar's partial evaluator and fails closed on any residual policy that could otherwise permit the request.
+Request for `authorize`, with the principal supplied by the app. The `principal` field is optional. When `principal` is `None`, Cedarling evaluates the request with Cedar's partial evaluator and fails closed on any residual policy that could otherwise permit the request.
 
 ```rust
 pub struct RequestUnsigned {
@@ -60007,7 +60029,7 @@ pub async fn new(config: &BootstrapConfig) -> Result<Self, InitCedarlingError>
 
 #### `authorize()`
 
-Perform unsigned authorization with an optional directly-provided principal.
+Check authorization for a request where the app directly supplies an optional principal.
 
 ```rust
 pub async fn authorize(&self, request: RequestUnsigned) -> Result<AuthorizeResult, AuthorizeError>
@@ -60139,7 +60161,7 @@ let config = BootstrapConfig {
 
 - [Getting Started with Cedarling Rust](../tutorials/rust.md)
 - [Cedarling TBAC quickstart](../quick-start/cedarling-quick-start.md#implement-rbac-using-signed-tokens-tbac)
-- [Cedarling Unsigned quickstart](../quick-start/cedarling-quick-start.md#implement-rbac-using-application-asserted-identity)
+- [Cedarling `authorize` quickstart](../quick-start/cedarling-quick-start.md#implement-rbac-using-authorize)
 - [Cedarling Sidecar Tutorial](../sidecar/cedarling-sidecar-tutorial.md)
 - [Cedarling Properties](../reference/cedarling-properties.md)
 
@@ -60321,7 +60343,7 @@ Speaking about Cedarling, it interacts with outside world mainly using 3 interfa
 
 - **Cedarling::authorize**
 
-   Handles unsigned authorization requests with a directly provided (optional) principal.
+   Handles authorization requests with an optional principal that the app supplies directly.
     
    ```declarative
    #[uniffi::method]
@@ -60346,7 +60368,7 @@ Speaking about Cedarling, it interacts with outside world mainly using 3 interfa
   val authResult: AuthorizeResult = cedarling.authorize(principalEntity, "Jans::Action::\"Update\"", resourceEntity, "{}")
   ```
 
-  Pass `null` for `principal` in Kotlin or `nil` in Swift when omitting the asserted principal (partial evaluation).
+  Pass `null` for `principal` in Kotlin or `nil` in Swift when omitting the principal (partial evaluation).
 
 - **Cedarling::pop_logs**
 
@@ -60700,7 +60722,7 @@ sequenceDiagram
 
 The plugin provides two new Rego functions:
 
-- `cedarling.opa.authorize_multi_issuer(input)`: Calls the [multi-issuer authorization](../reference/cedarling-authz.md#multi-issuer-authorization-authorize_multi_issuer-recommended) interface.
+- `cedarling.opa.authorize_multi_issuer(input)`: Calls the [multi-issuer authorization](../reference/cedarling-authz.md#multi-issuer-authorization-authorize_multi_issuer) interface.
     ```json title="OPA Query Payload"
     {
       "input": {
@@ -60728,7 +60750,7 @@ The plugin provides two new Rego functions:
       }
     }
     ```
-- `cedarling.opa.authorize(input)`: Calls the [unsigned authorization](../reference/cedarling-authz.md#unsigned-authorization-authorize) interface.
+- `cedarling.opa.authorize(input)`: Calls the [`authorize`](../reference/cedarling-authz.md#authorization-authorize) interface.
     ```json title="OPA Query Payload"
     {
       "input": {
@@ -60798,7 +60820,7 @@ The plugin provides the following endpoints:
 - `/access/v1/evaluation` - Access evaluation endpoint
 - `/access/v1/evaluations` - Multiple access evaluation endpoint
 
-To use these endpoints, the user needs to provide information for Cedarling to build the entities, either for unsigned or multi-issuer authorization. The Cedarling subject and resource needs to be supplied in JSON format via the `properties` field of the AuthZen [subject](https://openid.net/specs/authorization-api-1_0.html#name-subject) and [resource](https://openid.net/specs/authorization-api-1_0.html#name-resource) types respectively. The action string can be sent in the `name` field of the [action](https://openid.net/specs/authorization-api-1_0.html#name-action) type. The context can be sent directly as-is, corresponding to the [context](https://openid.net/specs/authorization-api-1_0.html#name-context) type.
+To use these endpoints, the user needs to provide information for Cedarling to build the entities, either for `authorize` or for multi-issuer authorization. The user must supply the Cedarling subject and resource in JSON format via the `properties` field of the AuthZen [subject](https://openid.net/specs/authorization-api-1_0.html#name-subject) and [resource](https://openid.net/specs/authorization-api-1_0.html#name-resource) types, respectively. The user can send the action string in the `name` field of the [action](https://openid.net/specs/authorization-api-1_0.html#name-action) type. The user can send the context directly as-is, corresponding to the [context](https://openid.net/specs/authorization-api-1_0.html#name-context) type.
 
 An example of an AuthZen request for multi-issuer authorization:
 
@@ -60855,9 +60877,9 @@ An example of an AuthZen request for multi-issuer authorization:
 }
 ```
 
-The same method is used for unsigned authorization. Each entity has to be provided in JSON format in the properties field. For example:
+Use the same method for `authorize`. Provide each entity in JSON format in the `properties` field. For example:
 
-```json title="AuthZen unsigned evaluation payload"
+```json title="AuthZen authorize evaluation payload"
 {
   "subject": {
     "type": "Entities",
@@ -63688,8 +63710,8 @@ threshold to $5,000 is a one-line policy diff that ships without touching the ap
 
 This quick start guide shows how to test authorization of a user action using the Cedarling. We cover two authorization approaches:
 
-1. **[RBAC using signed tokens (TBAC)](#implement-rbac-using-signed-tokens-tbac)** — the recommended starting point for most production deployments. Uses `authorize_multi_issuer` to validate real JWT tokens from trusted identity providers.
-2. **[RBAC using application-asserted identity](#implement-rbac-using-application-asserted-identity)** — uses `authorize` for scenarios where the application has already verified the principal. Useful for testing, custom auth flows, or service-to-service calls.
+1. **[RBAC using signed tokens (TBAC)](#implement-rbac-using-signed-tokens-tbac)**: uses `authorize_multi_issuer`. The Cedarling validates JWTs from trusted identity providers.
+2. **[RBAC using `authorize`](#implement-rbac-using-authorize)**: uses `authorize`. The app supplies the principal, for example from its own login, or for a workload or service without a token.
 
 Not sure which to choose? See the [decision guide](../reference/cedarling-authz.md#which-authorization-method-should-i-use).
 
@@ -63705,8 +63727,8 @@ For `2` and `3`, we will use [Janssen Tarp](https://github.com/JanssenProject/ja
 
 ## Implement RBAC using signed tokens (TBAC)
 
-In this guide, we will use [Token-Based Access Control (TBAC)](../README.md#proof-based-authorization-token-based-access-control-tbac) to
-implement role-based access control (RBAC). This is the recommended approach for most production deployments since it includes actual JWT validation against trusted issuers.
+This guide uses [Token-Based Access Control (TBAC)](../README.md#token-based-access-control-tbac) for
+role-based access control (RBAC). The Cedarling validates each JWT against the trusted issuers in the policy store.
 
 For better understanding of the TBAC flow, see the diagram below.
 
@@ -63970,11 +63992,11 @@ To test the negative case, we will do the following:
 
 ---
 
-## Implement RBAC using application-asserted identity
+## Implement RBAC using `authorize`
 
 In this section, we will see how to implement role-based access control using the Cedarling when the information about the principal is supplied by the host application.
 
-This method uses `authorize` — no JWT validation is performed. Use this when your application has already authenticated the principal through other means, or for testing and prototyping.
+This method uses `authorize`. The Cedarling evaluates the principal that the app supplies without performing JWT validation. Use it when the app authenticates the principal itself, or when the principal is a workload or service without a token.
 
 ### Prerequisite
 
@@ -64265,29 +64287,28 @@ grain access controls needed to implement the business rules of their applicatio
 to define schema and policies is to use the [AgamaLab](https://cloud.gluu.org/agama-lab) Policy
 Designer. This is a free developer tool hosted by [Gluu](https://gluu.org).
 
-![Diagram showing Cedarling authorization flow: tokens and a resource become entities that a policy evaluates](../../assets/cedarling/cedarling-authz.png)
+An authorization request contains the action, the resource, the context (optional for
+`authorize_multi_issuer`), and the identity data in one of two forms:
 
-The tokens, the Action, and the Resource are sent in the authz request, along with an optional
-Context. The Cedarling validates each token and turns it into a Cedar entity under
-`context.tokens`, named after its trusted issuer and token type (for example
-`context.tokens.bar_access_token`). The Resource
-becomes a Cedar entity too. Policies then compare token claims with resource attributes: in the
-diagram, the access token lists the customers the caller supports, and the policy allows the
-request because the ticket belongs to one of them. When the application has already authenticated
-the caller, it can pass an asserted principal instead of tokens (see
-[Unsigned Authorization](#unsigned-authorization-authorize)).
+* With `authorize`, the app supplies the principal as entity data, or omits it. See
+  [Authorization](#authorization-authorize).
+* With `authorize_multi_issuer`, the app passes tokens and no principal. The Cedarling
+  validates each token and turns it into a Cedar entity under `context.tokens`, named after its
+  trusted issuer and token type (for example `context.tokens.bar_access_token`). Policies read
+  the caller's identity from these token entities. See
+  [Multi-issuer authorization](#multi-issuer-authorization-authorize_multi_issuer).
+
+The resource becomes a Cedar entity too. Policies then compare principal attributes or token
+claims with resource attributes. The diagram shows the token form: the access token lists the
+customers the caller supports, and the policy allows the request because the ticket belongs to
+one of them.
+
+![Diagram showing Cedarling authorization flow: tokens and a resource become entities that a policy evaluates](../../assets/cedarling/cedarling-authz.png)
 
 Policies can express RBAC conditions, ABAC conditions, or both. For example, a policy may allow
 Admins to access a "private" Resource from the private network during business hours. "Admins" is
-the role, read from a token claim such as `role` or `memberOf`, and the other conditions are ABAC.
-
-The OIDC `id_token` JWT represents a Person authentication event. The access token JWT represents a
-Workload authentication event. These tokens contain other interesting contextual data. The `id_token`
-tells you who authenticated, when they authenticated, how they authenticated, and optionally other
-claims like the User's roles. An OAuth access token can tell you information about the Workload that
-obtained the JWT, its extent of access as defined by the OAuth Authorization Server (_i.e._ the
-values of the `scope` claim), or other claims--domains frequently enhance the access token to
-contain business specific data needed for policy evaluation.
+the role, read from a principal attribute or a token claim such as `role` or `memberOf`, and the
+other conditions are ABAC.
 
 ## Which authorization method should I use?
 
@@ -64295,18 +64316,25 @@ Cedarling provides two authorization methods. Choose the one that fits your depl
 
 | | `authorize_multi_issuer` | `authorize` |
 |---|---|---|
-| **When to use** | You have JWT tokens from trusted IDPs and want Cedarling to validate them | Your application has already authenticated the principal and wants to pass raw entity data directly |
+| **When to use** | You have JWT tokens from trusted IDPs and want Cedarling to verify them | Your app knows the principal: it authenticates callers itself, or the principal is a workload, agent, device, or service without a token |
 | **JWT validation** | Yes — signature and status validation; `exp`/`nbf` are checked when present and required when listed in `required_claims` | No — accepts raw entity data as-is |
 | **Principal source** | None — validated tokens become entities in `context.tokens` | Supplied directly by the application |
-| **Typical scenarios** | Production apps with OIDC/OAuth IDPs, federation, API gateways | Workloads and agents whose identity the host system already established, service-to-service with upstream verification, custom auth flows |
-| **Security model** | Higher — Cedarling independently verifies token authenticity | Lower — trusts the calling application |
-| **Recommended for** | Most production deployments | Production deployments where authorization inputs are provided by the client application; prototyping without an IDP |
+| **Typical scenarios** | Apps with OIDC/OAuth 2.0 IDPs, federation, API gateways | Workloads and agents whose identity the host system already established, service-to-service with upstream verification, custom auth flows |
+| **Trust** | By default, Cedarling verifies token authenticity itself | Cedarling relies on the principal identity supplied by the calling app |
+## Multi-issuer authorization (authorize_multi_issuer)
 
-## Multi-Issuer Authorization (authorize_multi_issuer) — Recommended
+The `authorize_multi_issuer` method makes authorization decisions based on JWTs from more than one issuer in one request.
 
-The `authorize_multi_issuer` method enables authorization decisions based on multiple JWT tokens from different issuers in a single request. This is the recommended method for most production deployments.
+This method does **not** use a principal entity. Policies read identity data from token claims placed in the context. Each validated token becomes a Cedar entity accessible via `context.tokens.{issuer_name}_{token_type}`.
 
-This method does **not** use a principal entity — authorization decisions are based solely on token claims placed in the context. Each validated token becomes a Cedar entity accessible via `context.tokens.{issuer_name}_{token_type}`.
+The OIDC [`id_token`](https://openid.net/specs/openid-connect-core-1_0.html#IDToken) JWT
+represents a Person authentication event. The
+[JWT access token](https://datatracker.ietf.org/doc/html/rfc9068) represents a Workload
+authentication event. These tokens contain other contextual data. The `id_token` provides information about the user's identity, authentication time, and
+authentication method. It can also contain other claims such as the user's roles. An OAuth 2.0 access token can tell you information about the Workload that obtained
+the JWT and its extent of access as defined by the OAuth 2.0 Authorization Server (the values of the
+[`scope` claim](https://datatracker.ietf.org/doc/html/rfc9068#section-2.2.3)). Domains often add
+business-specific claims to the access token for policy evaluation.
 
 ### Key Features
 
@@ -64639,9 +64667,10 @@ let context = {
 };
 ```
 
-## Unsigned Authorization (authorize)
+## Authorization (`authorize`)
 
-The `authorize` method allows making authorization decisions without JWT token verification. Use this when:
+With `authorize`, the app supplies the principal and resource as entity data and the
+context as a JSON object, and the Cedarling evaluates them without token validation. Use `authorize` when:
 
 - Your application has already verified the principals through other means (for example, a host
   that assigns identities to the workloads or agents it runs)
@@ -64795,7 +64824,7 @@ Each slot is `Ok(AuthorizeResult)` (Cedar reached a decision) or `Err(BatchItemE
 | `action_parse` | `action` didn't parse as a Cedar `EntityUid`. |
 | `resource_build` | `resource` `EntityData` failed to build a Cedar entity. |
 | `context_build` | Per-item `context` couldn't be built. |
-| `principal_build` | Unsigned role-entity build failed. |
+| `principal_build` | Not returned by batch calls: a principal that fails to build fails the whole call (see [Failure Model](#failure-model)). |
 | `schema_validation` | Assembled `Entities` failed schema validation. |
 | `multi_issuer_entity` | Multi-issuer resource entity build failed. |
 | `request_validation` | Cedar rejected the assembled request against the schema's `appliesTo`. |
@@ -64806,8 +64835,8 @@ Every variant carries a `message` (diagnostic, Cedar-authored — subject to cha
 
 | Kind | Effect |
 |---|---|
-| **Batch-level** (empty `items`, empty `tokens`, JWT / status-list refresh failure, principal parse) | Returns `Err` at the call level; no `batch_id` issued. |
-| **Per-item** (any variant above) | Surfaces as `Err(BatchItemError)` at `results[i]`; other items unaffected. |
+| **Batch-level** (empty `items`, empty `tokens`, JWT / status-list refresh failure, principal parse or build) | Cedarling returns `Err` at the call level. Cedarling does not issue a `batch_id`. |
+| **Per-item** (any preceding variant except `principal_build`) | Cedarling returns `Err(BatchItemError)` at `results[i]`. Other items remain unaffected. |
 
 ### Example
 
@@ -64832,7 +64861,7 @@ response.results.forEach((r, i) => {
 });
 ```
 
-Multi-issuer batch takes `tokens` in place of `principal` — see [Multi-Issuer Authorization](#multi-issuer-authorization-authorize_multi_issuer-recommended) for the token contract.
+Multi-issuer batch takes `tokens` in place of `principal`. See [Multi-issuer authorization](#multi-issuer-authorization-authorize_multi_issuer) for the token contract.
 
 ## Authorize options and TRACE context
 
@@ -64934,8 +64963,8 @@ Cedarling also provides methods to discover which policies are potentially appli
 
 Two methods are available, corresponding to the two authorization methods:
 
-- `get_matching_policies_unsigned(principal, actions, resources)` — for unsigned authorization. `principal` is optional (pass `None`/`null`) to list policies that match on action and resource regardless of principal.
-- `get_matching_policies_multi_issuer(tokens, actions, resources)` — for multi-issuer authorization
+- `get_matching_policies_unsigned(principal, actions, resources)`: for `authorize`. `principal` is optional (pass `None`/`null`) to list policies that match on action and resource regardless of principal.
+- `get_matching_policies_multi_issuer(tokens, actions, resources)`: for multi-issuer authorization
 
 Both return a list of `PolicyMetadata` objects containing the policy `id`, `annotations`, and `source` code.
 
@@ -65284,7 +65313,7 @@ These methods are called to create an authorization request, run authorization, 
 
 - `RequestUnsigned(principal, action, resource, context)`
 
-    Creates a `RequestUnsigned` object which contains inputs for Cedarling's unsigned authorization call.
+    Creates a `RequestUnsigned` object which contains inputs for the `authorize` call.
 
   - `principal`: Optional `EntityData`. When omitted, Cedarling evaluates the request with Cedar's partial evaluator. See [Optional principal and partial evaluation](./cedarling-authz.md#optional-principal-and-partial-evaluation).
 
@@ -65306,7 +65335,7 @@ These methods are called to create an authorization request, run authorization, 
 
 - `authorize(request)`
 
-    Runs unsigned authorization against the provided `RequestUnsigned` object. A trusted issuer is not required for this call.
+    Authorizes the provided `RequestUnsigned` object, with the principal supplied by the app. The principal is optional. See [Optional principal and partial evaluation](./cedarling-authz.md#optional-principal-and-partial-evaluation) for details. A trusted issuer is not required for this call.
 
     The old method names are deprecated since 2.8.0 and removed in 2.10.0:
 
@@ -65790,7 +65819,7 @@ See the complete [bootstrap properties reference](./cedarling-properties.md) for
 At startup, Cedarling fetches public keys from trusted identity providers (IDPs) defined in the [policy store](./cedarling-policy-store.md). These keys are used to validate the signature of incoming JWTs.
 
 !!! note "Running without trusted issuers"
-When `CEDARLING_JWT_SIG_VALIDATION` is enabled, if no trusted issuers (or local JWKS) are configured, Cedarling still starts and logs a **WARN** indicating that signed authorization is unavailable. Unsigned requests (`authorize`) continue to work, but any attempt to validate signed JWTs fails with `SignedAuthzUnavailable` until at least one trusted issuer or JWKS is configured. When `CEDARLING_JWT_SIG_VALIDATION` is disabled, this warning does not appear as signature validation is not required.
+When `CEDARLING_JWT_SIG_VALIDATION` is on and the configuration has no trusted issuers or local JWKS, Cedarling still starts and logs a **WARN** indicating that signed authorization is unavailable. Requests to `authorize` continue to work, but signed JWT validation fails with `SignedAuthzUnavailable` until the configuration includes at least one trusted issuer or local JWKS. When `CEDARLING_JWT_SIG_VALIDATION` is off, Cedarling does not log this warning because it does not require signature validation.
 
 ### Configuration
 
@@ -66229,8 +66258,7 @@ The JSON in this document is formatted for readability but is not prettified in 
 
 #### `authorize` example
 
-In the unsigned flow, `principal` contains the Cedar entity type names of each principal. The `tokens` field is omitted since no JWTs are involved.
-
+For `authorize`, `principal` contains the Cedar entity type names of each principal. Cedarling omits the `tokens` field because the method does not use JWTs.
 ```json
 {
     "id": "019394db-f52b-7b06-88b8-a288670a32c1",
@@ -66311,7 +66339,7 @@ In the multi-issuer flow, `principal` is empty (no principal entities are create
 * `policystore_id`: What policystore this Cedarling instance is using
 * `policystore_version`: What version of the policystore the Cedarling is using
 * `bundle_hash`: SHA-256 digest of the `.cjar` policy archive used to evaluate the decision, formatted as `sha256:<64 lowercase hex digits>`. Omitted when the policy store was loaded without an archive.
-* `principal`: List of principal entity type names used in the authorization request (e.g. `["Jans::User"]` for unsigned; empty `[]` for multi-issuer)
+* `principal`: List of principal entity type names used in the authorization request (for example `["Jans::User"]` for `authorize`; empty `[]` for multi-issuer)
 * `diagnostics`: Summary of policies that contributed to the decision and any evaluation errors
 * `lock_client_id`: If this Cedarling has registered with a Lock Server, what is the client_id it received (omitted if not registered)
 * `action`: From the request
@@ -66716,7 +66744,7 @@ permit(
 ```go
 tokens := []cedarling_go.TokenInput{
     {
-        Mapping: "TradeAssociation::MemberToken",
+        Mapping: "TradeAssociation::Member_Token",
         Payload: memberToken,
     },
     {
@@ -66729,7 +66757,7 @@ request := cedarling_go.AuthorizeMultiIssuerRequest{
     Tokens: tokens,
     Action: `TradeAssociation::Action::"Vote"`,
     Resource: cedarling_go.EntityData{
-        CedarMapping: cedarling_go.CedarMapping{
+        CedarMapping: cedarling_go.CedarEntityMapping{
             EntityType: "TradeAssociation::Election",
             ID:         "election-2025",
         },
@@ -69182,7 +69210,7 @@ TRACE also uses two Lock properties: `CEDARLING_LOCK_LOG_CHANNEL_CAPACITY` is th
 ## authorize_multi_issuer method properties
 
 These properties are relevant only when using `authorize_multi_issuer` with signed JWT tokens from trusted identity providers. 
-Also called Token-based Access Control (TBAC). This is the recommended authorization method for most production deployments.
+Also called Token-based Access Control (TBAC).
 
 **JWT and cryptographic behavior:**
 
@@ -70033,14 +70061,14 @@ int main() {
 
 ## Authorization
 
-Cedarling provides two main authorization interfaces:
+Cedarling provides two authorization methods. Both return a decision for an action on a resource in a context. They differ in where the identity data comes from:
 
-- **Multi-Issuer Authorization**: Processes JWT tokens from multiple issuers. Token data is mapped to Cedar entities based on the token types declared in the policy store's [`trusted-issuers.json`](../reference/cedarling-policy-store.md#trusted-issuersjson).
-- **Unsigned Authorization**: Allows you to pass principals directly, bypassing tokens entirely. Useful for internal data or when tokens are not available.
+- [**Token-based authorization**](#token-based-authorization-multi-issuer): the app passes JSON Web Tokens (JWTs). The Cedarling validates them and maps them to Cedar entities under `context.tokens`.
+- [**`authorize`**](#authorize): the app passes the principal directly, for example a user from its own login or a workload or service without a token.
 
-### Multi-Issuer Authorization
+### Token-based authorization (multi-issuer)
 
-Use `cedarling_authorize_multi_issuer` when authorizing with JWT tokens:
+Use `cedarling_authorize_multi_issuer` with JWTs. Cedarling maps token data to Cedar entities based on the token types declared in the policy store's [`trusted-issuers.json`](../reference/cedarling-policy-store.md#trusted-issuersjson).
 
 **1. Define the request JSON:**
 
@@ -70076,7 +70104,7 @@ cedarling_free_result(&auth_result);
 
 See [Multi-Issuer Authorization](../reference/cedarling-multi-issuer.md) for more details.
 
-### Unsigned Authorization
+### `authorize`
 
 Use `cedarling_authorize` when you have custom principals (not derived from JWTs):
 
@@ -70450,7 +70478,7 @@ All functions in the Cedarling C library are thread-safe. Multiple threads can s
 
 **Cedarling** is a lightweight, embeddable Policy Decision Point (PDP) that enables fast, fine-grained, and decentralized access control across modern applications. Built on the Rust-based [Cedar](https://cedarpolicy.com/) engine, Cedarling is designed for both client-side and server-side use, supporting environments like browsers, mobile apps, cloud-native services, and API gateways.
 
-Cedarling supports both [Token-Based Access Control (TBAC)](../quick-start/cedarling-quick-start.md#implement-rbac-using-signed-tokens-tbac) using JWTs and unsigned authorization requests. In both cases, it enforces policies locally for low-latency and consistent Zero Trust security.
+Cedarling authorizes requests with or without tokens. The app either passes JWTs that Cedarling validates ([Token-Based Access Control (TBAC)](../quick-start/cedarling-quick-start.md#implement-rbac-using-signed-tokens-tbac)), or supplies the principal itself ([RBAC with `authorize`](../quick-start/cedarling-quick-start.md#implement-rbac-using-authorize)). In both cases, Cedarling evaluates policies locally, without a network call.
 
 You can integrate Cedarling into your application using the following language libraries:
 
@@ -70616,21 +70644,21 @@ When using Cedarling, **Action** and **Resource** are typically defined in the [
 
 Cedarling provides two authorization methods. Not sure which to use? See the [quick start decision guide](../reference/cedarling-authz.md#which-authorization-method-should-i-use).
 
-**Multi-Issuer Authorization (Token-based) — Recommended**
+**Multi-Issuer Authorization (Token-based)**
 
 - Uses `authorize_multi_issuer` to process JWT tokens from multiple issuers.
 - Token data is mapped to Cedar entities based on the token types declared in the policy store's [`trusted-issuers.json`](../reference/cedarling-policy-store.md#trusted-issuersjson).
 - Authorization decisions are made based on context values derived from token payloads.
-- **Recommended for most production deployments** where you have JWT tokens from trusted identity providers.
+- Use when you have JWT tokens from trusted identity providers.
 
 [More information](../reference/cedarling-multi-issuer.md)
 
-**Unsigned Authorization**
+**Authorization (`authorize`)**
 
 - Uses `authorize` to accept a **Principal** directly without requiring JWTs.
 - The **Context** is passed in as-is in a map-like structure.
 - The principal is optional. When omitted, Cedarling runs Cedar's partial evaluator, allowing policies that don't depend on the principal to resolve, and failing closed on residuals. See [Optional principal and partial evaluation](../reference/cedarling-authz.md#optional-principal-and-partial-evaluation).
-- Use when your application has already authenticated the principal, for testing, or for service-to-service calls with upstream verification.
+- Use when your app authenticates the principal itself, when the principal is a workload or service without a token, or when tokens were already validated upstream.
 
 See the language-specific tutorials for detailed examples of both authorization methods:
 
@@ -70852,8 +70880,8 @@ Cedarling supports logging of both **decision** and **system** events, useful fo
 
 You're now ready to dive deeper into Cedarling. From here, you could either:
 
-- See how you can use [RBAC with Cedarling using signed tokens (TBAC)](../quick-start/cedarling-quick-start.md#implement-rbac-using-signed-tokens-tbac) — the recommended starting point.
-- Explore how to use [Cedarling's Unsigned interface](../quick-start/cedarling-quick-start.md#implement-rbac-using-application-asserted-identity) for custom auth flows or testing.
+- See how you can use [RBAC with Cedarling using signed tokens (TBAC)](../quick-start/cedarling-quick-start.md#implement-rbac-using-signed-tokens-tbac).
+- See how you can use [RBAC with Cedarling using `authorize`](../quick-start/cedarling-quick-start.md#implement-rbac-using-authorize).
 - Use the [Cedarling Sidecar](../sidecar/cedarling-sidecar-overview.md) for a quick, zero-code deployment.
 - Learn more about [why Cedarling exists](../README.md#why-zero-trust-needs-cedarlings) and the problems it solves.
 
@@ -71029,130 +71057,22 @@ See [Policy Store Formats](../reference/cedarling-policy-store.md#policy-store-f
 
 ### Authorization
 
-Cedarling provides two main interfaces for performing authorization checks:
+Cedarling provides two authorization methods. Both return an allow or deny decision for an action on a resource in a context. They differ in where the identity data comes from:
 
-- [**Multi-Issuer Authorization**](#multi-issuer-authorization) processes JWT tokens from multiple issuers. Token data is mapped to Cedar entities based on the token types declared in the policy store's [`trusted-issuers.json`](../reference/cedarling-policy-store.md#trusted-issuersjson).
-- [**Unsigned Authorization**](#unsigned-authorization) allows you to pass a principal directly, bypassing tokens entirely. This is useful when you need to authorize based on internal application data.
+- [**Token-based authorization**](#token-based-authorization-multi-issuer): the app passes JSON Web Tokens (JWTs). The Cedarling validates them and maps them to Cedar entities under `context.tokens`.
+- [**`authorize`**](#authorize): the app passes the principal directly, for example a user from its own login or a workload or service without a token.
 
-#### Multi-Issuer Authorization
+#### Token-based authorization (multi-issuer)
 
-**1. Define the resource:**
-
-```go
-resource := cedarling_go.EntityData{
-    CedarMapping: cedarling_go.CedarMapping{
-        EntityType: "Jans::Issue",
-        ID:         "random_id",
-    },
-    Payload: map[string]any{
-        "org_id":  "some_long_id",
-        "country": "US",
-    },
-}
-```
-
-**2. Define the action:**
-
-```go
-action := `Jans::Action::"Update"`
-```
-
-**3. Build the request with tokens:**
-
-```go
-tokens := []cedarling_go.TokenInput{
-    {Mapping: "Jans::Access_token", Payload: "your.jwt.token"},
-    {Mapping: "Jans::Id_token", Payload: "your.id.token"},
-}
-
-request := cedarling_go.AuthorizeMultiIssuerRequest{
-    Tokens:   tokens,
-    Action:   action,
-    Resource: resource,
-}
-```
-
-**4. Authorize:**
-
-```go
-result, err := instance.AuthorizeMultiIssuer(request)
-if err != nil {
-    // Handle error
-}
-
-if result.Decision {
-    fmt.Println("Access granted")
-} else {
-    fmt.Println("Access denied")
-}
-```
-
-See [Multi-Issuer Authorization](../reference/cedarling-multi-issuer.md) for more details.
-
-#### Unsigned Authorization
-
-In unsigned authorization, you pass a Principal directly, without relying on tokens. This can be useful when the application needs to perform authorization based on internal data, or when token-based data is not available. The principal is optional — set it to `nil` to evaluate the request with partial evaluation.
-
-**1. Define the principal:**
-
-```go
-principal := &cedarling_go.EntityData{
-    CedarMapping: cedarling_go.CedarMapping{
-        EntityType: "Jans::User",
-        ID:         "random_id",
-    },
-    Payload: map[string]any{
-        "role":    []string{"admin"},
-        "country": "US",
-        "sub":     "random_sub",
-    },
-}
-```
-
-**2. Build the request:**
-
-```go
-request := cedarling_go.RequestUnsigned{
-    Principal: principal,
-    Action:    `Jans::Action::"Update"`,
-    Resource:  resource, // From previous example
-}
-```
-
-**3. Authorize:**
-
-```go
-result, err := instance.Authorize(request)
-if err != nil {
-    // Handle error
-}
-if result.Decision {
-   fmt.Println("Access granted")
-} else {
-    fmt.Println("Access denied")
-}
-```
-
-#### Multi-Issuer Authorization
-
-Multi-issuer authorization allows you to make authorization decisions based on multiple JWT tokens from different issuers in a single request without requiring traditional User/Workload principals.
+Use `AuthorizeMultiIssuer` with JWTs. Cedarling maps token data to Cedar entities based on the token types declared in the policy store's [`trusted-issuers.json`](../reference/cedarling-policy-store.md#trusted-issuersjson). Cedarling does not build a principal entity. Policies read each token from `context.tokens.{issuer}_{token_type}`.
 
 **1. Create tokens with explicit type mappings:**
 
 ```go
 tokens := []cedarling_go.TokenInput{
-    {
-        Mapping: "Jans::Access_Token",
-        Payload: "eyJhbGciOiJIUzI1NiIs...",
-    },
-    {
-        Mapping: "Jans::Id_Token",
-        Payload: "eyJhbGciOiJFZERTQSIs...",
-    },
-    {
-        Mapping: "Acme::DolphinToken",  // Custom token type
-        Payload: "ey1b6cfMef21084633a7...",
-    },
+    {Mapping: "Jans::Access_token", Payload: "your.jwt.token"},
+    {Mapping: "Jans::Id_token", Payload: "your.id.token"},
+    {Mapping: "Acme::DolphinToken", Payload: "your.custom.token"}, // Custom token type
 }
 ```
 
@@ -71160,7 +71080,7 @@ tokens := []cedarling_go.TokenInput{
 
 ```go
 resource := cedarling_go.EntityData{
-    CedarMapping: cedarling_go.CedarMapping{
+    CedarMapping: cedarling_go.CedarEntityMapping{
         EntityType: "Jans::Document",
         ID:         "doc_123",
     },
@@ -71171,7 +71091,7 @@ resource := cedarling_go.EntityData{
 }
 ```
 
-**3. Build the multi-issuer request:**
+**3. Build the request:**
 
 ```go
 request := cedarling_go.AuthorizeMultiIssuerRequest{
@@ -71190,7 +71110,6 @@ request := cedarling_go.AuthorizeMultiIssuerRequest{
 ```go
 result, err := instance.AuthorizeMultiIssuer(request)
 if err != nil {
-    // Handle error
     fmt.Printf("Authorization failed: %v\n", err)
     return
 }
@@ -71198,31 +71117,19 @@ if err != nil {
 if result.Decision {
     fmt.Println("Access granted")
     fmt.Printf("Request ID: %s\n", result.RequestID)
-
-    // Access detailed Cedar response
     fmt.Printf("Cedar decision: %s\n", result.Response.Decision().ToString())
-
-    // Get diagnostic information
-    diagnostics := result.Response.Diagnostics()
-    if len(diagnostics.Reason()) > 0 {
-        fmt.Printf("Policies used: %v\n", diagnostics.Reason())
+    if len(result.Response.Reason()) > 0 {
+        fmt.Printf("Policies used: %v\n", result.Response.Reason())
     }
-    if len(diagnostics.Errors()) > 0 {
-        fmt.Printf("Errors: %v\n", diagnostics.Errors())
+    if len(result.Response.Errors()) > 0 {
+        fmt.Printf("Errors: %v\n", result.Response.Errors())
     }
 } else {
     fmt.Println("Access denied")
 }
 ```
 
-**Key differences from standard authorization:**
-
-- No User/Workload principals - authorization based purely on token entities
-- Supports multiple tokens from different issuers in a single request
-- Tokens referenced in policies as `context.tokens.{issuer}_{token_type}`
-- Custom token types supported via `Mapping` field
-
-**Policy Example for Multi-Issuer:**
+**Policy example:**
 
 ```cedar
 // Require token from specific issuer with claim
@@ -71248,6 +71155,52 @@ permit(
   context has tokens.company_access_token &&
   context.tokens.company_access_token.hasTag("employee_id")
 };
+```
+
+See [Multi-Issuer Authorization](../reference/cedarling-multi-issuer.md) for more details.
+
+#### `authorize`
+
+With `Authorize`, you pass a Principal directly. Use it when the app authenticates the principal itself, or when the principal is a workload or service without a token. The principal is optional: set it to `nil` to process the request with partial evaluation.
+
+**1. Define the principal:**
+
+```go
+principal := &cedarling_go.EntityData{
+    CedarMapping: cedarling_go.CedarEntityMapping{
+        EntityType: "Jans::User",
+        ID:         "random_id",
+    },
+    Payload: map[string]any{
+        "role":    []string{"admin"},
+        "country": "US",
+        "sub":     "random_sub",
+    },
+}
+```
+
+**2. Build the request:**
+
+```go
+request := cedarling_go.RequestUnsigned{
+    Principal: principal,
+    Action:    `Jans::Action::"Update"`,
+    Resource:  resource, // From previous example
+}
+```
+
+**3. Run the authorization request:**
+
+```go
+result, err := instance.Authorize(request)
+if err != nil {
+    // Handle error
+}
+if result.Decision {
+   fmt.Println("Access granted")
+} else {
+    fmt.Println("Access denied")
+}
 ```
 
 #### Batch Authorization
@@ -71445,12 +71398,12 @@ See [Policy Store Formats](../reference/cedarling-policy-store.md#policy-store-f
 
 ### Authorization
 
-Cedarling provides authorization interfaces for evaluating access requests based on a principal (entity), action, resource, and context.
+Cedarling provides two authorization methods. Both return a decision for an action on a resource in a context. They differ in where the identity data comes from:
 
-- [**Token-Based Authorization**](#token-based-authorization-multi-issuer) is the standard method where principals are extracted from JSON Web Tokens (JWTs), typically used in scenarios where you have existing user authentication and authorization data encapsulated in tokens.
-- [**Unsigned Authorization**](#unsigned-authorization) allows you to pass principals directly without JWTs. This is useful when you need to authorize based on internal application data.
+- [**Token-based authorization**](#token-based-authorization-multi-issuer): the app passes JSON Web Tokens (JWTs). The Cedarling validates them and maps them to Cedar entities under `context.tokens`.
+- [**`authorize`**](#authorize): the app passes the principal directly, for example a user from its own login or a workload or service without a token.
 
-#### Token-Based Authorization (Multi-Issuer)
+#### Token-based authorization (multi-issuer)
 
 For token-based authorization, use `authorizeMultiIssuer` which processes JWT tokens and maps them to Cedar entities based on the token types declared in your policy store's [`trusted-issuers.json`](../reference/cedarling-policy-store.md#trusted-issuersjson).
 
@@ -71514,9 +71467,9 @@ if(result.getDecision()) {
 
 See [Multi-Issuer Authorization](../reference/cedarling-multi-issuer.md) for more details.
 
-#### Unsigned Authorization
+#### `authorize`
 
-For unsigned authorization, use `authorize` (JSON principal string, nullable for no asserted principal) or `authorizeEntity` (optional `EntityData`) directly without JWTs.
+To pass the principal directly, use `authorize` (JSON principal string, or `null` for no principal) or `authorizeEntity` (optional `EntityData`).
 
 **1. Define the resource:**
 
@@ -71558,7 +71511,7 @@ EntityData principal =
         .put("client_id", "my_client")
         .toString());
 // Or pass null to `authorizeEntity` / null principal JSON to `authorize`
-// when using partial evaluation without an asserted principal.
+// when using partial evaluation without a principal.
 ```
 
 **5. Authorize**
@@ -71622,7 +71575,7 @@ Defined APIs are listed in the [Cedarling Java API documentation](https://jansse
 ## See Also
 
 - [Cedarling TBAC quickstart](../quick-start/cedarling-quick-start.md#implement-rbac-using-signed-tokens-tbac)
-- [Cedarling Unsigned quickstart](../quick-start/cedarling-quick-start.md#implement-rbac-using-application-asserted-identity)
+- [Cedarling `authorize` quickstart](../quick-start/cedarling-quick-start.md#implement-rbac-using-authorize)
 
 # Using Cedarling WebAssembly (WASM) in JavaScript
 
@@ -71644,9 +71597,9 @@ npm install @janssenproject/cedarling_wasm
 <span id="usage"></span>
 <span id="authorization"></span>
 
-## Unsigned authorization
+## Authorization (`authorize`)
 
-Save this as `unsigned.mjs`. Its inline YAML defines a policy store with a single
+Save this as `authorize.mjs`. Its inline YAML defines a policy store with a single
 policy that lets Alice read `document-1`. The loop asks Cedarling whether she can
 read each of two documents.
 
@@ -71718,7 +71671,7 @@ try {
 }
 ```
 
-Run `node unsigned.mjs`. You'll see `document-1 allow` and `document-2 deny`,
+Run `node authorize.mjs`. You'll see `document-1 allow` and `document-2 deny`,
 each followed by `Request has logs: true`. Both calls succeeded. Cedarling
 denied the second request because no policy lets Alice read that document.
 The binding takes JSON text. An invalid request rejects the promise, while a
@@ -71738,7 +71691,7 @@ entity type and `payload` holds the JWT.
 
 Save [demo-issuers.mjs](../../assets/cedarling/wasm/demo-issuers.mjs){: download }
 and [signed-policy.yml](../../assets/cedarling/wasm/signed-policy.yml){: download }
-alongside `unsigned.mjs`. The demo runs both issuers on a local HTTP server.
+alongside `authorize.mjs`. The demo runs both issuers on a local HTTP server.
 Each gets its own signing key and issues a token that lasts five minutes.
 Cedarling reads each issuer's discovery document, fetches its public key, and
 checks the token's signature. In your application, use your identity providers'
@@ -71887,7 +71840,7 @@ excluded at least one token.
 
 A batch lets you check several actions or resources for the same principal or
 set of tokens. To try it with Alice's two documents, add this code inside the
-outer `try` in the unsigned example.
+outer `try` in `authorize.mjs`.
 
 ```js
 const items = [readDocument("document-1"), readDocument("document-2")];
@@ -71950,7 +71903,7 @@ console.log(cedarling.isTrustedIssuerLoadedByIss(demo.origin + "/Acme"));
 
 ## Logging
 
-The unsigned example keeps logs in memory. Use `request_id` to find the
+The `authorize.mjs` example keeps logs in memory. Use `request_id` to find the
 records for one decision, or a log ID to look up one record. Call `popLogs()`
 when you're ready to collect and clear everything the logger still holds.
 
@@ -72269,14 +72222,14 @@ See [Policy Store Formats](../reference/cedarling-policy-store.md#policy-store-f
 
 ### Authorization
 
-Cedarling provides authorization interfaces for evaluating access requests based on a principal (entity), action, resource, and context.
+Cedarling provides two authorization methods. Both return a decision for an action on a resource in a context. They differ in where the identity data comes from:
 
-- [**Token-Based Authorization**](#token-based-authorization-multi-issuer) is the standard method where principals are extracted from JSON Web Tokens (JWTs), typically used in scenarios where you have existing user authentication and authorization data encapsulated in tokens.
-- [**Unsigned Authorization**](#unsigned-authorization) allows you to pass principals directly without JWTs. This is useful when you need to authorize based on internal application data.
+- [**Token-based authorization**](#token-based-authorization-multi-issuer): the app passes JSON Web Tokens (JWTs). The Cedarling validates them and maps them to Cedar entities under `context.tokens`.
+- [**`authorize`**](#authorize): the app passes the principal directly, for example a user from its own login or a workload or service without a token.
 
 ---
 
-#### Token-Based Authorization (Multi-Issuer)
+#### Token-based authorization (multi-issuer)
 
 For token-based authorization, use `authorizeMultiIssuer` which processes JWT tokens and maps them to Cedar entities based on the token types declared in your policy store's [`trusted-issuers.json`](../reference/cedarling-policy-store.md#trusted-issuersjson).
 
@@ -72341,9 +72294,9 @@ See [Multi-Issuer Authorization](../reference/cedarling-multi-issuer.md) for mor
 
 ---
 
-#### Unsigned Authorization
+#### `authorize`
 
-For unsigned authorization, use `authorize` (JSON principal string, nullable for no asserted principal) or `authorizeEntity` (optional `EntityData`) directly without JWTs.
+To pass the principal directly, use `authorize` (JSON principal string, or `null` for no principal) or `authorizeEntity` (optional `EntityData`).
 
 **1. Define the resource**
 
@@ -72387,7 +72340,7 @@ val principal = EntityData.Companion.fromJson(
         .toString()
 )
 // Pass null to authorizeEntity / null principal JSON to authorize
-// for partial evaluation without an asserted principal.
+// for partial evaluation without a principal.
 ```
 
 **5. Authorize**
@@ -72460,7 +72413,7 @@ Defined APIs are listed in the [Cedarling Java API documentation](https://jansse
 ## See Also
 
 - [Cedarling TBAC quickstart](../quick-start/cedarling-quick-start.md#implement-rbac-using-signed-tokens-tbac)
-- [Cedarling Unsigned quickstart](../quick-start/cedarling-quick-start.md#implement-rbac-using-application-asserted-identity)
+- [Cedarling `authorize` quickstart](../quick-start/cedarling-quick-start.md#implement-rbac-using-authorize)
 - [Getting Started with Cedarling Java](./java.md)
 
 # Getting Started with Cedarling Python
@@ -72582,18 +72535,18 @@ See [Policy Store Formats](../reference/cedarling-policy-store.md#policy-store-f
 
 ### Authorization
 
-Cedarling provides two main interfaces for performing authorization checks: **Token-Based Authorization** and **Unsigned Authorization**. Both methods involve evaluating access requests based on various factors, including principals (entities), actions, resources, and context. The difference lies in how the Principals are provided.
+Cedarling provides two authorization methods. Both return a decision for an action on a resource in a context. They differ in where the identity data comes from:
 
-- [**Token-Based Authorization**](#token-based-authorization-multi-issuer) is the standard method where principals are extracted from JSON Web Tokens (JWTs), typically used in scenarios where you have existing user authentication and authorization data encapsulated in tokens.
-- [**Unsigned Authorization**](#unsigned-authorization) allows you to pass principals directly, bypassing tokens entirely. This is useful when you need to authorize based on internal application data, or when tokens are not available.
+- [**Token-based authorization**](#token-based-authorization-multi-issuer): the app passes JSON Web Tokens (JWTs). The Cedarling validates them and maps them to Cedar entities under `context.tokens`.
+- [**`authorize`**](#authorize): the app passes the principal directly, for example a user from its own login or a workload or service without a token.
 
-#### Token-Based Authorization (Multi-Issuer)
+#### Token-based authorization (multi-issuer)
 
-For token-based authorization, use `authorize_multi_issuer` which processes JWT tokens and maps them to Cedar entities based on the token types declared in your policy store's [`trusted-issuers.json`](../reference/cedarling-policy-store.md#trusted-issuersjson).
+For token-based authorization, use `authorize_multi_issuer`. It validates JWTs from one or more issuers and maps them to Cedar entities based on the token types declared in your policy store's [`trusted-issuers.json`](../reference/cedarling-policy-store.md#trusted-issuersjson). Cedarling does not build a principal entity. Policies read each token from `context.tokens.{issuer}_{token_type}`.
 
 **1. Prepare tokens**
 
-Tokens are provided as a list of `TokenInput` objects:
+Provide tokens as a list of `TokenInput` objects. For each token, `mapping` sets the Cedar entity type, including custom token types:
 
 ```py
 from cedarling_python import TokenInput
@@ -72601,6 +72554,7 @@ from cedarling_python import TokenInput
 tokens = [
     TokenInput(mapping="Jans::Access_token", payload="<access_token_jwt>"),
     TokenInput(mapping="Jans::Id_token", payload="<id_token_jwt>"),
+    TokenInput(mapping="Acme::DolphinToken", payload="<custom_token_jwt>"),
 ]
 ```
 
@@ -72647,13 +72601,19 @@ request = AuthorizeMultiIssuerRequest(
     context=context
 )
 result = cedarling.authorize_multi_issuer(request)
+
+if result.is_allowed():
+    print("Access allowed")
+    print(f"Request ID: {result.request_id()}")
+else:
+    print("Access denied")
 ```
 
 See [Multi-Issuer Authorization](../reference/cedarling-multi-issuer.md) for more details.
 
-#### Unsigned Authorization
+#### `authorize`
 
-In unsigned authorization, you pass a Principal directly, without relying on tokens. This can be useful when the application needs to perform authorization based on internal data, or when token-based data is not available. The principal is optional — pass `None` to run the request with partial evaluation. If partial evaluation leaves unresolved residuals (i.e. the decision cannot be fully determined without a concrete principal), the request is **denied** (fail-closed). The unresolved residuals are surfaced in the diagnostics of the authorization result, so you can inspect which policies could not be evaluated to understand why the request was denied.
+With `authorize`, you pass a Principal directly. Use it when the app authenticates the principal itself, or when the principal is a workload or service without a token. The principal is optional: pass `None` to run the request with partial evaluation. If partial evaluation leaves unresolved residuals (Cedarling cannot fully determine the decision without a concrete principal), Cedarling denies the request (fail-closed). The authorization result diagnostics include the unresolved residuals, so you can identify the unresolved policies and understand why Cedarling denied the request.
 
 **1. Define the Principal**
 
@@ -72729,94 +72689,15 @@ Finally, call the `authorize` function to check whether the principal is allowed
 result = cedarling.authorize(request)
 ```
 
-#### Multi-Issuer Authorization
+**Key differences between authorization methods**:
 
-Multi-issuer authorization allows you to make authorization decisions based on multiple JWT tokens from different issuers without requiring traditional User/Workload principals.
-
-**1. Create Tokens**
-
-```py
-from cedarling_python import TokenInput
-
-tokens = [
-  TokenInput(
-    mapping="Jans::Access_Token",
-    payload="<access_token_jwt>"
-  ),
-  TokenInput(
-    mapping="Jans::Id_Token",
-    payload="<id_token_jwt>"
-  ),
-  TokenInput(
-    mapping="Acme::DolphinToken",  # Custom token type
-    payload="<custom_token_jwt>"
-  )
-]
-```
-
-**2. Define the Resource**
-
-```py
-resource = EntityData(
-  cedar_entity_mapping=CedarEntityMapping(
-    entity_type="Jans::Document",
-    id="doc_123"
-  ),
-  owner="alice@example.com",
-  classification="confidential"
-)
-```
-
-**3. Define the Action**
-
-```py
-action = 'Jans::Action::"Read"'
-```
-
-**4. Define Context**
-
-```py
-context = {
-  "ip_address": "54.9.21.201",
-  "time": int(time.time())
-}
-```
-
-**5. Build the Request**
-
-```py
-from cedarling_python import AuthorizeMultiIssuerRequest
-
-request = AuthorizeMultiIssuerRequest(
-  tokens=tokens,
-  action=action,
-  resource=resource,
-  context=context
-)
-```
-
-**6. Perform Authorization**
-
-```py
-result = cedarling.authorize_multi_issuer(request)
-
-# Check decision
-if result.decision:
-  print("Access allowed")
-  print(f"Request ID: {result.request_id}")
-else:
-  print("Access denied")
-```
-
-**Key Differences between authorization methods**:
-
-| Feature         | authorize                              | authorize_multi_issuer                    |
-| --------------- | ----------------------------------------------- | ----------------------------------------- |
-| Principal Model | Directly provided entities                      | Token-derived (from `trusted-issuers.json`) |
-| Token Sources   | No tokens required                              | Multiple issuers supported                |
-| Result Type     | `AuthorizeResult`                               | `MultiIssuerAuthorizeResult`              |
-| Decision Access | `result.decision`, `result.response`            | `result.decision` (boolean)               |
-| Use Case        | Internal data, custom principals                | Federation, OIDC, multi-org access        |
+| Feature         | `authorize`                                     | `authorize_multi_issuer`                   |
+| --------------- | ----------------------------------------------- | ------------------------------------------ |
+| Identity data   | Principal entity supplied by the app            | Validated tokens in `context.tokens`       |
+| Token sources   | No tokens required                              | One or more trusted issuers                |
+| Result type     | `AuthorizeResult`                               | `MultiIssuerAuthorizeResult`               |
+| Decision access | `result.is_allowed()`, `result.response`        | `result.is_allowed()`, `result.response()` |
+| Use case        | Users the app authenticates, and workloads or services without tokens | Federation, OIDC, multi-org access |
 
 #### Batch Authorization
 
@@ -72863,9 +72744,9 @@ logs: dict = cedarling.get_log_by_id(request_id)
 ## See Also
 
 - [Cedarling TBAC quickstart](../quick-start/cedarling-quick-start.md#implement-rbac-using-signed-tokens-tbac)
-- [Cedarling Unsigned quickstart](../quick-start/cedarling-quick-start.md#step-1-create-the-cedar-policy-and-schema)
+- [Cedarling `authorize` quickstart](../quick-start/cedarling-quick-start.md#implement-rbac-using-authorize)
 - [Cedarling Sidecar Tutorial](../sidecar/cedarling-sidecar-tutorial.md)
-- [Multi-Issuer Authorization Details](../reference/cedarling-authz.md#multi-issuer-authorization-authorize_multi_issuer-recommended)
+- [Multi-Issuer Authorization Details](../reference/cedarling-authz.md#multi-issuer-authorization-authorize_multi_issuer)
 
 # Getting Started with Cedarling in a Rust app
 
@@ -72981,12 +72862,12 @@ See [Policy Store Formats](../reference/cedarling-policy-store.md#policy-store-f
 
 ### Authorization
 
-Cedarling provides two main interfaces for performing authorization checks: **Token-Based Authorization** and **Unsigned Authorization**. Both methods involve evaluating access requests based on various factors, including principals (entities), actions, resources, and context. The difference lies in how the Principals are provided.
+Cedarling provides two authorization methods. Both return a decision for an action on a resource in a context. They differ in where the identity data comes from:
 
-- [**Token-Based Authorization**](#token-based-authorization-multi-issuer) is the standard method where principals are extracted from JSON Web Tokens (JWTs), typically used in scenarios where you have existing user authentication and authorization data encapsulated in tokens.
-- [**Unsigned Authorization**](#unsigned-authorization) allows you to pass principals directly, bypassing tokens entirely. This is useful when you need to authorize based on internal application data, or when tokens are not available.
+- [**Token-based authorization**](#token-based-authorization-multi-issuer): the app passes JSON Web Tokens (JWTs). The Cedarling validates them and maps them to Cedar entities under `context.tokens`.
+- [**`authorize`**](#authorize): the app passes the principal directly, for example a user from its own login or a workload or service without a token.
 
-#### Token-Based Authorization (Multi-Issuer)
+#### Token-based authorization (multi-issuer)
 
 For token-based authorization, use `authorize_multi_issuer` which processes JWT tokens and maps them to Cedar entities.
 
@@ -73056,9 +72937,9 @@ match result.decision {
 
 See [Multi-Issuer Authorization](../reference/cedarling-multi-issuer.md) for more details.
 
-#### Unsigned Authorization
+#### `authorize`
 
-In unsigned authorization, you pass a Principal directly, without relying on tokens. This can be useful when the application needs to perform authorization based on internal data, or when token-based data is not available. The principal is optional — pass `None` to evaluate the request with partial evaluation.
+With `authorize`, you pass a Principal directly. Use it when the app authenticates the principal itself, or when the principal is a workload or service without a token. The principal is optional: pass `None` to run the request with partial evaluation.
 
 **1. Define the Principal**
 
@@ -73220,7 +73101,7 @@ For a narrative walkthrough of the core types, see the
 
 - [Cedarling Rust Developer Guide](../developer/cedarling-rust.md)
 - [Cedarling TBAC quickstart](../quick-start/cedarling-quick-start.md#implement-rbac-using-signed-tokens-tbac)
-- [Cedarling Unsigned quickstart](../quick-start/cedarling-quick-start.md#implement-rbac-using-application-asserted-identity)
+- [Cedarling `authorize` quickstart](../quick-start/cedarling-quick-start.md#implement-rbac-using-authorize)
 - [Cedarling Sidecar Tutorial](../sidecar/cedarling-sidecar-tutorial.md)
 
 # Getting Started with Cedarling Swift
@@ -73350,14 +73231,14 @@ See [Policy Store Formats](../reference/cedarling-policy-store.md#policy-store-f
 
 ### Authorization
 
-Cedarling provides authorization interfaces for evaluating access requests based on a principal (entity), action, resource, and context.
+Cedarling provides two authorization methods. Both return a decision for an action on a resource in a context. They differ in where the identity data comes from:
 
-- [**Token-Based Authorization**](#token-based-authorization-multi-issuer) is the standard method where principals are extracted from JSON Web Tokens (JWTs), typically used in scenarios where you have existing user authentication and authorization data encapsulated in tokens.
-- [**Unsigned Authorization**](#unsigned-authorization) allows you to pass principals directly without JWTs. This is useful when you need to authorize based on internal application data.
+- [**Token-based authorization**](#token-based-authorization-multi-issuer): the app passes JSON Web Tokens (JWTs). The Cedarling validates them and maps them to Cedar entities under `context.tokens`.
+- [**`authorize`**](#authorize): the app passes the principal directly, for example a user from its own login or a workload or service without a token.
 
 ---
 
-#### Token-Based Authorization (Multi-Issuer)
+#### Token-based authorization (multi-issuer)
 
 For token-based authorization, use `authorizeMultiIssuer` which processes JWT tokens and maps them to Cedar entities based on the token types declared in your policy store's [`trusted-issuers.json`](../reference/cedarling-policy-store.md#trusted-issuersjson).
 
@@ -73429,9 +73310,9 @@ See [Multi-Issuer Authorization](../reference/cedarling-multi-issuer.md) for mor
 
 ---
 
-#### Unsigned Authorization
+#### `authorize`
 
-For unsigned authorization, use `authorize` directly without JWTs. The principal is an optional `EntityData`; pass `nil` for no asserted principal.
+To pass the principal directly, use `authorize`. The principal is an optional `EntityData`. Pass `nil` for no principal.
 
 **1. Define the resource**
 
@@ -73534,7 +73415,7 @@ let systemLogs: [String] = adapter.getLogsByTag(tag: "System")
 
 - [Using Pre-Built iOS Release Assets](../developer/mobile-apps/cedarling-ios.md#using-pre-built-ios-release-assets)
 - [Cedarling TBAC quickstart](../quick-start/cedarling-quick-start.md#implement-rbac-using-signed-tokens-tbac)
-- [Cedarling Unsigned quickstart](../quick-start/cedarling-quick-start.md#implement-rbac-using-application-asserted-identity)
+- [Cedarling `authorize` quickstart](../quick-start/cedarling-quick-start.md#implement-rbac-using-authorize)
 
 ## bootstrap.json
 
@@ -75420,7 +75301,7 @@ The Cedarling performs other tasks associated with a Policy Decision Point, or "
 * `authz`: Policy evaluation logic
 * `bootstrap_config`: Loads config structs via Serde::Deserialize
 * `common`: Shared data structures across the app
-* `entity_builder`: Builds Cedar entities from JWTs or manually for unsigned auth
+* `entity_builder`: Builds Cedar entities from JWTs or from entity data the app supplies
 * `http`: HTTP helpers (multi-target safe)
 * `init`: Initializes the services using the bootstrap configs
 * `jwt`: JWT parsing and validation

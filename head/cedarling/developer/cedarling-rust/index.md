@@ -70,7 +70,7 @@ cargo doc -p cedarling --no-deps --open
 **5. Build examples**
 
 ```bash
-# Run unsigned authorization example
+# Run the authorize example
 cargo run -p cedarling --example authorize_unsigned
 
 # Run multi-issuer profiling example
@@ -127,7 +127,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         lock_config: None,
     }).await?;
 
-    // Perform unsigned authorization
+    // Authorize with a principal that the application passes
     let principal = Some(EntityData {
         cedar_entity_mapping: CedarEntityMapping {
             entity_type: "Jans::User".to_string(),
@@ -201,7 +201,7 @@ pub struct BootstrapConfig {
 
 #### `RequestUnsigned`
 
-Unsigned authorization request. `principal` is optional — when `None`, Cedarling evaluates the request with Cedar's partial evaluator and fails closed on any residual policy that could otherwise permit the request.
+Request for `authorize`, with the principal supplied by the app. The `principal` field is optional. When `principal` is `None`, Cedarling evaluates the request with Cedar's partial evaluator and fails closed on any residual policy that could otherwise permit the request.
 
 ```rust
 pub struct RequestUnsigned {
@@ -246,7 +246,7 @@ pub async fn new(config: &BootstrapConfig) -> Result<Self, InitCedarlingError>
 
 #### `authorize()`
 
-Perform unsigned authorization with an optional directly-provided principal.
+Check authorization for a request where the app directly supplies an optional principal.
 
 ```rust
 pub async fn authorize(&self, request: RequestUnsigned) -> Result<AuthorizeResult, AuthorizeError>
@@ -378,6 +378,6 @@ let config = BootstrapConfig {
 
 - [Getting Started with Cedarling Rust](../tutorials/rust.md)
 - [Cedarling TBAC quickstart](../quick-start/cedarling-quick-start.md#implement-rbac-using-signed-tokens-tbac)
-- [Cedarling Unsigned quickstart](../quick-start/cedarling-quick-start.md#implement-rbac-using-application-asserted-identity)
+- [Cedarling `authorize` quickstart](../quick-start/cedarling-quick-start.md#implement-rbac-using-authorize)
 - [Cedarling Sidecar Tutorial](../sidecar/cedarling-sidecar-tutorial.md)
 - [Cedarling Properties](../reference/cedarling-properties.md)

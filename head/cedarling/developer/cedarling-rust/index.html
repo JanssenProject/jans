@@ -2291,7 +2291,7 @@ use cases. Follow the steps below to build these examples.</p>
 <div class="highlight"><pre><span></span><code>cargo<span class="w"> </span>doc<span class="w"> </span>-p<span class="w"> </span>cedarling<span class="w"> </span>--no-deps<span class="w"> </span>--open
 </code></pre></div>
 <p><strong>5. Build examples</strong></p>
-<div class="highlight"><pre><span></span><code><span class="c1"># Run unsigned authorization example</span>
+<div class="highlight"><pre><span></span><code><span class="c1"># Run the authorize example</span>
 cargo<span class="w"> </span>run<span class="w"> </span>-p<span class="w"> </span>cedarling<span class="w"> </span>--example<span class="w"> </span>authorize_unsigned
 
 <span class="c1"># Run multi-issuer profiling example</span>
@@ -2344,7 +2344,7 @@ cargo<span class="w"> </span>run<span class="w"> </span>-p<span class="w"> </spa
 <span class="w">        </span><span class="n">lock_config</span><span class="p">:</span><span class="w"> </span><span class="nb">None</span><span class="p">,</span>
 <span class="w">    </span><span class="p">}).</span><span class="k">await</span><span class="o">?</span><span class="p">;</span>
 
-<span class="w">    </span><span class="c1">// Perform unsigned authorization</span>
+<span class="w">    </span><span class="c1">// Authorize with a principal that the application passes</span>
 <span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="n">principal</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">Some</span><span class="p">(</span><span class="n">EntityData</span><span class="w"> </span><span class="p">{</span>
 <span class="w">        </span><span class="n">cedar_entity_mapping</span><span class="p">:</span><span class="w"> </span><span class="nc">CedarEntityMapping</span><span class="w"> </span><span class="p">{</span>
 <span class="w">            </span><span class="n">entity_type</span><span class="p">:</span><span class="w"> </span><span class="s">&quot;Jans::User&quot;</span><span class="p">.</span><span class="n">to_string</span><span class="p">(),</span>
@@ -2409,7 +2409,7 @@ The sections below are a narrative overview of the most-used types and methods.<
 <span class="p">}</span>
 </code></pre></div>
 <h4 id="requestunsigned"><code>RequestUnsigned</code><a class="headerlink" href="#requestunsigned" title="Permanent link">#</a></h4>
-<p>Unsigned authorization request. <code>principal</code> is optional — when <code>None</code>, Cedarling evaluates the request with Cedar's partial evaluator and fails closed on any residual policy that could otherwise permit the request.</p>
+<p>Request for <code>authorize</code>, with the principal supplied by the app. The <code>principal</code> field is optional. When <code>principal</code> is <code>None</code>, Cedarling evaluates the request with Cedar's partial evaluator and fails closed on any residual policy that could otherwise permit the request.</p>
 <div class="highlight"><pre><span></span><code><span class="k">pub</span><span class="w"> </span><span class="k">struct</span><span class="w"> </span><span class="nc">RequestUnsigned</span><span class="w"> </span><span class="p">{</span>
 <span class="w">    </span><span class="k">pub</span><span class="w"> </span><span class="n">principal</span><span class="p">:</span><span class="w"> </span><span class="nb">Option</span><span class="o">&lt;</span><span class="n">EntityData</span><span class="o">&gt;</span><span class="p">,</span>
 <span class="w">    </span><span class="k">pub</span><span class="w"> </span><span class="n">action</span><span class="p">:</span><span class="w"> </span><span class="nb">String</span><span class="p">,</span>
@@ -2437,7 +2437,7 @@ The sections below are a narrative overview of the most-used types and methods.<
 <div class="highlight"><pre><span></span><code><span class="k">pub</span><span class="w"> </span><span class="k">async</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="nf">new</span><span class="p">(</span><span class="n">config</span><span class="p">:</span><span class="w"> </span><span class="kp">&amp;</span><span class="nc">BootstrapConfig</span><span class="p">)</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nb">Result</span><span class="o">&lt;</span><span class="bp">Self</span><span class="p">,</span><span class="w"> </span><span class="n">InitCedarlingError</span><span class="o">&gt;</span>
 </code></pre></div>
 <h4 id="authorize"><code>authorize()</code><a class="headerlink" href="#authorize" title="Permanent link">#</a></h4>
-<p>Perform unsigned authorization with an optional directly-provided principal.</p>
+<p>Check authorization for a request where the app directly supplies an optional principal.</p>
 <div class="highlight"><pre><span></span><code><span class="k">pub</span><span class="w"> </span><span class="k">async</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="nf">authorize</span><span class="p">(</span><span class="o">&amp;</span><span class="bp">self</span><span class="p">,</span><span class="w"> </span><span class="n">request</span><span class="p">:</span><span class="w"> </span><span class="nc">RequestUnsigned</span><span class="p">)</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nb">Result</span><span class="o">&lt;</span><span class="n">AuthorizeResult</span><span class="p">,</span><span class="w"> </span><span class="n">AuthorizeError</span><span class="o">&gt;</span>
 </code></pre></div>
 <h4 id="authorize_multi_issuer"><code>authorize_multi_issuer()</code><a class="headerlink" href="#authorize_multi_issuer" title="Permanent link">#</a></h4>
@@ -2521,7 +2521,7 @@ cargo<span class="w"> </span>run<span class="w"> </span>--example<span class="w"
 <ul>
 <li><a href="../../tutorials/rust/">Getting Started with Cedarling Rust</a></li>
 <li><a href="../../quick-start/cedarling-quick-start/#implement-rbac-using-signed-tokens-tbac">Cedarling TBAC quickstart</a></li>
-<li><a href="../../quick-start/cedarling-quick-start/#implement-rbac-using-application-asserted-identity">Cedarling Unsigned quickstart</a></li>
+<li><a href="../../quick-start/cedarling-quick-start/#implement-rbac-using-authorize">Cedarling <code>authorize</code> quickstart</a></li>
 <li><a href="../../sidecar/cedarling-sidecar-tutorial/">Cedarling Sidecar Tutorial</a></li>
 <li><a href="../../reference/cedarling-properties/">Cedarling Properties</a></li>
 </ul>
@@ -2581,7 +2581,7 @@ cargo<span class="w"> </span>run<span class="w"> </span>--example<span class="w"
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    December 16, 2026
+    December 25, 2026
   </span>
 
     

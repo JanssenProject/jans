@@ -2,7 +2,7 @@
 
 > Janssen Project Deployment and Operation References
 
-Janssen Project is a Linux Foundation-hosted platform for building identity and access management infrastructure: OAuth 2.0, OpenID Connect, FIDO2, SCIM and UMA services, plus the Cedarling policy engine.
+Janssen Project is a Linux Foundation-hosted platform for building identity and access management infrastructure: OAuth 2.0, OpenID Connect, FIDO2, SCIM and UMA services, plus the Cedarling policy engine. The Cedarling is an embeddable Cedar policy decision point that authorizes requests with or without tokens: the application either supplies the principal itself, or passes JWTs that the Cedarling validates.
 
 ## Introduction documentation
 

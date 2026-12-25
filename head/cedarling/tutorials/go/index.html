@@ -1142,10 +1142,10 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
-  <a href="#multi-issuer-authorization" class="md-nav__link">
+  <a href="#token-based-authorization-multi-issuer" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Multi-Issuer Authorization
+        Token-based authorization (multi-issuer)
       </span>
     </span>
   </a>
@@ -1153,21 +1153,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#unsigned-authorization" class="md-nav__link">
+  <a href="#authorize" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Unsigned Authorization
-      </span>
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#multi-issuer-authorization_1" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        Multi-Issuer Authorization
+        <code>authorize</code>
       </span>
     </span>
   </a>
@@ -1792,10 +1781,10 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
-  <a href="#multi-issuer-authorization" class="md-nav__link">
+  <a href="#token-based-authorization-multi-issuer" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Multi-Issuer Authorization
+        Token-based authorization (multi-issuer)
       </span>
     </span>
   </a>
@@ -1803,21 +1792,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#unsigned-authorization" class="md-nav__link">
+  <a href="#authorize" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Unsigned Authorization
-      </span>
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#multi-issuer-authorization_1" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        Multi-Issuer Authorization
+        <code>authorize</code>
       </span>
     </span>
   </a>
@@ -2139,106 +2117,23 @@ cp<span class="w"> </span>target/release/libcedarling_go.dylib<span class="w"> <
 </code></pre></div>
 <p>See <a href="../../reference/cedarling-policy-store/#policy-store-formats">Policy Store Formats</a> for more details.</p>
 <h3 id="authorization">Authorization<a class="headerlink" href="#authorization" title="Permanent link">#</a></h3>
-<p>Cedarling provides two main interfaces for performing authorization checks:</p>
+<p>Cedarling provides two authorization methods. Both return an allow or deny decision for an action on a resource in a context. They differ in where the identity data comes from:</p>
 <ul>
-<li><a href="#multi-issuer-authorization"><strong>Multi-Issuer Authorization</strong></a> processes JWT tokens from multiple issuers. Token data is mapped to Cedar entities based on the token types declared in the policy store's <a href="../../reference/cedarling-policy-store/#trusted-issuersjson"><code>trusted-issuers.json</code></a>.</li>
-<li><a href="#unsigned-authorization"><strong>Unsigned Authorization</strong></a> allows you to pass a principal directly, bypassing tokens entirely. This is useful when you need to authorize based on internal application data.</li>
+<li><a href="#token-based-authorization-multi-issuer"><strong>Token-based authorization</strong></a>: the app passes JSON Web Tokens (JWTs). The Cedarling validates them and maps them to Cedar entities under <code>context.tokens</code>.</li>
+<li><a href="#authorize"><strong><code>authorize</code></strong></a>: the app passes the principal directly, for example a user from its own login or a workload or service without a token.</li>
 </ul>
-<h4 id="multi-issuer-authorization">Multi-Issuer Authorization<a class="headerlink" href="#multi-issuer-authorization" title="Permanent link">#</a></h4>
-<p><strong>1. Define the resource:</strong></p>
-<div class="highlight"><pre><span></span><code><span class="nx">resource</span><span class="w"> </span><span class="o">:=</span><span class="w"> </span><span class="nx">cedarling_go</span><span class="p">.</span><span class="nx">EntityData</span><span class="p">{</span>
-<span class="w">    </span><span class="nx">CedarMapping</span><span class="p">:</span><span class="w"> </span><span class="nx">cedarling_go</span><span class="p">.</span><span class="nx">CedarMapping</span><span class="p">{</span>
-<span class="w">        </span><span class="nx">EntityType</span><span class="p">:</span><span class="w"> </span><span class="s">&quot;Jans::Issue&quot;</span><span class="p">,</span>
-<span class="w">        </span><span class="nx">ID</span><span class="p">:</span><span class="w">         </span><span class="s">&quot;random_id&quot;</span><span class="p">,</span>
-<span class="w">    </span><span class="p">},</span>
-<span class="w">    </span><span class="nx">Payload</span><span class="p">:</span><span class="w"> </span><span class="kd">map</span><span class="p">[</span><span class="kt">string</span><span class="p">]</span><span class="kt">any</span><span class="p">{</span>
-<span class="w">        </span><span class="s">&quot;org_id&quot;</span><span class="p">:</span><span class="w">  </span><span class="s">&quot;some_long_id&quot;</span><span class="p">,</span>
-<span class="w">        </span><span class="s">&quot;country&quot;</span><span class="p">:</span><span class="w"> </span><span class="s">&quot;US&quot;</span><span class="p">,</span>
-<span class="w">    </span><span class="p">},</span>
-<span class="p">}</span>
-</code></pre></div>
-<p><strong>2. Define the action:</strong></p>
-<div class="highlight"><pre><span></span><code><span class="nx">action</span><span class="w"> </span><span class="o">:=</span><span class="w"> </span><span class="s">`Jans::Action::&quot;Update&quot;`</span>
-</code></pre></div>
-<p><strong>3. Build the request with tokens:</strong></p>
+<h4 id="token-based-authorization-multi-issuer">Token-based authorization (multi-issuer)<a class="headerlink" href="#token-based-authorization-multi-issuer" title="Permanent link">#</a></h4>
+<p>Use <code>AuthorizeMultiIssuer</code> with JWTs. Cedarling maps token data to Cedar entities based on the token types declared in the policy store's <a href="../../reference/cedarling-policy-store/#trusted-issuersjson"><code>trusted-issuers.json</code></a>. Cedarling does not build a principal entity. Policies read each token from <code>context.tokens.{issuer}_{token_type}</code>.</p>
+<p><strong>1. Create tokens with explicit type mappings:</strong></p>
 <div class="highlight"><pre><span></span><code><span class="nx">tokens</span><span class="w"> </span><span class="o">:=</span><span class="w"> </span><span class="p">[]</span><span class="nx">cedarling_go</span><span class="p">.</span><span class="nx">TokenInput</span><span class="p">{</span>
 <span class="w">    </span><span class="p">{</span><span class="nx">Mapping</span><span class="p">:</span><span class="w"> </span><span class="s">&quot;Jans::Access_token&quot;</span><span class="p">,</span><span class="w"> </span><span class="nx">Payload</span><span class="p">:</span><span class="w"> </span><span class="s">&quot;your.jwt.token&quot;</span><span class="p">},</span>
 <span class="w">    </span><span class="p">{</span><span class="nx">Mapping</span><span class="p">:</span><span class="w"> </span><span class="s">&quot;Jans::Id_token&quot;</span><span class="p">,</span><span class="w"> </span><span class="nx">Payload</span><span class="p">:</span><span class="w"> </span><span class="s">&quot;your.id.token&quot;</span><span class="p">},</span>
-<span class="p">}</span>
-
-<span class="nx">request</span><span class="w"> </span><span class="o">:=</span><span class="w"> </span><span class="nx">cedarling_go</span><span class="p">.</span><span class="nx">AuthorizeMultiIssuerRequest</span><span class="p">{</span>
-<span class="w">    </span><span class="nx">Tokens</span><span class="p">:</span><span class="w">   </span><span class="nx">tokens</span><span class="p">,</span>
-<span class="w">    </span><span class="nx">Action</span><span class="p">:</span><span class="w">   </span><span class="nx">action</span><span class="p">,</span>
-<span class="w">    </span><span class="nx">Resource</span><span class="p">:</span><span class="w"> </span><span class="nx">resource</span><span class="p">,</span>
-<span class="p">}</span>
-</code></pre></div>
-<p><strong>4. Authorize:</strong></p>
-<div class="highlight"><pre><span></span><code><span class="nx">result</span><span class="p">,</span><span class="w"> </span><span class="nx">err</span><span class="w"> </span><span class="o">:=</span><span class="w"> </span><span class="nx">instance</span><span class="p">.</span><span class="nx">AuthorizeMultiIssuer</span><span class="p">(</span><span class="nx">request</span><span class="p">)</span>
-<span class="k">if</span><span class="w"> </span><span class="nx">err</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="kc">nil</span><span class="w"> </span><span class="p">{</span>
-<span class="w">    </span><span class="c1">// Handle error</span>
-<span class="p">}</span>
-
-<span class="k">if</span><span class="w"> </span><span class="nx">result</span><span class="p">.</span><span class="nx">Decision</span><span class="w"> </span><span class="p">{</span>
-<span class="w">    </span><span class="nx">fmt</span><span class="p">.</span><span class="nx">Println</span><span class="p">(</span><span class="s">&quot;Access granted&quot;</span><span class="p">)</span>
-<span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="p">{</span>
-<span class="w">    </span><span class="nx">fmt</span><span class="p">.</span><span class="nx">Println</span><span class="p">(</span><span class="s">&quot;Access denied&quot;</span><span class="p">)</span>
-<span class="p">}</span>
-</code></pre></div>
-<p>See <a href="../../reference/cedarling-multi-issuer/">Multi-Issuer Authorization</a> for more details.</p>
-<h4 id="unsigned-authorization">Unsigned Authorization<a class="headerlink" href="#unsigned-authorization" title="Permanent link">#</a></h4>
-<p>In unsigned authorization, you pass a Principal directly, without relying on tokens. This can be useful when the application needs to perform authorization based on internal data, or when token-based data is not available. The principal is optional — set it to <code>nil</code> to evaluate the request with partial evaluation.</p>
-<p><strong>1. Define the principal:</strong></p>
-<div class="highlight"><pre><span></span><code><span class="nx">principal</span><span class="w"> </span><span class="o">:=</span><span class="w"> </span><span class="o">&amp;</span><span class="nx">cedarling_go</span><span class="p">.</span><span class="nx">EntityData</span><span class="p">{</span>
-<span class="w">    </span><span class="nx">CedarMapping</span><span class="p">:</span><span class="w"> </span><span class="nx">cedarling_go</span><span class="p">.</span><span class="nx">CedarMapping</span><span class="p">{</span>
-<span class="w">        </span><span class="nx">EntityType</span><span class="p">:</span><span class="w"> </span><span class="s">&quot;Jans::User&quot;</span><span class="p">,</span>
-<span class="w">        </span><span class="nx">ID</span><span class="p">:</span><span class="w">         </span><span class="s">&quot;random_id&quot;</span><span class="p">,</span>
-<span class="w">    </span><span class="p">},</span>
-<span class="w">    </span><span class="nx">Payload</span><span class="p">:</span><span class="w"> </span><span class="kd">map</span><span class="p">[</span><span class="kt">string</span><span class="p">]</span><span class="kt">any</span><span class="p">{</span>
-<span class="w">        </span><span class="s">&quot;role&quot;</span><span class="p">:</span><span class="w">    </span><span class="p">[]</span><span class="kt">string</span><span class="p">{</span><span class="s">&quot;admin&quot;</span><span class="p">},</span>
-<span class="w">        </span><span class="s">&quot;country&quot;</span><span class="p">:</span><span class="w"> </span><span class="s">&quot;US&quot;</span><span class="p">,</span>
-<span class="w">        </span><span class="s">&quot;sub&quot;</span><span class="p">:</span><span class="w">     </span><span class="s">&quot;random_sub&quot;</span><span class="p">,</span>
-<span class="w">    </span><span class="p">},</span>
-<span class="p">}</span>
-</code></pre></div>
-<p><strong>2. Build the request:</strong></p>
-<div class="highlight"><pre><span></span><code><span class="nx">request</span><span class="w"> </span><span class="o">:=</span><span class="w"> </span><span class="nx">cedarling_go</span><span class="p">.</span><span class="nx">RequestUnsigned</span><span class="p">{</span>
-<span class="w">    </span><span class="nx">Principal</span><span class="p">:</span><span class="w"> </span><span class="nx">principal</span><span class="p">,</span>
-<span class="w">    </span><span class="nx">Action</span><span class="p">:</span><span class="w">    </span><span class="s">`Jans::Action::&quot;Update&quot;`</span><span class="p">,</span>
-<span class="w">    </span><span class="nx">Resource</span><span class="p">:</span><span class="w">  </span><span class="nx">resource</span><span class="p">,</span><span class="w"> </span><span class="c1">// From previous example</span>
-<span class="p">}</span>
-</code></pre></div>
-<p><strong>3. Authorize:</strong></p>
-<div class="highlight"><pre><span></span><code><span class="nx">result</span><span class="p">,</span><span class="w"> </span><span class="nx">err</span><span class="w"> </span><span class="o">:=</span><span class="w"> </span><span class="nx">instance</span><span class="p">.</span><span class="nx">Authorize</span><span class="p">(</span><span class="nx">request</span><span class="p">)</span>
-<span class="k">if</span><span class="w"> </span><span class="nx">err</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="kc">nil</span><span class="w"> </span><span class="p">{</span>
-<span class="w">    </span><span class="c1">// Handle error</span>
-<span class="p">}</span>
-<span class="k">if</span><span class="w"> </span><span class="nx">result</span><span class="p">.</span><span class="nx">Decision</span><span class="w"> </span><span class="p">{</span>
-<span class="w">   </span><span class="nx">fmt</span><span class="p">.</span><span class="nx">Println</span><span class="p">(</span><span class="s">&quot;Access granted&quot;</span><span class="p">)</span>
-<span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="p">{</span>
-<span class="w">    </span><span class="nx">fmt</span><span class="p">.</span><span class="nx">Println</span><span class="p">(</span><span class="s">&quot;Access denied&quot;</span><span class="p">)</span>
-<span class="p">}</span>
-</code></pre></div>
-<h4 id="multi-issuer-authorization_1">Multi-Issuer Authorization<a class="headerlink" href="#multi-issuer-authorization_1" title="Permanent link">#</a></h4>
-<p>Multi-issuer authorization allows you to make authorization decisions based on multiple JWT tokens from different issuers in a single request without requiring traditional User/Workload principals.</p>
-<p><strong>1. Create tokens with explicit type mappings:</strong></p>
-<div class="highlight"><pre><span></span><code><span class="nx">tokens</span><span class="w"> </span><span class="o">:=</span><span class="w"> </span><span class="p">[]</span><span class="nx">cedarling_go</span><span class="p">.</span><span class="nx">TokenInput</span><span class="p">{</span>
-<span class="w">    </span><span class="p">{</span>
-<span class="w">        </span><span class="nx">Mapping</span><span class="p">:</span><span class="w"> </span><span class="s">&quot;Jans::Access_Token&quot;</span><span class="p">,</span>
-<span class="w">        </span><span class="nx">Payload</span><span class="p">:</span><span class="w"> </span><span class="s">&quot;eyJhbGciOiJIUzI1NiIs...&quot;</span><span class="p">,</span>
-<span class="w">    </span><span class="p">},</span>
-<span class="w">    </span><span class="p">{</span>
-<span class="w">        </span><span class="nx">Mapping</span><span class="p">:</span><span class="w"> </span><span class="s">&quot;Jans::Id_Token&quot;</span><span class="p">,</span>
-<span class="w">        </span><span class="nx">Payload</span><span class="p">:</span><span class="w"> </span><span class="s">&quot;eyJhbGciOiJFZERTQSIs...&quot;</span><span class="p">,</span>
-<span class="w">    </span><span class="p">},</span>
-<span class="w">    </span><span class="p">{</span>
-<span class="w">        </span><span class="nx">Mapping</span><span class="p">:</span><span class="w"> </span><span class="s">&quot;Acme::DolphinToken&quot;</span><span class="p">,</span><span class="w">  </span><span class="c1">// Custom token type</span>
-<span class="w">        </span><span class="nx">Payload</span><span class="p">:</span><span class="w"> </span><span class="s">&quot;ey1b6cfMef21084633a7...&quot;</span><span class="p">,</span>
-<span class="w">    </span><span class="p">},</span>
+<span class="w">    </span><span class="p">{</span><span class="nx">Mapping</span><span class="p">:</span><span class="w"> </span><span class="s">&quot;Acme::DolphinToken&quot;</span><span class="p">,</span><span class="w"> </span><span class="nx">Payload</span><span class="p">:</span><span class="w"> </span><span class="s">&quot;your.custom.token&quot;</span><span class="p">},</span><span class="w"> </span><span class="c1">// Custom token type</span>
 <span class="p">}</span>
 </code></pre></div>
 <p><strong>2. Define the resource:</strong></p>
 <div class="highlight"><pre><span></span><code><span class="nx">resource</span><span class="w"> </span><span class="o">:=</span><span class="w"> </span><span class="nx">cedarling_go</span><span class="p">.</span><span class="nx">EntityData</span><span class="p">{</span>
-<span class="w">    </span><span class="nx">CedarMapping</span><span class="p">:</span><span class="w"> </span><span class="nx">cedarling_go</span><span class="p">.</span><span class="nx">CedarMapping</span><span class="p">{</span>
+<span class="w">    </span><span class="nx">CedarMapping</span><span class="p">:</span><span class="w"> </span><span class="nx">cedarling_go</span><span class="p">.</span><span class="nx">CedarEntityMapping</span><span class="p">{</span>
 <span class="w">        </span><span class="nx">EntityType</span><span class="p">:</span><span class="w"> </span><span class="s">&quot;Jans::Document&quot;</span><span class="p">,</span>
 <span class="w">        </span><span class="nx">ID</span><span class="p">:</span><span class="w">         </span><span class="s">&quot;doc_123&quot;</span><span class="p">,</span>
 <span class="w">    </span><span class="p">},</span>
@@ -2248,7 +2143,7 @@ cp<span class="w"> </span>target/release/libcedarling_go.dylib<span class="w"> <
 <span class="w">    </span><span class="p">},</span>
 <span class="p">}</span>
 </code></pre></div>
-<p><strong>3. Build the multi-issuer request:</strong></p>
+<p><strong>3. Build the request:</strong></p>
 <div class="highlight"><pre><span></span><code><span class="nx">request</span><span class="w"> </span><span class="o">:=</span><span class="w"> </span><span class="nx">cedarling_go</span><span class="p">.</span><span class="nx">AuthorizeMultiIssuerRequest</span><span class="p">{</span>
 <span class="w">    </span><span class="nx">Tokens</span><span class="p">:</span><span class="w">   </span><span class="nx">tokens</span><span class="p">,</span>
 <span class="w">    </span><span class="nx">Action</span><span class="p">:</span><span class="w">   </span><span class="s">`Jans::Action::&quot;Read&quot;`</span><span class="p">,</span>
@@ -2262,7 +2157,6 @@ cp<span class="w"> </span>target/release/libcedarling_go.dylib<span class="w"> <
 <p><strong>4. Authorize:</strong></p>
 <div class="highlight"><pre><span></span><code><span class="nx">result</span><span class="p">,</span><span class="w"> </span><span class="nx">err</span><span class="w"> </span><span class="o">:=</span><span class="w"> </span><span class="nx">instance</span><span class="p">.</span><span class="nx">AuthorizeMultiIssuer</span><span class="p">(</span><span class="nx">request</span><span class="p">)</span>
 <span class="k">if</span><span class="w"> </span><span class="nx">err</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="kc">nil</span><span class="w"> </span><span class="p">{</span>
-<span class="w">    </span><span class="c1">// Handle error</span>
 <span class="w">    </span><span class="nx">fmt</span><span class="p">.</span><span class="nx">Printf</span><span class="p">(</span><span class="s">&quot;Authorization failed: %v\n&quot;</span><span class="p">,</span><span class="w"> </span><span class="nx">err</span><span class="p">)</span>
 <span class="w">    </span><span class="k">return</span>
 <span class="p">}</span>
@@ -2270,30 +2164,18 @@ cp<span class="w"> </span>target/release/libcedarling_go.dylib<span class="w"> <
 <span class="k">if</span><span class="w"> </span><span class="nx">result</span><span class="p">.</span><span class="nx">Decision</span><span class="w"> </span><span class="p">{</span>
 <span class="w">    </span><span class="nx">fmt</span><span class="p">.</span><span class="nx">Println</span><span class="p">(</span><span class="s">&quot;Access granted&quot;</span><span class="p">)</span>
 <span class="w">    </span><span class="nx">fmt</span><span class="p">.</span><span class="nx">Printf</span><span class="p">(</span><span class="s">&quot;Request ID: %s\n&quot;</span><span class="p">,</span><span class="w"> </span><span class="nx">result</span><span class="p">.</span><span class="nx">RequestID</span><span class="p">)</span>
-
-<span class="w">    </span><span class="c1">// Access detailed Cedar response</span>
 <span class="w">    </span><span class="nx">fmt</span><span class="p">.</span><span class="nx">Printf</span><span class="p">(</span><span class="s">&quot;Cedar decision: %s\n&quot;</span><span class="p">,</span><span class="w"> </span><span class="nx">result</span><span class="p">.</span><span class="nx">Response</span><span class="p">.</span><span class="nx">Decision</span><span class="p">().</span><span class="nx">ToString</span><span class="p">())</span>
-
-<span class="w">    </span><span class="c1">// Get diagnostic information</span>
-<span class="w">    </span><span class="nx">diagnostics</span><span class="w"> </span><span class="o">:=</span><span class="w"> </span><span class="nx">result</span><span class="p">.</span><span class="nx">Response</span><span class="p">.</span><span class="nx">Diagnostics</span><span class="p">()</span>
-<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="nb">len</span><span class="p">(</span><span class="nx">diagnostics</span><span class="p">.</span><span class="nx">Reason</span><span class="p">())</span><span class="w"> </span><span class="p">&gt;</span><span class="w"> </span><span class="mi">0</span><span class="w"> </span><span class="p">{</span>
-<span class="w">        </span><span class="nx">fmt</span><span class="p">.</span><span class="nx">Printf</span><span class="p">(</span><span class="s">&quot;Policies used: %v\n&quot;</span><span class="p">,</span><span class="w"> </span><span class="nx">diagnostics</span><span class="p">.</span><span class="nx">Reason</span><span class="p">())</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="nb">len</span><span class="p">(</span><span class="nx">result</span><span class="p">.</span><span class="nx">Response</span><span class="p">.</span><span class="nx">Reason</span><span class="p">())</span><span class="w"> </span><span class="p">&gt;</span><span class="w"> </span><span class="mi">0</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="nx">fmt</span><span class="p">.</span><span class="nx">Printf</span><span class="p">(</span><span class="s">&quot;Policies used: %v\n&quot;</span><span class="p">,</span><span class="w"> </span><span class="nx">result</span><span class="p">.</span><span class="nx">Response</span><span class="p">.</span><span class="nx">Reason</span><span class="p">())</span>
 <span class="w">    </span><span class="p">}</span>
-<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="nb">len</span><span class="p">(</span><span class="nx">diagnostics</span><span class="p">.</span><span class="nx">Errors</span><span class="p">())</span><span class="w"> </span><span class="p">&gt;</span><span class="w"> </span><span class="mi">0</span><span class="w"> </span><span class="p">{</span>
-<span class="w">        </span><span class="nx">fmt</span><span class="p">.</span><span class="nx">Printf</span><span class="p">(</span><span class="s">&quot;Errors: %v\n&quot;</span><span class="p">,</span><span class="w"> </span><span class="nx">diagnostics</span><span class="p">.</span><span class="nx">Errors</span><span class="p">())</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="nb">len</span><span class="p">(</span><span class="nx">result</span><span class="p">.</span><span class="nx">Response</span><span class="p">.</span><span class="nx">Errors</span><span class="p">())</span><span class="w"> </span><span class="p">&gt;</span><span class="w"> </span><span class="mi">0</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="nx">fmt</span><span class="p">.</span><span class="nx">Printf</span><span class="p">(</span><span class="s">&quot;Errors: %v\n&quot;</span><span class="p">,</span><span class="w"> </span><span class="nx">result</span><span class="p">.</span><span class="nx">Response</span><span class="p">.</span><span class="nx">Errors</span><span class="p">())</span>
 <span class="w">    </span><span class="p">}</span>
 <span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="p">{</span>
 <span class="w">    </span><span class="nx">fmt</span><span class="p">.</span><span class="nx">Println</span><span class="p">(</span><span class="s">&quot;Access denied&quot;</span><span class="p">)</span>
 <span class="p">}</span>
 </code></pre></div>
-<p><strong>Key differences from standard authorization:</strong></p>
-<ul>
-<li>No User/Workload principals - authorization based purely on token entities</li>
-<li>Supports multiple tokens from different issuers in a single request</li>
-<li>Tokens referenced in policies as <code>context.tokens.{issuer}_{token_type}</code></li>
-<li>Custom token types supported via <code>Mapping</code> field</li>
-</ul>
-<p><strong>Policy Example for Multi-Issuer:</strong></p>
+<p><strong>Policy example:</strong></p>
 <div class="highlight"><pre><span></span><code>// Require token from specific issuer with claim
 permit(
   principal,
@@ -2317,6 +2199,40 @@ permit(
   context has tokens.company_access_token &amp;&amp;
   context.tokens.company_access_token.hasTag(&quot;employee_id&quot;)
 };
+</code></pre></div>
+<p>See <a href="../../reference/cedarling-multi-issuer/">Multi-Issuer Authorization</a> for more details.</p>
+<h4 id="authorize"><code>authorize</code><a class="headerlink" href="#authorize" title="Permanent link">#</a></h4>
+<p>With <code>Authorize</code>, you pass a Principal directly. Use it when the app authenticates the principal itself, or when the principal is a workload or service without a token. The principal is optional: set it to <code>nil</code> to process the request with partial evaluation.</p>
+<p><strong>1. Define the principal:</strong></p>
+<div class="highlight"><pre><span></span><code><span class="nx">principal</span><span class="w"> </span><span class="o">:=</span><span class="w"> </span><span class="o">&amp;</span><span class="nx">cedarling_go</span><span class="p">.</span><span class="nx">EntityData</span><span class="p">{</span>
+<span class="w">    </span><span class="nx">CedarMapping</span><span class="p">:</span><span class="w"> </span><span class="nx">cedarling_go</span><span class="p">.</span><span class="nx">CedarEntityMapping</span><span class="p">{</span>
+<span class="w">        </span><span class="nx">EntityType</span><span class="p">:</span><span class="w"> </span><span class="s">&quot;Jans::User&quot;</span><span class="p">,</span>
+<span class="w">        </span><span class="nx">ID</span><span class="p">:</span><span class="w">         </span><span class="s">&quot;random_id&quot;</span><span class="p">,</span>
+<span class="w">    </span><span class="p">},</span>
+<span class="w">    </span><span class="nx">Payload</span><span class="p">:</span><span class="w"> </span><span class="kd">map</span><span class="p">[</span><span class="kt">string</span><span class="p">]</span><span class="kt">any</span><span class="p">{</span>
+<span class="w">        </span><span class="s">&quot;role&quot;</span><span class="p">:</span><span class="w">    </span><span class="p">[]</span><span class="kt">string</span><span class="p">{</span><span class="s">&quot;admin&quot;</span><span class="p">},</span>
+<span class="w">        </span><span class="s">&quot;country&quot;</span><span class="p">:</span><span class="w"> </span><span class="s">&quot;US&quot;</span><span class="p">,</span>
+<span class="w">        </span><span class="s">&quot;sub&quot;</span><span class="p">:</span><span class="w">     </span><span class="s">&quot;random_sub&quot;</span><span class="p">,</span>
+<span class="w">    </span><span class="p">},</span>
+<span class="p">}</span>
+</code></pre></div>
+<p><strong>2. Build the request:</strong></p>
+<div class="highlight"><pre><span></span><code><span class="nx">request</span><span class="w"> </span><span class="o">:=</span><span class="w"> </span><span class="nx">cedarling_go</span><span class="p">.</span><span class="nx">RequestUnsigned</span><span class="p">{</span>
+<span class="w">    </span><span class="nx">Principal</span><span class="p">:</span><span class="w"> </span><span class="nx">principal</span><span class="p">,</span>
+<span class="w">    </span><span class="nx">Action</span><span class="p">:</span><span class="w">    </span><span class="s">`Jans::Action::&quot;Update&quot;`</span><span class="p">,</span>
+<span class="w">    </span><span class="nx">Resource</span><span class="p">:</span><span class="w">  </span><span class="nx">resource</span><span class="p">,</span><span class="w"> </span><span class="c1">// From previous example</span>
+<span class="p">}</span>
+</code></pre></div>
+<p><strong>3. Run the authorization request:</strong></p>
+<div class="highlight"><pre><span></span><code><span class="nx">result</span><span class="p">,</span><span class="w"> </span><span class="nx">err</span><span class="w"> </span><span class="o">:=</span><span class="w"> </span><span class="nx">instance</span><span class="p">.</span><span class="nx">Authorize</span><span class="p">(</span><span class="nx">request</span><span class="p">)</span>
+<span class="k">if</span><span class="w"> </span><span class="nx">err</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="kc">nil</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="c1">// Handle error</span>
+<span class="p">}</span>
+<span class="k">if</span><span class="w"> </span><span class="nx">result</span><span class="p">.</span><span class="nx">Decision</span><span class="w"> </span><span class="p">{</span>
+<span class="w">   </span><span class="nx">fmt</span><span class="p">.</span><span class="nx">Println</span><span class="p">(</span><span class="s">&quot;Access granted&quot;</span><span class="p">)</span>
+<span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="nx">fmt</span><span class="p">.</span><span class="nx">Println</span><span class="p">(</span><span class="s">&quot;Access denied&quot;</span><span class="p">)</span>
+<span class="p">}</span>
 </code></pre></div>
 <h4 id="batch-authorization">Batch Authorization<a class="headerlink" href="#batch-authorization" title="Permanent link">#</a></h4>
 <p>Each entry in <code>Results</code> is a <code>BatchItemUnsignedResult</code> — <code>IsOk()</code> reports whether Cedar reached a decision; <code>.Ok</code> and <code>.Err</code> are pointer-nullable to the <code>AuthorizeResult</code> / <code>BatchItemError</code>. Positional mapping to <code>Items[i]</code> is preserved for both branches; the shared <code>BatchID</code> (UUIDv7) is stamped on every per-item decision-log entry.</p>
@@ -2416,7 +2332,7 @@ permit(
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    December 16, 2026
+    December 25, 2026
   </span>
 
     
