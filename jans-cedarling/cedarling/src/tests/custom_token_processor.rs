@@ -13,6 +13,7 @@ use std::time::Duration;
 
 use super::utils::cedarling_util::{get_cedarling_with_callback, get_config};
 use super::utils::*;
+use crate::log::test_support::PopLogValues;
 use crate::{
     AuthorizeError, CustomTokenError, CustomTokenProcessor, ProcessedTokenClaims,
     authz::{
@@ -726,7 +727,7 @@ async fn entity_build_failure_is_dropped_and_not_logged_as_used() {
         "entity-build and validation drops must be reported in input order"
     );
 
-    let logs = crate::log::interface::LogStorage::pop_logs(&cedarling);
+    let logs = cedarling.pop_log_values();
     let decision_log = logs
         .iter()
         .find(|log| log.get("dropped_tokens").is_some())
@@ -759,8 +760,7 @@ async fn token_drop_logs_carry_the_request_id() {
     let messages: Vec<String> =
         crate::log::interface::LogStorage::get_logs_by_request_id(&cedarling, &result.request_id)
             .iter()
-            .filter_map(|log| log.get("msg").and_then(|msg| msg.as_str()))
-            .map(str::to_string)
+            .filter_map(|log| log["msg"].as_str().map(str::to_string))
             .collect();
     assert!(
         messages.iter().any(|msg| msg

@@ -15,7 +15,7 @@ use serde_json::{Value, json};
 
 use crate::bootstrap_config::{BootstrapConfig, LockServiceConfig};
 use crate::common::policy_store::test_utils::fixtures;
-use crate::log::interface::LogStorage;
+use crate::log::test_support::PopLogValues;
 use crate::tests::utils::cedarling_util::get_config;
 use crate::{
     Cedarling, InitCedarlingError, InvalidTraceKeyError, LoadProducerKeyError, PolicyStoreSource,
@@ -112,7 +112,7 @@ async fn logged_key_message(signing_key: TraceSigningKey) -> Option<String> {
         .await
         .expect("Cedarling should start with a valid TRACE key");
     cedarling
-        .pop_logs()
+        .pop_log_values()
         .iter()
         .filter_map(|log| log.get("msg").and_then(Value::as_str))
         .find(|msg| msg.starts_with("TRACE producer key loaded"))

@@ -37,7 +37,7 @@ use zip::read::ZipArchive;
 use crate::common::policy_store::formats::ReadOptions;
 use crate::common::policy_store::test_utils::PolicyStoreTestBuilder;
 
-use crate::log::interface::LogStorage;
+use crate::log::test_support::PopLogValues;
 use crate::tests::utils::cedarling_util::{get_cedarling_with_callback, get_config};
 use crate::tests::utils::test_helpers::{create_test_principal, create_test_unsigned_request};
 use crate::{
@@ -410,7 +410,7 @@ async fn test_load_from_directory_and_authorize_success() {
     );
 
     let decision_log = cedarling
-        .pop_logs()
+        .pop_log_values()
         .into_iter()
         .find(|entry| entry["log_kind"] == "Decision" && entry.get("decision").is_some())
         .expect("Authorization decision should be logged");
@@ -1726,7 +1726,7 @@ async fn test_missing_spec_version_is_logged_once_at_startup() {
     let cedarling =
         get_cedarling_with_callback(PolicyStoreSource::ArchiveBytes(archive_bytes), |_| {}).await;
 
-    let warnings = spec_version_warnings(&cedarling.pop_logs());
+    let warnings = spec_version_warnings(&cedarling.pop_log_values());
     assert_eq!(
         warnings.len(),
         1,
@@ -1749,7 +1749,7 @@ async fn test_current_spec_version_logs_no_warning() {
     let cedarling =
         get_cedarling_with_callback(PolicyStoreSource::ArchiveBytes(archive_bytes), |_| {}).await;
 
-    let warnings = spec_version_warnings(&cedarling.pop_logs());
+    let warnings = spec_version_warnings(&cedarling.pop_log_values());
     assert!(
         warnings.is_empty(),
         "a current-version store should not log a format warning, got: {warnings:?}"
@@ -1810,7 +1810,7 @@ async fn test_zero_max_default_entities_warns_at_bootstrap() {
     .await;
 
     let warnings: Vec<String> = cedarling
-        .pop_logs()
+        .pop_log_values()
         .iter()
         .filter(|log| log["level"] == "WARN")
         .filter_map(|log| log["msg"].as_str().map(str::to_string))
