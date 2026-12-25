@@ -1929,6 +1929,7 @@ components:
           - RUNTIME_EFFECT
           - AUTHENTICATION_EVENT
           - EXECUTION_STARTED
+          - FIDO_CEREMONY
           example:
           - AUTHORIZATION_DECISION
           items:
@@ -1940,6 +1941,7 @@ components:
             - RUNTIME_EFFECT
             - AUTHENTICATION_EVENT
             - EXECUTION_STARTED
+            - FIDO_CEREMONY
             example: "[\"AUTHORIZATION_DECISION\"]"
         kid:
           type: string
@@ -1962,7 +1964,8 @@ components:
             x: '...'
         valid_from:
           type: string
-          description: RFC 3339 timestamp the key becomes valid
+          description: "RFC 3339 timestamp the key becomes valid; required, a missing\
+            \ or blank value returns 400 invalid_key"
           example: 2026-01-01T00:00:00Z
         valid_until:
           type: string
@@ -2504,9 +2507,11 @@ components:
         status:
           type: string
           description: "Link status: resolved, pending, conflict or removed. removed\
-            \ (always with reason retention) means the record was received and evidence\
-            \ retention removed its stored content; a record that never arrived is\
-            \ pending with reason record_not_received"
+            \ (always with reason retention) means that evidence retention removed\
+            \ the content needed to follow the link: the content of the target record,\
+            \ or the content of the source record that held the reference to the target,\
+            \ in which case no record reference is returned. A record that never arrived\
+            \ is pending with reason record_not_received"
           example: resolved
     TraceRecordExportResponse:
       type: object

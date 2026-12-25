@@ -7,9 +7,14 @@
 package io.jans.orm.model.fido2;
 
 import java.io.Serializable;
+import java.util.Base64;
 import java.util.Date;
 
+import com.fasterxml.jackson.annotation.JsonGetter;
+import com.fasterxml.jackson.annotation.JsonIgnore;
+
 import io.jans.orm.annotation.AttributeName;
+import io.jans.orm.annotation.BinaryData;
 import io.jans.orm.annotation.JsonObject;
 import io.jans.orm.annotation.ObjectClass;
 
@@ -36,6 +41,11 @@ public class Fido2RegistrationEntry extends Fido2Entry implements Serializable {
     @JsonObject
     @AttributeName(name = "jansRegistrationData")
     private Fido2RegistrationData registrationData;
+
+    @BinaryData
+    @AttributeName(name = "jansCosePublicKey")
+    @JsonIgnore
+    private byte[] cosePublicKey;
 
     @AttributeName(name = "jansCounter")
 	private int counter;
@@ -75,6 +85,36 @@ public class Fido2RegistrationEntry extends Fido2Entry implements Serializable {
 
     public void setRegistrationData(Fido2RegistrationData registrationData) {
         this.registrationData = registrationData;
+    }
+
+    public byte[] getCosePublicKey() {
+        return cosePublicKey;
+    }
+
+    public void setCosePublicKey(byte[] cosePublicKey) {
+        this.cosePublicKey = cosePublicKey;
+    }
+
+    public byte[] readCosePublicKey() {
+        if (cosePublicKey != null) {
+            return cosePublicKey;
+        }
+        String encoded = registrationData == null ? null : registrationData.getUncompressedECPoint();
+        return encoded == null ? null : Base64.getUrlDecoder().decode(encoded);
+    }
+
+    public void storeCosePublicKey(byte[] key, boolean sql) {
+        cosePublicKey = sql ? key : null;
+        registrationData.setUncompressedECPoint(sql || key == null
+                ? null : Base64.getUrlEncoder().withoutPadding().encodeToString(key));
+    }
+
+    @JsonGetter("registrationData")
+    public Fido2RegistrationData registrationDataForJson() {
+        if (registrationData == null || cosePublicKey == null) {
+            return registrationData;
+        }
+        return registrationData.withUncompressedECPoint(Base64.getUrlEncoder().withoutPadding().encodeToString(cosePublicKey));
     }
 
     public int getCounter() {

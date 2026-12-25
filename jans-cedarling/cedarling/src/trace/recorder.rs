@@ -349,6 +349,7 @@ mod tests {
     use crate::common::policy_store::token_types::TokenType;
     use crate::common::policy_store::{TokenEntityMetadata, TokenTypes, TrustedIssuer};
     use crate::jwt::{CustomTokenIssuerMeta, Token, TokenClaims, TokenIssuer, ValidatedToken};
+    use crate::log::test_support::PopLogValues;
     use crate::log::{LogStrategy, Logger, TEST_LOGGER, gen_uuid7};
     use crate::trace::TraceRecordStatus;
     use crate::trace::record::{DecisionFacts, DraftError, Outcome, TokenId};
@@ -400,7 +401,7 @@ mod tests {
     }
 
     fn warned(log: &Logger, needle: &str) -> bool {
-        log.pop_logs().iter().any(|entry| {
+        log.pop_log_values().iter().any(|entry| {
             entry["level"] == "WARN"
                 && entry["msg"]
                     .as_str()
@@ -502,7 +503,7 @@ mod tests {
 
     /// Messages of the entries logged at `level` since the last call.
     fn messages(log: &Logger, level: &str) -> Vec<String> {
-        log.pop_logs()
+        log.pop_log_values()
             .iter()
             .filter(|entry| entry["level"] == level)
             .filter_map(|entry| entry["msg"].as_str().map(str::to_string))
@@ -732,7 +733,7 @@ mod tests {
             TraceRecordStatus::NotEmittedOverLimit,
             "an action over the Lock limit is not signed"
         );
-        let warned = log.pop_logs().iter().any(|entry| {
+        let warned = log.pop_log_values().iter().any(|entry| {
             entry["level"] == "WARN"
                 && entry["request_id"] == request_id.to_string()
                 && entry["msg"]
@@ -910,7 +911,7 @@ mod tests {
             );
         }
 
-        let logs = log.pop_logs();
+        let logs = log.pop_log_values();
         let at = |level: &str| -> Vec<String> {
             logs.iter()
                 .filter(|entry| entry["level"] == level)

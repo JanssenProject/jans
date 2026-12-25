@@ -947,4 +947,126 @@ class CommonAssertionValidatorTest extends BaseLockServiceTest {
 		assertEquals("missing:trace.session_issuer", ex.getReason());
 	}
 
+	// -- FIDO_CEREMONY: session-scoped like AUTHENTICATION_EVENT ---------------------------------
+
+	private static ObjectNode fidoCeremony() throws IOException {
+		return loadFixture("fido_ceremony_valid.json");
+	}
+
+	@Test
+	void testValidate_fidoCeremonySessionPairWithoutExecutionPair_accepted() throws IOException {
+		ParsedAssertion assertion = assertionOf(fidoCeremony());
+
+		validator.validate(assertion);
+
+		assertEquals(TraceConstants.EVENT_KIND_FIDO_CEREMONY, assertion.getEventKind());
+		assertNull(assertion.getTraceExecutionId());
+		assertNull(assertion.getExecutionAuthority());
+		assertNull(assertion.getSubject());
+		assertEquals("sess-1", assertion.getSessionId());
+		assertEquals("https://issuer.example.com", assertion.getSessionIssuer());
+		assertEquals(assertion.getProducer(), assertion.getProducerChain().getProducerInstanceId());
+	}
+
+	@Test
+	void testValidate_fidoCeremonyWithExecutionPairAndSessionPair_accepted() throws IOException {
+		ObjectNode root = fidoCeremony();
+		addExecutionPair(root);
+		ParsedAssertion assertion = assertionOf(root);
+
+		validator.validate(assertion);
+
+		assertEquals("exec-1", assertion.getTraceExecutionId());
+		assertEquals("spiffe://example.org/agent/planner", assertion.getExecutionAuthority());
+		assertEquals("sess-1", assertion.getSessionId());
+	}
+
+	@Test
+	void testValidate_fidoCeremonyOnlyExecutionId_throwsMissingExecutionAuthority() throws IOException {
+		ObjectNode root = fidoCeremony();
+		set(root, TextNode.valueOf("exec-1"), "trace", "trace_execution_id");
+
+		TraceValidationException ex = validateAndCapture(root);
+
+		assertEquals(TraceValidationException.ERROR_INVALID_ASSERTION, ex.getErrorId());
+		assertEquals("missing:trace.execution_authority", ex.getReason());
+	}
+
+	@Test
+	void testValidate_fidoCeremonyOnlyExecutionAuthority_throwsMissingExecutionId() throws IOException {
+		ObjectNode root = fidoCeremony();
+		set(root, TextNode.valueOf("spiffe://example.org/agent/planner"), "trace", "execution_authority");
+
+		TraceValidationException ex = validateAndCapture(root);
+
+		assertEquals(TraceValidationException.ERROR_INVALID_ASSERTION, ex.getErrorId());
+		assertEquals("missing:trace.trace_execution_id", ex.getReason());
+	}
+
+	@ParameterizedTest
+	@ValueSource(strings = { "session_id", "session_issuer" })
+	void testValidate_fidoCeremonyMissingSessionMember_throwsMissing(String member) throws IOException {
+		ObjectNode root = fidoCeremony();
+		remove(root, "trace", member);
+
+		TraceValidationException ex = validateAndCapture(root);
+
+		assertEquals(TraceValidationException.ERROR_INVALID_ASSERTION, ex.getErrorId());
+		assertEquals("missing:trace." + member, ex.getReason());
+	}
+
+	@Test
+	void testValidate_fidoCeremonyWithoutSessionPair_throwsMissingSessionId() throws IOException {
+		ObjectNode root = fidoCeremony();
+		remove(root, "trace", "session_id");
+		remove(root, "trace", "session_issuer");
+
+		TraceValidationException ex = validateAndCapture(root);
+
+		assertEquals("missing:trace.session_id", ex.getReason());
+	}
+
+	@Test
+	void testValidate_fidoCeremonySessionIdAtLimit_accepted() throws IOException {
+		ObjectNode root = fidoCeremony();
+		set(root, TextNode.valueOf("s".repeat(255)), "trace", "session_id");
+		ParsedAssertion assertion = assertionOf(root);
+
+		validator.validate(assertion);
+
+		assertEquals(255, assertion.getSessionId().length());
+	}
+
+	@Test
+	void testValidate_fidoCeremonySessionIdTooLong_throwsLength() throws IOException {
+		ObjectNode root = fidoCeremony();
+		set(root, TextNode.valueOf("s".repeat(256)), "trace", "session_id");
+
+		TraceValidationException ex = validateAndCapture(root);
+
+		assertEquals(TraceValidationException.ERROR_INVALID_ASSERTION, ex.getErrorId());
+		assertEquals("length:trace.session_id", ex.getReason());
+	}
+
+	@Test
+	void testValidate_fidoCeremonySessionIdEmpty_throwsEmpty() throws IOException {
+		ObjectNode root = fidoCeremony();
+		set(root, TextNode.valueOf(""), "trace", "session_id");
+
+		TraceValidationException ex = validateAndCapture(root);
+
+		assertEquals("empty:trace.session_id", ex.getReason());
+	}
+
+	@ParameterizedTest
+	@ValueSource(strings = { "http://issuer.example.com", "issuer.example.com" })
+	void testValidate_fidoCeremonySessionIssuerNotCanonical_throwsInvalid(String issuer) throws IOException {
+		ObjectNode root = fidoCeremony();
+		set(root, TextNode.valueOf(issuer), "trace", "session_issuer");
+
+		TraceValidationException ex = validateAndCapture(root);
+
+		assertEquals("invalid:trace.session_issuer", ex.getReason());
+	}
+
 }

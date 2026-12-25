@@ -7,6 +7,7 @@ use std::sync::RwLock;
 
 use super::LogLevel;
 use super::interface::{Indexed, LogStorage, LogWriter, Loggable};
+use super::log_json::LogJson;
 use super::memory_logger::MemoryLogger;
 use super::nop_logger::NopLogger;
 use super::stdout_logger::StdOutLogger;
@@ -268,14 +269,14 @@ impl<E: Loggable> LogEntryWithClientInfo<E> {
 // Implementation of LogStorage
 // for cases where we not use memory logger we return default value
 impl LogStorage for LogStrategy {
-    fn pop_logs(&self) -> Vec<serde_json::Value> {
+    fn pop_logs(&self) -> Vec<LogJson> {
         match &self.logger {
             LogStrategyLogger::MemoryLogger(memory_logger) => memory_logger.pop_logs(),
             _ => Vec::new(),
         }
     }
 
-    fn get_log_by_id(&self, id: &str) -> Option<serde_json::Value> {
+    fn get_log_by_id(&self, id: &str) -> Option<LogJson> {
         match &self.logger {
             LogStrategyLogger::MemoryLogger(memory_logger) => memory_logger.get_log_by_id(id),
             _ => None,
@@ -289,14 +290,14 @@ impl LogStorage for LogStrategy {
         }
     }
 
-    fn get_logs_by_tag(&self, tag: &str) -> Vec<serde_json::Value> {
+    fn get_logs_by_tag(&self, tag: &str) -> Vec<LogJson> {
         match &self.logger {
             LogStrategyLogger::MemoryLogger(memory_logger) => memory_logger.get_logs_by_tag(tag),
             _ => Vec::new(),
         }
     }
 
-    fn get_logs_by_request_id(&self, request_id: &str) -> Vec<serde_json::Value> {
+    fn get_logs_by_request_id(&self, request_id: &str) -> Vec<LogJson> {
         match &self.logger {
             LogStrategyLogger::MemoryLogger(memory_logger) => {
                 memory_logger.get_logs_by_request_id(request_id)
@@ -306,7 +307,7 @@ impl LogStorage for LogStrategy {
         }
     }
 
-    fn get_logs_by_request_id_and_tag(&self, id: &str, tag: &str) -> Vec<serde_json::Value> {
+    fn get_logs_by_request_id_and_tag(&self, id: &str, tag: &str) -> Vec<LogJson> {
         match &self.logger {
             LogStrategyLogger::MemoryLogger(memory_logger) => {
                 memory_logger.get_logs_by_request_id_and_tag(id, tag)

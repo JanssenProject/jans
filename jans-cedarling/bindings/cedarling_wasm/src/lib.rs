@@ -14,7 +14,7 @@ use cedarling::{
     BatchAuthorizeResponse as CedarBatchAuthorizeResponse, BatchAuthorizeUnsignedRequest,
     BatchItemError as CedarBatchItemError, BootstrapConfig, BootstrapConfigRaw, DataApi,
     DataEntry as CedarDataEntry, DataStoreStats as CedarDataStoreStats,
-    DropReason as CedarDropReason, DroppedToken as CedarDroppedToken, LogStorage,
+    DropReason as CedarDropReason, DroppedToken as CedarDroppedToken, LogJson, LogStorage,
     MetricsSnapshot as CedarMetricsSnapshot, PolicyId, RequestUnsigned, TrustedIssuerLoadingInfo,
 };
 use serde::ser::{Serialize, SerializeStruct, Serializer};
@@ -562,12 +562,7 @@ impl Cedarling {
     /// ```
     #[wasm_bindgen(js_name = popLogs)]
     pub fn pop_logs(&self) -> Result<Array, Error> {
-        let result = Array::new();
-        for log in self.instance.pop_logs() {
-            let js_log = convert_json_to_object(&log)?;
-            result.push(&js_log);
-        }
-        Ok(result)
+        self.instance.pop_logs().iter().map(log_to_js).collect()
     }
 
     /// Returns one retained memory log by ID, or `null` when it is not retained.
@@ -583,12 +578,9 @@ impl Cedarling {
     /// ```
     #[wasm_bindgen(js_name = getLogById)]
     pub fn get_log_by_id(&self, id: &str) -> Result<JsValue, Error> {
-        let result = if let Some(log_json_value) = self.instance.get_log_by_id(id) {
-            convert_json_to_object(&log_json_value)?
-        } else {
-            JsValue::NULL
-        };
-        Ok(result)
+        self.instance
+            .get_log_by_id(id)
+            .map_or(Ok(JsValue::NULL), |log| log_to_js(&log))
     }
 
     /// Returns identifiers for all retained memory logs.
@@ -630,7 +622,7 @@ impl Cedarling {
         self.instance
             .get_logs_by_tag(tag)
             .iter()
-            .map(convert_json_to_object)
+            .map(log_to_js)
             .collect()
     }
 
@@ -650,7 +642,7 @@ impl Cedarling {
         self.instance
             .get_logs_by_request_id(request_id)
             .iter()
-            .map(convert_json_to_object)
+            .map(log_to_js)
             .collect()
     }
 
@@ -676,7 +668,7 @@ impl Cedarling {
         self.instance
             .get_logs_by_request_id_and_tag(request_id, tag)
             .iter()
-            .map(convert_json_to_object)
+            .map(log_to_js)
             .collect()
     }
 
@@ -1026,10 +1018,9 @@ impl Cedarling {
     }
 }
 
-/// convert json to js object
-fn convert_json_to_object(json_value: &serde_json::Value) -> Result<JsValue, Error> {
-    let js_map_value = serde_wasm_bindgen::to_value(json_value)?;
-    to_object_recursive(js_map_value)
+/// `JSON.parse` rounds integers above 2^53; `serde_wasm_bindgen` fails on them.
+fn log_to_js(log: &LogJson) -> Result<JsValue, Error> {
+    Ok(js_sys::JSON::parse(log.as_str())?)
 }
 
 /// recurcive convert [`Map`] to object

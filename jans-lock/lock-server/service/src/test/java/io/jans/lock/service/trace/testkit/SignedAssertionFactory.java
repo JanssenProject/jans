@@ -57,6 +57,15 @@ public final class SignedAssertionFactory {
 	/** An {@code EXECUTION_STARTED} with the execution pair and the session pair. */
 	public static final String FIXTURE_EXECUTION_STARTED = "execution_started_valid.json";
 
+	/**
+	 * A {@code FIDO_CEREMONY} in the jans-fido2 form: the session pair, no execution pair, no subject and
+	 * {@code producer_instance_id} equal to the producer id. Only the two required event members.
+	 */
+	public static final String FIXTURE_FIDO_CEREMONY = "fido_ceremony_valid.json";
+
+	/** {@link #FIXTURE_FIDO_CEREMONY} with every optional event member jans-fido2 may write. */
+	public static final String FIXTURE_FIDO_CEREMONY_FULL = "fido_ceremony_full_valid.json";
+
 	private static final String FIXTURE_ROOT = "/trace/assertions/";
 
 	private static final ObjectMapper MAPPER = new ObjectMapper();
@@ -109,6 +118,10 @@ public final class SignedAssertionFactory {
 
 	public static SignedAssertionFactory executionStarted() {
 		return fromFixture(FIXTURE_EXECUTION_STARTED);
+	}
+
+	public static SignedAssertionFactory fidoCeremony() {
+		return fromFixture(FIXTURE_FIDO_CEREMONY);
 	}
 
 	// -- field overrides ----------------------------------------------------------------------------

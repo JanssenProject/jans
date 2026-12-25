@@ -151,7 +151,7 @@ if err != nil {
 }
 ```
 
-### Custom Principal Authorization (Unsigned)
+### Authorization (`authorize`)
 
 **1. Define the resource (optional, reuse for multiple requests):**
 

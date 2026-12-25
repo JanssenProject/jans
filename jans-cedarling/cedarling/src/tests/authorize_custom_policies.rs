@@ -12,7 +12,7 @@ use super::utils::cedarling_util::get_cedarling_with_callback;
 use super::utils::generate_token_using_claims;
 use super::utils::test_helpers::{create_test_principal, create_test_unsigned_request};
 use crate::common::policy_store::test_utils::PolicyStoreTestBuilder;
-use crate::log::LogStorage;
+use crate::log::test_support::PopLogValues;
 use crate::{
     AuthorizeMultiIssuerRequest, BatchAuthorizeMultiIssuerRequest, BatchAuthorizeUnsignedRequest,
     BatchItem, BootstrapConfig, Cedarling, CustomPolicies, EntityData, PolicyStoreSource,
@@ -361,7 +361,7 @@ fn json_form_of_a_request_leaves_the_handle_out() {
 
 /// Checks every decision logged since the last call, so none may be missing the field.
 fn assert_logged(cedarling: &Cedarling, decisions: usize, expected: Option<&Value>, path: &str) {
-    let logs = cedarling.pop_logs();
+    let logs = cedarling.pop_log_values();
     let logged: Vec<Option<&Value>> = logs
         .iter()
         .filter(|entry| entry["log_kind"] == "Decision")

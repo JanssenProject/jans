@@ -62,11 +62,14 @@ mod nop_logger;
 mod stdout_logger;
 
 pub use log_entry::*;
+pub use log_json::LogJson;
 pub use log_level::*;
 pub use stdout_logger::StdOutLoggerMode;
 
 #[cfg(test)]
 mod test;
+#[cfg(test)]
+pub(crate) mod test_support;
 
 #[cfg(test)]
 use std::sync::LazyLock;

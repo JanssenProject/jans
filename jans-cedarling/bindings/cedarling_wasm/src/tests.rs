@@ -635,7 +635,7 @@ async fn test_memory_log_interface() {
         "CEDARLING_POLICY_STORE_LOCAL": POLICY_STORE_RAW_YAML,
         "CEDARLING_LOG_TYPE": "memory",
         "CEDARLING_LOG_TTL": 120,
-        "CEDARLING_LOG_LEVEL": "INFO",
+        "CEDARLING_LOG_LEVEL": "DEBUG",
         "CEDARLING_JWT_SIG_VALIDATION": "disabled",
         "CEDARLING_JWT_STATUS_VALIDATION": "disabled",
         "CEDARLING_JWT_SIGNATURE_ALGORITHMS_SUPPORTED": ["ES256"],
@@ -663,7 +663,8 @@ async fn test_memory_log_interface() {
             .expect("Principal EntityData should be deserialized correctly"),
         ),
         context: json!({
-            "current_time": 1_735_349_685,
+            // Above 2^53, and logged at DEBUG: one such number must not fail the reads.
+            "current_time": 9_007_199_254_740_993_i64,
             "device_health": ["Healthy"],
             "fraud_indicators": ["Allowed"],
             "geolocation": ["America"],
