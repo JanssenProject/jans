@@ -143,14 +143,14 @@ See [Policy Store Formats](../reference/cedarling-policy-store.md#policy-store-f
 
 ### Authorization
 
-Cedarling provides authorization interfaces for evaluating access requests based on a principal (entity), action, resource, and context.
+Cedarling provides two authorization methods. Both return a decision for an action on a resource in a context. They differ in where the identity data comes from:
 
-- [**Token-Based Authorization**](#token-based-authorization-multi-issuer) is the standard method where principals are extracted from JSON Web Tokens (JWTs), typically used in scenarios where you have existing user authentication and authorization data encapsulated in tokens.
-- [**Unsigned Authorization**](#unsigned-authorization) allows you to pass principals directly without JWTs. This is useful when you need to authorize based on internal application data.
+- [**Token-based authorization**](#token-based-authorization-multi-issuer): the app passes JSON Web Tokens (JWTs). The Cedarling validates them and maps them to Cedar entities under `context.tokens`.
+- [**`authorize`**](#authorize): the app passes the principal directly, for example a user from its own login or a workload or service without a token.
 
 ---
 
-#### Token-Based Authorization (Multi-Issuer)
+#### Token-based authorization (multi-issuer)
 
 For token-based authorization, use `authorizeMultiIssuer` which processes JWT tokens and maps them to Cedar entities based on the token types declared in your policy store's [`trusted-issuers.json`](../reference/cedarling-policy-store.md#trusted-issuersjson).
 
@@ -215,9 +215,9 @@ See [Multi-Issuer Authorization](../reference/cedarling-multi-issuer.md) for mor
 
 ---
 
-#### Unsigned Authorization
+#### `authorize`
 
-For unsigned authorization, use `authorize` (JSON principal string, nullable for no asserted principal) or `authorizeEntity` (optional `EntityData`) directly without JWTs.
+To pass the principal directly, use `authorize` (JSON principal string, or `null` for no principal) or `authorizeEntity` (optional `EntityData`).
 
 **1. Define the resource**
 
@@ -261,7 +261,7 @@ val principal = EntityData.Companion.fromJson(
         .toString()
 )
 // Pass null to authorizeEntity / null principal JSON to authorize
-// for partial evaluation without an asserted principal.
+// for partial evaluation without a principal.
 ```
 
 **5. Authorize**
@@ -334,5 +334,5 @@ Defined APIs are listed in the [Cedarling Java API documentation](https://jansse
 ## See Also
 
 - [Cedarling TBAC quickstart](../quick-start/cedarling-quick-start.md#implement-rbac-using-signed-tokens-tbac)
-- [Cedarling Unsigned quickstart](../quick-start/cedarling-quick-start.md#implement-rbac-using-application-asserted-identity)
+- [Cedarling `authorize` quickstart](../quick-start/cedarling-quick-start.md#implement-rbac-using-authorize)
 - [Getting Started with Cedarling Java](./java.md)

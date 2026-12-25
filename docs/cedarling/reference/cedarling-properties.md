@@ -152,7 +152,7 @@ TRACE also uses two Lock properties: `CEDARLING_LOCK_LOG_CHANNEL_CAPACITY` is th
 ## authorize_multi_issuer method properties
 
 These properties are relevant only when using `authorize_multi_issuer` with signed JWT tokens from trusted identity providers. 
-Also called Token-based Access Control (TBAC). This is the recommended authorization method for most production deployments.
+Also called Token-based Access Control (TBAC).
 
 **JWT and cryptographic behavior:**
 
