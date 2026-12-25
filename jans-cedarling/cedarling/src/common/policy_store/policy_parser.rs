@@ -468,11 +468,7 @@ impl PolicyParser {
             });
         }
 
-        // Check for valid characters (alphanumeric, underscore, hyphen, colon)
-        if !id
-            .chars()
-            .all(|c| c.is_alphanumeric() || c == '_' || c == '-' || c == ':')
-        {
+        if !is_valid_policy_id(id) {
             return Err(ValidationError::InvalidPolicyIdCharacters {
                 file: filename.to_string(),
                 id: id.to_string(),
@@ -481,6 +477,15 @@ impl PolicyParser {
 
         Ok(())
     }
+}
+
+/// The one rule for policy ids, shared by store and custom policies. It leaves out `/`,
+/// which separates a custom set's id from its policies' ids.
+pub(crate) fn is_valid_policy_id(id: &str) -> bool {
+    !id.is_empty()
+        && id
+            .chars()
+            .all(|c| c.is_alphanumeric() || matches!(c, '_' | '-' | ':'))
 }
 
 #[cfg(test)]

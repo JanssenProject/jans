@@ -3,7 +3,8 @@
 //
 // Copyright (c) 2024, Gluu, Inc.
 
-//! Hashes of decision inputs that are not the record itself: the policy store and tokens.
+//! Hashes of decision inputs that are not the record itself: the policy store, custom
+//! policies and tokens.
 
 use crate::Digest;
 
@@ -24,9 +25,25 @@ pub fn token_fingerprint(token: &str) -> Digest {
     Digest::sha256(token.as_bytes())
 }
 
+/// Identity of the custom policies passed with a request: SHA-256 of their Cedar text exactly
+/// as received, so whoever owns the text can recompute it without a Cedar parser.
+#[must_use]
+pub fn custom_policies_hash(policy_text: &str) -> Digest {
+    Digest::sha256(policy_text.as_bytes())
+}
+
 #[cfg(test)]
 mod tests {
-    use super::{compute_bundle_hash, token_fingerprint};
+    use super::{compute_bundle_hash, custom_policies_hash, token_fingerprint};
+
+    #[test]
+    fn custom_policies_hash_is_sha256_of_the_text() {
+        assert_eq!(
+            custom_policies_hash("abc").to_string(),
+            "sha256:ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
+            "SHA-256 of the text bytes, FIPS 180-2 `abc` vector"
+        );
+    }
 
     #[test]
     fn bundle_hash_is_sha256_of_the_archive_bytes() {

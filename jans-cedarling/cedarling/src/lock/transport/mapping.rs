@@ -250,9 +250,10 @@ mod test {
     use crate::lock::health_registry::SystemHealth;
     use crate::lock::transport::test_utils::{decision_audit_item, metric_audit_item};
     use crate::log::{
-        BaseLogEntry, Decision, DecisionLogEntry, DiagnosticsSummary, LogTokensInfo,
-        MetricsLogEntry, PushedDataInfo,
+        BaseLogEntry, CustomPoliciesLogInfo, Decision, DecisionLogEntry, DiagnosticsSummary,
+        LogTokensInfo, MetricsLogEntry, PushedDataInfo,
     };
+    use jans_trace_core::Digest;
 
     fn test_decision_entry() -> DecisionLogEntry {
         let request_id = crate::log::gen_uuid7();
@@ -264,6 +265,10 @@ mod test {
             policystore_id: "test-store".into(),
             policystore_version: "1.0.0".into(),
             bundle_hash: None,
+            custom_policies: Some(CustomPoliciesLogInfo {
+                set_id: "tenant".into(),
+                hash: Digest::GENESIS,
+            }),
             principal: vec!["Jans::User".into(), "Jans::Workload".into()],
             lock_client_id: Some("lock-client-123".to_string()),
             action: "Jans::Action::\"Update\"".to_string(),
@@ -342,6 +347,11 @@ mod test {
         assert!(
             ctx.get("diagnostics").is_some(),
             "context_information should contain diagnostics"
+        );
+        assert_eq!(
+            ctx["custom_policies"],
+            serde_json::json!({ "set_id": "tenant", "hash": Digest::GENESIS.to_string() }),
+            "context_information should name the custom policies"
         );
         assert!(
             ctx.get("decision_time_micro_sec").is_some(),

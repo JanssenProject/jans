@@ -500,6 +500,8 @@ let request = RequestUnsigned {
     action: "Jans::Action::\"View\"".to_string(),
     resource: issue_entity,
     context: json!({ "ip_address": "54.9.21.201" }),
+    options: AuthorizeOptions::default(),
+    custom_policies: None,
 };
 let result = cedarling.authorize(request).await?;
 ```
@@ -689,6 +691,107 @@ request := cedarling_go.RequestUnsigned{
 }
 ```
 
+## Custom policies per request
+
+A multi-tenant host can pass extra policies with a request, without adding them to the shared policy store. Cedar decides as if they were part of the store for that request:
+
+- any satisfied `forbid`, from the store or the custom set, gives Deny;
+- otherwise any satisfied `permit`, from either, gives Allow;
+- otherwise Deny.
+
+The Rust API supports custom policies, but the language bindings do not. Every request type has an optional `custom_policies` field and a `with_custom_policies` builder. A batch applies one set to all its items. The field is not part of the JSON form of a request.
+
+```rust
+let policies = CustomPolicies::compile(
+    "tenant-42",
+    r#"
+    @id("read-own-docs")
+    permit(principal, action == Jans::Action::"Read", resource is Jans::Document)
+    when { resource.owner == principal };
+    "#,
+)?;
+
+let request = RequestUnsigned {
+    principal: Some(user),
+    action: "Jans::Action::\"Read\"".to_string(),
+    resource: document,
+    context: json!({}),
+    options: AuthorizeOptions::default(),
+    custom_policies: Some(policies.clone()),
+};
+let result = cedarling.authorize(request).await?;
+```
+
+### Compiling a set
+
+`CustomPolicies::compile(set_id, policy_text)` takes Cedar policy text and returns a handle. Compiling parses the whole text, so do it outside the request path: at startup and when a tenant's text changes. Keep one handle per tenant and pass a clone with each request. Cloning does not copy the policies. A handle does not depend on a `Cedarling` instance: you can use one handle with different instances, and a policy store refresh does not affect it.
+
+- `set_id` must consist of one or more alphanumerics, `_`, `-` or `:`.
+- Each policy gets the id `{set_id}/{id}`, where `id` is its `@id("...")` annotation. An `id` follows the same character rule as `set_id` and must be unique in the set.
+- Put `@id` on every policy. Without it Cedar numbers the policies by position (`policy0`, `policy1`). An edit to the text can then change the ids in results and logs.
+- The text must contain at least one policy, and no templates.
+- The expression depth of a policy must not exceed 24. See [Expression depth](#expression-depth).
+- Policies are not checked against the schema. Cedar skips a policy that fails with an error and reports it in `diagnostics().errors()`, as for store policies.
+
+Ids with `/` never match the ids of an archive (`.cjar`) or directory store. Legacy JSON and YAML stores accept any id, so avoid `/` there.
+
+The [partial evaluation](#optional-principal-and-partial-evaluation) rules apply to both sets together when a request has no principal, as in every multi-issuer request. If Cedar cannot decide a `forbid` without the principal, the result is Deny even when a custom `permit` applies. Cedar evaluates conditions in order, and the principal in the policy scope comes first. If the left side of `&&` is false, Cedar skips the right side. A `forbid` with `when { resource.restricted && principal.guest }` does not block a request for an unrestricted resource. The reverse order blocks it, and so does `||` in place of `&&`.
+
+The ids of custom policies appear in `diagnostics().reason()` and in the decision log. The `policy_stats` metrics do not list them. A decision counts once under `{set_id}/*` if at least one policy of the set determined it. These metrics have one entry per `set_id`, so keep the `set_id` of a tenant the same when its text changes. Look up the annotations of custom policies on the handle (`annotations_map`, `annotation_values`, `annotations_by_policy`). The methods of the same name on `Cedarling` do not return them.
+
+The [decision log](./cedarling-logs.md#decision-log) identifies the custom set of each request. [TRACE records](./cedarling-trace.md) do not: their `bundle_hash` covers the policy store alone. A replay against that archive can give a different decision. Compare such records with the decision log.
+
+### Expression depth
+
+`CustomPolicies::compile` returns a `Parse` error for a policy with an expression depth above 24. The limit prevents a stack overflow, which would abort the host process. Parentheses, `if`, nested sets and records add depth, and so does each condition in a chain of `||` or `&&`. A chain of 15 simple conditions, such as `context.geo.country == "US"`, is within the limit. The longest allowed chain depends on the conditions and the rest of the policy.
+
+To reduce the depth of a policy:
+
+- Compare one attribute with many values through a set. The number of values does not add depth:
+
+    ```cedar
+    permit(principal, action, resource)
+    when { ["US", "CA", "MX"].contains(resource.country) };
+    ```
+
+- Split a long `&&` chain into several `when` clauses. Cedar requires all of them to be true:
+
+    ```cedar
+    permit(principal, action, resource)
+    when { resource.published && resource.reviewed }
+    when { context.mfa && context.device_trusted };
+    ```
+
+- Split a long `||` chain into several policies with the same effect. One satisfied policy is enough:
+
+    ```cedar
+    @id("read-as-owner")
+    permit(principal, action, resource)
+    when { resource.owner == principal };
+
+    @id("read-as-editor")
+    permit(principal, action, resource)
+    when { resource.editors.contains(principal) };
+    ```
+
+- Replace nested `if` expressions with separate policies, one for each case.
+
+### Trust model
+
+Cedarling does not limit what a custom `permit` may allow: `permit(principal, action, resource);` allows every request that no `forbid` stops. If tenants write their own policies, bound them with `forbid` policies in the store, because a store `forbid` always wins. This one keeps tenants apart:
+
+```cedar
+@id("tenant-isolation")
+forbid(principal, action, resource)
+unless {
+  principal has tenant && resource has tenant && principal.tenant == resource.tenant
+};
+```
+
+This example is for requests with a principal. Without one, as in every multi-issuer request, Cedar cannot decide this `forbid`, and Cedarling denies the request. For those requests, compare token claims in `context.tokens` with the resource instead.
+
+Write such a `forbid` so that it cannot fail with an error, as the `has` checks do here: Cedar skips a policy that fails, and a skipped `forbid` denies nothing.
+
 ## Policy Introspection
 
 Cedarling also provides methods to discover which policies are potentially applicable to a given authorization request **without executing authorization**. This is useful for:
@@ -702,7 +805,7 @@ Two methods are available, corresponding to the two authorization methods:
 - `get_matching_policies_unsigned(principal, actions, resources)`: for `authorize`. `principal` is optional (pass `None`/`null`) to list policies that match on action and resource regardless of principal.
 - `get_matching_policies_multi_issuer(tokens, actions, resources)`: for multi-issuer authorization
 
-Both return a list of `PolicyMetadata` objects containing the policy `id`, `annotations`, and `source` code.
+Both return a list of `PolicyMetadata` objects containing the policy `id`, `annotations`, and `source` code. They search only the policy store, not [custom policies](#custom-policies-per-request).
 
 **Important:** These methods perform scope-level filtering only (principal type, action, resource type). Policies with `when`/`unless` body conditions cannot be pre-evaluated without full context, so the returned set is a superset of truly applicable policies.
 

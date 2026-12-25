@@ -141,6 +141,7 @@ fn create_test_request(action: &str) -> RequestUnsigned {
         }))
         .unwrap(),
         options: AuthorizeOptions::default(),
+        custom_policies: None,
     }
 }
 

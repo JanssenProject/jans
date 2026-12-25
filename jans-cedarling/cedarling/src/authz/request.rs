@@ -9,6 +9,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use uuid7::Uuid;
 
+use super::custom_policies::CustomPolicies;
 use super::errors::{BatchValidationError, MultiIssuerValidationError, TokenInputError};
 use super::options::AuthorizeOptions;
 
@@ -32,6 +33,10 @@ pub struct RequestUnsigned {
     /// means default options.
     #[serde(default)]
     pub options: AuthorizeOptions,
+    /// Policies added to the store's for this request only. Not part of the JSON form, because a
+    /// compiled handle cannot travel as text.
+    #[serde(skip)]
+    pub custom_policies: Option<CustomPolicies>,
 }
 
 impl RequestUnsigned {
@@ -39,6 +44,14 @@ impl RequestUnsigned {
     #[must_use]
     pub fn with_options(mut self, options: AuthorizeOptions) -> Self {
         self.options = options;
+        self
+    }
+
+    /// Adds policies that apply on top of the store's. Their `permit` can widen access, but
+    /// never past a `forbid` of the store.
+    #[must_use]
+    pub fn with_custom_policies(mut self, custom_policies: CustomPolicies) -> Self {
+        self.custom_policies = Some(custom_policies);
         self
     }
 }
@@ -119,6 +132,10 @@ pub struct AuthorizeMultiIssuerRequest {
     /// means default options.
     #[serde(default)]
     pub options: AuthorizeOptions,
+    /// Policies added to the store's for this request only. Not part of the JSON form, because a
+    /// compiled handle cannot travel as text.
+    #[serde(skip)]
+    pub custom_policies: Option<CustomPolicies>,
 }
 
 impl AuthorizeMultiIssuerRequest {
@@ -131,6 +148,7 @@ impl AuthorizeMultiIssuerRequest {
             action,
             context: None,
             options: AuthorizeOptions::default(),
+            custom_policies: None,
         }
     }
 
@@ -148,6 +166,7 @@ impl AuthorizeMultiIssuerRequest {
             action,
             context,
             options: AuthorizeOptions::default(),
+            custom_policies: None,
         }
     }
 
@@ -155,6 +174,14 @@ impl AuthorizeMultiIssuerRequest {
     #[must_use]
     pub fn with_options(mut self, options: AuthorizeOptions) -> Self {
         self.options = options;
+        self
+    }
+
+    /// Adds policies that apply on top of the store's. Their `permit` can widen access, but
+    /// never past a `forbid` of the store.
+    #[must_use]
+    pub fn with_custom_policies(mut self, custom_policies: CustomPolicies) -> Self {
+        self.custom_policies = Some(custom_policies);
         self
     }
 
@@ -212,6 +239,10 @@ pub struct BatchAuthorizeUnsignedRequest {
     /// means default options.
     #[serde(default)]
     pub options: AuthorizeOptions,
+    /// Policies added to the store's for every item of the batch. Not part of the JSON form,
+    /// because a compiled handle cannot travel as text.
+    #[serde(skip)]
+    pub custom_policies: Option<CustomPolicies>,
 }
 
 impl BatchAuthorizeUnsignedRequest {
@@ -222,6 +253,7 @@ impl BatchAuthorizeUnsignedRequest {
             principal,
             items,
             options: AuthorizeOptions::default(),
+            custom_policies: None,
         }
     }
 
@@ -229,6 +261,14 @@ impl BatchAuthorizeUnsignedRequest {
     #[must_use]
     pub fn with_options(mut self, options: AuthorizeOptions) -> Self {
         self.options = options;
+        self
+    }
+
+    /// Adds policies that apply on top of the store's. Their `permit` can widen access, but
+    /// never past a `forbid` of the store.
+    #[must_use]
+    pub fn with_custom_policies(mut self, custom_policies: CustomPolicies) -> Self {
+        self.custom_policies = Some(custom_policies);
         self
     }
 
@@ -262,6 +302,10 @@ pub struct BatchAuthorizeMultiIssuerRequest {
     /// means default options.
     #[serde(default)]
     pub options: AuthorizeOptions,
+    /// Policies added to the store's for every item of the batch. Not part of the JSON form,
+    /// because a compiled handle cannot travel as text.
+    #[serde(skip)]
+    pub custom_policies: Option<CustomPolicies>,
 }
 
 impl BatchAuthorizeMultiIssuerRequest {
@@ -272,6 +316,7 @@ impl BatchAuthorizeMultiIssuerRequest {
             tokens,
             items,
             options: AuthorizeOptions::default(),
+            custom_policies: None,
         }
     }
 
@@ -279,6 +324,14 @@ impl BatchAuthorizeMultiIssuerRequest {
     #[must_use]
     pub fn with_options(mut self, options: AuthorizeOptions) -> Self {
         self.options = options;
+        self
+    }
+
+    /// Adds policies that apply on top of the store's. Their `permit` can widen access, but
+    /// never past a `forbid` of the store.
+    #[must_use]
+    pub fn with_custom_policies(mut self, custom_policies: CustomPolicies) -> Self {
+        self.custom_policies = Some(custom_policies);
         self
     }
 

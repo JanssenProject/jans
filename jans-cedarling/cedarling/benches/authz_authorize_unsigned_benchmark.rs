@@ -193,5 +193,6 @@ fn prepare_unsigned_request() -> RequestUnsigned {
         context: json!({}),
         resource,
         options: AuthorizeOptions::default(),
+        custom_policies: None,
     }
 }
