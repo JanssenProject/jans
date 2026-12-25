@@ -35,6 +35,7 @@ import io.jans.as.server.service.external.ExternalAuthenticationService;
 import io.jans.as.server.service.external.session.SessionEvent;
 import io.jans.as.server.service.external.session.SessionEventType;
 import io.jans.as.server.service.stat.StatService;
+import io.jans.as.server.service.trace.AuthenticationTraceSupport;
 import io.jans.as.server.util.ServerUtil;
 import io.jans.model.JansAttribute;
 import io.jans.orm.PersistenceEntryManager;
@@ -79,6 +80,9 @@ public class SessionIdService {
 
     private static final int MAX_MERGE_ATTEMPTS = 3;
     private static final int DEFAULT_LOCAL_CACHE_EXPIRATION = 2;
+
+    @Inject
+    private AuthenticationTraceSupport authenticationTraceSupport;
 
     @Inject
     private Logger log;
@@ -400,7 +404,9 @@ public class SessionIdService {
 
         final User user = userService.getUserByDnSilently(userDn);
         updateAttributesWithUserClaims(sessionIdAttributes, user);
-        SessionId sessionId = generateSessionId(userDn, new Date(), SessionIdState.AUTHENTICATED, sessionIdAttributes, true);
+        final Date authenticationTime = new Date();
+        final AuthenticationTraceSupport.PendingAuthentication traceAuthentication = authenticationTraceSupport.prepare(sessionIdAttributes, authenticationTime, userDn);
+        SessionId sessionId = generateSessionId(userDn, authenticationTime, SessionIdState.AUTHENTICATED, sessionIdAttributes, true);
         if (sessionId == null) {
             throw new InvalidSessionStateException("Failed to generate authenticated session.");
         }
@@ -420,6 +426,7 @@ public class SessionIdService {
             externalEvent(new SessionEvent(SessionEventType.AUTHENTICATED, sessionId).setHttpRequest(httpRequest));
         }
 
+        authenticationTraceSupport.emit(sessionId, traceAuthentication);
         return sessionId;
     }
 
@@ -536,6 +543,7 @@ public class SessionIdService {
         sessionId.setUserDn(userDn);
         sessionId.setAuthenticationTime(new Date());
         sessionId.setState(SessionIdState.AUTHENTICATED);
+        final AuthenticationTraceSupport.PendingAuthentication traceAuthentication = authenticationTraceSupport.prepare(sessionId);
 
         final User user = getUser(sessionId);
         if (user != null) {
@@ -576,6 +584,9 @@ public class SessionIdService {
             externalEvent(new SessionEvent(SessionEventType.AUTHENTICATED, sessionId).setHttpRequest(httpRequest).setHttpResponse(httpResponse));
         }
 
+        if (persisted) {
+            authenticationTraceSupport.emit(sessionId, traceAuthentication);
+        }
         return sessionId;
     }
 

@@ -16418,6 +16418,31 @@ components:
           format: int32
         idJagIssueRefreshToken:
           type: boolean
+        idJagMaxAuthAge:
+          type: integer
+          format: int32
+        enabledTraceEmission:
+          type: boolean
+        traceProducerId:
+          type: string
+        traceSigningKey:
+          type: string
+        traceSigningKeyAlias:
+          type: string
+        traceSigningKeyPassword:
+          type: string
+        traceChainGenesis:
+          type: string
+        traceEndpoint:
+          type: string
+        traceClientId:
+          type: string
+        traceClientPassword:
+          type: string
+        traceAuthMethodMapping:
+          type: object
+          additionalProperties:
+            type: string
         returnDeviceSecretFromAuthzEndpoint:
           type: boolean
         dcrForbidExpirationTimeInRequest:
@@ -16610,6 +16635,7 @@ components:
             - client_id_metadata_document
             - identity_assertion_authz_grant
             - spiffe_client_auth
+            - trace_emission
         httpLoggingEnabled:
           type: boolean
         httpLoggingExcludePaths:

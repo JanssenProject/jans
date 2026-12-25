@@ -1,0 +1,192 @@
+/*
+ * Janssen Project software is available under the Apache License (2004). See http://www.apache.org/licenses/ for full text.
+ *
+ * Copyright (c) 2026, Janssen Project
+ */
+
+package io.jans.as.trace.producer;
+
+import static org.testng.Assert.assertEquals;
+import static org.testng.Assert.assertFalse;
+import static org.testng.Assert.assertTrue;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.security.KeyPair;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+import java.util.concurrent.Executor;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.RejectedExecutionException;
+
+import org.testng.annotations.AfterMethod;
+import org.testng.annotations.BeforeMethod;
+import org.testng.annotations.Test;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
+
+import io.jans.as.model.configuration.AppConfiguration;
+
+public class TraceEmitterTest {
+
+    private static final ObjectMapper MAPPER = new ObjectMapper();
+
+    private AppConfiguration conf;
+    private TraceFakes.RecordingTransport transport;
+    private TraceEmitter emitter;
+    private List<Runnable> queued;
+    private Path dir;
+
+    @BeforeMethod
+    public void setUp() throws Exception {
+        dir = Files.createTempDirectory("auth-trace-emitter");
+        conf = new AppConfiguration();
+        conf.setIssuer("https://idp.example.org");
+        conf.setTokenEndpoint("https://idp.example.org/jans-auth/restv1/token");
+        conf.setFeatureFlags(new ArrayList<>(List.of("trace_emission")));
+        conf.setEnabledTraceEmission(true);
+        conf.setTraceProducerId("jans-auth");
+        conf.setTraceEndpoint("https://lock.example.org/jans-lock/api/v1/audit/trace");
+        conf.setTraceSigningKey(dir.resolve("trace.bcfks").toString());
+        conf.setTraceSigningKeyAlias("auth-trace-1");
+        conf.setTraceSigningKeyPassword("enc-key-password");
+        conf.setTraceClientId("trace-client");
+        conf.setTraceClientPassword("enc-client-secret");
+
+        transport = new TraceFakes.RecordingTransport();
+        emitter = new TraceEmitter(conf, new TraceFakes.FakeEncryption(), transport);
+        KeyPair keyPair = TraceTestKeys.newKeyPair();
+        emitter.keySupplier = settings -> keyPair.getPrivate();
+        queued = new ArrayList<>();
+        emitter.delivery = queued::add;
+    }
+
+    @Test
+    public void queuedRecordIsSignedAndDelivered() throws Exception {
+        assertTrue(emitter.emit(content()));
+        assertEquals(queued.size(), 1);
+        queued.get(0).run();
+
+        assertEquals(transport.delivered.size(), 1);
+        JsonNode record = MAPPER.readTree(transport.delivered.get(0));
+        assertEquals(record.path("producer").asText(), "jans-auth");
+        assertEquals(record.path("kid").asText(), "auth-trace-1");
+        assertEquals(record.path("trace").path("event_kind").asText(), "AUTHENTICATION_EVENT");
+        assertEquals(record.path("trace").path("eat_profile").asText(), TraceEnvelope.EAT_PROFILE);
+        assertEquals(record.path("producer_chain").path("sequence_number").asLong(), 1L);
+        assertTrue(Files.exists(dir.resolve(TraceEmitter.CHAIN_STATE_FILE_NAME)));
+    }
+
+    @Test
+    public void featureFlagOffQueuesNothing() {
+        conf.setFeatureFlags(new ArrayList<>(List.of("ssa")));
+        assertFalse(emitter.emit(content()));
+        assertTrue(queued.isEmpty());
+    }
+
+    @Test
+    public void switchOffQueuesNothing() {
+        conf.setEnabledTraceEmission(false);
+        assertFalse(emitter.emit(content()));
+        assertTrue(queued.isEmpty());
+    }
+
+    @Test
+    public void missingSettingsQueueNothing() {
+        conf.setTraceEndpoint(null);
+        assertFalse(emitter.isReady());
+        assertFalse(emitter.emit(content()));
+        assertTrue(queued.isEmpty());
+    }
+
+    @Test
+    public void settingsChangedBeforeSigningDropRecordWithoutChainGap() {
+        assertTrue(emitter.emit(content()));
+        conf.setTraceEndpoint("https://other.example.org/audit/trace");
+        queued.get(0).run();
+
+        assertTrue(transport.delivered.isEmpty());
+        assertFalse(Files.exists(dir.resolve(TraceEmitter.CHAIN_STATE_FILE_NAME)));
+    }
+
+    @Test
+    public void disabledBeforeSigningDropsRecord() {
+        assertTrue(emitter.emit(content()));
+        conf.setEnabledTraceEmission(false);
+        queued.get(0).run();
+
+        assertTrue(transport.delivered.isEmpty());
+    }
+
+    @Test
+    public void fullQueueDropsAndCounts() {
+        Executor rejecting = task -> {
+            throw new RejectedExecutionException("full");
+        };
+        emitter.delivery = rejecting;
+        assertFalse(emitter.emit(content()));
+        assertEquals(emitter.droppedRecords(), 1L);
+    }
+
+    @Test
+    public void undeliveredRecordDoesNotStopChain() throws Exception {
+        transport.outcome = TraceLockTransport.Outcome.EXHAUSTED;
+        emitter.emit(content());
+        emitter.emit(content());
+        queued.forEach(Runnable::run);
+
+        JsonNode state = MAPPER.readTree(dir.resolve(TraceEmitter.CHAIN_STATE_FILE_NAME).toFile());
+        assertEquals(state.path("next_sequence").asLong(), 3L);
+    }
+
+    @Test
+    public void producerStartFailureIsNotRetriedPerRecord() {
+        AtomicInteger keyLoads = new AtomicInteger();
+        emitter.keySupplier = settings -> {
+            keyLoads.incrementAndGet();
+            throw new IllegalStateException("bad key store password");
+        };
+        emitter.emit(content());
+        emitter.emit(content());
+        queued.forEach(Runnable::run);
+
+        assertEquals(keyLoads.get(), 1);
+        assertTrue(transport.delivered.isEmpty());
+    }
+
+    @Test
+    public void producerStartsAgainAfterSettingsChange() {
+        AtomicInteger keyLoads = new AtomicInteger();
+        KeyPair keyPair = TraceTestKeys.newKeyPair();
+        emitter.keySupplier = settings -> {
+            if (keyLoads.incrementAndGet() == 1) {
+                throw new IllegalStateException("bad key store password");
+            }
+            return keyPair.getPrivate();
+        };
+        emitter.emit(content());
+        queued.get(0).run();
+        conf.setTraceSigningKeyPassword("enc-fixed-password");
+        emitter.emit(content());
+        queued.get(1).run();
+
+        assertEquals(keyLoads.get(), 2);
+        assertEquals(transport.delivered.size(), 1);
+    }
+
+    @AfterMethod
+    public void cleanUp() throws Exception {
+        TraceTestFiles.deleteRecursively(dir);
+    }
+
+    private static TraceRecordContent content() {
+        ObjectNode trace = MAPPER.createObjectNode();
+        trace.put("session_id", "sid-1");
+        trace.put("session_issuer", "https://idp.example.org");
+        trace.putObject("event").put("outcome", "SUCCESS");
+        return new TraceRecordContent("AUTHENTICATION_EVENT", UUID.randomUUID().toString(), trace, null);
+    }
+}

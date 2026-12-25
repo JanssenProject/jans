@@ -87,6 +87,7 @@
         <module>common</module>
         <module>agama/engine</module>
         <module>agama/inboundID</module>
+        <module>trace</module>
         <module>server</module>
         <module>server-fips</module>
     </modules>
@@ -151,6 +152,11 @@
 			<dependency>
 				<groupId>io.jans</groupId>
 				<artifactId>jans-auth-client</artifactId>
+				<version>${project.version}</version>
+			</dependency>
+			<dependency>
+				<groupId>io.jans</groupId>
+				<artifactId>jans-auth-trace</artifactId>
 				<version>${project.version}</version>
 			</dependency>
 			<dependency>

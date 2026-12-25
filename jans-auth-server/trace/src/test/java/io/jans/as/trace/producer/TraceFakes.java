@@ -1,0 +1,55 @@
+/*
+ * Janssen Project software is available under the Apache License (2004). See http://www.apache.org/licenses/ for full text.
+ *
+ * Copyright (c) 2026, Janssen Project
+ */
+
+package io.jans.as.trace.producer;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.Supplier;
+
+import io.jans.as.common.service.common.EncryptionService;
+
+/** Test doubles without a mocking library, so the tests run on any JDK. */
+final class TraceFakes {
+
+    private TraceFakes() {
+    }
+
+    static final class FakeEncryption extends EncryptionService {
+        @Override
+        public String decrypt(String encryptedString) {
+            return "decrypted-" + encryptedString;
+        }
+    }
+
+    static final class FakeTokenService extends TraceLockTokenService {
+        String token = "at";
+        int requests;
+        int invalidations;
+
+        @Override
+        public String getAccessToken(TraceSettings settings) {
+            requests++;
+            return token;
+        }
+
+        @Override
+        public void invalidate() {
+            invalidations++;
+        }
+    }
+
+    static final class RecordingTransport extends TraceLockTransport {
+        final List<String> delivered = new ArrayList<>();
+        Outcome outcome = Outcome.ACCEPTED;
+
+        @Override
+        public Outcome deliver(String recordJson, TraceSettings signedUnder, Supplier<TraceSettings> liveSettings) {
+            delivered.add(recordJson);
+            return outcome;
+        }
+    }
+}

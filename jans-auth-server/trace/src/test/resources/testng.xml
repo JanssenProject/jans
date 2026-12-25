@@ -1,0 +1,9 @@
+<!DOCTYPE suite SYSTEM "http://testng.org/testng-1.0.dtd" >
+
+<suite name="jansAuthTrace" parallel="false">
+    <test name="Unit Tests" enabled="true">
+        <packages>
+            <package name="io.jans.as.trace.*"/>
+        </packages>
+    </test>
+</suite>
