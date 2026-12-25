@@ -11,7 +11,7 @@ tags:
 
 ## Introduction
 
-The goal of this tutorial is to show how to use the Cedarling Sidecar. To demonstrate this, we'll build a very simple Python Flask API Gateway that calls the Cedarling sidecar Authzen REST endpoint to authorize access based on the content of a JWT access token. This document shows an example of the multi-issuer evaluation pathway.
+This document shows how to build a Python Flask API Gateway that calls the Cedarling sidecar Authzen REST endpoint to authorize access based on the content of a JWT access token. It uses the multi-issuer evaluation pathway.
 
 ### Sequence diagram
 

@@ -34,7 +34,7 @@ The sidecar is a containerized Flask project that uses the `cedarling_python` bi
     - `SIDECAR_DEBUG_RESPONSE` will cause the sidecar to return extra diagnostic information for each query if set to `True`. This may be useful to check which policies are being used to reach a decision.
     - `SIDECAR_TRACE_WORKLOAD_ID` (optional) sets the TRACE `workload_id` used when a request has no `Audit-Workload-ID` header. See [TRACE correlation](#trace-correlation).
     - `GUNICORN_GRACEFUL_TIMEOUT` (optional, default `8`) is how many seconds Gunicorn waits on shutdown for in-flight requests and then the TRACE flush. It must cover the longest request plus the flush and stay below the platform stop grace period (Docker and Cloud Run 10 seconds, Kubernetes `terminationGracePeriodSeconds` 30 seconds by default).
-    - `SIDECAR_EVALUATION_MODE` decides which evaluation pathway cedarling uses for the request. `MULTI_ISSUER` uses [multi-issuer authorization](../reference/cedarling-multi-issuer.md), while `AUTHORIZE` uses [unsigned authorization](../reference/cedarling-authz.md#unsigned-authorization-authorize)
+    - `SIDECAR_EVALUATION_MODE` (required) sets the evaluation pathway used by cedarling internally. `MULTI_ISSUER` uses [multi-issuer authorization](../reference/cedarling-multi-issuer.md), while `AUTHORIZE` uses [unsigned authorization](../reference/cedarling-authz.md#unsigned-authorization-authorize)
     - Take note of the output of the command. This is the container ID of the sidecar.
     - The sidecar runs in the background on port 5000. OpenAPI documentation is available at `http://0.0.0.0:5000/swagger-ui`
     - To stop the sidecar, run `docker container stop <container ID>`
@@ -169,7 +169,7 @@ Example request to the evaluation endpoint:
 }
 ```
 
-For the unsigned path, the sidecar creates entities directly from the input and passes to cedarling for evaluation against the policy store. Tokens provided in the subject body are rejected with a status code 400. Valid requests return the same response format as the multi-issuer path.
+For the unsigned path, the sidecar creates entities directly from the input and passes to cedarling for evaluation against the policy store. The sidecar rejects requests with tokens in the subject body with a status code 400. Valid requests return the same response format as the multi-issuer path.
 
 
 ### TRACE correlation
