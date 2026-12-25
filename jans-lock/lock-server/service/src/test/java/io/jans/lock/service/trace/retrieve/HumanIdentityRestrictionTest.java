@@ -190,6 +190,22 @@ class HumanIdentityRestrictionTest {
 	}
 
 	@Test
+	void testRestrict_FidoCeremonyWithoutSubject_IsUnchanged() throws Exception {
+		String raw = "{\"trace\":{\"event_kind\":\"FIDO_CEREMONY\",\"session_id\":\"sess-1\","
+				+ "\"session_issuer\":\"https://issuer.example.com\",\"event\":{\"ceremony_type\":\"ASSERTION\","
+				+ "\"ceremony_outcome\":\"SUCCESS\",\"credential_id_hash\":\"sha256:" + "c".repeat(64) + "\"}}}";
+		TraceRecordResponse dto = fullResponse(raw);
+
+		assertFalse(HumanIdentityRestriction.carriesHumanIdentity(dto.getAssertion()));
+		restriction.restrict(dto, DOMAIN, dto.getAssertion());
+
+		assertNull(dto.getRestricted());
+		assertEquals(raw, dto.getAssertionRaw());
+		assertEquals("sess-1", dto.getAssertion().at("/trace/session_id").asText());
+		assertNull(dto.getHumanPrincipal());
+	}
+
+	@Test
 	void testRestrict_RecordWithoutIdentity_IsUnchanged() throws Exception {
 		String raw = "{ \"trace\" : { \"subject\":{\"workload_id\":\"w\"} } }";
 		TraceRecordResponse dto = fullResponse(raw);

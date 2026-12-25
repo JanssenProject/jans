@@ -183,8 +183,12 @@ class TraceExportRestTest extends BaseLockServiceTest {
 			return TraceRecordBuilder.runtimeEffect();
 		case TraceConstants.EVENT_KIND_AUTHENTICATION_EVENT:
 			return TraceRecordBuilder.authenticationEvent();
-		default:
+		case TraceConstants.EVENT_KIND_EXECUTION_STARTED:
 			return TraceRecordBuilder.executionStarted();
+		case TraceConstants.EVENT_KIND_FIDO_CEREMONY:
+			return TraceRecordBuilder.fidoCeremony();
+		default:
+			throw new IllegalArgumentException("No builder for event kind " + kind);
 		}
 	}
 

@@ -16,10 +16,9 @@ missing: detecting tail loss needs an independently trusted checkpoint or an exp
 covers the configuration properties and what a record contains.
 
 !!! note "Lock dependency"
-    The producer's key must be registered on Lock with `FIDO_CEREMONY` in its `authorized_event_kinds`. The
-    current Lock Server does not define that event kind, so the key cannot be registered for it and Lock does not
-    accept the records. Until Lock adds support, setting `fido2TraceEnabled` to `true` builds, signs and sends
-    records, but none are stored on Lock.
+    The producer's key must be registered on Lock with `FIDO_CEREMONY` in its `authorized_event_kinds`. Lock
+    rejects a record whose key is not authorized for that kind. See the
+    [rules for `FIDO_CEREMONY`](../lock/trace.md#fido-ceremony-records).
 
 ## Configuration
 
@@ -353,8 +352,8 @@ Every record carries a signed `kid` member that tells Lock which registered key 
 records with `400 unknown_producer_key`.
 
 Register the result with `{"kty": "OKP", "crv": "Ed25519", "x": "<output>"}` as described in
-[Register a key](../lock/trace.md#register-a-key). Lock does not yet define the `FIDO_CEREMONY` event kind, so
-registration with that kind cannot succeed until Lock adds it.
+[Register a key](../lock/trace.md#register-a-key), with `"authorized_event_kinds": ["FIDO_CEREMONY"]`. The rules that
+Lock applies to the records are in [FIDO ceremony records](../lock/trace.md#fido-ceremony-records).
 
 ### Register a chain in advance
 
