@@ -699,7 +699,7 @@ A multi-tenant host can pass extra policies with a request, without adding them 
 - otherwise any satisfied `permit`, from either, gives Allow;
 - otherwise Deny.
 
-The Rust API supports custom policies, but the language bindings do not. The unsigned and multi-issuer requests, single and batch, have an optional `custom_policies` field and a `with_custom_policies` builder. A batch applies one set to all its items. The field is not part of the JSON form of a request.
+The Rust API supports custom policies, but the language bindings do not. Every request type has an optional `custom_policies` field and a `with_custom_policies` builder. A batch applies one set to all its items. The field is not part of the JSON form of a request.
 
 ```rust
 let policies = CustomPolicies::compile(
