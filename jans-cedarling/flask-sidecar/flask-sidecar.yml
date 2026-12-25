@@ -138,6 +138,8 @@ components:
     SubjectProperties:
       additionalProperties: true
       properties:
+        cedar_entity_mapping:
+          $ref: '#/components/schemas/EntityMapping'
         tokens:
           items:
             $ref: '#/components/schemas/Token'

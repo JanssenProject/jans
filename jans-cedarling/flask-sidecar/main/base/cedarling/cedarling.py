@@ -17,11 +17,12 @@ limitations under the License.
 import json
 import os
 from dataclasses import asdict
-from cedarling_python import BootstrapConfig
+from cedarling_python import BootstrapConfig, AuthorizeResult
 from cedarling_python import Cedarling
 from cedarling_python import (
     EntityData,
     AuthorizeMultiIssuerRequest,
+    RequestUnsigned,
     AuthorizeOptions,
     MultiIssuerAuthorizeResult,
     TokenInput,
@@ -31,11 +32,12 @@ from main.logger import logger
 from flask import Flask
 import typing as _t
 from main.domain.entities.authzen import (
+    CedarlingMultiIssuerRequest,
     CedarlingRequest,
     Decision,
     Resource,
     TraceCorrelation,
-    Context,
+    Principal,
 )
 
 DictType = _t.Dict[str, _t.Any]
@@ -72,34 +74,29 @@ def resolve_trace_workload_id(
 
 
 class CedarlingInstance:
-    def __init__(self, app=None):
-        self._bootstrap_config: str | None
-        self._cedarling: Cedarling
-        self.trace_workload_id = DEFAULT_TRACE_WORKLOAD_ID
-        self._is_shut_down = False
-        if app is not None:
-            self.init_app(app)
-
-    def init_app(self, app: Flask):
-        self._bootstrap_config = app.config.get("CEDARLING_BOOTSTRAP_CONFIG", None)
-        self.debug_response: bool = app.config.get("SIDECAR_DEBUG_RESPONSE", False)
-        self.trace_workload_id = resolve_trace_workload_id(
-            app.config.get("SIDECAR_TRACE_WORKLOAD_ID"), self._bootstrap_config
-        )
-        app.extensions = getattr(app, "extensions", {})
-        app.extensions["cedarling_client"] = self
-        self.initialize_cedarling()
+    def __init__(
+        self,
+        bootstrap_config: str | None = None,
+        trace_workload_id=DEFAULT_TRACE_WORKLOAD_ID,
+        debug_response: bool = False,
+    ):
+        self.bootstrap_config: str | None = bootstrap_config
+        self.trace_workload_id: str = trace_workload_id
+        self.debug_response: bool = debug_response
+        self._cedarling: Cedarling | None = None
+        self._is_shut_down: bool = False
 
     def initialize_cedarling(self):
-        if self._bootstrap_config is None:
+        if self.bootstrap_config is None:
             logger.info("Loading bootstrap from environment")
             bootstrap_config = BootstrapConfig.from_env()
         else:
-            bootstrap_config = BootstrapConfig.load_from_json(self._bootstrap_config)
+            bootstrap_config = BootstrapConfig.load_from_json(self.bootstrap_config)
         self._cedarling = Cedarling(bootstrap_config)
+        self._is_shut_down = False
 
     def shut_down(self) -> None:
-        cedarling = getattr(self, "_cedarling", None)
+        cedarling = self._cedarling
         if cedarling is None or self._is_shut_down:
             return
         self._is_shut_down = True
@@ -108,8 +105,17 @@ class CedarlingInstance:
         except Exception as e:
             logger.warning(f"Exception during cedarling shutdown: {e}")
 
-    def get_cedarling_instance(self) -> Cedarling:
+    def get_cedarling_instance(self) -> Cedarling | None:
         return self._cedarling
+
+    def generate_principal(self, principal: Principal) -> EntityData:
+        principal_entity_dict = {
+            "cedar_entity_mapping": asdict(principal.cedar_entity_mapping)
+        }
+        for key in principal.attributes.keys():
+            principal_entity_dict[key] = principal.attributes[key]
+        principal_entity = EntityData.from_dict(principal_entity_dict)
+        return principal_entity
 
     def generate_resource(self, resource: Resource) -> EntityData:
         resource_entity_dict = {
@@ -121,10 +127,15 @@ class CedarlingInstance:
         return resource_entity
 
     def generate_report(
-        self, authorize_response: MultiIssuerAuthorizeResult, report: str
+        self,
+        authorize_response: MultiIssuerAuthorizeResult | AuthorizeResult,
+        report: str,
     ) -> _t.List[str]:
         result = []
-        response = authorize_response.response()
+        if isinstance(authorize_response, MultiIssuerAuthorizeResult):
+            response = authorize_response.response()
+        else:
+            response = authorize_response.response
         diagnostic = response.diagnostics
         if report == "reason":
             for reason in diagnostic.reason:
@@ -157,7 +168,9 @@ class CedarlingInstance:
             )
         )
 
-    def authorize(self, request: CedarlingRequest) -> Decision:
+    def authorize_multi_issuer(self, request: CedarlingMultiIssuerRequest) -> Decision:
+        if self._cedarling is None:
+            return Decision(decision=False, context={})
         action_entity = request.action
         resource = request.resource
         resource_entity = self.generate_resource(resource)
@@ -178,6 +191,76 @@ class CedarlingInstance:
                 options=self.authorize_options(request.trace),
             )
             authorize_result = self._cedarling.authorize_multi_issuer(cedarling_request)
+        except Exception as e:
+            if self.debug_response:
+                context_dict["id"] = "-1"
+                context_dict["reason_admin"] = {"Exception": f"{e}"}
+            logger.info(f"Exception during cedarling authorize: {e}")
+            return Decision(decision=False, context=context_dict)
+        request_id = None
+        policy_store_id = None
+        policy_store_version = None
+        trace_record_status = None
+        try:
+            request_id = authorize_result.request_id()
+            decision_log = self._cedarling.get_logs_by_request_id_and_tag(
+                request_id, "Decision"
+            )
+            entry = next(
+                (log for log in decision_log if log.get("policystore_id")),
+                None,
+            )
+            if entry is not None:
+                policy_store_id = entry.get("policystore_id")
+                policy_store_version = entry.get("policystore_version")
+            trace_record_status = next(
+                (
+                    log["trace_record_status"]
+                    for log in decision_log
+                    if log.get("trace_record_status")
+                ),
+                None,
+            )
+        except Exception as e:
+            logger.warning(f"Failed to retrieve logs: {e}")
+        authorize_bool = authorize_result.is_allowed()
+        context_dict = {}
+        if self.debug_response:
+            authorize_reason = self.generate_report(authorize_result, "reason")
+            authorize_error = self.generate_report(authorize_result, "error")
+            context_dict["reason_admin"] = {
+                "authorize_reason": authorize_reason,
+                "authorize_error": authorize_error,
+            }
+        logger.info(f"Cedarling evaluation result: {authorize_bool}")
+        if request_id is not None:
+            context_dict["request_id"] = request_id
+        if policy_store_id is not None:
+            context_dict["policy_store_id"] = str(policy_store_id)
+        if policy_store_version is not None:
+            context_dict["policy_store_version"] = str(policy_store_version)
+        if request.trace is not None:
+            context_dict["trace_execution_id"] = request.trace.trace_execution_id
+        if trace_record_status is not None:
+            context_dict["trace_record_status"] = str(trace_record_status)
+        result = Decision(decision=authorize_bool, context=context_dict)
+        return result
+
+    def authorize(self, request: CedarlingRequest) -> Decision:
+        if self._cedarling is None:
+            return Decision(decision=False, context={})
+        context_dict = {}
+        try:
+            principal = self.generate_principal(request.principal)
+            resource = self.generate_resource(request.resource)
+            cedarling_request = RequestUnsigned(
+                principal=principal,
+                action=request.action,
+                resource=resource,
+                context=request.context,
+                options=self.authorize_options(request.trace),
+            )
+            authorize_result = self._cedarling.authorize(cedarling_request)
         except Exception as e:
             if self.debug_response:
                 context_dict["id"] = "-1"

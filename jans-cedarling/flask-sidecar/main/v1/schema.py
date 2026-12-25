@@ -52,6 +52,7 @@ class SubjectPropertiesSchema(BaseSchema):
         unknown = INCLUDE
 
     tokens = ma.fields.List(SmartNested(TokenSchema), validate=validate.Length(max=50))
+    cedar_entity_mapping = SmartNested(EntityMappingSchema)
 
 
 class ResourcePropertiesSchema(BaseSchema):

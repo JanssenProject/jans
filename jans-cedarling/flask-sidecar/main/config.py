@@ -17,6 +17,7 @@ limitations under the License.
 import os
 from pathlib import Path
 from main.logger import logger
+from main.base.shared.constants import EvaluationMode
 
 
 def get_instance_path(parent_dir=""):
@@ -64,6 +65,17 @@ class BaseConfig:
 
     SIDECAR_DEBUG_RESPONSE = parse_bool_env("SIDECAR_DEBUG_RESPONSE")
     SIDECAR_TRACE_WORKLOAD_ID = os.getenv("SIDECAR_TRACE_WORKLOAD_ID")
+    SIDECAR_EVALUATION_MODE = os.getenv(
+        "SIDECAR_EVALUATION_MODE", EvaluationMode.MULTI_ISSUER
+    )
+    if (
+        SIDECAR_EVALUATION_MODE != EvaluationMode.MULTI_ISSUER
+        and SIDECAR_EVALUATION_MODE != EvaluationMode.AUTHORIZE
+    ):
+        logger.error(
+            f"Unsupported value of SIDECAR_EVALUATION_MODE: {SIDECAR_EVALUATION_MODE}"
+        )
+        exit(1)
 
 
 class TestingConfig(BaseConfig):
