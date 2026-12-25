@@ -7,45 +7,54 @@ tags:
   - Cedarling
 ---
 
-# Authorization Using Cedarling
+# Authorization with Cedarling
 
 The **Policy Store** contains the Cedar Policies, Cedar Schema, and optionally, a list of the
 Trusted IDPs. The Cedarling loads its Policy Store during initialization from a local directory or
 Cedar Archive (`.cjar`), from inline YAML, or as a `.cjar` fetched via HTTPS (see
 [Policy Store Formats](./cedarling-policy-store.md#policy-store-formats)). In enterprise
-deployments, the Cedarling can retrieve its Policy Store from a Jans Lock Server OAuth protected
-endpoint.
+deployments, Cedarling can retrieve its Policy Store from a Jans Lock Server endpoint
+protected by OAuth 2.0.
 
-Developers need to define Cedar Schema that makes sense for their application. For example, a
-developer writing a customer support application might define an "Issue" Resource and Actions like
-"Reply" or "Close". Once the schema is defined, developers can author policies to model the fine
-grain access controls needed to implement the business rules of their application. The easiest way
-to define schema and policies is to use the [AgamaLab](https://cloud.gluu.org/agama-lab) Policy
-Designer. This is a free developer tool hosted by [Gluu](https://gluu.org).
+Developers define a Cedar schema for their app. For example, a customer support
+app might define an `Issue` resource with actions such as `Reply` or `Close`.
+Developers then write policies to control access according to the app's
+business rules. To define the schema and policies, use the
+[AgamaLab](https://cloud.gluu.org/agama-lab) Policy Designer, a free developer
+tool hosted by [Gluu](https://gluu.org).
 
 ![Diagram showing Cedarling authorization flow: tokens and a resource become entities that a policy evaluates](../../assets/cedarling/cedarling-authz.png)
 
-The tokens, the Action, and the Resource are sent in the authz request, along with an optional
-Context. The Cedarling validates each token and turns it into a Cedar entity under
-`context.tokens`, named after its trusted issuer and token type (for example
-`context.tokens.bar_access_token`). The Resource
-becomes a Cedar entity too. Policies then compare token claims with resource attributes: in the
-diagram, the access token lists the customers the caller supports, and the policy allows the
-request because the ticket belongs to one of them. When the application has already authenticated
-the caller, it can pass an asserted principal instead of tokens (see
-[Unsigned Authorization](#unsigned-authorization-authorize)).
+The caller sends tokens, an action, and a resource in the authorization
+request, along with optional context. Cedarling validates each token and
+constructs a Cedar entity under `context.tokens` using the issuer name and
+token type (for example, `context.tokens.bar_access_token`).
+Cedarling also constructs an entity for the resource.
 
-Policies can express RBAC conditions, ABAC conditions, or both. For example, a policy may allow
-Admins to access a "private" Resource from the private network during business hours. "Admins" is
-the role, read from a token claim such as `role` or `memberOf`, and the other conditions are ABAC.
+Policies compare token claims with resource attributes. In the diagram,
+the access token lists the customers the caller supports. The policy allows
+the request because the ticket belongs to one of those customers.
 
-The OIDC `id_token` JWT represents a Person authentication event. The access token JWT represents a
-Workload authentication event. These tokens contain other interesting contextual data. The `id_token`
-tells you who authenticated, when they authenticated, how they authenticated, and optionally other
-claims like the User's roles. An OAuth access token can tell you information about the Workload that
-obtained the JWT, its extent of access as defined by the OAuth Authorization Server (_i.e._ the
-values of the `scope` claim), or other claims--domains frequently enhance the access token to
-contain business specific data needed for policy evaluation.
+When the app has already authenticated the caller, it can pass an asserted
+principal instead of tokens (see
+[Unsigned authorization](#unsigned-authorization-authorize)).
+
+Policies can combine RBAC and ABAC conditions. For example, a policy may
+allow administrators to access a private resource from the private network
+during business hours. The administrator role comes from a token claim
+such as `role` or `memberOf`. The network and time requirements are ABAC
+conditions.
+
+The OIDC `id_token` JWT represents a user authentication event. The access
+token JWT can provide information about the workload.
+
+The `id_token` can identify the authenticated user and provide details about
+the authentication event, such as its time and method. It may also contain
+claims about the user's roles.
+
+An OAuth 2.0 access token can describe the workload that obtained the JWT
+and its permissions through the `scope` claim. Access tokens may also
+contain business-specific claims for policy evaluation.
 
 ## Which authorization method should I use?
 
@@ -53,54 +62,88 @@ Cedarling provides two authorization methods. Choose the one that fits your depl
 
 | | `authorize_multi_issuer` | `authorize` |
 |---|---|---|
-| **When to use** | You have JWT tokens from trusted IDPs and want Cedarling to validate them | Your application has already authenticated the principal and wants to pass raw entity data directly |
-| **JWT validation** | Yes — signature and status validation; `exp`/`nbf` are checked when present and required when listed in `required_claims` | No — accepts raw entity data as-is |
-| **Principal source** | None — validated tokens become entities in `context.tokens` | Supplied directly by the application |
-| **Typical scenarios** | Production apps with OIDC/OAuth IDPs, federation, API gateways | Workloads and agents whose identity the host system already established, service-to-service with upstream verification, custom auth flows |
-| **Security model** | Higher — Cedarling independently verifies token authenticity | Lower — trusts the calling application |
-| **Recommended for** | Most production deployments | Production deployments where authorization inputs are provided by the client application; prototyping without an IDP |
+| **When to use** | Your app provides JWTs or custom non-JWT tokens for authorization | Your app has already established the principal's identity and provides entity data directly |
+| **Token validation** | Cedarling validates JWTs. A registered custom token processor validates custom payloads. | The calling app must check authentication inputs. |
+| **Principal source** | No explicit principal. Validated tokens become entities in `context.tokens`. | Supplied by the app, or omitted for partial evaluation |
+| **Typical scenarios** | Production apps with OIDC/OAuth 2.0 IDPs, federation, API gateways | Workloads and agents whose identity the host system already established, service-to-service with upstream verification, custom auth flows |
+| **Security model** | Trusts claims from validated JWTs or registered custom token processors | Trusts entity data supplied by the calling app |
+| **Recommended for** | Applications that require token-based authorization | Applications that establish identity and construct authorization inputs outside Cedarling |
 
-## Multi-Issuer Authorization (authorize_multi_issuer) — Recommended
+## Multi-issuer authorization (`authorize_multi_issuer`, recommended)
 
-The `authorize_multi_issuer` method enables authorization decisions based on multiple JWT tokens from different issuers in a single request. This is the recommended method for most production deployments.
+The `authorize_multi_issuer` method evaluates authorization requests using tokens
+from one or more issuers. It supports JWTs and custom non-JWT tokens.
 
-This method does **not** use a principal entity — authorization decisions are based solely on token claims placed in the context. Each validated token becomes a Cedar entity accessible via `context.tokens.{issuer_name}_{token_type}`.
+Cedarling evaluates policies using token entities in `context.tokens`, the requested action, resource, and other context attributes. Policies for
+multi-issuer authorization leave the principal unconstrained.
 
-### Key Features
+See [Cedar Schema for Multi-Issuer Actions](./cedarling-multi-issuer.md#cedar-schema-for-multi-issuer-actions)
+for the action schema and principal requirements.
+
+For JWTs, the token's `mapping` must match a token type declared in the policy store's [`trusted-issuers.json`](./cedarling-policy-store.md#trusted-issuersjson).
+The JWT's `iss` claim must match the configured issuer. See [JWT Validation](./cedarling-jwt-validation.md#validation-requirements) for validation requirements.
+
+### Key features
 
 | Feature                | Description                                             |
 | ---------------------- | ------------------------------------------------------- |
-| Token Sources          | Multiple issuers supported                              |
+| Token Sources          | Supports more than one issuer                             |
 | Token Types            | Flexible with explicit mapping                          |
 | Context Structure      | Individual token entities in `context.tokens`           |
 | Use Case               | Federation, API gateways, multi-issuer apps             |
 | Policy Context Access  | `context.tokens.{issuer}_{token_type}`                  |
 
-### How It Works
+### How it works
 
 1. **Token Input**: Developers provide an array of `TokenInput` objects, each containing:
-   - `mapping`: The Cedar entity type (e.g., "Jans::Access_Token", "Acme::DolphinToken")
-   - `payload`: The JWT token string
+    - `mapping`: The Cedar entity type (for example, `Jans::Access_Token`, `Acme::DolphinToken`)
+    - `payload`: The JWT token string, or the raw payload of a [custom (non-JWT) token](#custom-tokens-without-jwts)
 
-2. **Token Validation**: Each token is validated using the existing Cedarling JWT validation capabilities:
-   - Signature verification
-   - Expiration and time-based validation
-   - Status list validation (if configured)
-   - Only tokens from trusted issuers are processed
+2. **Token Validation**: Cedarling selects the processing path based on the token's `mapping` in the policy store:
 
-3. **Entity Creation**: Each valid token becomes a Cedar entity with:
-   - Token metadata (type, jti, issuer, exp, validated_at)
-   - JWT claims stored as entity tags
-   - All claims stored as Sets of strings by default for consistency
+    - JWTs: Cedarling validates tokens according to the configured [JWT validation](./cedarling-jwt-validation.md) requirements.
+      Cedarling does not automatically check the `aud` claim against an expected audience. Apps can enforce audience
+      requirements through Cedar policies or their own validation.
+    - Custom tokens: A registered `CustomTokenProcessor` validates the payload and returns claims for entity construction.
 
-4. **Context Building**: Valid tokens are organized into a `tokens` collection with predictable naming:
-   - Field naming: `{issuer_name}_{token_type}`
-   - Example: `context.tokens.acme_access_token`, `context.tokens.google_id_token`
-   - Issuer name comes from trusted issuer metadata or JWT iss claim
+    Cedarling drops tokens that fail validation.
 
-5. **Policy Evaluation**: Policies evaluate based on token entities in context without requiring a principal
+3. **Entity Creation**: Cedarling constructs a Cedar entity for each
+   token that passes processing.
 
-### Example Usage
+    - Cedarling stores metadata for each token in the attributes `token_type`,
+      `jti`, `iss`, `exp`, and `validated_at`, where applicable.
+    - For JWTs, `iss` references the issuer's `TrustedIssuer` entity.
+      For custom tokens, `iss` is the lowercased issuer name as a string.
+    - Cedarling stores JWT claims other than `iss`, `jti`, and `exp` as
+      entity tags of type `Set<String>`.
+
+    See [Token Entities](./cedarling-entities.md#token-entities)
+    for attribute mapping and tag access.
+
+4. **Context Building**: Cedarling groups valid token entities under `context.tokens`:
+    - Field naming: `{issuer_name}_{token_type}`
+    - Example: `context.tokens.acme_access_token`, `context.tokens.google_id_token`
+    - The issuer name comes from the policy store entry that declares the mapping,
+      not from the token's `iss` claim (see [Naming token fields](#token-collection-naming-convention)).
+
+5. **Policy Evaluation**: Cedarling checks policies against token entities
+   in the context without requiring a principal.
+
+### Request fields
+
+| Field | Required | Meaning |
+|---|---|---|
+| `tokens` | yes | Array of `TokenInput` objects (`mapping`, `payload`). Must not be empty. |
+| `resource` | yes | Resource entity, as `cedar_entity_mapping` plus attributes. |
+| `action` | yes | Cedar action UID, for example `Jans::Action::"Read"`. |
+| `context` | no | JSON object. A value of another type fails the call. |
+| `options` | no | Per-call metadata such as the [TRACE context](#authorization-options-and-trace-context). |
+
+Cedarling drops tokens whose `mapping` or `payload` is empty or consists entirely of whitespace.
+When authorization returns a result, Cedarling reports these tokens as `invalid_input` in `dropped_tokens`.
+
+### Example usage
 
 ```js
 const bootstrap_config = {...};
@@ -150,8 +193,50 @@ if (result.decision) {
   console.log("Access denied");
 }
 ```
+### Result
 
-### Policy Examples
+The multi-issuer authorization result contains:
+
+- `decision`: `true` for Allow and `false` for Deny.
+- `request_id`: the identifier used to retrieve decision logs.
+- `response`: the Cedar authorization response.
+- `dropped_tokens`: tokens excluded from the authorization decision.
+
+The following example shows the serialized Rust result:
+
+```json
+{
+  "decision": true,
+  "request_id": "...",
+  "response": {
+    "decision": "allow",
+    "reason": ["policy1"],
+    "errors": []
+  },
+  "dropped_tokens": [
+    {
+      "mapping": "Acme::DolphinToken",
+      "index": 2,
+      "reason": {
+        "kind": "jwt_validation_failed",
+        "message": "JWT validation failed"
+      }
+    }
+  ]
+}
+```
+
+The `index` is the zero-based position of the token in the request's
+`tokens` array. The serialized Rust result omits `dropped_tokens` when
+Cedarling accepts every token.
+
+Applications should inspect `dropped_tokens` regardless of the
+authorization decision.
+
+See [Inspecting dropped tokens](./cedarling-multi-issuer.md#inspecting-dropped-tokens)
+for drop reasons and binding-specific access methods.
+
+### Policy examples
 
 Policies for multi-issuer authorization reference tokens directly in the context:
 
@@ -205,16 +290,19 @@ The key is derived once, when the policy store loads, from the
 `trusted-issuers.json` entry the token's `mapping` names. The token's `iss` claim
 plays no part in it.
 
-**Step 1 — Issuer**: the entry's `issuer`, lowercased (e.g. `"Acme"` --> `acme`).
+**Step 1: Issuer**: Convert the configured `issuer` name to lowercase (for example, `Acme` becomes `acme`). The issuer name
+is also the namespace of the issuer's `TrustedIssuer` entity (`Acme::TrustedIssuer`).
 
-**Step 2 — Token Type Simplification**:
+See the `issuer` field in [`trusted-issuers.json`](./cedarling-policy-store.md#trusted-issuersjson) for issuer naming requirements.
+
+**Step 2: Token Type Simplification**:
 
 1. Take the `mapping` field from the `TokenInput` (e.g., `"Jans::Access_Token"`)
 2. Split by the Cedar namespace separator `::` and take only the **last segment**
 3. Convert to **lowercase**
 4. Underscores within the token type name are preserved
 
-**Step 3 — Combine** with `_`:
+**Step 3: Combine** with `_`:
 
 ```text
 {lowercase_issuer}_{simplified_token_type}
@@ -243,17 +331,44 @@ context.tokens.acme_access_token.hasTag("scope")
 
 ### Error Handling
 
-**Graceful Token Validation Failures**:
+**Token Validation Failures**:
 
-- Invalid tokens are ignored and logged
-- Authorization continues with remaining valid tokens
-- At least one valid token is required for authorization to proceed
+- Cedarling drops tokens that fail validation or entity construction.
+- Authorization requires at least one token entity.
+- If Cedarling cannot construct any token entities, the call fails with `TokenValidationFailed`.
+
+See [Inspecting dropped tokens](./cedarling-multi-issuer.md#inspecting-dropped-tokens)
+for token drop reasons.
 
 **Non-Deterministic Token Detection**:
 
 - Only one token per mapping is used: the first accepted one
 - Later tokens for the same mapping are dropped as `duplicate_token` and logged
 - This prevents ambiguous policy evaluation
+
+**Dropped tokens and `forbid` policies**:
+
+A `forbid` policy that depends on a dropped token may fail to match.
+If another policy permits the request, the authorization decision can
+be Allow. When access requires a specific token, use a `forbid` policy
+to deny the request if that token is absent.
+
+See [Token failures and `forbid` policies](./cedarling-multi-issuer.md#token-failures-and-forbid-policies)
+for an example.
+
+### Custom tokens without JWTs
+
+Multi-issuer authorization supports custom tokens, such as opaque tokens and API
+keys. This feature is available through the native Rust API and blocking client.
+
+Cedarling routes tokens whose `mapping` matches a custom issuer configuration
+to a registered `CustomTokenProcessor`. The processor validates the payload
+and returns claims. Cedarling uses these claims to construct a token entity
+under `context.tokens.{issuer}_{token_type}`.
+
+See [Custom (Non-JWT) Token Processing](./cedarling-multi-issuer.md#custom-non-jwt-token-processing)
+for issuer configuration, processor registration, timeout configuration, and
+failure handling.
 
 ### Use Cases
 
@@ -269,11 +384,12 @@ Cedarling simplifies context creation by automatically including certain entitie
 
 **For `authorize`:**
 
-Entities are added based on the Cedar schema's context requirements for the requested action. If the schema defines that an action's context includes a `user` field of type `User`, Cedarling will automatically populate it from the built entities. Typically:
-
-- User Entity
-- Workload Entity
-- Resource Entity
+Cedarling uses the requested action's context type in the Cedar schema to populate entity references that match the request principal's entity
+type. For example, if the schema declares a `user` context attribute of type `User` and the request principal is a `User`, Cedarling populates
+`context.user` with a reference to that principal.
+Cedarling does not automatically construct other principal entities. The resource is available through the Cedar `resource` variable and is
+not automatically added to the context.
+If Cedarling cannot populate a required entity reference, context construction fails.
 
 **For `authorize_multi_issuer`:**
 
@@ -284,13 +400,32 @@ All validated token entities are placed under the `context.tokens` namespace. Ea
 **Both methods** also include:
 
 - Any [default entities](./cedarling-policy-store.md#default-entities) defined in the policy store
-- Any data pushed via the [Context Data API](../tutorials/cedarling-getting-started.md#context-data-api) under `context.data`
+- Any data pushed via the [Context Data API](../tutorials/cedarling-getting-started.md#context-data-api) under `context.data`. The `data` key exists when Cedarling has pushed context data. Policies should check `context has data` before accessing its fields.
+
+When using the Context Data API with schema validation, define the `data` attribute in the action's context schema according to the
+structure of the pushed data. Declare it optional if pushed data may be absent.
 
 **Entity merging automatically resolves conflicts**, ensuring that default entities take precedence over request entities when UIDs match.
 
-### Example Policy
+**Context merging:** Cedarling merges the request `context` with
+automatically generated context entries. Duplicate top-level keys cause
+a `KeyConflict` error. Cedarling does not overwrite existing values.
 
-Below is an example policy schema that illustrates how entities are used:
+The request `context` must not contain keys that Cedarling adds:
+
+- `tokens` in multi-issuer authorization.
+- `data` when the Context Data API contains pushed data.
+- Attributes populated with entity references from the schema in unsigned
+  authorization.
+
+**Without a schema:** In unsigned authorization, Cedarling does not automatically add schema-based entity references to the context.
+Multi-issuer authorization still adds token entity references under `context.tokens`, including `total_token_count`.
+
+Both methods keep the request context and add `context.data` when pushed data exists.
+
+### Example schema
+
+The following schema shows how to define entities for authorization:
 
 ```cedarschema
 // Jans namespace: shared infrastructure types used across namespaces.
@@ -309,7 +444,7 @@ namespace Acme {
     issuer_entity_id: Jans::Url
   };
 
-  entity Access_token = {
+  entity Access_Token = {
     aud?: String,
     exp?: Long,
     iat?: Long,
@@ -320,7 +455,7 @@ namespace Acme {
     validated_at?: Long
   } tags Set<String>;
 
-  entity id_token = {
+  entity Id_Token = {
     acr?: String,
     aud?: Set<String>,
     exp?: Long,
@@ -336,20 +471,11 @@ namespace Acme {
 
 // MyApp namespace: your business entities, principals, resources, and actions.
 namespace MyApp {
-  entity Role;
-
-  entity User in [Role] = {
+  entity User = {
     country: String,
     email: String,
     sub: String,
     username: String
-  };
-
-  entity Workload = {
-    client_id: String,
-    iss: Acme::TrustedIssuer,
-    name: String,
-    org_id: String
   };
 
   entity Issue = {
@@ -357,25 +483,30 @@ namespace MyApp {
     org_id: String
   };
 
+  // Placeholder principal type for multi-issuer actions. Cedarling never creates it.
+  entity Any;
+
+  // authorize: Cedarling fills `user` with the request principal.
   action "Update" appliesTo {
-    principal: [Role, Workload, User],
+    principal: [User],
     resource: [Issue],
     context: {
-      access_token: Acme::Access_token,
       time: Long,
-      user: User,
-      workload: Workload
+      user: User
     }
   };
 
+  // authorize_multi_issuer: Cedarling fills `tokens` with the validated tokens.
   action "View" appliesTo {
-    principal: [Role, Workload, User],
+    principal: [Any],
     resource: [Issue],
     context: {
-      access_token: Acme::Access_token,
       time: Long,
-      user: User,
-      workload: Workload
+      tokens: {
+        acme_access_token?: Acme::Access_Token,
+        acme_id_token?: Acme::Id_Token,
+        total_token_count: Long
+      }
     }
   };
 }
@@ -383,13 +514,13 @@ namespace MyApp {
 
 This example uses three namespaces to illustrate how they can be organized:
 
-- **`Jans`** — shared infrastructure types (`Url`) managed by Cedarling
-- **`Acme`** — trusted issuer and token entities for a specific IDP. Token entities use `tags Set<String>` to enable claim-based access in policies (e.g., `hasTag("scope")`, `getTag("scope")`)
-- **`MyApp`** — your application's business entities (`User`, `Role`, `Issue`), principals, resources, and actions
+- **`Jans`**: shared infrastructure types (`Url`) managed by Cedarling
+- **`Acme`**: trusted issuer and token entities for a specific IDP. Token entities use `tags Set<String>` to enable claim-based access in policies (for example, `hasTag("scope")` and `getTag("scope")`)
+- **`MyApp`**: your app's business entities (`User`, `Issue`), principals, resources, and actions
 
-Cross-namespace references use fully qualified names (e.g., `Jans::Url`, `Acme::TrustedIssuer`, `Acme::Access_token`). You can use as many namespaces as makes sense for your domain.
+Cross-namespace references use fully qualified names (for example, `Jans::Url`, `Acme::TrustedIssuer`, and `Acme::Access_Token`). Define namespaces according to your domain. See [Schema Requirements](./cedarling-multi-issuer.md#schema-requirements) for the token entity and `tokens` context requirements.
 
-With this schema, you only need to provide the fields that are not automatically included. For instance, to define the `time` in the context:
+With this schema, Cedarling fills `context.user` for the `Update` action and `context.tokens` for the `View` action. The request supplies the remaining fields. For instance, to define the `time` in the context:
 
 ```js
 let context = {
@@ -439,25 +570,66 @@ let input = {
 let result = await cedarling.authorize(JSON.stringify(input));
 ```
 
-The `principal` field uses `cedar_entity_mapping` to define its Cedar entity type and ID. All other fields become entity attributes.
+The `principal` and `resource` fields use `cedar_entity_mapping` to specify the Cedar entity type and ID. The remaining fields
+provide the entity attribute values. Cedarling constructs entity attributes according to the Cedar schema when available. Without a schema, Cedarling infers attribute types from the supplied JSON values. See [Entity Mappings](./cedarling-entities.md#entitydata-structure) for attribute mapping and type conversion rules.
 
-The result contains a single Cedar response:
+| Field | Required | Meaning |
+|---|---|---|
+| `principal` | no | Principal entity, as `cedar_entity_mapping` plus attributes. See [Optional principal and partial evaluation](#optional-principal-and-partial-evaluation). |
+| `action` | yes | Cedar action UID, for example `Jans::Action::"View"`. |
+| `resource` | yes | Resource entity, as `cedar_entity_mapping` plus attributes. |
+| `context` | yes | JSON object. Pass `{}` when there is nothing to add. |
+| `options` | no | Per-call metadata such as the [TRACE context](#authorization-options-and-trace-context). |
 
-```js
+### Result
+
+The following example shows the serialized Rust authorization result:
+
+```json
 {
-  decision: true,           // Boolean decision (Allow = true, Deny = false)
-  request_id: "...",        // Tracing ID
-  response: { ... }         // Cedar Response with decision() and diagnostics()
+  "decision": true,
+  "request_id": "...",
+  "response": {
+    "decision": "allow",
+    "reason": ["policy1"],
+    "errors": []
+  }
 }
 ```
 
+- `decision`: `true` for Allow and `false` for Deny.
+- `request_id`: the identifier used to retrieve request logs when using
+  the memory logger.
+- `response`: the Cedar authorization response. It contains the decision
+  and policy IDs that determined it. It also includes policy evaluation errors.
+
+See [Authz Result](./cedarling-interfaces.md#authz-result) for result
+fields and diagnostic methods.
+
+### Error handling
+
+The call returns an error if Cedarling cannot construct the authorization
+request or if the request fails validation.
+Examples include:
+
+- An invalid Cedar action UID.
+- Failure to construct the principal or resource entity.
+- Failure to construct the authorization context.
+- Entities or requests that fail schema validation.
+
+An authorization error differs from a Deny decision. Applications
+must handle both outcomes without granting access.
+
+For batch authorization errors, see [Failure Model](#failure-model).
+
 ### Optional principal and partial evaluation
 
-The `principal` field is optional. When omitted, Cedarling uses Cedar's partial evaluator to evaluate the request against all policies.
+The `principal` field is optional. When omitted, Cedarling uses Cedar's partial evaluator with an unknown principal.
 
-- Policies whose scope and conditions do not depend on the principal can still resolve to `Allow` even without a principal.
-- Policies that do depend on the principal produce _residuals_ — partially-evaluated expressions that cannot decide without the missing principal information.
-- If any residual policy could otherwise permit the request, Cedarling **fails closed** and returns `Decision::Deny`. The IDs of the residual policies are surfaced in `diagnostics().reason()` so the caller can see which policies were blocked by the missing principal.
+- Policies that do not depend on the principal can still contribute   to a concrete authorization decision.
+- Policies that cannot be fully evaluated may produce residual   policies.
+- If partial evaluation cannot determine a concrete decision, Cedarling returns `Decision::Deny`. Both unresolved `permit` and
+  `forbid` policies can prevent a concrete decision. Cedarling includes the residual policy IDs in the response diagnostics.
 
 This is useful for evaluating purely context- or resource-driven policies (for example, token-based decisions handed off by an upstream layer) without forcing the caller to synthesize a placeholder principal. The same partial-evaluation path is used internally by `authorize_multi_issuer`.
 
@@ -493,19 +665,24 @@ let request = RequestUnsigned {
     action: "Jans::Action::\"View\"".to_string(),
     resource: issue_entity,
     context: json!({ "ip_address": "54.9.21.201" }),
+    options: AuthorizeOptions::default(),
 };
 let result = cedarling.authorize(request).await?;
 ```
 
 The corresponding schema action must declare a placeholder principal entity type in its `appliesTo` (Cedar rejects an empty `principal: []` list at schema parse time), and policies must not constrain the principal. See the [multi-issuer schema notes](./cedarling-multi-issuer.md#cedar-schema-for-multi-issuer-actions) for details — the same rules apply.
 
-## Batch Authorization
+## Batch authorization
 
-Both authorization methods have a batch variant: `authorize_batch` and `authorize_multi_issuer_batch`. Each runs one setup phase (principal build, or JWT + status-list validation) and then evaluates N `{resource, action, context}` items against that shared snapshot.
+Both authorization methods have a batch variant: `authorize_batch` and `authorize_multi_issuer_batch`.
+Unsigned batch authorization constructs the shared principal once, when supplied. Multi-issuer batch authorization processes the shared
+tokens once and constructs their token entities.
+Each item provides its own `resource`, `action`, and `context`. Items in the batch use the shared principal or token entities and the same
+snapshot of data pushed through the [Context Data API](../tutorials/cedarling-getting-started.md#context-data-api).
 
 Use a batch when a caller needs to authorize a related set of requests as a unit — for example, deciding which N rows in a query result the current principal may see. Compared to N separate calls, the batch amortizes token validation and entity construction across every item.
 
-### Request Shape
+### Request shape
 
 Both variants share a common `BatchItem`:
 
@@ -517,7 +694,8 @@ Both variants share a common `BatchItem`:
 }
 ```
 
-`context` is optional and defaults to `{}`; explicit non-object values are rejected.
+`context` is optional and defaults to `{}`. If any item contains a `context` value that is not a JSON object, batch validation fails
+with `InvalidItemContext`, which identifies the invalid item's index. See [Failure Model](#failure-model).
 
 `BatchAuthorizeUnsignedRequest`:
 
@@ -531,7 +709,7 @@ Both variants share a common `BatchItem`:
 { "tokens": [ { "mapping": "Jans::Access_Token", "payload": "..." } ], "items": [ /* BatchItem, ... */ ] }
 ```
 
-### Response Shape
+### Response shape
 
 ```json
 {
@@ -544,7 +722,12 @@ Both variants share a common `BatchItem`:
 }
 ```
 
-Each slot is `Ok(AuthorizeResult)` (Cedar reached a decision) or `Err(BatchItemError)` (item couldn't be built). `results[i]` corresponds to `items[i]` — including `Err` slots. `batch_id` (UUIDv7) is stamped on every per-item decision-log entry; retrieve them via `LogStorage::get_logs_by_request_id(batch_id.to_string())`. Each binding wraps the `Ok`/`Err` split in an idiomatic shape — see [per-binding tutorials](../tutorials/).
+Each result is either `Ok(AuthorizeResult)`, containing an authorization decision, or `Err(BatchItemError)`, containing
+an item-level error. The position of each result corresponds to the position of its request item.
+An `Ok` result contains its own `request_id`. The corresponding decision log includes that ID and the shared `batch_id`.
+Multi-issuer batch authorization includes the same dropped token information in each `Ok` result.
+See the [per-binding tutorials](../tutorials/) for binding-specific response formats and [Decision Log](./cedarling-logs.md#decision-log)
+for log fields and retrieval.
 
 ### `BatchItemError` variants
 
@@ -552,20 +735,20 @@ Each slot is `Ok(AuthorizeResult)` (Cedar reached a decision) or `Err(BatchItemE
 |---|---|
 | `action_parse` | `action` didn't parse as a Cedar `EntityUid`. |
 | `resource_build` | `resource` `EntityData` failed to build a Cedar entity. |
-| `context_build` | Per-item `context` couldn't be built. |
-| `principal_build` | Unsigned role-entity build failed. |
+| `context_build` | Cedarling could not construct the item's `context`, for example because of a conflicting key. |
+| `principal_build` | Principal entity construction error. In unsigned batch authorization, shared principal construction occurs before item evaluation. A failure at that stage fails the entire batch. |
 | `schema_validation` | Assembled `Entities` failed schema validation. |
-| `multi_issuer_entity` | Multi-issuer resource entity build failed. |
+| `multi_issuer_entity` | Cedarling could not construct the resource entity for multi-issuer authorization. |
 | `request_validation` | Cedar rejected the assembled request against the schema's `appliesTo`. |
 
 Every variant carries a `message` (diagnostic, Cedar-authored — subject to change) and an `item_index` matching the failing item's position; result slots preserve positional correspondence with the items collection.
 
-### Failure Model
+### Failure model
 
 | Kind | Effect |
 |---|---|
-| **Batch-level** (empty `items`, empty `tokens`, JWT / status-list refresh failure, principal parse) | Returns `Err` at the call level; no `batch_id` issued. |
-| **Per-item** (any variant above) | Surfaces as `Err(BatchItemError)` at `results[i]`; other items unaffected. |
+| **Batch-level** | Returns an error for the entire call without a batch response. Examples include empty `items`, empty `tokens` in a multi-issuer batch, a non-object item `context`, no valid tokens in a multi-issuer batch, shared setup failures, and shared principal construction failures. |
+| **Per-item** | Returns `Err(BatchItemError)` at the corresponding `results[i]` position. Examples include action parsing, resource construction, context construction, entity validation, and request validation failures during item evaluation. Cedarling continues processing the remaining items. |
 
 ### Example
 
@@ -592,7 +775,7 @@ response.results.forEach((r, i) => {
 
 Multi-issuer batch takes `tokens` in place of `principal` — see [Multi-Issuer Authorization](#multi-issuer-authorization-authorize_multi_issuer-recommended) for the token contract.
 
-## Authorize options and TRACE context
+## Authorization options and TRACE context
 
 Every request type (`RequestUnsigned`, `AuthorizeMultiIssuerRequest`, `BatchAuthorizeUnsignedRequest`, `BatchAuthorizeMultiIssuerRequest`) has an optional `options` field. Options carry per-call metadata that is not a Cedar input: they never take part in policy evaluation, so the decision is the same with or without them. In a batch request, `options` applies to the whole call, not to individual items.
 
@@ -602,7 +785,7 @@ The only option today is `trace`, the TRACE execution context of the call. With 
 |---|---|---|
 | `execution_id` | yes | `trace_execution_id` issued by the execution initiator (gateway, PEP, host, agent runtime or scheduler) |
 | `execution_authority` | yes | Authority that issued `execution_id`; always passed together with it |
-| `workload_id` | yes | Stable id of the workload the decision is made for |
+| `workload_id` | yes | Stable ID of the workload associated with the decision |
 | `workload_instance_id` | no | Instance of the workload, when the host distinguishes instances |
 
 Each value is at most 255 characters. A longer value means no record for the decision (`not_emitted_over_limit`).
@@ -682,6 +865,18 @@ request := cedarling_go.RequestUnsigned{
 }
 ```
 
+## Decision logs
+
+When logging is active, Cedarling records authorization decisions with the action, resource, decision, and policy diagnostics.
+Multi-issuer decision logs can include token information and `dropped_tokens` when Cedarling drops tokens.
+
+Batch decision logs include the shared `batch_id`. With TRACE enabled, Cedarling also includes `trace_record_status` in decision logs.
+
+With the memory logger, use `get_logs_by_request_id` to retrieve log entries associated with the `request_id` returned by authorization.
+
+See [Cedarling Audit Logs](./cedarling-logs.md#cedarling-audit-logs) for logging configuration, [Decision Log](./cedarling-logs.md#decision-log)
+for log fields, and [Memory Log interface](./cedarling-logs.md#memory-log-interface) for log retrieval.
+
 ## Policy Introspection
 
 Cedarling also provides methods to discover which policies are potentially applicable to a given authorization request **without executing authorization**. This is useful for:
@@ -690,25 +885,37 @@ Cedarling also provides methods to discover which policies are potentially appli
 - Supporting policy auditing and review workflows
 - Debugging unexpected authorization outcomes by listing candidate policies
 
-Two methods are available, corresponding to the two authorization methods:
+The policy introspection methods are:
 
-- `get_matching_policies_unsigned(principal, actions, resources)` — for unsigned authorization. `principal` is optional (pass `None`/`null`) to list policies that match on action and resource regardless of principal.
-- `get_matching_policies_multi_issuer(tokens, actions, resources)` — for multi-issuer authorization
+- `get_matching_policies_unsigned(principal, actions, resources)`: for unsigned authorization. The `principal` parameter is optional (pass `None` or `null`). Without a principal, policies with a principal constraint do not match.
+- `get_matching_policies_multi_issuer(tokens, actions, resources)`: for multi-issuer authorization. Cedarling validates the tokens first and returns an error if none is valid.
 
-Both return a list of `PolicyMetadata` objects containing the policy `id`, `annotations`, and `source` code.
+Both methods return a list of `PolicyMetadata` objects containing the
+policy `id`, `effect` (permit or forbid), `annotations`, and `source` code.
+
+Cedarling matches the entity types of the principal and resources without
+considering their IDs or attributes. The Rust and Python APIs provide
+these methods.
 
 **Important:** These methods perform scope-level filtering only (principal type, action, resource type). Policies with `when`/`unless` body conditions cannot be pre-evaluated without full context, so the returned set is a superset of truly applicable policies.
 
 See the [Interfaces](./cedarling-interfaces.md#policy-introspection) reference for full API details and examples.
 
-## Policy Annotation Lookup
+## Policy annotation lookup
 
-After an authorization call, the policies that determined the decision are reported by ID in `result.response.diagnostics().reason()`. Cedarling can resolve the Cedar annotations (`@key("value")`) of those policies, for example `@redirect("/upgrade")` or `@tier("premium")` so applications can act on policy metadata without a second policy-store lookup:
+After an authorization call, `result.response.diagnostics().reason()`
+contains the IDs of the policies that determined the decision.
 
-- `annotations_map(policy_ids)` — merges annotations of the given policies into one map (lossy on duplicate keys across policies)
-- `annotation_values(policy_ids, key)` — every value of one annotation key, duplicates preserved
-- `annotations_by_policy(policy_ids)` — annotations grouped by policy ID, loss-free
+Cedarling can resolve annotations (`@key("value")`) for those policies,
+such as `@redirect("/upgrade")` or `@tier("premium")`. Apps can use this
+metadata without another policy store lookup:
 
-Unknown policy IDs are silently skipped. Resolve annotations promptly after the authorization call; a concurrent policy-store refresh may swap the store, dropping IDs that no longer resolve.
+- `annotations_map(policy_ids)`: combines annotations into one map. Duplicate keys across policies may result in lost values.
+- `annotation_values(policy_ids, key)`: returns values for an annotation key, including duplicates.
+- `annotations_by_policy(policy_ids)`: groups annotations by policy ID without losing values.
+
+Cedarling skips unknown policy IDs. Resolve annotations after the
+authorization call to reduce the risk of a concurrent policy store refresh
+invalidating those IDs.
 
 See the [Interfaces](./cedarling-interfaces.md#annotation-lookup) reference for signatures and examples, and [Policy Annotation Patterns](../patterns/annotation-patterns.md) for worked scenarios: labeling what each policy checks, multi-step flows, step-up evidence, and the design constraints behind them.

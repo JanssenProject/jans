@@ -115,7 +115,7 @@ The following diagram is a high-level picture of the Cedarling components:
 * **Observability** records decision and system logs and metrics. With
   [TRACE](./reference/cedarling-trace.md) enabled, it also signs a
   record, as evidence, of each decision whose request carries a
-  [TRACE context](./reference/cedarling-authz.md#authorize-options-and-trace-context). In enterprise deployments, the optional
+  [TRACE context](./reference/cedarling-authz.md#authorization-options-and-trace-context). In enterprise deployments, the optional
   **Lock Server** is the evidence collector: it receives logs, telemetry, and evidence
   for central storage, and can also provide the Policy Store.
 
