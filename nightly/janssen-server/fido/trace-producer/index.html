@@ -2949,10 +2949,9 @@ missing: detecting tail loss needs an independently trusted checkpoint or an exp
 covers the configuration properties and what a record contains.</p>
 <div class="admonition note">
 <p class="admonition-title">Lock dependency</p>
-<p>The producer's key must be registered on Lock with <code>FIDO_CEREMONY</code> in its <code>authorized_event_kinds</code>. The
-current Lock Server does not define that event kind, so the key cannot be registered for it and Lock does not
-accept the records. Until Lock adds support, setting <code>fido2TraceEnabled</code> to <code>true</code> builds, signs and sends
-records, but none are stored on Lock.</p>
+<p>The producer's key must be registered on Lock with <code>FIDO_CEREMONY</code> in its <code>authorized_event_kinds</code>. Lock
+rejects a record whose key is not authorized for that kind. See the
+<a href="../../lock/trace/#fido-ceremony-records">rules for <code>FIDO_CEREMONY</code></a>.</p>
 </div>
 <h2 id="configuration">Configuration<a class="headerlink" href="#configuration" title="Permanent link">#</a></h2>
 <p>All properties are set in the <code>fido2Configuration</code> object, the same place as the Lock audit properties in
@@ -3390,8 +3389,8 @@ openssl<span class="w"> </span>pkey<span class="w"> </span>-pubin<span class="w"
 <code>fido2TraceKeyAlias</code>, so register the key with that exact value as <code>kid</code>. With any other <code>kid</code>, Lock rejects the
 records with <code>400 unknown_producer_key</code>.</p>
 <p>Register the result with <code>{"kty": "OKP", "crv": "Ed25519", "x": "&lt;output&gt;"}</code> as described in
-<a href="../../lock/trace/#register-a-key">Register a key</a>. Lock does not yet define the <code>FIDO_CEREMONY</code> event kind, so
-registration with that kind cannot succeed until Lock adds it.</p>
+<a href="../../lock/trace/#register-a-key">Register a key</a>, with <code>"authorized_event_kinds": ["FIDO_CEREMONY"]</code>. The rules that
+Lock applies to the records are in <a href="../../lock/trace/#fido-ceremony-records">FIDO ceremony records</a>.</p>
 <h3 id="register-a-chain-in-advance">Register a chain in advance<a class="headerlink" href="#register-a-chain-in-advance" title="Permanent link">#</a></h3>
 <div class="admonition note">
 <p class="admonition-title">Server version</p>
@@ -3803,7 +3802,7 @@ cannot be parsed.</p>
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    December 22, 2026
+    December 24, 2026
   </span>
 
     

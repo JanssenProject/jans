@@ -2030,10 +2030,10 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
-  <a href="#binary-columns-for-statistics-status-lists-documents-and-agama" class="md-nav__link">
+  <a href="#binary-columns-for-statistics-status-lists-documents-fido2-and-agama" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Binary columns for statistics, status lists, documents, and Agama
+        Binary columns for statistics, status lists, documents, FIDO2, and Agama
       </span>
     </span>
   </a>
@@ -2471,7 +2471,7 @@ public class SimpleUser implements Serializable {
 schema <a href="https://github.com/JanssenProject/jans/blob/main/jans-linux-setup/jans_setup/schema/jans_schema.json">file</a>. The data types defined in it setup map to DB SQL types based on default <a href="https://github.com/JanssenProject/jans/blob/main/jans-linux-setup/jans_setup/static/rdbm/ldap_sql_data_type_mapping.json">rules</a>.</p>
 <p>It's possible to override default generation rules. For this case there is next <a href="https://github.com/JanssenProject/jans/blob/main/jans-linux-setup/jans_setup/static/rdbm/sql_data_types.json">file</a>.</p>
 <p>Default indexes defined in next files: <a href="https://github.com/JanssenProject/jans/blob/main/jans-linux-setup/jans_setup/static/couchbase/index.json">couchbase_index.json</a>, <a href="https://github.com/JanssenProject/jans/blob/main/jans-linux-setup/jans_setup/static/rdbm/mysql_index.json">mysql_index.json</a>, <a href="https://github.com/JanssenProject/jans/blob/main/jans-linux-setup/jans_setup/static/rdbm/pgsql_index.json">pgsql_index.json</a></p>
-<h3 id="binary-columns-for-statistics-status-lists-documents-and-agama">Binary columns for statistics, status lists, documents, and Agama<a class="headerlink" href="#binary-columns-for-statistics-status-lists-documents-and-agama" title="Permanent link">#</a></h3>
+<h3 id="binary-columns-for-statistics-status-lists-documents-fido2-and-agama">Binary columns for statistics, status lists, documents, FIDO2, and Agama<a class="headerlink" href="#binary-columns-for-statistics-status-lists-documents-fido2-and-agama" title="Permanent link">#</a></h3>
 <p>The SQL schema includes the nullable columns below. For an existing database
 whose schema is managed manually, add the columns in the schema that contains
 these tables before starting the updated services.</p>
@@ -2510,6 +2510,12 @@ these tables before starting the updated services.</p>
 <td><code>BYTEA</code></td>
 </tr>
 <tr>
+<td><code>jansFido2RegistrationEntry</code></td>
+<td><code>jansCosePublicKey</code></td>
+<td><code>BLOB</code></td>
+<td><code>BYTEA</code></td>
+</tr>
+<tr>
 <td><code>adsPrjDeployment</code></td>
 <td><code>adsPrjAssetsBin</code></td>
 <td><code>LONGBLOB</code></td>
@@ -2528,8 +2534,22 @@ around these identifiers. Existing Base64 records are read from their original
 columns. Plain-text documents continue to use <code>jansDocument.document</code>.</p>
 <p>Coordinate the upgrade of services sharing these tables. Older versions only
 read the original columns and can publish incomplete token status lists or
-return incomplete statistics after an updated node writes binary records.
-Upgrade Config API and all Auth Server nodes that share Agama tables together.
+return incomplete statistics after an updated node writes binary records.</p>
+<p>Existing FIDO2 credentials remain usable through the Base64URL key in
+<code>jansRegistrationData</code>. On SQL, updated nodes store the key only in
+<code>jansCosePublicKey</code> for credentials registered after the update, for Super Gluu
+devices they attach to users, and for legacy FIDO U2F devices they migrate.
+Older versions read the key only from <code>jansRegistrationData</code>, so:</p>
+<ul>
+<li>Finish or stop all in-flight registrations, including Super Gluu enrollments,
+  before updating the first node, then update every FIDO2 Server node that
+  shares the table, and every Auth Server node that attaches Super Gluu devices
+  to users, before accepting new registrations. An older Auth Server rewrites
+  the attached entry without <code>jansCosePublicKey</code>, and the credential loses its
+  key. An older FIDO2 Server cannot read a key that an updated node stored.</li>
+<li>Rolling back to an older version leaves those credentials unusable.</li>
+</ul>
+<p>Upgrade Config API and all Auth Server nodes that share Agama tables together.
 Older nodes read deployment archives and paused flow state from the original
 Base64 columns only.</p>
 
@@ -2581,7 +2601,7 @@ Base64 columns only.</p>
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    December 11, 2026
+    December 24, 2026
   </span>
 
     
