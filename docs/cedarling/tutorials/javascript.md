@@ -26,9 +26,9 @@ npm install @janssenproject/cedarling_wasm
 <span id="usage"></span>
 <span id="authorization"></span>
 
-## Unsigned authorization
+## Authorization (`authorize`)
 
-Save this as `unsigned.mjs`. Its inline YAML defines a policy store with a single
+Save this as `authorize.mjs`. Its inline YAML defines a policy store with a single
 policy that lets Alice read `document-1`. The loop asks Cedarling whether she can
 read each of two documents.
 
@@ -100,7 +100,7 @@ try {
 }
 ```
 
-Run `node unsigned.mjs`. You'll see `document-1 allow` and `document-2 deny`,
+Run `node authorize.mjs`. You'll see `document-1 allow` and `document-2 deny`,
 each followed by `Request has logs: true`. Both calls succeeded. Cedarling
 denied the second request because no policy lets Alice read that document.
 The binding takes JSON text. An invalid request rejects the promise, while a
@@ -120,7 +120,7 @@ entity type and `payload` holds the JWT.
 
 Save [demo-issuers.mjs](../../assets/cedarling/wasm/demo-issuers.mjs){: download }
 and [signed-policy.yml](../../assets/cedarling/wasm/signed-policy.yml){: download }
-alongside `unsigned.mjs`. The demo runs both issuers on a local HTTP server.
+alongside `authorize.mjs`. The demo runs both issuers on a local HTTP server.
 Each gets its own signing key and issues a token that lasts five minutes.
 Cedarling reads each issuer's discovery document, fetches its public key, and
 checks the token's signature. In your application, use your identity providers'
@@ -269,7 +269,7 @@ excluded at least one token.
 
 A batch lets you check several actions or resources for the same principal or
 set of tokens. To try it with Alice's two documents, add this code inside the
-outer `try` in the unsigned example.
+outer `try` in `authorize.mjs`.
 
 ```js
 const items = [readDocument("document-1"), readDocument("document-2")];
@@ -332,7 +332,7 @@ console.log(cedarling.isTrustedIssuerLoadedByIss(demo.origin + "/Acme"));
 
 ## Logging
 
-The unsigned example keeps logs in memory. Use `request_id` to find the
+The `authorize.mjs` example keeps logs in memory. Use `request_id` to find the
 records for one decision, or a log ID to look up one record. Call `popLogs()`
 when you're ready to collect and clear everything the logger still holds.
 

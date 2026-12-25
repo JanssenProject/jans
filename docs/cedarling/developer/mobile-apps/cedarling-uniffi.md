@@ -77,7 +77,7 @@ Speaking about Cedarling, it interacts with outside world mainly using 3 interfa
 
 - **Cedarling::authorize**
 
-   Handles unsigned authorization requests with a directly provided (optional) principal.
+   Handles authorization requests with an optional principal that the app supplies directly.
     
    ```declarative
    #[uniffi::method]
@@ -102,7 +102,7 @@ Speaking about Cedarling, it interacts with outside world mainly using 3 interfa
   val authResult: AuthorizeResult = cedarling.authorize(principalEntity, "Jans::Action::\"Update\"", resourceEntity, "{}")
   ```
 
-  Pass `null` for `principal` in Kotlin or `nil` in Swift when omitting the asserted principal (partial evaluation).
+  Pass `null` for `principal` in Kotlin or `nil` in Swift when omitting the principal (partial evaluation).
 
 - **Cedarling::pop_logs**
 
