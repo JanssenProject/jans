@@ -116,7 +116,7 @@ Speaking about Cedarling, it interacts with outside world mainly using 3 interfa
    **Usage in Swift:**
 
    ```declarative
-   let logs = try cedarling.popLogs()
+   let logs = cedarling.popLogs()
    ```
 
   **Usage in Kotlin:**
@@ -182,7 +182,7 @@ Speaking about Cedarling, it interacts with outside world mainly using 3 interfa
    **Usage in Swift:**
 
    ```declarative
-   let logs = try cedarling.getLogsByTag(tag: "DEBUG")
+   let logs = cedarling.getLogsByTag(tag: "DEBUG")
    ```
 
   **Usage in Kotlin:**
@@ -204,7 +204,7 @@ Speaking about Cedarling, it interacts with outside world mainly using 3 interfa
    **Usage in Swift:**
 
    ```declarative
-   let logs = try cedarling.getLogsByRequestId(request_id: "12434-32323-43434")
+   let logs = cedarling.getLogsByRequestId(request_id: "12434-32323-43434")
    ```
 
   **Usage in Kotlin:**
@@ -230,7 +230,7 @@ Speaking about Cedarling, it interacts with outside world mainly using 3 interfa
    **Usage in Swift:**
 
    ```declarative
-   let logs = try cedarling.getLogsByRequestIdAndTag(request_id: "12434-32323-43434", tag: "Decision")
+   let logs = cedarling.getLogsByRequestIdAndTag(request_id: "12434-32323-43434", tag: "Decision")
    ```
 
   **Usage in Kotlin:**
