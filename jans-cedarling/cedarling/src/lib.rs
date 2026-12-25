@@ -96,7 +96,7 @@ use lock::InitLockServiceError;
 use lock::health_registry::HealthStatus;
 use log::interface::LogWriter;
 use log::{BaseLogEntry, LogEntry};
-pub use log::{LogLevel, LogStorage};
+pub use log::{LogJson, LogLevel, LogStorage};
 use trace::EmitterHandle;
 pub use trace::EmitterInitError;
 pub use trace::{ParseProducerIdError, ParseTraceSigningKidError, ProducerId, TraceSigningKid};
