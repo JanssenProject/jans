@@ -224,6 +224,8 @@ pub struct RequestUnsigned {
 }
 ```
 
+`custom_policies` adds policies for this request only. See [Custom policies per request](../reference/cedarling-authz.md#custom-policies-per-request).
+
 #### `EntityData`
 
 Represents an entity in the authorization system.

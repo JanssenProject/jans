@@ -334,6 +334,10 @@ for (i, r) in response.results.iter().enumerate() {
 
 For multi-issuer, swap `BatchAuthorizeUnsignedRequest::new(Some(principal), items)` for `BatchAuthorizeMultiIssuerRequest::new(tokens, items)` and call `authorize_multi_issuer_batch`. See [Batch Authorization](../reference/cedarling-authz.md#batch-authorization) for the request / response shape, failure model, and `BatchItemError` variant list.
 
+#### Custom policies
+
+To add policies to one request, for example the rules of one tenant, compile them with `CustomPolicies::compile` and set `custom_policies`. See [Custom policies per request](../reference/cedarling-authz.md#custom-policies-per-request).
+
 ### Logging
 
 The logs could be retrieved using the `pop_logs` function.
