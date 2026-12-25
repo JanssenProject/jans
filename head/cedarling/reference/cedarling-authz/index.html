@@ -1263,6 +1263,56 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#custom-policies-per-request" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Custom policies per request
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Custom policies per request">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#compiling-a-set" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Compiling a set
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#expression-depth" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Expression depth
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#trust-model" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Trust model
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#policy-introspection" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -2021,6 +2071,56 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#custom-policies-per-request" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Custom policies per request
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Custom policies per request">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#compiling-a-set" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Compiling a set
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#expression-depth" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Expression depth
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#trust-model" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Trust model
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#policy-introspection" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -2690,6 +2790,8 @@ context as a JSON object, and the Cedarling evaluates them without token validat
 <span class="w">    </span><span class="n">action</span><span class="p">:</span><span class="w"> </span><span class="s">&quot;Jans::Action::</span><span class="se">\&quot;</span><span class="s">View</span><span class="se">\&quot;</span><span class="s">&quot;</span><span class="p">.</span><span class="n">to_string</span><span class="p">(),</span>
 <span class="w">    </span><span class="n">resource</span><span class="p">:</span><span class="w"> </span><span class="nc">issue_entity</span><span class="p">,</span>
 <span class="w">    </span><span class="n">context</span><span class="p">:</span><span class="w"> </span><span class="nc">json</span><span class="o">!</span><span class="p">({</span><span class="w"> </span><span class="s">&quot;ip_address&quot;</span><span class="p">:</span><span class="w"> </span><span class="s">&quot;54.9.21.201&quot;</span><span class="w"> </span><span class="p">}),</span>
+<span class="w">    </span><span class="n">options</span><span class="p">:</span><span class="w"> </span><span class="nc">AuthorizeOptions</span><span class="p">::</span><span class="n">default</span><span class="p">(),</span>
+<span class="w">    </span><span class="n">custom_policies</span><span class="p">:</span><span class="w"> </span><span class="nb">None</span><span class="p">,</span>
 <span class="p">};</span>
 <span class="kd">let</span><span class="w"> </span><span class="n">result</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">cedarling</span><span class="p">.</span><span class="n">authorize</span><span class="p">(</span><span class="n">request</span><span class="p">).</span><span class="k">await</span><span class="o">?</span><span class="p">;</span>
 </code></pre></div>
@@ -2894,6 +2996,89 @@ context as a JSON object, and the Cedarling evaluates them without token validat
 <span class="w">    </span><span class="p">}},</span>
 <span class="p">}</span>
 </code></pre></div>
+<h2 id="custom-policies-per-request">Custom policies per request<a class="headerlink" href="#custom-policies-per-request" title="Permanent link">#</a></h2>
+<p>A multi-tenant host can pass extra policies with a request, without adding them to the shared policy store. Cedar decides as if they were part of the store for that request:</p>
+<ul>
+<li>any satisfied <code>forbid</code>, from the store or the custom set, gives Deny;</li>
+<li>otherwise any satisfied <code>permit</code>, from either, gives Allow;</li>
+<li>otherwise Deny.</li>
+</ul>
+<p>The Rust API supports custom policies, but the language bindings do not. Every request type has an optional <code>custom_policies</code> field and a <code>with_custom_policies</code> builder. A batch applies one set to all its items. The field is not part of the JSON form of a request.</p>
+<div class="highlight"><pre><span></span><code><span class="kd">let</span><span class="w"> </span><span class="n">policies</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">CustomPolicies</span><span class="p">::</span><span class="n">compile</span><span class="p">(</span>
+<span class="w">    </span><span class="s">&quot;tenant-42&quot;</span><span class="p">,</span>
+<span class="w">    </span><span class="s">r#&quot;</span>
+<span class="s">    @id(&quot;read-own-docs&quot;)</span>
+<span class="s">    permit(principal, action == Jans::Action::&quot;Read&quot;, resource is Jans::Document)</span>
+<span class="s">    when { resource.owner == principal };</span>
+<span class="s">    &quot;#</span><span class="p">,</span>
+<span class="p">)</span><span class="o">?</span><span class="p">;</span>
+
+<span class="kd">let</span><span class="w"> </span><span class="n">request</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">RequestUnsigned</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="n">principal</span><span class="p">:</span><span class="w"> </span><span class="nb">Some</span><span class="p">(</span><span class="n">user</span><span class="p">),</span>
+<span class="w">    </span><span class="n">action</span><span class="p">:</span><span class="w"> </span><span class="s">&quot;Jans::Action::</span><span class="se">\&quot;</span><span class="s">Read</span><span class="se">\&quot;</span><span class="s">&quot;</span><span class="p">.</span><span class="n">to_string</span><span class="p">(),</span>
+<span class="w">    </span><span class="n">resource</span><span class="p">:</span><span class="w"> </span><span class="nc">document</span><span class="p">,</span>
+<span class="w">    </span><span class="n">context</span><span class="p">:</span><span class="w"> </span><span class="nc">json</span><span class="o">!</span><span class="p">({}),</span>
+<span class="w">    </span><span class="n">options</span><span class="p">:</span><span class="w"> </span><span class="nc">AuthorizeOptions</span><span class="p">::</span><span class="n">default</span><span class="p">(),</span>
+<span class="w">    </span><span class="n">custom_policies</span><span class="p">:</span><span class="w"> </span><span class="nb">Some</span><span class="p">(</span><span class="n">policies</span><span class="p">.</span><span class="n">clone</span><span class="p">()),</span>
+<span class="p">};</span>
+<span class="kd">let</span><span class="w"> </span><span class="n">result</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">cedarling</span><span class="p">.</span><span class="n">authorize</span><span class="p">(</span><span class="n">request</span><span class="p">).</span><span class="k">await</span><span class="o">?</span><span class="p">;</span>
+</code></pre></div>
+<h3 id="compiling-a-set">Compiling a set<a class="headerlink" href="#compiling-a-set" title="Permanent link">#</a></h3>
+<p><code>CustomPolicies::compile(set_id, policy_text)</code> takes Cedar policy text and returns a handle. Compiling parses the whole text, so do it outside the request path: at startup and when a tenant's text changes. Keep one handle per tenant and pass a clone with each request. Cloning does not copy the policies. A handle does not depend on a <code>Cedarling</code> instance: you can use one handle with different instances, and a policy store refresh does not affect it.</p>
+<ul>
+<li><code>set_id</code> must consist of one or more alphanumerics, <code>_</code>, <code>-</code> or <code>:</code>.</li>
+<li>Each policy gets the id <code>{set_id}/{id}</code>, where <code>id</code> is its <code>@id("...")</code> annotation. An <code>id</code> follows the same character rule as <code>set_id</code> and must be unique in the set.</li>
+<li>Put <code>@id</code> on every policy. Without it Cedar numbers the policies by position (<code>policy0</code>, <code>policy1</code>). An edit to the text can then change the ids in results and logs.</li>
+<li>The text must contain at least one policy, and no templates.</li>
+<li>The expression depth of a policy must not exceed 24. See <a href="#expression-depth">Expression depth</a>.</li>
+<li>Policies are not checked against the schema. Cedar skips a policy that fails with an error and reports it in <code>diagnostics().errors()</code>, as for store policies.</li>
+</ul>
+<p>Ids with <code>/</code> never match the ids of an archive (<code>.cjar</code>) or directory store. Legacy JSON and YAML stores accept any id, so avoid <code>/</code> there.</p>
+<p>The <a href="#optional-principal-and-partial-evaluation">partial evaluation</a> rules apply to both sets together when a request has no principal, as in every multi-issuer request. If Cedar cannot decide a <code>forbid</code> without the principal, the result is Deny even when a custom <code>permit</code> applies. Cedar evaluates conditions in order, and the principal in the policy scope comes first. If the left side of <code>&amp;&amp;</code> is false, Cedar skips the right side. A <code>forbid</code> with <code>when { resource.restricted &amp;&amp; principal.guest }</code> does not block a request for an unrestricted resource. The reverse order blocks it, and so does <code>||</code> in place of <code>&amp;&amp;</code>.</p>
+<p>The ids of custom policies appear in <code>diagnostics().reason()</code> and in the decision log. The <code>policy_stats</code> metrics do not list them. A decision counts once under <code>{set_id}/*</code> if at least one policy of the set determined it. These metrics have one entry per <code>set_id</code>, so keep the <code>set_id</code> of a tenant the same when its text changes. Look up the annotations of custom policies on the handle (<code>annotations_map</code>, <code>annotation_values</code>, <code>annotations_by_policy</code>). The methods of the same name on <code>Cedarling</code> do not return them.</p>
+<p>The <a href=".././cedarling-logs/#decision-log">decision log</a> identifies the custom set of each request. <a href=".././cedarling-trace/">TRACE records</a> do not: their <code>bundle_hash</code> covers the policy store alone. A replay against that archive can give a different decision. Compare such records with the decision log.</p>
+<h3 id="expression-depth">Expression depth<a class="headerlink" href="#expression-depth" title="Permanent link">#</a></h3>
+<p><code>CustomPolicies::compile</code> returns a <code>Parse</code> error for a policy with an expression depth above 24. The limit prevents a stack overflow, which would abort the host process. Parentheses, <code>if</code>, nested sets and records add depth, and so does each condition in a chain of <code>||</code> or <code>&amp;&amp;</code>. A chain of 15 simple conditions, such as <code>context.geo.country == "US"</code>, is within the limit. The longest allowed chain depends on the conditions and the rest of the policy.</p>
+<p>To reduce the depth of a policy:</p>
+<ul>
+<li>
+<p>Compare one attribute with many values through a set. The number of values does not add depth:</p>
+<div class="highlight"><pre><span></span><code>permit(principal, action, resource)
+when { [&quot;US&quot;, &quot;CA&quot;, &quot;MX&quot;].contains(resource.country) };
+</code></pre></div>
+</li>
+<li>
+<p>Split a long <code>&amp;&amp;</code> chain into several <code>when</code> clauses. Cedar requires all of them to be true:</p>
+<div class="highlight"><pre><span></span><code>permit(principal, action, resource)
+when { resource.published &amp;&amp; resource.reviewed }
+when { context.mfa &amp;&amp; context.device_trusted };
+</code></pre></div>
+</li>
+<li>
+<p>Split a long <code>||</code> chain into several policies with the same effect. One satisfied policy is enough:</p>
+<div class="highlight"><pre><span></span><code>@id(&quot;read-as-owner&quot;)
+permit(principal, action, resource)
+when { resource.owner == principal };
+
+@id(&quot;read-as-editor&quot;)
+permit(principal, action, resource)
+when { resource.editors.contains(principal) };
+</code></pre></div>
+</li>
+<li>
+<p>Replace nested <code>if</code> expressions with separate policies, one for each case.</p>
+</li>
+</ul>
+<h3 id="trust-model">Trust model<a class="headerlink" href="#trust-model" title="Permanent link">#</a></h3>
+<p>Cedarling does not limit what a custom <code>permit</code> may allow: <code>permit(principal, action, resource);</code> allows every request that no <code>forbid</code> stops. If tenants write their own policies, bound them with <code>forbid</code> policies in the store, because a store <code>forbid</code> always wins. This one keeps tenants apart:</p>
+<div class="highlight"><pre><span></span><code>@id(&quot;tenant-isolation&quot;)
+forbid(principal, action, resource)
+unless {
+  principal has tenant &amp;&amp; resource has tenant &amp;&amp; principal.tenant == resource.tenant
+};
+</code></pre></div>
+<p>This example is for requests with a principal. Without one, as in every multi-issuer request, Cedar cannot decide this <code>forbid</code>, and Cedarling denies the request. For those requests, compare token claims in <code>context.tokens</code> with the resource instead.</p>
+<p>Write such a <code>forbid</code> so that it cannot fail with an error, as the <code>has</code> checks do here: Cedar skips a policy that fails, and a skipped <code>forbid</code> denies nothing.</p>
 <h2 id="policy-introspection">Policy Introspection<a class="headerlink" href="#policy-introspection" title="Permanent link">#</a></h2>
 <p>Cedarling also provides methods to discover which policies are potentially applicable to a given authorization request <strong>without executing authorization</strong>. This is useful for:</p>
 <ul>
@@ -2906,7 +3091,7 @@ context as a JSON object, and the Cedarling evaluates them without token validat
 <li><code>get_matching_policies_unsigned(principal, actions, resources)</code>: for <code>authorize</code>. <code>principal</code> is optional (pass <code>None</code>/<code>null</code>) to list policies that match on action and resource regardless of principal.</li>
 <li><code>get_matching_policies_multi_issuer(tokens, actions, resources)</code>: for multi-issuer authorization</li>
 </ul>
-<p>Both return a list of <code>PolicyMetadata</code> objects containing the policy <code>id</code>, <code>annotations</code>, and <code>source</code> code.</p>
+<p>Both return a list of <code>PolicyMetadata</code> objects containing the policy <code>id</code>, <code>annotations</code>, and <code>source</code> code. They search only the policy store, not <a href="#custom-policies-per-request">custom policies</a>.</p>
 <p><strong>Important:</strong> These methods perform scope-level filtering only (principal type, action, resource type). Policies with <code>when</code>/<code>unless</code> body conditions cannot be pre-evaluated without full context, so the returned set is a superset of truly applicable policies.</p>
 <p>See the <a href=".././cedarling-interfaces/#policy-introspection">Interfaces</a> reference for full API details and examples.</p>
 <h2 id="policy-annotation-lookup">Policy Annotation Lookup<a class="headerlink" href="#policy-annotation-lookup" title="Permanent link">#</a></h2>

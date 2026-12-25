@@ -154,6 +154,8 @@ These methods resolve the Cedar annotations (`@key("value")`) of specific polici
 
 Policy IDs that are not present in the policy store are silently skipped. Resolve annotations promptly after the authorization call: a concurrent policy-store refresh may swap the store, in which case IDs from the previous store that no longer resolve are dropped from the result.
 
+These methods also skip the IDs of [custom policies](./cedarling-authz.md#custom-policies-per-request) that a Rust host passes with a request. Look those up with the methods of the same name on the `CustomPolicies` handle.
+
 - `annotations_map(policy_ids)`
 
     Merges the annotations of the given policies into a single map of annotation key to value.

@@ -59936,6 +59936,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         action: r#"Jans::Action::"Read""#.to_string(),
         resource,
         context: json!({}),
+        options: AuthorizeOptions::default(),
+        custom_policies: None,
     };
 
     let result = cedarling.authorize(request).await?;
@@ -59992,8 +59994,12 @@ pub struct RequestUnsigned {
     pub action: String,
     pub resource: EntityData,
     pub context: serde_json::Value,
+    pub options: AuthorizeOptions,
+    pub custom_policies: Option<CustomPolicies>,
 }
 ```
+
+`custom_policies` adds policies for this request only. See [Custom policies per request](../reference/cedarling-authz.md#custom-policies-per-request).
 
 #### `EntityData`
 
@@ -60048,7 +60054,7 @@ pub async fn authorize_multi_issuer(&self, request: AuthorizeMultiIssuerRequest)
 Retrieve and clear all logs.
 
 ```rust
-pub fn pop_logs(&self) -> Vec<LogEntry>
+pub fn pop_logs(&self) -> Vec<LogJson>
 ```
 
 #### `get_log_ids()`
@@ -60064,7 +60070,7 @@ pub fn get_log_ids(&self) -> Vec<String>
 Get a specific log entry by ID.
 
 ```rust
-pub fn get_log_by_id(&self, id: &str) -> Option<LogEntry>
+pub fn get_log_by_id(&self, id: &str) -> Option<LogJson>
 ```
 
 ## Configuration
@@ -60376,13 +60382,13 @@ Speaking about Cedarling, it interacts with outside world mainly using 3 interfa
     
    ```declarative
    #[uniffi::method]
-   pub fn pop_logs(&self) -> Result<Vec<String>, LogError> 
+   pub fn pop_logs(&self) -> Vec<String> 
    ```
 
    **Usage in Swift:**
 
    ```declarative
-   let logs = try cedarling.popLogs()
+   let logs = cedarling.popLogs()
    ```
 
   **Usage in Kotlin:**
@@ -60442,13 +60448,13 @@ Speaking about Cedarling, it interacts with outside world mainly using 3 interfa
 
    ```declarative
    #[uniffi::method]
-   pub fn get_logs_by_tag(&self, tag: &str) -> Result<Vec<String>, LogError> {
+   pub fn get_logs_by_tag(&self, tag: &str) -> Vec<String> {
    ```
 
    **Usage in Swift:**
 
    ```declarative
-   let logs = try cedarling.getLogsByTag(tag: "DEBUG")
+   let logs = cedarling.getLogsByTag(tag: "DEBUG")
    ```
 
   **Usage in Kotlin:**
@@ -60464,13 +60470,13 @@ Speaking about Cedarling, it interacts with outside world mainly using 3 interfa
 
    ```declarative
    #[uniffi::method]
-   pub fn get_logs_by_request_id(&self, request_id: &str) -> Result<Vec<String>, LogError>
+   pub fn get_logs_by_request_id(&self, request_id: &str) -> Vec<String>
    ```
 
    **Usage in Swift:**
 
    ```declarative
-   let logs = try cedarling.getLogsByRequestId(request_id: "12434-32323-43434")
+   let logs = cedarling.getLogsByRequestId(request_id: "12434-32323-43434")
    ```
 
   **Usage in Kotlin:**
@@ -60490,13 +60496,13 @@ Speaking about Cedarling, it interacts with outside world mainly using 3 interfa
         &self,
         request_id: &str,
         tag: &str,
-    ) -> Result<Vec<String>, LogError>
+    ) -> Vec<String>
    ```
 
    **Usage in Swift:**
 
    ```declarative
-   let logs = try cedarling.getLogsByRequestIdAndTag(request_id: "12434-32323-43434", tag: "Decision")
+   let logs = cedarling.getLogsByRequestIdAndTag(request_id: "12434-32323-43434", tag: "Decision")
    ```
 
   **Usage in Kotlin:**
@@ -63323,6 +63329,23 @@ refresh may swap the store between the authorization call and the lookup, in whi
 no longer resolve are silently dropped. Resolve immediately after `authorize*()`, in the same
 request handler.
 
+### Custom policies need their own lookup
+
+A Rust host can pass [custom policies](../reference/cedarling-authz.md#custom-policies-per-request)
+with a request. Their IDs appear in `reason()`, but the methods on `Cedarling` skip them. Query the
+`CustomPolicies` handle too. Otherwise you miss the label of a custom `forbid` or of a custom
+break-glass `permit`:
+
+```rust
+let reason: Vec<_> = result.response.diagnostics().reason().collect();
+let mut found = cedarling.annotation_values(reason.iter().copied(), "checks");
+found.extend(custom_policies.annotation_values(reason.iter().copied(), "checks"));
+```
+
+Keep the handle until the code that reads the labels has run. `annotations_by_policy` returns an entry
+for each ID it finds, even for a policy without annotations. If neither result contains an ID, the
+lookup failed for that ID. Do not treat it as a policy without a label.
+
 ## Anti-Patterns
 
 Do not instruct the application. `@upsell("plan_business")`, `@notify("account_manager")`,
@@ -64764,6 +64787,8 @@ let request = RequestUnsigned {
     action: "Jans::Action::\"View\"".to_string(),
     resource: issue_entity,
     context: json!({ "ip_address": "54.9.21.201" }),
+    options: AuthorizeOptions::default(),
+    custom_policies: None,
 };
 let result = cedarling.authorize(request).await?;
 ```
@@ -64953,6 +64978,107 @@ request := cedarling_go.RequestUnsigned{
 }
 ```
 
+## Custom policies per request
+
+A multi-tenant host can pass extra policies with a request, without adding them to the shared policy store. Cedar decides as if they were part of the store for that request:
+
+- any satisfied `forbid`, from the store or the custom set, gives Deny;
+- otherwise any satisfied `permit`, from either, gives Allow;
+- otherwise Deny.
+
+The Rust API supports custom policies, but the language bindings do not. Every request type has an optional `custom_policies` field and a `with_custom_policies` builder. A batch applies one set to all its items. The field is not part of the JSON form of a request.
+
+```rust
+let policies = CustomPolicies::compile(
+    "tenant-42",
+    r#"
+    @id("read-own-docs")
+    permit(principal, action == Jans::Action::"Read", resource is Jans::Document)
+    when { resource.owner == principal };
+    "#,
+)?;
+
+let request = RequestUnsigned {
+    principal: Some(user),
+    action: "Jans::Action::\"Read\"".to_string(),
+    resource: document,
+    context: json!({}),
+    options: AuthorizeOptions::default(),
+    custom_policies: Some(policies.clone()),
+};
+let result = cedarling.authorize(request).await?;
+```
+
+### Compiling a set
+
+`CustomPolicies::compile(set_id, policy_text)` takes Cedar policy text and returns a handle. Compiling parses the whole text, so do it outside the request path: at startup and when a tenant's text changes. Keep one handle per tenant and pass a clone with each request. Cloning does not copy the policies. A handle does not depend on a `Cedarling` instance: you can use one handle with different instances, and a policy store refresh does not affect it.
+
+- `set_id` must consist of one or more alphanumerics, `_`, `-` or `:`.
+- Each policy gets the id `{set_id}/{id}`, where `id` is its `@id("...")` annotation. An `id` follows the same character rule as `set_id` and must be unique in the set.
+- Put `@id` on every policy. Without it Cedar numbers the policies by position (`policy0`, `policy1`). An edit to the text can then change the ids in results and logs.
+- The text must contain at least one policy, and no templates.
+- The expression depth of a policy must not exceed 24. See [Expression depth](#expression-depth).
+- Policies are not checked against the schema. Cedar skips a policy that fails with an error and reports it in `diagnostics().errors()`, as for store policies.
+
+Ids with `/` never match the ids of an archive (`.cjar`) or directory store. Legacy JSON and YAML stores accept any id, so avoid `/` there.
+
+The [partial evaluation](#optional-principal-and-partial-evaluation) rules apply to both sets together when a request has no principal, as in every multi-issuer request. If Cedar cannot decide a `forbid` without the principal, the result is Deny even when a custom `permit` applies. Cedar evaluates conditions in order, and the principal in the policy scope comes first. If the left side of `&&` is false, Cedar skips the right side. A `forbid` with `when { resource.restricted && principal.guest }` does not block a request for an unrestricted resource. The reverse order blocks it, and so does `||` in place of `&&`.
+
+The ids of custom policies appear in `diagnostics().reason()` and in the decision log. The `policy_stats` metrics do not list them. A decision counts once under `{set_id}/*` if at least one policy of the set determined it. These metrics have one entry per `set_id`, so keep the `set_id` of a tenant the same when its text changes. Look up the annotations of custom policies on the handle (`annotations_map`, `annotation_values`, `annotations_by_policy`). The methods of the same name on `Cedarling` do not return them.
+
+The [decision log](./cedarling-logs.md#decision-log) identifies the custom set of each request. [TRACE records](./cedarling-trace.md) do not: their `bundle_hash` covers the policy store alone. A replay against that archive can give a different decision. Compare such records with the decision log.
+
+### Expression depth
+
+`CustomPolicies::compile` returns a `Parse` error for a policy with an expression depth above 24. The limit prevents a stack overflow, which would abort the host process. Parentheses, `if`, nested sets and records add depth, and so does each condition in a chain of `||` or `&&`. A chain of 15 simple conditions, such as `context.geo.country == "US"`, is within the limit. The longest allowed chain depends on the conditions and the rest of the policy.
+
+To reduce the depth of a policy:
+
+- Compare one attribute with many values through a set. The number of values does not add depth:
+
+    ```cedar
+    permit(principal, action, resource)
+    when { ["US", "CA", "MX"].contains(resource.country) };
+    ```
+
+- Split a long `&&` chain into several `when` clauses. Cedar requires all of them to be true:
+
+    ```cedar
+    permit(principal, action, resource)
+    when { resource.published && resource.reviewed }
+    when { context.mfa && context.device_trusted };
+    ```
+
+- Split a long `||` chain into several policies with the same effect. One satisfied policy is enough:
+
+    ```cedar
+    @id("read-as-owner")
+    permit(principal, action, resource)
+    when { resource.owner == principal };
+
+    @id("read-as-editor")
+    permit(principal, action, resource)
+    when { resource.editors.contains(principal) };
+    ```
+
+- Replace nested `if` expressions with separate policies, one for each case.
+
+### Trust model
+
+Cedarling does not limit what a custom `permit` may allow: `permit(principal, action, resource);` allows every request that no `forbid` stops. If tenants write their own policies, bound them with `forbid` policies in the store, because a store `forbid` always wins. This one keeps tenants apart:
+
+```cedar
+@id("tenant-isolation")
+forbid(principal, action, resource)
+unless {
+  principal has tenant && resource has tenant && principal.tenant == resource.tenant
+};
+```
+
+This example is for requests with a principal. Without one, as in every multi-issuer request, Cedar cannot decide this `forbid`, and Cedarling denies the request. For those requests, compare token claims in `context.tokens` with the resource instead.
+
+Write such a `forbid` so that it cannot fail with an error, as the `has` checks do here: Cedar skips a policy that fails, and a skipped `forbid` denies nothing.
+
 ## Policy Introspection
 
 Cedarling also provides methods to discover which policies are potentially applicable to a given authorization request **without executing authorization**. This is useful for:
@@ -64966,7 +65092,7 @@ Two methods are available, corresponding to the two authorization methods:
 - `get_matching_policies_unsigned(principal, actions, resources)`: for `authorize`. `principal` is optional (pass `None`/`null`) to list policies that match on action and resource regardless of principal.
 - `get_matching_policies_multi_issuer(tokens, actions, resources)`: for multi-issuer authorization
 
-Both return a list of `PolicyMetadata` objects containing the policy `id`, `annotations`, and `source` code.
+Both return a list of `PolicyMetadata` objects containing the policy `id`, `annotations`, and `source` code. They search only the policy store, not [custom policies](#custom-policies-per-request).
 
 **Important:** These methods perform scope-level filtering only (principal type, action, resource type). Policies with `when`/`unless` body conditions cannot be pre-evaluated without full context, so the returned set is a superset of truly applicable policies.
 
@@ -65425,6 +65551,8 @@ for policy in &policies {
 These methods resolve the Cedar annotations (`@key("value")`) of specific policies by ID. The typical use is reading the annotations of the policies that determined an authorization decision: pass the policy IDs from the diagnostics.
 
 Policy IDs that are not present in the policy store are silently skipped. Resolve annotations promptly after the authorization call: a concurrent policy-store refresh may swap the store, in which case IDs from the previous store that no longer resolve are dropped from the result.
+
+These methods also skip the IDs of [custom policies](./cedarling-authz.md#custom-policies-per-request) that a Rust host passes with a request. Look those up with the methods of the same name on the `CustomPolicies` handle.
 
 - `annotations_map(policy_ids)`
 
@@ -66195,29 +66323,30 @@ You can obtain the `request_id` from the result structure of the `authorize` or 
 /// interface for getting log entries from the storage
 pub trait LogStorage {
     /// Return logs and remove them from the storage
-    fn pop_logs(&self) -> Vec<serde_json::Value>;
+    fn pop_logs(&self) -> Vec<LogJson>;
 
     /// Get specific log entry
-    fn get_log_by_id(&self, id: &str) -> Option<serde_json::Value>;
+    fn get_log_by_id(&self, id: &str) -> Option<LogJson>;
 
     /// Returns a list of all log ids
     fn get_log_ids(&self) -> Vec<String>;
 
     /// Get logs by tag, like `log_kind` or `log level`.
     /// Tag can be `log_kind`, `log_level`.
-    fn get_logs_by_tag(&self, tag: &str) -> Vec<serde_json::Value>;
+    fn get_logs_by_tag(&self, tag: &str) -> Vec<LogJson>;
 
     /// Get logs by request_id.
     /// Return log entries that match the given request_id.
-    fn get_logs_by_request_id(&self, request_id: &str) -> Vec<serde_json::Value>;
+    fn get_logs_by_request_id(&self, request_id: &str) -> Vec<LogJson>;
 
     /// Get log by request_id and tag, like composite key `request_id` + `log_kind`.
     /// Tag can be `log_kind`, `log_level`.
     /// Return log entries that match the given request_id and tag.
-    fn get_logs_by_request_id_and_tag(&self, request_id: &str, tag: &str)
-    -> Vec<serde_json::Value>;
+    fn get_logs_by_request_id_and_tag(&self, request_id: &str, tag: &str) -> Vec<LogJson>;
 }
 ```
+
+`LogJson` is the JSON text of one log entry. Read it with `as_str()` or `into_string()`, or parse it with `to_value()`.
 
 ## Jans Lock Server
 
@@ -66339,6 +66468,7 @@ In the multi-issuer flow, `principal` is empty (no principal entities are create
 * `policystore_id`: What policystore this Cedarling instance is using
 * `policystore_version`: What version of the policystore the Cedarling is using
 * `bundle_hash`: SHA-256 digest of the `.cjar` policy archive used to evaluate the decision, formatted as `sha256:<64 lowercase hex digits>`. Omitted when the policy store was loaded without an archive.
+* `custom_policies`: The [custom policies](./cedarling-authz.md#custom-policies-per-request) passed with the request, as `{ "set_id": "...", "hash": "sha256:<64 lowercase hex digits>" }`. The hash is the SHA-256 of the policy text, which identifies the version of the set. `bundle_hash` does not cover these policies. Omitted when the request had none.
 * `principal`: List of principal entity type names used in the authorization request (for example `["Jans::User"]` for `authorize`; empty `[]` for multi-issuer)
 * `diagnostics`: Summary of policies that contributed to the decision and any evaluation errors
 * `lock_client_id`: If this Cedarling has registered with a Lock Server, what is the client_id it received (omitted if not registered)
@@ -69333,6 +69463,10 @@ With metrics enabled, `operational_stats` counts each status as `trace.<status>`
 - `trace.chains_opened`: producer chains started again because Lock Server lost or did not accept the previous one.
 
 A counter appears only after it is first incremented.
+
+## Custom policies are not in a record
+
+A record identifies only the policy store. If a request had [custom policies](./cedarling-authz.md#custom-policies-per-request), evaluating it against the policy store alone can give a different decision. The [decision log](./cedarling-logs.md#decision-log) names the custom set.
 
 ## Tokens in a record
 
@@ -72918,13 +73052,15 @@ let context = json!({});
 **5. Build and execute the request**
 
 ```rust
-use cedarling::AuthorizeMultiIssuerRequest;
+use cedarling::{AuthorizeMultiIssuerRequest, AuthorizeOptions};
 
 let request = AuthorizeMultiIssuerRequest {
     tokens,
     action,
     resource,
     context: Some(context),
+    options: AuthorizeOptions::default(),
+    custom_policies: None,
 };
 
 let result = cedarling.authorize_multi_issuer(request).await?;
@@ -73020,6 +73156,8 @@ let request = RequestUnsigned {
     action,
     resource,
     context,
+    options: AuthorizeOptions::default(),
+    custom_policies: None,
 };
 ```
 
@@ -73073,13 +73211,18 @@ for (i, r) in response.results.iter().enumerate() {
 
 For multi-issuer, swap `BatchAuthorizeUnsignedRequest::new(Some(principal), items)` for `BatchAuthorizeMultiIssuerRequest::new(tokens, items)` and call `authorize_multi_issuer_batch`. See [Batch Authorization](../reference/cedarling-authz.md#batch-authorization) for the request / response shape, failure model, and `BatchItemError` variant list.
 
+#### Custom policies
+
+To add policies to one request, for example the rules of one tenant, compile them with `CustomPolicies::compile` and set `custom_policies`. See [Custom policies per request](../reference/cedarling-authz.md#custom-policies-per-request).
+
 ### Logging
 
 The logs could be retrieved using the `pop_logs` function.
 
 ```rust
-let logs = cedarling.pop_logs();
-println!("{:#?}", logs);
+for log in cedarling.pop_logs() {
+    println!("{}", log.as_str());
+}
 ```
 
 For more detailed logging capabilities, see the [Cedarling Rust Developer Guide](../developer/cedarling-rust.md).

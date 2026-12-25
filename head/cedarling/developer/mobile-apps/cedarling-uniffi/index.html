@@ -1735,10 +1735,10 @@ pub fn load_from_json_with_archive_bytes(
 </ul>
 <p>Retrieves logs as JSON strings.</p>
 <div class="highlight"><pre><span></span><code>#[uniffi::method]
-pub fn pop_logs(&amp;self) -&gt; Result&lt;Vec&lt;String&gt;, LogError&gt; 
+pub fn pop_logs(&amp;self) -&gt; Vec&lt;String&gt; 
 </code></pre></div>
 <p><strong>Usage in Swift:</strong></p>
-<div class="highlight"><pre><span></span><code>let logs = try cedarling.popLogs()
+<div class="highlight"><pre><span></span><code>let logs = cedarling.popLogs()
 </code></pre></div>
 <p><strong>Usage in Kotlin:</strong></p>
 <div class="highlight"><pre><span></span><code>val logs = cedarling.popLogs()
@@ -1774,10 +1774,10 @@ pub fn get_log_ids(&amp;self) -&gt; Vec&lt;String&gt;
 </ul>
 <p>Get logs by tag, like <code>log_kind</code> or <code>log level</code>.</p>
 <div class="highlight"><pre><span></span><code>#[uniffi::method]
-pub fn get_logs_by_tag(&amp;self, tag: &amp;str) -&gt; Result&lt;Vec&lt;String&gt;, LogError&gt; {
+pub fn get_logs_by_tag(&amp;self, tag: &amp;str) -&gt; Vec&lt;String&gt; {
 </code></pre></div>
 <p><strong>Usage in Swift:</strong></p>
-<div class="highlight"><pre><span></span><code>let logs = try cedarling.getLogsByTag(tag: &quot;DEBUG&quot;)
+<div class="highlight"><pre><span></span><code>let logs = cedarling.getLogsByTag(tag: &quot;DEBUG&quot;)
 </code></pre></div>
 <p><strong>Usage in Kotlin:</strong></p>
 <div class="highlight"><pre><span></span><code>val logs = cedarling.getLogsByTag(&quot;DEBUG&quot;)
@@ -1787,10 +1787,10 @@ pub fn get_logs_by_tag(&amp;self, tag: &amp;str) -&gt; Result&lt;Vec&lt;String&g
 </ul>
 <p>Get all logs by request_id</p>
 <div class="highlight"><pre><span></span><code>#[uniffi::method]
-pub fn get_logs_by_request_id(&amp;self, request_id: &amp;str) -&gt; Result&lt;Vec&lt;String&gt;, LogError&gt;
+pub fn get_logs_by_request_id(&amp;self, request_id: &amp;str) -&gt; Vec&lt;String&gt;
 </code></pre></div>
 <p><strong>Usage in Swift:</strong></p>
-<div class="highlight"><pre><span></span><code>let logs = try cedarling.getLogsByRequestId(request_id: &quot;12434-32323-43434&quot;)
+<div class="highlight"><pre><span></span><code>let logs = cedarling.getLogsByRequestId(request_id: &quot;12434-32323-43434&quot;)
 </code></pre></div>
 <p><strong>Usage in Kotlin:</strong></p>
 <div class="highlight"><pre><span></span><code>val logs = cedarling.getLogsByRequestId(&quot;12434-32323-43434&quot;)
@@ -1804,10 +1804,10 @@ pub fn get_logs_by_request_id_and_tag(
      &amp;self,
      request_id: &amp;str,
      tag: &amp;str,
- ) -&gt; Result&lt;Vec&lt;String&gt;, LogError&gt;
+ ) -&gt; Vec&lt;String&gt;
 </code></pre></div>
 <p><strong>Usage in Swift:</strong></p>
-<div class="highlight"><pre><span></span><code>let logs = try cedarling.getLogsByRequestIdAndTag(request_id: &quot;12434-32323-43434&quot;, tag: &quot;Decision&quot;)
+<div class="highlight"><pre><span></span><code>let logs = cedarling.getLogsByRequestIdAndTag(request_id: &quot;12434-32323-43434&quot;, tag: &quot;Decision&quot;)
 </code></pre></div>
 <p><strong>Usage in Kotlin:</strong></p>
 <div class="highlight"><pre><span></span><code>val logs = cedarling.getLogsByRequestId(&quot;12434-32323-43434&quot;, &quot;Decision&quot;)

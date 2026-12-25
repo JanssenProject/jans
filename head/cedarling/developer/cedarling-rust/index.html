@@ -2370,6 +2370,8 @@ cargo<span class="w"> </span>run<span class="w"> </span>-p<span class="w"> </spa
 <span class="w">        </span><span class="n">action</span><span class="p">:</span><span class="w"> </span><span class="nc">r</span><span class="p">#</span><span class="s">&quot;Jans::Action::&quot;</span><span class="n">Read</span><span class="s">&quot;&quot;</span><span class="p">#.</span><span class="n">to_string</span><span class="p">(),</span>
 <span class="w">        </span><span class="n">resource</span><span class="p">,</span>
 <span class="w">        </span><span class="n">context</span><span class="p">:</span><span class="w"> </span><span class="nc">json</span><span class="o">!</span><span class="p">({}),</span>
+<span class="w">        </span><span class="n">options</span><span class="p">:</span><span class="w"> </span><span class="nc">AuthorizeOptions</span><span class="p">::</span><span class="n">default</span><span class="p">(),</span>
+<span class="w">        </span><span class="n">custom_policies</span><span class="p">:</span><span class="w"> </span><span class="nb">None</span><span class="p">,</span>
 <span class="w">    </span><span class="p">};</span>
 
 <span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="n">result</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">cedarling</span><span class="p">.</span><span class="n">authorize</span><span class="p">(</span><span class="n">request</span><span class="p">).</span><span class="k">await</span><span class="o">?</span><span class="p">;</span>
@@ -2415,8 +2417,11 @@ The sections below are a narrative overview of the most-used types and methods.<
 <span class="w">    </span><span class="k">pub</span><span class="w"> </span><span class="n">action</span><span class="p">:</span><span class="w"> </span><span class="nb">String</span><span class="p">,</span>
 <span class="w">    </span><span class="k">pub</span><span class="w"> </span><span class="n">resource</span><span class="p">:</span><span class="w"> </span><span class="nc">EntityData</span><span class="p">,</span>
 <span class="w">    </span><span class="k">pub</span><span class="w"> </span><span class="n">context</span><span class="p">:</span><span class="w"> </span><span class="nc">serde_json</span><span class="p">::</span><span class="n">Value</span><span class="p">,</span>
+<span class="w">    </span><span class="k">pub</span><span class="w"> </span><span class="n">options</span><span class="p">:</span><span class="w"> </span><span class="nc">AuthorizeOptions</span><span class="p">,</span>
+<span class="w">    </span><span class="k">pub</span><span class="w"> </span><span class="n">custom_policies</span><span class="p">:</span><span class="w"> </span><span class="nb">Option</span><span class="o">&lt;</span><span class="n">CustomPolicies</span><span class="o">&gt;</span><span class="p">,</span>
 <span class="p">}</span>
 </code></pre></div>
+<p><code>custom_policies</code> adds policies for this request only. See <a href="../../reference/cedarling-authz/#custom-policies-per-request">Custom policies per request</a>.</p>
 <h4 id="entitydata"><code>EntityData</code><a class="headerlink" href="#entitydata" title="Permanent link">#</a></h4>
 <p>Represents an entity in the authorization system.</p>
 <div class="highlight"><pre><span></span><code><span class="k">pub</span><span class="w"> </span><span class="k">struct</span><span class="w"> </span><span class="nc">EntityData</span><span class="w"> </span><span class="p">{</span>
@@ -2446,7 +2451,7 @@ The sections below are a narrative overview of the most-used types and methods.<
 </code></pre></div>
 <h4 id="pop_logs"><code>pop_logs()</code><a class="headerlink" href="#pop_logs" title="Permanent link">#</a></h4>
 <p>Retrieve and clear all logs.</p>
-<div class="highlight"><pre><span></span><code><span class="k">pub</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="nf">pop_logs</span><span class="p">(</span><span class="o">&amp;</span><span class="bp">self</span><span class="p">)</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nb">Vec</span><span class="o">&lt;</span><span class="n">LogEntry</span><span class="o">&gt;</span>
+<div class="highlight"><pre><span></span><code><span class="k">pub</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="nf">pop_logs</span><span class="p">(</span><span class="o">&amp;</span><span class="bp">self</span><span class="p">)</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nb">Vec</span><span class="o">&lt;</span><span class="n">LogJson</span><span class="o">&gt;</span>
 </code></pre></div>
 <h4 id="get_log_ids"><code>get_log_ids()</code><a class="headerlink" href="#get_log_ids" title="Permanent link">#</a></h4>
 <p>Get all available log IDs.</p>
@@ -2454,7 +2459,7 @@ The sections below are a narrative overview of the most-used types and methods.<
 </code></pre></div>
 <h4 id="get_log_by_id"><code>get_log_by_id()</code><a class="headerlink" href="#get_log_by_id" title="Permanent link">#</a></h4>
 <p>Get a specific log entry by ID.</p>
-<div class="highlight"><pre><span></span><code><span class="k">pub</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="nf">get_log_by_id</span><span class="p">(</span><span class="o">&amp;</span><span class="bp">self</span><span class="p">,</span><span class="w"> </span><span class="n">id</span><span class="p">:</span><span class="w"> </span><span class="kp">&amp;</span><span class="kt">str</span><span class="p">)</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nb">Option</span><span class="o">&lt;</span><span class="n">LogEntry</span><span class="o">&gt;</span>
+<div class="highlight"><pre><span></span><code><span class="k">pub</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="nf">get_log_by_id</span><span class="p">(</span><span class="o">&amp;</span><span class="bp">self</span><span class="p">,</span><span class="w"> </span><span class="n">id</span><span class="p">:</span><span class="w"> </span><span class="kp">&amp;</span><span class="kt">str</span><span class="p">)</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nb">Option</span><span class="o">&lt;</span><span class="n">LogJson</span><span class="o">&gt;</span>
 </code></pre></div>
 <h2 id="configuration">Configuration<a class="headerlink" href="#configuration" title="Permanent link">#</a></h2>
 <h3 id="bootstrap-properties">Bootstrap Properties<a class="headerlink" href="#bootstrap-properties" title="Permanent link">#</a></h3>

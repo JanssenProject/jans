@@ -2537,6 +2537,7 @@ These are described below.</p>
 <h3 id="annotation-lookup">Annotation Lookup<a class="headerlink" href="#annotation-lookup" title="Permanent link">#</a></h3>
 <p>These methods resolve the Cedar annotations (<code>@key("value")</code>) of specific policies by ID. The typical use is reading the annotations of the policies that determined an authorization decision: pass the policy IDs from the diagnostics.</p>
 <p>Policy IDs that are not present in the policy store are silently skipped. Resolve annotations promptly after the authorization call: a concurrent policy-store refresh may swap the store, in which case IDs from the previous store that no longer resolve are dropped from the result.</p>
+<p>These methods also skip the IDs of <a href=".././cedarling-authz/#custom-policies-per-request">custom policies</a> that a Rust host passes with a request. Look those up with the methods of the same name on the <code>CustomPolicies</code> handle.</p>
 <ul>
 <li>
 <p><code>annotations_map(policy_ids)</code></p>

@@ -168,13 +168,15 @@ let context = json!({});
 **5. Build and execute the request**
 
 ```rust
-use cedarling::AuthorizeMultiIssuerRequest;
+use cedarling::{AuthorizeMultiIssuerRequest, AuthorizeOptions};
 
 let request = AuthorizeMultiIssuerRequest {
     tokens,
     action,
     resource,
     context: Some(context),
+    options: AuthorizeOptions::default(),
+    custom_policies: None,
 };
 
 let result = cedarling.authorize_multi_issuer(request).await?;
@@ -270,6 +272,8 @@ let request = RequestUnsigned {
     action,
     resource,
     context,
+    options: AuthorizeOptions::default(),
+    custom_policies: None,
 };
 ```
 
@@ -323,13 +327,18 @@ for (i, r) in response.results.iter().enumerate() {
 
 For multi-issuer, swap `BatchAuthorizeUnsignedRequest::new(Some(principal), items)` for `BatchAuthorizeMultiIssuerRequest::new(tokens, items)` and call `authorize_multi_issuer_batch`. See [Batch Authorization](../reference/cedarling-authz.md#batch-authorization) for the request / response shape, failure model, and `BatchItemError` variant list.
 
+#### Custom policies
+
+To add policies to one request, for example the rules of one tenant, compile them with `CustomPolicies::compile` and set `custom_policies`. See [Custom policies per request](../reference/cedarling-authz.md#custom-policies-per-request).
+
 ### Logging
 
 The logs could be retrieved using the `pop_logs` function.
 
 ```rust
-let logs = cedarling.pop_logs();
-println!("{:#?}", logs);
+for log in cedarling.pop_logs() {
+    println!("{}", log.as_str());
+}
 ```
 
 For more detailed logging capabilities, see the [Cedarling Rust Developer Guide](../developer/cedarling-rust.md).
