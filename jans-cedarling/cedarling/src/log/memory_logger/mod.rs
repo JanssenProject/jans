@@ -364,13 +364,13 @@ mod tests {
             LogLevel::INFO,
             Some(request_id),
         ));
-        logger.log_any(entry_system_info);
+        logger.log_any(entry_system_info.clone());
 
         let entry_system_debug = LogEntry::new(BaseLogEntry::new_system_opt_request_id(
             LogLevel::DEBUG,
             Some(request_id),
         ));
-        logger.log_any(entry_system_debug);
+        logger.log_any(entry_system_debug.clone());
 
         let entry_metric = LogEntry::new(BaseLogEntry::new_metric_opt_request_id(None));
         logger.log_any(entry_metric);
@@ -380,41 +380,36 @@ mod tests {
             LogLevel::WARN,
             None,
         ));
-        logger.log_any(entry_system_warn);
+        logger.log_any(entry_system_warn.clone());
 
-        assert!(
-            logger
-                .get_logs_by_request_id(request_id.to_string().as_str())
-                .len()
-                == 2,
-            "2 log entries should be present for request id: {request_id}"
+        let info_json = json!(entry_system_info).to_string();
+        let debug_json = json!(entry_system_debug).to_string();
+        let warn_json = json!(entry_system_warn).to_string();
+        let texts = |logs: Vec<LogJson>| -> Vec<String> {
+            logs.into_iter().map(LogJson::into_string).collect()
+        };
+        let request_id = request_id.to_string();
+
+        // The index returns ids in order, and uuid7 ids grow, so logs come in logging order.
+        assert_eq!(
+            texts(logger.get_logs_by_request_id(&request_id)),
+            [info_json.clone(), debug_json.clone()],
+            "both logs of request id {request_id} should be returned as stored"
         );
-
-        assert!(
-            logger
-                .get_logs_by_request_id_and_tag(
-                    request_id.to_string().as_str(),
-                    LogLevel::DEBUG.to_string().as_str()
-                )
-                .len()
-                == 1,
-            "1 log entries should be present for request id: {request_id} and debug level"
+        assert_eq!(
+            texts(logger.get_logs_by_tag(&LogType::System.to_string())),
+            [info_json, debug_json.clone(), warn_json.clone()],
+            "all system logs should be returned as stored"
         );
-
-        assert!(
-            logger
-                .get_logs_by_tag(LogType::System.to_string().as_str())
-                .len()
-                == 3,
-            "3 system log entries should be present"
+        assert_eq!(
+            texts(logger.get_logs_by_request_id_and_tag(&request_id, &LogLevel::DEBUG.to_string())),
+            [debug_json],
+            "the DEBUG log of request id {request_id} should be returned as stored"
         );
-
-        assert!(
-            logger
-                .get_logs_by_tag(LogLevel::WARN.to_string().as_str())
-                .len()
-                == 1,
-            "1 system log entry should be present with WARN level"
+        assert_eq!(
+            texts(logger.get_logs_by_tag(&LogLevel::WARN.to_string())),
+            [warn_json],
+            "the WARN log should be returned as stored"
         );
     }
 
