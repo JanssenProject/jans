@@ -794,6 +794,39 @@ public class AppConfiguration implements Configuration {
     @DocProperty(description = "Whether to issue refresh tokens after accepting an ID-JAG (Resource AS role). Spec recommends false.", defaultValue = "false")
     private Boolean idJagIssueRefreshToken = false;
 
+    @DocProperty(description = "Maximum age in seconds of the ID-JAG 'auth_time' accepted by the JWT bearer grant (Resource AS role). An ID-JAG without 'auth_time' or with an older one is rejected. 0 disables the check.", defaultValue = "0")
+    private Integer idJagMaxAuthAge = 0;
+
+    @DocProperty(description = "Master switch for TRACE record emission. Emission runs only when this is true and the trace_emission feature flag is enabled.", defaultValue = "false")
+    private Boolean enabledTraceEmission = false;
+
+    @DocProperty(description = "TRACE producer identifier: the 'producer' and 'producer_chain.producer_id' of every record. Required for emission.")
+    private String traceProducerId;
+
+    @DocProperty(description = "Path to the BCFKS key store that holds the Ed25519 TRACE producer signing key. The producer chain state file trace-chain-state.json is kept in the same directory.")
+    private String traceSigningKey;
+
+    @DocProperty(description = "Alias of the TRACE signing key in the key store. It is also the 'kid' of every record.")
+    private String traceSigningKeyAlias;
+
+    @DocProperty(description = "Password of the TRACE signing key store, encrypted with the server encryption key.")
+    private String traceSigningKeyPassword;
+
+    @DocProperty(description = "TRACE producer chain genesis: 'first_observed' (the producer opens a chain) or 'pre_registered' (the operator registers the chain on Lock and writes it to the chain state file).", defaultValue = "first_observed")
+    private String traceChainGenesis;
+
+    @DocProperty(description = "Lock Server TRACE ingestion endpoint, for example https://<host>/jans-lock/api/v1/audit/trace")
+    private String traceEndpoint;
+
+    @DocProperty(description = "Client ID used to obtain an access token with the https://jans.io/oauth/lock/trace.write scope for TRACE delivery.")
+    private String traceClientId;
+
+    @DocProperty(description = "Client secret for traceClientId, encrypted with the server encryption key.")
+    private String traceClientPassword;
+
+    @DocProperty(description = "Map from the achieved 'acr' to the TRACE AUTHENTICATION_EVENT 'auth_method', for example {\"basic\": \"password\"}. An 'acr' not in the map is used as 'auth_method' unchanged.", defaultValue = "empty")
+    private Map<String, String> traceAuthMethodMapping = new HashMap<>();
+
     @DocProperty(description = "", defaultValue = "false")
     private Boolean returnDeviceSecretFromAuthzEndpoint = false;
 
@@ -4150,6 +4183,97 @@ public class AppConfiguration implements Configuration {
 
     public void setIdJagIssueRefreshToken(Boolean idJagIssueRefreshToken) {
         this.idJagIssueRefreshToken = idJagIssueRefreshToken;
+    }
+
+    public int getIdJagMaxAuthAge() {
+        if (idJagMaxAuthAge == null || idJagMaxAuthAge < 0) idJagMaxAuthAge = 0;
+        return idJagMaxAuthAge;
+    }
+
+    public void setIdJagMaxAuthAge(Integer idJagMaxAuthAge) {
+        this.idJagMaxAuthAge = idJagMaxAuthAge;
+    }
+
+    public Boolean getEnabledTraceEmission() {
+        if (enabledTraceEmission == null) enabledTraceEmission = false;
+        return enabledTraceEmission;
+    }
+
+    public void setEnabledTraceEmission(Boolean enabledTraceEmission) {
+        this.enabledTraceEmission = enabledTraceEmission;
+    }
+
+    public String getTraceProducerId() {
+        return traceProducerId;
+    }
+
+    public void setTraceProducerId(String traceProducerId) {
+        this.traceProducerId = traceProducerId;
+    }
+
+    public String getTraceSigningKey() {
+        return traceSigningKey;
+    }
+
+    public void setTraceSigningKey(String traceSigningKey) {
+        this.traceSigningKey = traceSigningKey;
+    }
+
+    public String getTraceSigningKeyAlias() {
+        return traceSigningKeyAlias;
+    }
+
+    public void setTraceSigningKeyAlias(String traceSigningKeyAlias) {
+        this.traceSigningKeyAlias = traceSigningKeyAlias;
+    }
+
+    public String getTraceSigningKeyPassword() {
+        return traceSigningKeyPassword;
+    }
+
+    public void setTraceSigningKeyPassword(String traceSigningKeyPassword) {
+        this.traceSigningKeyPassword = traceSigningKeyPassword;
+    }
+
+    public String getTraceChainGenesis() {
+        return traceChainGenesis;
+    }
+
+    public void setTraceChainGenesis(String traceChainGenesis) {
+        this.traceChainGenesis = traceChainGenesis;
+    }
+
+    public String getTraceEndpoint() {
+        return traceEndpoint;
+    }
+
+    public void setTraceEndpoint(String traceEndpoint) {
+        this.traceEndpoint = traceEndpoint;
+    }
+
+    public String getTraceClientId() {
+        return traceClientId;
+    }
+
+    public void setTraceClientId(String traceClientId) {
+        this.traceClientId = traceClientId;
+    }
+
+    public String getTraceClientPassword() {
+        return traceClientPassword;
+    }
+
+    public void setTraceClientPassword(String traceClientPassword) {
+        this.traceClientPassword = traceClientPassword;
+    }
+
+    public Map<String, String> getTraceAuthMethodMapping() {
+        if (traceAuthMethodMapping == null) traceAuthMethodMapping = new HashMap<>();
+        return traceAuthMethodMapping;
+    }
+
+    public void setTraceAuthMethodMapping(Map<String, String> traceAuthMethodMapping) {
+        this.traceAuthMethodMapping = traceAuthMethodMapping;
     }
 
     public Boolean getAuthorizationResponseIssParameterSupported() {

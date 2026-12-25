@@ -1,0 +1,253 @@
+/*
+ * Janssen Project software is available under the Apache License (2004). See http://www.apache.org/licenses/ for full text.
+ *
+ * Copyright (c) 2026, Janssen Project
+ */
+
+package io.jans.as.trace.producer;
+
+import java.nio.file.Path;
+import java.security.PrivateKey;
+import java.time.Clock;
+import java.util.Arrays;
+import java.util.List;
+import java.util.concurrent.ArrayBlockingQueue;
+import java.util.concurrent.Executor;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicLong;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Function;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+import com.fasterxml.jackson.databind.node.ObjectNode;
+
+import io.jans.as.common.service.common.EncryptionService;
+import io.jans.as.model.configuration.AppConfiguration;
+import io.jans.util.security.StringEncrypter.EncryptionException;
+import jakarta.annotation.PreDestroy;
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
+
+/**
+ * Signs queued records and hands them to {@link TraceLockTransport} on one background thread, so a request thread
+ * never waits for signing or for Lock.
+ * <p>
+ * A full queue drops the newest record, counts it and logs it; it never blocks a request. A record that Lock does
+ * not accept after retries is logged with its record_id. Signing happens just before delivery, in queue order, so
+ * the producer chain follows the order of delivery.
+ */
+@ApplicationScoped
+public class TraceEmitter {
+
+    static final String CHAIN_STATE_FILE_NAME = "trace-chain-state.json";
+    static final int QUEUE_CAPACITY = 1000;
+
+    private static final Logger LOG = LoggerFactory.getLogger(TraceEmitter.class);
+
+    @Inject
+    private AppConfiguration appConfiguration;
+
+    @Inject
+    private EncryptionService encryptionService;
+
+    @Inject
+    private TraceLockTransport transport;
+
+    /** Package-visible so tests can run deliveries inline. */
+    Executor delivery;
+    /** Package-visible so tests can supply the key without a key store file. */
+    Function<TraceSettings, PrivateKey> keySupplier;
+    Clock clock = Clock.systemUTC();
+
+    private final ExecutorService executor = new ThreadPoolExecutor(1, 1, 0L, TimeUnit.MILLISECONDS,
+            new ArrayBlockingQueue<>(QUEUE_CAPACITY), r -> {
+                Thread thread = new Thread(r, "jans-auth-trace-emitter");
+                thread.setDaemon(true);
+                return thread;
+            }, new ThreadPoolExecutor.AbortPolicy());
+
+    private final AtomicLong droppedRecords = new AtomicLong();
+    private final AtomicReference<Pipeline> pipelineRef = new AtomicReference<>();
+    private final AtomicReference<List<String>> reportedMissing = new AtomicReference<>();
+    private final AtomicReference<TraceSettings> failedSettings = new AtomicReference<>();
+
+    static final class Pipeline {
+        final TraceSettings settings;
+        final TraceChainState chainState;
+
+        Pipeline(TraceSettings settings, TraceChainState chainState) {
+            this.settings = settings;
+            this.chainState = chainState;
+        }
+    }
+
+    public TraceEmitter() {
+    }
+
+    TraceEmitter(AppConfiguration appConfiguration, EncryptionService encryptionService, TraceLockTransport transport) {
+        this.appConfiguration = appConfiguration;
+        this.encryptionService = encryptionService;
+        this.transport = transport;
+    }
+
+    /**
+     * @return true when emission is on and all required settings are present
+     */
+    public boolean isReady() {
+        return TraceGate.isEnabled(appConfiguration) && isConfigured(TraceSettings.of(appConfiguration));
+    }
+
+    private boolean isConfigured(TraceSettings settings) {
+        List<String> missing = settings.missing();
+        if (missing.isEmpty()) {
+            reportedMissing.set(null);
+            return true;
+        }
+        if (!missing.equals(reportedMissing.getAndSet(missing))) {
+            LOG.warn("TRACE emission is enabled but not configured, records are not sent; missing: {}", missing);
+        }
+        return false;
+    }
+
+    /**
+     * Queues one record. Never throws and never blocks.
+     *
+     * @return true if the record was queued
+     */
+    public boolean emit(TraceRecordContent content) {
+        if (content == null || !TraceGate.isEnabled(appConfiguration)) {
+            return false;
+        }
+        TraceSettings settings = TraceSettings.of(appConfiguration);
+        if (!isConfigured(settings)) {
+            return false;
+        }
+        Runnable task = () -> deliver(settings, content);
+        try {
+            if (delivery != null) {
+                delivery.execute(task);
+            } else {
+                executor.execute(task);
+            }
+            return true;
+        } catch (RejectedExecutionException e) {
+            long dropped = droppedRecords.incrementAndGet();
+            LOG.error("TRACE record {} dropped: the delivery queue is full or the emitter is shut down; dropped so far {}",
+                    content.getRecordId(), dropped);
+            return false;
+        }
+    }
+
+    /** @return records dropped because the queue was full or the emitter was shut down */
+    public long droppedRecords() {
+        return droppedRecords.get();
+    }
+
+    void deliver(TraceSettings queuedUnder, TraceRecordContent content) {
+        try {
+            if (!TraceGate.isEnabled(appConfiguration)) {
+                LOG.debug("TRACE record {} not sent: emission was disabled before it was signed", content.getRecordId());
+                return;
+            }
+            if (!queuedUnder.equals(TraceSettings.of(appConfiguration))) {
+                LOG.error("TRACE record {} not sent: the TRACE settings changed before it was signed",
+                        content.getRecordId());
+                return;
+            }
+            if (queuedUnder.equals(failedSettings.get())) {
+                LOG.debug("TRACE record {} not sent: the producer could not start with the current settings",
+                        content.getRecordId());
+                return;
+            }
+            Pipeline current;
+            try {
+                current = pipeline(queuedUnder);
+            } catch (RuntimeException e) {
+                failedSettings.set(queuedUnder);
+                LOG.error("TRACE producer could not start, records are not sent until the TRACE settings change: "
+                        + e.getMessage(), e);
+                return;
+            }
+            failedSettings.set(null);
+            ObjectNode unsigned = TraceEnvelope.build(content, queuedUnder.getProducerId(), queuedUnder.getProducerId(),
+                    queuedUnder.getKeyAlias(), clock);
+            ObjectNode signed = current.chainState.signAndAdvance(unsigned);
+            TraceLockTransport.Outcome result = transport.deliver(signed.toString(), queuedUnder, this::liveSettings);
+            if (result != TraceLockTransport.Outcome.ACCEPTED) {
+                LOG.error("TRACE record {} ({}) not delivered to Lock, outcome {}; later records will show a coverage gap",
+                        content.getRecordId(), content.getEventKind(), result);
+            }
+        } catch (RuntimeException e) {
+            LOG.error("Failed to build or sign TRACE record " + content.getRecordId() + ", record not sent", e);
+        }
+    }
+
+    /**
+     * @return the current settings, or null while emission is disabled, so a delivery in progress stops
+     */
+    TraceSettings liveSettings() {
+        return TraceGate.isEnabled(appConfiguration) ? TraceSettings.of(appConfiguration) : null;
+    }
+
+    private Pipeline pipeline(TraceSettings settings) {
+        Pipeline current = pipelineRef.get();
+        if (current != null && current.settings.equals(settings)) {
+            return current;
+        }
+        synchronized (this) {
+            current = pipelineRef.get();
+            if (current != null && current.settings.equals(settings)) {
+                return current;
+            }
+            boolean preRegistered = settings.isPreRegistered();
+            PrivateKey key = keySupplier != null ? keySupplier.apply(settings) : loadKey(settings);
+            Path stateFile = Path.of(settings.getKeyStorePath()).resolveSibling(CHAIN_STATE_FILE_NAME);
+            TraceChainState chainState = new TraceChainState(stateFile, settings.getProducerId(), new TraceSigner(key),
+                    preRegistered);
+            current = new Pipeline(settings, chainState);
+            pipelineRef.set(current);
+            return current;
+        }
+    }
+
+    private PrivateKey loadKey(TraceSettings settings) {
+        String password;
+        try {
+            password = encryptionService.decrypt(settings.getEncryptedKeyStorePassword());
+        } catch (EncryptionException e) {
+            throw new IllegalStateException("Failed to decrypt traceSigningKeyPassword", e);
+        }
+        char[] chars = password.toCharArray();
+        try {
+            return TraceKeyLoader.load(settings.getKeyStorePath(), chars, settings.getKeyAlias());
+        } finally {
+            Arrays.fill(chars, '\0');
+        }
+    }
+
+    @PreDestroy
+    void shutdown() {
+        droppedRecords.addAndGet(executor.shutdownNow().size());
+        try {
+            if (!executor.awaitTermination(5, TimeUnit.SECONDS)) {
+                LOG.warn("TRACE emitter did not stop within 5 s");
+            }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+        long pending = droppedRecords.get();
+        if (pending > 0) {
+            LOG.warn("TRACE emitter stopped; records dropped during this run: {}", pending);
+        }
+    }
+
+    void stopAndDiscardForTest() throws InterruptedException {
+        executor.shutdownNow();
+        executor.awaitTermination(10, TimeUnit.SECONDS);
+    }
+}

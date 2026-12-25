@@ -387,6 +387,12 @@
             <version>${project.version}</version>
         </dependency>
 
+        <dependency>
+            <groupId>io.jans</groupId>
+            <artifactId>jans-auth-trace</artifactId>
+            <scope>runtime</scope>
+        </dependency>
+
 		<!-- lock -->
 <!--
         <dependency>
