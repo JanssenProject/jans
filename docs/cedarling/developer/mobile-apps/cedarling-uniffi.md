@@ -110,7 +110,7 @@ Speaking about Cedarling, it interacts with outside world mainly using 3 interfa
     
    ```declarative
    #[uniffi::method]
-   pub fn pop_logs(&self) -> Result<Vec<String>, LogError> 
+   pub fn pop_logs(&self) -> Vec<String> 
    ```
 
    **Usage in Swift:**
@@ -176,7 +176,7 @@ Speaking about Cedarling, it interacts with outside world mainly using 3 interfa
 
    ```declarative
    #[uniffi::method]
-   pub fn get_logs_by_tag(&self, tag: &str) -> Result<Vec<String>, LogError> {
+   pub fn get_logs_by_tag(&self, tag: &str) -> Vec<String> {
    ```
 
    **Usage in Swift:**
@@ -198,7 +198,7 @@ Speaking about Cedarling, it interacts with outside world mainly using 3 interfa
 
    ```declarative
    #[uniffi::method]
-   pub fn get_logs_by_request_id(&self, request_id: &str) -> Result<Vec<String>, LogError>
+   pub fn get_logs_by_request_id(&self, request_id: &str) -> Vec<String>
    ```
 
    **Usage in Swift:**
@@ -224,7 +224,7 @@ Speaking about Cedarling, it interacts with outside world mainly using 3 interfa
         &self,
         request_id: &str,
         tag: &str,
-    ) -> Result<Vec<String>, LogError>
+    ) -> Vec<String>
    ```
 
    **Usage in Swift:**
