@@ -760,7 +760,7 @@ async fn token_drop_logs_carry_the_request_id() {
     let messages: Vec<String> =
         crate::log::interface::LogStorage::get_logs_by_request_id(&cedarling, &result.request_id)
             .iter()
-            .filter_map(|log| log["msg"].as_str().map(str::to_string))
+            .filter_map(|log| log.to_value()["msg"].as_str().map(str::to_string))
             .collect();
     assert!(
         messages.iter().any(|msg| msg

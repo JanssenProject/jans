@@ -5,12 +5,12 @@
 
 use serde_json::Value;
 
-use super::LogStorage;
+use super::{LogJson, LogStorage};
 
 pub(crate) trait PopLogValues: LogStorage {
-    /// The popped logs as values, for tests that check fields.
+    /// `pop_logs`, parsed for tests that check fields.
     fn pop_log_values(&self) -> Vec<Value> {
-        self.pop_logs()
+        self.pop_logs().iter().map(LogJson::to_value).collect()
     }
 }
 

@@ -178,46 +178,35 @@ impl LogWriter for MemoryLogger {
 
 // Implementation of LogStorage
 impl LogStorage for MemoryLogger {
-    fn pop_logs(&self) -> Vec<serde_json::Value> {
-        self.storage()
-            .drain()
-            .map(|stored| stored.value.to_value())
-            .collect()
+    fn pop_logs(&self) -> Vec<LogJson> {
+        // Bound first, so the lock is released before the logs are collected.
+        let drained = self.storage().drain();
+        drained.map(|stored| stored.value).collect()
     }
 
-    fn get_log_by_id(&self, id: &str) -> Option<serde_json::Value> {
-        self.storage().get(id).map(LogJson::to_value)
+    fn get_log_by_id(&self, id: &str) -> Option<LogJson> {
+        self.storage().get(id).cloned()
     }
 
     fn get_log_ids(&self) -> Vec<String> {
         self.storage().get_keys()
     }
 
-    fn get_logs_by_tag(&self, tag: &str) -> Vec<serde_json::Value> {
-        self.storage()
-            .get_by_index_key(tag)
-            .map(LogJson::to_value)
-            .collect()
+    fn get_logs_by_tag(&self, tag: &str) -> Vec<LogJson> {
+        self.storage().get_by_index_key(tag).cloned().collect()
     }
 
-    fn get_logs_by_request_id(&self, request_id: &str) -> Vec<serde_json::Value> {
+    fn get_logs_by_request_id(&self, request_id: &str) -> Vec<LogJson> {
         self.storage()
             .get_by_index_key(request_id)
-            .map(LogJson::to_value)
+            .cloned()
             .collect()
     }
 
-    fn get_logs_by_request_id_and_tag(
-        &self,
-        request_id: &str,
-        tag: &str,
-    ) -> Vec<serde_json::Value> {
+    fn get_logs_by_request_id_and_tag(&self, request_id: &str, tag: &str) -> Vec<LogJson> {
         let key = composite_key(request_id, tag);
 
-        self.storage()
-            .get_by_index_key(&key)
-            .map(LogJson::to_value)
-            .collect()
+        self.storage().get_by_index_key(&key).cloned().collect()
     }
 }
 
@@ -272,18 +261,24 @@ mod tests {
         logger.log_any(entry1.clone());
         logger.log_any(entry2.clone());
 
-        let entry1_json = json!(entry1.clone());
-        let entry2_json = json!(entry2.clone());
+        let entry1_json = json!(entry1).to_string();
+        let entry2_json = json!(entry2).to_string();
 
         // check that we have two entries in the log database
         assert_eq!(logger.get_log_ids().len(), 2);
         assert_eq!(
-            logger.get_log_by_id(&entry1.get_id().to_string()).unwrap(),
+            logger
+                .get_log_by_id(&entry1.get_id().to_string())
+                .unwrap()
+                .into_string(),
             entry1_json,
             "Failed to get log entry by id"
         );
         assert_eq!(
-            logger.get_log_by_id(&entry2.get_id().to_string()).unwrap(),
+            logger
+                .get_log_by_id(&entry2.get_id().to_string())
+                .unwrap()
+                .into_string(),
             entry2_json,
             "Failed to get log entry by id"
         );
@@ -291,8 +286,16 @@ mod tests {
         // get logs using `pop_logs`
         let logs = logger.pop_logs();
         assert_eq!(logs.len(), 2);
-        assert_eq!(logs[0], entry1_json, "First log entry is incorrect");
-        assert_eq!(logs[1], entry2_json, "Second log entry is incorrect");
+        assert_eq!(
+            logs[0].as_str(),
+            entry1_json,
+            "First log entry is incorrect"
+        );
+        assert_eq!(
+            logs[1].as_str(),
+            entry2_json,
+            "Second log entry is incorrect"
+        );
 
         // check that we have no entries in the log database
         assert!(
@@ -315,14 +318,22 @@ mod tests {
         logger.log_any(entry1.clone());
         logger.log_any(entry2.clone());
 
-        let entry1_json = json!(entry1.clone());
-        let entry2_json = json!(entry2.clone());
+        let entry1_json = json!(entry1).to_string();
+        let entry2_json = json!(entry2).to_string();
 
         // check that we have two entries in the log database
         let logs = logger.pop_logs();
         assert_eq!(logs.len(), 2);
-        assert_eq!(logs[0], entry1_json, "First log entry is incorrect");
-        assert_eq!(logs[1], entry2_json, "Second log entry is incorrect");
+        assert_eq!(
+            logs[0].as_str(),
+            entry1_json,
+            "First log entry is incorrect"
+        );
+        assert_eq!(
+            logs[1].as_str(),
+            entry2_json,
+            "Second log entry is incorrect"
+        );
 
         // check that we have no entries in the log database
         assert!(
@@ -483,7 +494,7 @@ mod tests {
         let logger = logger_with_max_item_size(None);
         logger.log_any(entry.clone());
         assert_eq!(
-            logger.get_log_by_id(&id),
+            logger.get_log_by_id(&id).map(LogJson::into_string),
             None,
             "a log over the 500_000 byte default should not be stored"
         );
@@ -491,8 +502,8 @@ mod tests {
         let logger = logger_with_max_item_size(Some(0));
         logger.log_any(entry.clone());
         assert_eq!(
-            logger.get_log_by_id(&id),
-            Some(json!(entry)),
+            logger.get_log_by_id(&id).map(LogJson::into_string),
+            Some(json!(entry).to_string()),
             "a max_item_size of 0 should store a log of any size"
         );
     }
@@ -519,15 +530,15 @@ mod tests {
         let logger = logger_with_max_item_size(json_len);
         logger.log_any(entry.clone());
         assert_eq!(
-            logger.get_log_by_id(&id),
-            Some(json!(entry)),
+            logger.get_log_by_id(&id).map(LogJson::into_string),
+            Some(json!(entry).to_string()),
             "an entry as long as max_item_size should be stored"
         );
 
         let logger = logger_with_max_item_size(json_len - 1);
         logger.log_any(entry);
         assert_eq!(
-            logger.get_log_by_id(&id),
+            logger.get_log_by_id(&id).map(LogJson::into_string),
             None,
             "an entry longer than max_item_size should not be stored"
         );
@@ -553,8 +564,8 @@ mod tests {
             logger.log_any(entry.clone());
 
             assert_eq!(
-                logger.get_log_by_id(&id),
-                Some(json!(entry)),
+                logger.get_log_by_id(&id).map(LogJson::into_string),
+                Some(json!(entry).to_string()),
                 "an entry logged with log_ttl={secs} should be stored"
             );
         }
