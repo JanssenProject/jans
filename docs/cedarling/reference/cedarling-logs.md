@@ -58,29 +58,30 @@ You can obtain the `request_id` from the result structure of the `authorize` or 
 /// interface for getting log entries from the storage
 pub trait LogStorage {
     /// Return logs and remove them from the storage
-    fn pop_logs(&self) -> Vec<serde_json::Value>;
+    fn pop_logs(&self) -> Vec<LogJson>;
 
     /// Get specific log entry
-    fn get_log_by_id(&self, id: &str) -> Option<serde_json::Value>;
+    fn get_log_by_id(&self, id: &str) -> Option<LogJson>;
 
     /// Returns a list of all log ids
     fn get_log_ids(&self) -> Vec<String>;
 
     /// Get logs by tag, like `log_kind` or `log level`.
     /// Tag can be `log_kind`, `log_level`.
-    fn get_logs_by_tag(&self, tag: &str) -> Vec<serde_json::Value>;
+    fn get_logs_by_tag(&self, tag: &str) -> Vec<LogJson>;
 
     /// Get logs by request_id.
     /// Return log entries that match the given request_id.
-    fn get_logs_by_request_id(&self, request_id: &str) -> Vec<serde_json::Value>;
+    fn get_logs_by_request_id(&self, request_id: &str) -> Vec<LogJson>;
 
     /// Get log by request_id and tag, like composite key `request_id` + `log_kind`.
     /// Tag can be `log_kind`, `log_level`.
     /// Return log entries that match the given request_id and tag.
-    fn get_logs_by_request_id_and_tag(&self, request_id: &str, tag: &str)
-    -> Vec<serde_json::Value>;
+    fn get_logs_by_request_id_and_tag(&self, request_id: &str, tag: &str) -> Vec<LogJson>;
 }
 ```
+
+`LogJson` is the JSON text of one log entry. Read it with `as_str()` or `into_string()`, or parse it with `to_value()`.
 
 ## Jans Lock Server
 

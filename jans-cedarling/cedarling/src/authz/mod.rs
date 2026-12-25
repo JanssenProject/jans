@@ -1643,6 +1643,7 @@ mod trace_record_tests {
     use crate::authz::metrics::{MetricsCollector, MetricsMode};
     use crate::authz::request::{BatchAuthorizeMultiIssuerRequest, BatchAuthorizeUnsignedRequest};
     use crate::common::policy_store::test_utils::fixtures;
+    use crate::log::test_support::PopLogValues;
     use crate::log::{LogStrategy, TEST_LOGGER};
     use crate::trace::test_utils::{CjarStore, dolphin_token, multi_issuer_store};
     use crate::trace::{DraftQueue, Outcome, TraceRecorder};
@@ -1786,7 +1787,7 @@ mod trace_record_tests {
 
         let authz = bootstrap(&rebuilder, store, Some(recorder)).await;
         assert_eq!(
-            log.pop_logs()
+            log.pop_log_values()
                 .iter()
                 .filter(|entry| is_store_warning(entry))
                 .count(),
@@ -1798,7 +1799,7 @@ mod trace_record_tests {
             authz
                 .authorize_unsigned(&request(with_trace()))
                 .expect("the decision should be made");
-            let logs = log.pop_logs();
+            let logs = log.pop_log_values();
             let status = logs
                 .iter()
                 .find(|entry| entry["log_kind"] == "Decision")
@@ -1836,7 +1837,7 @@ mod trace_record_tests {
                 .expect("the decision should be made");
 
             let decision_log = log
-                .pop_logs()
+                .pop_log_values()
                 .into_iter()
                 .find(|entry| entry["log_kind"] == "Decision")
                 .expect("the decision should be logged");
@@ -2211,7 +2212,7 @@ mod trace_record_tests {
             "a batch without a TRACE context has no records"
         );
         let statuses: Vec<_> = log
-            .pop_logs()
+            .pop_log_values()
             .into_iter()
             .filter(|entry| entry["log_kind"] == "Decision" && entry.get("decision").is_some())
             .map(|entry| entry["trace_record_status"].clone())
@@ -2252,7 +2253,7 @@ mod trace_record_tests {
                 .authorize_unsigned(&request(AuthorizeOptions::default()))
                 .expect("the decision should be made");
             let decision_log = log
-                .pop_logs()
+                .pop_log_values()
                 .into_iter()
                 .find(|entry| entry["log_kind"] == "Decision")
                 .expect("the decision should be logged");

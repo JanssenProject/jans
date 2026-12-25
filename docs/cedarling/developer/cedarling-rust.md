@@ -273,7 +273,7 @@ pub async fn authorize_multi_issuer(&self, request: AuthorizeMultiIssuerRequest)
 Retrieve and clear all logs.
 
 ```rust
-pub fn pop_logs(&self) -> Vec<LogEntry>
+pub fn pop_logs(&self) -> Vec<LogJson>
 ```
 
 #### `get_log_ids()`
@@ -289,7 +289,7 @@ pub fn get_log_ids(&self) -> Vec<String>
 Get a specific log entry by ID.
 
 ```rust
-pub fn get_log_by_id(&self, id: &str) -> Option<LogEntry>
+pub fn get_log_by_id(&self, id: &str) -> Option<LogJson>
 ```
 
 ## Configuration

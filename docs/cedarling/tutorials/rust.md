@@ -335,8 +335,9 @@ For multi-issuer, swap `BatchAuthorizeUnsignedRequest::new(Some(principal), item
 The logs could be retrieved using the `pop_logs` function.
 
 ```rust
-let logs = cedarling.pop_logs();
-println!("{:#?}", logs);
+for log in cedarling.pop_logs() {
+    println!("{}", log.as_str());
+}
 ```
 
 For more detailed logging capabilities, see the [Cedarling Rust Developer Guide](../developer/cedarling-rust.md).

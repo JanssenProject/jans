@@ -20,7 +20,7 @@ use serde_json::{Value, json};
 use crate::authz::request::{AuthorizeMultiIssuerRequest, EntityData, RequestUnsigned};
 use crate::bootstrap_config::{BootstrapConfig, LockServiceConfig};
 use crate::common::policy_store::test_utils::fixtures;
-use crate::log::interface::LogStorage;
+use crate::log::test_support::PopLogValues;
 use crate::tests::utils::cedarling_util::get_config;
 use crate::trace::test_utils::{dolphin_token, multi_issuer_store};
 use crate::{
@@ -239,7 +239,7 @@ fn json_of(record: &SignedAssertion) -> Value {
 /// `trace_record_status` of every decision log entry, in logging order.
 fn decision_statuses(cedarling: &Cedarling) -> Vec<Option<String>> {
     cedarling
-        .pop_logs()
+        .pop_log_values()
         .into_iter()
         .filter(|entry| entry["log_kind"] == "Decision")
         .map(|entry| entry["trace_record_status"].as_str().map(str::to_owned))
