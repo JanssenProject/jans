@@ -418,6 +418,7 @@ async fn batch_unsigned_batch_id_is_uuidv7_and_indexes_per_item_logs() {
     );
 
     for entry in &logs {
+        let entry = entry.to_value();
         let entry_batch_id = entry
             .get("batch_id")
             .and_then(|v| v.as_str())

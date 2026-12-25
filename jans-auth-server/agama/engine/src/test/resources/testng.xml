@@ -4,7 +4,7 @@
 
     <parameter name="propertiesFile" value="target/test-classes/testng.properties" />
 
-    <test name="binary-persistence">
+    <test name="binary-persistence" enabled="true">
         <classes>
             <class name="io.jans.ads.DeployerArchiveTest" />
             <class name="io.jans.agama.engine.service.AgamaPersistenceServiceTest" />
@@ -74,6 +74,12 @@
     <test name="variable-survival" enabled="true">
         <classes>
             <class name="io.jans.agama.test.VariableSurvivalTest" />
+        </classes>
+    </test>
+
+    <test name="metrics" enabled="true">
+        <classes>
+            <class name="io.jans.agama.test.MetricsTest" />
         </classes>
     </test>
 

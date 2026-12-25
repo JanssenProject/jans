@@ -8,7 +8,12 @@ import io.jans.ca.plugin.adminui.service.auth.OAuth2Service;
 import io.jans.ca.plugin.adminui.service.config.AUIConfigurationService;
 import io.jans.ca.plugin.adminui.utils.CommonUtils;
 import io.jans.ca.plugin.adminui.utils.ErrorResponse;
+import io.jans.as.model.configuration.AppConfiguration;
+import io.jans.as.model.jwk.JSONWebKeySet;
 import io.jans.configapi.configuration.ConfigurationFactory;
+import io.jans.configapi.security.client.AuthClientFactory;
+import io.jans.configapi.service.auth.ConfigurationService;
+import io.jans.configapi.util.AuthUtil;
 import io.jans.configapi.core.rest.ProtectedApi;
 import io.swagger.v3.oas.annotations.Hidden;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -17,6 +22,7 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import jakarta.ws.rs.*;
 import jakarta.ws.rs.core.*;
+import org.apache.commons.lang3.StringUtils;
 import org.json.JSONObject;
 import org.slf4j.Logger;
 import io.jans.as.model.crypto.AuthCryptoProvider;
@@ -25,10 +31,19 @@ import io.jans.as.model.crypto.signature.SignatureAlgorithm;
 
 import java.security.KeyStoreException;
 import java.util.UUID;
+import java.util.concurrent.TimeUnit;
 
 @Hidden
 @Path("/app")
 public class OAuth2Resource {
+
+    // bounds fetches of the published JWKS on signature misses
+    private static final long PUBLISHED_JWKS_TTL_NANOS = TimeUnit.SECONDS.toNanos(60);
+    private static final long PUBLISHED_JWKS_RETRY_NANOS = TimeUnit.SECONDS.toNanos(5);
+    private static final Object PUBLISHED_JWKS_REFRESH_LOCK = new Object();
+    private static volatile PublishedJwks publishedJwks;
+    private static boolean publishedJwksAttempted;
+    private static long publishedJwksSettledAt;
     //appType: admin-ui, ads
     static final String SESSION = "/{appType}/oauth2/session";
     static final String USER_DN_VARIABLE = "/{userDn}";
@@ -50,6 +65,12 @@ public class OAuth2Resource {
 
     @Inject
     ConfigurationFactory configurationFactory;
+
+    @Inject
+    ConfigurationService configurationService;
+
+    @Inject
+    AuthUtil authUtil;
 
     private volatile AuthCryptoProvider authCryptoProvider;
     private final Object cryptoProviderLock = new Object();
@@ -99,6 +120,10 @@ public class OAuth2Resource {
             }
             boolean isValidJWTSignature = authCryptoProvider.verifySignature(userInfoJwt.getSigningInput(), userInfoJwt.getEncodedSignature(), userInfoJwt.getHeader().getKeyId(), new JSONObject(configurationFactory.getJwks()), null, signatureAlgorithm);
             if (!isValidJWTSignature) {
+                // with staticKid the auth server signs with a keystore key that is only in its published JWKS
+                isValidJWTSignature = verifyWithPublishedJwks(userInfoJwt, signatureAlgorithm);
+            }
+            if (!isValidJWTSignature) {
                 throw new ApplicationException(Response.Status.BAD_REQUEST.getStatusCode(), ErrorResponse.SIGNATURE_NOT_VALID.getDescription());
             }
             if (!CommonUtils.hasValidUjwtClaims(CommonUtils.getClaims(userInfoJwt), auiConfigurationService.getAUIConfiguration())) {
@@ -130,6 +155,79 @@ public class OAuth2Resource {
                     .entity(CommonUtils.createGenericResponse(false, 500, ErrorResponse.ADMINUI_SESSION_CREATE_ERROR.getDescription()))
                     .build();
         }
+    }
+
+    private boolean verifyWithPublishedJwks(Jwt jwt, SignatureAlgorithm signatureAlgorithm) {
+        String kid = jwt.getHeader().getKeyId();
+        // a stored key with this kid already failed, so the published set cannot verify it either
+        if (StringUtils.isBlank(kid) || configurationFactory.getJwks().getKey(kid) != null) {
+            return false;
+        }
+        try {
+            JSONWebKeySet jwks = getPublishedJwks(kid);
+            return jwks != null && jwks.getKey(kid) != null && authCryptoProvider.verifySignature(jwt.getSigningInput(),
+                    jwt.getEncodedSignature(), kid, jwks.toJSONObject(), null, signatureAlgorithm);
+        } catch (Exception e) {
+            log.error("Unable to verify the user-info JWT with the auth server JWKS", e);
+            return false;
+        }
+    }
+
+    private JSONWebKeySet getPublishedJwks(String kid) {
+        // cache hits never wait on a refresh in flight
+        JSONWebKeySet cached = freshPublishedJwks();
+        if (cached != null && cached.getKey(kid) != null) {
+            return cached;
+        }
+        synchronized (PUBLISHED_JWKS_REFRESH_LOCK) {
+            cached = freshPublishedJwks();
+            if (cached != null && cached.getKey(kid) != null) {
+                return cached;
+            }
+            if (publishedJwksAttempted && System.nanoTime() - publishedJwksSettledAt < PUBLISHED_JWKS_RETRY_NANOS) {
+                return cached;
+            }
+            try {
+                AppConfiguration authConfig = configurationService.find();
+                String jwksUri = authConfig.getJwksUri();
+                if (StringUtils.startsWith(jwksUri, authConfig.getIssuer())) {
+                    String resolved = authUtil.resolveAuthServerUrl(jwksUri);
+                    if (isHttps(resolved)) {
+                        jwksUri = resolved;
+                    }
+                }
+                JSONWebKeySet fetched = isHttps(jwksUri) ? AuthClientFactory.getJSONWebKeys(jwksUri) : null;
+                // a failed refresh keeps the previous set until its own expiry
+                if (fetched != null) {
+                    publishedJwks = new PublishedJwks(fetched, System.nanoTime());
+                    return fetched;
+                }
+                return freshPublishedJwks();
+            } finally {
+                // measured from when the attempt settles, so slow failures still throttle waiting requests
+                publishedJwksAttempted = true;
+                publishedJwksSettledAt = System.nanoTime();
+            }
+        }
+    }
+
+    private static JSONWebKeySet freshPublishedJwks() {
+        PublishedJwks snapshot = publishedJwks;
+        return snapshot != null && System.nanoTime() - snapshot.fetchedAt < PUBLISHED_JWKS_TTL_NANOS ? snapshot.keys : null;
+    }
+
+    private static final class PublishedJwks {
+        private final JSONWebKeySet keys;
+        private final long fetchedAt;
+
+        private PublishedJwks(JSONWebKeySet keys, long fetchedAt) {
+            this.keys = keys;
+            this.fetchedAt = fetchedAt;
+        }
+    }
+
+    private static boolean isHttps(String uri) {
+        return StringUtils.startsWithIgnoreCase(uri, "https://");
     }
 
     private static boolean isAsymmetricAlgorithm(SignatureAlgorithm signatureAlgorithm) {

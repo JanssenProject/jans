@@ -133,8 +133,8 @@ public final class ParsedAssertion {
 	}
 
 	/**
-	 * @return {@code trace.trace_execution_id}; {@code null} only for an {@code AUTHENTICATION_EVENT}
-	 *         that carries no execution pair
+	 * @return {@code trace.trace_execution_id}; {@code null} only for a record of a session-scoped kind
+	 *         ({@code AUTHENTICATION_EVENT}, {@code FIDO_CEREMONY}) that carries no execution pair
 	 */
 	public String getTraceExecutionId() {
 		return traceExecutionId;
@@ -145,8 +145,8 @@ public final class ParsedAssertion {
 	}
 
 	/**
-	 * @return {@code trace.execution_authority}; {@code null} only for an {@code AUTHENTICATION_EVENT}
-	 *         that carries no execution pair
+	 * @return {@code trace.execution_authority}; {@code null} only for a record of a session-scoped kind
+	 *         ({@code AUTHENTICATION_EVENT}, {@code FIDO_CEREMONY}) that carries no execution pair
 	 */
 	public String getExecutionAuthority() {
 		return executionAuthority;

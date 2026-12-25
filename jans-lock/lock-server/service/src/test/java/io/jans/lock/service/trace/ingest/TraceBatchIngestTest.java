@@ -32,6 +32,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ArrayNode;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 
 import io.jans.lock.model.error.TraceErrorResponseType;
 import io.jans.lock.model.trace.entity.TraceReceiptEntry;
@@ -520,6 +522,62 @@ class TraceBatchIngestTest {
 			assertEquals(expectedSeq++, outcomes.get(i).getResult().getReceiptSequence(), "element " + i);
 		}
 		assertDenseValidChain(5);
+	}
+
+	// -- key limit per column -----------------------------------------------------------------
+
+	private String withTokens(String json, int distinctTokens, int repeatedFirstToken) {
+		ArrayNode tokens = MAPPER.createArrayNode();
+		for (int i = 0; i < distinctTokens + repeatedFirstToken; i++) {
+			ObjectNode token = MAPPER.createObjectNode();
+			token.put("issuer", "https://issuer.example.org");
+			token.put("token_type", "access_token");
+			token.put("jti", "jti-" + (i < distinctTokens ? i : 0));
+			tokens.add(token);
+		}
+		return TraceRecordBuilder.fromJson(json).withField(tokens, "trace", "event", "tokens").sign(key.getPrivate());
+	}
+
+	@Test
+	void recordAboveTokenKeyLimitIsRejectedAloneAndTheOthersAreStored() {
+		List<String> batch = new ArrayList<>(chain(CHAIN_1, 3));
+		batch.set(1, withTokens(batch.get(1), TraceConstants.MAX_KEYS_PER_COLUMN + 1, 0));
+
+		List<BatchOutcome> outcomes = submit(node, batch);
+
+		assertTrue(outcomes.get(0).isAccepted());
+		assertFalse(outcomes.get(1).isAccepted());
+		TraceValidationException rejected = (TraceValidationException) outcomes.get(1).getError();
+		assertEquals(TraceErrorResponseType.INVALID_ASSERTION, rejected.getErrorId());
+		assertEquals("max_token_keys_exceeded", rejected.getReason());
+		assertTrue(outcomes.get(2).isAccepted());
+		assertEquals(2, store.snapshot().size(), "the rejected record never reaches the store");
+	}
+
+	@Test
+	void recordAtTokenKeyLimitWithRepeatedTokenRefsIsStored() {
+		List<String> batch = new ArrayList<>(chain(CHAIN_1, 2));
+		batch.set(1, withTokens(batch.get(1), TraceConstants.MAX_KEYS_PER_COLUMN, 5));
+
+		List<BatchOutcome> outcomes = submit(node, batch);
+
+		assertTrue(outcomes.get(0).isAccepted());
+		assertTrue(outcomes.get(1).isAccepted());
+		assertEquals(2, store.snapshot().size());
+	}
+
+	@Test
+	void singleSubmissionAboveTokenKeyLimitIsRejectedOnBothSinglePaths() {
+		String json = withTokens(chain(CHAIN_1, 1).get(0), TraceConstants.MAX_KEYS_PER_COLUMN + 1, 0);
+
+		TraceValidationException asBatch = assertThrows(TraceValidationException.class, () -> submitSingle(json));
+		TraceValidationException oneByOne = assertThrows(TraceValidationException.class, () -> node
+				.ingestionService().ingest(new ByteArrayInputStream(json.getBytes(StandardCharsets.UTF_8)),
+						node.ctx(DOMAIN)));
+
+		assertEquals("max_token_keys_exceeded", asBatch.getReason());
+		assertEquals("max_token_keys_exceeded", oneByOne.getReason());
+		assertEquals(0, store.snapshot().size());
 	}
 
 	// -- post-commit re-read of the neighbors -----------------------------------------------------

@@ -96,7 +96,7 @@ use lock::InitLockServiceError;
 use lock::health_registry::HealthStatus;
 use log::interface::LogWriter;
 use log::{BaseLogEntry, LogEntry};
-pub use log::{LogLevel, LogStorage};
+pub use log::{LogJson, LogLevel, LogStorage};
 use trace::EmitterHandle;
 pub use trace::EmitterInitError;
 pub use trace::{ParseProducerIdError, ParseTraceSigningKidError, ProducerId, TraceSigningKid};
@@ -295,11 +295,10 @@ impl Cedarling {
             log_service: log.clone(),
             data_store: data.clone(),
             metrics: metrics.clone(),
-            trace_sink: initialized.trace_sink,
             pdp_id,
         });
 
-        let trace_emitter = service_factory.start_trace().await?;
+        let trace_emitter = service_factory.start_trace(initialized.trace_sink).await?;
 
         // Log policy store metadata if available (new format only)
         if let Some(metadata) = service_factory.policy_store_metadata() {
@@ -906,11 +905,11 @@ fn log_policy_store_metadata(
 // implements LogStorage for Cedarling
 // we can use this methods outside crate only when import trait
 impl LogStorage for Cedarling {
-    fn pop_logs(&self) -> Vec<serde_json::Value> {
+    fn pop_logs(&self) -> Vec<LogJson> {
         self.log.pop_logs()
     }
 
-    fn get_log_by_id(&self, id: &str) -> Option<serde_json::Value> {
+    fn get_log_by_id(&self, id: &str) -> Option<LogJson> {
         self.log.get_log_by_id(id)
     }
 
@@ -918,15 +917,15 @@ impl LogStorage for Cedarling {
         self.log.get_log_ids()
     }
 
-    fn get_logs_by_tag(&self, tag: &str) -> Vec<serde_json::Value> {
+    fn get_logs_by_tag(&self, tag: &str) -> Vec<LogJson> {
         self.log.get_logs_by_tag(tag)
     }
 
-    fn get_logs_by_request_id(&self, request_id: &str) -> Vec<serde_json::Value> {
+    fn get_logs_by_request_id(&self, request_id: &str) -> Vec<LogJson> {
         self.log.get_logs_by_request_id(request_id)
     }
 
-    fn get_logs_by_request_id_and_tag(&self, id: &str, tag: &str) -> Vec<serde_json::Value> {
+    fn get_logs_by_request_id_and_tag(&self, id: &str, tag: &str) -> Vec<LogJson> {
         self.log.get_logs_by_request_id_and_tag(id, tag)
     }
 }

@@ -199,7 +199,7 @@ public class TPMProcessor implements AttestationFormatProcessor {
 		}
 		credIdAndCounters.setAttestationType(getAttestationFormat().getFmt());
 		credIdAndCounters.setCredId(base64Service.urlEncodeToString(authData.getCredId()));
-		credIdAndCounters.setUncompressedEcPoint(base64Service.urlEncodeToString(authData.getCosePublicKey()));
+		credIdAndCounters.setCosePublicKey(authData.getCosePublicKey());
 		credIdAndCounters.setAuthenticatorName(attestationCertificateService.getAttestationAuthenticatorName(authData, credential.getRpId()));
 		credIdAndCounters.setSignatureAlgorithm(alg);
 	}

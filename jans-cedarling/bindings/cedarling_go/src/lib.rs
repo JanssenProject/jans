@@ -10,7 +10,7 @@ use std::{
 use tokio::runtime::Runtime;
 
 use cedarling::{
-    self as base, BootstrapConfig, BootstrapConfigRaw, DataApi, LogStorage,
+    self as base, BootstrapConfig, BootstrapConfigRaw, DataApi, LogJson, LogStorage,
     TrustedIssuerLoadingInfo,
 };
 
@@ -203,8 +203,8 @@ impl cedarling_interface::G2RCall for cedarling_interface::G2RCallImpl {
         let instance = get_instance_or_return!(instance_id);
         instance
             .pop_logs()
-            .iter()
-            .map(ToString::to_string)
+            .into_iter()
+            .map(LogJson::into_string)
             .collect()
     }
 
@@ -212,9 +212,7 @@ impl cedarling_interface::G2RCall for cedarling_interface::G2RCallImpl {
         let instance = get_instance_or_return!(instance_id);
         instance
             .get_log_by_id(&id)
-            .iter()
-            .map(ToString::to_string)
-            .collect()
+            .map_or_else(String::new, LogJson::into_string)
     }
 
     fn get_log_ids(instance_id: usize) -> Vec<String> {
@@ -226,8 +224,8 @@ impl cedarling_interface::G2RCall for cedarling_interface::G2RCallImpl {
         let instance = get_instance_or_return!(instance_id);
         instance
             .get_logs_by_tag(&tag)
-            .iter()
-            .map(ToString::to_string)
+            .into_iter()
+            .map(LogJson::into_string)
             .collect()
     }
 
@@ -235,8 +233,8 @@ impl cedarling_interface::G2RCall for cedarling_interface::G2RCallImpl {
         let instance = get_instance_or_return!(instance_id);
         instance
             .get_logs_by_request_id(&request_id)
-            .iter()
-            .map(ToString::to_string)
+            .into_iter()
+            .map(LogJson::into_string)
             .collect()
     }
 
@@ -244,8 +242,8 @@ impl cedarling_interface::G2RCall for cedarling_interface::G2RCallImpl {
         let instance = get_instance_or_return!(instance_id);
         instance
             .get_logs_by_request_id_and_tag(&id, &tag)
-            .iter()
-            .map(ToString::to_string)
+            .into_iter()
+            .map(LogJson::into_string)
             .collect()
     }
 

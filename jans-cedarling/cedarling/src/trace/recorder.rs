@@ -6,8 +6,8 @@
 //! Builds the TRACE record of each decision on the authorize path and hands it
 //! to the emitter without waiting, so TRACE never delays or changes a decision.
 
-use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::{Arc, OnceLock};
 
 use chrono::Utc;
 use serde_json::Value;
@@ -30,14 +30,57 @@ use crate::log::{BaseLogEntry, LogEntry, LogLevel, Logger};
 /// emitter and one producer chain.
 #[derive(Clone)]
 pub(crate) struct TraceRecorder {
-    /// `None` when there is no TRACE endpoint to send records to.
-    tx: Option<mpsc::Sender<RecordDraft>>,
+    drafts: DraftQueue,
     log: Logger,
     metrics: Arc<MetricsCollector>,
     /// Shared by the clones, so all of them log one full queue once.
     queue: Arc<QueueState>,
     /// Shared by the clones, like `queue`.
     warned: Arc<WarnedOnce>,
+}
+
+/// The way from the recorders to the emitter, shared by every clone. Empty while
+/// there is no TRACE endpoint, so decisions report `not_emitted_no_endpoint`.
+#[derive(Clone, Default)]
+pub(crate) struct DraftQueue(Arc<OnceLock<mpsc::Sender<RecordDraft>>>);
+
+#[cfg(test)]
+impl From<mpsc::Sender<RecordDraft>> for DraftQueue {
+    fn from(tx: mpsc::Sender<RecordDraft>) -> Self {
+        Self(Arc::new(OnceLock::from(tx)))
+    }
+}
+
+impl DraftQueue {
+    pub(super) fn sender(&self) -> Option<&mpsc::Sender<RecordDraft>> {
+        self.0.get()
+    }
+}
+
+/// The only way to fill a [`DraftQueue`]. Opening consumes it, so the queue opens
+/// at most once, and only with the sender it was made for.
+pub(super) struct QueueOpener {
+    tx: mpsc::Sender<RecordDraft>,
+    queue: DraftQueue,
+}
+
+impl QueueOpener {
+    pub(super) fn new(tx: mpsc::Sender<RecordDraft>) -> Self {
+        Self {
+            tx,
+            queue: DraftQueue::default(),
+        }
+    }
+
+    /// The queue for the recorders, empty until [`Self::open`].
+    pub(super) fn queue(&self) -> DraftQueue {
+        self.queue.clone()
+    }
+
+    pub(super) fn open(self) {
+        let Self { tx, queue } = self;
+        queue.0.get_or_init(|| tx);
+    }
 }
 
 /// Whether the emitter queue turns records away. Under a steady load above
@@ -63,13 +106,9 @@ struct WarnedOnce {
 }
 
 impl TraceRecorder {
-    pub(crate) fn new(
-        tx: Option<mpsc::Sender<RecordDraft>>,
-        log: Logger,
-        metrics: Arc<MetricsCollector>,
-    ) -> Self {
+    pub(crate) fn new(drafts: DraftQueue, log: Logger, metrics: Arc<MetricsCollector>) -> Self {
         Self {
-            tx,
+            drafts,
             log,
             metrics,
             queue: Arc::default(),
@@ -154,7 +193,7 @@ impl TraceRecorder {
                 return TraceRecordStatus::NotEmittedInvalidField;
             },
         };
-        let Some(tx) = &self.tx else {
+        let Some(tx) = self.drafts.sender() else {
             return TraceRecordStatus::NotEmittedNoEndpoint;
         };
         match tx.try_send(draft) {
@@ -310,6 +349,7 @@ mod tests {
     use crate::common::policy_store::token_types::TokenType;
     use crate::common::policy_store::{TokenEntityMetadata, TokenTypes, TrustedIssuer};
     use crate::jwt::{CustomTokenIssuerMeta, Token, TokenClaims, TokenIssuer, ValidatedToken};
+    use crate::log::test_support::PopLogValues;
     use crate::log::{LogStrategy, Logger, TEST_LOGGER, gen_uuid7};
     use crate::trace::TraceRecordStatus;
     use crate::trace::record::{DecisionFacts, DraftError, Outcome, TokenId};
@@ -361,7 +401,7 @@ mod tests {
     }
 
     fn warned(log: &Logger, needle: &str) -> bool {
-        log.pop_logs().iter().any(|entry| {
+        log.pop_log_values().iter().any(|entry| {
             entry["level"] == "WARN"
                 && entry["msg"]
                     .as_str()
@@ -428,7 +468,8 @@ mod tests {
     fn no_context_is_missing_context_and_facts_not_built() {
         let (tx, mut rx) = mpsc::channel(1);
         let metrics = metrics();
-        let recorder = TraceRecorder::new(Some(tx), TEST_LOGGER.clone(), metrics.clone());
+        let recorder =
+            TraceRecorder::new(DraftQueue::from(tx), TEST_LOGGER.clone(), metrics.clone());
         let built = Cell::new(false);
 
         let status = recorder.record(gen_uuid7(), None, &minimal_store(), || {
@@ -462,7 +503,7 @@ mod tests {
 
     /// Messages of the entries logged at `level` since the last call.
     fn messages(log: &Logger, level: &str) -> Vec<String> {
-        log.pop_logs()
+        log.pop_log_values()
             .iter()
             .filter(|entry| entry["level"] == level)
             .filter_map(|entry| entry["msg"].as_str().map(str::to_string))
@@ -473,7 +514,7 @@ mod tests {
     fn full_channel_is_queue_full_and_warned_once() {
         let (tx, _rx) = mpsc::channel(1);
         let log = memory_log();
-        let recorder = TraceRecorder::new(Some(tx), log.clone(), metrics());
+        let recorder = TraceRecorder::new(DraftQueue::from(tx), log.clone(), metrics());
         let clone = recorder.clone();
         let CjarStore { store, .. } = cjar_store(&fixtures::minimal_valid());
         let record = |recorder: &TraceRecorder| {
@@ -511,7 +552,7 @@ mod tests {
     fn queue_with_room_again_is_logged_with_the_count() {
         let (tx, mut rx) = mpsc::channel(1);
         let log = memory_log();
-        let recorder = TraceRecorder::new(Some(tx), log.clone(), metrics());
+        let recorder = TraceRecorder::new(DraftQueue::from(tx), log.clone(), metrics());
         let CjarStore { store, .. } = cjar_store(&fixtures::minimal_valid());
         let record = || {
             recorder.record(gen_uuid7(), Some(&trace()), &store, || {
@@ -555,7 +596,7 @@ mod tests {
         drop(rx);
         let log = memory_log();
         let metrics = metrics();
-        let recorder = TraceRecorder::new(Some(tx), log.clone(), metrics.clone());
+        let recorder = TraceRecorder::new(DraftQueue::from(tx), log.clone(), metrics.clone());
         let store = minimal_store();
         let statuses: Vec<_> = (0..2)
             .map(|_| {
@@ -593,12 +634,13 @@ mod tests {
     #[test]
     fn no_sender_is_no_endpoint() {
         let metrics = metrics();
-        let status = TraceRecorder::new(None, TEST_LOGGER.clone(), metrics.clone()).record(
-            gen_uuid7(),
-            Some(&trace()),
-            &minimal_store(),
-            || Ok(facts(Vec::new())),
-        );
+        let status =
+            TraceRecorder::new(DraftQueue::default(), TEST_LOGGER.clone(), metrics.clone()).record(
+                gen_uuid7(),
+                Some(&trace()),
+                &minimal_store(),
+                || Ok(facts(Vec::new())),
+            );
         assert_eq!(
             status,
             TraceRecordStatus::NotEmittedNoEndpoint,
@@ -618,7 +660,7 @@ mod tests {
     fn records_of_one_store_share_its_policy_facts() {
         let (tx, mut rx) = mpsc::channel(2);
         let CjarStore { store, .. } = cjar_store(&fixtures::minimal_valid());
-        let recorder = TraceRecorder::new(Some(tx), TEST_LOGGER.clone(), metrics());
+        let recorder = TraceRecorder::new(DraftQueue::from(tx), TEST_LOGGER.clone(), metrics());
         for _ in 0..2 {
             let status = recorder.record(gen_uuid7(), Some(&trace()), &store, || {
                 Ok(facts(Vec::new()))
@@ -649,7 +691,7 @@ mod tests {
             archived.metadata.clone(),
         );
         let log = memory_log();
-        let recorder = TraceRecorder::new(None, log.clone(), metrics());
+        let recorder = TraceRecorder::new(DraftQueue::default(), log.clone(), metrics());
         recorder.warn_if_untraceable(&store);
         assert!(
             warned(&log, "trace.policy"),
@@ -676,7 +718,7 @@ mod tests {
     fn over_limit_draft_is_over_limit() {
         let log = memory_log();
         let request_id = gen_uuid7();
-        let status = TraceRecorder::new(None, log.clone(), metrics()).record(
+        let status = TraceRecorder::new(DraftQueue::default(), log.clone(), metrics()).record(
             request_id,
             Some(&trace()),
             &minimal_store(),
@@ -691,7 +733,7 @@ mod tests {
             TraceRecordStatus::NotEmittedOverLimit,
             "an action over the Lock limit is not signed"
         );
-        let warned = log.pop_logs().iter().any(|entry| {
+        let warned = log.pop_log_values().iter().any(|entry| {
             entry["level"] == "WARN"
                 && entry["request_id"] == request_id.to_string()
                 && entry["msg"]
@@ -740,12 +782,8 @@ mod tests {
             );
 
             let (tx, mut rx) = mpsc::channel(1);
-            let status = TraceRecorder::new(Some(tx), TEST_LOGGER.clone(), metrics()).record(
-                gen_uuid7(),
-                Some(&trace()),
-                &store,
-                || Ok(facts(refs)),
-            );
+            let status = TraceRecorder::new(DraftQueue::from(tx), TEST_LOGGER.clone(), metrics())
+                .record(gen_uuid7(), Some(&trace()), &store, || Ok(facts(refs)));
             assert_eq!(
                 status,
                 TraceRecordStatus::Emitted,
@@ -787,7 +825,7 @@ mod tests {
             token_facts(&tokens, &inputs).expect("a JWT stays in the list even without an issuer");
         assert_eq!(tokens.len(), 1, "the JWT is not left out");
 
-        let status = TraceRecorder::new(None, log.clone(), metrics()).record(
+        let status = TraceRecorder::new(DraftQueue::default(), log.clone(), metrics()).record(
             gen_uuid7(),
             Some(&trace()),
             &minimal_store(),
@@ -861,7 +899,7 @@ mod tests {
     fn repeated_over_limit_is_warned_once_then_logged_at_debug() {
         let log = memory_log();
         let metrics = metrics();
-        let recorder = TraceRecorder::new(None, log.clone(), metrics.clone());
+        let recorder = TraceRecorder::new(DraftQueue::default(), log.clone(), metrics.clone());
         let clone = recorder.clone();
         let store = minimal_store();
         for recorder in [&recorder, &clone, &recorder] {
@@ -873,7 +911,7 @@ mod tests {
             );
         }
 
-        let logs = log.pop_logs();
+        let logs = log.pop_log_values();
         let at = |level: &str| -> Vec<String> {
             logs.iter()
                 .filter(|entry| entry["level"] == level)
@@ -917,7 +955,7 @@ mod tests {
     #[test]
     fn each_kind_is_warned_once_on_its_own() {
         let log = memory_log();
-        let recorder = TraceRecorder::new(None, log.clone(), metrics());
+        let recorder = TraceRecorder::new(DraftQueue::default(), log.clone(), metrics());
         let store = minimal_store();
         let record = |facts: fn() -> DecisionFacts| {
             recorder.record(gen_uuid7(), Some(&trace()), &store, || Ok(facts()))
@@ -968,7 +1006,7 @@ mod tests {
             PdpID::new(),
             None,
         ));
-        let recorder = TraceRecorder::new(None, log.clone(), metrics());
+        let recorder = TraceRecorder::new(DraftQueue::default(), log.clone(), metrics());
         let first = AtomicBool::new(false);
         let built = Cell::new(0);
         for _ in 0..3 {

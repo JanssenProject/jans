@@ -113,7 +113,9 @@ TRACE is configured in the `traceConfiguration` block of the Lock Server dynamic
   "policyMismatchGraceSeconds": 300,
   "policyReleaseRetentionDays": 30,
   "investigationSearchRetentionDays": 90,
+  "evidenceRetentionDays": 0,
   "investigationMaxPageSize": 1000,
+  "restrictHumanIdentityForReadonly": true,
   "maxFutureSkewSeconds": 300,
   "maxRequestBytes": 262144,
   "maxBulkRecords": 100,
@@ -168,9 +170,13 @@ A value that is not one of the two names is treated as `JAVA` and logged once at
 
 **Investigation queries.** `investigationSearchRetentionDays` (default `90`) is how far back from now the [investigation queries](#investigation-queries) search. A value of `0` or less falls back to `90`. `investigationMaxPageSize` (default `1000`) is the largest `count` the two endpoints accept. A value of `0` or less falls back to `1000`, and a value above `1000` is capped at `1000`, so the effective maximum is always between `1` and `1000`.
 
+**Evidence retention.** `evidenceRetentionDays` (default `0`) is how many days after receipt Lock removes the stored content of a record. `0` or less disables evidence retention: Lock keeps the content forever. Unlike `investigationSearchRetentionDays`, a value of `0` or less never falls back to a positive number, because a misread value must never remove evidence. The setting is separate from `investigationSearchRetentionDays` and is global, not per evidence domain. `evidenceRetentionTestSeconds` (default `0`) is for test stands only. See [Evidence retention](#evidence-retention).
+
+**Human identities in `trace.readonly` responses.** `restrictHumanIdentityForReadonly` (default `true`) restricts what a `trace.readonly` caller sees of a person. An installation that does not set the key has the restriction on, also after an upgrade. See [Restricting human identities for trace.readonly](#restricting-human-identities-for-tracereadonly).
+
 **Batch ingest.** `batchIngestEnabled` (default `false`) changes how Lock writes a request. Off, Lock ingests each element on its own: about three database commits per record (claim the receipt, insert the record, settle the receipt). On, Lock verifies and plans every element first, then writes the receipts and the records of the whole request in one database transaction; a single submission is written as a batch of one, with one commit. `batchVerifyThreads` and `postCommitCorrelationThreads` (both default `0`) move verification and the post-commit flag updates of the batch path to bounded thread pools. `rangeAllocationRetryLimit` (default `32`), `rangeAllocationBackoffMs` (default `5`) and `rangeAllocationMaxBackoffMs` (default `250`) bound how often, and after what random wait, a batch retries its receipt range when another node took a position first; `receiptAllocationRetryLimit` (default `8`) applies only to the per-record path. See [Batch ingest](#batch-ingest) for the behavior and for how to enable and roll back.
 
-**Timers.** The receipt repair timer runs every `receiptRepairIntervalSeconds`. It settles receipt claims that stayed `PENDING` longer than `pendingReceiptTimeoutSeconds`, up to 500 per run (see [Receipt chain](#receipt-chain) and [Deployment constraints](#deployment-constraints)). Lock derives its ingest deadline from `pendingReceiptTimeoutSeconds`. It has no setting of its own. Setting `enabled` to `false` makes every TRACE endpoint return a structured `invalid_request` error with reason `trace_disabled` and stops the timer.
+**Timers.** The receipt repair timer runs every `receiptRepairIntervalSeconds`. It settles receipt claims that stayed `PENDING` longer than `pendingReceiptTimeoutSeconds`, up to 500 per run (see [Receipt chain](#receipt-chain) and [Deployment constraints](#deployment-constraints)). In the same run it prunes policy releases and runs [evidence retention](#evidence-retention). Lock derives its ingest deadline from `pendingReceiptTimeoutSeconds`. It has no setting of its own. Setting `enabled` to `false` makes every TRACE endpoint return a structured `invalid_request` error with reason `trace_disabled` and stops the timer.
 
 ## Registering producer keys and chains
 
@@ -205,7 +211,9 @@ curl -s -X POST "$API/admin/producer-keys" \
 
 `producer_id` is the stable logical producer identifier, for example `cedarling-fleet-1`. It is not a `name/semver` string. Software version and build travel as separate signed metadata (see [Single record](#single-record)), so a software upgrade does not force a new producer identity, key or chain. The identifier is 1 to 255 characters, starts with a letter or digit, and then uses letters, digits and `. _ : / -`. Lock compares it byte for byte and never normalizes it.
 
-`authorized_event_kinds` is required. It is a non-empty list of `AUTHORIZATION_DECISION`, `CAPABILITY_INVOKED`, `RUNTIME_EFFECT`, `AUTHENTICATION_EVENT` and `EXECUTION_STARTED` without duplicates. A missing or empty list, an unknown kind or a duplicate returns `400 invalid_key` with reason `authorized_event_kinds`. The scope is immutable. To change it, register a new `kid`.
+`valid_from` is required: a missing or blank value returns `400 invalid_key`. `valid_until` is optional.
+
+`authorized_event_kinds` is required. It is a non-empty list of `AUTHORIZATION_DECISION`, `CAPABILITY_INVOKED`, `RUNTIME_EFFECT`, `AUTHENTICATION_EVENT`, `EXECUTION_STARTED` and `FIDO_CEREMONY` without duplicates. A missing or empty list, an unknown kind or a duplicate returns `400 invalid_key` with reason `authorized_event_kinds`. The scope is immutable. To change it, register a new `kid`.
 
 The response is `201` with the stored key, including `evidence_domain_id`, `authorized_event_kinds` and `revoked_at: null`. Registering the same `(producer_id, kid)` again returns `409 key_already_exists`. Keys are create-only: rotate by registering a new `kid`, and retire a key by revoking it. A JWK that is not `{kty: OKP, crv: Ed25519}` with a 32-byte `x`, or dates that do not parse, return `400 invalid_key`.
 
@@ -347,7 +355,7 @@ Key points:
 - `producer` is the stable logical producer identifier. It must equal `producer_chain.producer_id` byte for byte. `kid` is part of the signed content. `producer_version`, when present, is a string of 1 to 255 characters. It is signed and stored unchanged, and Lock does not interpret it.
 - `record_id` is a producer-generated UUID or ULID. Record identity is `(evidence domain, producer, record_id)`, so two producers can use the same `record_id`.
 - `trace.policy.policy_store_id`, `policy_store_version` and `bundle_hash` are at most 255 characters each (`length:<path>`). Lock indexes them for [search by policy store release](#search-by-policy-store-release).
-- `trace_execution_id` and `execution_authority` are required and travel together, except on `AUTHENTICATION_EVENT`, where the pair is optional as a whole (see [Correlation rule per event kind](#correlation-rule-per-event-kind)). Lock correlates records by them. Lock neither creates them nor authorizes the execution. They are different from `subject.workload_id`: the authority scopes the execution identifier, and the workload is the subject that takes part in it.
+- `trace_execution_id` and `execution_authority` are required and travel together, except on `AUTHENTICATION_EVENT` and `FIDO_CEREMONY`, where the pair is optional as a whole (see [Correlation rule per event kind](#correlation-rule-per-event-kind)). Lock correlates records by them. Lock neither creates them nor authorizes the execution. They are different from `subject.workload_id`: the authority scopes the execution identifier, and the workload is the subject that takes part in it.
 - `trace.subject.workload_id` is required (non-empty string, at most 255 characters) for `AUTHORIZATION_DECISION`, `CAPABILITY_INVOKED` and `EXECUTION_STARTED`. `workload_instance_id` is optional. For `RUNTIME_EFFECT` the subject is optional and is validated when present.
 - Producers sign capability *facts*, not a governance label. An `AUTHORIZATION_DECISION` carries a singular `decision` and a `CAPABILITY_INVOKED` carries a singular `invocation`. Each has `action` and `resource_type` (the Cedar action and resource type, never a resource id) and an `outcome`. See [Event kinds](#event-kinds). Lock does not resolve capability ids.
 - `tokens[]` holds references only: `issuer`, `token_type`, and either `jti` or `fingerprint`. Never send a raw bearer token. Lock rejects material that looks like a JWT. Token identity is `(domain, issuer, jti)`, never a bare `jti`.
@@ -363,7 +371,7 @@ Lock checks the JSON type of each optional member below when the producer signs 
 |---|---|---|
 | `trace` | `execution_epoch_id`, `previous_epoch_id`, `parent_execution_id` | Non-empty string of at most 255 characters. |
 | `trace` | `operation_ids` | Array of non-empty strings. |
-| `trace` | `session_id`, `session_issuer` | Non-empty strings. `session_issuer` is required when `session_id` is present (`missing:trace.session_issuer`). It must be an `https` URL, or an `http` URL for `localhost` (`invalid:trace.session_issuer`). The custom-issuer URN that `tokens[]` accepts is not accepted here. `AUTHENTICATION_EVENT` and `EXECUTION_STARTED` require both members: see [Correlation rule per event kind](#correlation-rule-per-event-kind). |
+| `trace` | `session_id`, `session_issuer` | Non-empty strings. `session_issuer` is required when `session_id` is present (`missing:trace.session_issuer`). It must be an `https` URL, or an `http` URL for `localhost` (`invalid:trace.session_issuer`). The custom-issuer URN that `tokens[]` accepts is not accepted here. `AUTHENTICATION_EVENT`, `EXECUTION_STARTED` and `FIDO_CEREMONY` require both members: see [Correlation rule per event kind](#correlation-rule-per-event-kind). |
 | `trace` | `evidence_origin`, `measurement_point` | Non-empty strings. Lock does not restrict the values. |
 | `trace` | `recorder` | Object or string. |
 | `trace` | `attestation_ref` | Object. |
@@ -380,6 +388,7 @@ Lock checks the JSON type of each optional member below when the producer signs 
 | `CAPABILITY_INVOKED` | PEP, agent gateway or tool gateway | Exactly one of a singular `trace.event.invocation` `{action, resource_type, outcome}` or `trace.event.invocations[]`. `trace.event.enforcement_point_id`. `trace.subject.workload_id`. `trace.policy` is optional. When present, it must be complete, like a decision's. `trace.event.target` is optional (see [Invocation target](#invocation-target)). |
 | `AUTHENTICATION_EVENT` | Identity provider (OP) | `trace.event.outcome` (`SUCCESS` or `FAILURE`) and `trace.event.auth_method`. `trace.session_id` and `trace.session_issuer`. `trace.subject.human_principal` when the outcome is `SUCCESS`. See [Authentication and bootstrap records](#authentication-and-bootstrap-records). |
 | `EXECUTION_STARTED` | Identity provider (OP), at the token exchange that starts an execution | The bootstrap form of `trace.event.bootstrap`. `trace.subject.workload_id` and `trace.subject.human_sponsor`. The execution pair and the session pair. See [Authentication and bootstrap records](#authentication-and-bootstrap-records). |
+| `FIDO_CEREMONY` | FIDO Server | `trace.event.ceremony_type` (`REGISTRATION` or `ASSERTION`) and `trace.event.ceremony_outcome` (`SUCCESS`, `FAILURE` or `ABANDONED`). `trace.session_id` and `trace.session_issuer`. The optional members are not checked. It carries no `decision`, `decisions`, `invocation`, `invocations`, `tokens` or `trace.policy`. See [FIDO ceremony records](#fido-ceremony-records). |
 | `RUNTIME_EFFECT` | Target system or trusted observer | `trace.event.effect_status` (required): `planned`, `dispatched`, `confirmed`, `failed` or `reverted`. `trace.event.outcome`, required for every status except `planned`. `trace.event.result_digest`, required when the status is `confirmed`. It carries no `decision`, `decisions`, `invocation`, `invocations` or `trace.policy`. It normally has a `produced_effect` parent in `parent_record_ids`. Lock accepts it without one and notes a warning at debug level. |
 
 Rules for `RUNTIME_EFFECT`:
@@ -425,13 +434,43 @@ Every record can carry an execution pair (`trace_execution_id` and `execution_au
 
 | Event kind | Execution pair | Session pair |
 |---|---|---|
-| `AUTHENTICATION_EVENT` | Optional, all or nothing. | Required. |
+| `AUTHENTICATION_EVENT`, `FIDO_CEREMONY` | Optional, all or nothing. | Required. |
 | `EXECUTION_STARTED` | Required. | Required. |
 | `AUTHORIZATION_DECISION`, `CAPABILITY_INVOKED`, `RUNTIME_EFFECT` | Required. | Optional. |
 
-- **Execution pair on `AUTHENTICATION_EVENT`.** If one of the two members is present, the other must be present too. Otherwise Lock returns `400 invalid_assertion` with reason `missing:trace.execution_authority` or `missing:trace.trace_execution_id`. A pair that is present follows the usual limits: non-empty strings of at most 255 characters.
+- **Execution pair on `AUTHENTICATION_EVENT` and `FIDO_CEREMONY`.** If one of the two members is present, the other must be present too. Otherwise Lock returns `400 invalid_assertion` with reason `missing:trace.execution_authority` or `missing:trace.trace_execution_id`. A pair that is present follows the usual limits: non-empty strings of at most 255 characters.
 - **Session pair.** A missing member returns `missing:trace.session_id` or `missing:trace.session_issuer`. On every event kind that carries `session_id`, it is a non-empty string of at most 255 characters, the same limit as `trace_execution_id` (`length:trace.session_id`). `session_issuer` must be an `https` URL, or an `http` URL for `localhost`, otherwise the reason is `invalid:trace.session_issuer`. It does not accept the Cedarling custom-issuer URN that `tokens[]` accepts, because a session is always issued by an identity provider.
-- **Records without an execution pair.** Lock stores an `AUTHENTICATION_EVENT` that has no execution pair and returns it from `GET /audit/trace/records/{record_id}`. It never matches an execution lookup and does not join the execution of any other record.
+- **Records without an execution pair.** Lock stores an `AUTHENTICATION_EVENT` or a `FIDO_CEREMONY` that has no execution pair and returns it from `GET /audit/trace/records/{record_id}`. It never matches an execution lookup and does not join the execution of any other record.
+
+### FIDO ceremony records
+
+The FIDO Server signs a `FIDO_CEREMONY` record for a passkey registration or assertion that has a session. Lock stores it as a session-scoped record, like `AUTHENTICATION_EVENT`. There is no unattributed form: the session pair is always required. Lock checks the shape and does not check that the ceremony happened.
+
+| Member | Rule |
+|---|---|
+| `trace.event.ceremony_type` | Required. `REGISTRATION` or `ASSERTION`, matched case-sensitively. |
+| `trace.event.ceremony_outcome` | Required. `SUCCESS`, `FAILURE` or `ABANDONED`, matched case-sensitively. |
+| `trace.session_id`, `trace.session_issuer` | Required. See [Correlation rule per event kind](#correlation-rule-per-event-kind). |
+| `trace.trace_execution_id`, `trace.execution_authority` | Optional, both or neither. |
+| `authenticator_attachment`, `credential_id_hash`, `attestation_format`, `aaguid`, `mds_status` (in `trace.event`) | Optional. Lock accepts any value and does not check the format. They stay in the signed assertion. |
+
+Lock rejects `trace.event.decision`, `decisions`, `invocation`, `invocations`, `tokens` and `trace.policy` on this kind with reason `forbidden:<path>`. The kind carries no token references, and Lock does not check an unexpected `tokens[]` for raw token material, so it refuses the member altogether. This is stricter than for `AUTHENTICATION_EVENT`. A `capability_ids` member is not rejected: Lock derives that member itself, so it ignores the signed value and flags the record. Lock accepts other members of `trace.event` that it does not know.
+
+`trace.subject.human_principal` is not required. When it is present, the [restriction for `trace.readonly`](#restricting-human-identities-for-tracereadonly) applies to it as to any other record.
+
+Lock rejects a violation with `400 invalid_assertion` and one of these reasons:
+
+| Reason | Cause |
+|---|---|
+| `missing:trace.event.ceremony_type`, `missing:trace.event.ceremony_outcome` | The member is absent or `null`. |
+| `type:trace.event.ceremony_type`, `type:trace.event.ceremony_outcome` | The member is not a string. |
+| `empty:trace.event.ceremony_type`, `empty:trace.event.ceremony_outcome` | The member is an empty string. |
+| `invalid:trace.event.ceremony_type`, `invalid:trace.event.ceremony_outcome` | The value is not in the list above, for example `registration` or `success`. |
+| `forbidden:trace.event.decision`, `forbidden:trace.event.decisions`, `forbidden:trace.event.invocation`, `forbidden:trace.event.invocations`, `forbidden:trace.event.tokens`, `forbidden:trace.policy` | The member is present. |
+| `missing:trace.session_id`, `missing:trace.session_issuer`, `invalid:trace.session_issuer`, `length:trace.session_id` | The session pair is incomplete or malformed. |
+| `missing:trace.execution_authority`, `missing:trace.trace_execution_id` | Only one member of the execution pair is present. |
+
+No endpoint queries `FIDO_CEREMONY` records by session (see [Deferred features](#deferred-features)). Lock returns one from `GET /audit/trace/records/{record_id}`, from the execution lookup `GET /audit/trace/executions/{trace_execution_id}` when the record carries an execution pair, and from the [bulk export](#bulk-export) `GET /audit/trace/export` (scope `trace.export`), which returns records of any event kind. Lock does not forbid `trace.subject` on this kind, so a record that carries a non-null `human_principal` or `human_sponsor` member at any depth is restricted for `trace.readonly` like any other record (see [Restricting human identities for trace.readonly](#restricting-human-identities-for-tracereadonly)). A record from jans-fido2 carries neither member, so the caller receives it in full, including `session_id` and `credential_id_hash`. The `credential_id_hash` is a pseudonym, but it links the ceremonies of one credential.
 
 ### Authentication and bootstrap records
 
@@ -679,6 +718,7 @@ A record response has three separate parts: the assertion (in a parsed form and 
 - `maxRequestBytes` bounds the size of `assertion_raw`. The `MEDIUMTEXT` and `TEXT` storage columns are larger.
 - `verification` records the admission decision Lock made at `verified_at`. It is written once at ingestion and never recomputed from the current key registry. `key_thumbprint` pins the exact key, independently of the non-unique `kid` selector: it is `sha256:` plus the lowercase hex SHA-256 of the RFC 7638 required-members JSON of the key (`{"crv":"Ed25519","kty":"OKP","x":"<x>"}`). `key_authorized` is a single boolean. It states that the key existed, was inside its validity window, was not revoked, was registered for the `producer_id` and was authorized for the record's `event_kind`. Every stored record has `key_authorized: true`, because a record that fails any admission check is rejected and never stored. Later revocation, expiry or re-scoping of the key never rewrites these values. Records stored before these two members existed omit them.
 - `ingestion` is Lock-derived metadata.
+- `retention` is present only when [evidence retention](#evidence-retention) removed the stored content of the record. The envelope then has no `assertion` and no `assertion_raw`, and it is not `restricted`. See [Records whose content was removed](#records-whose-content-was-removed).
 - `ingestion.receipt_state` is `COMMITTED`, or `PENDING` for the short time before Lock settles the entry. Lock reads it from the receipt entry when it builds the response. It is not stored on the record. A stored record never shows `VOID`, with one exception: a record stored by a [late insert after `VOID`](#late-insert-after-void) shows `VOID`.
 
 If `producer_id` (or `execution_authority`) is omitted and the bare identifier matches more than one producer (or authority) in the domain, Lock returns `409 ambiguous_identifier`. It never guesses.
@@ -703,6 +743,40 @@ curl -s "$API/records?policy_store_id=https%3A%2F%2Fexample.org%2Fpolicy-stores%
 At least one of `policy_store_id` or `bundle_hash` is required; otherwise Lock returns `400 invalid_request` with reason `missing:policy_store_id`. The response is `{"ordering": "receipt_sequence", "records": [...]}` with record envelopes in receipt order. No match returns `200` with an empty list. Only records that carry `trace.policy` (`AUTHORIZATION_DECISION`, and `CAPABILITY_INVOKED` when present) are indexed. Records stored before this index existed are not returned.
 
 The execution response carries `execution_authority`, `trace_execution_id`, `"ordering": "receipt_sequence"`, `"completeness": "not_assessed"`, and `records`, ordered by Lock receipt sequence. `start` (default 0) and `count` (default 100, maximum 1000) page the list. The execution view contains the directly associated records only. It claims no global event order, does not traverse child executions, and does not assess completeness.
+
+### Restricting human identities for trace.readonly
+
+A record of kind `AUTHENTICATION_EVENT` names the person in `trace.subject.human_principal`, and the bootstrap `EXECUTION_STARTED` record names the sponsor in `trace.subject.human_sponsor`. By default (`restrictHumanIdentityForReadonly` is `true`) a `trace.readonly` client that is not an investigation client cannot read them. The administrator decides who sees identity data. To give a client access, grant it `trace.investigate` (together with `trace.readonly`) or `trace.admin`. To let every `trace.readonly` client read both in the signed assertion, set `restrictHumanIdentityForReadonly` to `false` in `traceConfiguration`. Lock reads the setting on every request, so a change takes effect within about 30 seconds and needs no restart.
+
+The key is new. A Lock installation whose `traceConfiguration` has no `restrictHumanIdentityForReadonly` key, including one upgraded from an earlier version, gets `true`. After such an upgrade a client that reads records with `trace.readonly` only receives restricted entries, and its parser must handle a missing `assertion` and `assertion_raw`, until the administrator sets the key to `false` or grants the client `trace.investigate` or `trace.admin`.
+
+With the setting on (the default), Lock restricts a record for a caller whose access token holds neither `trace.investigate` nor `trace.admin`. A token whose scopes Lock could not read counts as holding neither. A record is restricted when its parsed assertion has a `human_principal` or `human_sponsor` member that is not `null`, of any type and at any depth, or when the assertion does not parse. A record whose content [evidence retention removed](#records-whose-content-was-removed) has no assertion and holds no human identity, so Lock never marks it `restricted`: a `trace.readonly` caller gets the same envelope with a `retention` member as every other caller. The setting applies to the three `trace.readonly` retrievals: `GET /audit/trace/records/{record_id}`, `GET /audit/trace/records` (policy search) and `GET /audit/trace/executions/{trace_execution_id}`, and to the gRPC methods `GetRecord`, `SearchRecords` and `GetExecution`. A record without such a member, and every record returned to a caller with `trace.investigate` or `trace.admin`, is returned in full.
+
+A restricted record entry looks like this:
+
+```json
+{
+  "producer_id": "op-1",
+  "record_id": "5c1f0e0a-1d2b-4e7e-8a39-2f6f4b7d9c10",
+  "content_digest": "sha256:...",
+  "verification": { "signature_valid": true, "...": "as for an unrestricted record" },
+  "ingestion": { "receipt_sequence": 108422, "...": "as for an unrestricted record" },
+  "restricted": true,
+  "human_principal": {
+    "issuer": "https://idp.example.org",
+    "sub": "3b1e0c5d7c2a8f46a1d9e0b4c7f3a2d85e6b9c1f0a4d7e2b8c3f6a9d1e4b7c05",
+    "sub_masked": true
+  }
+}
+```
+
+- `assertion` and `assertion_raw` are absent. Lock never returns the signed text in part, because a changed text no longer verifies. Everything else that does not come from the assertion text stays: `producer_id`, `record_id`, `content_digest`, `verification` and `ingestion` with its flags.
+- `restricted` is `true` and is present only on a restricted entry.
+- `human_principal` and `human_sponsor` appear only on a restricted entry, and only when the record has the member as an object with a text `issuer` and a text `sub`. `issuer` is unchanged. `sub` is a pseudonym and `sub_masked` is `true`. A member of another shape, such as a string, is withheld without a parsed field.
+- The pseudonym is the lowercase hexadecimal SHA-256 of the JCS array `["hsub", evidence_domain_id, issuer, sub]`. The same person always has the same pseudonym within an evidence domain, so a client can still tell that two records name the same person. It differs from the key of the initiator index of the same person, and between evidence domains.
+- The pseudonym is not salted. Anyone who can guess the `sub` of a person, for example from a list of employee ids, can hash it and compare. Treat it as protection against reading, not against a dictionary attack. A keyed HMAC with a Lock secret would remove that weakness and is a possible follow-up.
+- A restricted entry carries no event kind or `signed_at`, because those exist only inside the withheld assertion.
+- `GET /audit/trace/export` (scope `trace.export`) and the investigation endpoints (scope `trace.investigate`) are not changed by the setting. The config-api Lock plugin forwards the caller's own token to Lock, so Lock applies the setting to it as well.
 
 ### Bulk export
 
@@ -781,6 +855,7 @@ The response has no marker for the second case. To find such a record, search th
 #### Limits
 
 - Export is not limited by `investigationSearchRetentionDays`. It returns the records that Lock stored, whatever their age.
+- Export lists a record whose content [evidence retention removed](#records-whose-content-was-removed) in its receipt position, in the envelope with a `retention` member and without `assertion` and `assertion_raw`. Export stays a complete list of what Lock received. A client that copies records must accept an entry without `assertion_raw`, and cannot recover the content of a record that it did not export before retention removed it.
 - Export has no filter by event kind or time. A client can filter on `assertion.trace.event_kind`.
 - `count` is from `1` to `1000` and defaults to `100`. `investigationMaxPageSize` does not apply. A `count` outside the range returns `400 invalid_request` with reason `count_out_of_range`.
 
@@ -838,7 +913,7 @@ curl -s -G "$API/invocations" \
 
 Both endpoints also take the optional `cursor` and `count`. A missing or blank required parameter returns `400 invalid_request` with reason `missing:<parameter>`. The existing `GET /audit/trace/executions/{trace_execution_id}` is a different endpoint with the `trace.readonly` scope. It keeps its behavior. To see what an execution invoked, read its direct records with that endpoint, using the `trace_execution_id` and `execution_authority` of an execution item.
 
-Lock matches `person_issuer` and `person_sub` against the `human_sponsor` of the bootstrap record, and `resource_type` and `resource_id` against the `trace.event.target` of the invocation record. The match is exact. Lock does not resolve an e-mail address to a `sub`. The caller does that.
+Lock matches `person_issuer` and `person_sub` against the `human_sponsor` of the bootstrap record, and `resource_type` and `resource_id` against the `trace.event.target` of the invocation record. The match is exact. `resource_id` is an opaque string without a required form: Lock does not depend on Cedar. A query must use the string that the producer signed, for example the full Cedar entity UID `Report::"q3-revenue"` if the producer signs that form. `(resource_type, resource_id)` must name one resource within an evidence domain, and Lock has no service namespace for it. Lock does not resolve an e-mail address to a `sub`. The caller does that.
 
 #### Period
 
@@ -855,7 +930,7 @@ A producer signs `signed_at` as whole seconds, and Lock stores it that way. Lock
 
 #### Search retention
 
-Lock raises the lower bound of the period to now minus `investigationSearchRetentionDays` (default `90`), using its own clock. Records older than that are not returned, even when `from` asks for them. A period that lies entirely before that bound returns `200` with an empty `items` list and no `next_cursor`. The limit applies to the search only. It does not delete or change any stored record, and the records that a returned item links to (decision, bootstrap, authentication) are found whatever their age.
+Lock raises the lower bound of the period to now minus `investigationSearchRetentionDays` (default `90`), using its own clock. Records older than that are not returned, even when `from` asks for them. A period that lies entirely before that bound returns `200` with an empty `items` list and no `next_cursor`. The limit applies to the search only. It does not delete or change any stored record, and the records that a returned item links to (decision, bootstrap, authentication) are found whatever their age. When [evidence retention](#evidence-retention) is on, a linked record whose content it removed is reported with the link status `removed`.
 
 #### Page size and cursor
 
@@ -986,9 +1061,9 @@ Each link has a `status` and, unless the status is `resolved`, a `reason`. A lin
 | `resolved` | Lock found the linked record and the checks passed. |
 | `pending` | The link cannot be followed yet. A record is missing or the link is not stated. A later record can change this. |
 | `conflict` | Lock found record or records that contradict the link. |
-| `removed` | The linked record was removed by evidence retention. Lock defines this status (with reason `retention`) but does not produce it yet, because evidence retention does not exist yet. |
+| `removed` | Lock received the linked record, and [evidence retention](#evidence-retention) removed its stored content. The reason is always `retention`. A record that Lock never received is `pending` with reason `record_not_received`, never `removed`. |
 
-Lock computes the statuses when it answers a query and stores nothing. A record that arrives later changes the status on the next query. Lock never infers a missing edge: it follows only a relationship that a producer signed in `parent_record_ids`, and the execution pair of the records. It never links records because their times are close. Lock looks up every linked record in the evidence domain of the record that the link starts from.
+Lock computes the statuses when it answers a query and stores nothing. A record that arrives later changes the status on the next query. A link to a record whose content was removed is `removed` whatever else the removed content would have said: when the target is a tombstone, Lock does not run the checks that need content (execution pair, event kind, session, token) and always reports `removed` / `retention`. Lock never infers a missing edge: it follows only a relationship that a producer signed in `parent_record_ids`, and the execution pair of the records. It never links records because their times are close. Lock looks up every linked record in the evidence domain of the record that the link starts from.
 
 **Decision link** (`decision` on an invocation item). The invocation record points to its authorization decision with a parent entry whose `relationship_type` is `authorized`.
 
@@ -999,6 +1074,7 @@ Lock computes the statuses when it answers a query and stores nothing. A record 
 | `pending` / `record_not_received` | The invocation names a decision that Lock has not received. It can still arrive. |
 | `conflict` / `multiple_candidates` | The invocation has more than one `authorized` parent. |
 | `conflict` / `execution_mismatch` | The decision record exists, but its execution pair differs from the invocation's. |
+| `removed` / `retention` | The decision record was received and evidence retention removed its content. `record` names it. |
 
 Lock does not check the event kind of the `authorized` parent.
 
@@ -1010,6 +1086,9 @@ Lock does not check the event kind of the `authorized` parent.
 | `pending` / `record_not_received` | No bootstrap record has arrived for the execution. It can still arrive. |
 | `conflict` / `multiple_candidates` | More than one bootstrap record exists for the execution pair. Lock does not pick one. |
 | `conflict` / `token_mismatch` | One bootstrap record exists, but the invocation does not carry the token that the bootstrap record issued. This includes an invocation that has no `tokens[]`. The person behind the bootstrap record cannot be tied to this invocation. |
+| `removed` / `retention` | Exactly one bootstrap record exists and evidence retention removed its content. `record` names it. The token check cannot run, because the issued token reference was removed. |
+
+A removed bootstrap record counts as a candidate: one removed and one live bootstrap record for the same execution pair give `conflict` / `multiple_candidates`.
 
 Tokens match on `(issuer, jti)`, or on `(issuer, fingerprint)` when a reference has no `jti`. A reference with a `jti` never matches one with a fingerprint. Lock does not compare `token_type`. The token check applies to `CAPABILITY_INVOKED` records only. A record without an execution pair has the bootstrap link `pending` / `no_reference`. The two endpoints do not return such records.
 
@@ -1023,10 +1102,12 @@ Tokens match on `(issuer, jti)`, or on `(issuer, fingerprint)` when a reference 
 | `conflict` / `wrong_parent_kind` | The parent record exists but is not an `AUTHENTICATION_EVENT`. |
 | `conflict` / `session_mismatch` | The parent is an `AUTHENTICATION_EVENT`, but its session pair differs from the bootstrap record's, or one of the two has no session pair. |
 | `conflict` / `multiple_candidates` | The bootstrap record names more than one `authenticated_by` parent. Ingestion rejects such a record, so this status is not expected in practice. |
+| `removed` / `retention` with `record` | The parent record was received and evidence retention removed its content. |
+| `removed` / `retention` without `record` | Evidence retention removed the bootstrap record. Its `authenticated_by` reference was part of the removed content, so Lock cannot follow the link. Evidence needed to follow the link is gone. |
 
 A resolved authentication link shows that the bootstrap record names an authentication record of the same session. Lock does not compare the `human_principal` of that record with the `human_sponsor` of the bootstrap record.
 
-**Initiator.** The `initiator` of an invocation item is the `human_sponsor` of the bootstrap record, and Lock includes it only when the `bootstrap` link is `resolved`. When the link is `pending` or `conflict`, Lock omits `initiator`, so that a missing or conflicting record cannot give a wrong answer about who started the operation. The `findings` then show which link is in doubt. The `initiator` can be present while the `authentication` link is `pending`, as in the example above.
+**Initiator.** The `initiator` of an invocation item is the `human_sponsor` of the bootstrap record, and Lock includes it only when the `bootstrap` link is `resolved`. When the link is `pending`, `conflict` or `removed`, Lock omits `initiator`, so that a missing or conflicting record cannot give a wrong answer about who started the operation. The `findings` then show which link is in doubt. The `initiator` can be present while the `authentication` link is `pending`, as in the example above.
 
 **Findings.** `findings` lists each link that is not `resolved`, in the order decision, bootstrap, authentication. Each entry has the link name (`decision`, `bootstrap` or `authentication`), the `status` and the `reason`. An empty list means that all three links are `resolved`. Lock does not rank findings or compute a verdict. TRACE still claims neither completeness nor truth: see [What TRACE does not claim](#what-trace-does-not-claim).
 
@@ -1034,15 +1115,17 @@ Lock resolves the links of each item with its own store lookups.
 
 #### Audit and logging
 
-Every call to an investigation endpoint writes one audit entry with the action `TRACE_INVESTIGATE`. The entry records the outcome (success or failure), as for the other TRACE endpoints. A rejected call, for example one with a bad parameter, also writes one entry, marked as failed.
+Every call to an investigation endpoint writes one audit entry with the action `TRACE_INVESTIGATE`. The entry records the outcome (success or failure), as for the other TRACE endpoints, and a `details` member with the client ID, the endpoint, `from`, `to`, `cursor`, `count`, the number of items returned (`result_count`, only on success) and the person or resource parameters. The person is recorded as `person_issuer` and `person_sub_pseudonym`, never as the raw `sub`. A rejected call, for example one with a bad parameter, also writes one entry, marked as failed. The audit entries go to `jans-lock_audit.log`.
 
-Lock also writes one `INFO` log line per call. It contains the endpoint, the client ID, the query parameters (`from`, `to`, `cursor`, `count` and the person or resource parameters) and the number of items returned (`resultCount`, `-1` when the call failed). It never contains the content of the result. For a call that fails before Lock has resolved the client, the client ID in the line can be missing.
+Lock also writes one `INFO` log line per call. It contains the endpoint, the client ID, the query parameters (`from`, `to`, `cursor`, `count` and the person or resource parameters, where the person's `sub` is replaced by a pseudonym) and the number of items returned (`resultCount`, `-1` when the call failed). It never contains the content of the result. For a call that fails before Lock has resolved the client, the client ID in the line can be missing.
 
-The person and resource parameters are personal or business data. Protect the Lock log like the evidence itself. A `trace.readonly` client that reads a record still receives the full assertion, including `human_principal` and `human_sponsor`. Lock has no switch yet that hides those members in the `trace.readonly` responses.
+The person and resource parameters are personal or business data. Protect the Lock log like the evidence itself. By default (`restrictHumanIdentityForReadonly` is `true`) a `trace.readonly` client that reads a record that names a person receives a restricted entry, without the assertion and with a masked `sub`; see the setting in the configuration section.
 
 ### Derived indexes
 
 Lock keeps three derived indexes so the investigation queries do not scan records. Each entry is a key in the multi-valued column `jansTraceIdxKeys` of the stored record. The key is a typed hash: the lowercase hex SHA-256 of the canonical JSON array of the key type and its components, so the column holds hashes and not the person or resource values. The evidence domain is a component of every key, so a key from one domain never matches another.
+
+The keys are not salted. Anyone who can guess the inputs, for example the `sub` of a person from a list of employee ids, can hash a candidate and compare it with the stored key. The keys are therefore pseudonymous, not anonymous. They are a search aid. Hiding or removing them is not a way to remove personal data from the signed records. [Evidence retention](#evidence-retention) removes them together with the assertion text, and it does not change the signed record.
 
 | Index | Key type and components | Written for |
 |---|---|---|
@@ -1091,6 +1174,83 @@ Limits:
 - The check is best-effort: if it or the store fails, Lock logs a warning and accepts the record without the flag.
 
 The flag is a statement about what Lock served. It does not show that the producer used a tampered policy.
+
+## Evidence retention
+
+Evidence retention removes the stored content of old records. It is off by default: a new installation keeps the content of every record forever, and an operator turns retention on.
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `evidenceRetentionDays` | `0` | Days after `received_at` when Lock removes the content of a record. `0` or less disables evidence retention. |
+| `evidenceRetentionTestSeconds` | `0` | Test stands only. Above `0`, it replaces `evidenceRetentionDays` with this many seconds, never less than `60`. |
+
+!!! warning "evidenceRetentionTestSeconds is for test stands only"
+
+    When `evidenceRetentionTestSeconds` is above `0`, Lock removes the content of every record on the stand that is older than that many seconds, including the records of other tests and other users. It cannot be undone. Never set it on an installation that holds evidence you need. Lock logs a `WARN` at every run while the setting is on.
+
+!!! warning "Removal cannot be undone"
+
+    Lock cannot restore removed content. Export the records you need, for example with the [bulk export](#bulk-export), before you set `evidenceRetentionDays` above `0`.
+
+Evidence retention removes the stored assertion text and the derived token, index and policy keys from Lock's record row once the record was received more than `evidenceRetentionDays` ago. It keeps a tombstone with the record identity, execution pair, content digest and receipt data. It does not change the signed record, and it does not remove copies outside the Lock TRACE tables.
+
+**What the tombstone keeps.** `producer_id`, `record_id` and the evidence domain; the event kind; the execution pair (`trace_execution_id` and `execution_authority`); `signed_at`; the producer chain identity, `sequence_number` position and `prev_record_hash`; `content_digest`; the verification metadata; the receipt fields; the flags and the names of the reserved members; the node id; and the removal time.
+
+**What retention removes from the record row.** The stored assertion text (`assertion` and `assertion_raw`); the token keys; the derived index keys (the session, initiator and resource keys of [Derived indexes](#derived-indexes)); and the policy store columns, so a removed record is no longer found by the [search by policy store release](#search-by-policy-store-release).
+
+**What retention does not remove.**
+
+- The signed record. It is immutable and exists at the producer and wherever it was copied.
+- Exports, archives and any other copy of the record outside the Lock TRACE tables.
+- The receipt entries. Lock never deletes or changes them, so the [receipt chain](#receipt-chain) verifies unchanged.
+- The tombstone data listed above. The execution pair and `signed_at` can be joined with data held elsewhere, and `content_digest` is a SHA-256 of the full signed record: it cannot be reversed, but anyone who holds a candidate copy can confirm it.
+- Database backups, the PostgreSQL write-ahead log and dead tuples, and the MySQL binary log and undo log, until the database reclaims or rotates them. Removal frees the large text value, but the database returns the space later (vacuum or purge), not at once.
+- The Lock audit log and the `INFO` log lines of the investigation calls. They contain the `resource_id` parameter and a pseudonym of the person `sub`, not the `sub` itself. The web server access log can still contain the full query string, including `person_sub`.
+
+Evidence retention is not erasure of personal data, it does not anonymize anything, and it does not make a TRACE installation compliant with any data protection law. Decide retention periods with your data protection officer.
+
+**Age.** The age of a record is its `received_at`, Lock's own clock. A producer cannot move it, whereas `signed_at` is a claim of the producer. A record that arrives late therefore keeps its content up to `evidenceRetentionDays` after it was received, which can be longer than that after the event.
+
+**How the job runs.** The job runs inside the receipt repair timer, after the policy release prune, every `receiptRepairIntervalSeconds` (default `300`) on every Lock node, while TRACE is enabled. Lock reads the settings at every run. Each run reads batches of up to 500 due records, oldest first, and stops after 60 seconds. A backlog, for example the first run after you turn retention on for a large table, drains over several runs. Each removal is one conditional update of one row, so two nodes never clear a row twice and a concurrent flag update is never lost. A reader sees a record either complete or as a tombstone, never in between. A record that fails to update is skipped, does not stop the others and does not hold back records that are due later. When a run ends on the 60 second limit, the next run on the same node continues after the last record the run tried. When a run reaches the newest due record, the next run starts at the oldest due record again. A node also remembers up to 500 records that failed. At the start of each run it retries them for at most 15 seconds, and the rest of the run goes to the scan. A record that fails again moves to the end of that list. A failure beyond 500 is not remembered and waits until the scan starts at the oldest record again. A node keeps the scan position and the list in memory only, and a restart starts the scan at the oldest due record. Lock logs one `INFO` line per run that did work (counts only, never record content).
+
+**Relation to search retention.** `investigationSearchRetentionDays` and `evidenceRetentionDays` are independent. Search retention only limits the search window and removes nothing. Evidence retention removes content. Lock accepts an evidence retention that is shorter than the search retention and logs a `WARN` once per value: the investigation queries then return fewer items, because a tombstone has no index keys, and links to removed records show `removed` / `retention`. Set `evidenceRetentionDays` to at least `investigationSearchRetentionDays` plus the longest session or execution lifetime you expect. Then an item shows a `removed` link only for chains that span more than the difference of the two values.
+
+### Records whose content was removed
+
+Lock answers for a tombstone as follows.
+
+| Request | Result |
+|---|---|
+| `GET /audit/trace/records/{record_id}` | `200`. The envelope has no `assertion` and no `assertion_raw`, and it has a `retention` member. It keeps `producer_id`, `record_id`, `content_digest`, `verification` and `ingestion`. |
+| `GET /audit/trace/executions/{trace_execution_id}` | The tombstone is listed in receipt order, in the same envelope. |
+| `GET /audit/trace/records` (search by policy store release) | A tombstone is not returned. |
+| `GET /audit/trace/export` | The tombstone is listed in its receipt position, in the same envelope. Export stays a complete list of what Lock received. |
+| Investigation queries | A tombstone is never an item, because it has no index keys. A link to a tombstone is `removed` / `retention`. See [Link statuses](#link-statuses). |
+| gRPC `GetRecord`, `GetExecution` | As REST. `RecordEnvelope.retention` is set. |
+| gRPC `SearchRecords` | A tombstone is not returned, as for the REST search. |
+
+```json
+{
+  "producer_id": "cedarling-fleet-1",
+  "record_id": "9f3e9e2a-6b0e-4b2c-9f6e-3a2f7b0c9d41",
+  "content_digest": "sha256:...",
+  "verification": { "signature_valid": true, "...": "as for a stored record" },
+  "ingestion": { "receipt_sequence": 108422, "receipt_state": "COMMITTED", "...": "as for a stored record" },
+  "retention": {
+    "status": "removed",
+    "reason": "retention",
+    "removed_at": "2026-12-20T10:00:00.000Z"
+  }
+}
+```
+
+- A tombstone holds no human identity, so the setting `restrictHumanIdentityForReadonly` does not apply: the envelope has `retention`, not `restricted`, for every caller.
+- `removed_at` is the time at which Lock removed the content, not the time at which the record became due.
+- A client must accept an envelope without `assertion` and `assertion_raw`.
+
+**Resubmission.** Submitting a removed record again is answered as for any stored record. The same identity with the same `content_digest` gives `202` with the original receipt and `idempotent_replay: true`, unless the receipt of the record is `VOID`. Retention does not skip such a record, and a same-digest resend of it still fails with `500 storage_failure` and reason `receipt_void_after_insert`: see [Late insert after VOID](#late-insert-after-void). The same identity with another `content_digest` gives `409 record_conflict`. Lock does not store the content again, so retention cannot be used to rewrite history under an old `record_id`.
+
+**Tombstones are kept forever.** Lock has no setting that deletes a tombstone or a receipt entry. See [Deferred features](#deferred-features).
 
 ## Receipt chain
 
@@ -1167,9 +1327,11 @@ The chain alone does not prove the state of an entry. The state is outside the h
 
 | Conclusion | What the verifier needs |
 |---|---|
-| A record exists. | An online lookup in the same evidence domain. |
-| A record is authentic. | Check the record's signature and `content_digest`. |
+| A record exists. | An online lookup in the same evidence domain. The lookup has three answers: Lock stores the record, Lock has no record, or Lock received the record and [evidence retention](#evidence-retention) removed its content (the envelope has a `retention` member). |
+| A record is authentic. | Check the record's signature and `content_digest`. After evidence retention removed the content, Lock cannot do this check any more. See below. |
 | An authenticated statement of an entry's state. | A separately signed assertion. TRACE does not define one yet. |
+
+A record whose content evidence retention removed is a received record. Its tombstone keeps the receipt sequence and the `content_digest`, so the receipt entry stays `COMMITTED` and the chain verifies unchanged: evidence retention never changes or deletes a receipt entry. A verifier must not report a tombstone as a missing record. After removal, a verifier that holds a copy of the record, for example an archive taken from `assertion_raw` or from the export before removal, can still show that the copy is the accepted record: the SHA-256 of its JCS form equals the `content_digest` of the receipt entry, and its signature verifies against the producer key. A verifier without a copy can no longer check the content.
 
 A `VOID` entry keeps the chain continuous. It does not prove cryptographically that Lock accepted no record at that position.
 
@@ -1221,7 +1383,7 @@ All three require `global.auth-server.lockEnabled: true`. A custom proxy needs t
 Send the access token in the `authorization: Bearer <token>` metadata entry. The scope and Cedarling policy checks are the ones of the matching REST endpoint.
 
 - **Assertions travel as bytes.** `SubmitRecordRequest.assertion` and `SubmitBulkRecordsRequest.records` carry the exact bytes the producer signed, and Lock hands them unchanged to the REST pipeline. Do not re-serialize the assertion on the client.
-- **Retrieval.** `RecordEnvelope.assertion_raw` is the exact accepted text. `RecordEnvelope.assertion` is the same value re-emitted as JSON, as in REST.
+- **Retrieval.** `RecordEnvelope.assertion_raw` is the exact accepted text. `RecordEnvelope.assertion` is the same value re-emitted as JSON, as in REST. With `restrictHumanIdentityForReadonly` on (the default), a restricted record has `RecordEnvelope.restricted` set, empty `assertion` and `assertion_raw`, and the masked identity in `human_principal` or `human_sponsor` (`HumanIdentity` with `sub_masked`), as [described for REST](#restricting-human-identities-for-tracereadonly). A record whose content [evidence retention removed](#records-whose-content-was-removed) has the `RecordEnvelope.retention` message (`RecordRetention`, with `removed_at`) and empty `assertion` and `assertion_raw`, and `restricted` is not set. `GetRecord` and `GetExecution` return it as REST does.
 - **Optional fields.** An unset optional field behaves like an absent REST query parameter. `SearchRecordsRequest` and `GetExecutionRequest` use `start` 0 and `count` 100 when unset.
 - **Bulk results.** `BulkResultEntry.flags` and `receipt_sequence` are set only for accepted entries, and `error` only for rejected ones.
 - **Message size.** Lock accepts inbound gRPC messages of up to `maxBulkRequestBytes` (4 MiB by default, at most 16 MiB) plus 64 KiB of envelope. The server reads the value at startup, so restart Lock after you change it. The limit applies to every gRPC method, including the audit service. The servlet bridge (`bridge` mode) accepts at least 10 MiB. A bulk body over `maxBulkRequestBytes` but inside the transport limit fails with `INVALID_ARGUMENT`; a larger message is rejected by gRPC with `RESOURCE_EXHAUSTED`.
@@ -1403,6 +1565,8 @@ The current release does not implement:
 - user-intent and approval records;
 - operation-binding commitments, including proof-of-possession binding;
 - capability resolution (deriving a `capability_id` from the signed action and resource type) and a capability index. The signed facts stay in the stored assertion, so the index can be added later without re-emitting records;
+- a reader of the session index. Lock writes the session key for every record with a session pair, including `FIDO_CEREMONY`, but no endpoint reads it, so a client cannot ask for the ceremonies of a session. Read a `FIDO_CEREMONY` record by its `record_id`, through the execution lookup when it carries an execution pair, or through the bulk export;
+- unattributed records (a record without any execution or session pair, with `unattributed_flag`) and the `CORRELATION_ASSERTED` record that would attach one later. `FIDO_CEREMONY` is not one of them: Lock accepts it only with a session pair;
 - the Producer-Key Authorization Statement and per-measurement-point key scoping (Lock enforces `authorized_event_kinds` against its live registry);
 - the WIMSE agent identifier profile, credential metadata on `tokens[]` and the `workload_authentication` record;
 - token-claim enrichment, current-state resolution, and token-exchange lineage;
@@ -1410,10 +1574,10 @@ The current release does not implement:
 - cross-domain correlation or import;
 - Lock emitting TRACE records for access to its own endpoints;
 - graph traversal beyond direct execution membership;
-- evidence retention as a setting of its own, and with it the `removed` link status with reason `retention`. The model defines the status, but Lock does not produce it. The search retention of the [investigation queries](#search-retention) only limits the search and removes nothing;
+- evidence retention per evidence domain: `evidenceRetentionDays` is one global value;
+- deleting tombstones. [Evidence retention](#evidence-retention) keeps a tombstone for every removed record forever, and Lock never deletes a receipt entry. Deleting either needs signed receipt checkpoints, which are deferred;
+- a set-based bulk removal for a large backlog. Lock removes the content of one record at a time;
 - rebuilding the session, initiator and resource indexes from the stored records. Lock writes `jansTraceIdxKeys` only when it stores a record and never backfills it, so the investigation queries assume an installation where every record was stored by a Lock version that writes these keys. An upgraded installation has records without keys, and the investigation queries do not return them;
-- resolving the links of a page in one batch instead of one lookup per item;
-- a switch that hides `human_principal` and `human_sponsor` in the `trace.readonly` responses;
 - investigation queries over gRPC.
 
 Later features are meant to be additive. They may assess, correlate, checkpoint, or package an accepted assertion, but they never rewrite it.

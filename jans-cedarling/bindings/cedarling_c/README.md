@@ -103,7 +103,7 @@ uint64_t instance_id = result.instance_id;
 cedarling_free_instance_result(&result);
 ```
 
-### Unsigned Authorization
+### Authorization (`authorize`)
 
 Use `cedarling_authorize` when you have custom principals (not derived from JWTs):
 
