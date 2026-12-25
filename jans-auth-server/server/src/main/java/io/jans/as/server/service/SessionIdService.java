@@ -406,8 +406,7 @@ public class SessionIdService {
         updateAttributesWithUserClaims(sessionIdAttributes, user);
         final Date authenticationTime = new Date();
         final AuthenticationTraceSupport.PendingAuthentication traceAuthentication = authenticationTraceSupport.prepare(sessionIdAttributes, authenticationTime, userDn);
-        final Pair<SessionId, Boolean> generated = generateAndPersistSessionId(userDn, authenticationTime, SessionIdState.AUTHENTICATED, sessionIdAttributes, true);
-        SessionId sessionId = generated.getFirst();
+        SessionId sessionId = generateSessionId(userDn, authenticationTime, SessionIdState.AUTHENTICATED, sessionIdAttributes, true);
         if (sessionId == null) {
             throw new InvalidSessionStateException("Failed to generate authenticated session.");
         }
@@ -427,9 +426,7 @@ public class SessionIdService {
             externalEvent(new SessionEvent(SessionEventType.AUTHENTICATED, sessionId).setHttpRequest(httpRequest));
         }
 
-        if (Boolean.TRUE.equals(generated.getSecond())) {
-            authenticationTraceSupport.emit(sessionId, traceAuthentication);
-        }
+        authenticationTraceSupport.emit(sessionId, traceAuthentication);
         return sessionId;
     }
 
@@ -495,10 +492,6 @@ public class SessionIdService {
     }
 
     private SessionId generateSessionId(String userDn, Date authenticationDate, SessionIdState state, Map<String, String> sessionIdAttributes, boolean persist) {
-        return generateAndPersistSessionId(userDn, authenticationDate, state, sessionIdAttributes, persist).getFirst();
-    }
-
-    private Pair<SessionId, Boolean> generateAndPersistSessionId(String userDn, Date authenticationDate, SessionIdState state, Map<String, String> sessionIdAttributes, boolean persist) {
         final String internalSid = UUID.randomUUID().toString();
         final String outsideSid = UUID.randomUUID().toString();
         final String salt = UUID.randomUUID().toString();
@@ -512,7 +505,7 @@ public class SessionIdService {
         Preconditions.checkNotNull(dn);
 
         if (SessionIdState.AUTHENTICATED == state && StringUtils.isBlank(userDn) && !sessionIdAttributes.containsKey("uma")) {
-            return new Pair<>(null, false);
+            return null;
         }
 
         final SessionId sessionId = new SessionId();
@@ -543,7 +536,7 @@ public class SessionIdService {
         auditLogging(sessionId);
 
         log.trace("Generated new session, id = '{}', state = '{}', persisted = '{}'", sessionId.getId(), sessionId.getState(), persisted);
-        return new Pair<>(sessionId, persisted);
+        return sessionId;
     }
 
     public SessionId setSessionIdStateAuthenticated(HttpServletRequest httpRequest, HttpServletResponse httpResponse, SessionId sessionId, String userDn) {
@@ -591,9 +584,7 @@ public class SessionIdService {
             externalEvent(new SessionEvent(SessionEventType.AUTHENTICATED, sessionId).setHttpRequest(httpRequest).setHttpResponse(httpResponse));
         }
 
-        if (persisted) {
-            authenticationTraceSupport.emit(sessionId, traceAuthentication);
-        }
+        authenticationTraceSupport.emit(sessionId, traceAuthentication);
         return sessionId;
     }
 

@@ -159,14 +159,14 @@ class SessionIdServiceTraceTest {
     }
 
     @Test
-    void setSessionIdStateAuthenticated_notPersisted_emitsNothing() {
+    void setSessionIdStateAuthenticated_notPersisted_stillEmits() {
         SessionId session = unauthenticatedSession();
         when(authenticationTraceSupport.prepare(any(SessionId.class))).thenReturn(pending);
         doReturn(false).when(sessionIdService).updateSessionId(any(), anyBoolean(), anyBoolean(), anyBoolean());
 
         sessionIdService.setSessionIdStateAuthenticated(request, null, session, USER_DN);
 
-        verify(authenticationTraceSupport, never()).emit(any(), any());
+        verify(authenticationTraceSupport).emit(session, pending);
     }
 
     @Test
@@ -212,7 +212,7 @@ class SessionIdServiceTraceTest {
     }
 
     @Test
-    void generateAuthenticatedSessionId_notPersisted_emitsNothing() {
+    void generateAuthenticatedSessionId_notPersisted_stillEmits() {
         stubNewSession();
         when(authenticationTraceSupport.prepare(anyMap(), any(), anyString())).thenReturn(pending);
         doReturn(false).when(sessionIdService).persistSessionId(any());
@@ -220,7 +220,7 @@ class SessionIdServiceTraceTest {
         SessionId session = sessionIdService.generateAuthenticatedSessionId(request, USER_DN, new HashMap<>());
 
         assertNotNull(session);
-        verify(authenticationTraceSupport, never()).emit(any(), any());
+        verify(authenticationTraceSupport).emit(session, pending);
     }
 
     private void stubNewSession() {

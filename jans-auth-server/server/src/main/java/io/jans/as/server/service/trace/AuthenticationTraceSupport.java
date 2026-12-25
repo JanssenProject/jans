@@ -110,8 +110,10 @@ public class AuthenticationTraceSupport {
     }
 
     /**
-     * Queues the AUTHENTICATION_EVENT. Call only after the authentication is final, that is after the session is
-     * persisted and the external session scripts accepted it.
+     * Queues the AUTHENTICATION_EVENT. Call only after the authentication is final, that is after the external
+     * session scripts accepted it. The event is sent even when the session was not persisted (for example
+     * prompt=none without sessionIdPersistOnPromptNone): the authentication took place, only binding 1 may then be
+     * missing.
      */
     public void emit(SessionId session, PendingAuthentication pending) {
         if (pending == null || session == null) {
