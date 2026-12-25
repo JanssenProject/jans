@@ -2,11 +2,17 @@ package io.jans.as.server.service;
 
 import io.jans.as.common.model.session.SessionId;
 import io.jans.as.common.model.session.SessionIdState;
+import io.jans.as.model.config.BaseDnConfiguration;
+import io.jans.as.model.config.StaticConfiguration;
 import io.jans.as.model.configuration.AppConfiguration;
 import io.jans.as.server.model.exception.InvalidSessionStateException;
 import io.jans.as.server.service.external.ExternalApplicationSessionService;
 import io.jans.as.server.service.trace.AuthenticationTraceSupport;
+import io.jans.as.server.service.trace.AuthenticationTraceSupport.PendingAuthentication;
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import io.jans.util.security.SecurityProviderUtility;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -18,6 +24,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.slf4j.Logger;
 
 import java.util.HashMap;
+import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -25,6 +32,7 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
+import static org.mockito.ArgumentMatchers.anyMap;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doAnswer;
@@ -39,6 +47,8 @@ import static org.mockito.Mockito.when;
 @ExtendWith(MockitoExtension.class)
 class SessionIdServiceTraceTest {
 
+    private static final String USER_DN = "uid=jdoe,ou=people";
+
     @Mock
     private AuthenticationTraceSupport authenticationTraceSupport;
 
@@ -51,16 +61,34 @@ class SessionIdServiceTraceTest {
     @Mock
     private AppConfiguration appConfiguration;
 
+    @Mock
+    private StaticConfiguration staticConfiguration;
+
+    @Mock
+    private UserService userService;
+
+    @Mock
+    private CookieService cookieService;
+
     @Spy
     @InjectMocks
     private SessionIdService sessionIdService;
 
     private final HttpServletRequest request = mock(HttpServletRequest.class);
+    private final PendingAuthentication pending = mock(PendingAuthentication.class);
+
+    @BeforeAll
+    static void installProvider() {
+        SecurityProviderUtility.installBCProvider(true);
+    }
 
     @BeforeEach
     void setUp() {
         lenient().doReturn(null).when(sessionIdService).getUser(any());
         lenient().doReturn(true).when(sessionIdService).updateSessionId(any(), anyBoolean(), anyBoolean(), anyBoolean());
+        lenient().doReturn(true).when(sessionIdService).persistSessionId(any(), anyBoolean());
+        lenient().doReturn(true).when(sessionIdService).persistSessionId(any());
+        lenient().doReturn(true).when(sessionIdService).remove(any(SessionId.class));
         lenient().doReturn(true).when(sessionIdService).reinitLogin(any(), anyBoolean());
         lenient().doNothing().when(sessionIdService).externalEvent(any());
         lenient().when(appConfiguration.getChangeSessionIdOnAuthentication()).thenReturn(false);
@@ -72,44 +100,123 @@ class SessionIdServiceTraceTest {
         doAnswer(invocation -> {
             SessionId prepared = invocation.getArgument(0);
             assertEquals(SessionIdState.AUTHENTICATED, prepared.getState());
+            assertEquals(USER_DN, prepared.getUserDn());
             assertNotNull(prepared.getAuthenticationTime());
-            return "r1";
+            return pending;
         }).when(authenticationTraceSupport).prepare(any(SessionId.class));
         when(externalApplicationSessionService.isEnabled()).thenReturn(true);
         when(externalApplicationSessionService.executeExternalStartSessionMethods(request, session)).thenReturn(true);
 
-        SessionId result = sessionIdService.setSessionIdStateAuthenticated(request, null, session, "uid=u1,ou=people");
+        SessionId result = sessionIdService.setSessionIdStateAuthenticated(request, null, session, USER_DN);
 
         assertSame(session, result);
         InOrder order = inOrder(authenticationTraceSupport, sessionIdService, externalApplicationSessionService);
         order.verify(authenticationTraceSupport).prepare(session);
         order.verify(sessionIdService).updateSessionId(eq(session), anyBoolean(), anyBoolean(), anyBoolean());
         order.verify(externalApplicationSessionService).executeExternalStartSessionMethods(request, session);
-        order.verify(authenticationTraceSupport).emit(session, "r1");
+        order.verify(authenticationTraceSupport).emit(session, pending);
+    }
+
+    @Test
+    void setSessionIdStateAuthenticated_changedSessionId_historyIsInPersistedSession() {
+        SessionId session = unauthenticatedSession();
+        when(appConfiguration.getChangeSessionIdOnAuthentication()).thenReturn(true);
+        BaseDnConfiguration baseDn = new BaseDnConfiguration();
+        baseDn.setSessions("ou=sessions,o=jans");
+        when(staticConfiguration.getBaseDn()).thenReturn(baseDn);
+        doAnswer(invocation -> {
+            SessionId prepared = invocation.<SessionId>getArgument(0);
+            prepared.getSessionAttributes().put("trace_auth_records", "[{\"record_id\":\"r1\"}]");
+            return pending;
+        }).when(authenticationTraceSupport).prepare(any(SessionId.class));
+        doAnswer(invocation -> {
+            SessionId persisted = invocation.getArgument(0);
+            assertEquals("[{\"record_id\":\"r1\"}]", persisted.getSessionAttributes().get("trace_auth_records"));
+            return true;
+        }).when(sessionIdService).persistSessionId(any(), eq(true));
+
+        sessionIdService.setSessionIdStateAuthenticated(request, mock(HttpServletResponse.class), session, USER_DN);
+
+        InOrder order = inOrder(authenticationTraceSupport, sessionIdService);
+        order.verify(authenticationTraceSupport).prepare(session);
+        order.verify(sessionIdService).remove(session);
+        order.verify(sessionIdService).persistSessionId(session, true);
+        order.verify(authenticationTraceSupport).emit(session, pending);
+        assertEquals("outside", session.getOutsideSid());
     }
 
     @Test
     void setSessionIdStateAuthenticated_sessionScriptRefusal_emitsNothing() {
         SessionId session = unauthenticatedSession();
-        when(authenticationTraceSupport.prepare(any(SessionId.class))).thenReturn("r1");
+        when(authenticationTraceSupport.prepare(any(SessionId.class))).thenReturn(pending);
         when(externalApplicationSessionService.isEnabled()).thenReturn(true);
         when(externalApplicationSessionService.executeExternalStartSessionMethods(request, session)).thenReturn(false);
 
         assertThrows(InvalidSessionStateException.class,
-                () -> sessionIdService.setSessionIdStateAuthenticated(request, null, session, "uid=u1,ou=people"));
+                () -> sessionIdService.setSessionIdStateAuthenticated(request, null, session, USER_DN));
 
-        verify(authenticationTraceSupport, never()).emit(any(), anyString());
+        verify(authenticationTraceSupport, never()).emit(any(), any());
+    }
+
+    @Test
+    void setSessionIdStateAuthenticated_notPersisted_emitsNothing() {
+        SessionId session = unauthenticatedSession();
+        when(authenticationTraceSupport.prepare(any(SessionId.class))).thenReturn(pending);
+        doReturn(false).when(sessionIdService).updateSessionId(any(), anyBoolean(), anyBoolean(), anyBoolean());
+
+        sessionIdService.setSessionIdStateAuthenticated(request, null, session, USER_DN);
+
+        verify(authenticationTraceSupport, never()).emit(any(), any());
     }
 
     @Test
     void setSessionIdStateAuthenticated_withoutSessionScripts_emits() {
         SessionId session = unauthenticatedSession();
-        when(authenticationTraceSupport.prepare(any(SessionId.class))).thenReturn("r1");
+        when(authenticationTraceSupport.prepare(any(SessionId.class))).thenReturn(pending);
         when(externalApplicationSessionService.isEnabled()).thenReturn(false);
 
-        sessionIdService.setSessionIdStateAuthenticated(request, null, session, "uid=u1,ou=people");
+        sessionIdService.setSessionIdStateAuthenticated(request, null, session, USER_DN);
 
-        verify(authenticationTraceSupport).emit(session, "r1");
+        verify(authenticationTraceSupport).emit(session, pending);
+    }
+
+    @Test
+    void generateAuthenticatedSessionId_preparesWithSessionAuthenticationTimeAndEmitsAfterScripts() {
+        stubNewSession();
+        Map<String, String> attributes = new HashMap<>();
+        attributes.put("acr", "basic");
+        when(authenticationTraceSupport.prepare(anyMap(), any(), eq(USER_DN))).thenReturn(pending);
+        when(externalApplicationSessionService.isEnabled()).thenReturn(true);
+        when(externalApplicationSessionService.executeExternalStartSessionMethods(eq(request), any())).thenReturn(true);
+
+        SessionId session = sessionIdService.generateAuthenticatedSessionId(request, USER_DN, attributes);
+
+        InOrder order = inOrder(authenticationTraceSupport, sessionIdService, externalApplicationSessionService);
+        order.verify(authenticationTraceSupport).prepare(eq(attributes), eq(session.getAuthenticationTime()), eq(USER_DN));
+        order.verify(sessionIdService).persistSessionId(session);
+        order.verify(externalApplicationSessionService).executeExternalStartSessionMethods(request, session);
+        order.verify(authenticationTraceSupport).emit(session, pending);
+    }
+
+    @Test
+    void generateAuthenticatedSessionId_sessionScriptRefusal_emitsNothing() {
+        stubNewSession();
+        when(authenticationTraceSupport.prepare(anyMap(), any(), anyString())).thenReturn(pending);
+        when(externalApplicationSessionService.isEnabled()).thenReturn(true);
+        when(externalApplicationSessionService.executeExternalStartSessionMethods(eq(request), any())).thenReturn(false);
+
+        assertThrows(InvalidSessionStateException.class,
+                () -> sessionIdService.generateAuthenticatedSessionId(request, USER_DN, new HashMap<>()));
+
+        verify(authenticationTraceSupport, never()).emit(any(), any());
+    }
+
+    private void stubNewSession() {
+        BaseDnConfiguration baseDn = new BaseDnConfiguration();
+        baseDn.setSessions("ou=sessions,o=jans");
+        when(staticConfiguration.getBaseDn()).thenReturn(baseDn);
+        lenient().when(appConfiguration.getIssuer()).thenReturn("https://as.example.org");
+        lenient().when(appConfiguration.getSessionIdLifetime()).thenReturn(3600);
     }
 
     private static SessionId unauthenticatedSession() {
