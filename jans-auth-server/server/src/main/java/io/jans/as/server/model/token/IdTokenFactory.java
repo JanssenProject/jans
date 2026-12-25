@@ -502,10 +502,11 @@ public class IdTokenFactory {
         final String signingKid = client.getAttributes().getIdTokenSigningKid();
         JsonWebResponse jwr = jwrService.createJwr(client, signingKid);
         fillClaims(jwr, grant, authorizationCode, accessToken, refreshToken, executionContext);
-        authenticationTraceSupport.onIdTokenIssued(jwr, grant);
         if (log.isTraceEnabled())
             log.trace("Created claims for id_token, claims: {}", jwr.getClaims().toJsonString());
-        return jwrService.encode(jwr, client, signingKid);
+        final JsonWebResponse encoded = jwrService.encode(jwr, client, signingKid);
+        authenticationTraceSupport.onIdTokenIssued(jwr, grant);
+        return encoded;
     }
 
     private boolean validateRequesteClaim(JansAttribute jansAttribute, String[] clientAllowedClaims, Collection<String> scopes) {

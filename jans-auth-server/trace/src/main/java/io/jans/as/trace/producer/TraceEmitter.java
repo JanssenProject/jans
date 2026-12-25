@@ -173,11 +173,11 @@ public class TraceEmitter {
                         + e.getMessage(), e);
                 return;
             }
+            failedSettings.set(null);
             ObjectNode unsigned = TraceEnvelope.build(content, queuedUnder.getProducerId(), queuedUnder.getProducerId(),
                     queuedUnder.getKeyAlias(), clock);
             ObjectNode signed = current.chainState.signAndAdvance(unsigned);
-            TraceLockTransport.Outcome result = transport.deliver(signed.toString(), queuedUnder,
-                    () -> TraceSettings.of(appConfiguration));
+            TraceLockTransport.Outcome result = transport.deliver(signed.toString(), queuedUnder, this::liveSettings);
             if (result != TraceLockTransport.Outcome.ACCEPTED) {
                 LOG.error("TRACE record {} ({}) not delivered to Lock, outcome {}; later records will show a coverage gap",
                         content.getRecordId(), content.getEventKind(), result);
@@ -185,6 +185,13 @@ public class TraceEmitter {
         } catch (RuntimeException e) {
             LOG.error("Failed to build or sign TRACE record " + content.getRecordId() + ", record not sent", e);
         }
+    }
+
+    /**
+     * @return the current settings, or null while emission is disabled, so a delivery in progress stops
+     */
+    TraceSettings liveSettings() {
+        return TraceGate.isEnabled(appConfiguration) ? TraceSettings.of(appConfiguration) : null;
     }
 
     private Pipeline pipeline(TraceSettings settings) {
@@ -225,7 +232,7 @@ public class TraceEmitter {
 
     @PreDestroy
     void shutdown() {
-        executor.shutdownNow();
+        droppedRecords.addAndGet(executor.shutdownNow().size());
         try {
             if (!executor.awaitTermination(5, TimeUnit.SECONDS)) {
                 LOG.warn("TRACE emitter did not stop within 5 s");

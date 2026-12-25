@@ -65,6 +65,16 @@ public class TraceLockTransportTest {
     }
 
     @Test
+    public void settingsChangedWhileGettingTokenStopsBeforePost() {
+        AtomicInteger checks = new AtomicInteger();
+        java.util.function.Supplier<TraceSettings> live = () -> checks.incrementAndGet() == 1 ? SETTINGS : null;
+
+        assertEquals(transport.deliver("{}", SETTINGS, live), TraceLockTransport.Outcome.NOT_CONFIGURED);
+        assertEquals(posts.get(), 0);
+        assertEquals(tokenService.requests, 1);
+    }
+
+    @Test
     public void badRequestIsNotRetried() {
         responses.add(new TraceLockTransport.PostResult(400, null, "{\"error\":\"invalid_assertion\"}"));
 

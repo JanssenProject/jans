@@ -105,7 +105,8 @@ public class TraceLockTransport {
     /**
      * @param recordJson the signed record
      * @param signedUnder settings the record was signed under
-     * @param liveSettings current settings; delivery stops as soon as they differ from signedUnder
+     * @param liveSettings current settings, null while emission is disabled; delivery stops as soon as they differ
+     *        from signedUnder
      */
     public Outcome deliver(String recordJson, TraceSettings signedUnder, Supplier<TraceSettings> liveSettings) {
         try {
@@ -121,7 +122,7 @@ public class TraceLockTransport {
                 return Outcome.EXHAUSTED;
             }
             if (!signedUnder.equals(liveSettings.get())) {
-                LOG.warn("TRACE settings changed during delivery, record not sent");
+                LOG.warn("TRACE settings changed or emission disabled during delivery, record not sent");
                 return Outcome.NOT_CONFIGURED;
             }
             String accessToken = tokenService.getAccessToken(signedUnder);
@@ -129,6 +130,10 @@ public class TraceLockTransport {
                 lastFailure = "no trace.write access token";
                 delayMillis = jitteredDelay(attempt);
                 continue;
+            }
+            if (!signedUnder.equals(liveSettings.get())) {
+                LOG.warn("TRACE settings changed or emission disabled while getting the access token, record not sent");
+                return Outcome.NOT_CONFIGURED;
             }
             PostResult result;
             try {

@@ -8,6 +8,7 @@ package io.jans.as.trace.producer;
 
 import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertFalse;
+import static org.testng.Assert.assertNull;
 import static org.testng.Assert.assertTrue;
 
 import java.nio.file.Files;
@@ -175,6 +176,68 @@ public class TraceEmitterTest {
 
         assertEquals(keyLoads.get(), 2);
         assertEquals(transport.delivered.size(), 1);
+    }
+
+    @Test
+    public void producerStartsWithRepairedSettingsAfterRollback() {
+        AtomicInteger keyLoads = new AtomicInteger();
+        KeyPair keyPair = TraceTestKeys.newKeyPair();
+        emitter.keySupplier = settings -> {
+            if (keyLoads.incrementAndGet() == 1) {
+                throw new IllegalStateException("bad key store password");
+            }
+            return keyPair.getPrivate();
+        };
+        emitter.emit(content());
+        queued.get(0).run();
+        conf.setTraceSigningKeyPassword("enc-other-password");
+        emitter.emit(content());
+        queued.get(1).run();
+        conf.setTraceSigningKeyPassword("enc-key-password");
+        emitter.emit(content());
+        queued.get(2).run();
+
+        assertEquals(keyLoads.get(), 3);
+        assertEquals(transport.delivered.size(), 2);
+    }
+
+    @Test
+    public void liveSettingsAreNullWhileEmissionIsDisabled() {
+        assertEquals(emitter.liveSettings(), TraceSettings.of(conf));
+        conf.setEnabledTraceEmission(false);
+        assertNull(emitter.liveSettings());
+        conf.setEnabledTraceEmission(true);
+        conf.setFeatureFlags(new ArrayList<>(List.of("identity_assertion_authz_grant")));
+        assertNull(emitter.liveSettings());
+    }
+
+    @Test
+    public void shutdownCountsQueuedRecords() throws Exception {
+        java.util.concurrent.CountDownLatch started = new java.util.concurrent.CountDownLatch(1);
+        java.util.concurrent.CountDownLatch release = new java.util.concurrent.CountDownLatch(1);
+        TraceLockTransport blocking = new TraceLockTransport() {
+            @Override
+            public Outcome deliver(String recordJson, TraceSettings signedUnder, java.util.function.Supplier<TraceSettings> liveSettings) {
+                started.countDown();
+                try {
+                    release.await();
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                }
+                return Outcome.EXHAUSTED;
+            }
+        };
+        TraceEmitter real = new TraceEmitter(conf, new TraceFakes.FakeEncryption(), blocking);
+        KeyPair keyPair = TraceTestKeys.newKeyPair();
+        real.keySupplier = settings -> keyPair.getPrivate();
+
+        assertTrue(real.emit(content()));
+        assertTrue(started.await(10, java.util.concurrent.TimeUnit.SECONDS));
+        assertTrue(real.emit(content()));
+        assertTrue(real.emit(content()));
+        real.shutdown();
+
+        assertEquals(real.droppedRecords(), 2L);
     }
 
     @AfterMethod

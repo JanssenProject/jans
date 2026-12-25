@@ -211,6 +211,18 @@ class SessionIdServiceTraceTest {
         verify(authenticationTraceSupport, never()).emit(any(), any());
     }
 
+    @Test
+    void generateAuthenticatedSessionId_notPersisted_emitsNothing() {
+        stubNewSession();
+        when(authenticationTraceSupport.prepare(anyMap(), any(), anyString())).thenReturn(pending);
+        doReturn(false).when(sessionIdService).persistSessionId(any());
+
+        SessionId session = sessionIdService.generateAuthenticatedSessionId(request, USER_DN, new HashMap<>());
+
+        assertNotNull(session);
+        verify(authenticationTraceSupport, never()).emit(any(), any());
+    }
+
     private void stubNewSession() {
         BaseDnConfiguration baseDn = new BaseDnConfiguration();
         baseDn.setSessions("ou=sessions,o=jans");
