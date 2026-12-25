@@ -43,9 +43,9 @@ cp ./target/release/{build_file} ./bindings/cedarling-java/src/main/resources
  mvn clean install
 ```
 
-### Unsigned authorization (`CedarlingAdapter`)
+### Authorization (`CedarlingAdapter`)
 
-- `authorize(String principalJson, ...)` — `principalJson` may be `null` for evaluation without an asserted principal (Cedar partial mode), matching core `RequestUnsigned.principal == None`.
+- `authorize(String principalJson, ...)` — `principalJson` may be `null` for evaluation without a principal (Cedar partial mode), matching core `RequestUnsigned.principal == None`.
 - `authorizeEntity(EntityData principal, ...)` — use when you already have `EntityData`; `principal` may be `null`. This name avoids Java overload ambiguity with the `String` overload when passing `null`.
 
 ### Using Cedarling-java Maven dependency
