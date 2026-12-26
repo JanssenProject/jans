@@ -101,7 +101,27 @@ wget https://github.com/JanssenProject/jans/releases/download/vreplace-janssen-v
 
 Contributors may use AI tools, but the contributor owns every line they submit. Review and verify each line before submitting it. AI-generated drafts may be long, vague, or repetitive, and may include commands or property names that do not exist. Revise the draft to match verified Janssen Server behavior.
 
-Test all documentation changes locally with [Vale](https://vale.sh). Install Vale, then run `vale sync` from the repository root to install the configured styles. Run `vale path/to/file.md` for each changed file. New content must have no Vale warnings or errors. Vale checks the whole file, so leave alerts on unchanged text alone unless editing that text.
+Test all documentation changes locally before committing:
+
+1. Install [Vale](https://vale.sh/docs/install) and [Reviewdog](https://github.com/reviewdog/reviewdog#installation).
+
+2. Run the following command from the repository root to install the configured Vale styles:
+
+    ```bash
+    vale sync
+    ```
+
+3. Run Vale with Reviewdog to check added or modified lines in the `docs/` directory:
+
+    ```bash
+    vale --output=line docs | reviewdog -efm="%f:%l:%c:%m" -diff="git diff HEAD"
+    ```
+
+    This command checks staged and unstaged changes to existing files. Git excludes untracked files from the diff, so use `git add` to include new files in the check.
+
+To check an entire file, run `vale path/to/file.md`.
+
+New content must have no Vale warnings or errors. Leave alerts on unchanged text alone unless editing that text.
 
 In CI, Vale reports alerts on added lines in Markdown files under `docs/` for PRs targeting `main`, without failing the check. Files outside `docs/`, such as `docker-jans-*/README.md`, and PRs to other branches are not checked.
 
