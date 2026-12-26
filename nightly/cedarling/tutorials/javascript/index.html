@@ -959,10 +959,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#unsigned-authorization" class="md-nav__link">
+  <a href="#authorization-authorize" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Unsigned authorization
+        Authorization (<code>authorize</code>)
       </span>
     </span>
   </a>
@@ -1739,10 +1739,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#unsigned-authorization" class="md-nav__link">
+  <a href="#authorization-authorize" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Unsigned authorization
+        Authorization (<code>authorize</code>)
       </span>
     </span>
   </a>
@@ -2107,8 +2107,8 @@ npm<span class="w"> </span>install<span class="w"> </span>@janssenproject/cedarl
 </code></pre></div>
 <p><span id="usage"></span>
 <span id="authorization"></span></p>
-<h2 id="unsigned-authorization">Unsigned authorization<a class="headerlink" href="#unsigned-authorization" title="Permanent link">#</a></h2>
-<p>Save this as <code>unsigned.mjs</code>. Its inline YAML defines a policy store with a single
+<h2 id="authorization-authorize">Authorization (<code>authorize</code>)<a class="headerlink" href="#authorization-authorize" title="Permanent link">#</a></h2>
+<p>Save this as <code>authorize.mjs</code>. Its inline YAML defines a policy store with a single
 policy that lets Alice read <code>document-1</code>. The loop asks Cedarling whether she can
 read each of two documents.</p>
 <div class="highlight"><pre><span></span><code><span class="k">import</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">init</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="kr">from</span><span class="w"> </span><span class="s2">&quot;@janssenproject/cedarling_wasm&quot;</span><span class="p">;</span>
@@ -2177,7 +2177,7 @@ read each of two documents.</p>
 <span class="w">  </span><span class="nx">cedarling</span><span class="p">.</span><span class="nx">free</span><span class="p">();</span>
 <span class="p">}</span>
 </code></pre></div>
-<p>Run <code>node unsigned.mjs</code>. You'll see <code>document-1 allow</code> and <code>document-2 deny</code>,
+<p>Run <code>node authorize.mjs</code>. You'll see <code>document-1 allow</code> and <code>document-2 deny</code>,
 each followed by <code>Request has logs: true</code>. Both calls succeeded. Cedarling
 denied the second request because no policy lets Alice read that document.
 The binding takes JSON text. An invalid request rejects the promise, while a
@@ -2193,7 +2193,7 @@ resource's organization. In the request, <code>mapping</code> names the token's 
 entity type and <code>payload</code> holds the JWT.</p>
 <p>Save <a download="download" href="../../../assets/cedarling/wasm/demo-issuers.mjs">demo-issuers.mjs</a>
 and <a download="download" href="../../../assets/cedarling/wasm/signed-policy.yml">signed-policy.yml</a>
-alongside <code>unsigned.mjs</code>. The demo runs both issuers on a local HTTP server.
+alongside <code>authorize.mjs</code>. The demo runs both issuers on a local HTTP server.
 Each gets its own signing key and issues a token that lasts five minutes.
 Cedarling reads each issuer's discovery document, fetches its public key, and
 checks the token's signature. In your application, use your identity providers'
@@ -2315,7 +2315,7 @@ excluded at least one token.</p>
 <h2 id="batch-authorization">Batch authorization<a class="headerlink" href="#batch-authorization" title="Permanent link">#</a></h2>
 <p>A batch lets you check several actions or resources for the same principal or
 set of tokens. To try it with Alice's two documents, add this code inside the
-outer <code>try</code> in the unsigned example.</p>
+outer <code>try</code> in <code>authorize.mjs</code>.</p>
 <div class="highlight"><pre><span></span><code><span class="kd">const</span><span class="w"> </span><span class="nx">items</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="nx">readDocument</span><span class="p">(</span><span class="s2">&quot;document-1&quot;</span><span class="p">),</span><span class="w"> </span><span class="nx">readDocument</span><span class="p">(</span><span class="s2">&quot;document-2&quot;</span><span class="p">)];</span>
 <span class="kd">const</span><span class="w"> </span><span class="nx">batch</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">await</span><span class="w"> </span><span class="nx">cedarling</span><span class="p">.</span><span class="nx">authorizeBatch</span><span class="p">(</span><span class="nb">JSON</span><span class="p">.</span><span class="nx">stringify</span><span class="p">({</span><span class="w"> </span><span class="nx">principal</span><span class="p">,</span><span class="w"> </span><span class="nx">items</span><span class="w"> </span><span class="p">}));</span>
 <span class="k">try</span><span class="w"> </span><span class="p">{</span>
@@ -2367,7 +2367,7 @@ public keys when investigating the denial.</p>
 <span class="nx">console</span><span class="p">.</span><span class="nx">log</span><span class="p">(</span><span class="nx">cedarling</span><span class="p">.</span><span class="nx">isTrustedIssuerLoadedByIss</span><span class="p">(</span><span class="nx">demo</span><span class="p">.</span><span class="nx">origin</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="s2">&quot;/Acme&quot;</span><span class="p">));</span>
 </code></pre></div>
 <h2 id="logging">Logging<a class="headerlink" href="#logging" title="Permanent link">#</a></h2>
-<p>The unsigned example keeps logs in memory. Use <code>request_id</code> to find the
+<p>The <code>authorize.mjs</code> example keeps logs in memory. Use <code>request_id</code> to find the
 records for one decision, or a log ID to look up one record. Call <code>popLogs()</code>
 when you're ready to collect and clear everything the logger still holds.</p>
 <div class="highlight"><pre><span></span><code><span class="kd">const</span><span class="w"> </span><span class="nx">records</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">cedarling</span><span class="p">.</span><span class="nx">getLogsByRequestId</span><span class="p">(</span><span class="nx">result</span><span class="p">.</span><span class="nx">request_id</span><span class="p">);</span>
@@ -2591,7 +2591,7 @@ types. For signatures and return values, see the <a href="https://janssenproject
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    December 16, 2026
+    December 25, 2026
   </span>
 
     

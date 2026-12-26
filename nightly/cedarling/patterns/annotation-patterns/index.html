@@ -1093,6 +1093,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#custom-policies-need-their-own-lookup" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Custom policies need their own lookup
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -1648,6 +1659,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#custom-policies-need-their-own-lookup" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Custom policies need their own lookup
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -2035,6 +2057,18 @@ nested records to primitive types and sets.</p>
 refresh may swap the store between the authorization call and the lookup, in which case IDs that
 no longer resolve are silently dropped. Resolve immediately after <code>authorize*()</code>, in the same
 request handler.</p>
+<h3 id="custom-policies-need-their-own-lookup">Custom policies need their own lookup<a class="headerlink" href="#custom-policies-need-their-own-lookup" title="Permanent link">#</a></h3>
+<p>A Rust host can pass <a href="../../reference/cedarling-authz/#custom-policies-per-request">custom policies</a>
+with a request. Their IDs appear in <code>reason()</code>, but the methods on <code>Cedarling</code> skip them. Query the
+<code>CustomPolicies</code> handle too. Otherwise you miss the label of a custom <code>forbid</code> or of a custom
+break-glass <code>permit</code>:</p>
+<div class="highlight"><pre><span></span><code><span class="kd">let</span><span class="w"> </span><span class="n">reason</span><span class="p">:</span><span class="w"> </span><span class="nb">Vec</span><span class="o">&lt;</span><span class="n">_</span><span class="o">&gt;</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">result</span><span class="p">.</span><span class="n">response</span><span class="p">.</span><span class="n">diagnostics</span><span class="p">().</span><span class="n">reason</span><span class="p">().</span><span class="n">collect</span><span class="p">();</span>
+<span class="kd">let</span><span class="w"> </span><span class="k">mut</span><span class="w"> </span><span class="n">found</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">cedarling</span><span class="p">.</span><span class="n">annotation_values</span><span class="p">(</span><span class="n">reason</span><span class="p">.</span><span class="n">iter</span><span class="p">().</span><span class="n">copied</span><span class="p">(),</span><span class="w"> </span><span class="s">&quot;checks&quot;</span><span class="p">);</span>
+<span class="n">found</span><span class="p">.</span><span class="n">extend</span><span class="p">(</span><span class="n">custom_policies</span><span class="p">.</span><span class="n">annotation_values</span><span class="p">(</span><span class="n">reason</span><span class="p">.</span><span class="n">iter</span><span class="p">().</span><span class="n">copied</span><span class="p">(),</span><span class="w"> </span><span class="s">&quot;checks&quot;</span><span class="p">));</span>
+</code></pre></div>
+<p>Keep the handle until the code that reads the labels has run. <code>annotations_by_policy</code> returns an entry
+for each ID it finds, even for a policy without annotations. If neither result contains an ID, the
+lookup failed for that ID. Do not treat it as a policy without a label.</p>
 <h2 id="anti-patterns">Anti-Patterns<a class="headerlink" href="#anti-patterns" title="Permanent link">#</a></h2>
 <p>Do not instruct the application. <code>@upsell("plan_business")</code>, <code>@notify("account_manager")</code>,
 <code>@redirect("/kyc/documents")</code>, and <code>@user_message("Please upgrade")</code> all decide, inside the policy,
@@ -2135,7 +2169,7 @@ the snake_case names below; the JavaScript binding exports them as <code>annotat
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    December 16, 2026
+    December 25, 2026
   </span>
 
     

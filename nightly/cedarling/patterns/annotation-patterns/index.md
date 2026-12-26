@@ -244,6 +244,23 @@ refresh may swap the store between the authorization call and the lookup, in whi
 no longer resolve are silently dropped. Resolve immediately after `authorize*()`, in the same
 request handler.
 
+### Custom policies need their own lookup
+
+A Rust host can pass [custom policies](../reference/cedarling-authz.md#custom-policies-per-request)
+with a request. Their IDs appear in `reason()`, but the methods on `Cedarling` skip them. Query the
+`CustomPolicies` handle too. Otherwise you miss the label of a custom `forbid` or of a custom
+break-glass `permit`:
+
+```rust
+let reason: Vec<_> = result.response.diagnostics().reason().collect();
+let mut found = cedarling.annotation_values(reason.iter().copied(), "checks");
+found.extend(custom_policies.annotation_values(reason.iter().copied(), "checks"));
+```
+
+Keep the handle until the code that reads the labels has run. `annotations_by_policy` returns an entry
+for each ID it finds, even for a policy without annotations. If neither result contains an ID, the
+lookup failed for that ID. Do not treat it as a policy without a label.
+
 ## Anti-Patterns
 
 Do not instruct the application. `@upsell("plan_business")`, `@notify("account_manager")`,

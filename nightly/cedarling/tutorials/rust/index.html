@@ -1107,7 +1107,7 @@
   <a href="#token-based-authorization-multi-issuer" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Token-Based Authorization (Multi-Issuer)
+        Token-based authorization (multi-issuer)
       </span>
     </span>
   </a>
@@ -1115,10 +1115,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#unsigned-authorization" class="md-nav__link">
+  <a href="#authorize" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Unsigned Authorization
+        <code>authorize</code>
       </span>
     </span>
   </a>
@@ -1130,6 +1130,17 @@
     <span class="md-ellipsis">
       <span class="md-typeset">
         Batch Authorization
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#custom-policies" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Custom policies
       </span>
     </span>
   </a>
@@ -1773,7 +1784,7 @@
   <a href="#token-based-authorization-multi-issuer" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Token-Based Authorization (Multi-Issuer)
+        Token-based authorization (multi-issuer)
       </span>
     </span>
   </a>
@@ -1781,10 +1792,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#unsigned-authorization" class="md-nav__link">
+  <a href="#authorize" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Unsigned Authorization
+        <code>authorize</code>
       </span>
     </span>
   </a>
@@ -1796,6 +1807,17 @@
     <span class="md-ellipsis">
       <span class="md-typeset">
         Batch Authorization
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#custom-policies" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Custom policies
       </span>
     </span>
   </a>
@@ -2071,12 +2093,12 @@ cargo<span class="w"> </span>--version
 <p><code>BootstrapConfig::default()</code> validates JWT signatures and status, as an empty set of bootstrap properties does, so token-based authorization needs trusted issuers in the policy store.</p>
 <p>See <a href="../../reference/cedarling-policy-store/#policy-store-formats">Policy Store Formats</a> for more details.</p>
 <h3 id="authorization">Authorization<a class="headerlink" href="#authorization" title="Permanent link">#</a></h3>
-<p>Cedarling provides two main interfaces for performing authorization checks: <strong>Token-Based Authorization</strong> and <strong>Unsigned Authorization</strong>. Both methods involve evaluating access requests based on various factors, including principals (entities), actions, resources, and context. The difference lies in how the Principals are provided.</p>
+<p>Cedarling provides two authorization methods. Both return a decision for an action on a resource in a context. They differ in where the identity data comes from:</p>
 <ul>
-<li><a href="#token-based-authorization-multi-issuer"><strong>Token-Based Authorization</strong></a> is the standard method where principals are extracted from JSON Web Tokens (JWTs), typically used in scenarios where you have existing user authentication and authorization data encapsulated in tokens.</li>
-<li><a href="#unsigned-authorization"><strong>Unsigned Authorization</strong></a> allows you to pass principals directly, bypassing tokens entirely. This is useful when you need to authorize based on internal application data, or when tokens are not available.</li>
+<li><a href="#token-based-authorization-multi-issuer"><strong>Token-based authorization</strong></a>: the app passes JSON Web Tokens (JWTs). The Cedarling validates them and maps them to Cedar entities under <code>context.tokens</code>.</li>
+<li><a href="#authorize"><strong><code>authorize</code></strong></a>: the app passes the principal directly, for example a user from its own login or a workload or service without a token.</li>
 </ul>
-<h4 id="token-based-authorization-multi-issuer">Token-Based Authorization (Multi-Issuer)<a class="headerlink" href="#token-based-authorization-multi-issuer" title="Permanent link">#</a></h4>
+<h4 id="token-based-authorization-multi-issuer">Token-based authorization (multi-issuer)<a class="headerlink" href="#token-based-authorization-multi-issuer" title="Permanent link">#</a></h4>
 <p>For token-based authorization, use <code>authorize_multi_issuer</code> which processes JWT tokens and maps them to Cedar entities.</p>
 <p><strong>1. Prepare tokens</strong></p>
 <div class="highlight"><pre><span></span><code><span class="k">use</span><span class="w"> </span><span class="n">cedarling</span><span class="p">::</span><span class="n">TokenInput</span><span class="p">;</span>
@@ -2111,13 +2133,15 @@ cargo<span class="w"> </span>--version
 <span class="kd">let</span><span class="w"> </span><span class="n">context</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">json</span><span class="o">!</span><span class="p">({});</span>
 </code></pre></div>
 <p><strong>5. Build and execute the request</strong></p>
-<div class="highlight"><pre><span></span><code><span class="k">use</span><span class="w"> </span><span class="n">cedarling</span><span class="p">::</span><span class="n">AuthorizeMultiIssuerRequest</span><span class="p">;</span>
+<div class="highlight"><pre><span></span><code><span class="k">use</span><span class="w"> </span><span class="n">cedarling</span><span class="p">::{</span><span class="n">AuthorizeMultiIssuerRequest</span><span class="p">,</span><span class="w"> </span><span class="n">AuthorizeOptions</span><span class="p">};</span>
 
 <span class="kd">let</span><span class="w"> </span><span class="n">request</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">AuthorizeMultiIssuerRequest</span><span class="w"> </span><span class="p">{</span>
 <span class="w">    </span><span class="n">tokens</span><span class="p">,</span>
 <span class="w">    </span><span class="n">action</span><span class="p">,</span>
 <span class="w">    </span><span class="n">resource</span><span class="p">,</span>
 <span class="w">    </span><span class="n">context</span><span class="p">:</span><span class="w"> </span><span class="nb">Some</span><span class="p">(</span><span class="n">context</span><span class="p">),</span>
+<span class="w">    </span><span class="n">options</span><span class="p">:</span><span class="w"> </span><span class="nc">AuthorizeOptions</span><span class="p">::</span><span class="n">default</span><span class="p">(),</span>
+<span class="w">    </span><span class="n">custom_policies</span><span class="p">:</span><span class="w"> </span><span class="nb">None</span><span class="p">,</span>
 <span class="p">};</span>
 
 <span class="kd">let</span><span class="w"> </span><span class="n">result</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">cedarling</span><span class="p">.</span><span class="n">authorize_multi_issuer</span><span class="p">(</span><span class="n">request</span><span class="p">).</span><span class="k">await</span><span class="o">?</span><span class="p">;</span>
@@ -2128,8 +2152,8 @@ cargo<span class="w"> </span>--version
 <span class="p">}</span>
 </code></pre></div>
 <p>See <a href="../../reference/cedarling-multi-issuer/">Multi-Issuer Authorization</a> for more details.</p>
-<h4 id="unsigned-authorization">Unsigned Authorization<a class="headerlink" href="#unsigned-authorization" title="Permanent link">#</a></h4>
-<p>In unsigned authorization, you pass a Principal directly, without relying on tokens. This can be useful when the application needs to perform authorization based on internal data, or when token-based data is not available. The principal is optional — pass <code>None</code> to evaluate the request with partial evaluation.</p>
+<h4 id="authorize"><code>authorize</code><a class="headerlink" href="#authorize" title="Permanent link">#</a></h4>
+<p>With <code>authorize</code>, you pass a Principal directly. Use it when the app authenticates the principal itself, or when the principal is a workload or service without a token. The principal is optional: pass <code>None</code> to run the request with partial evaluation.</p>
 <p><strong>1. Define the Principal</strong></p>
 <div class="highlight"><pre><span></span><code><span class="k">use</span><span class="w"> </span><span class="n">cedarling</span><span class="p">::</span><span class="o">*</span><span class="p">;</span>
 <span class="k">use</span><span class="w"> </span><span class="n">std</span><span class="p">::</span><span class="n">collections</span><span class="p">::</span><span class="n">HashMap</span><span class="p">;</span>
@@ -2191,6 +2215,8 @@ cargo<span class="w"> </span>--version
 <span class="w">    </span><span class="n">action</span><span class="p">,</span>
 <span class="w">    </span><span class="n">resource</span><span class="p">,</span>
 <span class="w">    </span><span class="n">context</span><span class="p">,</span>
+<span class="w">    </span><span class="n">options</span><span class="p">:</span><span class="w"> </span><span class="nc">AuthorizeOptions</span><span class="p">::</span><span class="n">default</span><span class="p">(),</span>
+<span class="w">    </span><span class="n">custom_policies</span><span class="p">:</span><span class="w"> </span><span class="nb">None</span><span class="p">,</span>
 <span class="p">};</span>
 </code></pre></div>
 <p><strong>6. Perform Authorization</strong></p>
@@ -2234,10 +2260,13 @@ cargo<span class="w"> </span>--version
 <span class="p">}</span>
 </code></pre></div>
 <p>For multi-issuer, swap <code>BatchAuthorizeUnsignedRequest::new(Some(principal), items)</code> for <code>BatchAuthorizeMultiIssuerRequest::new(tokens, items)</code> and call <code>authorize_multi_issuer_batch</code>. See <a href="../../reference/cedarling-authz/#batch-authorization">Batch Authorization</a> for the request / response shape, failure model, and <code>BatchItemError</code> variant list.</p>
+<h4 id="custom-policies">Custom policies<a class="headerlink" href="#custom-policies" title="Permanent link">#</a></h4>
+<p>To add policies to one request, for example the rules of one tenant, compile them with <code>CustomPolicies::compile</code> and set <code>custom_policies</code>. See <a href="../../reference/cedarling-authz/#custom-policies-per-request">Custom policies per request</a>.</p>
 <h3 id="logging">Logging<a class="headerlink" href="#logging" title="Permanent link">#</a></h3>
 <p>The logs could be retrieved using the <code>pop_logs</code> function.</p>
-<div class="highlight"><pre><span></span><code><span class="kd">let</span><span class="w"> </span><span class="n">logs</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">cedarling</span><span class="p">.</span><span class="n">pop_logs</span><span class="p">();</span>
-<span class="fm">println!</span><span class="p">(</span><span class="s">&quot;{:#?}&quot;</span><span class="p">,</span><span class="w"> </span><span class="n">logs</span><span class="p">);</span>
+<div class="highlight"><pre><span></span><code><span class="k">for</span><span class="w"> </span><span class="n">log</span><span class="w"> </span><span class="k">in</span><span class="w"> </span><span class="n">cedarling</span><span class="p">.</span><span class="n">pop_logs</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="fm">println!</span><span class="p">(</span><span class="s">&quot;{}&quot;</span><span class="p">,</span><span class="w"> </span><span class="n">log</span><span class="p">.</span><span class="n">as_str</span><span class="p">());</span>
+<span class="p">}</span>
 </code></pre></div>
 <p>For more detailed logging capabilities, see the <a href="../../developer/cedarling-rust/">Cedarling Rust Developer Guide</a>.</p>
 <h2 id="example">Example<a class="headerlink" href="#example" title="Permanent link">#</a></h2>
@@ -2252,7 +2281,7 @@ release: <a href="https://janssenproject.github.io/developer-docs/cedarling/ceda
 <ul>
 <li><a href="../../developer/cedarling-rust/">Cedarling Rust Developer Guide</a></li>
 <li><a href="../../quick-start/cedarling-quick-start/#implement-rbac-using-signed-tokens-tbac">Cedarling TBAC quickstart</a></li>
-<li><a href="../../quick-start/cedarling-quick-start/#implement-rbac-using-application-asserted-identity">Cedarling Unsigned quickstart</a></li>
+<li><a href="../../quick-start/cedarling-quick-start/#implement-rbac-using-authorize">Cedarling <code>authorize</code> quickstart</a></li>
 <li><a href="../../sidecar/cedarling-sidecar-tutorial/">Cedarling Sidecar Tutorial</a></li>
 </ul>
 
@@ -2304,7 +2333,7 @@ release: <a href="https://janssenproject.github.io/developer-docs/cedarling/ceda
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    December 16, 2026
+    December 25, 2026
   </span>
 
     

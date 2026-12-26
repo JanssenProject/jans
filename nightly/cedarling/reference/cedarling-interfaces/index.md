@@ -41,7 +41,7 @@ These methods are called to create an authorization request, run authorization, 
 
 - `RequestUnsigned(principal, action, resource, context)`
 
-    Creates a `RequestUnsigned` object which contains inputs for Cedarling's unsigned authorization call.
+    Creates a `RequestUnsigned` object which contains inputs for the `authorize` call.
 
   - `principal`: Optional `EntityData`. When omitted, Cedarling evaluates the request with Cedar's partial evaluator. See [Optional principal and partial evaluation](./cedarling-authz.md#optional-principal-and-partial-evaluation).
 
@@ -63,7 +63,7 @@ These methods are called to create an authorization request, run authorization, 
 
 - `authorize(request)`
 
-    Runs unsigned authorization against the provided `RequestUnsigned` object. A trusted issuer is not required for this call.
+    Authorizes the provided `RequestUnsigned` object, with the principal supplied by the app. The principal is optional. See [Optional principal and partial evaluation](./cedarling-authz.md#optional-principal-and-partial-evaluation) for details. A trusted issuer is not required for this call.
 
     The old method names are deprecated since 2.8.0 and removed in 2.10.0:
 
@@ -153,6 +153,8 @@ for policy in &policies {
 These methods resolve the Cedar annotations (`@key("value")`) of specific policies by ID. The typical use is reading the annotations of the policies that determined an authorization decision: pass the policy IDs from the diagnostics.
 
 Policy IDs that are not present in the policy store are silently skipped. Resolve annotations promptly after the authorization call: a concurrent policy-store refresh may swap the store, in which case IDs from the previous store that no longer resolve are dropped from the result.
+
+These methods also skip the IDs of [custom policies](./cedarling-authz.md#custom-policies-per-request) that a Rust host passes with a request. Look those up with the methods of the same name on the `CustomPolicies` handle.
 
 - `annotations_map(policy_ids)`
 

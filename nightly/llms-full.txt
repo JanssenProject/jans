@@ -2,7 +2,7 @@
 
 > Janssen Project Deployment and Operation References
 
-Janssen Project is a Linux Foundation-hosted platform for building identity and access management infrastructure: OAuth 2.0, OpenID Connect, FIDO2, SCIM and UMA services, plus the Cedarling policy engine.
+Janssen Project is a Linux Foundation-hosted platform for building identity and access management infrastructure: OAuth 2.0, OpenID Connect, FIDO2, SCIM and UMA services, plus the Cedarling policy engine. The Cedarling is an embeddable Cedar policy decision point that authorizes requests with or without tokens: the application either supplies the principal itself, or passes JWTs that the Cedarling validates.
 
 # Introduction documentation
 
@@ -144,7 +144,7 @@ Select the deployment method that best fits your environment and requirements.
 
     ```bash
     # Helm chart: janssen/janssen
-    wget https://raw.githubusercontent.com/JanssenProject/jans/nightly/automation/startjanssendemo.sh && chmod u+x startjanssendemo.sh && ./startjanssendemo.sh
+    wget https://raw.githubusercontent.com/JanssenProject/jans/vreplace-janssen-version/automation/startjanssendemo.sh && chmod u+x startjanssendemo.sh && ./startjanssendemo.sh
     ```
     
     [Complete Kubernetes Setup Guide](janssen-server/install/helm-install/README.md)
@@ -154,7 +154,7 @@ Select the deployment method that best fits your environment and requirements.
     **For Testing and Development Only**
     
     ```bash
-    wget https://raw.githubusercontent.com/JanssenProject/jans/nightly/automation/start_janssen_aio_demo.sh && chmod u+x start_janssen_aio_demo.sh && sudo bash start_janssen_aio_demo.sh demoexample.jans.io MYSQL "" <VM_IP>
+    wget https://raw.githubusercontent.com/JanssenProject/jans/vreplace-janssen-version/automation/start_janssen_aio_demo.sh && chmod u+x start_janssen_aio_demo.sh && sudo bash start_janssen_aio_demo.sh demoexample.jans.io MYSQL "" <VM_IP>
     ```
     
     [Complete Docker Setup Guide](janssen-server/install/docker-install/quick-start.md)
@@ -164,7 +164,7 @@ Select the deployment method that best fits your environment and requirements.
     **For Testing and Development Only**
     
     ```bash
-    curl https://raw.githubusercontent.com/JanssenProject/jans/nightly/jans-linux-setup/jans_setup/install.py > install.py
+    curl https://raw.githubusercontent.com/JanssenProject/jans/vreplace-janssen-version/jans-linux-setup/jans_setup/install.py > install.py
     sudo python3 install.py
     ```
     
@@ -608,7 +608,7 @@ configuration JSON response, which you can find at `.well-known/openid-configura
 in your specific deployment. Typically, it is
 `https://{hostname}/jans-auth/restv1/register`
 
-The OpenAPI specification for [/registration](https://gluu.org/swagger-ui/?url=https://raw.githubusercontent.com/JanssenProject/jans/nightly/jans-auth-server/docs/swagger.yaml#/Registration) documents Jans Auth Server's specific implementation,
+The OpenAPI specification for [/registration](https://gluu.org/swagger-ui/?url=https://raw.githubusercontent.com/JanssenProject/jans/vreplace-janssen-version/jans-auth-server/docs/swagger.yaml#/Registration) documents Jans Auth Server's specific implementation,
 which aligns with the requirements of OpenID Connect dynamic client
 registration. Also, check the
 [Registration Endpoint documentation](../endpoints/client-registration.md) for
@@ -3908,7 +3908,7 @@ If scope is not present, AS rejects the call with a 401 (unauthorized) HTTP stat
 Authorization Challenge Endpoint supports Proof Key for Code Exchange (PKCE).
 
 More information about request and response of the authorization challenge endpoint can be found in the OpenAPI specification
-of [jans-auth-server module](https://gluu.org/swagger-ui/?url=https://raw.githubusercontent.com/JanssenProject/jans/nightly/jans-auth-server/docs/swagger.yaml#/authorize-challenge).
+of [jans-auth-server module](https://gluu.org/swagger-ui/?url=https://raw.githubusercontent.com/JanssenProject/jans/vreplace-janssen-version/jans-auth-server/docs/swagger.yaml#/authorize-challenge).
 
 Sample request
 ```
@@ -4698,7 +4698,7 @@ https://janssen.server.host/jans-auth/restv1/authorize
 ```
 
 More information about request and response of the authorization endpoint can be found in the OpenAPI specification
-of [jans-auth-server module](https://gluu.org/swagger-ui/?url=https://raw.githubusercontent.com/JanssenProject/jans/nightly/jans-auth-server/docs/swagger.yaml#/Authorization).
+of [jans-auth-server module](https://gluu.org/swagger-ui/?url=https://raw.githubusercontent.com/JanssenProject/jans/vreplace-janssen-version/jans-auth-server/docs/swagger.yaml#/Authorization).
 
 
 ## Configuration Properties
@@ -6030,7 +6030,7 @@ https://janssen.server.host/jans-auth/restv1/clientinfo
 
 Since clientinfo endpoint is an OAuth2 protected resource, a valid access token with appropriate scope is required to
 access the endpoint. More information about request and response of the clientinfo endpoint can be found in
-the OpenAPI specification of [jans-auth-server module](https://gluu.org/swagger-ui/?url=https://raw.githubusercontent.com/JanssenProject/jans/nightly/jans-auth-server/docs/swagger.yaml#/Client_Info).
+the OpenAPI specification of [jans-auth-server module](https://gluu.org/swagger-ui/?url=https://raw.githubusercontent.com/JanssenProject/jans/vreplace-janssen-version/jans-auth-server/docs/swagger.yaml#/Client_Info).
 
 Send this access token in the HTTP `Authorization: Bearer` header and do not send as a URL query
 parameter.
@@ -6247,7 +6247,7 @@ Refer to [this](https://gluu.org/docs/gluu-server/4.4/operation/logout/#openid-c
 Gluu Server documentation to understand how end session endpoint works in Janssen Server.
 
 More information about request and response of the end session endpoint can be found in the OpenAPI specification
-of [jans-auth-server module](https://gluu.org/swagger-ui/?url=https://raw.githubusercontent.com/JanssenProject/jans/nightly/jans-auth-server/docs/swagger.yaml).
+of [jans-auth-server module](https://gluu.org/swagger-ui/?url=https://raw.githubusercontent.com/JanssenProject/jans/vreplace-janssen-version/jans-auth-server/docs/swagger.yaml).
 
 
 ## Disabling The Endpoint Using Feature Flag
@@ -6325,7 +6325,7 @@ https://janssen.server.host/jans-auth/restv1/global-token-revocation
 ```
 
 More information about request and response of the global token revocation endpoint can be found in
-the OpenAPI specification of [jans-auth-server module](https://gluu.org/swagger-ui/?url=https://raw.githubusercontent.com/JanssenProject/jans/nightly/jans-auth-server/docs/swagger.yaml).
+the OpenAPI specification of [jans-auth-server module](https://gluu.org/swagger-ui/?url=https://raw.githubusercontent.com/JanssenProject/jans/vreplace-janssen-version/jans-auth-server/docs/swagger.yaml).
 
 ## Usage
 
@@ -6656,7 +6656,7 @@ can be found by checking the `introspection_endpoint` claim of the OpenID Connec
  "introspection_endpoint" : "https://janssen.server.host/jans-auth/restv1/introspection" `
 
 More information about request and response of the Introspection endpoint can be found in
-the OpenAPI specification of [jans-auth-server module](https://gluu.org/swagger-ui/?url=https://raw.githubusercontent.com/JanssenProject/jans/nightly/jans-auth-server/docs/swagger.yaml#/Token/get-introspection).
+the OpenAPI specification of [jans-auth-server module](https://gluu.org/swagger-ui/?url=https://raw.githubusercontent.com/JanssenProject/jans/vreplace-janssen-version/jans-auth-server/docs/swagger.yaml#/Token/get-introspection).
 
 **Request parameters**
 
@@ -6940,7 +6940,7 @@ methods used are same as the ones used for client authentication at [token endpo
 
 More information about request and response of the PAR endpoint can be found in
 the OpenAPI specification of
-[jans-auth-server module](https://gluu.org/swagger-ui/?url=https://raw.githubusercontent.com/JanssenProject/jans/0.0.0-nightly/jans-auth-server/docs/swagger.yaml#/Authorization/post_par).
+[jans-auth-server module](https://gluu.org/swagger-ui/?url=https://raw.githubusercontent.com/JanssenProject/jans/replace-janssen-version/jans-auth-server/docs/swagger.yaml#/Authorization/post_par).
 
 ## Disabling The Endpoint Using Feature Flag
 
@@ -7092,7 +7092,7 @@ https://janssen.server.host/jans-auth/restv1/ssa
 
 More information about request and response of the revocation endpoint can be found in
 the OpenAPI specification
-of [jans-auth-server module](https://gluu.org/swagger-ui/?url=https://raw.githubusercontent.com/JanssenProject/jans/nightly/jans-auth-server/docs/swagger.yaml#/SSA).
+of [jans-auth-server module](https://gluu.org/swagger-ui/?url=https://raw.githubusercontent.com/JanssenProject/jans/vreplace-janssen-version/jans-auth-server/docs/swagger.yaml#/SSA).
 
 ## Disabling The Endpoint Using Feature Flag
 
@@ -7639,7 +7639,7 @@ https://jans-dynamic-mysql/jans-auth/restv1/revoke
 ```
 
 More information about request and response of the revocation endpoint can be found in
-the OpenAPI specification of [jans-auth-server module](https://gluu.org/swagger-ui/?url=https://raw.githubusercontent.com/JanssenProject/jans/nightly/jans-auth-server/docs/swagger.yaml#/Token/revoke).
+the OpenAPI specification of [jans-auth-server module](https://gluu.org/swagger-ui/?url=https://raw.githubusercontent.com/JanssenProject/jans/vreplace-janssen-version/jans-auth-server/docs/swagger.yaml#/Token/revoke).
 
 
 
@@ -7751,7 +7751,7 @@ sample response. Actual response can greatly vary in its contents based on reque
 ```
 
 More information about request and response of the token endpoint can be found in
-the OpenAPI specification of [jans-auth-server module](https://gluu.org/swagger-ui/?url=https://raw.githubusercontent.com/JanssenProject/jans/nightly/jans-auth-server/docs/swagger.yaml#/Token/post-token).
+the OpenAPI specification of [jans-auth-server module](https://gluu.org/swagger-ui/?url=https://raw.githubusercontent.com/JanssenProject/jans/vreplace-janssen-version/jans-auth-server/docs/swagger.yaml#/Token/post-token).
 
 ## Configuration Properties
 
@@ -7897,7 +7897,7 @@ User Info response should contain: `sub`, `jti` and `client_id` claims.
 
 Since userinfo endpoint is an OAuth2-protected resource, a valid access token with appropriate scope is required to
 access the endpoint. More information about request and response of the userinfo endpoint can be found in
-the OpenAPI specification of [jans-auth-server module](https://gluu.org/swagger-ui/?url=https://raw.githubusercontent.com/JanssenProject/jans/nightly/jans-auth-server/docs/swagger.yaml#/User_Info).
+the OpenAPI specification of [jans-auth-server module](https://gluu.org/swagger-ui/?url=https://raw.githubusercontent.com/JanssenProject/jans/vreplace-janssen-version/jans-auth-server/docs/swagger.yaml#/User_Info).
 
 
 ## Disabling The Endpoint Using Feature Flag
@@ -14919,7 +14919,7 @@ Command will be similar to the one below:
 ALTER TABLE  jansPerson  ADD COLUMN <claimName> <dataType>
 ```
 
-[Restart](https://docs.jans.io/nightly/janssen-server/vm-ops/jans-command/#restart) the Janssen services below in order to make this change effective:
+[Restart](https://docs.jans.io/vreplace-janssen-version/janssen-server/vm-ops/jans-command/#restart) the Janssen services below in order to make this change effective:
 
 ```
 jans-auth.service
@@ -16631,7 +16631,7 @@ Operation ID: patch-config-jwks
 
 To use this operation, specify the id of the key that needs to be updated using the `--url-suffix`
 and the property and the new value using the [JSON Patch ](https://jsonpatch.com/#the-patch).
-Refer [here](https://docs.jans.io/nightly/admin/config-guide/config-tools/jans-cli/#patch-request-schema) to know more about schema.
+Refer [here](https://docs.jans.io/vreplace-janssen-version/admin/config-guide/config-tools/jans-cli/#patch-request-schema) to know more about schema.
 
 In this example; We will change the value of the property `use` from `enc` to `sig`.
 
@@ -17925,7 +17925,7 @@ Operation ID: patch-oauth-uma-resources-by-id
 
 To use this operation, specify the id of the Uma that needs to be updated using the `--url-suffix`
 and the property and the new value using the [JSON Patch ](https://jsonpatch.com/#the-patch).
-Refer [here](https://docs.jans.io/nightly/admin/config-guide/config-tools/jans-cli/#patch-request-schema) to know more about schema.
+Refer [here](https://docs.jans.io/vreplace-janssen-version/admin/config-guide/config-tools/jans-cli/#patch-request-schema) to know more about schema.
 
 In this example; We will change the value of the property `name` from `uma resource` to `UMA`.
 
@@ -18694,7 +18694,7 @@ Another example is to delete session with **sid=c190667e-a186-421d-8679-420e8261
 curl -k -X DELETE "https://example.jans.io/jans-config-api/api/v1/jans-auth-server/session/sid/c190667e-a186-421d-8679-420e82615a38" -H "Authorization: Bearer 5abf61a6-b86f-49d7-8134-77168303d0f9"
 ```
 
-Navigate to **Auth - Session Management** for other endpoints of managing sessions in config-api [Swagger file](https://raw.githubusercontent.com/JanssenProject/jans/nightly/jans-config-api/docs/jans-config-api-swagger.yaml).
+Navigate to **Auth - Session Management** for other endpoints of managing sessions in config-api [Swagger file](https://raw.githubusercontent.com/JanssenProject/jans/vreplace-janssen-version/jans-config-api/docs/jans-config-api-swagger.yaml).
 
 # SSA Configuration
 
@@ -19311,7 +19311,7 @@ are published in the [Swagger document](./../../reference/openapi.md), see endpo
 [Jans Config API](https://github.com/JanssenProject/jans/tree/main/jans-config-api) provides a central place to manage and configure jans modules.
 It helps in configuring auth-server, users, fido2 and scim modules.
 
-Config API is a REST application that is developed using Weld 4.x (JSR-365) and JAX-RS. Its endpoints can be used to manage configuration and other properties of [Jans Auth Server](https://github.com/JanssenProject/jans/tree/nightly/jans-auth-server), which is an open-source OpenID Connect Provider (OP) and UMA Authorization Server (AS)
+Config API is a REST application that is developed using Weld 4.x (JSR-365) and JAX-RS. Its endpoints can be used to manage configuration and other properties of [Jans Auth Server](https://github.com/JanssenProject/jans/tree/vreplace-janssen-version/jans-auth-server), which is an open-source OpenID Connect Provider (OP) and UMA Authorization Server (AS)
 
 ![Config-API-Architecture](../../../../assets/config-api-architecture.png)
 
@@ -20699,7 +20699,7 @@ OpenID Connect Client is Relying Parties(RP) using the OAuth Implicit Flow.
 
 # Config-api
 
-[Jans Config API](https://github.com/JanssenProject/jans/tree/nightly/jans-config-api) is a REST application that is developed using Weld 4.x (JSR-365) and JAX-RS. Its endpoint can be used to manage configuration and other properties of [Jans Auth Server](https://github.com/JanssenProject/jans/tree/nightly/jans-auth-server).
+[Jans Config API](https://github.com/JanssenProject/jans/tree/vreplace-janssen-version/jans-config-api) is a REST application that is developed using Weld 4.x (JSR-365) and JAX-RS. Its endpoint can be used to manage configuration and other properties of [Jans Auth Server](https://github.com/JanssenProject/jans/tree/vreplace-janssen-version/jans-auth-server).
 
 ## Jans Config API Plugins
 Jans Config API follow a flexible plugin architecture in which the new features can be added using extensions called plugins without altering the application itself. In this section, we will discuss the steps to develop and add plugins in Jans Config API.
@@ -21222,7 +21222,7 @@ Janssen Config API endpoints are OAuth protected. It supports basic token as wel
 
 ### Invoking API using curl
 
-Janssen Config API has [REST endpoints](https://gluu.org/swagger-ui/?url=https://raw.githubusercontent.com/JanssenProject/jans/nightly/jans-config-api/docs/jans-config-api-swagger.yaml) and can be invoked using curl.
+Janssen Config API has [REST endpoints](https://gluu.org/swagger-ui/?url=https://raw.githubusercontent.com/JanssenProject/jans/vreplace-janssen-version/jans-config-api/docs/jans-config-api-swagger.yaml) and can be invoked using curl.
 
 #### Prerequisites
 
@@ -21233,7 +21233,7 @@ You will need:
 
 #### Steps
 
- * Refer to [API documentation](https://gluu.org/swagger-ui/?url=https://raw.githubusercontent.com/JanssenProject/jans/nightly/jans-config-api/docs/jans-config-api-swagger.yaml) to know the endpoint path and required OAuth scopes to access that 
+ * Refer to [API documentation](https://gluu.org/swagger-ui/?url=https://raw.githubusercontent.com/JanssenProject/jans/vreplace-janssen-version/jans-config-api/docs/jans-config-api-swagger.yaml) to know the endpoint path and required OAuth scopes to access that 
  endpoint. Example: Attribute Endpoint.
 
     ![image](../../../assets/jans-attribute.png)
@@ -29725,7 +29725,7 @@ For details on the technical architecture of the FIDO ecosystem, see the [FIDO2 
 Janssen Server provides native, out-of-the-box support for passkeys, offering users seamless cross-device synchronization and platform-level biometrics. To get started with passkey deployment, refer to the [Passkeys Implementation Guide](../recipes/passkey-impl-guide.md).
 
 ### FIDO Metric API 
-Janssen Server provides [FIDO Metric API](https://gluu.org/swagger-ui/?url=https://raw.githubusercontent.com/JanssenProject/jans/nightly/jans-fido2/docs/jansFido2Swagger.yaml). These APIs enable collection of vital operational metrics such as:
+Janssen Server provides [FIDO Metric API](https://gluu.org/swagger-ui/?url=https://raw.githubusercontent.com/JanssenProject/jans/vreplace-janssen-version/jans-fido2/docs/jansFido2Swagger.yaml). These APIs enable collection of vital operational metrics such as:
 
 - Number of active registrations
 - Registration requests
@@ -31401,7 +31401,7 @@ The telemetry API is a set of read-only `GET` endpoints grouped as raw entries,
 aggregations, analytics, and utility (`config`, `health`). For the complete list of paths,
 parameters, and response schemas, use the Swagger spec:
 
-- **[FIDO2 Metrics API — OpenAPI/Swagger](https://gluu.org/swagger-ui/?url=https://raw.githubusercontent.com/JanssenProject/jans/nightly/jans-fido2/docs/jansFido2Swagger.yaml)**
+- **[FIDO2 Metrics API — OpenAPI/Swagger](https://gluu.org/swagger-ui/?url=https://raw.githubusercontent.com/JanssenProject/jans/vreplace-janssen-version/jans-fido2/docs/jansFido2Swagger.yaml)**
 
 | Group | Endpoints |
 |---|---|
@@ -32809,7 +32809,7 @@ System should meet the following requirements:
 To deploy the AIO Janssen Server, first download the installation script and make it executable:
 
 ```bash
-wget https://raw.githubusercontent.com/JanssenProject/jans/nightly/automation/start_janssen_aio_demo.sh 
+wget https://raw.githubusercontent.com/JanssenProject/jans/vreplace-janssen-version/automation/start_janssen_aio_demo.sh 
 chmod u+x start_janssen_aio_demo.sh
 ```
 
@@ -32866,7 +32866,7 @@ Janssen Server can be configured using the Text-based User Interface (TUI).
 1. Download the `jans-cli-tui` from the [release](https://github.com/JanssenProject/jans/releases/latest) assets depending on your OS. For example:
 
     ```bash
-    wget https://github.com/JanssenProject/jans/releases/download/nightly/jans-cli-tui-linux-ubuntu-X86-64.pyz
+    wget https://github.com/JanssenProject/jans/releases/download/vreplace-janssen-version/jans-cli-tui-linux-ubuntu-X86-64.pyz
     ```
 
 2. To connect to the TUI, you need your FQDN, Client ID, and Client Secret. Since the AIO deployment stores configurations in Consul and Vault, you can extract these credentials directly from the running Docker containers. 
@@ -33019,7 +33019,7 @@ For production environments, use a managed database service:
 Deploy PostgreSQL on your cluster for testing:
 
 ```bash
-wget https://raw.githubusercontent.com/JanssenProject/jans/nightly/automation/pgsql.yaml
+wget https://raw.githubusercontent.com/JanssenProject/jans/vreplace-janssen-version/automation/pgsql.yaml
 kubectl apply -f pgsql.yaml
 ```
 
@@ -33046,7 +33046,7 @@ config:
 Deploy MySQL on your cluster for testing:
 
 ```bash
-wget https://raw.githubusercontent.com/JanssenProject/jans/nightly/automation/mysql.yaml
+wget https://raw.githubusercontent.com/JanssenProject/jans/vreplace-janssen-version/automation/mysql.yaml
 kubectl apply -f mysql.yaml
 ```
 
@@ -33533,7 +33533,7 @@ Start a fresh Ubuntu VM with ports 443 and 80 open, then run:
 ```bash
 # Helm chart: janssen/janssen
 sudo su -
-wget https://raw.githubusercontent.com/JanssenProject/jans/nightly/automation/startjanssendemo.sh && chmod u+x startjanssendemo.sh && ./startjanssendemo.sh
+wget https://raw.githubusercontent.com/JanssenProject/jans/vreplace-janssen-version/automation/startjanssendemo.sh && chmod u+x startjanssendemo.sh && ./startjanssendemo.sh
 ```
 
 This installs Docker, MicroK8s, Helm, and Janssen Server with default settings.
@@ -33651,14 +33651,14 @@ Open a kubectl shell from the top right navigation menu `>_` and run:
 === "MySQL"
 
     ```bash
-    wget https://raw.githubusercontent.com/JanssenProject/jans/nightly/automation/mysql.yaml
+    wget https://raw.githubusercontent.com/JanssenProject/jans/vreplace-janssen-version/automation/mysql.yaml
     kubectl apply -f mysql.yaml # adjust values as preferred
     ```
 
 === "PostgreSQL"
 
     ```bash 
-    wget https://raw.githubusercontent.com/JanssenProject/jans/nightly/automation/pgsql.yaml
+    wget https://raw.githubusercontent.com/JanssenProject/jans/vreplace-janssen-version/automation/pgsql.yaml
     kubectl apply -f pgsql.yaml # adjust values as preferred
     ```
 
@@ -34068,7 +34068,7 @@ Before you install, check the [VM system requirements](vm-requirements.md).
 [Releases](https://github.com/JanssenProject/jans/releases/latest)
 
     ```shell title="Command"
-    wget https://github.com/JanssenProject/jans/releases/download/nightly/jans_0.0.0-nightly.debian13_amd64.deb -P /tmp
+    wget https://github.com/JanssenProject/jans/releases/download/vreplace-janssen-version/jans_replace-janssen-version-stable.debian13_amd64.deb -P /tmp
     ```
 
 - Go to `/tmp` directory:
@@ -34085,17 +34085,17 @@ Before you install, check the [VM system requirements](vm-requirements.md).
     - Download the Cosign bundle from the [Releases](https://github.com/JanssenProject/jans/releases/latest) page:
 
         ```bash title="Command"
-        wget https://github.com/JanssenProject/jans/releases/download/nightly/jans-debian13-0.0.0-nightly.bundle -P /tmp
+        wget https://github.com/JanssenProject/jans/releases/download/vreplace-janssen-version/jans-debian13-replace-janssen-version-stable.bundle -P /tmp
         ```
 
     - Verify the signature:
 
         ```bash title="Command"
         cosign verify-blob \
-          --bundle jans-debian13-0.0.0-nightly.bundle \
+          --bundle jans-debian13-replace-janssen-version-stable.bundle \
           --certificate-identity-regexp "https://github.com/JanssenProject/jans" \
           --certificate-oidc-issuer https://token.actions.githubusercontent.com \
-          jans_0.0.0-nightly.debian13_amd64.deb
+          jans_replace-janssen-version-stable.debian13_amd64.deb
         ```
 
         Output similar to below confirms the package was signed by the Janssen CI pipeline:
@@ -34107,19 +34107,19 @@ Before you install, check the [VM system requirements](vm-requirements.md).
 - Optionally, verify integrity using the published checksum file (secondary check):
 
     ```bash title="Command"
-    echo 'paste-release-sha256sum jans_0.0.0-nightly.debian13_amd64.deb' | sed 's/^sha256://' >jans_0.0.0-nightly.debian13_amd64.deb.sha256sum && sha256sum -c jans_0.0.0-nightly.debian13_amd64.deb.sha256sum
+    echo 'paste-release-sha256sum jans_replace-janssen-version-stable.debian13_amd64.deb' | sed 's/^sha256://' >jans_replace-janssen-version-stable.debian13_amd64.deb.sha256sum && sha256sum -c jans_replace-janssen-version-stable.debian13_amd64.deb.sha256sum
     ```
 
     Output similar to below should confirm the integrity of the downloaded package.
 
     ```text title="Output"
-    jans_0.0.0-nightly.debian13_amd64.deb: OK
+    jans_replace-janssen-version-stable.debian13_amd64.deb: OK
     ```
 
 - Install the package
 
 ```shell title="Command"
-sudo apt install ./jans_0.0.0-nightly.debian13_amd64.deb
+sudo apt install ./jans_replace-janssen-version-stable.debian13_amd64.deb
 ```
 
 ## Run the setup script
@@ -34229,7 +34229,7 @@ The following packages will be REMOVED:
 After this operation, 1631 MB disk space will be freed.
 Do you want to continue? [Y/n] y
 (Reading database ... 166839 files and directories currently installed.)
-Removing jans (0.0.0-nightly~debian13_amd64) ...
+Removing jans (replace-janssen-version~debian13_amd64) ...
 Checking to make sure service is down...
 ```
 
@@ -34253,7 +34253,7 @@ System should meet [minimum VM system requirements](vm-requirements.md)
 
 1. Download the installer
 ```
-curl https://raw.githubusercontent.com/JanssenProject/jans/nightly/jans-linux-setup/jans_setup/install.py > install.py
+curl https://raw.githubusercontent.com/JanssenProject/jans/vreplace-janssen-version/jans-linux-setup/jans_setup/install.py > install.py
 ```
 
 1. Execute Installer
@@ -34319,7 +34319,7 @@ sudo yum -y install mod_auth_openidc
   [Releases](https://github.com/JanssenProject/jans/releases/latest)
 
 ```
-wget https://github.com/JanssenProject/jans/releases/download/nightly/jans-0.0.0-nightly.el9.x86_64.rpm -P ~/
+wget https://github.com/JanssenProject/jans/releases/download/vreplace-janssen-version/jans-replace-janssen-version-stable.el9.x86_64.rpm -P ~/
 ```
 
 - Verify the cryptographic signature using Cosign (primary verification):
@@ -34330,17 +34330,17 @@ wget https://github.com/JanssenProject/jans/releases/download/nightly/jans-0.0.0
     - Download the Cosign bundle from the [Releases](https://github.com/JanssenProject/jans/releases/latest) page:
 
         ```bash title="Command"
-        wget https://github.com/JanssenProject/jans/releases/download/nightly/jans-el9-0.0.0-nightly.bundle -P ~/
+        wget https://github.com/JanssenProject/jans/releases/download/vreplace-janssen-version/jans-el9-replace-janssen-version-stable.bundle -P ~/
         ```
 
     - Verify the signature:
 
         ```bash title="Command"
         cosign verify-blob \
-          --bundle ~/jans-el9-0.0.0-nightly.bundle \
+          --bundle ~/jans-el9-replace-janssen-version-stable.bundle \
           --certificate-identity-regexp "https://github.com/JanssenProject/jans" \
           --certificate-oidc-issuer https://token.actions.githubusercontent.com \
-          ~/jans-0.0.0-nightly.el9.x86_64.rpm
+          ~/jans-replace-janssen-version-stable.el9.x86_64.rpm
         ```
 
         Output similar to below confirms the package was signed by the Janssen CI pipeline:
@@ -34352,19 +34352,19 @@ wget https://github.com/JanssenProject/jans/releases/download/nightly/jans-0.0.0
 - Optionally, verify integrity using the published checksum file (secondary check):
 
     ```bash title="Command"
-   echo 'paste-release-sha256sum jans-0.0.0-nightly.el9.x86_64.rpm' | sed 's/^sha256://' >jans-0.0.0-nightly.el9.x86_64.rpm.sha256sum && sha256sum -c jans-0.0.0-nightly.el9.x86_64.rpm.sha256sum
+   echo 'paste-release-sha256sum jans-replace-janssen-version-stable.el9.x86_64.rpm' | sed 's/^sha256://' >jans-replace-janssen-version-stable.el9.x86_64.rpm.sha256sum && sha256sum -c jans-replace-janssen-version-stable.el9.x86_64.rpm.sha256sum
     ```
 
     Output similar to below should confirm the integrity of the downloaded package.
 
       ```text
-      jans-0.0.0-nightly.el9.x86_64.rpm: OK
+      jans-replace-janssen-version-stable.el9.x86_64.rpm: OK
       ```
 
 - Install the package
 
 ```
-sudo yum install ~/jans-0.0.0-nightly.el9.x86_64.rpm
+sudo yum install ~/jans-replace-janssen-version-stable.el9.x86_64.rpm
 ```
 
 ### RHEL 10
@@ -34380,7 +34380,7 @@ sudo yum -y install mod_auth_openidc
   [Releases](https://github.com/JanssenProject/jans/releases/latest)
 
 ```
-wget https://github.com/JanssenProject/jans/releases/download/nightly/jans-0.0.0-nightly.el10.x86_64.rpm -P ~/
+wget https://github.com/JanssenProject/jans/releases/download/vreplace-janssen-version/jans-replace-janssen-version-stable.el10.x86_64.rpm -P ~/
 ```
 
 - Verify the cryptographic signature using Cosign (primary verification):
@@ -34391,17 +34391,17 @@ wget https://github.com/JanssenProject/jans/releases/download/nightly/jans-0.0.0
     - Download the Cosign bundle from the [Releases](https://github.com/JanssenProject/jans/releases/latest) page:
 
         ```bash title="Command"
-        wget https://github.com/JanssenProject/jans/releases/download/nightly/jans-el10-0.0.0-nightly.bundle -P ~/
+        wget https://github.com/JanssenProject/jans/releases/download/vreplace-janssen-version/jans-el10-replace-janssen-version-stable.bundle -P ~/
         ```
 
     - Verify the signature:
 
         ```bash title="Command"
         cosign verify-blob \
-          --bundle ~/jans-el10-0.0.0-nightly.bundle \
+          --bundle ~/jans-el10-replace-janssen-version-stable.bundle \
           --certificate-identity-regexp "https://github.com/JanssenProject/jans" \
           --certificate-oidc-issuer https://token.actions.githubusercontent.com \
-         ~/jans-0.0.0-nightly.el10.x86_64.rpm
+         ~/jans-replace-janssen-version-stable.el10.x86_64.rpm
         ```
 
         Output similar to below confirms the package was signed by the Janssen CI pipeline:
@@ -34413,19 +34413,19 @@ wget https://github.com/JanssenProject/jans/releases/download/nightly/jans-0.0.0
 - Optionally, verify integrity using the published checksum file (secondary check):
 
     ```bash title="Command"
-    echo 'paste-release-sha256sum jans-0.0.0-nightly.el10.x86_64.rpm' | sed 's/^sha256://' >jans-0.0.0-nightly.el10.x86_64.rpm.sha256sum && sha256sum -c jans-0.0.0-nightly.el10.x86_64.rpm.sha256sum
+    echo 'paste-release-sha256sum jans-replace-janssen-version-stable.el10.x86_64.rpm' | sed 's/^sha256://' >jans-replace-janssen-version-stable.el10.x86_64.rpm.sha256sum && sha256sum -c jans-replace-janssen-version-stable.el10.x86_64.rpm.sha256sum
     ```
 
     Output similar to below should confirm the integrity of the downloaded package.
 
       ```text
-      jans-0.0.0-nightly.el10.x86_64.rpm: OK
+      jans-replace-janssen-version-stable.el10.x86_64.rpm: OK
       ```
 
 - Install the package
 
 ```
-sudo yum install ~/jans-0.0.0-nightly.el10.x86_64.rpm
+sudo yum install ~/jans-replace-janssen-version-stable.el10.x86_64.rpm
 ```
 
 ## Run the setup script
@@ -34581,7 +34581,7 @@ sudo SUSEConnect -p PackageHub/15.5/x86_64
   [Releases](https://github.com/JanssenProject/jans/releases/latest)
 
 ```shell
-wget https://github.com/JanssenProject/jans/releases/download/nightly/jans-0.0.0-nightly.suse16.x86_64.rpm -P ~/
+wget https://github.com/JanssenProject/jans/releases/download/vreplace-janssen-version/jans-replace-janssen-version-stable.suse16.x86_64.rpm -P ~/
 ```
 
 - Verify the cryptographic signature using Cosign (primary verification):
@@ -34592,17 +34592,17 @@ wget https://github.com/JanssenProject/jans/releases/download/nightly/jans-0.0.0
     - Download the Cosign bundle from the [Releases](https://github.com/JanssenProject/jans/releases/latest) page:
 
         ```bash title="Command"
-        wget https://github.com/JanssenProject/jans/releases/download/nightly/jans-suse16-0.0.0-nightly.bundle
+        wget https://github.com/JanssenProject/jans/releases/download/vreplace-janssen-version/jans-suse16-replace-janssen-version-stable.bundle
         ```
 
     - Verify the signature:
 
         ```bash title="Command"
         cosign verify-blob \
-          --bundle jans-suse16-0.0.0-nightly.bundle \
+          --bundle jans-suse16-replace-janssen-version-stable.bundle \
           --certificate-identity-regexp "https://github.com/JanssenProject/jans" \
           --certificate-oidc-issuer https://token.actions.githubusercontent.com \
-          jans-0.0.0-nightly.suse16.x86_64.rpm
+          jans-replace-janssen-version-stable.suse16.x86_64.rpm
         ```
 
         Output similar to below confirms the package was signed by the Janssen CI pipeline:
@@ -34614,19 +34614,19 @@ wget https://github.com/JanssenProject/jans/releases/download/nightly/jans-0.0.0
 - Optionally, verify integrity using the published checksum file (secondary check):
 
     ```bash title="Command"
-    echo 'paste-release-sha256sum jans-0.0.0-nightly.suse16.x86_64.rpm' | sed 's/^sha256://' >jans-0.0.0-nightly.suse16.x86_64.rpm.sha256sum && sha256sum -c jans-0.0.0-nightly.suse16.x86_64.rpm.sha256sum
+    echo 'paste-release-sha256sum jans-replace-janssen-version-stable.suse16.x86_64.rpm' | sed 's/^sha256://' >jans-replace-janssen-version-stable.suse16.x86_64.rpm.sha256sum && sha256sum -c jans-replace-janssen-version-stable.suse16.x86_64.rpm.sha256sum
     ```
 
     Output similar to below should confirm the integrity of the downloaded package.
 
       ```text
-      jans-0.0.0-nightly.suse16.x86_64.rpm: OK
+      jans-replace-janssen-version-stable.suse16.x86_64.rpm: OK
       ```
 
 - Install the package
 
 ```
-sudo zypper install ~/jans-0.0.0-nightly.suse16.x86_64.rpm
+sudo zypper install ~/jans-replace-janssen-version-stable.suse16.x86_64.rpm
 ```
 
 !!! note "Expected zypper prompt during install"
@@ -34774,7 +34774,7 @@ Before you install, check the [VM system requirements](vm-requirements.md).
 [Releases](https://github.com/JanssenProject/jans/releases/latest)
 
     ```shell title="Command"
-    wget https://github.com/JanssenProject/jans/releases/download/nightly/jans_0.0.0-nightly.ubuntu24.04_amd64.deb -P /tmp
+    wget https://github.com/JanssenProject/jans/releases/download/vreplace-janssen-version/jans_replace-janssen-version-stable.ubuntu24.04_amd64.deb -P /tmp
     ```
 
 - Go to `/tmp` directory:
@@ -34791,17 +34791,17 @@ Before you install, check the [VM system requirements](vm-requirements.md).
     - Download the Cosign bundle from the [Releases](https://github.com/JanssenProject/jans/releases/latest) page:
 
         ```bash title="Command"
-        wget https://github.com/JanssenProject/jans/releases/download/nightly/jans-ubuntu24-0.0.0-nightly.bundle -P /tmp
+        wget https://github.com/JanssenProject/jans/releases/download/vreplace-janssen-version/jans-ubuntu24-replace-janssen-version-stable.bundle -P /tmp
         ```
 
     - Verify the signature:
 
         ```bash title="Command"
         cosign verify-blob \
-          --bundle jans-ubuntu24-0.0.0-nightly.bundle \
+          --bundle jans-ubuntu24-replace-janssen-version-stable.bundle \
           --certificate-identity-regexp "https://github.com/JanssenProject/jans" \
           --certificate-oidc-issuer https://token.actions.githubusercontent.com \
-          jans_0.0.0-nightly.ubuntu24.04_amd64.deb
+          jans_replace-janssen-version-stable.ubuntu24.04_amd64.deb
         ```
 
         Output similar to below confirms the package was signed by the Janssen CI pipeline:
@@ -34813,19 +34813,19 @@ Before you install, check the [VM system requirements](vm-requirements.md).
 - Optionally, verify integrity using the published checksum file (secondary check):
 
     ```bash title="Command"
-    echo 'paste-release-sha256sum jans_0.0.0-nightly.ubuntu24.04_amd64.deb' | sed 's/^sha256://' >jans_0.0.0-nightly.ubuntu24.04_amd64.deb.sha256sum && sha256sum -c jans_0.0.0-nightly.ubuntu24.04_amd64.deb.sha256sum
+    echo 'paste-release-sha256sum jans_replace-janssen-version-stable.ubuntu24.04_amd64.deb' | sed 's/^sha256://' >jans_replace-janssen-version-stable.ubuntu24.04_amd64.deb.sha256sum && sha256sum -c jans_replace-janssen-version-stable.ubuntu24.04_amd64.deb.sha256sum
     ```
 
     Output similar to below should confirm the integrity of the downloaded package.
 
     ```text title="Output"
-    jans_0.0.0-nightly.ubuntu24.04_amd64.deb: OK
+    jans_replace-janssen-version-stable.ubuntu24.04_amd64.deb: OK
     ```
 
 - Install the package
 
 ```shell title="Command"
-sudo apt install  ./jans_0.0.0-nightly.ubuntu24.04_amd64.deb
+sudo apt install  ./jans_replace-janssen-version-stable.ubuntu24.04_amd64.deb
 ```
 
 ### Ubuntu 22.04
@@ -34834,7 +34834,7 @@ sudo apt install  ./jans_0.0.0-nightly.ubuntu24.04_amd64.deb
 [Releases](https://github.com/JanssenProject/jans/releases/latest)
 
     ```shell title="Command"
-    wget https://github.com/JanssenProject/jans/releases/download/nightly/jans_0.0.0-nightly.ubuntu22.04_amd64.deb -P /tmp
+    wget https://github.com/JanssenProject/jans/releases/download/vreplace-janssen-version/jans_replace-janssen-version-stable.ubuntu22.04_amd64.deb -P /tmp
     ```
 
 - Go to `/tmp` directory:
@@ -34851,17 +34851,17 @@ sudo apt install  ./jans_0.0.0-nightly.ubuntu24.04_amd64.deb
     - Download the Cosign bundle from the [Releases](https://github.com/JanssenProject/jans/releases/latest) page:
 
         ```bash title="Command"
-        wget https://github.com/JanssenProject/jans/releases/download/nightly/jans-ubuntu22-0.0.0-nightly.bundle -P /tmp
+        wget https://github.com/JanssenProject/jans/releases/download/vreplace-janssen-version/jans-ubuntu22-replace-janssen-version-stable.bundle -P /tmp
         ```
 
     - Verify the signature:
 
         ```bash title="Command"
         cosign verify-blob \
-          --bundle jans-ubuntu22-0.0.0-nightly.bundle \
+          --bundle jans-ubuntu22-replace-janssen-version-stable.bundle \
           --certificate-identity-regexp "https://github.com/JanssenProject/jans" \
           --certificate-oidc-issuer https://token.actions.githubusercontent.com \
-          jans_0.0.0-nightly.ubuntu22.04_amd64.deb
+          jans_replace-janssen-version-stable.ubuntu22.04_amd64.deb
         ```
 
         Output similar to below confirms the package was signed by the Janssen CI pipeline:
@@ -34873,19 +34873,19 @@ sudo apt install  ./jans_0.0.0-nightly.ubuntu24.04_amd64.deb
 - Optionally, verify integrity using the published checksum file (secondary check):
 
     ```bash title="Command"
-    echo 'paste-release-sha256sum jans_0.0.0-nightly.ubuntu22.04_amd64.deb' | sed 's/^sha256://' >jans_0.0.0-nightly.ubuntu22.04_amd64.deb.sha256sum && sha256sum -c jans_0.0.0-nightly.ubuntu22.04_amd64.deb.sha256sum
+    echo 'paste-release-sha256sum jans_replace-janssen-version-stable.ubuntu22.04_amd64.deb' | sed 's/^sha256://' >jans_replace-janssen-version-stable.ubuntu22.04_amd64.deb.sha256sum && sha256sum -c jans_replace-janssen-version-stable.ubuntu22.04_amd64.deb.sha256sum
     ```
 
     Output similar to below should confirm the integrity of the downloaded package.
 
     ```text title="Output"
-    jans_0.0.0-nightly.ubuntu22.04_amd64.deb: OK
+    jans_replace-janssen-version-stable.ubuntu22.04_amd64.deb: OK
     ```
 
 - Install the package
 
 ```shell title="Command"
-sudo apt install  ./jans_0.0.0-nightly.ubuntu22.04_amd64.deb
+sudo apt install  ./jans_replace-janssen-version-stable.ubuntu22.04_amd64.deb
 ```
 
 Or,
@@ -35007,7 +35007,7 @@ The following packages will be REMOVED:
 After this operation, 1631 MB disk space will be freed.
 Do you want to continue? [Y/n] y
 (Reading database ... 166839 files and directories currently installed.)
-Removing jans (0.0.0-nightly~ubuntu20.04) ...
+Removing jans (replace-janssen-version~ubuntu20.04) ...
 Checking to make sure service is down...
 ```
 
@@ -35178,7 +35178,7 @@ kubectl get secret cn -n <namespace> -o yaml > secret-backup.yaml
 helm list -n <namespace>
 ```
 
-Keep note of the chart version. For example: `0.0.0-nightly`
+Keep note of the chart version. For example: `replace-janssen-version`
 
 ### Manual Restore
 
@@ -35200,7 +35200,7 @@ kubectl create -f secret-backup.yaml
 4.  Insall jans using the override or user supplied values with the same chart version:
 
 ```bash
-helm install <release-name> janssen/janssen -f values.yaml --version=<0.0.0-nightly> -n <namespace>
+helm install <release-name> janssen/janssen -f values.yaml --version=<replace-janssen-version> -n <namespace>
 ```
 
 ## Automatic Backup and Restore
@@ -35248,7 +35248,7 @@ Rotating Certificates and Keys in Kubernetes setup
           restartPolicy: Never
           containers:
             - name: web-key-rotation
-              image: ghcr.io/janssenproject/jans/cloudtools:0.0.0-nightly-1
+              image: ghcr.io/janssenproject/jans/cloudtools:replace-janssen-version-1
               envFrom:
               - configMapRef:
                   name: janssen-config-cm # This may be different in Helm
@@ -35300,7 +35300,7 @@ Rotating Certificates and Keys in Kubernetes setup
                   path: web_https.key
           containers:
             - name: load-web-key-rotation
-              image: ghcr.io/janssenproject/jans/cloudtools:0.0.0-nightly-1
+              image: ghcr.io/janssenproject/jans/cloudtools:replace-janssen-version-1
               envFrom:
               - configMapRef:
                   name: janssen-config-cm  #This may be different in Helm
@@ -35387,7 +35387,7 @@ Ingress or Gateway API controllers may use TLS secret named `tls-certificate` in
             spec:
               containers:
                 - name: auth-key-rotation
-                  image: ghcr.io/janssenproject/jans/cloudtools:0.0.0-nightly-1
+                  image: ghcr.io/janssenproject/jans/cloudtools:replace-janssen-version-1
                   resources:
                     requests:
                       memory: "300Mi"
@@ -35438,7 +35438,7 @@ Changing FQDN in Kubernetes setup
           restartPolicy: Never
           containers:
             - name: change-fqdn
-              image: ghcr.io/janssenproject/jans/cloudtools:0.0.0-nightly-1
+              image: ghcr.io/janssenproject/jans/cloudtools:replace-janssen-version-1
               envFrom:
               - configMapRef:
                   name: janssen-config-cm # This may be different in Helm
@@ -36746,7 +36746,7 @@ kubectl scale --replicas=3 deployment/auth-server -n <namespace>
 
 1. Download the `jans-cli-tui` from the [release](https://github.com/JanssenProject/jans/releases/latest) assets depending on your OS. For example: 
 
-    `wget https://github.com/JanssenProject/jans/releases/download/nightly/jans-cli-tui-linux-ubuntu-X86-64.pyz`
+    `wget https://github.com/JanssenProject/jans/releases/download/vreplace-janssen-version/jans-cli-tui-linux-ubuntu-X86-64.pyz`
 
     Now we have `jans-cli-tui-linux-ubuntu-X86-64.pyz` downloaded.
 
@@ -36775,7 +36775,7 @@ This guide shows how to upgrade a Janssen helm deployment.
 
 4.  Apply your upgrade:
 
-    `helm upgrade <janssen-release-name> janssen/janssen -n <namespace> -f override.yaml --version=0.0.0-nightly`
+    `helm upgrade <janssen-release-name> janssen/janssen -n <namespace> -f override.yaml --version=replace-janssen-version`
 
 # Janssen Lock Guide
 
@@ -39408,13 +39408,13 @@ In cloud-native architecture, the load testing is executed via k8s pods.
 
 ### Authorization Code Flow jmeter load test
 
-For load testing with Authorization Code Flow jmeter test, the following [script](https://github.com/JanssenProject/jans/blob/nightly/demos/benchmarking/docker-jans-loadtesting-jmeter/scripts/tests/authorization_code_flow.jmx) is used.
+For load testing with Authorization Code Flow jmeter test, the following [script](https://github.com/JanssenProject/jans/blob/vreplace-janssen-version/demos/benchmarking/docker-jans-loadtesting-jmeter/scripts/tests/authorization_code_flow.jmx) is used.
 
 See [Authorization code flow recipe](../recipes/benchmark.md#authorization-code-flow) for details.
 
 ### Resource Owner Password Grant (ROPC) Flow jmeter load test
 
-For load testing with Resource Owner Password Grant (ROPC) Flow jmeter test, the following [script](https://github.com/JanssenProject/jans/blob/nightly/demos/benchmarking/docker-jans-loadtesting-jmeter/scripts/tests/resource_owner_password_credentials.jmx) is used.
+For load testing with Resource Owner Password Grant (ROPC) Flow jmeter test, the following [script](https://github.com/JanssenProject/jans/blob/vreplace-janssen-version/demos/benchmarking/docker-jans-loadtesting-jmeter/scripts/tests/resource_owner_password_credentials.jmx) is used.
 
 See [ROPC flow recipe](../recipes/benchmark.md#resource-owner-password-credentials-ropc-flow) for details.
 
@@ -40391,7 +40391,7 @@ credentials on one page.
 
 You can build a page like Google on your own website. You need to be able to
 list, add, and remove 2FA credentials for a given user's account. But another
-good option is the [Jans Casa](https://docs.jans.io/nightly/casa) web application.
+good option is the [Jans Casa](https://docs.jans.io/vreplace-janssen-version/casa) web application.
 
 The holy grail of security policies since the introduction of RSA OTP tokens,
 stepped-up authentication is when the subject is presented with an additional
@@ -40853,13 +40853,13 @@ A Kubernetes cluster can be created with three nodes or more in one region and t
 
 3. Make sure [helm](https://helm.sh/docs/intro/install/) is installed.
 
-4. Prepare your [override.yaml](../install/helm-install/README.md). Copy the below into a file named override.yaml. At the time of writing this we are using image tags `0.0.0-nightly_dev` which are the bleeding edge images for release `0.0.0-nightly`. Stable images such as `0.0.0-nightly-1` should be used.
+4. Prepare your [override.yaml](../install/helm-install/README.md). Copy the below into a file named override.yaml. At the time of writing this we are using image tags `replace-janssen-version_dev` which are the bleeding edge images for release `replace-janssen-version`. Stable images such as `replace-janssen-version-1` should be used.
    
    ```yaml
    config:
       image:
         repository: ghcr.io/janssenproject/jans/configurator
-        tag: 0.0.0-nightly_dev 
+        tag: replace-janssen-version_dev 
       countryCode: US
       email: support@gluu.org
       orgName: Gluu
@@ -40903,17 +40903,17 @@ A Kubernetes cluster can be created with three nodes or more in one region and t
      image:
        pullPolicy: IfNotPresent
        repository: ghcr.io/janssenproject/jans/auth-server
-       tag: 0.0.0-nightly_dev
+       tag: replace-janssen-version_dev
    config-api:
      image:
        pullPolicy: IfNotPresent
        repository: ghcr.io/janssenproject/jans/config-api
-       tag: 0.0.0-nightly_dev
+       tag: replace-janssen-version_dev
    persistence:
      image:
        pullPolicy: IfNotPresent
        repository: ghcr.io/janssenproject/jans/persistence-loader
-       tag: 0.0.0-nightly_dev 
+       tag: replace-janssen-version_dev 
    nginx-ingress:
      ingress:
        path: /
@@ -40947,7 +40947,7 @@ Loading users requires a hefty but temporary amount of resources. By default, th
     mkdir -p add_users && cd add_users
     ```
 
-2. Copy the following [yaml](https://github.com/JanssenProject/jans/blob/nightly/demos/benchmarking/docker-jans-loadtesting-jmeter/yaml/load-users/load_users_rdbms_job.yaml) into the folder under the name `load_users.yaml`.
+2. Copy the following [yaml](https://github.com/JanssenProject/jans/blob/vreplace-janssen-version/demos/benchmarking/docker-jans-loadtesting-jmeter/yaml/load-users/load_users_rdbms_job.yaml) into the folder under the name `load_users.yaml`.
 
 3.  Open the file and modify the required parameters. Note that the following environments can be used as configmaps data to configure the pod.
 
@@ -41041,7 +41041,7 @@ Create the client needed to run the test by executing the following. Make sure t
     }
     EOF
     ```
-3. Copy the following [yaml](https://github.com/JanssenProject/jans/blob/nightly/demos/benchmarking/docker-jans-loadtesting-jmeter/yaml/load-test/load_test_auth_code.yaml) into the folder. You may run the soak auth code test by copying the [soak_test_auth_code.yaml](https://github.com/JanssenProject/jans/blob/nightly/demos/benchmarking/docker-jans-loadtesting-jmeter/yaml/load-test/soak_test_auth_code.yaml) instead. 
+3. Copy the following [yaml](https://github.com/JanssenProject/jans/blob/vreplace-janssen-version/demos/benchmarking/docker-jans-loadtesting-jmeter/yaml/load-test/load_test_auth_code.yaml) into the folder. You may run the soak auth code test by copying the [soak_test_auth_code.yaml](https://github.com/JanssenProject/jans/blob/vreplace-janssen-version/demos/benchmarking/docker-jans-loadtesting-jmeter/yaml/load-test/soak_test_auth_code.yaml) instead. 
 
 4. Download or build [config-cli-tui](../config-guide/config-tools/jans-tui/README.md) and run:
 
@@ -41141,7 +41141,7 @@ Create the client needed to run the test by executing the following. Make sure t
     EOF
     ```
 
-3. Copy the following [yaml](https://github.com/JanssenProject/jans/blob/nightly/demos/benchmarking/docker-jans-loadtesting-jmeter/yaml/load-test/load_test_ropc.yaml) into the folder.
+3. Copy the following [yaml](https://github.com/JanssenProject/jans/blob/vreplace-janssen-version/demos/benchmarking/docker-jans-loadtesting-jmeter/yaml/load-test/load_test_ropc.yaml) into the folder.
 
 4. Download or build [config-cli-tui](../config-guide/config-tools/jans-tui/README.md) and run:
 
@@ -41229,7 +41229,7 @@ Create the client needed to run the test by executing the following. Make sure t
     EOF
     ```
 
-3. Copy the following [yaml](https://github.com/JanssenProject/jans/blob/nightly/demos/benchmarking/docker-jans-loadtesting-jmeter/yaml/load-test/load_test_dcr.yaml) into the folder.
+3. Copy the following [yaml](https://github.com/JanssenProject/jans/blob/vreplace-janssen-version/demos/benchmarking/docker-jans-loadtesting-jmeter/yaml/load-test/load_test_dcr.yaml) into the folder.
 
 
 4. Download or build [config-cli-tui](../config-guide/config-tools/jans-tui/README.md) and run:
@@ -51915,22 +51915,22 @@ This Reference guide helps you learn about the components and architecture of Ja
 # Image references
 | Image                                                                                                                          |
 |--------------------------------------------------------------------------------------------------------------------------------|
-| [jans-all-in-one](https://github.com/JanssenProject/jans/blob/nightly/docker-jans-all-in-one/README.md)       |
-| [jans-auth-server](https://github.com/JanssenProject/jans/blob/nightly/docker-jans-auth-server/README.md)     |
-| [jans-casa](https://github.com/JanssenProject/jans/blob/nightly/docker-jans-casa/README.md)                   |
-| [jans-cloudtools](https://github.com/JanssenProject/jans/blob/nightly/docker-jans-cloudtools/README.md)       |
-| [jans-config-api](https://github.com/JanssenProject/jans/blob/nightly/docker-jans-config-api/README.md)       |
-| [jans-configurator](https://github.com/JanssenProject/jans/blob/nightly/docker-jans-configurator/README.md)   |
-| [jans-fido2](https://github.com/JanssenProject/jans/blob/nightly/docker-jans-fido2/README.md)                 |
-| [jans-persistence](https://github.com/JanssenProject/jans/blob/nightly/docker-jans-persistence/README.md)     |
-| [jans-saml](https://github.com/JanssenProject/jans/blob/nightly/docker-jans-saml/README.md)                   |
-| [jans-scim](https://github.com/JanssenProject/jans/blob/nightly/docker-jans-scim/README.md)                   |
+| [jans-all-in-one](https://github.com/JanssenProject/jans/blob/vreplace-janssen-version/docker-jans-all-in-one/README.md)       |
+| [jans-auth-server](https://github.com/JanssenProject/jans/blob/vreplace-janssen-version/docker-jans-auth-server/README.md)     |
+| [jans-casa](https://github.com/JanssenProject/jans/blob/vreplace-janssen-version/docker-jans-casa/README.md)                   |
+| [jans-cloudtools](https://github.com/JanssenProject/jans/blob/vreplace-janssen-version/docker-jans-cloudtools/README.md)       |
+| [jans-config-api](https://github.com/JanssenProject/jans/blob/vreplace-janssen-version/docker-jans-config-api/README.md)       |
+| [jans-configurator](https://github.com/JanssenProject/jans/blob/vreplace-janssen-version/docker-jans-configurator/README.md)   |
+| [jans-fido2](https://github.com/JanssenProject/jans/blob/vreplace-janssen-version/docker-jans-fido2/README.md)                 |
+| [jans-persistence](https://github.com/JanssenProject/jans/blob/vreplace-janssen-version/docker-jans-persistence/README.md)     |
+| [jans-saml](https://github.com/JanssenProject/jans/blob/vreplace-janssen-version/docker-jans-saml/README.md)                   |
+| [jans-scim](https://github.com/JanssenProject/jans/blob/vreplace-janssen-version/docker-jans-scim/README.md)                   |
 
 # Helm Chart references
 | Helm Chart                                                                                                                   |
 |------------------------------------------------------------------------------------------------------------------------------|
-| [All In One Chart](https://github.com/JanssenProject/jans/blob/nightly/charts/janssen-all-in-one/README.md) |
-| [Microservices Chart](https://github.com/JanssenProject/jans/blob/nightly/charts/janssen/README.md)         |
+| [All In One Chart](https://github.com/JanssenProject/jans/blob/vreplace-janssen-version/charts/janssen-all-in-one/README.md) |
+| [Microservices Chart](https://github.com/JanssenProject/jans/blob/vreplace-janssen-version/charts/janssen/README.md)         |
 
 
 ## Architectural diagram of Janssen Server
@@ -52684,12 +52684,12 @@ Follow the links below to access respective documentation.
 
 | Service          | REST API                                                                                                                                                                              |
 |------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Jans Auth Server | [Swagger](https://gluu.org/swagger-ui/?url=https://raw.githubusercontent.com/JanssenProject/jans/nightly/jans-auth-server/docs/swagger.yaml)                         |
-| Jans Config API  | [Swagger](https://gluu.org/swagger-ui/?url=https://raw.githubusercontent.com/JanssenProject/jans/nightly/jans-config-api/docs/jans-config-api-swagger.yaml)          |
+| Jans Auth Server | [Swagger](https://gluu.org/swagger-ui/?url=https://raw.githubusercontent.com/JanssenProject/jans/vreplace-janssen-version/jans-auth-server/docs/swagger.yaml)                         |
+| Jans Config API  | [Swagger](https://gluu.org/swagger-ui/?url=https://raw.githubusercontent.com/JanssenProject/jans/vreplace-janssen-version/jans-config-api/docs/jans-config-api-swagger.yaml)          |
 | Jans Core        | NA                                                                                                                                                                                    |
-| Jans FIDO 2      | [Swagger](https://gluu.org/swagger-ui/?url=https://raw.githubusercontent.com/JanssenProject/jans/nightly/jans-fido2/docs/jansFido2Swagger.yaml)                      |
-| Jans SCIM API    | [Swagger](https://gluu.org/swagger-ui/?url=https://raw.githubusercontent.com/JanssenProject/jans/nightly/jans-scim/server/src/main/resources/jans-scim-openapi.yaml)                      |
-| Jans Lock Server | [Swagger](https://gluu.org/swagger-ui/?url=https://raw.githubusercontent.com/JanssenProject/jans/nightly/jans-lock/lock-server.yaml) |
+| Jans FIDO 2      | [Swagger](https://gluu.org/swagger-ui/?url=https://raw.githubusercontent.com/JanssenProject/jans/vreplace-janssen-version/jans-fido2/docs/jansFido2Swagger.yaml)                      |
+| Jans SCIM API    | [Swagger](https://gluu.org/swagger-ui/?url=https://raw.githubusercontent.com/JanssenProject/jans/vreplace-janssen-version/jans-scim/server/src/main/resources/jans-scim-openapi.yaml)                      |
+| Jans Lock Server | [Swagger](https://gluu.org/swagger-ui/?url=https://raw.githubusercontent.com/JanssenProject/jans/vreplace-janssen-version/jans-lock/lock-server.yaml) |
 
 ## Javadocs
 
@@ -56263,11 +56263,11 @@ This guide shows how to upgrade a Janssen VM deployment.
     Custom scripts are considered external configuration and are not updated automatically during an upgrade.
     Please review and adapt your custom scripts to work with the newer version of the Janssen Server.
 
-Let's assume we are upgrading Jans VM installation from `current version` to `nightly`
+Let's assume we are upgrading Jans VM installation from `current version` to `vreplace-janssen-version`
 
 1. Keep the old VM installation running.
 
-2. [Install](../install/vm-install/README.md) on a separate VM the target new Jans installation, i.e. `nightly`.
+2. [Install](../install/vm-install/README.md) on a separate VM the target new Jans installation, i.e. `vreplace-janssen-version`.
 
     You can install with a test client. For example:
 
@@ -56275,11 +56275,11 @@ Let's assume we are upgrading Jans VM installation from `current version` to `ni
 
     This `client-id` and `client-pw` will then be used to import Terraform configurations
 
-3. Use our Terraform [docs](../terraform/README.md) on the new installation, i.e. `nightly` to:
+3. Use our Terraform [docs](../terraform/README.md) on the new installation, i.e. `vreplace-janssen-version` to:
     - import all the global configurations from the new installation using `terraform import`
     - define all the custom IDP configurations and apply them using `terraform apply`
 
-4. At this point there should be two versions up, `old version` and `nightly`.
+4. At this point there should be two versions up, `old version` and `vreplace-janssen-version`.
 
 5. Traffic should be switched gradually from the old setup to the new setup.
    Once confidence is gained, drain the old VM.
@@ -57937,7 +57937,7 @@ Use this guide to install and configure your Casa deployment.
 
 ## Installation
 
-Jans Casa can be used with [Janssen Server](https://jans.io) or [Gluu Flex Server](https://gluu.org). At [installation](https://docs.jans.io/nightly/admin/install/) time (applies to any of these two products), you will be prompted if you desire to include Casa. If you want to add Casa post-installation, you will simply have to re-run the installer and ensure to select Casa.
+Jans Casa can be used with [Janssen Server](https://jans.io) or [Gluu Flex Server](https://gluu.org). At [installation](https://docs.jans.io/vreplace-janssen-version/admin/install/) time (applies to any of these two products), you will be prompted if you desire to include Casa. If you want to add Casa post-installation, you will simply have to re-run the installer and ensure to select Casa.
 
 ## Configuration
 
@@ -58024,7 +58024,7 @@ The _casa_ project allows onboarding new types of second factors (authentication
 
 ### Flow requisites
 
-To code the flow corresponding to the authentication method to add, you can use the Agama project found  [here](https://github.com/JanssenProject/jans/tree/nightly/jans-casa/plugins/samples/sample-cred/agama#readme) as a canvas. Ensure the following conditions are met so that it properly integrates in the main Casa flow:
+To code the flow corresponding to the authentication method to add, you can use the Agama project found  [here](https://github.com/JanssenProject/jans/tree/vreplace-janssen-version/jans-casa/plugins/samples/sample-cred/agama#readme) as a canvas. Ensure the following conditions are met so that it properly integrates in the main Casa flow:
 
 The flow will be passed an Agama _map_ containing information of the person attempting the authentication. This input parameter will contain at least three keys: `uid`, `inum`, and `name`. `uid` and `inum` map directly to attributes stored in the user's profile and are never empty, `name` is a displayable name which may come from attribute `givenName` or `displayName`. All values are _strings_.
 
@@ -58151,7 +58151,7 @@ Depending on the answers, you may like to start instead with plugin development 
 
 ## Enrollment plugin
 
-Coding a Casa plugin is mainly a Java development task. You can use the "Sample credential" [plugin](https://github.com/JanssenProject/jans/tree/nightly/jans-casa/plugins/samples/sample-cred#readme) as a template to start the work. Ensure you have:
+Coding a Casa plugin is mainly a Java development task. You can use the "Sample credential" [plugin](https://github.com/JanssenProject/jans/tree/vreplace-janssen-version/jans-casa/plugins/samples/sample-cred#readme) as a template to start the work. Ensure you have:
 
 - A Jans Server installation that includes Jans Casa - prefer a VM environment over the CN edition for development purposes. Also, you'll need a way to connect to your server via SSH
 
@@ -58244,15 +58244,15 @@ Acquaintance with the following technologies is recommended:
 ### Sample plugins
 
 The best way to start learning Casa plugin development is by playing with the sample plugins you can find [here](
-https://github.com/JanssenProject/jans/tree/nightly/jans-casa/plugins/samples). Clone the repository (a shallow clone of `main` branch is fine), `cd` to one of the directories in the folder and run `mvn package`, then upload the resulting `jar-with-dependencies` through the administration console.
+https://github.com/JanssenProject/jans/tree/vreplace-janssen-version/jans-casa/plugins/samples). Clone the repository (a shallow clone of `main` branch is fine), `cd` to one of the directories in the folder and run `mvn package`, then upload the resulting `jar-with-dependencies` through the administration console.
 
 ## Configuration management
 
-Most aspects of Casa that are configurable through the admin console UI can be programmatically operated using the configuration API. A formal description  can be found [here](https://github.com/JanssenProject/jans/raw/nightly/jans-casa/app/src/main/webapp/admin-api.yaml). Note all endpoints are protected by OAuth tokens which must have the `https://jans.io/casa.config` scope.
+Most aspects of Casa that are configurable through the admin console UI can be programmatically operated using the configuration API. A formal description  can be found [here](https://github.com/JanssenProject/jans/raw/vreplace-janssen-version/jans-casa/app/src/main/webapp/admin-api.yaml). Note all endpoints are protected by OAuth tokens which must have the `https://jans.io/casa.config` scope.
 
 ## Credentials enrollment
 
-Casa has enrollment capabilities built-in but there are use cases where credential enrollment needs to happen elsewhere in your app ecosystem. A typical scenario is in a user registration application, where users are asked to enroll strong authentication credentials during account creation. To facilitate these tasks, Casa exposes [APIs](https://github.com/JanssenProject/jans/raw/nightly/jans-casa/app/src/main/webapp/enrollment-api.yaml)  for enrolling the following types of authenticators:
+Casa has enrollment capabilities built-in but there are use cases where credential enrollment needs to happen elsewhere in your app ecosystem. A typical scenario is in a user registration application, where users are asked to enroll strong authentication credentials during account creation. To facilitate these tasks, Casa exposes [APIs](https://github.com/JanssenProject/jans/raw/vreplace-janssen-version/jans-casa/app/src/main/webapp/enrollment-api.yaml)  for enrolling the following types of authenticators:
 
 - Phone numbers for SMS OTP
 - OTP apps or tokens  
@@ -58292,7 +58292,7 @@ Given the warning above, there has to be a way to launch a different Agama flow 
 
 Regardless of the customization required, it is desirable to get acquaintance with Agama [framework](../../agama/introduction.md). This is a good time to go through the Agama developer guide pages found in the  Administration section of Janssen Server docs. Specifically, several of the Agama [advanced usages](../../janssen-server/developer/agama/advanced-usages.md#advanced-usages) will help you materialize your requirements.
 
-Extract [the Agama project](https://github.com/JanssenProject/jans/releases/download/nightly/casa-agama-nightly-project.zip) to your development machine. It is useful to get an idea of how and what the out-of-the-box project does. Also, keep the [Freemarker](https://freemarker.apache.org/docs/index.html) manual at hand.
+Extract [the Agama project](https://github.com/JanssenProject/jans/releases/download/vreplace-janssen-version/casa-agama-vreplace-janssen-version-project.zip) to your development machine. It is useful to get an idea of how and what the out-of-the-box project does. Also, keep the [Freemarker](https://freemarker.apache.org/docs/index.html) manual at hand.
 
 ### Page customizations
 
@@ -58383,7 +58383,7 @@ Additional authenticators and use cases can be supported via [custom plugins](#e
 
 ## 2FA enrollment APIs
 
-To facilitate 2FA device enrollment during account registration, or elsewhere in an application ecosystem, Casa exposes [APIs](https://github.com/JanssenProject/jans/raw/nightly/jans-casa/app/src/main/webapp/enrollment-api.yaml)  for enrolling the following types of authenticators:
+To facilitate 2FA device enrollment during account registration, or elsewhere in an application ecosystem, Casa exposes [APIs](https://github.com/JanssenProject/jans/raw/vreplace-janssen-version/jans-casa/app/src/main/webapp/enrollment-api.yaml)  for enrolling the following types of authenticators:
 
 - Phone numbers for SMS OTP
 - OTP apps, cards, or dongles  
@@ -58391,7 +58391,7 @@ To facilitate 2FA device enrollment during account registration, or elsewhere in
 
 ## Configuration via APIs
 
-Besides a comprehensive graphical [admin console](./administration/admin-console.md), application settings can also be manipulated by means of a configuration [API](https://github.com/JanssenProject/jans/raw/nightly/jans-casa/app/src/main/webapp/admin-api.yaml).
+Besides a comprehensive graphical [admin console](./administration/admin-console.md), application settings can also be manipulated by means of a configuration [API](https://github.com/JanssenProject/jans/raw/vreplace-janssen-version/jans-casa/app/src/main/webapp/admin-api.yaml).
 
 ## Existing plugins
 
@@ -58486,7 +58486,7 @@ A device/location is considered trustworthy when the user has presented a strong
 
 ## Installation
 
-1. [Download the plugin](https://github.com/JanssenProject/jans/releases/download/nightly/strong-authn-settings-0.0.0-nightly-jar-with-dependencies.jar)
+1. [Download the plugin](https://github.com/JanssenProject/jans/releases/download/vreplace-janssen-version/strong-authn-settings-replace-janssen-version-jar-with-dependencies.jar)
 
 1. Log in to Casa using an administrator account
 
@@ -58510,7 +58510,7 @@ For regular users, proper details appear in the widget where 2FA is turned on.
 
 ## API
 
-Configurations provided by this plugin can also be applied by means of the API exposed for this purpose. A formal description of the API can be found in this [swagger](https://raw.githubusercontent.com/JanssenProject/jans/nightly/jans-casa/plugins/strong-authn-settings/src/main/resources/assets/2fa-admin-api.yaml) file. Note all endpoints are protected by tokens which must have the `https://jans.io/casa.config` OAuth scope.
+Configurations provided by this plugin can also be applied by means of the API exposed for this purpose. A formal description of the API can be found in this [swagger](https://raw.githubusercontent.com/JanssenProject/jans/vreplace-janssen-version/jans-casa/plugins/strong-authn-settings/src/main/resources/assets/2fa-admin-api.yaml) file. Note all endpoints are protected by tokens which must have the `https://jans.io/casa.config` OAuth scope.
 
 # Accounts Linking Plugin
 
@@ -58548,9 +58548,9 @@ Most of work is demanded on setting up project _c_, where configuration of ident
 
 In the following, it is assumed you have a VM-based installation of Jans Server (or Gluu Flex) available with Casa installed. In a separate machine, ensure you have SSH/SCP/SFTP access to such server and `git` installed.
 
-1. Download the plugin jar file `https://github.com/JanssenProject/jans/releases/download/nightly/acct-linking-0.0.0-nightly-jar-with-dependencies.jar` and copy to your server's `/opt/jans/jetty/jans-casa/plugins`
+1. Download the plugin jar file `https://github.com/JanssenProject/jans/releases/download/vreplace-janssen-version/acct-linking-replace-janssen-version-jar-with-dependencies.jar` and copy to your server's `/opt/jans/jetty/jans-casa/plugins`
 
-1. Download the utility jar file `https://github.com/JanssenProject/jans/releases/download/nightly/agama-inbound-0.0.0-nightly.jar` and copy to your server's `/opt/jans/jetty/jans-auth/custom/libs`
+1. Download the utility jar file `https://github.com/JanssenProject/jans/releases/download/vreplace-janssen-version/agama-inbound-replace-janssen-version.jar` and copy to your server's `/opt/jans/jetty/jans-auth/custom/libs`
 
 1. In TUI, visit the Clients screen, locate the client labeled "Client for Casa". Add the following redirect URI to the list: `https://<your-jans-host>/jans-casa/pl/acct-linking/user/interlude.zul`. Replace the name of your Janssen Server accordingly. Also, add the scope `https://jans.io/oauth/config/agama.readonly` to the list of scopes  
 
@@ -58562,7 +58562,7 @@ In the following, it is assumed you have a VM-based installation of Jans Server 
     zip -r inbound.zip *
     ```
 
-1. Download the Casa accounts linking Agama project `https://github.com/JanssenProject/jans/releases/download/nightly/acct-linking-agama-0.0.0-nightly-project.zip`
+1. Download the Casa accounts linking Agama project `https://github.com/JanssenProject/jans/releases/download/vreplace-janssen-version/acct-linking-agama-replace-janssen-version-project.zip`
 
 1. Transfer the two zip files to a location in the server, deploy both archives separately using TUI (Agama menu -> "Add a New Project" ). So, there will be two projects: `casa-account-linking` and `agama-inbound-oauth`. 
 
@@ -58890,7 +58890,7 @@ The instructions to set up this URL vary depending on the TLS version required a
 
     This configuration requires creating a subdomain or opening a new port for serving HTTPs. There will be only one URL served in this case, e.g. `https://acme.co:444/`; all other content will respond with HTTP 404 (not found). Hitting this URL will bring up the native web browser dialog for selecting a user certificate.  
 
-    The easiest way to set this up is adding a `VirtualHost` directive associated to a new port, for instance 444. This [snippet](https://github.com/JanssenProject/jans/raw/nightly/jans-casa/plugins/cert-authn/apache/certauthn_vhost_tls1.3.conf) exemplifies a safe way to do so. Note you have to edit accordingly:
+    The easiest way to set this up is adding a `VirtualHost` directive associated to a new port, for instance 444. This [snippet](https://github.com/JanssenProject/jans/raw/vreplace-janssen-version/jans-casa/plugins/cert-authn/apache/certauthn_vhost_tls1.3.conf) exemplifies a safe way to do so. Note you have to edit accordingly:
 
     - The server name
     - The paths to the SSL certificate. This is the web serving certificate and is unrelated to the certificates used for authentication
@@ -58899,7 +58899,7 @@ The instructions to set up this URL vary depending on the TLS version required a
 
 === "Apache 2.4 with TLS 1.2"
 
-    This is the fastest approach and involves adding a directive inside the existing `VirtualHost` for port 443 in  `/etc/apache2/sites-enabled/https_jans.conf`. Copy this [snippet](https://github.com/JanssenProject/jans/raw/nightly/jans-casa/plugins/cert-authn/apache/locationmatch_tls1.2.conf) and paste it just after the closing of the `Location` directive associated to `/jans-casa`.
+    This is the fastest approach and involves adding a directive inside the existing `VirtualHost` for port 443 in  `/etc/apache2/sites-enabled/https_jans.conf`. Copy this [snippet](https://github.com/JanssenProject/jans/raw/vreplace-janssen-version/jans-casa/plugins/cert-authn/apache/locationmatch_tls1.2.conf) and paste it just after the closing of the `Location` directive associated to `/jans-casa`.
 
     In this case your cert pickup URL is `https://<your-host-name>/jans-casa/pl/cert-authn/index.zul`.
 
@@ -58928,7 +58928,7 @@ Offering users the login page and the account onboarding regarded above is up to
 !!! Note
     Instructions provided here assume usage of TUI. Do the equivalent in admin-ui or other configuration mechanism
 
-1. Download the certificate authentication Agama project archive: `https://github.com/JanssenProject/jans/releases/download/nightly/cert-authn-agama-0.0.0-nightly-project.zip`
+1. Download the certificate authentication Agama project archive: `https://github.com/JanssenProject/jans/releases/download/vreplace-janssen-version/cert-authn-agama-replace-janssen-version-project.zip`
 
 1. Transfer the zip file to a location in the server and deploy it. For example, if using TUI, go to Agama menu -> "Upload project". Wait one minute
 
@@ -58968,7 +58968,7 @@ The next **optional** step is assigning an icon to certificate authentication fo
 
 ## Install the cert-authn plugin
 
-1. Download the plugin jar file `https://github.com/JanssenProject/jans/releases/download/nightly/cert-authn-0.0.0-nightly-jar-with-dependencies.jar` and copy to your server's `/opt/jans/jetty/jans-casa/plugins`. Alternatively upload the file using Casa itself: go to `Administration console` > `Casa plugins`
+1. Download the plugin jar file `https://github.com/JanssenProject/jans/releases/download/vreplace-janssen-version/cert-authn-replace-janssen-version-jar-with-dependencies.jar` and copy to your server's `/opt/jans/jetty/jans-casa/plugins`. Alternatively upload the file using Casa itself: go to `Administration console` > `Casa plugins`
 
 1. Wait one minute. In the admin console, navigate to the "Authentication methods" page. A new "User certificates" widget will appear. Enable the authentication method, drag it to the location (priority) desired, and hit "Save"
 
@@ -58980,7 +58980,7 @@ This step is required only if account onboarding via certificate attributes is d
 
 Note these instructions apply for VM-based installations. On containers-based environments, please open a GitHub discussion or a support ticket.
 
-1. Download file `https://github.com/JanssenProject/jans/releases/download/nightly/jans-scim-model-0.0.0-nightly.jar` and place it in your server under `/opt/jans/jetty/jans-auth/custom/libs`
+1. Download file `https://github.com/JanssenProject/jans/releases/download/vreplace-janssen-version/jans-scim-model-replace-janssen-version.jar` and place it in your server under `/opt/jans/jetty/jans-auth/custom/libs`
 
 1. Edit the file `/etc/default/jans-casa`: locate a segment that reads `-Dacr=` and assign `agama_io.jans.casa.cert.oneStepAuthn` as new value. Save the change
 
@@ -59134,7 +59134,7 @@ The Consent Management plugin gives end-users the ability to view and revoke pre
 
 ## Installation
 
-1. [Download the plugin](https://github.com/JanssenProject/jans/releases/download/nightly/authorized-clients-0.0.0-nightly-jar-with-dependencies.jar)
+1. [Download the plugin](https://github.com/JanssenProject/jans/releases/download/vreplace-janssen-version/authorized-clients-replace-janssen-version-jar-with-dependencies.jar)
 
 1. Login to Casa using an administrator account
 
@@ -59160,7 +59160,7 @@ This plugin allows admins to apply a design customization by choosing colors, fa
 
 ## Installation
 
-1. [Download the plugin](https://github.com/JanssenProject/jans/releases/download/nightly/custom-branding-0.0.0-nightly-jar-with-dependencies.jar)
+1. [Download the plugin](https://github.com/JanssenProject/jans/releases/download/vreplace-janssen-version/custom-branding-replace-janssen-version-jar-with-dependencies.jar)
 
 1. Login to Casa using an administrator account
 
@@ -59193,7 +59193,7 @@ The SMTP configuration must be previously populated in the Jans Server. For this
 
 ### Plugin
 
-1. Download the plugin [jar](https://github.com/JanssenProject/jans/releases/download/nightly/email_2fa-0.0.0-nightly-jar-with-dependencies.jar) file
+1. Download the plugin [jar](https://github.com/JanssenProject/jans/releases/download/vreplace-janssen-version/email_2fa-replace-janssen-version-jar-with-dependencies.jar) file
 
 1. Login to Casa using an administrative account
 
@@ -59209,7 +59209,7 @@ The SMTP configuration must be previously populated in the Jans Server. For this
 
 ### Agama project
 
-1. Download the project [archive](https://github.com/JanssenProject/jans/releases/download/nightly/email_2fa-agama-0.0.0-nightly-project.zip)
+1. Download the project [archive](https://github.com/JanssenProject/jans/releases/download/vreplace-janssen-version/email_2fa-agama-replace-janssen-version-project.zip)
 
 1. Deploy the project onto the server - you can use TUI for this task
 
@@ -59378,9 +59378,11 @@ environments like browser-based applications, mobile apps, API gateways, and emb
 devices. At less than 2M in size, it's small enough to load into your browser or
 mobile application. When embedded, the Cedarling avoids slow cloud policy decisions,
 enabling sub-millisecond performance. The Cedarling never fetches data to make a
-decision as this is a performance killer and would make the PDP unreliable. Much of the
-data needed for Cedarling authorization decisions is contained in the tokens (e.g. JWTs).
-It's also possible to push data into the Cedarling for additional context.
+decision as this is a performance killer and would make the PDP unreliable. Each request
+contains the action, the resource, the context, and either an
+[optional principal](./reference/cedarling-authz.md#optional-principal-and-partial-evaluation)
+supplied by the app or tokens (for example JWTs) that the Cedarling validates. The app can
+also push data into the Cedarling ahead of the request.
 
 The Cedarling can be:
 
@@ -59399,13 +59401,6 @@ Janssen Lock Server, the evidence collector, to centralize decision logs (record
 denied access to a capability) and, when [TRACE](./reference/cedarling-trace.md)
 is enabled, signed evidence of each decision whose request carries a TRACE context. Lock Server
 can enable enterprises to perform threat detection and stream the logs to a SIEM or ITDR.
-
-The Cedarling supports JWT validation and claims mapping. Validation includes checking the
-signature against a list of trusted issuers, validating the contents of the token (e.g.
-checking the `exp` and `nbf`), and checking if the JWT is active or revoked via the
-[OAuth Status List](https://www.ietf.org/archive/id/draft-ietf-oauth-status-list-19.html)
-specification. Claims mapping provides a mechanism to map data from the JWT payload to Cedar
-entities, making the data available for policy evaluation.
 
 !!! tip "About Cedar"
 
@@ -59434,7 +59429,7 @@ application.
 At a high level, developers interact with the Cedarling using five core interfaces:
 
 * **Initialization** (`init`) - Loads the policy store and retrieves configuration settings.
-* **Authorization** (`authorize`) - Evaluates policies with an application-asserted principal.
+* **Authorization** (`authorize`) - Evaluates policies with a principal that the app passes.
 * **Multi-Issuer Authorization** (`authorize_multi_issuer`) - Evaluates policies based on JWT tokens from one or more issuers.
 * **Context Data API** (`data`) - Pushes external data into the evaluation context, making it available in Cedar policies through the `context.data` namespace.
 * **Logging** (`log`) - Retrieves decision and system logs for auditing. 
@@ -59444,9 +59439,9 @@ Cedarling to read its [bootstrap properties](./reference/cedarling-properties.md
 [policy store](./reference/cedarling-policy-store.md). If configured for JWT validation, the Cedarling
 will fetch the most recent issuer public keys and metadata.
 
-The `authorize` method is used when the application asserts the principal identity directly. This is useful when JWTs have already been validated by the application, or when working with non-token based principals. It answers the question: "Is this action, on this resource, given this context, allowed for this principal?" The Cedarling returns the decision-*allow* or *deny*. If denied, the Cedarling returns "diagnostics"-additional context to clarify why the decision was not allowed.
+Use the `authorize` method when the app asserts the principal identity directly. It answers the question: "Is this action, on this resource, with this context, allowed for this principal?" Cedarling returns an allow or deny decision. For a deny decision, Cedarling returns diagnostics that explain the decision.
 
-The `authorize_multi_issuer` method is designed for JWT-based authorization. Applications provide one or more JWT tokens, and the Cedarling validates each token, converts them to Cedar entities, and evaluates policies based on the token entities. This approach is useful for federation scenarios, API gateways handling tokens from multiple identity providers, or applications where authorization depends on capabilities asserted by different issuers. Policies can reference individual tokens using predictable naming conventions like `context.tokens.acme_access_token` or `context.tokens.google_id_token`.
+The `authorize_multi_issuer` method supports JWT-based authorization. Apps provide one or more JWTs. Cedarling validates each token and converts valid tokens to Cedar entities. Cedarling then evaluates policies based on the token entities. Policies can reference individual tokens using predictable naming conventions like `context.tokens.acme_access_token` or `context.tokens.google_id_token`.
 
 The `data` interface enables developers to push external data into the Cedarling's evaluation context. This data is automatically injected under the `context.data` namespace during policy evaluation, allowing policies to make decisions based on dynamically pushed data. Data can be stored with optional TTL (Time To Live) for automatic expiration. See the Cedarling [interfaces](./reference/cedarling-interfaces.md#context-data-api) documentation for more information.
 
@@ -59469,7 +59464,7 @@ The following diagram is a high-level picture of the Cedarling components:
   issuers' OpenID configuration and JWKS, and checks whether a token is revoked using the
   Status List JWT.
 * **Context Data Store** keeps data pushed through the Data API, with optional TTL.
-* **Entity & Context Builder** turns validated tokens or an asserted principal, the
+* **Entity & Context Builder** turns validated tokens or a principal, the
   resource, and pushed data into Cedar entities and context (`context.tokens`,
   `context.data`).
 * **Cedar Engine** is a recent release of the Rust Cedar Engine, thanks to Amazon. It
@@ -59481,16 +59476,43 @@ The following diagram is a high-level picture of the Cedarling components:
   **Lock Server** is the evidence collector: it receives logs, telemetry, and evidence
   for central storage, and can also provide the Policy Store.
 
-## Proof-based authorization: Token-Based Access Control (TBAC)
+## Authorization with and without tokens
 
-TBAC helps developers implement security based on JWTs from trusted issuers like identity
-providers, hardware platforms, and federations.
+The `authorize` and `authorize_multi_issuer` methods differ in where the identity data comes
+from and who vouches for it.
 
-The Cedarling `authorize_multi_issuer` interface allows the developer to pass one or more tokens, even if they are signed by different issuers.
-This enables the developer to assert not only the human identity, for example an `id_token`, but
-other tokens like access tokens or transaction tokens, or whatever new kind of tokens
-may next evolve. The Cedarling answers this question: *"Given this bundle of tokens, is this action on this resource allowed in this context?"*
-Or you could say more simply, *"Does this bundle of tokens authorize this capability?"*
+### Authorization (`authorize`)
+
+With `authorize`, the app builds the principal and resource as entity data and
+passes the context as a JSON object. The Cedarling evaluates that data as given. The decision is as trustworthy as the
+app that supplied the data. Use `authorize` when:
+
+* The app authenticates users itself, for example with sessions or API keys.
+* The principal is a workload, agent, device, or service that has no token.
+* A gateway or the app has already validated the caller's tokens.
+
+### Token-based access control (TBAC)
+
+With `authorize_multi_issuer`, the app passes one or more JWTs from trusted issuers
+such as identity providers, hardware platforms, and federations. By default, the Cedarling
+verifies each token itself. The identity data is then signed evidence from the issuers
+instead of the app's assertion. The app still supplies the action, resource, and context, and
+is responsible for them. Use `authorize_multi_issuer` for federation, API gateways
+that accept tokens from more than one identity provider, and decisions that depend on capabilities
+asserted by different issuers.
+
+Validation includes checking the signature against a list of trusted issuers and validating the
+contents of the token (for example `exp` and `nbf`). Cedarling also checks whether the JWT is active or
+revoked using the
+[OAuth 2.0 Status List](https://www.ietf.org/archive/id/draft-ietf-oauth-status-list-19.html)
+specification. The signature and status checks are on by default. To turn them off, use
+[`CEDARLING_JWT_SIG_VALIDATION` and `CEDARLING_JWT_STATUS_VALIDATION`](./reference/cedarling-properties.md#authorize_multi_issuer-method-properties).
+Claims mapping turns data from the JWT payload into Cedar entity attributes that policies can
+read.
+
+Besides tokens representing human identity, for example an `id_token`, the app can pass access
+tokens and transaction tokens. The app can also pass other token types that emerge in the future.
+Cedarling answers this question: *"With this bundle of tokens, is this action on this resource allowed in this context?"*
 
 ## Cedarling and Zero Trust
 
@@ -59831,7 +59853,7 @@ cargo doc -p cedarling --no-deps --open
 **5. Build examples**
 
 ```bash
-# Run unsigned authorization example
+# Run the authorize example
 cargo run -p cedarling --example authorize_unsigned
 
 # Run multi-issuer profiling example
@@ -59888,7 +59910,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         lock_config: None,
     }).await?;
 
-    // Perform unsigned authorization
+    // Authorize with a principal that the application passes
     let principal = Some(EntityData {
         cedar_entity_mapping: CedarEntityMapping {
             entity_type: "Jans::User".to_string(),
@@ -59914,6 +59936,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         action: r#"Jans::Action::"Read""#.to_string(),
         resource,
         context: json!({}),
+        options: AuthorizeOptions::default(),
+        custom_policies: None,
     };
 
     let result = cedarling.authorize(request).await?;
@@ -59962,7 +59986,7 @@ pub struct BootstrapConfig {
 
 #### `RequestUnsigned`
 
-Unsigned authorization request. `principal` is optional — when `None`, Cedarling evaluates the request with Cedar's partial evaluator and fails closed on any residual policy that could otherwise permit the request.
+Request for `authorize`, with the principal supplied by the app. The `principal` field is optional. When `principal` is `None`, Cedarling evaluates the request with Cedar's partial evaluator and fails closed on any residual policy that could otherwise permit the request.
 
 ```rust
 pub struct RequestUnsigned {
@@ -59970,8 +59994,12 @@ pub struct RequestUnsigned {
     pub action: String,
     pub resource: EntityData,
     pub context: serde_json::Value,
+    pub options: AuthorizeOptions,
+    pub custom_policies: Option<CustomPolicies>,
 }
 ```
+
+`custom_policies` adds policies for this request only. See [Custom policies per request](../reference/cedarling-authz.md#custom-policies-per-request).
 
 #### `EntityData`
 
@@ -60007,7 +60035,7 @@ pub async fn new(config: &BootstrapConfig) -> Result<Self, InitCedarlingError>
 
 #### `authorize()`
 
-Perform unsigned authorization with an optional directly-provided principal.
+Check authorization for a request where the app directly supplies an optional principal.
 
 ```rust
 pub async fn authorize(&self, request: RequestUnsigned) -> Result<AuthorizeResult, AuthorizeError>
@@ -60026,7 +60054,7 @@ pub async fn authorize_multi_issuer(&self, request: AuthorizeMultiIssuerRequest)
 Retrieve and clear all logs.
 
 ```rust
-pub fn pop_logs(&self) -> Vec<LogEntry>
+pub fn pop_logs(&self) -> Vec<LogJson>
 ```
 
 #### `get_log_ids()`
@@ -60042,7 +60070,7 @@ pub fn get_log_ids(&self) -> Vec<String>
 Get a specific log entry by ID.
 
 ```rust
-pub fn get_log_by_id(&self, id: &str) -> Option<LogEntry>
+pub fn get_log_by_id(&self, id: &str) -> Option<LogJson>
 ```
 
 ## Configuration
@@ -60139,7 +60167,7 @@ let config = BootstrapConfig {
 
 - [Getting Started with Cedarling Rust](../tutorials/rust.md)
 - [Cedarling TBAC quickstart](../quick-start/cedarling-quick-start.md#implement-rbac-using-signed-tokens-tbac)
-- [Cedarling Unsigned quickstart](../quick-start/cedarling-quick-start.md#implement-rbac-using-application-asserted-identity)
+- [Cedarling `authorize` quickstart](../quick-start/cedarling-quick-start.md#implement-rbac-using-authorize)
 - [Cedarling Sidecar Tutorial](../sidecar/cedarling-sidecar-tutorial.md)
 - [Cedarling Properties](../reference/cedarling-properties.md)
 
@@ -60321,7 +60349,7 @@ Speaking about Cedarling, it interacts with outside world mainly using 3 interfa
 
 - **Cedarling::authorize**
 
-   Handles unsigned authorization requests with a directly provided (optional) principal.
+   Handles authorization requests with an optional principal that the app supplies directly.
     
    ```declarative
    #[uniffi::method]
@@ -60346,7 +60374,7 @@ Speaking about Cedarling, it interacts with outside world mainly using 3 interfa
   val authResult: AuthorizeResult = cedarling.authorize(principalEntity, "Jans::Action::\"Update\"", resourceEntity, "{}")
   ```
 
-  Pass `null` for `principal` in Kotlin or `nil` in Swift when omitting the asserted principal (partial evaluation).
+  Pass `null` for `principal` in Kotlin or `nil` in Swift when omitting the principal (partial evaluation).
 
 - **Cedarling::pop_logs**
 
@@ -60354,13 +60382,13 @@ Speaking about Cedarling, it interacts with outside world mainly using 3 interfa
     
    ```declarative
    #[uniffi::method]
-   pub fn pop_logs(&self) -> Result<Vec<String>, LogError> 
+   pub fn pop_logs(&self) -> Vec<String> 
    ```
 
    **Usage in Swift:**
 
    ```declarative
-   let logs = try cedarling.popLogs()
+   let logs = cedarling.popLogs()
    ```
 
   **Usage in Kotlin:**
@@ -60420,13 +60448,13 @@ Speaking about Cedarling, it interacts with outside world mainly using 3 interfa
 
    ```declarative
    #[uniffi::method]
-   pub fn get_logs_by_tag(&self, tag: &str) -> Result<Vec<String>, LogError> {
+   pub fn get_logs_by_tag(&self, tag: &str) -> Vec<String> {
    ```
 
    **Usage in Swift:**
 
    ```declarative
-   let logs = try cedarling.getLogsByTag(tag: "DEBUG")
+   let logs = cedarling.getLogsByTag(tag: "DEBUG")
    ```
 
   **Usage in Kotlin:**
@@ -60442,13 +60470,13 @@ Speaking about Cedarling, it interacts with outside world mainly using 3 interfa
 
    ```declarative
    #[uniffi::method]
-   pub fn get_logs_by_request_id(&self, request_id: &str) -> Result<Vec<String>, LogError>
+   pub fn get_logs_by_request_id(&self, request_id: &str) -> Vec<String>
    ```
 
    **Usage in Swift:**
 
    ```declarative
-   let logs = try cedarling.getLogsByRequestId(request_id: "12434-32323-43434")
+   let logs = cedarling.getLogsByRequestId(request_id: "12434-32323-43434")
    ```
 
   **Usage in Kotlin:**
@@ -60468,13 +60496,13 @@ Speaking about Cedarling, it interacts with outside world mainly using 3 interfa
         &self,
         request_id: &str,
         tag: &str,
-    ) -> Result<Vec<String>, LogError>
+    ) -> Vec<String>
    ```
 
    **Usage in Swift:**
 
    ```declarative
-   let logs = try cedarling.getLogsByRequestIdAndTag(request_id: "12434-32323-43434", tag: "Decision")
+   let logs = cedarling.getLogsByRequestIdAndTag(request_id: "12434-32323-43434", tag: "Decision")
    ```
 
   **Usage in Kotlin:**
@@ -60700,7 +60728,7 @@ sequenceDiagram
 
 The plugin provides two new Rego functions:
 
-- `cedarling.opa.authorize_multi_issuer(input)`: Calls the [multi-issuer authorization](../reference/cedarling-authz.md#multi-issuer-authorization-authorize_multi_issuer-recommended) interface.
+- `cedarling.opa.authorize_multi_issuer(input)`: Calls the [multi-issuer authorization](../reference/cedarling-authz.md#multi-issuer-authorization-authorize_multi_issuer) interface.
     ```json title="OPA Query Payload"
     {
       "input": {
@@ -60728,7 +60756,7 @@ The plugin provides two new Rego functions:
       }
     }
     ```
-- `cedarling.opa.authorize(input)`: Calls the [unsigned authorization](../reference/cedarling-authz.md#unsigned-authorization-authorize) interface.
+- `cedarling.opa.authorize(input)`: Calls the [`authorize`](../reference/cedarling-authz.md#authorization-authorize) interface.
     ```json title="OPA Query Payload"
     {
       "input": {
@@ -60798,7 +60826,7 @@ The plugin provides the following endpoints:
 - `/access/v1/evaluation` - Access evaluation endpoint
 - `/access/v1/evaluations` - Multiple access evaluation endpoint
 
-To use these endpoints, the user needs to provide information for Cedarling to build the entities, either for unsigned or multi-issuer authorization. The Cedarling subject and resource needs to be supplied in JSON format via the `properties` field of the AuthZen [subject](https://openid.net/specs/authorization-api-1_0.html#name-subject) and [resource](https://openid.net/specs/authorization-api-1_0.html#name-resource) types respectively. The action string can be sent in the `name` field of the [action](https://openid.net/specs/authorization-api-1_0.html#name-action) type. The context can be sent directly as-is, corresponding to the [context](https://openid.net/specs/authorization-api-1_0.html#name-context) type.
+To use these endpoints, the user needs to provide information for Cedarling to build the entities, either for `authorize` or for multi-issuer authorization. The user must supply the Cedarling subject and resource in JSON format via the `properties` field of the AuthZen [subject](https://openid.net/specs/authorization-api-1_0.html#name-subject) and [resource](https://openid.net/specs/authorization-api-1_0.html#name-resource) types, respectively. The user can send the action string in the `name` field of the [action](https://openid.net/specs/authorization-api-1_0.html#name-action) type. The user can send the context directly as-is, corresponding to the [context](https://openid.net/specs/authorization-api-1_0.html#name-context) type.
 
 An example of an AuthZen request for multi-issuer authorization:
 
@@ -60855,9 +60883,9 @@ An example of an AuthZen request for multi-issuer authorization:
 }
 ```
 
-The same method is used for unsigned authorization. Each entity has to be provided in JSON format in the properties field. For example:
+Use the same method for `authorize`. Provide each entity in JSON format in the `properties` field. For example:
 
-```json title="AuthZen unsigned evaluation payload"
+```json title="AuthZen authorize evaluation payload"
 {
   "subject": {
     "type": "Entities",
@@ -61174,7 +61202,7 @@ with the `student` entity type in the schema:
 }
 ```
 
-For this, follow the steps found [here](https://docs.jans.io/nightly/cedarling/quick-start/cedarling-quick-start/#implement-rbac-using-signed-tokens-tbac) as a guide. Note it is highly recommended to use Agama Lab's policy designer in this case as well as Tarp for quickly testing the policy. 
+For this, follow the steps found [here](https://docs.jans.io/vreplace-janssen-version/cedarling/quick-start/cedarling-quick-start/#implement-rbac-using-signed-tokens-tbac) as a guide. Note it is highly recommended to use Agama Lab's policy designer in this case as well as Tarp for quickly testing the policy. 
 
 For the short of time, there is a readily available policy store [here](https://github.com/jgomer2001/CedarlingQuickstart/releases/download/v0.0.2/tarpDemo.cjar).
 
@@ -63301,6 +63329,23 @@ refresh may swap the store between the authorization call and the lookup, in whi
 no longer resolve are silently dropped. Resolve immediately after `authorize*()`, in the same
 request handler.
 
+### Custom policies need their own lookup
+
+A Rust host can pass [custom policies](../reference/cedarling-authz.md#custom-policies-per-request)
+with a request. Their IDs appear in `reason()`, but the methods on `Cedarling` skip them. Query the
+`CustomPolicies` handle too. Otherwise you miss the label of a custom `forbid` or of a custom
+break-glass `permit`:
+
+```rust
+let reason: Vec<_> = result.response.diagnostics().reason().collect();
+let mut found = cedarling.annotation_values(reason.iter().copied(), "checks");
+found.extend(custom_policies.annotation_values(reason.iter().copied(), "checks"));
+```
+
+Keep the handle until the code that reads the labels has run. `annotations_by_policy` returns an entry
+for each ID it finds, even for a policy without annotations. If neither result contains an ID, the
+lookup failed for that ID. Do not treat it as a policy without a label.
+
 ## Anti-Patterns
 
 Do not instruct the application. `@upsell("plan_business")`, `@notify("account_manager")`,
@@ -63688,8 +63733,8 @@ threshold to $5,000 is a one-line policy diff that ships without touching the ap
 
 This quick start guide shows how to test authorization of a user action using the Cedarling. We cover two authorization approaches:
 
-1. **[RBAC using signed tokens (TBAC)](#implement-rbac-using-signed-tokens-tbac)** — the recommended starting point for most production deployments. Uses `authorize_multi_issuer` to validate real JWT tokens from trusted identity providers.
-2. **[RBAC using application-asserted identity](#implement-rbac-using-application-asserted-identity)** — uses `authorize` for scenarios where the application has already verified the principal. Useful for testing, custom auth flows, or service-to-service calls.
+1. **[RBAC using signed tokens (TBAC)](#implement-rbac-using-signed-tokens-tbac)**: uses `authorize_multi_issuer`. The Cedarling validates JWTs from trusted identity providers.
+2. **[RBAC using `authorize`](#implement-rbac-using-authorize)**: uses `authorize`. The app supplies the principal, for example from its own login, or for a workload or service without a token.
 
 Not sure which to choose? See the [decision guide](../reference/cedarling-authz.md#which-authorization-method-should-i-use).
 
@@ -63705,8 +63750,8 @@ For `2` and `3`, we will use [Janssen Tarp](https://github.com/JanssenProject/ja
 
 ## Implement RBAC using signed tokens (TBAC)
 
-In this guide, we will use [Token-Based Access Control (TBAC)](../README.md#proof-based-authorization-token-based-access-control-tbac) to
-implement role-based access control (RBAC). This is the recommended approach for most production deployments since it includes actual JWT validation against trusted issuers.
+This guide uses [Token-Based Access Control (TBAC)](../README.md#token-based-access-control-tbac) for
+role-based access control (RBAC). The Cedarling validates each JWT against the trusted issuers in the policy store.
 
 For better understanding of the TBAC flow, see the diagram below.
 
@@ -63970,11 +64015,11 @@ To test the negative case, we will do the following:
 
 ---
 
-## Implement RBAC using application-asserted identity
+## Implement RBAC using `authorize`
 
 In this section, we will see how to implement role-based access control using the Cedarling when the information about the principal is supplied by the host application.
 
-This method uses `authorize` — no JWT validation is performed. Use this when your application has already authenticated the principal through other means, or for testing and prototyping.
+This method uses `authorize`. The Cedarling evaluates the principal that the app supplies without performing JWT validation. Use it when the app authenticates the principal itself, or when the principal is a workload or service without a token.
 
 ### Prerequisite
 
@@ -64265,29 +64310,28 @@ grain access controls needed to implement the business rules of their applicatio
 to define schema and policies is to use the [AgamaLab](https://cloud.gluu.org/agama-lab) Policy
 Designer. This is a free developer tool hosted by [Gluu](https://gluu.org).
 
-![Diagram showing Cedarling authorization flow: tokens and a resource become entities that a policy evaluates](../../assets/cedarling/cedarling-authz.png)
+An authorization request contains the action, the resource, the context (optional for
+`authorize_multi_issuer`), and the identity data in one of two forms:
 
-The tokens, the Action, and the Resource are sent in the authz request, along with an optional
-Context. The Cedarling validates each token and turns it into a Cedar entity under
-`context.tokens`, named after its trusted issuer and token type (for example
-`context.tokens.bar_access_token`). The Resource
-becomes a Cedar entity too. Policies then compare token claims with resource attributes: in the
-diagram, the access token lists the customers the caller supports, and the policy allows the
-request because the ticket belongs to one of them. When the application has already authenticated
-the caller, it can pass an asserted principal instead of tokens (see
-[Unsigned Authorization](#unsigned-authorization-authorize)).
+* With `authorize`, the app supplies the principal as entity data, or omits it. See
+  [Authorization](#authorization-authorize).
+* With `authorize_multi_issuer`, the app passes tokens and no principal. The Cedarling
+  validates each token and turns it into a Cedar entity under `context.tokens`, named after its
+  trusted issuer and token type (for example `context.tokens.bar_access_token`). Policies read
+  the caller's identity from these token entities. See
+  [Multi-issuer authorization](#multi-issuer-authorization-authorize_multi_issuer).
+
+The resource becomes a Cedar entity too. Policies then compare principal attributes or token
+claims with resource attributes. The diagram shows the token form: the access token lists the
+customers the caller supports, and the policy allows the request because the ticket belongs to
+one of them.
+
+![Diagram showing Cedarling authorization flow: tokens and a resource become entities that a policy evaluates](../../assets/cedarling/cedarling-authz.png)
 
 Policies can express RBAC conditions, ABAC conditions, or both. For example, a policy may allow
 Admins to access a "private" Resource from the private network during business hours. "Admins" is
-the role, read from a token claim such as `role` or `memberOf`, and the other conditions are ABAC.
-
-The OIDC `id_token` JWT represents a Person authentication event. The access token JWT represents a
-Workload authentication event. These tokens contain other interesting contextual data. The `id_token`
-tells you who authenticated, when they authenticated, how they authenticated, and optionally other
-claims like the User's roles. An OAuth access token can tell you information about the Workload that
-obtained the JWT, its extent of access as defined by the OAuth Authorization Server (_i.e._ the
-values of the `scope` claim), or other claims--domains frequently enhance the access token to
-contain business specific data needed for policy evaluation.
+the role, read from a principal attribute or a token claim such as `role` or `memberOf`, and the
+other conditions are ABAC.
 
 ## Which authorization method should I use?
 
@@ -64295,18 +64339,25 @@ Cedarling provides two authorization methods. Choose the one that fits your depl
 
 | | `authorize_multi_issuer` | `authorize` |
 |---|---|---|
-| **When to use** | You have JWT tokens from trusted IDPs and want Cedarling to validate them | Your application has already authenticated the principal and wants to pass raw entity data directly |
+| **When to use** | You have JWT tokens from trusted IDPs and want Cedarling to verify them | Your app knows the principal: it authenticates callers itself, or the principal is a workload, agent, device, or service without a token |
 | **JWT validation** | Yes — signature and status validation; `exp`/`nbf` are checked when present and required when listed in `required_claims` | No — accepts raw entity data as-is |
 | **Principal source** | None — validated tokens become entities in `context.tokens` | Supplied directly by the application |
-| **Typical scenarios** | Production apps with OIDC/OAuth IDPs, federation, API gateways | Workloads and agents whose identity the host system already established, service-to-service with upstream verification, custom auth flows |
-| **Security model** | Higher — Cedarling independently verifies token authenticity | Lower — trusts the calling application |
-| **Recommended for** | Most production deployments | Production deployments where authorization inputs are provided by the client application; prototyping without an IDP |
+| **Typical scenarios** | Apps with OIDC/OAuth 2.0 IDPs, federation, API gateways | Workloads and agents whose identity the host system already established, service-to-service with upstream verification, custom auth flows |
+| **Trust** | By default, Cedarling verifies token authenticity itself | Cedarling relies on the principal identity supplied by the calling app |
+## Multi-issuer authorization (authorize_multi_issuer)
 
-## Multi-Issuer Authorization (authorize_multi_issuer) — Recommended
+The `authorize_multi_issuer` method makes authorization decisions based on JWTs from more than one issuer in one request.
 
-The `authorize_multi_issuer` method enables authorization decisions based on multiple JWT tokens from different issuers in a single request. This is the recommended method for most production deployments.
+This method does **not** use a principal entity. Policies read identity data from token claims placed in the context. Each validated token becomes a Cedar entity accessible via `context.tokens.{issuer_name}_{token_type}`.
 
-This method does **not** use a principal entity — authorization decisions are based solely on token claims placed in the context. Each validated token becomes a Cedar entity accessible via `context.tokens.{issuer_name}_{token_type}`.
+The OIDC [`id_token`](https://openid.net/specs/openid-connect-core-1_0.html#IDToken) JWT
+represents a Person authentication event. The
+[JWT access token](https://datatracker.ietf.org/doc/html/rfc9068) represents a Workload
+authentication event. These tokens contain other contextual data. The `id_token` provides information about the user's identity, authentication time, and
+authentication method. It can also contain other claims such as the user's roles. An OAuth 2.0 access token can tell you information about the Workload that obtained
+the JWT and its extent of access as defined by the OAuth 2.0 Authorization Server (the values of the
+[`scope` claim](https://datatracker.ietf.org/doc/html/rfc9068#section-2.2.3)). Domains often add
+business-specific claims to the access token for policy evaluation.
 
 ### Key Features
 
@@ -64639,9 +64690,10 @@ let context = {
 };
 ```
 
-## Unsigned Authorization (authorize)
+## Authorization (`authorize`)
 
-The `authorize` method allows making authorization decisions without JWT token verification. Use this when:
+With `authorize`, the app supplies the principal and resource as entity data and the
+context as a JSON object, and the Cedarling evaluates them without token validation. Use `authorize` when:
 
 - Your application has already verified the principals through other means (for example, a host
   that assigns identities to the workloads or agents it runs)
@@ -64735,6 +64787,8 @@ let request = RequestUnsigned {
     action: "Jans::Action::\"View\"".to_string(),
     resource: issue_entity,
     context: json!({ "ip_address": "54.9.21.201" }),
+    options: AuthorizeOptions::default(),
+    custom_policies: None,
 };
 let result = cedarling.authorize(request).await?;
 ```
@@ -64795,7 +64849,7 @@ Each slot is `Ok(AuthorizeResult)` (Cedar reached a decision) or `Err(BatchItemE
 | `action_parse` | `action` didn't parse as a Cedar `EntityUid`. |
 | `resource_build` | `resource` `EntityData` failed to build a Cedar entity. |
 | `context_build` | Per-item `context` couldn't be built. |
-| `principal_build` | Unsigned role-entity build failed. |
+| `principal_build` | Not returned by batch calls: a principal that fails to build fails the whole call (see [Failure Model](#failure-model)). |
 | `schema_validation` | Assembled `Entities` failed schema validation. |
 | `multi_issuer_entity` | Multi-issuer resource entity build failed. |
 | `request_validation` | Cedar rejected the assembled request against the schema's `appliesTo`. |
@@ -64806,8 +64860,8 @@ Every variant carries a `message` (diagnostic, Cedar-authored — subject to cha
 
 | Kind | Effect |
 |---|---|
-| **Batch-level** (empty `items`, empty `tokens`, JWT / status-list refresh failure, principal parse) | Returns `Err` at the call level; no `batch_id` issued. |
-| **Per-item** (any variant above) | Surfaces as `Err(BatchItemError)` at `results[i]`; other items unaffected. |
+| **Batch-level** (empty `items`, empty `tokens`, JWT / status-list refresh failure, principal parse or build) | Cedarling returns `Err` at the call level. Cedarling does not issue a `batch_id`. |
+| **Per-item** (any preceding variant except `principal_build`) | Cedarling returns `Err(BatchItemError)` at `results[i]`. Other items remain unaffected. |
 
 ### Example
 
@@ -64832,7 +64886,7 @@ response.results.forEach((r, i) => {
 });
 ```
 
-Multi-issuer batch takes `tokens` in place of `principal` — see [Multi-Issuer Authorization](#multi-issuer-authorization-authorize_multi_issuer-recommended) for the token contract.
+Multi-issuer batch takes `tokens` in place of `principal`. See [Multi-issuer authorization](#multi-issuer-authorization-authorize_multi_issuer) for the token contract.
 
 ## Authorize options and TRACE context
 
@@ -64924,6 +64978,107 @@ request := cedarling_go.RequestUnsigned{
 }
 ```
 
+## Custom policies per request
+
+A multi-tenant host can pass extra policies with a request, without adding them to the shared policy store. Cedar decides as if they were part of the store for that request:
+
+- any satisfied `forbid`, from the store or the custom set, gives Deny;
+- otherwise any satisfied `permit`, from either, gives Allow;
+- otherwise Deny.
+
+The Rust API supports custom policies, but the language bindings do not. Every request type has an optional `custom_policies` field and a `with_custom_policies` builder. A batch applies one set to all its items. The field is not part of the JSON form of a request.
+
+```rust
+let policies = CustomPolicies::compile(
+    "tenant-42",
+    r#"
+    @id("read-own-docs")
+    permit(principal, action == Jans::Action::"Read", resource is Jans::Document)
+    when { resource.owner == principal };
+    "#,
+)?;
+
+let request = RequestUnsigned {
+    principal: Some(user),
+    action: "Jans::Action::\"Read\"".to_string(),
+    resource: document,
+    context: json!({}),
+    options: AuthorizeOptions::default(),
+    custom_policies: Some(policies.clone()),
+};
+let result = cedarling.authorize(request).await?;
+```
+
+### Compiling a set
+
+`CustomPolicies::compile(set_id, policy_text)` takes Cedar policy text and returns a handle. Compiling parses the whole text, so do it outside the request path: at startup and when a tenant's text changes. Keep one handle per tenant and pass a clone with each request. Cloning does not copy the policies. A handle does not depend on a `Cedarling` instance: you can use one handle with different instances, and a policy store refresh does not affect it.
+
+- `set_id` must consist of one or more alphanumerics, `_`, `-` or `:`.
+- Each policy gets the id `{set_id}/{id}`, where `id` is its `@id("...")` annotation. An `id` follows the same character rule as `set_id` and must be unique in the set.
+- Put `@id` on every policy. Without it Cedar numbers the policies by position (`policy0`, `policy1`). An edit to the text can then change the ids in results and logs.
+- The text must contain at least one policy, and no templates.
+- The expression depth of a policy must not exceed 24. See [Expression depth](#expression-depth).
+- Policies are not checked against the schema. Cedar skips a policy that fails with an error and reports it in `diagnostics().errors()`, as for store policies.
+
+Ids with `/` never match the ids of an archive (`.cjar`) or directory store. Legacy JSON and YAML stores accept any id, so avoid `/` there.
+
+The [partial evaluation](#optional-principal-and-partial-evaluation) rules apply to both sets together when a request has no principal, as in every multi-issuer request. If Cedar cannot decide a `forbid` without the principal, the result is Deny even when a custom `permit` applies. Cedar evaluates conditions in order, and the principal in the policy scope comes first. If the left side of `&&` is false, Cedar skips the right side. A `forbid` with `when { resource.restricted && principal.guest }` does not block a request for an unrestricted resource. The reverse order blocks it, and so does `||` in place of `&&`.
+
+The ids of custom policies appear in `diagnostics().reason()` and in the decision log. The `policy_stats` metrics do not list them. A decision counts once under `{set_id}/*` if at least one policy of the set determined it. These metrics have one entry per `set_id`, so keep the `set_id` of a tenant the same when its text changes. Look up the annotations of custom policies on the handle (`annotations_map`, `annotation_values`, `annotations_by_policy`). The methods of the same name on `Cedarling` do not return them.
+
+The [decision log](./cedarling-logs.md#decision-log) identifies the custom set of each request. [TRACE records](./cedarling-trace.md) do not: their `bundle_hash` covers the policy store alone. A replay against that archive can give a different decision. Compare such records with the decision log.
+
+### Expression depth
+
+`CustomPolicies::compile` returns a `Parse` error for a policy with an expression depth above 24. The limit prevents a stack overflow, which would abort the host process. Parentheses, `if`, nested sets and records add depth, and so does each condition in a chain of `||` or `&&`. A chain of 15 simple conditions, such as `context.geo.country == "US"`, is within the limit. The longest allowed chain depends on the conditions and the rest of the policy.
+
+To reduce the depth of a policy:
+
+- Compare one attribute with many values through a set. The number of values does not add depth:
+
+    ```cedar
+    permit(principal, action, resource)
+    when { ["US", "CA", "MX"].contains(resource.country) };
+    ```
+
+- Split a long `&&` chain into several `when` clauses. Cedar requires all of them to be true:
+
+    ```cedar
+    permit(principal, action, resource)
+    when { resource.published && resource.reviewed }
+    when { context.mfa && context.device_trusted };
+    ```
+
+- Split a long `||` chain into several policies with the same effect. One satisfied policy is enough:
+
+    ```cedar
+    @id("read-as-owner")
+    permit(principal, action, resource)
+    when { resource.owner == principal };
+
+    @id("read-as-editor")
+    permit(principal, action, resource)
+    when { resource.editors.contains(principal) };
+    ```
+
+- Replace nested `if` expressions with separate policies, one for each case.
+
+### Trust model
+
+Cedarling does not limit what a custom `permit` may allow: `permit(principal, action, resource);` allows every request that no `forbid` stops. If tenants write their own policies, bound them with `forbid` policies in the store, because a store `forbid` always wins. This one keeps tenants apart:
+
+```cedar
+@id("tenant-isolation")
+forbid(principal, action, resource)
+unless {
+  principal has tenant && resource has tenant && principal.tenant == resource.tenant
+};
+```
+
+This example is for requests with a principal. Without one, as in every multi-issuer request, Cedar cannot decide this `forbid`, and Cedarling denies the request. For those requests, compare token claims in `context.tokens` with the resource instead.
+
+Write such a `forbid` so that it cannot fail with an error, as the `has` checks do here: Cedar skips a policy that fails, and a skipped `forbid` denies nothing.
+
 ## Policy Introspection
 
 Cedarling also provides methods to discover which policies are potentially applicable to a given authorization request **without executing authorization**. This is useful for:
@@ -64934,10 +65089,10 @@ Cedarling also provides methods to discover which policies are potentially appli
 
 Two methods are available, corresponding to the two authorization methods:
 
-- `get_matching_policies_unsigned(principal, actions, resources)` — for unsigned authorization. `principal` is optional (pass `None`/`null`) to list policies that match on action and resource regardless of principal.
-- `get_matching_policies_multi_issuer(tokens, actions, resources)` — for multi-issuer authorization
+- `get_matching_policies_unsigned(principal, actions, resources)`: for `authorize`. `principal` is optional (pass `None`/`null`) to list policies that match on action and resource regardless of principal.
+- `get_matching_policies_multi_issuer(tokens, actions, resources)`: for multi-issuer authorization
 
-Both return a list of `PolicyMetadata` objects containing the policy `id`, `annotations`, and `source` code.
+Both return a list of `PolicyMetadata` objects containing the policy `id`, `annotations`, and `source` code. They search only the policy store, not [custom policies](#custom-policies-per-request).
 
 **Important:** These methods perform scope-level filtering only (principal type, action, resource type). Policies with `when`/`unless` body conditions cannot be pre-evaluated without full context, so the returned set is a superset of truly applicable policies.
 
@@ -65284,7 +65439,7 @@ These methods are called to create an authorization request, run authorization, 
 
 - `RequestUnsigned(principal, action, resource, context)`
 
-    Creates a `RequestUnsigned` object which contains inputs for Cedarling's unsigned authorization call.
+    Creates a `RequestUnsigned` object which contains inputs for the `authorize` call.
 
   - `principal`: Optional `EntityData`. When omitted, Cedarling evaluates the request with Cedar's partial evaluator. See [Optional principal and partial evaluation](./cedarling-authz.md#optional-principal-and-partial-evaluation).
 
@@ -65306,7 +65461,7 @@ These methods are called to create an authorization request, run authorization, 
 
 - `authorize(request)`
 
-    Runs unsigned authorization against the provided `RequestUnsigned` object. A trusted issuer is not required for this call.
+    Authorizes the provided `RequestUnsigned` object, with the principal supplied by the app. The principal is optional. See [Optional principal and partial evaluation](./cedarling-authz.md#optional-principal-and-partial-evaluation) for details. A trusted issuer is not required for this call.
 
     The old method names are deprecated since 2.8.0 and removed in 2.10.0:
 
@@ -65396,6 +65551,8 @@ for policy in &policies {
 These methods resolve the Cedar annotations (`@key("value")`) of specific policies by ID. The typical use is reading the annotations of the policies that determined an authorization decision: pass the policy IDs from the diagnostics.
 
 Policy IDs that are not present in the policy store are silently skipped. Resolve annotations promptly after the authorization call: a concurrent policy-store refresh may swap the store, in which case IDs from the previous store that no longer resolve are dropped from the result.
+
+These methods also skip the IDs of [custom policies](./cedarling-authz.md#custom-policies-per-request) that a Rust host passes with a request. Look those up with the methods of the same name on the `CustomPolicies` handle.
 
 - `annotations_map(policy_ids)`
 
@@ -65790,7 +65947,7 @@ See the complete [bootstrap properties reference](./cedarling-properties.md) for
 At startup, Cedarling fetches public keys from trusted identity providers (IDPs) defined in the [policy store](./cedarling-policy-store.md). These keys are used to validate the signature of incoming JWTs.
 
 !!! note "Running without trusted issuers"
-When `CEDARLING_JWT_SIG_VALIDATION` is enabled, if no trusted issuers (or local JWKS) are configured, Cedarling still starts and logs a **WARN** indicating that signed authorization is unavailable. Unsigned requests (`authorize`) continue to work, but any attempt to validate signed JWTs fails with `SignedAuthzUnavailable` until at least one trusted issuer or JWKS is configured. When `CEDARLING_JWT_SIG_VALIDATION` is disabled, this warning does not appear as signature validation is not required.
+When `CEDARLING_JWT_SIG_VALIDATION` is on and the configuration has no trusted issuers or local JWKS, Cedarling still starts and logs a **WARN** indicating that signed authorization is unavailable. Requests to `authorize` continue to work, but signed JWT validation fails with `SignedAuthzUnavailable` until the configuration includes at least one trusted issuer or local JWKS. When `CEDARLING_JWT_SIG_VALIDATION` is off, Cedarling does not log this warning because it does not require signature validation.
 
 ### Configuration
 
@@ -66166,29 +66323,30 @@ You can obtain the `request_id` from the result structure of the `authorize` or 
 /// interface for getting log entries from the storage
 pub trait LogStorage {
     /// Return logs and remove them from the storage
-    fn pop_logs(&self) -> Vec<serde_json::Value>;
+    fn pop_logs(&self) -> Vec<LogJson>;
 
     /// Get specific log entry
-    fn get_log_by_id(&self, id: &str) -> Option<serde_json::Value>;
+    fn get_log_by_id(&self, id: &str) -> Option<LogJson>;
 
     /// Returns a list of all log ids
     fn get_log_ids(&self) -> Vec<String>;
 
     /// Get logs by tag, like `log_kind` or `log level`.
     /// Tag can be `log_kind`, `log_level`.
-    fn get_logs_by_tag(&self, tag: &str) -> Vec<serde_json::Value>;
+    fn get_logs_by_tag(&self, tag: &str) -> Vec<LogJson>;
 
     /// Get logs by request_id.
     /// Return log entries that match the given request_id.
-    fn get_logs_by_request_id(&self, request_id: &str) -> Vec<serde_json::Value>;
+    fn get_logs_by_request_id(&self, request_id: &str) -> Vec<LogJson>;
 
     /// Get log by request_id and tag, like composite key `request_id` + `log_kind`.
     /// Tag can be `log_kind`, `log_level`.
     /// Return log entries that match the given request_id and tag.
-    fn get_logs_by_request_id_and_tag(&self, request_id: &str, tag: &str)
-    -> Vec<serde_json::Value>;
+    fn get_logs_by_request_id_and_tag(&self, request_id: &str, tag: &str) -> Vec<LogJson>;
 }
 ```
+
+`LogJson` is the JSON text of one log entry. Read it with `as_str()` or `into_string()`, or parse it with `to_value()`.
 
 ## Jans Lock Server
 
@@ -66229,8 +66387,7 @@ The JSON in this document is formatted for readability but is not prettified in 
 
 #### `authorize` example
 
-In the unsigned flow, `principal` contains the Cedar entity type names of each principal. The `tokens` field is omitted since no JWTs are involved.
-
+For `authorize`, `principal` contains the Cedar entity type names of each principal. Cedarling omits the `tokens` field because the method does not use JWTs.
 ```json
 {
     "id": "019394db-f52b-7b06-88b8-a288670a32c1",
@@ -66311,7 +66468,8 @@ In the multi-issuer flow, `principal` is empty (no principal entities are create
 * `policystore_id`: What policystore this Cedarling instance is using
 * `policystore_version`: What version of the policystore the Cedarling is using
 * `bundle_hash`: SHA-256 digest of the `.cjar` policy archive used to evaluate the decision, formatted as `sha256:<64 lowercase hex digits>`. Omitted when the policy store was loaded without an archive.
-* `principal`: List of principal entity type names used in the authorization request (e.g. `["Jans::User"]` for unsigned; empty `[]` for multi-issuer)
+* `custom_policies`: The [custom policies](./cedarling-authz.md#custom-policies-per-request) passed with the request, as `{ "set_id": "...", "hash": "sha256:<64 lowercase hex digits>" }`. The hash is the SHA-256 of the policy text, which identifies the version of the set. `bundle_hash` does not cover these policies. Omitted when the request had none.
+* `principal`: List of principal entity type names used in the authorization request (for example `["Jans::User"]` for `authorize`; empty `[]` for multi-issuer)
 * `diagnostics`: Summary of policies that contributed to the decision and any evaluation errors
 * `lock_client_id`: If this Cedarling has registered with a Lock Server, what is the client_id it received (omitted if not registered)
 * `action`: From the request
@@ -66716,7 +66874,7 @@ permit(
 ```go
 tokens := []cedarling_go.TokenInput{
     {
-        Mapping: "TradeAssociation::MemberToken",
+        Mapping: "TradeAssociation::Member_Token",
         Payload: memberToken,
     },
     {
@@ -66729,7 +66887,7 @@ request := cedarling_go.AuthorizeMultiIssuerRequest{
     Tokens: tokens,
     Action: `TradeAssociation::Action::"Vote"`,
     Resource: cedarling_go.EntityData{
-        CedarMapping: cedarling_go.CedarMapping{
+        CedarMapping: cedarling_go.CedarEntityMapping{
             EntityType: "TradeAssociation::Election",
             ID:         "election-2025",
         },
@@ -69182,7 +69340,7 @@ TRACE also uses two Lock properties: `CEDARLING_LOCK_LOG_CHANNEL_CAPACITY` is th
 ## authorize_multi_issuer method properties
 
 These properties are relevant only when using `authorize_multi_issuer` with signed JWT tokens from trusted identity providers. 
-Also called Token-based Access Control (TBAC). This is the recommended authorization method for most production deployments.
+Also called Token-based Access Control (TBAC).
 
 **JWT and cryptographic behavior:**
 
@@ -69305,6 +69463,10 @@ With metrics enabled, `operational_stats` counts each status as `trace.<status>`
 - `trace.chains_opened`: producer chains started again because Lock Server lost or did not accept the previous one.
 
 A counter appears only after it is first incremented.
+
+## Custom policies are not in a record
+
+A record identifies only the policy store. If a request had [custom policies](./cedarling-authz.md#custom-policies-per-request), evaluating it against the policy store alone can give a different decision. The [decision log](./cedarling-logs.md#decision-log) names the custom set.
 
 ## Tokens in a record
 
@@ -70033,14 +70195,14 @@ int main() {
 
 ## Authorization
 
-Cedarling provides two main authorization interfaces:
+Cedarling provides two authorization methods. Both return a decision for an action on a resource in a context. They differ in where the identity data comes from:
 
-- **Multi-Issuer Authorization**: Processes JWT tokens from multiple issuers. Token data is mapped to Cedar entities based on the token types declared in the policy store's [`trusted-issuers.json`](../reference/cedarling-policy-store.md#trusted-issuersjson).
-- **Unsigned Authorization**: Allows you to pass principals directly, bypassing tokens entirely. Useful for internal data or when tokens are not available.
+- [**Token-based authorization**](#token-based-authorization-multi-issuer): the app passes JSON Web Tokens (JWTs). The Cedarling validates them and maps them to Cedar entities under `context.tokens`.
+- [**`authorize`**](#authorize): the app passes the principal directly, for example a user from its own login or a workload or service without a token.
 
-### Multi-Issuer Authorization
+### Token-based authorization (multi-issuer)
 
-Use `cedarling_authorize_multi_issuer` when authorizing with JWT tokens:
+Use `cedarling_authorize_multi_issuer` with JWTs. Cedarling maps token data to Cedar entities based on the token types declared in the policy store's [`trusted-issuers.json`](../reference/cedarling-policy-store.md#trusted-issuersjson).
 
 **1. Define the request JSON:**
 
@@ -70076,7 +70238,7 @@ cedarling_free_result(&auth_result);
 
 See [Multi-Issuer Authorization](../reference/cedarling-multi-issuer.md) for more details.
 
-### Unsigned Authorization
+### `authorize`
 
 Use `cedarling_authorize` when you have custom principals (not derived from JWTs):
 
@@ -70450,7 +70612,7 @@ All functions in the Cedarling C library are thread-safe. Multiple threads can s
 
 **Cedarling** is a lightweight, embeddable Policy Decision Point (PDP) that enables fast, fine-grained, and decentralized access control across modern applications. Built on the Rust-based [Cedar](https://cedarpolicy.com/) engine, Cedarling is designed for both client-side and server-side use, supporting environments like browsers, mobile apps, cloud-native services, and API gateways.
 
-Cedarling supports both [Token-Based Access Control (TBAC)](../quick-start/cedarling-quick-start.md#implement-rbac-using-signed-tokens-tbac) using JWTs and unsigned authorization requests. In both cases, it enforces policies locally for low-latency and consistent Zero Trust security.
+Cedarling authorizes requests with or without tokens. The app either passes JWTs that Cedarling validates ([Token-Based Access Control (TBAC)](../quick-start/cedarling-quick-start.md#implement-rbac-using-signed-tokens-tbac)), or supplies the principal itself ([RBAC with `authorize`](../quick-start/cedarling-quick-start.md#implement-rbac-using-authorize)). In both cases, Cedarling evaluates policies locally, without a network call.
 
 You can integrate Cedarling into your application using the following language libraries:
 
@@ -70616,21 +70778,21 @@ When using Cedarling, **Action** and **Resource** are typically defined in the [
 
 Cedarling provides two authorization methods. Not sure which to use? See the [quick start decision guide](../reference/cedarling-authz.md#which-authorization-method-should-i-use).
 
-**Multi-Issuer Authorization (Token-based) — Recommended**
+**Multi-Issuer Authorization (Token-based)**
 
 - Uses `authorize_multi_issuer` to process JWT tokens from multiple issuers.
 - Token data is mapped to Cedar entities based on the token types declared in the policy store's [`trusted-issuers.json`](../reference/cedarling-policy-store.md#trusted-issuersjson).
 - Authorization decisions are made based on context values derived from token payloads.
-- **Recommended for most production deployments** where you have JWT tokens from trusted identity providers.
+- Use when you have JWT tokens from trusted identity providers.
 
 [More information](../reference/cedarling-multi-issuer.md)
 
-**Unsigned Authorization**
+**Authorization (`authorize`)**
 
 - Uses `authorize` to accept a **Principal** directly without requiring JWTs.
 - The **Context** is passed in as-is in a map-like structure.
 - The principal is optional. When omitted, Cedarling runs Cedar's partial evaluator, allowing policies that don't depend on the principal to resolve, and failing closed on residuals. See [Optional principal and partial evaluation](../reference/cedarling-authz.md#optional-principal-and-partial-evaluation).
-- Use when your application has already authenticated the principal, for testing, or for service-to-service calls with upstream verification.
+- Use when your app authenticates the principal itself, when the principal is a workload or service without a token, or when tokens were already validated upstream.
 
 See the language-specific tutorials for detailed examples of both authorization methods:
 
@@ -70852,8 +71014,8 @@ Cedarling supports logging of both **decision** and **system** events, useful fo
 
 You're now ready to dive deeper into Cedarling. From here, you could either:
 
-- See how you can use [RBAC with Cedarling using signed tokens (TBAC)](../quick-start/cedarling-quick-start.md#implement-rbac-using-signed-tokens-tbac) — the recommended starting point.
-- Explore how to use [Cedarling's Unsigned interface](../quick-start/cedarling-quick-start.md#implement-rbac-using-application-asserted-identity) for custom auth flows or testing.
+- See how you can use [RBAC with Cedarling using signed tokens (TBAC)](../quick-start/cedarling-quick-start.md#implement-rbac-using-signed-tokens-tbac).
+- See how you can use [RBAC with Cedarling using `authorize`](../quick-start/cedarling-quick-start.md#implement-rbac-using-authorize).
 - Use the [Cedarling Sidecar](../sidecar/cedarling-sidecar-overview.md) for a quick, zero-code deployment.
 - Learn more about [why Cedarling exists](../README.md#why-zero-trust-needs-cedarlings) and the problems it solves.
 
@@ -71029,130 +71191,22 @@ See [Policy Store Formats](../reference/cedarling-policy-store.md#policy-store-f
 
 ### Authorization
 
-Cedarling provides two main interfaces for performing authorization checks:
+Cedarling provides two authorization methods. Both return an allow or deny decision for an action on a resource in a context. They differ in where the identity data comes from:
 
-- [**Multi-Issuer Authorization**](#multi-issuer-authorization) processes JWT tokens from multiple issuers. Token data is mapped to Cedar entities based on the token types declared in the policy store's [`trusted-issuers.json`](../reference/cedarling-policy-store.md#trusted-issuersjson).
-- [**Unsigned Authorization**](#unsigned-authorization) allows you to pass a principal directly, bypassing tokens entirely. This is useful when you need to authorize based on internal application data.
+- [**Token-based authorization**](#token-based-authorization-multi-issuer): the app passes JSON Web Tokens (JWTs). The Cedarling validates them and maps them to Cedar entities under `context.tokens`.
+- [**`authorize`**](#authorize): the app passes the principal directly, for example a user from its own login or a workload or service without a token.
 
-#### Multi-Issuer Authorization
+#### Token-based authorization (multi-issuer)
 
-**1. Define the resource:**
-
-```go
-resource := cedarling_go.EntityData{
-    CedarMapping: cedarling_go.CedarMapping{
-        EntityType: "Jans::Issue",
-        ID:         "random_id",
-    },
-    Payload: map[string]any{
-        "org_id":  "some_long_id",
-        "country": "US",
-    },
-}
-```
-
-**2. Define the action:**
-
-```go
-action := `Jans::Action::"Update"`
-```
-
-**3. Build the request with tokens:**
-
-```go
-tokens := []cedarling_go.TokenInput{
-    {Mapping: "Jans::Access_token", Payload: "your.jwt.token"},
-    {Mapping: "Jans::Id_token", Payload: "your.id.token"},
-}
-
-request := cedarling_go.AuthorizeMultiIssuerRequest{
-    Tokens:   tokens,
-    Action:   action,
-    Resource: resource,
-}
-```
-
-**4. Authorize:**
-
-```go
-result, err := instance.AuthorizeMultiIssuer(request)
-if err != nil {
-    // Handle error
-}
-
-if result.Decision {
-    fmt.Println("Access granted")
-} else {
-    fmt.Println("Access denied")
-}
-```
-
-See [Multi-Issuer Authorization](../reference/cedarling-multi-issuer.md) for more details.
-
-#### Unsigned Authorization
-
-In unsigned authorization, you pass a Principal directly, without relying on tokens. This can be useful when the application needs to perform authorization based on internal data, or when token-based data is not available. The principal is optional — set it to `nil` to evaluate the request with partial evaluation.
-
-**1. Define the principal:**
-
-```go
-principal := &cedarling_go.EntityData{
-    CedarMapping: cedarling_go.CedarMapping{
-        EntityType: "Jans::User",
-        ID:         "random_id",
-    },
-    Payload: map[string]any{
-        "role":    []string{"admin"},
-        "country": "US",
-        "sub":     "random_sub",
-    },
-}
-```
-
-**2. Build the request:**
-
-```go
-request := cedarling_go.RequestUnsigned{
-    Principal: principal,
-    Action:    `Jans::Action::"Update"`,
-    Resource:  resource, // From previous example
-}
-```
-
-**3. Authorize:**
-
-```go
-result, err := instance.Authorize(request)
-if err != nil {
-    // Handle error
-}
-if result.Decision {
-   fmt.Println("Access granted")
-} else {
-    fmt.Println("Access denied")
-}
-```
-
-#### Multi-Issuer Authorization
-
-Multi-issuer authorization allows you to make authorization decisions based on multiple JWT tokens from different issuers in a single request without requiring traditional User/Workload principals.
+Use `AuthorizeMultiIssuer` with JWTs. Cedarling maps token data to Cedar entities based on the token types declared in the policy store's [`trusted-issuers.json`](../reference/cedarling-policy-store.md#trusted-issuersjson). Cedarling does not build a principal entity. Policies read each token from `context.tokens.{issuer}_{token_type}`.
 
 **1. Create tokens with explicit type mappings:**
 
 ```go
 tokens := []cedarling_go.TokenInput{
-    {
-        Mapping: "Jans::Access_Token",
-        Payload: "eyJhbGciOiJIUzI1NiIs...",
-    },
-    {
-        Mapping: "Jans::Id_Token",
-        Payload: "eyJhbGciOiJFZERTQSIs...",
-    },
-    {
-        Mapping: "Acme::DolphinToken",  // Custom token type
-        Payload: "ey1b6cfMef21084633a7...",
-    },
+    {Mapping: "Jans::Access_token", Payload: "your.jwt.token"},
+    {Mapping: "Jans::Id_token", Payload: "your.id.token"},
+    {Mapping: "Acme::DolphinToken", Payload: "your.custom.token"}, // Custom token type
 }
 ```
 
@@ -71160,7 +71214,7 @@ tokens := []cedarling_go.TokenInput{
 
 ```go
 resource := cedarling_go.EntityData{
-    CedarMapping: cedarling_go.CedarMapping{
+    CedarMapping: cedarling_go.CedarEntityMapping{
         EntityType: "Jans::Document",
         ID:         "doc_123",
     },
@@ -71171,7 +71225,7 @@ resource := cedarling_go.EntityData{
 }
 ```
 
-**3. Build the multi-issuer request:**
+**3. Build the request:**
 
 ```go
 request := cedarling_go.AuthorizeMultiIssuerRequest{
@@ -71190,7 +71244,6 @@ request := cedarling_go.AuthorizeMultiIssuerRequest{
 ```go
 result, err := instance.AuthorizeMultiIssuer(request)
 if err != nil {
-    // Handle error
     fmt.Printf("Authorization failed: %v\n", err)
     return
 }
@@ -71198,31 +71251,19 @@ if err != nil {
 if result.Decision {
     fmt.Println("Access granted")
     fmt.Printf("Request ID: %s\n", result.RequestID)
-
-    // Access detailed Cedar response
     fmt.Printf("Cedar decision: %s\n", result.Response.Decision().ToString())
-
-    // Get diagnostic information
-    diagnostics := result.Response.Diagnostics()
-    if len(diagnostics.Reason()) > 0 {
-        fmt.Printf("Policies used: %v\n", diagnostics.Reason())
+    if len(result.Response.Reason()) > 0 {
+        fmt.Printf("Policies used: %v\n", result.Response.Reason())
     }
-    if len(diagnostics.Errors()) > 0 {
-        fmt.Printf("Errors: %v\n", diagnostics.Errors())
+    if len(result.Response.Errors()) > 0 {
+        fmt.Printf("Errors: %v\n", result.Response.Errors())
     }
 } else {
     fmt.Println("Access denied")
 }
 ```
 
-**Key differences from standard authorization:**
-
-- No User/Workload principals - authorization based purely on token entities
-- Supports multiple tokens from different issuers in a single request
-- Tokens referenced in policies as `context.tokens.{issuer}_{token_type}`
-- Custom token types supported via `Mapping` field
-
-**Policy Example for Multi-Issuer:**
+**Policy example:**
 
 ```cedar
 // Require token from specific issuer with claim
@@ -71248,6 +71289,52 @@ permit(
   context has tokens.company_access_token &&
   context.tokens.company_access_token.hasTag("employee_id")
 };
+```
+
+See [Multi-Issuer Authorization](../reference/cedarling-multi-issuer.md) for more details.
+
+#### `authorize`
+
+With `Authorize`, you pass a Principal directly. Use it when the app authenticates the principal itself, or when the principal is a workload or service without a token. The principal is optional: set it to `nil` to process the request with partial evaluation.
+
+**1. Define the principal:**
+
+```go
+principal := &cedarling_go.EntityData{
+    CedarMapping: cedarling_go.CedarEntityMapping{
+        EntityType: "Jans::User",
+        ID:         "random_id",
+    },
+    Payload: map[string]any{
+        "role":    []string{"admin"},
+        "country": "US",
+        "sub":     "random_sub",
+    },
+}
+```
+
+**2. Build the request:**
+
+```go
+request := cedarling_go.RequestUnsigned{
+    Principal: principal,
+    Action:    `Jans::Action::"Update"`,
+    Resource:  resource, // From previous example
+}
+```
+
+**3. Run the authorization request:**
+
+```go
+result, err := instance.Authorize(request)
+if err != nil {
+    // Handle error
+}
+if result.Decision {
+   fmt.Println("Access granted")
+} else {
+    fmt.Println("Access denied")
+}
 ```
 
 #### Batch Authorization
@@ -71445,12 +71532,12 @@ See [Policy Store Formats](../reference/cedarling-policy-store.md#policy-store-f
 
 ### Authorization
 
-Cedarling provides authorization interfaces for evaluating access requests based on a principal (entity), action, resource, and context.
+Cedarling provides two authorization methods. Both return a decision for an action on a resource in a context. They differ in where the identity data comes from:
 
-- [**Token-Based Authorization**](#token-based-authorization-multi-issuer) is the standard method where principals are extracted from JSON Web Tokens (JWTs), typically used in scenarios where you have existing user authentication and authorization data encapsulated in tokens.
-- [**Unsigned Authorization**](#unsigned-authorization) allows you to pass principals directly without JWTs. This is useful when you need to authorize based on internal application data.
+- [**Token-based authorization**](#token-based-authorization-multi-issuer): the app passes JSON Web Tokens (JWTs). The Cedarling validates them and maps them to Cedar entities under `context.tokens`.
+- [**`authorize`**](#authorize): the app passes the principal directly, for example a user from its own login or a workload or service without a token.
 
-#### Token-Based Authorization (Multi-Issuer)
+#### Token-based authorization (multi-issuer)
 
 For token-based authorization, use `authorizeMultiIssuer` which processes JWT tokens and maps them to Cedar entities based on the token types declared in your policy store's [`trusted-issuers.json`](../reference/cedarling-policy-store.md#trusted-issuersjson).
 
@@ -71514,9 +71601,9 @@ if(result.getDecision()) {
 
 See [Multi-Issuer Authorization](../reference/cedarling-multi-issuer.md) for more details.
 
-#### Unsigned Authorization
+#### `authorize`
 
-For unsigned authorization, use `authorize` (JSON principal string, nullable for no asserted principal) or `authorizeEntity` (optional `EntityData`) directly without JWTs.
+To pass the principal directly, use `authorize` (JSON principal string, or `null` for no principal) or `authorizeEntity` (optional `EntityData`).
 
 **1. Define the resource:**
 
@@ -71558,7 +71645,7 @@ EntityData principal =
         .put("client_id", "my_client")
         .toString());
 // Or pass null to `authorizeEntity` / null principal JSON to `authorize`
-// when using partial evaluation without an asserted principal.
+// when using partial evaluation without a principal.
 ```
 
 **5. Authorize**
@@ -71622,7 +71709,7 @@ Defined APIs are listed in the [Cedarling Java API documentation](https://jansse
 ## See Also
 
 - [Cedarling TBAC quickstart](../quick-start/cedarling-quick-start.md#implement-rbac-using-signed-tokens-tbac)
-- [Cedarling Unsigned quickstart](../quick-start/cedarling-quick-start.md#implement-rbac-using-application-asserted-identity)
+- [Cedarling `authorize` quickstart](../quick-start/cedarling-quick-start.md#implement-rbac-using-authorize)
 
 # Using Cedarling WebAssembly (WASM) in JavaScript
 
@@ -71644,9 +71731,9 @@ npm install @janssenproject/cedarling_wasm
 <span id="usage"></span>
 <span id="authorization"></span>
 
-## Unsigned authorization
+## Authorization (`authorize`)
 
-Save this as `unsigned.mjs`. Its inline YAML defines a policy store with a single
+Save this as `authorize.mjs`. Its inline YAML defines a policy store with a single
 policy that lets Alice read `document-1`. The loop asks Cedarling whether she can
 read each of two documents.
 
@@ -71718,7 +71805,7 @@ try {
 }
 ```
 
-Run `node unsigned.mjs`. You'll see `document-1 allow` and `document-2 deny`,
+Run `node authorize.mjs`. You'll see `document-1 allow` and `document-2 deny`,
 each followed by `Request has logs: true`. Both calls succeeded. Cedarling
 denied the second request because no policy lets Alice read that document.
 The binding takes JSON text. An invalid request rejects the promise, while a
@@ -71738,7 +71825,7 @@ entity type and `payload` holds the JWT.
 
 Save [demo-issuers.mjs](../../assets/cedarling/wasm/demo-issuers.mjs){: download }
 and [signed-policy.yml](../../assets/cedarling/wasm/signed-policy.yml){: download }
-alongside `unsigned.mjs`. The demo runs both issuers on a local HTTP server.
+alongside `authorize.mjs`. The demo runs both issuers on a local HTTP server.
 Each gets its own signing key and issues a token that lasts five minutes.
 Cedarling reads each issuer's discovery document, fetches its public key, and
 checks the token's signature. In your application, use your identity providers'
@@ -71887,7 +71974,7 @@ excluded at least one token.
 
 A batch lets you check several actions or resources for the same principal or
 set of tokens. To try it with Alice's two documents, add this code inside the
-outer `try` in the unsigned example.
+outer `try` in `authorize.mjs`.
 
 ```js
 const items = [readDocument("document-1"), readDocument("document-2")];
@@ -71950,7 +72037,7 @@ console.log(cedarling.isTrustedIssuerLoadedByIss(demo.origin + "/Acme"));
 
 ## Logging
 
-The unsigned example keeps logs in memory. Use `request_id` to find the
+The `authorize.mjs` example keeps logs in memory. Use `request_id` to find the
 records for one decision, or a log ID to look up one record. Call `popLogs()`
 when you're ready to collect and clear everything the logger still holds.
 
@@ -72269,14 +72356,14 @@ See [Policy Store Formats](../reference/cedarling-policy-store.md#policy-store-f
 
 ### Authorization
 
-Cedarling provides authorization interfaces for evaluating access requests based on a principal (entity), action, resource, and context.
+Cedarling provides two authorization methods. Both return a decision for an action on a resource in a context. They differ in where the identity data comes from:
 
-- [**Token-Based Authorization**](#token-based-authorization-multi-issuer) is the standard method where principals are extracted from JSON Web Tokens (JWTs), typically used in scenarios where you have existing user authentication and authorization data encapsulated in tokens.
-- [**Unsigned Authorization**](#unsigned-authorization) allows you to pass principals directly without JWTs. This is useful when you need to authorize based on internal application data.
+- [**Token-based authorization**](#token-based-authorization-multi-issuer): the app passes JSON Web Tokens (JWTs). The Cedarling validates them and maps them to Cedar entities under `context.tokens`.
+- [**`authorize`**](#authorize): the app passes the principal directly, for example a user from its own login or a workload or service without a token.
 
 ---
 
-#### Token-Based Authorization (Multi-Issuer)
+#### Token-based authorization (multi-issuer)
 
 For token-based authorization, use `authorizeMultiIssuer` which processes JWT tokens and maps them to Cedar entities based on the token types declared in your policy store's [`trusted-issuers.json`](../reference/cedarling-policy-store.md#trusted-issuersjson).
 
@@ -72341,9 +72428,9 @@ See [Multi-Issuer Authorization](../reference/cedarling-multi-issuer.md) for mor
 
 ---
 
-#### Unsigned Authorization
+#### `authorize`
 
-For unsigned authorization, use `authorize` (JSON principal string, nullable for no asserted principal) or `authorizeEntity` (optional `EntityData`) directly without JWTs.
+To pass the principal directly, use `authorize` (JSON principal string, or `null` for no principal) or `authorizeEntity` (optional `EntityData`).
 
 **1. Define the resource**
 
@@ -72387,7 +72474,7 @@ val principal = EntityData.Companion.fromJson(
         .toString()
 )
 // Pass null to authorizeEntity / null principal JSON to authorize
-// for partial evaluation without an asserted principal.
+// for partial evaluation without a principal.
 ```
 
 **5. Authorize**
@@ -72460,7 +72547,7 @@ Defined APIs are listed in the [Cedarling Java API documentation](https://jansse
 ## See Also
 
 - [Cedarling TBAC quickstart](../quick-start/cedarling-quick-start.md#implement-rbac-using-signed-tokens-tbac)
-- [Cedarling Unsigned quickstart](../quick-start/cedarling-quick-start.md#implement-rbac-using-application-asserted-identity)
+- [Cedarling `authorize` quickstart](../quick-start/cedarling-quick-start.md#implement-rbac-using-authorize)
 - [Getting Started with Cedarling Java](./java.md)
 
 # Getting Started with Cedarling Python
@@ -72582,18 +72669,18 @@ See [Policy Store Formats](../reference/cedarling-policy-store.md#policy-store-f
 
 ### Authorization
 
-Cedarling provides two main interfaces for performing authorization checks: **Token-Based Authorization** and **Unsigned Authorization**. Both methods involve evaluating access requests based on various factors, including principals (entities), actions, resources, and context. The difference lies in how the Principals are provided.
+Cedarling provides two authorization methods. Both return a decision for an action on a resource in a context. They differ in where the identity data comes from:
 
-- [**Token-Based Authorization**](#token-based-authorization-multi-issuer) is the standard method where principals are extracted from JSON Web Tokens (JWTs), typically used in scenarios where you have existing user authentication and authorization data encapsulated in tokens.
-- [**Unsigned Authorization**](#unsigned-authorization) allows you to pass principals directly, bypassing tokens entirely. This is useful when you need to authorize based on internal application data, or when tokens are not available.
+- [**Token-based authorization**](#token-based-authorization-multi-issuer): the app passes JSON Web Tokens (JWTs). The Cedarling validates them and maps them to Cedar entities under `context.tokens`.
+- [**`authorize`**](#authorize): the app passes the principal directly, for example a user from its own login or a workload or service without a token.
 
-#### Token-Based Authorization (Multi-Issuer)
+#### Token-based authorization (multi-issuer)
 
-For token-based authorization, use `authorize_multi_issuer` which processes JWT tokens and maps them to Cedar entities based on the token types declared in your policy store's [`trusted-issuers.json`](../reference/cedarling-policy-store.md#trusted-issuersjson).
+For token-based authorization, use `authorize_multi_issuer`. It validates JWTs from one or more issuers and maps them to Cedar entities based on the token types declared in your policy store's [`trusted-issuers.json`](../reference/cedarling-policy-store.md#trusted-issuersjson). Cedarling does not build a principal entity. Policies read each token from `context.tokens.{issuer}_{token_type}`.
 
 **1. Prepare tokens**
 
-Tokens are provided as a list of `TokenInput` objects:
+Provide tokens as a list of `TokenInput` objects. For each token, `mapping` sets the Cedar entity type, including custom token types:
 
 ```py
 from cedarling_python import TokenInput
@@ -72601,6 +72688,7 @@ from cedarling_python import TokenInput
 tokens = [
     TokenInput(mapping="Jans::Access_token", payload="<access_token_jwt>"),
     TokenInput(mapping="Jans::Id_token", payload="<id_token_jwt>"),
+    TokenInput(mapping="Acme::DolphinToken", payload="<custom_token_jwt>"),
 ]
 ```
 
@@ -72647,13 +72735,19 @@ request = AuthorizeMultiIssuerRequest(
     context=context
 )
 result = cedarling.authorize_multi_issuer(request)
+
+if result.is_allowed():
+    print("Access allowed")
+    print(f"Request ID: {result.request_id()}")
+else:
+    print("Access denied")
 ```
 
 See [Multi-Issuer Authorization](../reference/cedarling-multi-issuer.md) for more details.
 
-#### Unsigned Authorization
+#### `authorize`
 
-In unsigned authorization, you pass a Principal directly, without relying on tokens. This can be useful when the application needs to perform authorization based on internal data, or when token-based data is not available. The principal is optional — pass `None` to run the request with partial evaluation. If partial evaluation leaves unresolved residuals (i.e. the decision cannot be fully determined without a concrete principal), the request is **denied** (fail-closed). The unresolved residuals are surfaced in the diagnostics of the authorization result, so you can inspect which policies could not be evaluated to understand why the request was denied.
+With `authorize`, you pass a Principal directly. Use it when the app authenticates the principal itself, or when the principal is a workload or service without a token. The principal is optional: pass `None` to run the request with partial evaluation. If partial evaluation leaves unresolved residuals (Cedarling cannot fully determine the decision without a concrete principal), Cedarling denies the request (fail-closed). The authorization result diagnostics include the unresolved residuals, so you can identify the unresolved policies and understand why Cedarling denied the request.
 
 **1. Define the Principal**
 
@@ -72729,94 +72823,15 @@ Finally, call the `authorize` function to check whether the principal is allowed
 result = cedarling.authorize(request)
 ```
 
-#### Multi-Issuer Authorization
+**Key differences between authorization methods**:
 
-Multi-issuer authorization allows you to make authorization decisions based on multiple JWT tokens from different issuers without requiring traditional User/Workload principals.
-
-**1. Create Tokens**
-
-```py
-from cedarling_python import TokenInput
-
-tokens = [
-  TokenInput(
-    mapping="Jans::Access_Token",
-    payload="<access_token_jwt>"
-  ),
-  TokenInput(
-    mapping="Jans::Id_Token",
-    payload="<id_token_jwt>"
-  ),
-  TokenInput(
-    mapping="Acme::DolphinToken",  # Custom token type
-    payload="<custom_token_jwt>"
-  )
-]
-```
-
-**2. Define the Resource**
-
-```py
-resource = EntityData(
-  cedar_entity_mapping=CedarEntityMapping(
-    entity_type="Jans::Document",
-    id="doc_123"
-  ),
-  owner="alice@example.com",
-  classification="confidential"
-)
-```
-
-**3. Define the Action**
-
-```py
-action = 'Jans::Action::"Read"'
-```
-
-**4. Define Context**
-
-```py
-context = {
-  "ip_address": "54.9.21.201",
-  "time": int(time.time())
-}
-```
-
-**5. Build the Request**
-
-```py
-from cedarling_python import AuthorizeMultiIssuerRequest
-
-request = AuthorizeMultiIssuerRequest(
-  tokens=tokens,
-  action=action,
-  resource=resource,
-  context=context
-)
-```
-
-**6. Perform Authorization**
-
-```py
-result = cedarling.authorize_multi_issuer(request)
-
-# Check decision
-if result.decision:
-  print("Access allowed")
-  print(f"Request ID: {result.request_id}")
-else:
-  print("Access denied")
-```
-
-**Key Differences between authorization methods**:
-
-| Feature         | authorize                              | authorize_multi_issuer                    |
-| --------------- | ----------------------------------------------- | ----------------------------------------- |
-| Principal Model | Directly provided entities                      | Token-derived (from `trusted-issuers.json`) |
-| Token Sources   | No tokens required                              | Multiple issuers supported                |
-| Result Type     | `AuthorizeResult`                               | `MultiIssuerAuthorizeResult`              |
-| Decision Access | `result.decision`, `result.response`            | `result.decision` (boolean)               |
-| Use Case        | Internal data, custom principals                | Federation, OIDC, multi-org access        |
+| Feature         | `authorize`                                     | `authorize_multi_issuer`                   |
+| --------------- | ----------------------------------------------- | ------------------------------------------ |
+| Identity data   | Principal entity supplied by the app            | Validated tokens in `context.tokens`       |
+| Token sources   | No tokens required                              | One or more trusted issuers                |
+| Result type     | `AuthorizeResult`                               | `MultiIssuerAuthorizeResult`               |
+| Decision access | `result.is_allowed()`, `result.response`        | `result.is_allowed()`, `result.response()` |
+| Use case        | Users the app authenticates, and workloads or services without tokens | Federation, OIDC, multi-org access |
 
 #### Batch Authorization
 
@@ -72863,9 +72878,9 @@ logs: dict = cedarling.get_log_by_id(request_id)
 ## See Also
 
 - [Cedarling TBAC quickstart](../quick-start/cedarling-quick-start.md#implement-rbac-using-signed-tokens-tbac)
-- [Cedarling Unsigned quickstart](../quick-start/cedarling-quick-start.md#step-1-create-the-cedar-policy-and-schema)
+- [Cedarling `authorize` quickstart](../quick-start/cedarling-quick-start.md#implement-rbac-using-authorize)
 - [Cedarling Sidecar Tutorial](../sidecar/cedarling-sidecar-tutorial.md)
-- [Multi-Issuer Authorization Details](../reference/cedarling-authz.md#multi-issuer-authorization-authorize_multi_issuer-recommended)
+- [Multi-Issuer Authorization Details](../reference/cedarling-authz.md#multi-issuer-authorization-authorize_multi_issuer)
 
 # Getting Started with Cedarling in a Rust app
 
@@ -72981,12 +72996,12 @@ See [Policy Store Formats](../reference/cedarling-policy-store.md#policy-store-f
 
 ### Authorization
 
-Cedarling provides two main interfaces for performing authorization checks: **Token-Based Authorization** and **Unsigned Authorization**. Both methods involve evaluating access requests based on various factors, including principals (entities), actions, resources, and context. The difference lies in how the Principals are provided.
+Cedarling provides two authorization methods. Both return a decision for an action on a resource in a context. They differ in where the identity data comes from:
 
-- [**Token-Based Authorization**](#token-based-authorization-multi-issuer) is the standard method where principals are extracted from JSON Web Tokens (JWTs), typically used in scenarios where you have existing user authentication and authorization data encapsulated in tokens.
-- [**Unsigned Authorization**](#unsigned-authorization) allows you to pass principals directly, bypassing tokens entirely. This is useful when you need to authorize based on internal application data, or when tokens are not available.
+- [**Token-based authorization**](#token-based-authorization-multi-issuer): the app passes JSON Web Tokens (JWTs). The Cedarling validates them and maps them to Cedar entities under `context.tokens`.
+- [**`authorize`**](#authorize): the app passes the principal directly, for example a user from its own login or a workload or service without a token.
 
-#### Token-Based Authorization (Multi-Issuer)
+#### Token-based authorization (multi-issuer)
 
 For token-based authorization, use `authorize_multi_issuer` which processes JWT tokens and maps them to Cedar entities.
 
@@ -73037,13 +73052,15 @@ let context = json!({});
 **5. Build and execute the request**
 
 ```rust
-use cedarling::AuthorizeMultiIssuerRequest;
+use cedarling::{AuthorizeMultiIssuerRequest, AuthorizeOptions};
 
 let request = AuthorizeMultiIssuerRequest {
     tokens,
     action,
     resource,
     context: Some(context),
+    options: AuthorizeOptions::default(),
+    custom_policies: None,
 };
 
 let result = cedarling.authorize_multi_issuer(request).await?;
@@ -73056,9 +73073,9 @@ match result.decision {
 
 See [Multi-Issuer Authorization](../reference/cedarling-multi-issuer.md) for more details.
 
-#### Unsigned Authorization
+#### `authorize`
 
-In unsigned authorization, you pass a Principal directly, without relying on tokens. This can be useful when the application needs to perform authorization based on internal data, or when token-based data is not available. The principal is optional — pass `None` to evaluate the request with partial evaluation.
+With `authorize`, you pass a Principal directly. Use it when the app authenticates the principal itself, or when the principal is a workload or service without a token. The principal is optional: pass `None` to run the request with partial evaluation.
 
 **1. Define the Principal**
 
@@ -73139,6 +73156,8 @@ let request = RequestUnsigned {
     action,
     resource,
     context,
+    options: AuthorizeOptions::default(),
+    custom_policies: None,
 };
 ```
 
@@ -73192,13 +73211,18 @@ for (i, r) in response.results.iter().enumerate() {
 
 For multi-issuer, swap `BatchAuthorizeUnsignedRequest::new(Some(principal), items)` for `BatchAuthorizeMultiIssuerRequest::new(tokens, items)` and call `authorize_multi_issuer_batch`. See [Batch Authorization](../reference/cedarling-authz.md#batch-authorization) for the request / response shape, failure model, and `BatchItemError` variant list.
 
+#### Custom policies
+
+To add policies to one request, for example the rules of one tenant, compile them with `CustomPolicies::compile` and set `custom_policies`. See [Custom policies per request](../reference/cedarling-authz.md#custom-policies-per-request).
+
 ### Logging
 
 The logs could be retrieved using the `pop_logs` function.
 
 ```rust
-let logs = cedarling.pop_logs();
-println!("{:#?}", logs);
+for log in cedarling.pop_logs() {
+    println!("{}", log.as_str());
+}
 ```
 
 For more detailed logging capabilities, see the [Cedarling Rust Developer Guide](../developer/cedarling-rust.md).
@@ -73220,7 +73244,7 @@ For a narrative walkthrough of the core types, see the
 
 - [Cedarling Rust Developer Guide](../developer/cedarling-rust.md)
 - [Cedarling TBAC quickstart](../quick-start/cedarling-quick-start.md#implement-rbac-using-signed-tokens-tbac)
-- [Cedarling Unsigned quickstart](../quick-start/cedarling-quick-start.md#implement-rbac-using-application-asserted-identity)
+- [Cedarling `authorize` quickstart](../quick-start/cedarling-quick-start.md#implement-rbac-using-authorize)
 - [Cedarling Sidecar Tutorial](../sidecar/cedarling-sidecar-tutorial.md)
 
 # Getting Started with Cedarling Swift
@@ -73350,14 +73374,14 @@ See [Policy Store Formats](../reference/cedarling-policy-store.md#policy-store-f
 
 ### Authorization
 
-Cedarling provides authorization interfaces for evaluating access requests based on a principal (entity), action, resource, and context.
+Cedarling provides two authorization methods. Both return a decision for an action on a resource in a context. They differ in where the identity data comes from:
 
-- [**Token-Based Authorization**](#token-based-authorization-multi-issuer) is the standard method where principals are extracted from JSON Web Tokens (JWTs), typically used in scenarios where you have existing user authentication and authorization data encapsulated in tokens.
-- [**Unsigned Authorization**](#unsigned-authorization) allows you to pass principals directly without JWTs. This is useful when you need to authorize based on internal application data.
+- [**Token-based authorization**](#token-based-authorization-multi-issuer): the app passes JSON Web Tokens (JWTs). The Cedarling validates them and maps them to Cedar entities under `context.tokens`.
+- [**`authorize`**](#authorize): the app passes the principal directly, for example a user from its own login or a workload or service without a token.
 
 ---
 
-#### Token-Based Authorization (Multi-Issuer)
+#### Token-based authorization (multi-issuer)
 
 For token-based authorization, use `authorizeMultiIssuer` which processes JWT tokens and maps them to Cedar entities based on the token types declared in your policy store's [`trusted-issuers.json`](../reference/cedarling-policy-store.md#trusted-issuersjson).
 
@@ -73429,9 +73453,9 @@ See [Multi-Issuer Authorization](../reference/cedarling-multi-issuer.md) for mor
 
 ---
 
-#### Unsigned Authorization
+#### `authorize`
 
-For unsigned authorization, use `authorize` directly without JWTs. The principal is an optional `EntityData`; pass `nil` for no asserted principal.
+To pass the principal directly, use `authorize`. The principal is an optional `EntityData`. Pass `nil` for no principal.
 
 **1. Define the resource**
 
@@ -73534,7 +73558,7 @@ let systemLogs: [String] = adapter.getLogsByTag(tag: "System")
 
 - [Using Pre-Built iOS Release Assets](../developer/mobile-apps/cedarling-ios.md#using-pre-built-ios-release-assets)
 - [Cedarling TBAC quickstart](../quick-start/cedarling-quick-start.md#implement-rbac-using-signed-tokens-tbac)
-- [Cedarling Unsigned quickstart](../quick-start/cedarling-quick-start.md#implement-rbac-using-application-asserted-identity)
+- [Cedarling `authorize` quickstart](../quick-start/cedarling-quick-start.md#implement-rbac-using-authorize)
 
 ## bootstrap.json
 
@@ -74479,7 +74503,7 @@ This installation uses Gluu Testing certificate.
 ### Download Installer
 
 ```
-wget https://raw.githubusercontent.com/JanssenProject/jans/nightly/jans-linux-setup/jans_setup/install.py -O install.py
+wget https://raw.githubusercontent.com/JanssenProject/jans/vreplace-janssen-version/jans-linux-setup/jans_setup/install.py -O install.py
 ```
 
 ### Execute Installer
@@ -75420,7 +75444,7 @@ The Cedarling performs other tasks associated with a Policy Decision Point, or "
 * `authz`: Policy evaluation logic
 * `bootstrap_config`: Loads config structs via Serde::Deserialize
 * `common`: Shared data structures across the app
-* `entity_builder`: Builds Cedar entities from JWTs or manually for unsigned auth
+* `entity_builder`: Builds Cedar entities from JWTs or from entity data the app supplies
 * `http`: HTTP helpers (multi-target safe)
 * `init`: Initializes the services using the bootstrap configs
 * `jwt`: JWT parsing and validation
@@ -78466,7 +78490,7 @@ The Janssen Authorization Server uses **interception scripts** to enable you to 
 
 ## Configuration Prerequisites
 - A Janssen Authorization Server installation
-- [Client Registration script](https://github.com/JanssenProject/jans/blob/nightly/jans-linux-setup/jans_setup/openbanking/static/extension/client_registration/Registration.py) - included in the default Janssen OpenBanking distribution
+- [Client Registration script](https://github.com/JanssenProject/jans/blob/vreplace-janssen-version/jans-linux-setup/jans_setup/openbanking/static/extension/client_registration/Registration.py) - included in the default Janssen OpenBanking distribution
 - Setting configuration parameters
 - Setting third party library (Jose4j) in classpath 
 
@@ -79081,9 +79105,9 @@ To access information in your Agama consent flow related to the user attempting 
 
 |Method|Description|Reference class|
 |-|-|-|
-|`getClient`|Gets a reference to the OAuth client associated to the authentication request|[Client](https://github.com/JanssenProject/jans/tree/nightly/jans-auth-server/common/src/main/java/io/jans/as/common/model/registration/Client.java)|
-|`getScopes`|A list of OAuth scopes requested|[Scope](https://github.com/JanssenProject/jans/tree/nightly/jans-auth-server/persistence-model/src/main/java/io/jans/as/persistence/model/Scope.java)|
-|`getUser`|A reference to the user attempting authentication|[User](https://github.com/JanssenProject/jans/tree/nightly/jans-auth-server/common/src/main/java/io/jans/as/common/model/common/User.java) / [SimpleUser](https://github.com/JanssenProject/jans/tree/nightly/jans-core/model/src/main/java/io/jans/model/user/SimpleUser.java)|
+|`getClient`|Gets a reference to the OAuth client associated to the authentication request|[Client](https://github.com/JanssenProject/jans/tree/vreplace-janssen-version/jans-auth-server/common/src/main/java/io/jans/as/common/model/registration/Client.java)|
+|`getScopes`|A list of OAuth scopes requested|[Scope](https://github.com/JanssenProject/jans/tree/vreplace-janssen-version/jans-auth-server/persistence-model/src/main/java/io/jans/as/persistence/model/Scope.java)|
+|`getUser`|A reference to the user attempting authentication|[User](https://github.com/JanssenProject/jans/tree/vreplace-janssen-version/jans-auth-server/common/src/main/java/io/jans/as/common/model/common/User.java) / [SimpleUser](https://github.com/JanssenProject/jans/tree/vreplace-janssen-version/jans-core/model/src/main/java/io/jans/model/user/SimpleUser.java)|
 |`getSessionAttributes`|A map containing the parameters of the OAuth authentication request issued||
 
 Java example code:
@@ -80565,7 +80589,7 @@ The ParType interception script also adds the following method(s):
 
 # Persistence Script
 
-By overriding the interface methods in [PersistenceType](https://github.com/JanssenProject/jans/blob/nightly/jans-core/script/src/main/java/io/jans/model/custom/script/type/persistence/PersistenceType.java) inside a custom script you can
+By overriding the interface methods in [PersistenceType](https://github.com/JanssenProject/jans/blob/vreplace-janssen-version/jans-core/script/src/main/java/io/jans/model/custom/script/type/persistence/PersistenceType.java) inside a custom script you can
 
 1. Load initialization data from DB or initialize services after the creation of Entry Manager. 
 2. Release resources, terminate services etc. after the destruction of Entry Manager.
@@ -80652,7 +80676,7 @@ The custom script has the following properties:
 |`apple_client_id`		|Name of Service ID on developer.apple.com. 	| `com.company.name`|
 |`apple_jwks`		| Apple’s public JWK to validate Apple Identity Token | `https://appleid.apple.com/auth/keys`|
 
-To update this setting in Jans persistence, follow this [link](https://github.com/JanssenProject/jans-cli-tui/blob/nightly/docs/cli/cli-custom-scripts.md#update-an-existing-custom-script)
+To update this setting in Jans persistence, follow this [link](https://github.com/JanssenProject/jans-cli-tui/blob/vreplace-janssen-version/docs/cli/cli-custom-scripts.md#update-an-existing-custom-script)
 
 ### Enable Sign-in with Apple Authentication script
 By default, users will get the default authentication mechanism as specified above. However, using the OpenID Connect acr_values parameter, web and mobile clients can request any enabled authentication mechanism.
@@ -80668,7 +80692,7 @@ Now Sign-in with Apple is an available authentication mechanism for your Janssen
 
 ### Make Sign-in with Apple Script as default authentication script:
 
-Use this [link](https://github.com/JanssenProject/jans-cli-tui/blob/nightly/docs/cli/cli-default-authentication-method.md) as a reference.
+Use this [link](https://github.com/JanssenProject/jans-cli-tui/blob/vreplace-janssen-version/docs/cli/cli-default-authentication-method.md) as a reference.
 
 Steps:
 1. Create a file say `apple-auth-default.json` with the following contents
@@ -80697,7 +80721,7 @@ https://<your.jans.server>/jans-auth/authorize.htm?response_type=code&redirect_u
 
 ## Integrating Duo's Universal Prompt as an authentication method in Janssen Server
 
-[Duo Security](https://duosecurity.com) is a SaaS authentication provider. This document will explain how to use Janssen Server's [Duo interception script](https://github.com/JanssenProject/jans/blob/nightly/docs/script-catalog/person_authentication/duo-external-authenticator/DuoExternalAuthenticator.py) to configure the Janssen Server for a two-step authentication process with username and password as the first step, and Duo as the second step. The script invokes the Universal Prompt which is a redesign of Duo’s traditional authentication prompt.
+[Duo Security](https://duosecurity.com) is a SaaS authentication provider. This document will explain how to use Janssen Server's [Duo interception script](https://github.com/JanssenProject/jans/blob/vreplace-janssen-version/docs/script-catalog/person_authentication/duo-external-authenticator/DuoExternalAuthenticator.py) to configure the Janssen Server for a two-step authentication process with username and password as the first step, and Duo as the second step. The script invokes the Universal Prompt which is a redesign of Duo’s traditional authentication prompt.
 
 ## Authentication flow
 ```mermaid
@@ -80724,7 +80748,7 @@ Jans AS->>RP: 10. write Jans session cookie
 ```
 
 ## Administrator prerequisites
-- [Duo interception script](https://github.com/JanssenProject/jans/blob/nightly/docs/script-catalog/person_authentication/duo-external-authenticator/DuoExternalAuthenticator.py) (included in the default Janssen Server distribution);
+- [Duo interception script](https://github.com/JanssenProject/jans/blob/vreplace-janssen-version/docs/script-catalog/person_authentication/duo-external-authenticator/DuoExternalAuthenticator.py) (included in the default Janssen Server distribution);
 - An account with [Duo Security](https://duo.com/).   
 
 ## User prerequisites
@@ -80838,7 +80862,7 @@ Now Duo is an available authentication mechanism for your Janssen Server. This m
     To make sure Duo has been enabled successfully, you can check your Janssen Server's OpenID Connect configuration by navigating to the following URL: `https://<hostname>/.well-known/openid-configuration`. Find `"acr_values_supported":` and you should see `"duo"`.
 
 ## Make Duo the Default Authentication Mechanism
-For CURL commands, use this [link](https://github.com/JanssenProject/jans/blob/nightly/docs/admin/config-guide/curl.md#2-enable-an-authentication-script) as a reference.
+For CURL commands, use this [link](https://github.com/JanssenProject/jans/blob/vreplace-janssen-version/docs/admin/config-guide/curl.md#2-enable-an-authentication-script) as a reference.
 
 Steps:
 1. Create a file say `duo-auth-default.json` with the following contents
@@ -80896,8 +80920,8 @@ An out-of-the-box feature, the Google Authentication script is a `PersonAuthenti
 
 ## Prerequisites
 
-- A Jans-auth Server (installation instructions [here](https://github.com/JanssenProject/jans/tree/nightly/jans-linux-setup#readme))    
-- The [Google authentication script](https://github.com/JanssenProject/jans/tree/nightly/jans-linux-setup/jans_setup/static/extension/person_authentication/GoogleExternalAuthenticator.py) (included in the default Jans-auth Server distribution);   
+- A Jans-auth Server (installation instructions [here](https://github.com/JanssenProject/jans/tree/vreplace-janssen-version/jans-linux-setup#readme))    
+- The [Google authentication script](https://github.com/JanssenProject/jans/tree/vreplace-janssen-version/jans-linux-setup/jans_setup/static/extension/person_authentication/GoogleExternalAuthenticator.py) (included in the default Jans-auth Server distribution);   
 - A [Google account](https://accounts.google.com/).     
 - Google API jars namely [google-api-client](https://repo1.maven.org/maven2/com/google/api-client/google-api-client/1.33.2/google-api-client-1.33.2.jar), [google-oauth-client](https://repo1.maven.org/maven2/com/google/oauth-client/google-oauth-client/1.33.1/google-oauth-client-1.33.1.jar) and [google-http-client-jackson2](https://repo1.maven.org/maven2/com/google/http-client/google-http-client-jackson2/1.41.5/google-http-client-jackson2-1.41.5.jar) added to jans-auth-server
 
@@ -80946,7 +80970,7 @@ The custom script has the following properties:
 |-----------------------|-------------------------------|---------------|
 |`google_creds_file`		|Details of the client created on https://console.cloud.google.com/apis/credentials. See [this](https://github.com/maduvena/jans-docs/wiki/Google-Authentication-Script/_edit#download-google-client-json-file) step.		| `/etc/certs/google_client_secret.json`|
 
-To update this setting in Jans persistence, follow this [link](https://github.com/JanssenProject/jans-cli/blob/nightly/docs/cli/cli-custom-scripts.md#update-an-existing-custom-script)
+To update this setting in Jans persistence, follow this [link](https://github.com/JanssenProject/jans-cli/blob/vreplace-janssen-version/docs/cli/cli-custom-scripts.md#update-an-existing-custom-script)
 
 ### Enable Sign-in with Google Authentication script
 By default, users will get the default authentication mechanism as specified above. However, using the OpenID Connect acr_values parameter, web and mobile clients can request any enabled authentication mechanism.
@@ -80962,7 +80986,7 @@ Now Google is an available authentication mechanism for your Janssen Server. Thi
 
 ### Make Sign-in with Google Script as default authentication script:
 
-Use this [link](https://github.com/JanssenProject/jans-cli-tui/blob/nightly/docs/cli/cli-default-authentication-method.md) as a reference.
+Use this [link](https://github.com/JanssenProject/jans-cli-tui/blob/vreplace-janssen-version/docs/cli/cli-default-authentication-method.md) as a reference.
 
 Steps:
 1. Create a file say `google-auth-default.json` with the following contents
@@ -82598,7 +82622,7 @@ SMS to the person's mobile number.
 
 Script contents [here](https://github.com/JanssenProject/jans/jans-linux-setup/static/extension/person_authentication/twilio2FA.py)
 
-Script contents [here](https://github.com/JanssenProject/jans/blob/nightly/jans-linux-setup/jans_setup/static/extension/person_authentication/other/uaf/UafExternalAuthenticator.py)
+Script contents [here](https://github.com/JanssenProject/jans/blob/vreplace-janssen-version/jans-linux-setup/jans_setup/static/extension/person_authentication/other/uaf/UafExternalAuthenticator.py)
 
 This is a person authentication script for jans-auth-server that enables [UAF](https://www.noknok.com) for user authentication.
 
@@ -82621,7 +82645,7 @@ The module has a few properties:
 5) qr_options - Specify width and height of QR image. It's optional property.
     Example: qr_options: { width: 400, height: 400 }
 
-Script contents [here](https://github.com/JanssenProject/jans/blob/nightly/jans-linux-setup/jans_setup/static/extension/person_authentication/other/uaf/UafExternalAuthenticator.py)
+Script contents [here](https://github.com/JanssenProject/jans/blob/vreplace-janssen-version/jans-linux-setup/jans_setup/static/extension/person_authentication/other/uaf/UafExternalAuthenticator.py)
 
 This is a person authentication script for jans-auth-server that enables [UAF](https://www.noknok.com) for user authentication.
 
@@ -82953,13 +82977,13 @@ can be used in place of the password of the users for authentication.
 FIDO2 is comprised of the [W3C’s Web Authentication specification (WebAuthn)](https://www.w3.org/TR/webauthn/) and FIDO’s corresponding [Client-to-Authenticator Protocol (CTAP)](https://fidoalliance.org/specs/fido-v2.0-ps-20170927/fido-client-to-authenticator-protocol-v2.0-ps-20170927.html). WebAuthn defines a standard web API that can be built into browsers and related web platform infrastructure to enable online services to use FIDO Authentication. CTAP enables external devices such as mobile handsets or FIDO Security Keys to work with WebAuthn and serve as authenticators to desktop applications and web services.
 
 This document explains how to use the Janssen Auth Server's built-in
-[Passkey Interception Script](https://github.com/JanssenProject/jans/blob/nightly/docs/script-catalog/person_authentication/passkey/PasskeyInterceptionScript.py)
+[Passkey Interception Script](https://github.com/JanssenProject/jans/blob/vreplace-janssen-version/docs/script-catalog/person_authentication/passkey/PasskeyInterceptionScript.py)
 to implement a two-step, two-factor authentication (2FA) with username / password as the first step, and any FIDO2 device as the second step.
 
 ## Prerequisites
 
 - A Janssen Server ([installation instructions](https://github.com/JanssenProject/jans#installation))      
-- [Passkey Interception Script](https://github.com/JanssenProject/jans/blob/nightly/docs/script-catalog/person_authentication/passkey/PasskeyInterceptionScript.py) (included in the default Janssen Server distribution);     
+- [Passkey Interception Script](https://github.com/JanssenProject/jans/blob/vreplace-janssen-version/docs/script-catalog/person_authentication/passkey/PasskeyInterceptionScript.py) (included in the default Janssen Server distribution);     
 - At least one FIDO2 device for testing, like one of the devices [listed below](#fido2-devices).
 
 ### FIDO2 devices
@@ -82999,7 +83023,7 @@ Now FIDO2 is an available authentication mechanism for your Janssen Server. This
     Find `"acr_values_supported":` and you should see `"fido2"`.
 
 ## Enable FIDO2 Script as default authentication script:
-Use this [link](https://github.com/JanssenProject/jans-cli-tui/blob/nightly/docs/cli/cli-default-authentication-method.md) as a reference.
+Use this [link](https://github.com/JanssenProject/jans-cli-tui/blob/vreplace-janssen-version/docs/cli/cli-default-authentication-method.md) as a reference.
 Follow the steps below to enable FIDO2 authentication:
 1. Create a file say `fido2-auth-default.json` with the following contents
 ```
@@ -83029,9 +83053,9 @@ https://<your.jans.server>/jans-auth/authorize.htm?response_type=code&redirect_u
 ## FIDO2 login page
 Below is an illustration of the Janssen Server's default FIDO2 login page:
 
-![fido2](https://github.com/JanssenProject/jans/raw/nightly/docs/assets/image_fido2.png)
+![fido2](https://github.com/JanssenProject/jans/raw/vreplace-janssen-version/docs/assets/image_fido2.png)
 
-The design is being rendered from the [FIDO2 xhtml page](https://github.com/JanssenProject/jans/blob/nightly/jans-auth-server/server/src/main/webapp/auth/fido2/login.xhtml). To customize the look and feel of this page, follow the [customization guide](https://docs.jans.io/nightly/admin/developer/customization/customize-web-pages/).
+The design is being rendered from the [FIDO2 xhtml page](https://github.com/JanssenProject/jans/blob/vreplace-janssen-version/jans-auth-server/server/src/main/webapp/auth/fido2/login.xhtml). To customize the look and feel of this page, follow the [customization guide](https://docs.jans.io/vreplace-janssen-version/admin/developer/customization/customize-web-pages/).
 
 ## Using FIDO2 tokens
 
@@ -83048,7 +83072,7 @@ All subsequent FIDO2 authentications for that user account will require the enro
 ### FIDO2 credential management
 A user's FIDO2 devices can be removed by a Janssen administrator in LDAP under the user entry as shown in the below screenshot.
 
-![fido2](https://github.com/JanssenProject/jans/raw/nightly/docs/assets/image-fido2-ldap-structure.png)
+![fido2](https://github.com/JanssenProject/jans/raw/vreplace-janssen-version/docs/assets/image-fido2-ldap-structure.png)
 Diagram source in mermaid.live
 ```
 graph TD
@@ -83880,7 +83904,7 @@ Now Sign-in with Super-Gluu is an available authentication mechanism for your Ja
 
 ### Make Sign-in with Super-Gluu Script as default authentication script:
 
-Use this [link](https://github.com/JanssenProject/jans-cli-tui/blob/nightly/docs/cli/cli-default-authentication-method.md) as a reference.
+Use this [link](https://github.com/JanssenProject/jans-cli-tui/blob/vreplace-janssen-version/docs/cli/cli-default-authentication-method.md) as a reference.
 
 Steps:
 1. Create a file say `sg-auth-default.json` with the following contents
@@ -83904,9 +83928,9 @@ https://<your.jans.server>/jans-auth/authorize.htm?response_type=code&redirect_u
 
 ### Customizations to Super Gluu Login Pages
 
-The Gluu Server includes a [default public-facing pages for Super Gluu ](https://github.com/JanssenProject/jans/blob/nightly/jans-auth-server/server/src/main/webapp/auth/super-gluu/login.xhtml) for enrollment and authentication.
+The Gluu Server includes a [default public-facing pages for Super Gluu ](https://github.com/JanssenProject/jans/blob/vreplace-janssen-version/jans-auth-server/server/src/main/webapp/auth/super-gluu/login.xhtml) for enrollment and authentication.
 
-To customize the look and feel of the pages, follow the [customization guide](https://github.com/JanssenProject/jans/blob/nightly/docs/admin/developer/customization/customize-web-pages.md).
+To customize the look and feel of the pages, follow the [customization guide](https://github.com/JanssenProject/jans/blob/vreplace-janssen-version/docs/admin/developer/customization/customize-web-pages.md).
 
 ### Self-service
 To offer end-users a portal where they can manage their own account security preferences, including two-factor authentication credentials like Super Gluu, check out our new app, [Gluu Casa](https://casa.gluu.org).
@@ -83984,7 +84008,7 @@ By default, users will get the default authentication mechanism as specified abo
 
 e.g : `/opt/jans/jans-cli/config-cli.py --operation-id get-config-scripts-by-type --url-suffix type:PERSON_AUTHENTICATION` , `/opt/jans/jans-cli/config-cli.py --operation-id get-config-scripts-by-inum --url-suffix inum:6122281b-b55d-4dd0-8115-b098eeeee2b7`
 
-2. [Update the custom script](https://github.com/JanssenProject/jans-cli/blob/nightly/docs/cli/cli-custom-scripts.md#update-an-existing-custom-script) and change the `enabled` attribute to `true`  
+2. [Update the custom script](https://github.com/JanssenProject/jans-cli/blob/vreplace-janssen-version/docs/cli/cli-custom-scripts.md#update-an-existing-custom-script) and change the `enabled` attribute to `true`  
 
 Now `twilio_sms` is an available authentication mechanism for your Janssen Server. This means that, using OpenID Connect `acr_values`, applications can now request `twilio_sms` authentication for users.
 
@@ -83995,7 +84019,7 @@ Now `twilio_sms` is an available authentication mechanism for your Janssen Serve
 
 ## Enable `twilio_sms` Script as default authentication script:
 
-Use this [link](https://github.com/JanssenProject/jans-cli-tui/blob/nightly/docs/cli/cli-default-authentication-method.md) as a reference.
+Use this [link](https://github.com/JanssenProject/jans-cli-tui/blob/vreplace-janssen-version/docs/cli/cli-default-authentication-method.md) as a reference.
 Follow the steps below to enable `twilio_sms` authentication:
 1. Create a file say `twilio_sms` -auth-default.json` with the following contents
 ```
@@ -84219,7 +84243,7 @@ Resource Owner Password Credentials script allows modifying the behavior of Reso
 The script is invoked after normal authentication and can either leave current result or change it - authenticate if not authenticated - it should return True and optionally set user (via `context.setUser(user)`).
 
 ## Interface
-The ROPC script implements the [ResourceOwnerPasswordCredentialsType](https://github.com/JanssenProject/jans/blob/nightly/jans-core/script/src/main/java/io/jans/model/custom/script/type/owner/ResourceOwnerPasswordCredentialsType.java) interface. This extends methods from the base script type in addition to adding new method:
+The ROPC script implements the [ResourceOwnerPasswordCredentialsType](https://github.com/JanssenProject/jans/blob/vreplace-janssen-version/jans-core/script/src/main/java/io/jans/model/custom/script/type/owner/ResourceOwnerPasswordCredentialsType.java) interface. This extends methods from the base script type in addition to adding new method:
 
 ### Inherited Methods
 | Method header | Method description |
@@ -84236,10 +84260,10 @@ The ROPC script implements the [ResourceOwnerPasswordCredentialsType](https://gi
 ### Objects
 | Object name | Object description |
 |:-----|:------|
-|`customScript`| The custom script object. [Reference](https://github.com/JanssenProject/jans/blob/nightly/jans-core/script/src/main/java/io/jans/model/custom/script/model/CustomScript.java) |
+|`customScript`| The custom script object. [Reference](https://github.com/JanssenProject/jans/blob/vreplace-janssen-version/jans-core/script/src/main/java/io/jans/model/custom/script/model/CustomScript.java) |
 |`configurationAttributes`| `configurationProperties` passed in when adding custom script. `Map<String, SimpleCustomProperty> configurationAttributes` |
-|`SimpleCustomProperty`| Map of configuration properties. [Reference](https://github.com/JanssenProject/jans/blob/nightly/jans-core/util/src/main/java/io/jans/model/SimpleCustomProperty.java) |
-| `context` | [Reference](https://github.com/JanssenProject/jans/blob/nightly/jans-auth-server/server/src/main/java/io/jans/as/server/service/external/context/ExternalResourceOwnerPasswordCredentialsContext.java) |
+|`SimpleCustomProperty`| Map of configuration properties. [Reference](https://github.com/JanssenProject/jans/blob/vreplace-janssen-version/jans-core/util/src/main/java/io/jans/model/SimpleCustomProperty.java) |
+| `context` | [Reference](https://github.com/JanssenProject/jans/blob/vreplace-janssen-version/jans-auth-server/server/src/main/java/io/jans/as/server/service/external/context/ExternalResourceOwnerPasswordCredentialsContext.java) |
 
 ## Use case: Basic ROPC authentication script
 

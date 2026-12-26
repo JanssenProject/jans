@@ -1713,7 +1713,7 @@ pub fn load_from_json_with_archive_bytes(
 <ul>
 <li><strong>Cedarling::authorize</strong></li>
 </ul>
-<p>Handles unsigned authorization requests with a directly provided (optional) principal.</p>
+<p>Handles authorization requests with an optional principal that the app supplies directly.</p>
 <div class="highlight"><pre><span></span><code>#[uniffi::method]
      pub fn authorize(
          &amp;self,
@@ -1729,16 +1729,16 @@ pub fn load_from_json_with_archive_bytes(
 <p><strong>Usage in Kotlin:</strong></p>
 <div class="highlight"><pre><span></span><code>val authResult: AuthorizeResult = cedarling.authorize(principalEntity, &quot;Jans::Action::\&quot;Update\&quot;&quot;, resourceEntity, &quot;{}&quot;)
 </code></pre></div>
-<p>Pass <code>null</code> for <code>principal</code> in Kotlin or <code>nil</code> in Swift when omitting the asserted principal (partial evaluation).</p>
+<p>Pass <code>null</code> for <code>principal</code> in Kotlin or <code>nil</code> in Swift when omitting the principal (partial evaluation).</p>
 <ul>
 <li><strong>Cedarling::pop_logs</strong></li>
 </ul>
 <p>Retrieves logs as JSON strings.</p>
 <div class="highlight"><pre><span></span><code>#[uniffi::method]
-pub fn pop_logs(&amp;self) -&gt; Result&lt;Vec&lt;String&gt;, LogError&gt; 
+pub fn pop_logs(&amp;self) -&gt; Vec&lt;String&gt; 
 </code></pre></div>
 <p><strong>Usage in Swift:</strong></p>
-<div class="highlight"><pre><span></span><code>let logs = try cedarling.popLogs()
+<div class="highlight"><pre><span></span><code>let logs = cedarling.popLogs()
 </code></pre></div>
 <p><strong>Usage in Kotlin:</strong></p>
 <div class="highlight"><pre><span></span><code>val logs = cedarling.popLogs()
@@ -1774,10 +1774,10 @@ pub fn get_log_ids(&amp;self) -&gt; Vec&lt;String&gt;
 </ul>
 <p>Get logs by tag, like <code>log_kind</code> or <code>log level</code>.</p>
 <div class="highlight"><pre><span></span><code>#[uniffi::method]
-pub fn get_logs_by_tag(&amp;self, tag: &amp;str) -&gt; Result&lt;Vec&lt;String&gt;, LogError&gt; {
+pub fn get_logs_by_tag(&amp;self, tag: &amp;str) -&gt; Vec&lt;String&gt; {
 </code></pre></div>
 <p><strong>Usage in Swift:</strong></p>
-<div class="highlight"><pre><span></span><code>let logs = try cedarling.getLogsByTag(tag: &quot;DEBUG&quot;)
+<div class="highlight"><pre><span></span><code>let logs = cedarling.getLogsByTag(tag: &quot;DEBUG&quot;)
 </code></pre></div>
 <p><strong>Usage in Kotlin:</strong></p>
 <div class="highlight"><pre><span></span><code>val logs = cedarling.getLogsByTag(&quot;DEBUG&quot;)
@@ -1787,10 +1787,10 @@ pub fn get_logs_by_tag(&amp;self, tag: &amp;str) -&gt; Result&lt;Vec&lt;String&g
 </ul>
 <p>Get all logs by request_id</p>
 <div class="highlight"><pre><span></span><code>#[uniffi::method]
-pub fn get_logs_by_request_id(&amp;self, request_id: &amp;str) -&gt; Result&lt;Vec&lt;String&gt;, LogError&gt;
+pub fn get_logs_by_request_id(&amp;self, request_id: &amp;str) -&gt; Vec&lt;String&gt;
 </code></pre></div>
 <p><strong>Usage in Swift:</strong></p>
-<div class="highlight"><pre><span></span><code>let logs = try cedarling.getLogsByRequestId(request_id: &quot;12434-32323-43434&quot;)
+<div class="highlight"><pre><span></span><code>let logs = cedarling.getLogsByRequestId(request_id: &quot;12434-32323-43434&quot;)
 </code></pre></div>
 <p><strong>Usage in Kotlin:</strong></p>
 <div class="highlight"><pre><span></span><code>val logs = cedarling.getLogsByRequestId(&quot;12434-32323-43434&quot;)
@@ -1804,10 +1804,10 @@ pub fn get_logs_by_request_id_and_tag(
      &amp;self,
      request_id: &amp;str,
      tag: &amp;str,
- ) -&gt; Result&lt;Vec&lt;String&gt;, LogError&gt;
+ ) -&gt; Vec&lt;String&gt;
 </code></pre></div>
 <p><strong>Usage in Swift:</strong></p>
-<div class="highlight"><pre><span></span><code>let logs = try cedarling.getLogsByRequestIdAndTag(request_id: &quot;12434-32323-43434&quot;, tag: &quot;Decision&quot;)
+<div class="highlight"><pre><span></span><code>let logs = cedarling.getLogsByRequestIdAndTag(request_id: &quot;12434-32323-43434&quot;, tag: &quot;Decision&quot;)
 </code></pre></div>
 <p><strong>Usage in Kotlin:</strong></p>
 <div class="highlight"><pre><span></span><code>val logs = cedarling.getLogsByRequestId(&quot;12434-32323-43434&quot;, &quot;Decision&quot;)
@@ -1836,7 +1836,7 @@ pub fn get_logs_by_request_id_and_tag(
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    December 16, 2026
+    December 25, 2026
   </span>
 
     

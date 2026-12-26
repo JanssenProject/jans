@@ -1757,7 +1757,7 @@
 <h2 id="rego-functions">Rego functions<a class="headerlink" href="#rego-functions" title="Permanent link">#</a></h2>
 <p>The plugin provides two new Rego functions:</p>
 <ul>
-<li><code>cedarling.opa.authorize_multi_issuer(input)</code>: Calls the <a href="../../reference/cedarling-authz/#multi-issuer-authorization-authorize_multi_issuer-recommended">multi-issuer authorization</a> interface.
+<li><code>cedarling.opa.authorize_multi_issuer(input)</code>: Calls the <a href="../../reference/cedarling-authz/#multi-issuer-authorization-authorize_multi_issuer">multi-issuer authorization</a> interface.
     <div class="highlight"><span class="filename">OPA Query Payload</span><pre><span></span><code><span class="p">{</span>
 <span class="w">  </span><span class="nt">&quot;input&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
 <span class="w">    </span><span class="nt">&quot;tokens&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[</span>
@@ -1784,7 +1784,7 @@
 <span class="w">  </span><span class="p">}</span>
 <span class="p">}</span>
 </code></pre></div></li>
-<li><code>cedarling.opa.authorize(input)</code>: Calls the <a href="../../reference/cedarling-authz/#unsigned-authorization-authorize">unsigned authorization</a> interface.
+<li><code>cedarling.opa.authorize(input)</code>: Calls the <a href="../../reference/cedarling-authz/#authorization-authorize"><code>authorize</code></a> interface.
     <div class="highlight"><span class="filename">OPA Query Payload</span><pre><span></span><code><span class="p">{</span>
 <span class="w">  </span><span class="nt">&quot;input&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
 <span class="w">    </span><span class="nt">&quot;principal&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
@@ -1849,7 +1849,7 @@ and can be stored in a variable to perform Rego operations on.</li>
 <li><code>/access/v1/evaluation</code> - Access evaluation endpoint</li>
 <li><code>/access/v1/evaluations</code> - Multiple access evaluation endpoint</li>
 </ul>
-<p>To use these endpoints, the user needs to provide information for Cedarling to build the entities, either for unsigned or multi-issuer authorization. The Cedarling subject and resource needs to be supplied in JSON format via the <code>properties</code> field of the AuthZen <a href="https://openid.net/specs/authorization-api-1_0.html#name-subject">subject</a> and <a href="https://openid.net/specs/authorization-api-1_0.html#name-resource">resource</a> types respectively. The action string can be sent in the <code>name</code> field of the <a href="https://openid.net/specs/authorization-api-1_0.html#name-action">action</a> type. The context can be sent directly as-is, corresponding to the <a href="https://openid.net/specs/authorization-api-1_0.html#name-context">context</a> type.</p>
+<p>To use these endpoints, the user needs to provide information for Cedarling to build the entities, either for <code>authorize</code> or for multi-issuer authorization. The user must supply the Cedarling subject and resource in JSON format via the <code>properties</code> field of the AuthZen <a href="https://openid.net/specs/authorization-api-1_0.html#name-subject">subject</a> and <a href="https://openid.net/specs/authorization-api-1_0.html#name-resource">resource</a> types, respectively. The user can send the action string in the <code>name</code> field of the <a href="https://openid.net/specs/authorization-api-1_0.html#name-action">action</a> type. The user can send the context directly as-is, corresponding to the <a href="https://openid.net/specs/authorization-api-1_0.html#name-context">context</a> type.</p>
 <p>An example of an AuthZen request for multi-issuer authorization:</p>
 <div class="highlight"><span class="filename">AuthZen evaluation payload</span><pre><span></span><code><span class="p">{</span>
 <span class="w">  </span><span class="nt">&quot;subject&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
@@ -1902,8 +1902,8 @@ and can be stored in a variable to perform Rego operations on.</li>
 <span class="w">  </span><span class="p">}</span>
 <span class="p">}</span>
 </code></pre></div>
-<p>The same method is used for unsigned authorization. Each entity has to be provided in JSON format in the properties field. For example:</p>
-<div class="highlight"><span class="filename">AuthZen unsigned evaluation payload</span><pre><span></span><code><span class="p">{</span>
+<p>Use the same method for <code>authorize</code>. Provide each entity in JSON format in the <code>properties</code> field. For example:</p>
+<div class="highlight"><span class="filename">AuthZen authorize evaluation payload</span><pre><span></span><code><span class="p">{</span>
 <span class="w">  </span><span class="nt">&quot;subject&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
 <span class="w">    </span><span class="nt">&quot;type&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;Entities&quot;</span><span class="p">,</span>
 <span class="w">    </span><span class="nt">&quot;id&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;ID&quot;</span><span class="p">,</span>
@@ -2180,7 +2180,7 @@ And we get a response:
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    December 16, 2026
+    December 25, 2026
   </span>
 
     
