@@ -35,6 +35,7 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import io.jans.fido2.service.audit.trace.TraceRecordBuilder.CeremonyType;
 import io.jans.fido2.service.audit.trace.TraceRecordBuilder.Outcome;
 import io.jans.util.security.SecurityProviderUtility;
+import io.jans.lock.trace.crypto.TraceHashes;
 
 class TraceRecordBuilderTest {
 
