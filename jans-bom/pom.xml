@@ -66,7 +66,7 @@
 		<aws.sns.version>1.12.708</aws.sns.version>
 		<jackrabbit.version>2.22.2</jackrabbit.version>
 
-		<bc.version>1.86</bc.version>
+		<bc.version>1.87</bc.version>
 		<junit.version>5.11.4</junit.version>
 		<mockito.version>5.23.0</mockito.version>
 		<wiremock.version>4.0.0-beta.34</wiremock.version>
