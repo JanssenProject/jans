@@ -120,8 +120,8 @@ business-specific claims to the access token for policy evaluation.
 | `tokens` | yes | Array of `TokenInput` objects (`mapping`, `payload`). Must not be empty. |
 | `resource` | yes | Resource entity, as `cedar_entity_mapping` plus attributes. |
 | `action` | yes | Cedar action UID, for example `Jans::Action::"Read"`. |
-| `context` | no | JSON object. A value of another type fails the call. |
-| `options` | no | Per-call metadata such as the [TRACE context](#authorization-options-and-trace-context). |
+| `context` | no | Accepts a JSON object or `null`. Cedarling uses an empty object if the field is omitted or set to `null`. Other values fail validation. |
+| `options` | no | Per-call metadata such as the [TRACE context](#authorize-options-and-trace-context). |
 
 Cedarling drops tokens whose `mapping` or `payload` is empty or consists entirely of whitespace.
 When authorization returns a result, Cedarling reports these tokens as `invalid_input` in `dropped_tokens`.
@@ -320,8 +320,7 @@ context.tokens.acme_access_token.hasTag("scope")
 
 **Dropped tokens and `forbid` policies**:
 
-If there is a policy that depends on a dropped token, that policy 
-will fail to match and will not be part of the final authorization decision.
+When Cedarling drops a token, policies that require its presence do not match, while policies that check for its absence can still match.
 So, if you want to make presence of a specific token mandatory for access decision, 
 use a `forbid` policy to deny the request if that token is absent.
 
