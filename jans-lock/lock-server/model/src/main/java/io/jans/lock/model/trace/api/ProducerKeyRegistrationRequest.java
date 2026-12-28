@@ -38,11 +38,11 @@ public class ProducerKeyRegistrationRequest {
 	@JsonProperty("authorized_event_kinds")
 	@Schema(description = "Event kinds the key may sign; required, non-empty, no duplicates", example = "[\"AUTHORIZATION_DECISION\"]", allowableValues = {
 			"AUTHORIZATION_DECISION", "CAPABILITY_INVOKED", "RUNTIME_EFFECT", "AUTHENTICATION_EVENT",
-			"EXECUTION_STARTED" })
+			"EXECUTION_STARTED", "FIDO_CEREMONY" })
 	private List<String> authorizedEventKinds;
 
 	@JsonProperty("valid_from")
-	@Schema(description = "RFC 3339 timestamp the key becomes valid", example = "2026-01-01T00:00:00Z")
+	@Schema(description = "RFC 3339 timestamp the key becomes valid; required, a missing or blank value returns 400 invalid_key", example = "2026-01-01T00:00:00Z")
 	private String validFrom;
 
 	@JsonProperty("valid_until")

@@ -34,6 +34,34 @@
       "(\"del\", \"exp\")"
     ]
   },
+  "jansAttestChallenge": {
+    "fields": [
+      "jansJkt"
+    ],
+    "custom": [
+      "(\"del\", \"exp\")"
+    ]
+  },
+  "jansAttest": {
+    "fields": [
+      "jansJkt",
+      "clnId"
+    ],
+    "custom": [
+      "(\"del\", \"exp\")"
+    ]
+  },
+  "jansKeyAttestState": {
+    "fields": [
+      "jansJkt",
+      "clnId"
+    ]
+  },
+  "jansKeyGeneration": {
+    "fields": [
+      "jansJkt"
+    ]
+  },
   "jansUmaPCT": {
     "fields": [
       "tknCde"
@@ -294,9 +322,7 @@
       "jansTraceBundleHash"
     ],
     "custom": [
-      "(\"jansTraceDomainId\", \"jansTraceReceiptSeq\")",
-      "USING GIN (\"jansTraceIdxKeys\")",
-      "USING GIN (\"jansTraceTokenKeys\")"
+      "(\"jansTraceDomainId\", \"jansTraceReceiptSeq\")"
     ]
   },
   "jansTraceReceipt": {
@@ -330,7 +356,7 @@
   },
   "__common__": {
     "JSON": [
-      "USING GIN (JSONB_PATH_QUERY_ARRAY(\"$field\", '$[*]'))"
+      "USING GIN (\"$field\")"
     ],
     "fields": [
       "uid"

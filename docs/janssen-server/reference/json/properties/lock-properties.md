@@ -33,6 +33,8 @@ tags:
 | enabled | Enable TRACE evidence ingestion endpoints | [Details](#enabled) |
 | errorReasonEnabled | Boolean value specifying whether to return detailed reason of the error from AS. Default value is false | [Details](#errorreasonenabled) |
 | evidenceDomainId | Evidence domain id the client is bound to | [Details](#evidencedomainid) |
+| evidenceRetentionDays | Days after receipt when evidence retention removes the stored assertion text and the derived token, index and policy keys of a record and keeps a tombstone with the record identity, execution pair, content digest and receipt data; 0 or less disables evidence retention and Lock keeps the content forever | [Details](#evidenceretentiondays) |
+| evidenceRetentionTestSeconds | Test stands only: when above 0, replaces evidenceRetentionDays with this many seconds, never less than 60; Lock logs a warning at each retention run while it is set | [Details](#evidenceretentiontestseconds) |
 | externalLoggerConfiguration | The path to the external log4j2 logging configuration | [Details](#externalloggerconfiguration) |
 | grpcConfiguration | gRPC server configuration | [Details](#grpcconfiguration) |
 | grpcPort | Specify grpc port | [Details](#grpcport) |
@@ -65,6 +67,7 @@ tags:
 | rangeAllocationRetryLimit | Maximum attempts when reserving a contiguous receipt range for a batch (batchIngestEnabled is true) before the batch falls back to per-record ingest; 0 or less means the default | [Details](#rangeallocationretrylimit) |
 | receiptAllocationRetryLimit | Maximum attempts when claiming one receipt-chain sequence number for a single record on the one-by-one path; the batch path uses rangeAllocationRetryLimit | [Details](#receiptallocationretrylimit) |
 | receiptRepairIntervalSeconds | Interval in seconds between receipt repair timer runs | [Details](#receiptrepairintervalseconds) |
+| restrictHumanIdentityForReadonly | When true, a caller whose token has trace.readonly but neither trace.investigate nor trace.admin receives, for a record that names a human_principal or human_sponsor, no assertion text and a pseudonymized sub in place of the person's sub; false returns the full record to every trace.readonly caller; the default is true | [Details](#restricthumanidentityforreadonly) |
 | serverMode | gRPC server mode | [Details](#servermode) |
 | statEnabled | Active stat enabled | [Details](#statenabled) |
 | statTimerIntervalInSeconds | Statistical data capture time interval | [Details](#stattimerintervalinseconds) |
@@ -280,6 +283,24 @@ tags:
 - Required: No
 
 - Default value: None
+
+
+## evidenceRetentionDays
+
+- Description: Days after receipt when evidence retention removes the stored assertion text and the derived token, index and policy keys of a record and keeps a tombstone with the record identity, execution pair, content digest and receipt data; 0 or less disables evidence retention and Lock keeps the content forever
+
+- Required: No
+
+- Default value: 0
+
+
+## evidenceRetentionTestSeconds
+
+- Description: Test stands only: when above 0, replaces evidenceRetentionDays with this many seconds, never less than 60; Lock logs a warning at each retention run while it is set
+
+- Required: No
+
+- Default value: 0
 
 
 ## externalLoggerConfiguration
@@ -568,6 +589,15 @@ tags:
 - Required: No
 
 - Default value: 300
+
+
+## restrictHumanIdentityForReadonly
+
+- Description: When true, a caller whose token has trace.readonly but neither trace.investigate nor trace.admin receives, for a record that names a human_principal or human_sponsor, no assertion text and a pseudonymized sub in place of the person's sub; false returns the full record to every trace.readonly caller; the default is true
+
+- Required: No
+
+- Default value: true
 
 
 ## serverMode

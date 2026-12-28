@@ -850,10 +850,9 @@ mod test {
     use crate::http::HttpClient;
     use crate::http::HttpClientConfig;
     use crate::jwt_config::{TrustedIssuerLoaderConfig, WorkersCount};
+    use crate::log::test_support::PopLogValues;
     use crate::log::{LogStrategy, Logger};
-    use crate::{
-        DropReason, LogConfig, LogLevel, LogStorage, LogTtl, LogTypeConfig, MemoryLogConfig,
-    };
+    use crate::{DropReason, LogConfig, LogLevel, LogTtl, LogTypeConfig, MemoryLogConfig};
     use async_trait::async_trait;
     use jsonwebtoken::Algorithm;
     use serde_json::json;
@@ -1760,7 +1759,7 @@ mod test {
                        be rejected";
         assert!(
             logger
-                .pop_logs()
+                .pop_log_values()
                 .iter()
                 .any(|log| log.get("msg").and_then(|m| m.as_str()) == Some(warning)),
             "the load should warn about the static issuer by name"

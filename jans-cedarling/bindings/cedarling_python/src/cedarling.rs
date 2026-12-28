@@ -5,6 +5,7 @@
  * Copyright (c) 2024, Gluu, Inc.
  */
 
+use cedarling::LogJson;
 use cedarling::LogStorage;
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
@@ -656,8 +657,8 @@ impl From<cedarling::MetricsSnapshot> for MetricsSnapshot {
     }
 }
 
-fn log_entry_to_py(gil: Python, entry: &serde_json::Value) -> PyResult<Py<PyAny>> {
-    to_pyobject(gil, entry)
+fn log_entry_to_py(gil: Python, entry: &LogJson) -> PyResult<Py<PyAny>> {
+    to_pyobject(gil, &entry.to_value())
         .map(pyo3::Bound::unbind)
         .map_err(|err| err.0)
 }

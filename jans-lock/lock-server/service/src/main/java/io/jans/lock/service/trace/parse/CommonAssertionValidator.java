@@ -27,9 +27,10 @@ import jakarta.inject.Inject;
 /**
  * Validates the common fields every TRACE assertion must carry regardless of {@code event_kind}
  * (design §7.1) and fills in {@link ParsedAssertion}'s typed accessors. Two correlation rules
- * depend on the kind: the execution pair is optional, but only as a whole, for
- * {@code AUTHENTICATION_EVENT} and required for every other kind; the session pair is required for
- * {@code AUTHENTICATION_EVENT} and {@code EXECUTION_STARTED}. Event-kind-specific rules
+ * depend on the kind: the execution pair is optional, but only as a whole, for the session-scoped
+ * kinds ({@link TraceConstants#SESSION_SCOPED_EVENT_KINDS}: {@code AUTHENTICATION_EVENT} and
+ * {@code FIDO_CEREMONY}) and required for every other kind; the session pair is required for the
+ * session-scoped kinds and {@code EXECUTION_STARTED}. Event-kind-specific rules
  * (design §7.2) belong to the event-kind validators, not this class.
  *
  * @author Yuriy Movchan
@@ -100,7 +101,7 @@ public class CommonAssertionValidator {
 					"signed_at_in_future");
 		}
 
-		boolean optionalExecution = TraceConstants.EVENT_KIND_AUTHENTICATION_EVENT.equals(eventKind);
+		boolean optionalExecution = TraceConstants.SESSION_SCOPED_EVENT_KINDS.contains(eventKind);
 		boolean sessionRequired = optionalExecution
 				|| TraceConstants.EVENT_KIND_EXECUTION_STARTED.equals(eventKind);
 		String traceExecutionId = null;
