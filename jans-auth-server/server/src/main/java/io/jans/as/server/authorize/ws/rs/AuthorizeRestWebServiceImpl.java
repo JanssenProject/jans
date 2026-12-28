@@ -387,9 +387,13 @@ public class AuthorizeRestWebServiceImpl implements AuthorizeRestWebService {
                 sessionUser = createAuthenticatedSession(authzRequest, user.getDn(), acr);
                 ropcAuthentication = sessionIdService.captureAuthentication(sessionUser);
             } else {
-                ropcAuthentication = sessionIdService.authenticateRopcSession(authzRequest.getHttpRequest(),
-                        authzRequest.getHttpResponse(), sessionUser, user, acr);
+                final io.jans.as.model.util.Pair<SessionId, SessionIdService.SessionAuthentication> result =
+                        sessionIdService.authenticateRopcSession(authzRequest.getHttpRequest(),
+                                authzRequest.getHttpResponse(), sessionUser, user, acr);
+                sessionUser = result.getFirst();
+                ropcAuthentication = result.getSecond();
             }
+            identity.setSessionId(sessionUser);
         }
 
         checkPromptCreate(authzRequest); // must be run before ifUserIsNull() which can redirect to authorize.xhtml
@@ -839,8 +843,7 @@ public class AuthorizeRestWebServiceImpl implements AuthorizeRestWebService {
     private void checkForceReAuthentication(AuthzRequest authzRequest, Client client, ExternalPostAuthnContext postAuthnContext) {
         final boolean forceReAuthentication = externalPostAuthnService.externalForceReAuthentication(client, postAuthnContext);
         if (forceReAuthentication) {
-            unauthenticateSession(authzRequest.getSessionId(), authzRequest.getHttpRequest());
-            authzRequest.setSessionId(null);
+            unauthenticateCurrentSession(authzRequest, postAuthnContext.getSession());
 
             log.debug("forceReAuthentication - redirect to authorization page, request {}", authzRequest);
             throw new NoLogWebApplicationException(redirectToAuthorizationPage(authzRequest));
@@ -850,12 +853,17 @@ public class AuthorizeRestWebServiceImpl implements AuthorizeRestWebService {
     private void validateMaxAge(AuthzRequest authzRequest, SessionId sessionUser, Client client) {
         boolean validAuthenticationMaxAge = authorizeRestWebServiceValidator.isAuthnMaxAgeValid(authzRequest.getMaxAge(), sessionUser, client);
         if (!validAuthenticationMaxAge) {
-            unauthenticateSession(authzRequest.getSessionId(), authzRequest.getHttpRequest());
-            authzRequest.setSessionId(null);
+            unauthenticateCurrentSession(authzRequest, sessionUser);
 
             log.debug("validateMaxAge - redirect to authorization page, request {}", authzRequest);
             throw new NoLogWebApplicationException(redirectToAuthorizationPage(authzRequest));
         }
+    }
+
+    void unauthenticateCurrentSession(AuthzRequest request, SessionId session) {
+        String sessionId = session != null ? session.getId() : null;
+        unauthenticateSession(StringUtils.defaultIfBlank(sessionId, request.getSessionId()), request.getHttpRequest());
+        request.setSessionId(null);
     }
 
     /**

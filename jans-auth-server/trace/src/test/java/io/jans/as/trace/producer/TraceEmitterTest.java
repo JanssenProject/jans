@@ -189,14 +189,47 @@ public class TraceEmitterTest {
     }
 
     @Test
-    public void undeliveredRecordDoesNotStopChain() throws Exception {
+    public void undeliveredGenesisIsReplayedBeforeLaterRecordsAfterRestart() throws Exception {
+        KeyPair keyPair = TraceTestKeys.newKeyPair();
+        emitter.keySupplier = settings -> keyPair.getPrivate();
         transport.outcome = TraceLockTransport.Outcome.EXHAUSTED;
         emitter.emit(content());
         emitter.emit(content());
         queued.forEach(Runnable::run);
 
+        assertEquals(transport.delivered.size(), 2);
+        String genesis = transport.delivered.get(0);
+        assertEquals(transport.delivered.get(1), genesis);
+        JsonNode state = MAPPER.readTree(dir.resolve(TraceEmitter.CHAIN_STATE_FILE_NAME).toFile());
+        assertEquals(state.path("next_sequence").asLong(), 2L);
+        assertEquals(state.path("pending_genesis").asText(), genesis);
+
+        transport.outcome = TraceLockTransport.Outcome.ACCEPTED;
+        TraceEmitter restarted = new TraceEmitter(conf, new TraceFakes.FakeEncryption(), transport);
+        restarted.keySupplier = settings -> keyPair.getPrivate();
+        restarted.endpointResolver = url -> ENDPOINT;
+        restarted.delivery = Runnable::run;
+
+        restarted.emit(content());
+
+        assertEquals(transport.delivered.size(), 4);
+        assertEquals(transport.delivered.get(2), genesis);
+        assertEquals(MAPPER.readTree(transport.delivered.get(3)).at("/producer_chain/sequence_number").asLong(), 2L);
+        JsonNode resumed = MAPPER.readTree(dir.resolve(TraceEmitter.CHAIN_STATE_FILE_NAME).toFile());
+        assertFalse(resumed.has("pending_genesis"));
+    }
+
+    @Test
+    public void undeliveredNonGenesisRecordDoesNotStopChain() throws Exception {
+        emitter.emit(content());
+        queued.get(0).run();
+        transport.outcome = TraceLockTransport.Outcome.EXHAUSTED;
+        emitter.emit(content());
+        queued.get(1).run();
+
         JsonNode state = MAPPER.readTree(dir.resolve(TraceEmitter.CHAIN_STATE_FILE_NAME).toFile());
         assertEquals(state.path("next_sequence").asLong(), 3L);
+        assertFalse(state.has("pending_genesis"));
     }
 
     @Test

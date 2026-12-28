@@ -584,19 +584,48 @@ public class SessionIdService {
         }
     }
 
-    public SessionAuthentication authenticateRopcSession(HttpServletRequest request, HttpServletResponse response,
-            SessionId session, User user, String acr) {
+    public Pair<SessionId, SessionAuthentication> authenticateRopcSession(HttpServletRequest request,
+            HttpServletResponse response, SessionId session, User user, String acr) {
         synchronized (session) {
+            if (session.isReplaced() || (StringUtils.isNotBlank(session.getUserDn())
+                    && !StringUtils.equalsIgnoreCase(session.getUserDn(), user.getDn()))) {
+                throw new InvalidSessionStateException("Session changed during ROPC authentication.");
+            }
+
             boolean startSession = session.getState() != SessionIdState.AUTHENTICATED;
-            boolean rotate = shouldRotate(response);
-            if (!startSession && rotate && !remove(session)) {
+            if (shouldRotate(response)) {
+                return rotateRopcSession(request, response, session, user, acr, startSession);
+            }
+
+            setRopcUser(session, user, acr);
+            authenticateSession(request, response, session, user.getDn(), startSession, false);
+            return new Pair<>(session, captureAuthentication(session));
+        }
+    }
+
+    private Pair<SessionId, SessionAuthentication> rotateRopcSession(HttpServletRequest request,
+            HttpServletResponse response, SessionId original, User user, String acr, boolean startSession) {
+        String newId = UUID.randomUUID().toString();
+        SessionId replacement = original.copyForRotation(newId, buildDn(newId));
+        replacement.getSessionAttributes().put(SessionId.OLD_SESSION_ID_ATTR_KEY, original.getId());
+        setRopcUser(replacement, user, acr);
+        AuthenticationTraceSupport.PendingAuthentication pending = prepareSessionAuthentication(replacement, user.getDn());
+
+        synchronized (replacement) {
+            if (!persistSessionId(replacement, true) || !remove(original)) {
+                remove(replacement);
                 throw new InvalidSessionStateException("Could not rotate the authenticated session after ROPC.");
             }
-            session.setUser(user);
-            session.getSessionAttributes().put(JwtClaimName.AUTHENTICATION_CONTEXT_CLASS_REFERENCE, acr);
-            authenticateSession(request, response, session, user.getDn(), startSession, rotate);
-            return captureAuthentication(session);
+            original.markReplaced();
+            completeSessionAuthentication(request, response, replacement, startSession, true, pending);
+            cookieService.createSessionIdCookie(replacement, request, response, false);
+            return new Pair<>(replacement, captureAuthentication(replacement));
         }
+    }
+
+    private void setRopcUser(SessionId session, User user, String acr) {
+        session.setUser(user);
+        session.getSessionAttributes().put(JwtClaimName.AUTHENTICATION_CONTEXT_CLASS_REFERENCE, acr);
     }
 
     private boolean shouldRotate(HttpServletResponse response) {
@@ -605,15 +634,7 @@ public class SessionIdService {
 
     private void authenticateSession(HttpServletRequest httpRequest, HttpServletResponse httpResponse,
             SessionId sessionId, String userDn, boolean startSession, boolean rotate) {
-        sessionId.setUserDn(userDn);
-        sessionId.setAuthenticationTime(new Date());
-        sessionId.setState(SessionIdState.AUTHENTICATED);
-        final AuthenticationTraceSupport.PendingAuthentication traceAuthentication = authenticationTraceSupport.prepare(sessionId);
-
-        final User user = getUser(sessionId);
-        if (user != null) {
-            statService.reportActiveUser(user.getUserId());
-        }
+        final AuthenticationTraceSupport.PendingAuthentication traceAuthentication = prepareSessionAuthentication(sessionId, userDn);
 
         final boolean persisted;
         if (rotate) {
@@ -621,9 +642,7 @@ public class SessionIdService {
             final String newSessionId = UUID.randomUUID().toString();
 
             log.debug("Changing session id from {} to {} ...", oldSessionId, newSessionId);
-            if (startSession) {
-                remove(sessionId);
-            }
+            remove(sessionId);
 
             sessionId.setId(newSessionId);
             sessionId.setDn(buildDn(newSessionId));
@@ -634,6 +653,24 @@ public class SessionIdService {
             log.debug("Session identifier changed from {} to {} .", oldSessionId, newSessionId);
         } else {
             persisted = updateSessionId(sessionId, true, true, true);
+        }
+
+        completeSessionAuthentication(httpRequest, httpResponse, sessionId, startSession, persisted, traceAuthentication);
+    }
+
+    private AuthenticationTraceSupport.PendingAuthentication prepareSessionAuthentication(SessionId sessionId, String userDn) {
+        sessionId.setUserDn(userDn);
+        sessionId.setAuthenticationTime(new Date());
+        sessionId.setState(SessionIdState.AUTHENTICATED);
+        return authenticationTraceSupport.prepare(sessionId);
+    }
+
+    private void completeSessionAuthentication(HttpServletRequest httpRequest, HttpServletResponse httpResponse,
+            SessionId sessionId, boolean startSession, boolean persisted,
+            AuthenticationTraceSupport.PendingAuthentication traceAuthentication) {
+        final User user = getUser(sessionId);
+        if (user != null) {
+            statService.reportActiveUser(user.getUserId());
         }
 
         auditLogging(sessionId);
@@ -702,6 +739,12 @@ public class SessionIdService {
     }
 
     public boolean updateSessionId(final SessionId sessionId, boolean updateLastUsedAt, boolean forceUpdate, boolean modified) {
+        synchronized (sessionId) {
+            return !sessionId.isReplaced() && updateCurrentSessionId(sessionId, updateLastUsedAt, forceUpdate, modified);
+        }
+    }
+
+    private boolean updateCurrentSessionId(SessionId sessionId, boolean updateLastUsedAt, boolean forceUpdate, boolean modified) {
         List<Prompt> prompts = getPromptsFromSessionId(sessionId);
 
         try {
@@ -1032,7 +1075,7 @@ public class SessionIdService {
     }
 
     public boolean isSessionValid(SessionId sessionId) {
-        if (sessionId == null) {
+        if (sessionId == null || sessionId.isReplaced()) {
             return false;
         }
 

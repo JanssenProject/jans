@@ -42,6 +42,7 @@ public class TraceChainStateTest {
     public void firstObservedStartsAtOneAndAdvances() {
         TraceChainState chain = new TraceChainState(stateFile, "jans-auth", signer);
         ObjectNode first = chain.signAndAdvance(record());
+        chain.acknowledgeGenesis();
         ObjectNode second = chain.signAndAdvance(record());
 
         assertEquals(first.path("producer_chain").path("sequence_number").asLong(), 1L);
@@ -59,12 +60,28 @@ public class TraceChainStateTest {
         ObjectNode first = chain.signAndAdvance(record());
 
         TraceChainState resumed = new TraceChainState(stateFile, "jans-auth", signer);
+        assertEquals(resumed.getPendingGenesis(), first.toString());
+        assertThrows(IllegalStateException.class, () -> resumed.signAndAdvance(record()));
+        resumed.acknowledgeGenesis();
         ObjectNode second = resumed.signAndAdvance(record());
 
         assertEquals(resumed.getChainId(), chain.getChainId());
         assertEquals(second.path("producer_chain").path("sequence_number").asLong(), 2L);
         assertEquals(second.path("producer_chain").path("prev_record_hash").asText(),
                 TraceHashes.sha256Prefixed(TraceCanonicalizer.canonicalBytes(first)));
+    }
+
+    @Test
+    public void firstObservedNodesWithSeparateStateKeepIndependentPendingGenesis() {
+        TraceChainState first = new TraceChainState(stateFile, "jans-auth", signer);
+        Path secondFile = stateFile.resolveSibling("node-b-state.json");
+        TraceChainState second = new TraceChainState(secondFile, "jans-auth", signer);
+        String firstGenesis = first.signAndAdvance(record()).toString();
+        String secondGenesis = second.signAndAdvance(record()).toString();
+
+        assertNotEquals(first.getChainId(), second.getChainId());
+        assertEquals(new TraceChainState(stateFile, "jans-auth", signer).getPendingGenesis(), firstGenesis);
+        assertEquals(new TraceChainState(secondFile, "jans-auth", signer).getPendingGenesis(), secondGenesis);
     }
 
     @Test

@@ -188,11 +188,30 @@ public class TraceEmitter {
                 return;
             }
             failedSettings.set(null);
+            String pendingGenesis = current.chainState.getPendingGenesis();
+            if (pendingGenesis != null) {
+                TraceLockTransport.Outcome replay = transport.deliver(endpoint, pendingGenesis, queuedUnder, this::liveSettings);
+                if (replay != TraceLockTransport.Outcome.ACCEPTED) {
+                    LOG.error("TRACE record {} not delivered: the pending genesis is awaiting delivery to Lock ({})",
+                            content.getRecordId(), replay);
+                    return;
+                }
+                current.chainState.acknowledgeGenesis();
+            }
+            if (!queuedUnder.equals(liveSettings())) {
+                return;
+            }
+
             ObjectNode unsigned = TraceEnvelope.build(content, queuedUnder.getProducerId(), queuedUnder.getProducerId(),
                     queuedUnder.getKeyAlias(), clock);
             ObjectNode signed = current.chainState.signAndAdvance(unsigned);
             TraceLockTransport.Outcome result = transport.deliver(endpoint, signed.toString(), queuedUnder, this::liveSettings);
-            if (result != TraceLockTransport.Outcome.ACCEPTED) {
+            if (result == TraceLockTransport.Outcome.ACCEPTED) {
+                current.chainState.acknowledgeGenesis();
+            } else if (current.chainState.getPendingGenesis() != null) {
+                LOG.warn("TRACE genesis {} has been retained for replay after delivery outcome {}",
+                        content.getRecordId(), result);
+            } else {
                 LOG.error("TRACE record {} ({}) not delivered to Lock, outcome {}; later records will show a coverage gap",
                         content.getRecordId(), content.getEventKind(), result);
             }

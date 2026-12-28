@@ -32,7 +32,7 @@ import com.fasterxml.jackson.databind.node.TextNode;
  * <ul>
  * <li>A signer failure leaves the state unchanged.</li>
  * <li>A persistence failure releases no record, so the same sequence number is reissued after restart. A crash
- * after persistence but before the record is sent leaves a gap, never a duplicate.</li>
+ * after persistence can leave a gap for later records. A first-observed genesis is retained until Lock accepts it.</li>
  * </ul>
  *
  * <p>The first record of a chain has sequence_number 1 and the all-zero prev_record_hash. Lock rejects any other
@@ -67,6 +67,7 @@ public final class TraceChainState {
     private static final String NODE_ID = "node_id";
     private static final String NEXT_SEQUENCE = "next_sequence";
     private static final String CHAIN_LINK_PREVIOUS = "chain_link_previous";
+    private static final String PENDING_GENESIS = "pending_genesis";
 
     private static final Pattern SHA256_PREFIXED = Pattern.compile("sha256:[0-9a-f]{64}");
     private static final ObjectMapper MAPPER = new ObjectMapper();
@@ -90,6 +91,7 @@ public final class TraceChainState {
     private long nextSequence;
     private String prevRecordHash;
     private String chainLinkPrevious;
+    private String pendingGenesis;
 
     /**
      * @param stateFile file that holds the chain state for this node
@@ -135,6 +137,9 @@ public final class TraceChainState {
      * @throws IllegalStateException if signing or persisting fails; the chain does not advance
      */
     public synchronized ObjectNode signAndAdvance(ObjectNode unsigned) {
+        if (pendingGenesis != null) {
+            throw new IllegalStateException("TRACE genesis is awaiting delivery");
+        }
         if (nextSequence > MAX_SEQUENCE) {
             // Exhausted: the last record of the old chain was signed at MAX_SEQUENCE. Start a linked chain first.
             startChain(chainId);
@@ -154,12 +159,25 @@ public final class TraceChainState {
         signed.put(SIGNATURE, signer.sign(signed));
         String digest = TraceHashes.sha256Prefixed(TraceCanonicalizer.canonicalBytes(signed));
 
-        // Persist first. Memory advances only after the file is written.
-        persist(chainId, nextSequence + 1, digest, null);
+        // Checkpoint the exact wire representation and the next sequence together.
+        String genesis = nextSequence == 1 && !preRegistered ? signed.toString() : null;
+        persist(chainId, nextSequence + 1, digest, null, genesis);
+        pendingGenesis = genesis;
         nextSequence++;
         prevRecordHash = digest;
         chainLinkPrevious = null;
         return signed;
+    }
+
+    public synchronized String getPendingGenesis() {
+        return pendingGenesis;
+    }
+
+    public synchronized void acknowledgeGenesis() {
+        if (pendingGenesis != null) {
+            persist(chainId, nextSequence, prevRecordHash, chainLinkPrevious, null);
+            pendingGenesis = null;
+        }
     }
 
     /** @return the current producer_chain_id (for tests and diagnostics) */
@@ -186,6 +204,9 @@ public final class TraceChainState {
             nextSequence = saved.get(NEXT_SEQUENCE).asLong();
             prevRecordHash = text(saved, PREV_RECORD_HASH);
             chainLinkPrevious = validChainIdOrNull(text(saved, CHAIN_LINK_PREVIOUS));
+            if (saved.has(PENDING_GENESIS)) {
+                pendingGenesis = loadPendingGenesis(saved);
+            }
             return;
         }
         // Unusable state: start a new chain. Link to the previous one only when it is still known for this node.
@@ -200,7 +221,7 @@ public final class TraceChainState {
                     + "; register a chain on Lock and write it to that file");
         }
         String newChainId = "chain-" + UUID.randomUUID();
-        persist(newChainId, 1, ZERO_HASH, previous);
+        persist(newChainId, 1, ZERO_HASH, previous, null);
         chainId = newChainId;
         nextSequence = 1;
         prevRecordHash = ZERO_HASH;
@@ -265,7 +286,25 @@ public final class TraceChainState {
         return value != null && value.isTextual() ? value.asText() : null;
     }
 
-    private void persist(String chain, long next, String prev, String link) {
+    private String loadPendingGenesis(JsonNode saved) {
+        String wireRecord = text(saved, PENDING_GENESIS);
+        try {
+            JsonNode genesis = wireRecord != null ? STATE_READER.readTree(wireRecord) : null;
+            if (genesis != null && genesis.isObject() && nextSequence == 2) {
+                JsonNode chain = genesis.path(PRODUCER_CHAIN);
+                if (chainId.equals(text(chain, PRODUCER_CHAIN_ID)) && chain.path(SEQUENCE_NUMBER).asLong() == 1
+                        && ZERO_HASH.equals(text(chain, PREV_RECORD_HASH))
+                        && prevRecordHash.equals(TraceHashes.sha256Prefixed(TraceCanonicalizer.canonicalBytes(genesis)))) {
+                    return wireRecord;
+                }
+            }
+        } catch (IOException | IllegalArgumentException e) {
+            throw new IllegalStateException("Invalid pending TRACE genesis in the chain state", e);
+        }
+        throw new IllegalStateException("Pending TRACE genesis does not match the chain state");
+    }
+
+    private void persist(String chain, long next, String prev, String link, String genesis) {
         ObjectNode state = MAPPER.createObjectNode();
         state.put(NODE_ID, nodeId);
         state.put(PRODUCER_CHAIN_ID, chain);
@@ -273,6 +312,9 @@ public final class TraceChainState {
         state.put(PREV_RECORD_HASH, prev);
         if (link != null) {
             state.put(CHAIN_LINK_PREVIOUS, link);
+        }
+        if (genesis != null) {
+            state.put(PENDING_GENESIS, genesis);
         }
         try {
             writer.write(stateFile, MAPPER.writeValueAsBytes(state));

@@ -5,6 +5,7 @@ import com.google.common.collect.Sets;
 import io.jans.as.common.model.common.User;
 import io.jans.as.common.model.registration.Client;
 import io.jans.as.common.model.session.SessionId;
+import io.jans.as.common.model.session.SessionIdState;
 import io.jans.as.common.util.RedirectUri;
 import io.jans.as.model.common.Prompt;
 import io.jans.as.model.common.ResponseType;
@@ -403,6 +404,28 @@ public class AuthorizeRestWebServiceImplTest {
         method.setAccessible(true);
         return (ExternalResourceOwnerPasswordCredentialsContext) method.invoke(authorizeRestWebService, user,
                 new ExecutionContext());
+    }
+
+    @Test
+    public void unauthenticateCurrentSession_usesRotatedIdInsteadOfRequestId() {
+        AuthzRequest authzRequest = new AuthzRequest();
+        authzRequest.setHttpRequest(servletRequest);
+        authzRequest.setSessionId("old");
+        SessionId active = new SessionId();
+        active.setId("rotated");
+        active.setState(SessionIdState.AUTHENTICATED);
+        active.setUserDn("uid=alice,ou=people");
+        active.setAuthenticationTime(new Date());
+        when(sessionIdService.getSessionId("rotated")).thenReturn(active);
+        when(sessionIdService.updateSessionId(active)).thenReturn(true);
+
+        authorizeRestWebService.unauthenticateCurrentSession(authzRequest, active);
+
+        assertEquals(active.getState(), SessionIdState.UNAUTHENTICATED);
+        assertNull(active.getAuthenticationTime());
+        assertNull(authzRequest.getSessionId());
+        verify(sessionIdService).updateSessionId(active);
+        verify(sessionIdService, never()).getSessionId("old");
     }
 
     @Test

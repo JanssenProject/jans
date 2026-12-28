@@ -46,6 +46,7 @@ public class TraceLockVerificationTest {
 
         ObjectNode first = chain.signAndAdvance(TraceEnvelope.build(content("AUTHENTICATION_EVENT"), "jans-auth",
                 "jans-auth", "auth-trace-1", clock));
+        chain.acknowledgeGenesis();
         ObjectNode second = chain.signAndAdvance(TraceEnvelope.build(contentWithParent(first), "jans-auth",
                 "jans-auth", "auth-trace-1", clock));
 

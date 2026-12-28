@@ -141,7 +141,7 @@ class SessionIdServiceTraceTest {
         });
 
         SessionIdService.SessionAuthentication authentication = sessionIdService.authenticateRopcSession(
-                request, mock(HttpServletResponse.class), session, user, "ropc-script");
+                request, mock(HttpServletResponse.class), session, user, "ropc-script").getSecond();
         Date authenticationTime = session.getAuthenticationTime();
 
         session.setAuthenticationTime(new Date(authenticationTime.getTime() + 1));
@@ -155,33 +155,62 @@ class SessionIdServiceTraceTest {
 
     @Test
     void authenticateRopcSession_rotatesEstablishedSessionWithoutRestartingIt() {
-        SessionId session = unauthenticatedSession();
-        session.setState(SessionIdState.AUTHENTICATED);
+        SessionId original = unauthenticatedSession();
+        original.setState(SessionIdState.AUTHENTICATED);
         Date oldAuthenticationTime = new Date(1);
-        session.setAuthenticationTime(oldAuthenticationTime);
-        String oldId = session.getId();
+        original.setAuthenticationTime(oldAuthenticationTime);
         User user = new User();
         user.setDn(USER_DN);
         HttpServletResponse response = mock(HttpServletResponse.class);
+        stubRopcRotation();
+        lenient().when(externalApplicationSessionService.isEnabled()).thenReturn(true);
+        when(authenticationTraceSupport.prepare(any(SessionId.class))).thenReturn(pending);
+
+        var result = sessionIdService.authenticateRopcSession(request, response, original, user, "ropc-script");
+        SessionId replacement = result.getFirst();
+
+        assertNotEquals(original.getId(), replacement.getId());
+        assertEquals(oldAuthenticationTime, original.getAuthenticationTime());
+        assertEquals(replacement.getDn(), result.getSecond().getSessionDn());
+        assertTrue(result.getSecond().getAuthenticationTime().after(oldAuthenticationTime));
+        assertTrue(original.isReplaced());
+        InOrder order = inOrder(sessionIdService, cookieService);
+        order.verify(sessionIdService).persistSessionId(replacement, true);
+        order.verify(sessionIdService).remove(original);
+        order.verify(cookieService).createSessionIdCookie(replacement, request, response, false);
+        verify(externalApplicationSessionService, never()).executeExternalStartSessionMethods(request, replacement);
+        verify(authenticationTraceSupport).emit(replacement, pending);
+        assertThrows(InvalidSessionStateException.class,
+                () -> sessionIdService.authenticateRopcSession(request, response, original, user, "ropc-script"));
+    }
+
+    @Test
+    void authenticateRopcSession_failedReplacementKeepsOriginalAndDoesNotSendCookie() {
+        SessionId original = unauthenticatedSession();
+        original.setState(SessionIdState.AUTHENTICATED);
+        Date oldAuthenticationTime = new Date(1);
+        original.setAuthenticationTime(oldAuthenticationTime);
+        User user = new User();
+        user.setDn(USER_DN);
+        HttpServletResponse response = mock(HttpServletResponse.class);
+        stubRopcRotation();
+        doReturn(false).when(sessionIdService).persistSessionId(any(), eq(true));
+
+        assertThrows(InvalidSessionStateException.class,
+                () -> sessionIdService.authenticateRopcSession(request, response, original, user, "ropc-script"));
+
+        assertEquals(oldAuthenticationTime, original.getAuthenticationTime());
+        assertEquals(SessionIdState.AUTHENTICATED, original.getState());
+        verify(sessionIdService, never()).remove(original);
+        verify(cookieService, never()).createSessionIdCookie(any(), any(), any(), anyBoolean());
+        verify(authenticationTraceSupport, never()).emit(any(), any());
+    }
+
+    private void stubRopcRotation() {
         when(appConfiguration.getChangeSessionIdOnAuthentication()).thenReturn(true);
         BaseDnConfiguration baseDn = new BaseDnConfiguration();
         baseDn.setSessions("ou=sessions,o=jans");
         when(staticConfiguration.getBaseDn()).thenReturn(baseDn);
-        doAnswer(invocation -> {
-            assertEquals(oldAuthenticationTime, session.getAuthenticationTime());
-            return true;
-        }).when(sessionIdService).remove(session);
-        when(authenticationTraceSupport.prepare(session)).thenReturn(pending);
-
-        SessionIdService.SessionAuthentication authentication =
-                sessionIdService.authenticateRopcSession(request, response, session, user, "ropc-script");
-
-        assertNotEquals(oldId, session.getId());
-        assertEquals(session.getDn(), authentication.getSessionDn());
-        assertTrue(authentication.getAuthenticationTime().after(oldAuthenticationTime));
-        verify(cookieService).createSessionIdCookie(session, request, response, false);
-        verify(externalApplicationSessionService, never()).executeExternalStartSessionMethods(request, session);
-        verify(authenticationTraceSupport).emit(session, pending);
     }
 
     @Test
