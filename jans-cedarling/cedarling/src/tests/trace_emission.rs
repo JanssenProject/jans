@@ -11,7 +11,7 @@ use std::path::Path;
 use std::sync::{Arc, Mutex};
 
 use jans_trace_core::assertion::{SignedAssertion, VerificationContext, VerifyError, parse_batch};
-use jans_trace_core::inputs::compute_bundle_hash;
+use jans_trace_core::inputs::{compute_bundle_hash, custom_policies_hash};
 use jans_trace_core::key::PublicKey;
 use jans_trace_core::{Digest, Limits};
 use mockito::{Server, ServerGuard};
@@ -24,8 +24,8 @@ use crate::log::test_support::PopLogValues;
 use crate::tests::utils::cedarling_util::get_config;
 use crate::trace::test_utils::{dolphin_token, multi_issuer_store};
 use crate::{
-    AuthorizeOptions, Cedarling, PolicyStoreSource, TraceConfig, TraceContext, TraceEndpoint,
-    TraceSigningKey,
+    AuthorizeOptions, Cedarling, CustomPolicies, PolicyStoreSource, TraceConfig, TraceContext,
+    TraceEndpoint, TraceSigningKey,
 };
 
 const PRODUCER: &str = "cedarling-fleet-1";
@@ -334,6 +334,51 @@ async fn acceptance_2_one_record_per_decision() {
             "bundle_hash is the hash of the .cjar bytes"
         );
     }
+}
+
+#[tokio::test]
+async fn record_names_only_the_custom_policies_of_its_request() {
+    const TEXT: &str = "forbid(principal, action, resource);";
+    let lock = MockLock::start(GovOps::Publishes).await;
+    let cedarling = Cedarling::new(&config(&lock, minimal_archive().source, true))
+        .await
+        .expect("Cedarling should start with TRACE");
+    let custom = CustomPolicies::compile("tenant-1", TEXT).expect("the text should compile");
+
+    for request in [
+        unsigned(with_trace()).with_custom_policies(custom),
+        unsigned(with_trace()),
+    ] {
+        cedarling
+            .authorize(request)
+            .await
+            .expect("the decision should be made");
+    }
+    cedarling.shut_down().await;
+
+    let records = lock.records();
+    let policies: Vec<Option<Value>> = records
+        .iter()
+        .map(|record| {
+            record
+                .verify(&verification())
+                .expect("each record verifies with the producer key");
+            json_of(record)["trace"]["policy"]
+                .get("custom_policies")
+                .cloned()
+        })
+        .collect();
+    assert_eq!(
+        policies,
+        [
+            Some(json!({
+                "set_id": "tenant-1",
+                "policy_hash": custom_policies_hash(TEXT).to_string(),
+            })),
+            None,
+        ],
+        "only the record of the request with custom policies names them"
+    );
 }
 
 #[tokio::test]

@@ -14,6 +14,7 @@ use std::sync::Arc;
 
 use jans_trace_core::Digest;
 use jans_trace_core::inputs::token_fingerprint;
+use smol_str::SmolStr;
 use url::Url;
 use uuid7::Uuid;
 
@@ -32,6 +33,8 @@ const MAX_SUBJECT_ID: usize = 255;
 const MAX_TOKEN_TYPE: usize = 64;
 /// Lock `MAX_JTI_LENGTH`.
 const MAX_JTI: usize = 256;
+/// Lock `MAX_POLICY_FIELD_LENGTH`, its limit for the other ids in `trace.policy`.
+const MAX_POLICY_FIELD: usize = 255;
 /// Operational limit from the TRACE design; Lock itself caps arrays at 256.
 const MAX_TOKENS: usize = 32;
 
@@ -56,7 +59,7 @@ impl Outcome {
     }
 }
 
-/// What was decided: the singular `decision` and the tokens it used.
+/// What was decided: the singular `decision`, and the tokens and custom policies it used.
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) struct DecisionFacts {
     pub(crate) action: String,
@@ -64,6 +67,14 @@ pub(crate) struct DecisionFacts {
     pub(crate) outcome: Outcome,
     /// Empty for `authorize`, which uses no tokens.
     pub(crate) tokens: Arc<[TokenRef]>,
+    pub(crate) custom_policies: Option<CustomPolicyFacts>,
+}
+
+/// The policies a request added to the store's, which `bundle_hash` does not cover.
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) struct CustomPolicyFacts {
+    pub(crate) set_id: SmolStr,
+    pub(crate) policy_hash: Digest,
 }
 
 /// A token reference: never the token itself, which must not leave Cedarling.
@@ -259,6 +270,13 @@ impl RecordDraft {
         for (index, token) in decision.tokens.iter().enumerate() {
             check_token(token, index)?;
         }
+        if let Some(custom) = &decision.custom_policies {
+            check_len(
+                &custom.set_id,
+                "trace.policy.custom_policies.set_id",
+                MAX_POLICY_FIELD,
+            )?;
+        }
 
         Ok(Self {
             record_id,
@@ -366,6 +384,7 @@ mod tests {
             resource_type: "Jans::Issue".to_string(),
             outcome: Outcome::Allow,
             tokens: tokens.into(),
+            custom_policies: None,
         }
     }
 
@@ -456,6 +475,24 @@ mod tests {
         assert!(
             over_limit(&err, "trace.event.decision.action", 512),
             "expected OverLimit counted in UTF-16, got {err:?}"
+        );
+    }
+
+    #[test]
+    fn custom_set_id_is_limited_to_255() {
+        let with_set_id = |length: usize| {
+            let mut decision = decision("a", vec![]);
+            decision.custom_policies = Some(CustomPolicyFacts {
+                set_id: "a".repeat(length).into(),
+                policy_hash: jans_trace_core::inputs::custom_policies_hash("policies"),
+            });
+            draft(decision)
+        };
+        with_set_id(255).expect("255 characters fit the limit");
+        let err = with_set_id(256).expect_err("256 characters should be over the limit");
+        assert!(
+            over_limit(&err, "trace.policy.custom_policies.set_id", 255),
+            "expected OverLimit for set_id, got {err:?}"
         );
     }
 

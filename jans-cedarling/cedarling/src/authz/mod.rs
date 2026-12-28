@@ -352,9 +352,12 @@ impl Authz {
         let trace_record_status = self.record_trace(
             request_id,
             self.trace_context(&request.options).as_ref(),
-            &request.action,
-            &resource_uid,
-            result.decision,
+            &TracedDecision {
+                action: &request.action,
+                resource: &resource_uid,
+                allowed: result.decision,
+                custom_policies: request.custom_policies.as_ref(),
+            },
             || token_facts(&used_tokens, &request.tokens).map(Arc::from),
         );
 
@@ -524,9 +527,12 @@ impl Authz {
             let trace_record_status = self.record_trace(
                 item_request_id,
                 trace_context.as_ref(),
-                &item.action,
-                &resource_uid,
-                decision,
+                &TracedDecision {
+                    action: &item.action,
+                    resource: &resource_uid,
+                    allowed: decision,
+                    custom_policies: request.custom_policies.as_ref(),
+                },
                 trace_token_facts,
             );
 
@@ -742,9 +748,12 @@ impl Authz {
         let trace_record_status = self.record_trace(
             request_id,
             self.trace_context(&request.options).as_ref(),
-            &request.action,
-            &resource_uid,
-            result.decision,
+            &TracedDecision {
+                action: &request.action,
+                resource: &resource_uid,
+                allowed: result.decision,
+                custom_policies: request.custom_policies.as_ref(),
+            },
             || Ok(Arc::from([])),
         );
 
@@ -887,9 +896,12 @@ impl Authz {
             let trace_record_status = self.record_trace(
                 item_request_id,
                 trace_context.as_ref(),
-                &item.action,
-                &resource_uid,
-                decision,
+                &TracedDecision {
+                    action: &item.action,
+                    resource: &resource_uid,
+                    allowed: decision,
+                    custom_policies: request.custom_policies.as_ref(),
+                },
                 || Ok(Arc::from([])),
             );
 
@@ -1156,19 +1168,18 @@ impl Authz {
         &self,
         request_id: Uuid,
         trace_context: Option<&Arc<TraceContext>>,
-        action: &str,
-        resource: &EntityUid,
-        allowed: bool,
+        decision: &TracedDecision,
         tokens: impl FnOnce() -> Result<Arc<[TokenRef]>, DraftError>,
     ) -> Option<TraceRecordStatus> {
         let trace = self.config.trace.as_ref()?;
         Some(
             trace.record(request_id, trace_context, &self.config.policy_store, || {
                 Ok(DecisionFacts {
-                    action: action.to_string(),
-                    resource_type: resource.type_name().to_string(),
-                    outcome: Outcome::from_allowed(allowed),
+                    action: decision.action.to_string(),
+                    resource_type: decision.resource.type_name().to_string(),
+                    outcome: Outcome::from_allowed(decision.allowed),
                     tokens: tokens()?,
+                    custom_policies: decision.custom_policies.map(Into::into),
                 })
             }),
         )
@@ -1431,6 +1442,14 @@ struct DecisionLogMetadata<'a> {
     custom_policies: Option<&'a CustomPolicies>,
 }
 
+/// The decision [`Authz::record_trace`] records.
+struct TracedDecision<'a> {
+    action: &'a str,
+    resource: &'a EntityUid,
+    allowed: bool,
+    custom_policies: Option<&'a CustomPolicies>,
+}
+
 /// Helper struct to hold named parameters for [`Authz::log_debug`] method.
 struct DebugLogMetadata<'a> {
     action: String,
@@ -1643,7 +1662,7 @@ mod trace_record_tests {
     use crate::log::test_support::PopLogValues;
     use crate::log::{LogStrategy, TEST_LOGGER};
     use crate::trace::test_utils::{CjarStore, dolphin_token, multi_issuer_store};
-    use crate::trace::{DraftQueue, Outcome, TraceRecorder};
+    use crate::trace::{CustomPolicyFacts, DraftQueue, Outcome, TraceRecorder};
     use crate::{
         CustomTokenError, CustomTokenProcessor, LogConfig, LogStorage, LogTtl, LogTypeConfig,
         MemoryLogConfig, ProcessedTokenClaims, TokenInput,
@@ -2114,6 +2133,86 @@ mod trace_record_tests {
             Arc::ptr_eq(&drafts[0].decision.tokens, &drafts[1].decision.tokens),
             "records of one batch should share its token references instead of copying them"
         );
+    }
+
+    #[tokio::test]
+    async fn every_authorize_path_records_the_custom_policies() {
+        const READ: &str = "Dolphin::Action::\"Read\"";
+        let metrics = Arc::new(MetricsCollector::new(MetricsMode::Disabled));
+        let (tx, mut rx) = mpsc::channel(4);
+        let recorder =
+            TraceRecorder::new(DraftQueue::from(tx), TEST_LOGGER.clone(), metrics.clone());
+        let rebuilder = rebuilder(TEST_LOGGER.clone(), metrics);
+        let authz = bootstrap(
+            &rebuilder,
+            parsed_store(&multi_issuer_store()).await.store,
+            Some(recorder),
+        )
+        .await;
+        let custom = CustomPolicies::compile("tenant-1", "forbid(principal, action, resource);")
+            .expect("the policy text should compile");
+        let mut assert_named = |path: &str| {
+            let draft = rx.try_recv().expect(path);
+            assert_eq!(
+                draft.decision.custom_policies,
+                Some(CustomPolicyFacts::from(&custom)),
+                "{path} should record the custom policies"
+            );
+        };
+
+        // The schema of this store wants `tokens`, which only multi-issuer calls fill in.
+        let context = json!({"tokens": {"total_token_count": 0}});
+        let unsigned = RequestUnsigned {
+            principal: None,
+            action: READ.to_string(),
+            resource: entity("Dolphin::Resource", "d1"),
+            context: context.clone(),
+            options: with_trace(),
+            custom_policies: Some(custom.clone()),
+        };
+        authz
+            .authorize_unsigned(&unsigned)
+            .expect("the decision should be made");
+        assert_named("authorize");
+
+        let batch = BatchAuthorizeUnsignedRequest::new(
+            None,
+            vec![BatchItem {
+                context,
+                ..dolphin_item(READ, "d1")
+            }],
+        )
+        .with_options(with_trace())
+        .with_custom_policies(custom.clone());
+        authz
+            .authorize_unsigned_batch(&batch)
+            .expect("the batch should be decided");
+        assert_named("authorize_batch");
+
+        let multi_issuer = AuthorizeMultiIssuerRequest::new(
+            vec![dolphin_token()],
+            entity("Dolphin::Resource", "d1"),
+            READ.to_string(),
+        )
+        .with_options(with_trace())
+        .with_custom_policies(custom.clone());
+        authz
+            .authorize_multi_issuer(&multi_issuer, None)
+            .await
+            .expect("the decision should be made");
+        assert_named("authorize_multi_issuer");
+
+        let batch = BatchAuthorizeMultiIssuerRequest::new(
+            vec![dolphin_token()],
+            vec![dolphin_item(READ, "d1")],
+        )
+        .with_options(with_trace())
+        .with_custom_policies(custom.clone());
+        authz
+            .authorize_multi_issuer_batch(&batch, None)
+            .await
+            .expect("the batch should be decided");
+        assert_named("authorize_multi_issuer_batch");
     }
 
     #[tokio::test]
