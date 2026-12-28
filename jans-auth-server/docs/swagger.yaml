@@ -266,7 +266,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/AttestationResponse'
         400:
-          description: invalid_challenge (with reason and, except for challenge_in_progress, a fresh challenge), invalid_request,
+          description: invalid_challenge (with reason and, except for challenge_in_progress, a fresh challenge when one is stored), invalid_request,
             invalid_client, unsupported_evidence_format or evidence_too_large. With dpopUseNonce enabled, a DPoP proof without
             a valid server nonce gets use_dpop_nonce or use_new_dpop_nonce with a DPoP-Nonce header; the challenge stays pending.
           headers:
@@ -5544,7 +5544,7 @@ components:
           type: string
     AttestationInvalidChallengeError:
       type: object
-      description: The challenge is unknown, used or expired. A fresh challenge for the same key and client is returned. For challenge_unknown it is returned only if the request's attested_key and client_id pass the same checks as the challenge endpoint.
+      description: The challenge is unknown, used or expired. challenge_id, nonce and expires_in are present only when a fresh challenge for the same key and client was stored; check for challenge_id before retrying. For challenge_unknown the fresh challenge is stored only if the request's attested_key and client_id pass the same checks as the challenge endpoint.
       required:
         - error
         - reason
