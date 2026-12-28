@@ -12,6 +12,8 @@ import java.util.Date;
 
 public abstract class CacheProvider<T> implements CacheInterface {
 
+    static final int MAX_CONDITIONAL_REMOVE_ATTEMPTS = 3;
+
     /**
      * @return - the cache the cache provider delegates to
      */

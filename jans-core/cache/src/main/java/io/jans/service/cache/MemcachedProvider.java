@@ -6,6 +6,9 @@
 
 package io.jans.service.cache;
 
+import java.util.Optional;
+import java.util.function.Predicate;
+
 import net.spy.memcached.*;
 import net.spy.memcached.internal.OperationFuture;
 import net.spy.memcached.ops.OperationStatus;
@@ -42,6 +45,9 @@ public class MemcachedProvider extends AbstractCacheProvider<MemcachedClient> {
     public void init() {
         this.memcachedConfiguration = cacheConfiguration.getMemcachedConfiguration();
     }
+
+    // Memcached treats expiration values above 30 days as Unix timestamps.
+    private static final int EXPIRED_AT_2000_01_01 = 946684800;
 
     private MemcachedClient client;
 
@@ -122,6 +128,22 @@ public class MemcachedProvider extends AbstractCacheProvider<MemcachedClient> {
             log.error("Failed to fetch object by key: " + key, e);
             return null;
         }
+    }
+
+    @Override
+    public Optional<Boolean> removeIf(String key, Predicate<Object> matches) {
+        for (int attempt = 0; attempt < MAX_CONDITIONAL_REMOVE_ATTEMPTS; attempt++) {
+            CASValue<Object> current = client.gets(key);
+            if (current == null || current.getCas() == 0 || !matches.test(current.getValue())) {
+                return Optional.of(false);
+            }
+            // Expire the matched version atomically. A separate delete could remove a newer write.
+            CASResponse result = client.cas(key, current.getCas(), EXPIRED_AT_2000_01_01, new byte[0]);
+            if (result != CASResponse.EXISTS) {
+                return Optional.of(result == CASResponse.OK);
+            }
+        }
+        return Optional.of(false);
     }
 
     @Override

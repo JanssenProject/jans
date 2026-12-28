@@ -640,13 +640,11 @@ public class SessionIdService {
         try {
             if (cached) {
                 Optional<Boolean> result = cacheService.removeIf(dn, unchanged);
-                if (result.isPresent()) {
-                    retired = result.get();
-                } else if (remove(original)) {
-                    return true;
-                } else {
-                    retired = cacheService.get(dn) == null;
+                if (!result.isPresent()) {
+                    log.warn("Cannot rotate ROPC session without conditional cache removal");
+                    return false;
                 }
+                retired = result.get();
             } else if (dn != null && persistenceEntryManager.isTransactionSupported(dn)) {
                 retired = persistenceEntryManager.executeInTransaction(dn, () -> {
                     if (!unchanged.test(persistenceEntryManager.findForUpdate(SessionId.class, dn))) {
@@ -656,7 +654,8 @@ public class SessionIdService {
                     return true;
                 });
             } else {
-                return remove(original);
+                log.warn("Cannot rotate ROPC session without transactional session storage");
+                return false;
             }
         } catch (RuntimeException failure) {
             // The delete may have committed even if the response was lost.

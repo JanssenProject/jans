@@ -85,13 +85,19 @@ public abstract class AbstractRedisProvider {
         Object eval(byte[] script, int keys, byte[]... args);
     }
 
-    protected boolean deleteUnchanged(byte[] key, Predicate<Object> matches,
+    protected static boolean deleteUnchanged(byte[] key, Predicate<Object> matches,
             java.util.function.Function<byte[], byte[]> read, DeleteScript script) {
-        byte[] current = read.apply(key);
-        if (current == null || !matches.test(org.apache.commons.lang3.SerializationUtils.deserialize(current))) {
-            return false;
+        for (int attempt = 0; attempt < CacheProvider.MAX_CONDITIONAL_REMOVE_ATTEMPTS; attempt++) {
+            byte[] current = read.apply(key);
+            if (current == null || !matches.test(org.apache.commons.lang3.SerializationUtils.deserialize(current))) {
+                return false;
+            }
+            if (Long.valueOf(1L).equals(script.eval(DELETE_UNCHANGED, 1, key, current))) {
+                return true;
+            }
+            // A concurrent write may have changed unrelated fields. Recheck the new value.
         }
-        return Long.valueOf(1L).equals(script.eval(DELETE_UNCHANGED, 1, key, current));
+        return false;
     }
 
 	public abstract boolean replace(int expirationInSeconds, String key, Object object);

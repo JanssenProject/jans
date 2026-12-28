@@ -31,6 +31,7 @@ import org.slf4j.Logger;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -175,6 +176,9 @@ class SessionIdServiceTraceTest {
         User user = new User();
         user.setDn(USER_DN);
         HttpServletResponse response = mock(HttpServletResponse.class);
+        original.setDn("sid=internal,ou=sessions,o=jans");
+        when(appConfiguration.getSessionIdPersistInCache()).thenReturn(true);
+        when(cacheService.removeIf(eq(original.getDn()), any())).thenReturn(Optional.of(true));
         stubRopcRotation();
         lenient().when(externalApplicationSessionService.isEnabled()).thenReturn(true);
         when(authenticationTraceSupport.prepare(any(SessionId.class))).thenReturn(pending);
@@ -187,9 +191,9 @@ class SessionIdServiceTraceTest {
         assertEquals(replacement.getDn(), result.getSecond().getSessionDn());
         assertTrue(result.getSecond().getAuthenticationTime().after(oldAuthenticationTime));
         assertTrue(original.isReplaced());
-        InOrder order = inOrder(sessionIdService, cookieService);
+        InOrder order = inOrder(sessionIdService, cacheService, cookieService);
         order.verify(sessionIdService).persistSessionId(replacement, true);
-        order.verify(sessionIdService).remove(original);
+        order.verify(cacheService).removeIf(eq(original.getDn()), any());
         order.verify(cookieService).createSessionIdCookie(replacement, request, response, false);
         verify(externalApplicationSessionService, never()).executeExternalStartSessionMethods(request, replacement);
         verify(authenticationTraceSupport).emit(replacement, pending);
@@ -225,7 +229,7 @@ class SessionIdServiceTraceTest {
         SessionId original = unauthenticatedSession();
         User user = new User();
         user.setDn(USER_DN);
-        doReturn(false, false, true).when(sessionIdService).remove(any(SessionId.class));
+        doReturn(false, true).when(sessionIdService).remove(any(SessionId.class));
         assertThrows(InvalidSessionStateException.class, () -> sessionIdService.authenticateRopcSession(
                 request, mock(HttpServletResponse.class), original, user, "ropc-script"));
         var replacement = org.mockito.ArgumentCaptor.forClass(SessionId.class);
@@ -289,17 +293,20 @@ class SessionIdServiceTraceTest {
     }
 
     @Test
-    void transientReadFailureAfterDeleteKeepsReplacement() {
+    void unsupportedConditionalRemovalPreservesOriginal() {
         SessionId original = cachedSession();
+        when(cacheService.removeIf(eq(original.getDn()), any())).thenReturn(Optional.empty());
         stubReplacementWrite();
-        when(cacheService.get(original.getDn())).thenThrow(new IllegalStateException()).thenReturn(null);
+        doReturn(true).when(sessionIdService).remove(any(SessionId.class));
         User user = new User();
         user.setDn(USER_DN);
-        HttpServletResponse response = mock(HttpServletResponse.class);
-        SessionId active = sessionIdService.authenticateRopcSession(request, response, original, user, "ropc-script").getFirst();
-        assertTrue(original.isReplaced());
-        verify(cacheService, never()).remove(active.getDn());
-        verify(cookieService).createSessionIdCookie(active, request, response, false);
+        assertThrows(InvalidSessionStateException.class, () -> sessionIdService.authenticateRopcSession(
+                request, mock(HttpServletResponse.class), original, user, "ropc-script"));
+        verify(cacheService, never()).remove(original.getDn());
+        verify(sessionIdService).remove(any(SessionId.class));
+        verify(sessionIdService, never()).remove(original);
+        assertFalse(original.isReplaced());
+        verify(cookieService, never()).createSessionIdCookie(any(), any(), any(), anyBoolean());
     }
 
     @Test
@@ -320,13 +327,13 @@ class SessionIdServiceTraceTest {
     void indeterminateDeletionRetainsReplacementWithoutCookie() {
         SessionId original = cachedSession();
         stubReplacementWrite();
+        when(cacheService.removeIf(eq(original.getDn()), any())).thenThrow(new IllegalStateException());
         when(cacheService.get(original.getDn())).thenThrow(new IllegalStateException());
         User user = new User();
         user.setDn(USER_DN);
         assertThrows(InvalidSessionStateException.class, () -> sessionIdService.authenticateRopcSession(
                 request, mock(HttpServletResponse.class), original, user, "ropc-script"));
-        verify(cacheService).remove(original.getDn());
-        verify(cacheService).remove(anyString());
+        verify(cacheService, never()).remove(anyString());
         verify(cookieService, never()).createSessionIdCookie(any(), any(), any(), anyBoolean());
     }
 
@@ -356,10 +363,8 @@ class SessionIdServiceTraceTest {
             cache.put(call.getArgument(0), call.getArgument(1), call.getArgument(2));
             return null;
         }).when(cacheService).put(anyInt(), anyString(), any());
-        doAnswer(call -> {
-            cache.remove(call.getArgument(0));
-            return null;
-        }).when(cacheService).remove(anyString());
+        when(cacheService.removeIf(eq(original.getDn()), any())).thenAnswer(call ->
+                cache.removeIf(original.getDn(), call.getArgument(1)));
         when(cacheService.replace(anyInt(), anyString(), any())).thenAnswer(call ->
                 cache.replace(call.getArgument(0), call.getArgument(1), call.getArgument(2)));
         doCallRealMethod().when(sessionIdService).updateSessionId(any(), anyBoolean(), anyBoolean(), anyBoolean());
