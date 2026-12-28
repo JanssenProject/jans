@@ -314,17 +314,16 @@ context.tokens.acme_access_token.hasTag("scope")
 
 **Token validation failures**:
 
-- Cedarling drops tokens that fail validation or entity construction.
-- Authorization continues with the remaining token entities.
+- Tokens that fail validation or entity construction are logged but ignored during further processing. Authorization continues with the remaining token entities.
 - If no token passes validation, the call fails with `TokenValidationFailed`.
 - If tokens pass validation but none produce a Cedar entity, the call fails with `NoValidTokens`.
 
 **Dropped tokens and `forbid` policies**:
 
-A `forbid` policy that depends on a dropped token may fail to match.
-If another policy permits the request, the authorization decision can
-be Allow. When access requires a specific token, use a `forbid` policy
-to deny the request if that token is absent.
+If there is a policy that depends on a dropped token, that policy 
+will fail to match and will not be part of the final authorization decision.
+So, if you want to make presence of a specific token mandatory for access decision, 
+use a `forbid` policy to deny the request if that token is absent.
 
 See [Token failures and `forbid` policies](./cedarling-multi-issuer.md#token-failures-and-forbid-policies)
 for an example.
