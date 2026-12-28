@@ -293,7 +293,7 @@ class TraceRetrievalServiceExportTest {
 		ExportPage page = service.exportRecords(DOMAIN, 0L, 100);
 
 		assertEquals(TraceConstants.EVENT_KINDS.size(), page.getRecords().size());
-		assertEquals(5, page.getRecords().size());
+		assertEquals(6, page.getRecords().size());
 		assertEquals(new ArrayList<>(TraceConstants.EVENT_KINDS),
 				page.getRecords().stream().map(StoredTraceRecord::getEventKind).collect(Collectors.toList()));
 	}

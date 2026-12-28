@@ -126,7 +126,7 @@ jobs:
 
     steps:
     - name: Harden Runner
-      uses: step-security/harden-runner@8d3c67de8e2fe68ef647c8db1e6a09f647780f40 # v2.19.0
+      uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
       with:
         egress-policy: audit
 
@@ -271,7 +271,7 @@ jobs:
 
     steps:
     - name: Harden Runner
-      uses: step-security/harden-runner@8d3c67de8e2fe68ef647c8db1e6a09f647780f40 # v2.19.0
+      uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
       with:
         egress-policy: audit
 
@@ -418,7 +418,7 @@ jobs:
       id-token: write
     steps:
     - name: Harden Runner
-      uses: step-security/harden-runner@8d3c67de8e2fe68ef647c8db1e6a09f647780f40 # v2.19.0
+      uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
       with:
         egress-policy: audit
 
@@ -587,7 +587,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
     - name: Harden Runner
-      uses: step-security/harden-runner@8d3c67de8e2fe68ef647c8db1e6a09f647780f40 # v2.19.0
+      uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
       with:
         egress-policy: audit
 
@@ -722,7 +722,7 @@ jobs:
             manylinux: 'off'
     steps:
     - name: Harden Runner
-      uses: step-security/harden-runner@8d3c67de8e2fe68ef647c8db1e6a09f647780f40 # v2.19.0
+      uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
       with:
         egress-policy: audit
 
@@ -749,7 +749,8 @@ jobs:
       shell: bash
       run: |
         curl -fsSL "https://github.com/protocolbuffers/protobuf/releases/download/v26.1/protoc-26.1-win64.zip" -o /tmp/protoc.zip
-        unzip -o /tmp/protoc.zip -d "C:/protoc"
+        echo "9090d135a1159042b13b4e51b210e40cb820d85a5032a6eca5f9b3ca3bdfb539  /tmp/protoc.zip" | sha256sum -c -
+        7z x -y /tmp/protoc.zip -o"C:/protoc"
         echo "PROTOC=C:\\protoc\\bin\\protoc.exe" >> $GITHUB_ENV
         echo "C:\\protoc\\bin" >> $GITHUB_PATH
 
@@ -960,7 +961,7 @@ jobs:
             os: windows-2025
     steps:
       - name: Harden Runner
-        uses: step-security/harden-runner@8d3c67de8e2fe68ef647c8db1e6a09f647780f40 # v2.19.0
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
         with:
           egress-policy: audit
       - name: Resolve checkout ref
@@ -1155,7 +1156,7 @@ jobs:
             krakend-builder-digest: 'sha256:aa44df14e42701a3f9aaa4ee5804259f0570d6ec0913bc24f3b27b0d2f2e50f7'
     steps:
     - name: Harden Runner
-      uses: step-security/harden-runner@8d3c67de8e2fe68ef647c8db1e6a09f647780f40 # v2.19.0
+      uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
       with:
         egress-policy: audit
 
@@ -1249,7 +1250,7 @@ jobs:
       id-token: write
     steps:
     - name: Harden Runner
-      uses: step-security/harden-runner@8d3c67de8e2fe68ef647c8db1e6a09f647780f40 # v2.19.0
+      uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
       with:
         egress-policy: audit
 
@@ -1429,7 +1430,7 @@ jobs:
 
     steps:
       - name: Harden Runner
-        uses: step-security/harden-runner@8d3c67de8e2fe68ef647c8db1e6a09f647780f40 # v2.19.0
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
         with:
           egress-policy: audit
 

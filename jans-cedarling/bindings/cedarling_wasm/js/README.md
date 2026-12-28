@@ -8,7 +8,7 @@ It determines whether a principal or token set may perform an action on a resour
 
 Use Cedarling to apply consistent access policies, inspect authorization decisions,
 retain decision logs, and make application context available to policy evaluation.
-Try the signed and unsigned authorization examples in the [JavaScript (WASM) tutorial](https://docs.jans.io/stable/cedarling/tutorials/javascript/).
+Try the authorization examples, with and without tokens, in the [JavaScript (WASM) tutorial](https://docs.jans.io/stable/cedarling/tutorials/javascript/).
 
 ## Installation
 
@@ -149,8 +149,8 @@ See [bootstrap properties](https://docs.jans.io/nightly/cedarling/reference/ceda
 
 ### Authorization
 
-Choose token-based authorization when identity comes from JWTs, or unsigned
-authorization when the application supplies a trusted principal. Both methods
+Choose token-based authorization when identity comes from JWTs, or `authorize`
+when the application supplies a trusted principal. Both methods
 accept a JSON-string request and return a promise that resolves to an authorization
 result containing `decision` and `request_id`.
 
@@ -216,7 +216,7 @@ the initialization example retains Cedarling's validation defaults.
    }
    ```
 
-#### Unsigned Authorization
+#### `authorize`
 
 Use `authorize()` when your application supplies the principal and its
 attributes. Obtain those values from trusted application state. The policy store
@@ -296,7 +296,7 @@ const items = [
 ];
 ```
 
-For the unsigned walkthrough:
+For the `authorize` walkthrough:
 
 ```ts
 let batch;
@@ -430,7 +430,7 @@ permit (
 );
 ```
 
-Inside the unsigned walkthrough's `try` block, retrieve descriptions for the
+Inside the `authorize` walkthrough's `try` block, retrieve descriptions for the
 determining policy IDs returned in the result:
 
 ```ts

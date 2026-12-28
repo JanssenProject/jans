@@ -269,8 +269,11 @@ verification. See [TRACE Evidence](./trace.md) for the feature description and A
 | `latenessThresholdSeconds` | integer | `300` | Seconds after `signed_at` a record may still be accepted before it is flagged `late_flag: true`. |
 | `policyMismatchGraceSeconds` | integer | `300` | Seconds after the last Lock node stops serving a policy store release during which records judged under it are not flagged `policy_mismatch_flag`. The check uses the larger of this and `latenessThresholdSeconds`, plus about 130 seconds for update and cache lag. See [TRACE](./trace.md#policy-store-release-check). |
 | `policyReleaseRetentionDays` | integer | `30` | Days a policy store release no node serves any more is kept before it is deleted; never less than the check's acceptance window. |
-| `investigationSearchRetentionDays` | integer | `90` | Days back from now that the investigation queries search. Lock raises the lower bound of `from` to now minus this many days. A value of `0` or less falls back to `90`. Records reached through a link are not limited by it. See [TRACE](./trace.md#investigation-queries). |
+| `investigationSearchRetentionDays` | integer | `90` | Days back from now that the investigation queries search. Lock raises the lower bound of `from` to now minus this many days. A value of `0` or less falls back to `90`. It only limits the search and removes nothing. Records reached through a link are not limited by it. See [TRACE](./trace.md#investigation-queries). |
+| `evidenceRetentionDays` | integer | `0` | Days after receipt when Lock removes the stored assertion text and the derived token, index and policy keys of a record and keeps a tombstone with the record identity, execution pair, content digest and receipt data. `0` or less disables evidence retention and Lock keeps the content forever; the value never falls back to a positive default. Removal cannot be undone. The setting is global and separate from `investigationSearchRetentionDays`. See [TRACE](./trace.md#evidence-retention). |
+| `evidenceRetentionTestSeconds` | integer | `0` | For test stands only. Above `0`, it replaces `evidenceRetentionDays` with this many seconds, never less than `60`. Lock then removes the content of every record on the stand that is older than that, and logs a `WARN` at every run. Do not set it on an installation that holds evidence you need. See [TRACE](./trace.md#evidence-retention). |
 | `investigationMaxPageSize` | integer | `1000` | Largest `count` the investigation queries accept. A value of `0` or less falls back to `1000`, and a value above `1000` is capped at `1000`. See [TRACE](./trace.md#investigation-queries). |
+| `restrictHumanIdentityForReadonly` | boolean | `true` | When `true` (the default, also for an installation whose configuration has no such key), a caller whose token holds `trace.readonly` but neither `trace.investigate` nor `trace.admin` gets a restricted entry for a record that names a `human_principal` or `human_sponsor`: no `assertion` and no `assertion_raw`, `restricted: true`, and the person with a pseudonym in place of `sub`. See [TRACE](./trace.md#restricting-human-identities-for-tracereadonly). |
 | `maxFutureSkewSeconds` | integer | `300` | Seconds `signed_at` may be ahead of Lock's clock. A later `signed_at` is rejected with `invalid_assertion` (`signed_at_in_future`). |
 | `maxRequestBytes` | integer | `262144` | Maximum accepted TRACE request body size, in bytes. |
 | `maxJsonDepth` | integer | `32` | Maximum accepted JSON nesting depth of a TRACE assertion. |
@@ -279,7 +282,7 @@ verification. See [TRACE Evidence](./trace.md) for the feature description and A
 | `maxObjectMembers` | integer | `256` | Maximum accepted JSON object member count in a TRACE assertion. |
 | `receiptAllocationRetryLimit` | integer | `8` | Maximum attempts when claiming the next receipt-chain sequence number for one record on the one-by-one path under multi-node contention. The batch path (`batchIngestEnabled`) uses `rangeAllocationRetryLimit` instead; see [TRACE](./trace.md#batch-ingest). |
 | `correlationRetryLimit` | integer | `3` | Maximum retries when a neighbor-flag update after a record insert hits a version conflict. After the limit Lock logs a warning and gives up on that update; the request still succeeds. |
-| `receiptRepairIntervalSeconds` | integer | `300` | Interval between runs of the receipt repair timer, which settles stale `PENDING` receipts. |
+| `receiptRepairIntervalSeconds` | integer | `300` | Interval between runs of the receipt repair timer, which settles stale `PENDING` receipts, prunes policy releases and runs evidence retention. |
 | `pendingReceiptTimeoutSeconds` | integer | `120` | Seconds a `PENDING` receipt may remain unresolved before the repair timer marks it `COMMITTED` or `VOID`. |
 | `maxBulkRecords` | integer | `100` | Maximum number of assertions accepted in one `POST /audit/trace/bulk` request. |
 | `maxBulkRequestBytes` | integer | `4194304` | Maximum total body size, in bytes, buffered for one `POST /audit/trace/bulk` request. Independent of `maxRequestBytes`/`maxBulkRecords`, and always clamped to 16777216 regardless of configuration. |
@@ -449,6 +452,20 @@ Content-Type: application/json
 ```
 
 
+
+#### Submit TRACE Records
+
+```http
+POST /jans-lock/api/v1/audit/trace
+Authorization: Bearer <access_token>
+Content-Type: application/json
+```
+
+The path is relative to the Lock host, for example `https://lock-server.example.com`. The full URL is published as
+`trace_endpoint` in `/.well-known/govops-trace-configuration`. The body is one complete signed TRACE record. The token needs the `https://jans.io/oauth/lock/trace.write` scope. Lock
+answers `202 Accepted` with a receipt. For the record format, the receipt and the error codes, see
+[Submitting records](trace.md#submitting-records). To send passkey ceremonies from the FIDO Server, see
+[TRACE producer](../fido/trace-producer.md).
 
 ### Well-Known Configuration
 

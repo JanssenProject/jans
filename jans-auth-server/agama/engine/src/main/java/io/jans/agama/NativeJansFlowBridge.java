@@ -1,5 +1,6 @@
 package io.jans.agama;
 
+import io.jans.agama.model.*;
 import io.jans.agama.engine.model.FlowResult;
 import io.jans.agama.engine.model.FlowStatus;
 import io.jans.agama.engine.service.AgamaPersistenceService;
@@ -19,6 +20,9 @@ public class NativeJansFlowBridge {
             
     @Inject
     private Logger logger;
+
+    @Inject
+    private EngineConfig engineConfig;
     
     @Inject
     private AgamaPersistenceService aps;
@@ -63,6 +67,17 @@ public class NativeJansFlowBridge {
                 st.setFinishBefore(expireAt);
                 st.setNativeClient(nativeClient);
                 st.setStartUrl(startUrl);
+                
+                TrackingSettings tsets = engineConfig.getTrackingSettings();                
+                if (tsets.isEnabled()) {
+                    double factor = tsets.getSamplingFactor();
+
+                    factor = Math.max(0.0, Math.min(factor, 1.0));
+                    if (Math.random() < factor) {
+                        //A non-null track hash implies this particular flow run is sampled
+                        st.setTrackHash(qname.hashCode());
+                    }
+                }
 
                 aps.createFlowRun(sessionId, st, expireAt);
                 LogUtils.log("@w Effective timeout for this flow will be % seconds", timeout);

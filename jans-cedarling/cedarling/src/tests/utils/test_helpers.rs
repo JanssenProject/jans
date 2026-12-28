@@ -44,5 +44,6 @@ pub(crate) fn create_test_unsigned_request(
         principal,
         resource,
         options: AuthorizeOptions::default(),
+        custom_policies: None,
     }
 }

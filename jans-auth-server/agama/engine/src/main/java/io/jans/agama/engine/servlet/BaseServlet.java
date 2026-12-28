@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 
 import io.jans.agama.engine.exception.TemplateProcessingException;
 import io.jans.agama.engine.misc.FlowUtils;
+import io.jans.agama.engine.model.FlowStatus;
 import io.jans.agama.engine.page.BasicTemplateModel;
 import io.jans.agama.engine.page.Page;
 import io.jans.agama.engine.service.*;
@@ -99,26 +100,34 @@ public abstract class BaseServlet extends HttpServlet {
     }
 
     protected void sendPageContents(HttpServletResponse response) throws IOException {        
-        sendPageContents(response, false, null, 0);
+        sendPageContents(response, null);
     }
+ 
+    protected void sendPageContents(HttpServletResponse response, FlowStatus status) throws IOException {
 
-    protected void sendPageContents(HttpServletResponse response, boolean nativeClient, 
-            String flowQname, int lineOfCode) throws IOException {
-        
+        boolean nnStatus = status != null;
+        String flowQname = nnStatus ? status.getQname() : null; 
+
         try {
-            if (nativeClient) {
+            if (nnStatus && status.isNativeClient()) {
                 String simplePath = shortenPath(page.getTemplatePath(), 2);
                 Object model = page.getAugmentedDataModel(false, Map.of(TEMPLATE_PATH_KEY, simplePath));
                 String entity = mapper.writeValueAsString(model);
                 processResponse(response, UTF_8.toString(), MediaType.APPLICATION_JSON, entity);                
             } else {
                 processTemplate(response, page.getTemplatePath(), page.getAugmentedDataModel(true, null));
+                
+                if (flowQname != null) {
+                    tracker.reportTemplateView(flowQname, status.getTrackHash(), page.getTemplatePath());
+                }
             }
         } catch (TemplateProcessingException | JsonProcessingException e) {
 
+            flowQname = nnStatus ? status.getCurrentQname() : null;
             if (flowQname != null) {
+
                 try {
-                    tracker.track(flowQname, lineOfCode, e);
+                    tracker.track(flowQname, status.getCurrentLine(), e);
                     flowService.terminateFlow();
                 } catch (IOException ie) {
                     // No need to do any processing here. 

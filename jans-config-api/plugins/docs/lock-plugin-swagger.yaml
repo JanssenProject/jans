@@ -735,7 +735,10 @@ paths:
       tags:
       - Lock - Audit Trace
       summary: Retrieve one TRACE execution
-      description: "All direct records of an execution, ordered by receipt sequence"
+      description: "All direct records of an execution, ordered by receipt sequence.\
+        \ A record whose content evidence retention removed is listed in the same\
+        \ envelope as a record retrieved by identity, without assertion and assertion_raw\
+        \ and with a retention member"
       operationId: getExecution
       parameters:
       - name: Authorization
@@ -833,7 +836,10 @@ paths:
       tags:
       - Lock - Audit Trace
       summary: Retrieve one TRACE record
-      description: Domain-scoped retrieval of a stored envelope by record identity
+      description: "Domain-scoped retrieval of a stored envelope by record identity.\
+        \ A record whose content evidence retention removed is returned with status\
+        \ 200, without assertion and assertion_raw, with a retention member and with\
+        \ its content_digest, verification and ingestion"
       operationId: getRecord
       parameters:
       - name: Authorization
@@ -1664,10 +1670,31 @@ components:
           description: Days back from now an investigation search returns index entries;
             older entries are not returned
           format: int32
+        evidenceRetentionDays:
+          type: integer
+          description: "Days after receipt when evidence retention removes the stored\
+            \ assertion text and the derived token, index and policy keys of a record\
+            \ and keeps a tombstone with the record identity, execution pair, content\
+            \ digest and receipt data; 0 or less disables evidence retention and Lock\
+            \ keeps the content forever"
+          format: int32
+        evidenceRetentionTestSeconds:
+          type: integer
+          description: "Test stands only: when above 0, replaces evidenceRetentionDays\
+            \ with this many seconds, never less than 60; Lock logs a warning at each\
+            \ retention run while it is set"
+          format: int32
         investigationMaxPageSize:
           type: integer
           description: "Maximum count accepted by the investigation endpoints, 1-1000"
           format: int32
+        restrictHumanIdentityForReadonly:
+          type: boolean
+          description: "When true, a caller whose token has trace.readonly but neither\
+            \ trace.investigate nor trace.admin receives, for a record that names a\
+            \ human_principal or human_sponsor, no assertion text and a pseudonymized\
+            \ sub in place of the person's sub; false returns the full record to every\
+            \ trace.readonly caller; the default is true"
         maxFutureSkewSeconds:
           type: integer
           description: Seconds a signed_at may be ahead of Lock's clock before the
@@ -1890,7 +1917,38 @@ components:
           $ref: "#/components/schemas/TraceVerificationResponse"
         ingestion:
           $ref: "#/components/schemas/TraceIngestionResponse"
+        restricted:
+          type: boolean
+          description: true when Lock withheld assertion and assertion_raw because
+            the record names a human_principal or human_sponsor and the caller holds
+            neither trace.investigate nor trace.admin; absent otherwise. The signed
+            text is never returned in part
+        human_principal:
+          $ref: "#/components/schemas/TraceIdentityResponse"
+        human_sponsor:
+          $ref: "#/components/schemas/TraceIdentityResponse"
+        retention:
+          $ref: "#/components/schemas/TraceRetentionResponse"
       description: A single TRACE record envelope
+    TraceRetentionResponse:
+      type: object
+      properties:
+        status:
+          type: string
+          description: Always removed
+          example: removed
+        reason:
+          type: string
+          description: Always retention
+          example: retention
+        removed_at:
+          type: string
+          description: "When evidence retention removed the content, RFC 3339 UTC"
+          example: 2026-12-20T10:00:00.000Z
+      description: "Present when evidence retention removed the stored content of\
+        \ the record. The record was received; its assertion text and derived keys\
+        \ are no longer stored. The signed record itself is not changed by Lock, and\
+        \ copies held outside the Lock TRACE tables are not removed"
     TraceVerificationResponse:
       type: object
       properties:
@@ -1986,7 +2044,12 @@ components:
       properties:
         status:
           type: string
-          description: "Link status: resolved, pending, conflict or removed"
+          description: "Link status: resolved, pending, conflict or removed. removed (always with\
+            \ reason retention) means that evidence retention removed the content needed\
+            \ to follow the link: the content of the target record, or the content of the\
+            \ source record that held the reference to the target, in which case no\
+            \ record reference is returned. A record that never arrived is pending with\
+            \ reason record_not_received"
           example: resolved
         reason:
           type: string
@@ -2034,6 +2097,10 @@ components:
           type: string
           description: Subject at the issuer
           example: 7f3c9a
+        sub_masked:
+          type: boolean
+          description: true when sub is a pseudonym (lowercase hex SHA-256) instead
+            of the subject at the issuer; absent otherwise
       description: A human identity as an issuer and subject pair
     TraceInvocationItemResponse:
       type: object

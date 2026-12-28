@@ -92,6 +92,7 @@ impl RequestUnsigned {
             resource: self.resource.clone().into(),
             context,
             options: authorize_options::to_cedarling(self.options.as_ref()),
+            custom_policies: None,
         })
     }
 }

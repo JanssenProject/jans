@@ -12,7 +12,7 @@ from org.apache.http.params import CoreConnectionPNames
 from io.jans.model.custom.script.type.auth import PersonAuthenticationType
 from io.jans.as.server.security import Identity
 from io.jans.as.server.service import UserService, AuthenticationService, RequestParameterService
-from io.jans.as.server.service.net import HttpService
+from io.jans.as.server.service.net import HttpService2
 from io.jans.service.cdi.util import CdiUtil
 from io.jans.util import StringHelper, ArrayHelper
 from io.jans.jsf2.service import FacesService
@@ -56,9 +56,9 @@ class PersonAuthentication(PersonAuthenticationType):
             self.cas_validation_pattern = configurationAttributes.get("cas_validation_pattern").getValue2()
             cas_validation_timeout = int(configurationAttributes.get("cas_validation_timeout").getValue2()) * 1000
     
-            httpService = CdiUtil.bean(HttpService)
+            HttpService2 = CdiUtil.bean(HttpService2)
     
-            self.http_client = httpService.getHttpsClient()
+            self.http_client = HttpService2.getHttpsClient()
             self.http_client_params = self.http_client.getParams()
             self.http_client_params.setIntParameter(CoreConnectionPNames.CONNECTION_TIMEOUT, cas_validation_timeout)
 
@@ -91,10 +91,10 @@ class PersonAuthentication(PersonAuthenticationType):
 
         print "CAS2. isValidAuthenticationMethod"
 
-        httpService = CdiUtil.bean(HttpService)
+        HttpService2 = CdiUtil.bean(HttpService2)
 
         try:
-            http_service_response = httpService.executeGet(self.http_client, self.cas_validation_uri)
+            http_service_response = HttpService2.executeGet(self.http_client, self.cas_validation_uri)
         except (Exception, Throwable):
             print "CAS2. isValidAuthenticationMethod. Exception: ", sys.exc_info()[1]
             return False
@@ -103,12 +103,12 @@ class PersonAuthentication(PersonAuthenticationType):
             http_response = http_service_response.getHttpResponse()
             if http_response.getStatusLine().getStatusCode() != 200:
                 print "CAS2. isValidAuthenticationMethod. Get invalid response from CAS2 server: ", str(http_response.getStatusLine().getStatusCode())
-                httpService.consume(http_response)
+                HttpService2.consume(http_response)
                 return False
     
-            validation_response_bytes = httpService.getResponseContent(http_response)
-            validation_response_string = httpService.convertEntityToString(validation_response_bytes)
-            httpService.consume(http_response)
+            validation_response_bytes = HttpService2.getResponseContent(http_response)
+            validation_response_string = HttpService2.convertEntityToString(validation_response_bytes)
+            HttpService2.consume(http_response)
         finally:
             http_service_response.closeConnection()
 
@@ -128,7 +128,7 @@ class PersonAuthentication(PersonAuthenticationType):
         userService = CdiUtil.bean(UserService)
         requestParameterService = CdiUtil.bean(RequestParameterService)
         authenticationService = CdiUtil.bean(AuthenticationService)
-        httpService = CdiUtil.bean(HttpService)
+        HttpService2 = CdiUtil.bean(HttpService2)
 
         if step == 1:
             print "CAS2. Authenticate for step 1"
@@ -149,7 +149,7 @@ class PersonAuthentication(PersonAuthenticationType):
             request = facesContext.getExternalContext().getRequest()
 
             parametersMap = HashMap()
-            parametersMap.put("service", httpService.constructServerUrl(request) + "/postlogin.htm")
+            parametersMap.put("service", HttpService2.constructServerUrl(request) + "/postlogin.htm")
             if self.cas_renew_opt:
                 parametersMap.put("renew", "true")
             parametersMap.put("ticket", ticket)
@@ -160,10 +160,10 @@ class PersonAuthentication(PersonAuthenticationType):
 
             print "CAS2. Authenticate for step 1. cas_service_request_uri: " + cas_service_request_uri
 
-            http_client = httpService.getHttpsClient()
-            http_service_response = httpService.executeGet(http_client, cas_service_request_uri)
+            http_client = HttpService2.getHttpsClient()
+            http_service_response = HttpService2.executeGet(http_client, cas_service_request_uri)
             try:
-                validation_content = httpService.convertEntityToString(httpService.getResponseContent(http_service_response.getHttpResponse()))
+                validation_content = HttpService2.convertEntityToString(HttpService2.getResponseContent(http_service_response.getHttpResponse()))
             finally:
                 http_service_response.closeConnection()
 
@@ -272,13 +272,13 @@ class PersonAuthentication(PersonAuthenticationType):
             print "CAS2. Prepare for step 1"
 
             requestParameterService = CdiUtil.bean(RequestParameterService)
-            httpService = CdiUtil.bean(HttpService)
+            HttpService2 = CdiUtil.bean(HttpService2)
 
             facesContext = CdiUtil.bean(FacesContext)
             request = facesContext.getExternalContext().getRequest()
 
             parametersMap = HashMap()
-            parametersMap.put("service", httpService.constructServerUrl(request) + "/postlogin.htm")
+            parametersMap.put("service", HttpService2.constructServerUrl(request) + "/postlogin.htm")
             if self.cas_renew_opt:
                 parametersMap.put("renew", "true")
             cas_service_request_uri = requestParameterService.parametersAsString(parametersMap)

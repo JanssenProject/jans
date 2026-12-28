@@ -137,6 +137,23 @@ public class MemcachedProvider extends AbstractCacheProvider<MemcachedClient> {
     }
 
     @Override
+    public boolean putIfAbsent(int expirationInSeconds, String key, Object object) {
+        try {
+            int expiration = expirationInSeconds > 0 ? expirationInSeconds : memcachedConfiguration.getDefaultPutExpiration();
+            boolean added = Boolean.TRUE.equals(client.add(key, expiration, object).get());
+            log.trace("add - key:" + key + ", expiration: " + expiration + ", added:" + added);
+            return added;
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            log.error("Interrupted while adding object to cache, key: " + key, e);
+            return false;
+        } catch (Exception e) {
+            log.error("Failed to add object to cache, key: " + key, e);
+            return false;
+        }
+    }
+
+    @Override
     public void remove(String key) {
         try {
             client.delete(key);

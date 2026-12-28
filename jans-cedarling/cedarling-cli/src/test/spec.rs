@@ -35,6 +35,42 @@ pub(crate) struct TestRequest {
     pub context: serde_json::Value,
 }
 
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct TestEntity {
+    #[serde(rename = "type")]
+    pub entity_type: String,
+    pub id: String,
+    #[serde(default)]
+    pub attributes: HashMap<String, serde_json::Value>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct TestExpected {
+    pub decision: ExpectedDecision,
+    pub reason_ids: Option<Vec<String>>,
+    pub num_errors: Option<usize>,
+}
+
+#[derive(Debug, Deserialize, PartialEq)]
+pub(crate) enum ExpectedDecision {
+    Allow,
+    Deny,
+}
+
+impl From<TestEntity> for EntityData {
+    fn from(test_entity: TestEntity) -> Self {
+        EntityData {
+            cedar_mapping: CedarEntityMapping {
+                entity_type: test_entity.entity_type,
+                id: test_entity.id,
+            },
+            attributes: test_entity.attributes,
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -71,41 +107,5 @@ tests:
         "#;
         let parsed: Result<TestFile, _> = serde_saphyr::from_str(yaml);
         parsed.expect_err("Invalid decision 'Maybe' should fail to parse");
-    }
-}
-
-#[derive(Debug, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub(crate) struct TestEntity {
-    #[serde(rename = "type")]
-    pub entity_type: String,
-    pub id: String,
-    #[serde(default)]
-    pub attributes: HashMap<String, serde_json::Value>,
-}
-
-#[derive(Debug, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub(crate) struct TestExpected {
-    pub decision: ExpectedDecision,
-    pub reason_ids: Option<Vec<String>>,
-    pub num_errors: Option<usize>,
-}
-
-#[derive(Debug, Deserialize, PartialEq)]
-pub(crate) enum ExpectedDecision {
-    Allow,
-    Deny,
-}
-
-impl From<TestEntity> for EntityData {
-    fn from(test_entity: TestEntity) -> Self {
-        EntityData {
-            cedar_mapping: CedarEntityMapping {
-                entity_type: test_entity.entity_type,
-                id: test_entity.id,
-            },
-            attributes: test_entity.attributes,
-        }
     }
 }

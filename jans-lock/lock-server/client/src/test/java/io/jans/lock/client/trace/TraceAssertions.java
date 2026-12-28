@@ -241,7 +241,7 @@ public final class TraceAssertions {
 				ObjectNode parent = parents.addObject();
 				parent.put("producer_id", parentProducerId);
 				parent.put("record_id", parentRecordId);
-				parent.put("relationship_type", "authorized_by");
+				parent.put("relationship_type", TraceRecords.RELATIONSHIP_AUTHORIZED);
 			}
 			return root;
 		}

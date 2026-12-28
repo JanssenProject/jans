@@ -111,8 +111,8 @@ function _scan(val) {
     return val
 }
 
-function _track(qname, lines, ex) {
-    _scriptUtils.track(qname, lines, ex)
+function _track(qname, hash, lines, ex) {
+    _scriptUtils.track(qname, hash, lines, ex)
     lines.length = 0    
 }
 

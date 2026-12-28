@@ -123,8 +123,8 @@ public class ScriptUtils {
         
     }
 
-    public static void track(String qname, int[] lines, Exception exception) {
-        CdiUtil.bean(TrackingService.class).track(qname, lines, exception);
+    public static void track(String qname, int hash, int[] lines, Exception exception) {
+        CdiUtil.bean(TrackingService.class).track(qname, hash, lines, exception);
     }
     
     //Issue a call to this method only if the request scope is active
