@@ -43,6 +43,9 @@
         <loc>https://docs.jans.io/head/janssen-server/auth-server/endpoints/access-evaluation/</loc>
       </url>
       <url>
+        <loc>https://docs.jans.io/head/janssen-server/auth-server/endpoints/attestation/</loc>
+      </url>
+      <url>
         <loc>https://docs.jans.io/head/janssen-server/auth-server/endpoints/token/</loc>
       </url>
       <url>
@@ -638,6 +641,9 @@
       </url>
       <url>
         <loc>https://docs.jans.io/head/script-catalog/access_evaluation/access-evaluation-discovery/</loc>
+      </url>
+      <url>
+        <loc>https://docs.jans.io/head/script-catalog/attestation/attestation/</loc>
       </url>
       <url>
         <loc>https://docs.jans.io/head/script-catalog/logout_status_jwt/logout-status-jwt/</loc>
