@@ -209,6 +209,49 @@ public class AttestationServiceTest {
     }
 
     @Test
+    public void attest_unknownChallengeForRegisteredClientKey_offersFreshIssueChallenge() {
+        AttestationException e = expectThrows(AttestationException.class,
+                () -> f.service.attest(f.attestRequest("does-not-exist", "x.y.z", agentKey.getPublic(), CLIENT_ID), null, null));
+
+        AttestationChallenge fresh = e.getFreshChallenge();
+        assertEquals(fresh.getClientId(), CLIENT_ID);
+        assertEquals(fresh.getAttributes().getPurpose(), "issue");
+        assertNotNull(f.challenge(fresh.getId()));
+    }
+
+    @Test
+    public void attest_unknownChallengeRefusedByScript_offersNoChallengeAndStoresNothing() {
+        when(f.externalAttestationService.executeCreateChallenge(any(), any())).thenReturn(false);
+
+        AttestationException e = expectThrows(AttestationException.class,
+                () -> f.service.attest(f.attestRequest("does-not-exist", "x.y.z", agentKey.getPublic(), null), null, null));
+
+        assertEquals(e.getReason(), AttestationReason.CHALLENGE_UNKNOWN);
+        assertNull(e.getFreshChallenge());
+        assertEquals(f.db.size(), 0);
+    }
+
+    @Test
+    public void attest_unknownChallengeForUnknownClient_offersNoChallengeAndStoresNothing() {
+        AttestationException e = expectThrows(AttestationException.class,
+                () -> f.service.attest(f.attestRequest("does-not-exist", "x.y.z", agentKey.getPublic(), "other-client"), null, null));
+
+        assertNull(e.getFreshChallenge());
+        assertEquals(f.db.size(), 0);
+    }
+
+    @Test
+    public void attest_unknownChallengeForUnregisteredKey_offersNoChallengeAndStoresNothing() {
+        when(f.clientKeyResolver.thumbprints(any())).thenReturn(Collections.emptySet());
+
+        AttestationException e = expectThrows(AttestationException.class,
+                () -> f.service.attest(f.attestRequest("does-not-exist", "x.y.z", agentKey.getPublic(), CLIENT_ID), null, null));
+
+        assertNull(e.getFreshChallenge());
+        assertEquals(f.db.size(), 0);
+    }
+
+    @Test
     public void attest_expiredChallenge_isChallengeExpiredAndStoresNoVerdict() {
         JSONObject challenge = newChallenge(null);
         f.clock.advanceSeconds(301);

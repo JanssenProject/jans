@@ -141,7 +141,9 @@ Errors:
 
 - `400 invalid_challenge`, with `reason` set to `challenge_unknown`, `challenge_used`, `challenge_expired` or
   `challenge_in_progress`. All reasons except `challenge_in_progress` also carry a fresh `challenge_id`, `nonce` and
-  `expires_in`, so the agent can retry in one round trip.
+  `expires_in`, so the agent can retry in one round trip. For `challenge_unknown` the fresh challenge is created from
+  the request's `attested_key` and `client_id`, and only if they pass the same checks as `POST /attestation/challenge`
+  (known client, registered key, `createChallenge` script). Otherwise the error has no fresh challenge.
 - `400 invalid_request`
 - `400 unsupported_evidence_format`
 - `400 evidence_too_large`

@@ -211,6 +211,10 @@ In `createClient` the script persists a marker entry (`jansCache` entity) with a
 The persistence layer rejects a duplicate DN atomically, so the check is safe when several Jans nodes run in parallel.
 No in-process lock is used.
 
+The script needs SQL persistence for the `ou=cache` branch. Couchbase and Spanner insert by upsert, which overwrites
+an existing marker, and LDAP does not report a duplicate DN as `DuplicateEntryException`. On other backends the script
+logs an error and does not load.
+
 | Marker state | Response to a request with the same key |
 |:-----|:------|
 | in progress, same request | `409 registration_in_progress` |

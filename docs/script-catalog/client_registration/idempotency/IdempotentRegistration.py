@@ -28,6 +28,7 @@ class ClientRegistration(ClientRegistrationType):
     REQUEST_PARAM = "idempotency_key"
     DN_ATTRIBUTE = "jans.idempotency.dn"
     CLAIM_ATTRIBUTE = "jans.idempotency.claim"
+    INSERT_ONLY_PERSISTENCE_TYPES = ["sql"]
     STATE_IN_PROGRESS = "in_progress"
     STATE_COMPLETED = "completed"
 
@@ -43,6 +44,13 @@ class ClientRegistration(ClientRegistrationType):
         self.completedTtl = int(self.getConfig(configurationAttributes, "completed_ttl", "86400"))
 
         self.branchDn = "ou=cache," + self.getBaseDn()
+
+        # tryClaim needs an insert that rejects an existing DN with DuplicateEntryException, which only SQL provides.
+        persistenceType = CdiUtil.bean(PersistenceEntryManager).getPersistenceType(self.branchDn)
+        if persistenceType not in self.INSERT_ONLY_PERSISTENCE_TYPES:
+            print "Idempotent registration. Persistence type '%s' is not supported for markers. Supported: %s" % (persistenceType, ", ".join(self.INSERT_ONLY_PERSISTENCE_TYPES))
+            return False
+
         self.ensureBranch()
 
         print "Idempotent registration. Initialized successfully"

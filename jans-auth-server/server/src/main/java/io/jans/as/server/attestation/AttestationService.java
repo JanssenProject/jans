@@ -164,7 +164,7 @@ public class AttestationService {
 
         final ChallengeClaim claim = challengeService.claim(challengeId);
         if (!claim.isClaimed()) {
-            throw invalidChallenge(claim, requestJkt, clientId);
+            throw invalidChallenge(claim, requestJkt, clientId, executionContext);
         }
         final AttestationChallenge challenge = claim.getChallenge();
         if (!StringUtils.equals(challenge.getClientId(), clientId)) {
@@ -295,7 +295,7 @@ public class AttestationService {
         } catch (FencedException e) {
             log.debug("Appraisal of challenge {} was fenced: {}", challenge.getId(), e.getReason());
             AttestationChallenge fresh = AttestationReason.CHALLENGE_EXPIRED.equals(e.getReason())
-                    ? newChallengeLike(challenge, requestJkt, challenge.getClientId()) : null;
+                    ? newChallengeLike(challenge, requestJkt, challenge.getClientId(), null) : null;
             throw new AttestationException(400, AttestationErrorResponseType.INVALID_CHALLENGE,
                     "The challenge can no longer be completed by this request", e.getReason(), fresh);
         }
@@ -392,30 +392,56 @@ public class AttestationService {
         }
     }
 
-    private AttestationException invalidChallenge(ChallengeClaim claim, String requestJkt, String clientId) {
+    private AttestationException invalidChallenge(ChallengeClaim claim, String requestJkt, String clientId, ExecutionContext executionContext) {
         ChallengeClaim.Outcome outcome = claim.getOutcome();
         AttestationChallenge fresh = null;
         if (outcome.offersFreshChallenge()) {
             AttestationChallenge previous = claim.getChallenge();
-            fresh = newChallengeLike(previous, requestJkt, clientId);
+            fresh = newChallengeLike(previous, requestJkt, clientId, executionContext);
         }
         return new AttestationException(400, AttestationErrorResponseType.INVALID_CHALLENGE,
                 "The challenge is " + outcome.getReason().replace("challenge_", "").replace('_', ' '), outcome.getReason(), fresh);
     }
 
-    private AttestationChallenge newChallengeLike(AttestationChallenge previous, String requestJkt, String clientId) {
-        String jkt = previous != null ? previous.getJkt() : requestJkt;
-        String client = previous != null ? previous.getClientId() : clientId;
-        AttestationPurpose purpose = previous != null ? AttestationPurpose.fromString(previous.getAttributes().getPurpose()) : null;
-        if (purpose == null) {
-            purpose = client == null ? AttestationPurpose.ENROLL : AttestationPurpose.ISSUE;
-        }
+    /**
+     * Creates the fresh challenge offered with an {@code invalid_challenge} error. A replacement of a stored challenge
+     * reuses its key, client and purpose, which were admitted when it was created. When the challenge is unknown, the
+     * request's key and client pass the same admission checks as {@code POST /attestation/challenge} first.
+     *
+     * @return the stored challenge, or {@code null} when admission fails or the challenge cannot be stored
+     */
+    private AttestationChallenge newChallengeLike(AttestationChallenge previous, String requestJkt, String clientId,
+                                                  ExecutionContext executionContext) {
         try {
-            return challengeService.create(jkt, client, purpose, keyGenerationService.next(jkt));
+            if (previous == null) {
+                return admitChallenge(requestJkt, clientId, executionContext);
+            }
+            AttestationPurpose purpose = AttestationPurpose.fromString(previous.getAttributes().getPurpose());
+            if (purpose == null) {
+                purpose = previous.getClientId() == null ? AttestationPurpose.ENROLL : AttestationPurpose.ISSUE;
+            }
+            return challengeService.create(previous.getJkt(), previous.getClientId(), purpose, keyGenerationService.next(previous.getJkt()));
         } catch (RuntimeException e) {
             log.error("Failed to create a fresh attestation challenge", e);
             return null;
         }
+    }
+
+    private AttestationChallenge admitChallenge(String jkt, String clientId, ExecutionContext executionContext) {
+        Client client = null;
+        if (clientId != null) {
+            client = clientService.getClient(clientId);
+            if (client == null || !clientKeyResolver.thumbprints(client).contains(jkt)) {
+                return null;
+            }
+        }
+        AttestationPurpose purpose = clientId == null ? AttestationPurpose.ENROLL : AttestationPurpose.ISSUE;
+        AttestationChallenge challenge = challengeService.newChallenge(jkt, clientId, purpose);
+        CustomScriptConfiguration script = externalAttestationService.findScriptForFormat(firstScriptFormat());
+        if (!externalAttestationService.executeCreateChallenge(script, newContext(executionContext, script, challenge, client, null, null))) {
+            return null;
+        }
+        return challengeService.persist(challenge, keyGenerationService.next(jkt));
     }
 
     public JSONObject challengeJson(AttestationChallenge challenge) {

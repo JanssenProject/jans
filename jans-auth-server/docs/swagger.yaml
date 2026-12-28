@@ -5544,13 +5544,10 @@ components:
           type: string
     AttestationInvalidChallengeError:
       type: object
-      description: The challenge is unknown, used or expired. A fresh challenge for the same key and client is returned.
+      description: The challenge is unknown, used or expired. A fresh challenge for the same key and client is returned. For challenge_unknown it is returned only if the request's attested_key and client_id pass the same checks as the challenge endpoint.
       required:
         - error
         - reason
-        - challenge_id
-        - nonce
-        - expires_in
       properties:
         error:
           type: string
