@@ -300,7 +300,11 @@ public class DiscoveryService {
     }
 
     public List<String> getAcrValuesList() {
-        return getAcrValuesList(externalAuthenticationService.getAcrValuesList());
+        List<String> acrs = getAcrValuesList(externalAuthenticationService.getAcrValuesList());
+        if (Boolean.TRUE.equals(appConfiguration.getAuthenticationFiltersEnabled()) && !acrs.contains(AuthenticationFilterService.ACR)) {
+            acrs.add(AuthenticationFilterService.ACR);
+        }
+        return acrs;
     }
 
     public static List<String> getAcrValuesList(final List<String> scriptAliases) {

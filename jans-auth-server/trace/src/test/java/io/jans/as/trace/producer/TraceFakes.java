@@ -47,7 +47,7 @@ final class TraceFakes {
         Outcome outcome = Outcome.ACCEPTED;
 
         @Override
-        public Outcome deliver(String recordJson, TraceSettings signedUnder, Supplier<TraceSettings> liveSettings) {
+        public Outcome deliver(String endpoint, String recordJson, TraceSettings signedUnder, Supplier<TraceSettings> liveSettings) {
             delivered.add(recordJson);
             return outcome;
         }

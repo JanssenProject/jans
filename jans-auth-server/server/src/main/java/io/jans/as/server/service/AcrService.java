@@ -163,7 +163,14 @@ public class AcrService {
             return; // no need for script for built-in "simple_password_auth"
         }
 
-        List<String> acrsToDetermineScript = getAcrsToDetermineScript(authzRequest.getAcrValuesList());
+        List<String> requestedAcrs = authzRequest.getAcrValuesList();
+        if (Boolean.TRUE.equals(appConfiguration.getAuthenticationFiltersEnabled())
+                && authzRequest.getPromptList().contains(Prompt.NONE)
+                && requestedAcrs.contains(AuthenticationFilterService.ACR)) {
+            return;
+        }
+
+        List<String> acrsToDetermineScript = getAcrsToDetermineScript(requestedAcrs);
         CustomScriptConfiguration script = externalAuthenticationService.determineCustomScriptConfiguration(AuthenticationScriptUsageType.INTERACTIVE, acrsToDetermineScript);
         if (script == null) {
             String msg = String.format("Unable to find script for acr: %s. Send error: %s",

@@ -14,6 +14,7 @@ import java.util.List;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.testng.annotations.Test;
 
+import io.jans.as.model.common.FeatureFlagType;
 import io.jans.as.model.configuration.AppConfiguration;
 
 public class TraceGateTest {
@@ -42,6 +43,20 @@ public class TraceGateTest {
         AppConfiguration conf = new AppConfiguration();
         conf.setFeatureFlags(List.of("unrecognized_flag"));
         assertFalse(TraceGate.isEnabled(conf));
+    }
+
+    @Test
+    public void traceOnlyKeepsExistingFeatureDefaults() {
+        AppConfiguration conf = new AppConfiguration();
+        conf.setFeatureFlags(List.of("trace_emission"));
+        assertTrue(TraceGate.isEnabled(conf));
+        assertTrue(conf.isFeatureEnabled(FeatureFlagType.REGISTRATION));
+        assertTrue(conf.isFeatureEnabled(FeatureFlagType.CIBA));
+
+        conf.setFeatureFlags(List.of("trace_emission", "registration"));
+        assertTrue(TraceGate.isEnabled(conf));
+        assertTrue(conf.isFeatureEnabled(FeatureFlagType.REGISTRATION));
+        assertFalse(conf.isFeatureEnabled(FeatureFlagType.CIBA));
     }
 
     @Test

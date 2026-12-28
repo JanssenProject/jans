@@ -33,6 +33,9 @@ import io.jans.as.model.configuration.AppConfiguration;
 
 public class TraceEmitterTest {
 
+    private static final String DISCOVERY_URL = "https://lock.example.org/.well-known/govops-trace-configuration";
+    private static final String ENDPOINT = "https://lock.example.org/jans-lock/api/v1/audit/trace";
+
     private static final ObjectMapper MAPPER = new ObjectMapper();
 
     private AppConfiguration conf;
@@ -49,7 +52,7 @@ public class TraceEmitterTest {
         conf.setTokenEndpoint("https://idp.example.org/jans-auth/restv1/token");
         conf.setFeatureFlags(List.of("trace_emission"));
         conf.setTraceProducerId("jans-auth");
-        conf.setTraceEndpoint("https://lock.example.org/jans-lock/api/v1/audit/trace");
+        conf.setTraceLockDiscoveryUrl(DISCOVERY_URL);
         conf.setTraceSigningKey(dir.resolve("trace.bcfks").toString());
         conf.setTraceSigningKeyAlias("auth-trace-1");
         conf.setTraceSigningKeyPassword("enc-key-password");
@@ -58,6 +61,7 @@ public class TraceEmitterTest {
 
         transport = new TraceFakes.RecordingTransport();
         emitter = new TraceEmitter(conf, new TraceFakes.FakeEncryption(), transport);
+        emitter.endpointResolver = discoveryUrl -> ENDPOINT;
         KeyPair keyPair = TraceTestKeys.newKeyPair();
         emitter.keySupplier = settings -> keyPair.getPrivate();
         queued = new ArrayList<>();
@@ -96,7 +100,7 @@ public class TraceEmitterTest {
 
     @Test
     public void missingSettingsQueueNothing() {
-        conf.setTraceEndpoint(null);
+        conf.setTraceLockDiscoveryUrl(null);
         assertFalse(emitter.isReady());
         assertFalse(emitter.emit(content()));
         assertTrue(queued.isEmpty());
@@ -105,9 +109,27 @@ public class TraceEmitterTest {
     @Test
     public void settingsChangedBeforeSigningDropRecordWithoutChainGap() {
         assertTrue(emitter.emit(content()));
-        conf.setTraceEndpoint("https://other.example.org/audit/trace");
+        conf.setTraceLockDiscoveryUrl("https://other.example.org/.well-known/govops-trace-configuration");
         queued.get(0).run();
 
+        assertTrue(transport.delivered.isEmpty());
+        assertFalse(Files.exists(dir.resolve(TraceEmitter.CHAIN_STATE_FILE_NAME)));
+    }
+
+    @Test
+    public void discoveryRunsInWorkerAndMustResolveBeforeSigning() {
+        AtomicInteger discoveries = new AtomicInteger();
+        emitter.endpointResolver = url -> {
+            assertEquals(url, DISCOVERY_URL);
+            discoveries.incrementAndGet();
+            return null;
+        };
+        assertTrue(emitter.emit(content()));
+        assertEquals(discoveries.get(), 0);
+
+        queued.get(0).run();
+
+        assertEquals(discoveries.get(), 1);
         assertTrue(transport.delivered.isEmpty());
         assertFalse(Files.exists(dir.resolve(TraceEmitter.CHAIN_STATE_FILE_NAME)));
     }
@@ -215,7 +237,7 @@ public class TraceEmitterTest {
         java.util.concurrent.CountDownLatch release = new java.util.concurrent.CountDownLatch(1);
         TraceLockTransport blocking = new TraceLockTransport() {
             @Override
-            public Outcome deliver(String recordJson, TraceSettings signedUnder, java.util.function.Supplier<TraceSettings> liveSettings) {
+            public Outcome deliver(String endpoint, String recordJson, TraceSettings signedUnder, java.util.function.Supplier<TraceSettings> liveSettings) {
                 started.countDown();
                 try {
                     release.await();
@@ -226,6 +248,7 @@ public class TraceEmitterTest {
             }
         };
         TraceEmitter real = new TraceEmitter(conf, new TraceFakes.FakeEncryption(), blocking);
+        real.endpointResolver = discoveryUrl -> ENDPOINT;
         KeyPair keyPair = TraceTestKeys.newKeyPair();
         real.keySupplier = settings -> keyPair.getPrivate();
 

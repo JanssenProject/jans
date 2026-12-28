@@ -27,7 +27,7 @@ public final class TraceSettings {
 
     private final String issuer;
     private final String producerId;
-    private final String endpoint;
+    private final String lockDiscoveryUrl;
     private final String keyStorePath;
     private final String keyAlias;
     private final String encryptedKeyStorePassword;
@@ -36,12 +36,12 @@ public final class TraceSettings {
     private final String clientId;
     private final String encryptedClientPassword;
 
-    public TraceSettings(String issuer, String producerId, String endpoint, String keyStorePath, String keyAlias,
+    public TraceSettings(String issuer, String producerId, String lockDiscoveryUrl, String keyStorePath, String keyAlias,
             String encryptedKeyStorePassword, String chainGenesis, String tokenEndpoint, String clientId,
             String encryptedClientPassword) {
         this.issuer = issuer;
         this.producerId = producerId;
-        this.endpoint = endpoint;
+        this.lockDiscoveryUrl = lockDiscoveryUrl;
         this.keyStorePath = keyStorePath;
         this.keyAlias = keyAlias;
         this.encryptedKeyStorePassword = encryptedKeyStorePassword;
@@ -52,7 +52,7 @@ public final class TraceSettings {
     }
 
     public static TraceSettings of(AppConfiguration c) {
-        return new TraceSettings(c.getIssuer(), c.getTraceProducerId(), c.getTraceEndpoint(), c.getTraceSigningKey(),
+        return new TraceSettings(c.getIssuer(), c.getTraceProducerId(), c.getTraceLockDiscoveryUrl(), c.getTraceSigningKey(),
                 c.getTraceSigningKeyAlias(), c.getTraceSigningKeyPassword(), c.getTraceChainGenesis(),
                 c.getTokenEndpoint(), c.getTraceClientId(), c.getTraceClientPassword());
     }
@@ -62,7 +62,7 @@ public final class TraceSettings {
      */
     public List<String> missing() {
         String[][] required = { { "issuer", issuer }, { "traceProducerId", producerId },
-                { "traceEndpoint", endpoint }, { "traceSigningKey", keyStorePath },
+                { "traceLockDiscoveryUrl", lockDiscoveryUrl }, { "traceSigningKey", keyStorePath },
                 { "traceSigningKeyAlias", keyAlias }, { "traceSigningKeyPassword", encryptedKeyStorePassword },
                 { "tokenEndpoint", tokenEndpoint }, { "traceClientId", clientId },
                 { "traceClientPassword", encryptedClientPassword } };
@@ -98,8 +98,8 @@ public final class TraceSettings {
         return producerId;
     }
 
-    public String getEndpoint() {
-        return endpoint;
+    public String getLockDiscoveryUrl() {
+        return lockDiscoveryUrl;
     }
 
     public String getKeyStorePath() {
@@ -140,7 +140,7 @@ public final class TraceSettings {
         }
         TraceSettings that = (TraceSettings) o;
         return Objects.equals(issuer, that.issuer) && Objects.equals(producerId, that.producerId)
-                && Objects.equals(endpoint, that.endpoint) && Objects.equals(keyStorePath, that.keyStorePath)
+                && Objects.equals(lockDiscoveryUrl, that.lockDiscoveryUrl) && Objects.equals(keyStorePath, that.keyStorePath)
                 && Objects.equals(keyAlias, that.keyAlias)
                 && Objects.equals(encryptedKeyStorePassword, that.encryptedKeyStorePassword)
                 && Objects.equals(chainGenesis, that.chainGenesis) && Objects.equals(tokenEndpoint, that.tokenEndpoint)
@@ -150,13 +150,13 @@ public final class TraceSettings {
 
     @Override
     public int hashCode() {
-        return Objects.hash(issuer, producerId, endpoint, keyStorePath, keyAlias, encryptedKeyStorePassword,
+        return Objects.hash(issuer, producerId, lockDiscoveryUrl, keyStorePath, keyAlias, encryptedKeyStorePassword,
                 chainGenesis, tokenEndpoint, clientId, encryptedClientPassword);
     }
 
     @Override
     public String toString() {
-        return "TraceSettings{issuer=" + issuer + ", producerId=" + producerId + ", endpoint=" + endpoint
+        return "TraceSettings{issuer=" + issuer + ", producerId=" + producerId + ", lockDiscoveryUrl=" + lockDiscoveryUrl
                 + ", keyAlias=" + keyAlias + ", chainGenesis=" + chainGenesis + ", clientId=" + clientId + "}";
     }
 }

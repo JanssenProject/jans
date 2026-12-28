@@ -24,8 +24,10 @@ import jakarta.ws.rs.ProcessingException;
 
 public class TraceLockTransportTest {
 
+    private static final String ENDPOINT = "https://lock.example.org/jans-lock/api/v1/audit/trace";
+
     private static final TraceSettings SETTINGS = new TraceSettings("https://idp.example.org", "jans-auth",
-            "https://lock.example.org/jans-lock/api/v1/audit/trace", "/tmp/key.bcfks", "auth-trace-1", "enc",
+            "https://lock.example.org/.well-known/govops-trace-configuration", "/tmp/key.bcfks", "auth-trace-1", "enc",
             "first_observed", "https://idp.example.org/jans-auth/restv1/token", "trace-client", "enc-secret");
 
     private TraceFakes.FakeTokenService tokenService;
@@ -59,7 +61,7 @@ public class TraceLockTransportTest {
         responses.add(new ProcessingException("connection refused"));
         responses.add(new TraceLockTransport.PostResult(201, null, null));
 
-        assertEquals(transport.deliver("{}", SETTINGS, () -> SETTINGS), TraceLockTransport.Outcome.ACCEPTED);
+        assertEquals(transport.deliver(ENDPOINT, "{}", SETTINGS, () -> SETTINGS), TraceLockTransport.Outcome.ACCEPTED);
         assertEquals(posts.get(), 3);
         assertEquals(sleeps, List.of(1_000L, 2_000L));
     }
@@ -69,7 +71,7 @@ public class TraceLockTransportTest {
         AtomicInteger checks = new AtomicInteger();
         java.util.function.Supplier<TraceSettings> live = () -> checks.incrementAndGet() == 1 ? SETTINGS : null;
 
-        assertEquals(transport.deliver("{}", SETTINGS, live), TraceLockTransport.Outcome.NOT_CONFIGURED);
+        assertEquals(transport.deliver(ENDPOINT, "{}", SETTINGS, live), TraceLockTransport.Outcome.NOT_CONFIGURED);
         assertEquals(posts.get(), 0);
         assertEquals(tokenService.requests, 1);
     }
@@ -78,7 +80,7 @@ public class TraceLockTransportTest {
     public void badRequestIsNotRetried() {
         responses.add(new TraceLockTransport.PostResult(400, null, "{\"error\":\"invalid_assertion\"}"));
 
-        assertEquals(transport.deliver("{}", SETTINGS, () -> SETTINGS), TraceLockTransport.Outcome.REJECTED);
+        assertEquals(transport.deliver(ENDPOINT, "{}", SETTINGS, () -> SETTINGS), TraceLockTransport.Outcome.REJECTED);
         assertEquals(posts.get(), 1);
     }
 
@@ -87,13 +89,13 @@ public class TraceLockTransportTest {
         responses.add(new TraceLockTransport.PostResult(401, null, null));
         responses.add(new TraceLockTransport.PostResult(200, null, null));
 
-        assertEquals(transport.deliver("{}", SETTINGS, () -> SETTINGS), TraceLockTransport.Outcome.ACCEPTED);
+        assertEquals(transport.deliver(ENDPOINT, "{}", SETTINGS, () -> SETTINGS), TraceLockTransport.Outcome.ACCEPTED);
         assertEquals(tokenService.invalidations, 1);
     }
 
     @Test
     public void exhaustedAfterMaxAttempts() {
-        assertEquals(transport.deliver("{}", SETTINGS, () -> SETTINGS), TraceLockTransport.Outcome.EXHAUSTED);
+        assertEquals(transport.deliver(ENDPOINT, "{}", SETTINGS, () -> SETTINGS), TraceLockTransport.Outcome.EXHAUSTED);
         assertEquals(posts.get(), TraceLockTransport.MAX_ATTEMPTS);
         long total = sleeps.stream().mapToLong(Long::longValue).sum();
         assertTrue(total >= 60_000L, "retry window should cover a Lock restart, was " + total);
@@ -102,21 +104,18 @@ public class TraceLockTransportTest {
     @Test
     public void settingsChangeStopsDelivery() {
         TraceSettings changed = new TraceSettings("https://idp.example.org", "jans-auth",
-                "https://other.example.org/audit/trace", "/tmp/key.bcfks", "auth-trace-1", "enc", "first_observed",
+                "https://other.example.org/.well-known/govops-trace-configuration", "/tmp/key.bcfks", "auth-trace-1", "enc", "first_observed",
                 "https://idp.example.org/jans-auth/restv1/token", "trace-client", "enc-secret");
 
-        assertEquals(transport.deliver("{}", SETTINGS, () -> changed), TraceLockTransport.Outcome.NOT_CONFIGURED);
+        assertEquals(transport.deliver(ENDPOINT, "{}", SETTINGS, () -> changed), TraceLockTransport.Outcome.NOT_CONFIGURED);
         assertEquals(posts.get(), 0);
         assertEquals(tokenService.requests, 0);
     }
 
     @Test
     public void insecureEndpointIsNotUsed() {
-        TraceSettings insecure = new TraceSettings("https://idp.example.org", "jans-auth",
-                "http://lock.example.org/audit/trace", "/tmp/key.bcfks", "auth-trace-1", "enc", "first_observed",
-                "https://idp.example.org/jans-auth/restv1/token", "trace-client", "enc-secret");
-
-        assertEquals(transport.deliver("{}", insecure, () -> insecure), TraceLockTransport.Outcome.NOT_CONFIGURED);
+        assertEquals(transport.deliver("http://lock.example.org/audit/trace", "{}", SETTINGS, () -> SETTINGS),
+                TraceLockTransport.Outcome.NOT_CONFIGURED);
         assertEquals(posts.get(), 0);
     }
 

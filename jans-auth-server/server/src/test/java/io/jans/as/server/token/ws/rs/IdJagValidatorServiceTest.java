@@ -456,17 +456,19 @@ public class IdJagValidatorServiceTest {
 
     @DataProvider
     public Object[][] rejectedAuthenticationAges() {
-        return new Object[][] {{null}, {120L}, {-120L}};
+        return new Object[][] {{null, ""}, {120L, ""}, {-120L, ""}, {120L, ".125"}, {-120L, ".125"}};
     }
 
     @Test(dataProvider = "rejectedAuthenticationAges")
-    public void validateIdJag_whenAuthTimeIsMissingOrOutsideWindow_shouldReject(Long ageSeconds) throws Exception {
+    public void validateIdJag_whenAuthTimeIsMissingOrOutsideWindow_shouldReject(Long ageSeconds, String fractionalSeconds) throws Exception {
         mockSignatureValid(true);
         when(appConfiguration.getIdJagMaxAuthAge()).thenReturn(60);
         Jwt jwt = buildValidIdJag(client.getClientId(), "https://resource.example.com", "https://idp.example.com");
         jwt.getClaims().setClaim(JwtClaimName.JWT_ID, "jti-auth-age");
         if (ageSeconds != null) {
-            jwt.getClaims().setClaim(JwtClaimName.AUTHENTICATION_TIME, Instant.now().getEpochSecond() - ageSeconds);
+            JSONObject claims = new JSONObject("{\"auth_time\":" + (Instant.now().getEpochSecond() - ageSeconds)
+                    + fractionalSeconds + "}");
+            jwt.getClaims().setClaimFromJsonObject(JwtClaimName.AUTHENTICATION_TIME, claims.get(JwtClaimName.AUTHENTICATION_TIME));
         }
 
         WebApplicationException exception = expectThrows(WebApplicationException.class,
@@ -477,12 +479,19 @@ public class IdJagValidatorServiceTest {
         verifyNoInteractions(cacheService, userService);
     }
 
-    @Test
-    public void validateIdJag_whenAuthTimeIsRecent_shouldAccept() throws Exception {
+    @DataProvider
+    public Object[][] recentAuthenticationTimes() {
+        return new Object[][] { {""}, {".0"}, {".125"} };
+    }
+
+    @Test(dataProvider = "recentAuthenticationTimes")
+    public void validateIdJag_whenAuthTimeIsRecent_shouldAccept(String fractionalSeconds) throws Exception {
         mockSignatureValid(true);
         when(appConfiguration.getIdJagMaxAuthAge()).thenReturn(60);
         Jwt jwt = buildValidIdJag(client.getClientId(), "https://resource.example.com", "https://idp.example.com");
-        jwt.getClaims().setClaim(JwtClaimName.AUTHENTICATION_TIME, Instant.now().getEpochSecond() - 10L);
+        JSONObject claims = new JSONObject("{\"auth_time\":" + (Instant.now().getEpochSecond() - 10L)
+                + fractionalSeconds + "}");
+        jwt.getClaims().setClaimFromJsonObject(JwtClaimName.AUTHENTICATION_TIME, claims.get(JwtClaimName.AUTHENTICATION_TIME));
         User user = new User();
         when(userService.getUser("alice")).thenReturn(user);
 

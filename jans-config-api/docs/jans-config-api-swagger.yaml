@@ -16431,7 +16431,7 @@ components:
           type: string
         traceChainGenesis:
           type: string
-        traceEndpoint:
+        traceLockDiscoveryUrl:
           type: string
         traceClientId:
           type: string

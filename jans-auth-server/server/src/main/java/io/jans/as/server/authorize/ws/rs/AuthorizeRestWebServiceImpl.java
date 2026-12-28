@@ -53,7 +53,6 @@ import io.jans.as.server.util.ServerUtil;
 import io.jans.orm.exception.EntryPersistenceException;
 import io.jans.orm.exception.operation.SearchException;
 import io.jans.util.CoreCertUtil;
-import io.jans.util.OxConstants;
 import io.jans.util.Pair;
 import io.jans.util.StringHelper;
 import jakarta.inject.Inject;
@@ -382,8 +381,13 @@ public class AuthorizeRestWebServiceImpl implements AuthorizeRestWebService {
                 user, ExecutionContext.of(authzRequest).setClient(client));
         if (ropc != null) {
             user = ropc.getUser();
-            if (sessionUser == null) {
-                sessionUser = createAuthenticatedSession(authzRequest, user.getDn(), ropc.getScript().getName());
+            final String acr = ropc.getAuthenticationScript().getName();
+            if (sessionUser == null || (StringUtils.isNotBlank(sessionUser.getUserDn())
+                    && !StringUtils.equalsIgnoreCase(sessionUser.getUserDn(), user.getDn()))) {
+                sessionUser = createAuthenticatedSession(authzRequest, user.getDn(), acr);
+            } else {
+                sessionUser = sessionIdService.authenticateRopcSession(authzRequest.getHttpRequest(),
+                        authzRequest.getHttpResponse(), sessionUser, user, acr);
             }
         }
 
@@ -881,7 +885,7 @@ public class AuthorizeRestWebServiceImpl implements AuthorizeRestWebService {
 
                 String userDn = authenticationFilterService.processAuthenticationFilters(params);
                 if (userDn != null) {
-                    SessionId sessionUser = createAuthenticatedSession(authzRequest, userDn, OxConstants.SCRIPT_TYPE_INTERNAL_RESERVED_NAME);
+                    SessionId sessionUser = createAuthenticatedSession(authzRequest, userDn, AuthenticationFilterService.ACR);
                     return new Pair<>(userService.getUserByDnSilently(sessionUser.getUserDn()), sessionUser);
                 } else {
                     applicationAuditLogger.sendMessage(authzRequest.getAuditLog());
@@ -1220,12 +1224,15 @@ public class AuthorizeRestWebServiceImpl implements AuthorizeRestWebService {
 
         final boolean hadSessionUser = user != null;
 
-        final ExternalResourceOwnerPasswordCredentialsContext context = new ExternalResourceOwnerPasswordCredentialsContext(executionContext);
-        context.setUser(user);
+        final ExternalResourceOwnerPasswordCredentialsContext context =
+                new ExternalResourceOwnerPasswordCredentialsContext(executionContext, user);
 
         if (externalResourceOwnerPasswordCredentialsService.executeExternalAuthenticate(context)) {
             user = context.getUser();
             if (user != null) {
+                if (context.getAuthenticationScript() == null) {
+                    return null;
+                }
                 log.trace("ROPC - User {} is authenticated successfully by external script.", user.getUserId());
                 authenticationService.incUserAuthenticationMetricIfNotReported(true);
                 return context;

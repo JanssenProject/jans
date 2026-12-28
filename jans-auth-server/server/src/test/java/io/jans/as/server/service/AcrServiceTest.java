@@ -177,6 +177,16 @@ public class AcrServiceTest {
     }
 
     @Test
+    public void checkAcrScriptIsAvailable_whenPromptNoneRequestsFilterAcr_shouldPassWithoutScript() {
+        AuthzRequest authzRequest = new AuthzRequest();
+        authzRequest.setAcrValues(AuthenticationFilterService.ACR);
+        authzRequest.setPrompt("none");
+        when(appConfiguration.getAuthenticationFiltersEnabled()).thenReturn(true);
+
+        acrService.checkAcrScriptIsAvailable(authzRequest);
+    }
+
+    @Test
     public void checkAcrScriptIsAvailable_whenScriptIsAvailable_shouldPass() {
         AuthzRequest authzRequest = new AuthzRequest();
         authzRequest.setAcrValues("my_acr");

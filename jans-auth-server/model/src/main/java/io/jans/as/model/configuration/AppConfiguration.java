@@ -812,8 +812,8 @@ public class AppConfiguration implements Configuration {
     @DocProperty(description = "TRACE producer chain genesis: 'first_observed' (the producer opens a chain) or 'pre_registered' (the operator registers the chain on Lock and writes it to the chain state file).", defaultValue = "first_observed")
     private String traceChainGenesis;
 
-    @DocProperty(description = "Lock Server TRACE ingestion endpoint, for example https://<host>/jans-lock/api/v1/audit/trace")
-    private String traceEndpoint;
+    @DocProperty(description = "URL of the Lock Server /.well-known/govops-trace-configuration document. The producer reads audit.trace_endpoint from this document.")
+    private String traceLockDiscoveryUrl;
 
     @DocProperty(description = "Client ID used to obtain an access token with the https://jans.io/oauth/lock/trace.write scope for TRACE delivery.")
     private String traceClientId;
@@ -1319,10 +1319,11 @@ public class AppConfiguration implements Configuration {
 
     public boolean isFeatureEnabled(FeatureFlagType flagType) {
         final Set<FeatureFlagType> flags = FeatureFlagType.from(this);
-        if (flags.isEmpty())
-            return true;
-
-        return flags.contains(flagType);
+        if (flagType == FeatureFlagType.TRACE_EMISSION) {
+            return flags.contains(flagType);
+        }
+        flags.remove(FeatureFlagType.TRACE_EMISSION);
+        return flags.isEmpty() || flags.contains(flagType);
     }
 
     public List<String> getFeatureFlags() {
@@ -4231,12 +4232,12 @@ public class AppConfiguration implements Configuration {
         this.traceChainGenesis = traceChainGenesis;
     }
 
-    public String getTraceEndpoint() {
-        return traceEndpoint;
+    public String getTraceLockDiscoveryUrl() {
+        return traceLockDiscoveryUrl;
     }
 
-    public void setTraceEndpoint(String traceEndpoint) {
-        this.traceEndpoint = traceEndpoint;
+    public void setTraceLockDiscoveryUrl(String traceLockDiscoveryUrl) {
+        this.traceLockDiscoveryUrl = traceLockDiscoveryUrl;
     }
 
     public String getTraceClientId() {

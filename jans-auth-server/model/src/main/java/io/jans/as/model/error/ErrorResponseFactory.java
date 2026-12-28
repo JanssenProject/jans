@@ -39,7 +39,6 @@ import org.slf4j.LoggerFactory;
 import java.io.IOException;
 import java.util.List;
 import java.util.Optional;
-import java.util.Set;
 
 /**
  * Provides an easy way to get Error responses based in an error response type
@@ -106,21 +105,11 @@ public class ErrorResponseFactory implements Configuration {
     }
 
     public boolean isFeatureFlagEnabled(FeatureFlagType flagType) {
-        final Set<FeatureFlagType> enabledFlags = FeatureFlagType.from(appConfiguration);
-        if (enabledFlags.isEmpty()) { // no restrictions
-            return true;
-        }
-
-        return enabledFlags.contains(flagType);
+        return appConfiguration.isFeatureEnabled(flagType);
     }
 
     public void validateFeatureEnabled(FeatureFlagType flagType) {
-        final Set<FeatureFlagType> enabledFlags = FeatureFlagType.from(appConfiguration);
-        if (enabledFlags.isEmpty()) { // no restrictions
-            return;
-        }
-
-        if (enabledFlags.contains(flagType)) { // component is enabled
+        if (isFeatureFlagEnabled(flagType)) {
             return;
         }
 

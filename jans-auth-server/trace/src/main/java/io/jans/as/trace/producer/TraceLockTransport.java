@@ -103,14 +103,15 @@ public class TraceLockTransport {
     }
 
     /**
+     * @param endpoint the TRACE ingestion URL advertised by Lock
      * @param recordJson the signed record
      * @param signedUnder settings the record was signed under
      * @param liveSettings current settings, null while emission is disabled; delivery stops as soon as they differ
      *        from signedUnder
      */
-    public Outcome deliver(String recordJson, TraceSettings signedUnder, Supplier<TraceSettings> liveSettings) {
+    public Outcome deliver(String endpoint, String recordJson, TraceSettings signedUnder, Supplier<TraceSettings> liveSettings) {
         try {
-            TraceUrlValidator.requireSecure(signedUnder.getEndpoint(), "traceEndpoint");
+            TraceUrlValidator.requireSecure(endpoint, "audit.trace_endpoint");
         } catch (IllegalArgumentException e) {
             LOG.error("TRACE record not sent: {}", e.getMessage());
             return Outcome.NOT_CONFIGURED;
@@ -137,7 +138,7 @@ public class TraceLockTransport {
             }
             PostResult result;
             try {
-                result = poster.post(signedUnder.getEndpoint(), accessToken, recordJson);
+                result = poster.post(endpoint, accessToken, recordJson);
             } catch (ProcessingException | IllegalArgumentException | IllegalStateException e) {
                 lastFailure = e.getClass().getSimpleName();
                 delayMillis = jitteredDelay(attempt);

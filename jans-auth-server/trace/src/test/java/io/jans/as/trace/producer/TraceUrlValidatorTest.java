@@ -16,25 +16,25 @@ public class TraceUrlValidatorTest {
 
     @Test
     public void httpsAndLoopbackHttpAreAccepted() {
-        TraceUrlValidator.requireSecure("https://lock.example.org/audit/trace", "traceEndpoint");
-        TraceUrlValidator.requireSecure("http://localhost:8080/audit/trace", "traceEndpoint");
+        TraceUrlValidator.requireSecure("https://lock.example.org/audit/trace", "audit.trace_endpoint");
+        TraceUrlValidator.requireSecure("http://localhost:8080/audit/trace", "audit.trace_endpoint");
     }
 
     @Test
     public void remoteHttpIsRejectedWithoutEchoingCredentials() {
         IllegalArgumentException e = expectThrows(IllegalArgumentException.class,
-                () -> TraceUrlValidator.requireSecure("http://user:secret@lock.example.org/audit/trace", "traceEndpoint"));
+                () -> TraceUrlValidator.requireSecure("http://user:secret@lock.example.org/audit/trace", "audit.trace_endpoint"));
         assertFalse(e.getMessage().contains("secret"));
     }
 
     @Test
     public void userInfoCannotFakeLoopback() {
         assertThrows(IllegalArgumentException.class,
-                () -> TraceUrlValidator.requireSecure("http://localhost@lock.example.org/audit/trace", "traceEndpoint"));
+                () -> TraceUrlValidator.requireSecure("http://localhost@lock.example.org/audit/trace", "audit.trace_endpoint"));
     }
 
     @Test
     public void nullIsRejected() {
-        assertThrows(IllegalArgumentException.class, () -> TraceUrlValidator.requireSecure(null, "traceEndpoint"));
+        assertThrows(IllegalArgumentException.class, () -> TraceUrlValidator.requireSecure(null, "audit.trace_endpoint"));
     }
 }

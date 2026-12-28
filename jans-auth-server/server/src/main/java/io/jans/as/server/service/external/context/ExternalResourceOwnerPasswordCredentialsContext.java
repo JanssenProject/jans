@@ -19,10 +19,16 @@ public class ExternalResourceOwnerPasswordCredentialsContext extends ExternalScr
 
     private User user;
     private CustomScriptConfiguration script;
+    private CustomScriptConfiguration authenticationScript;
 
     public ExternalResourceOwnerPasswordCredentialsContext(ExecutionContext executionContext) {
+        this(executionContext, null);
+    }
+
+    public ExternalResourceOwnerPasswordCredentialsContext(ExecutionContext executionContext, User sessionUser) {
         super(executionContext.getHttpRequest(), executionContext.getHttpResponse());
         this.executionContext = executionContext;
+        this.user = sessionUser;
     }
 
     public ExecutionContext getExecutionContext() {
@@ -31,6 +37,12 @@ public class ExternalResourceOwnerPasswordCredentialsContext extends ExternalScr
 
     public void setUser(User user) {
         this.user = user;
+        this.authenticationScript = user != null ? script : null;
+    }
+
+    /** The script that supplied an authenticated user to the context. */
+    public CustomScriptConfiguration getAuthenticationScript() {
+        return authenticationScript;
     }
 
     public User getUser() {

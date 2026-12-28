@@ -31,7 +31,7 @@ import org.json.JSONException;
 import org.json.JSONObject;
 import org.slf4j.Logger;
 
-import java.time.Instant;
+import java.math.BigDecimal;
 import java.util.Date;
 import java.util.List;
 import java.util.Map;
@@ -242,13 +242,19 @@ public class IdJagValidatorService {
             return;
         }
 
-        final Long authTime = jwt.getClaims().getClaimAsLong(JwtClaimName.AUTHENTICATION_TIME);
-        final long now = Instant.now().getEpochSecond();
-        if (authTime == null || authTime < now - maxAge || authTime > now) {
+        final Object claim = jwt.getClaims().getClaim(JwtClaimName.AUTHENTICATION_TIME);
+        final BigDecimal now = BigDecimal.valueOf(System.currentTimeMillis(), 3);
+        if (!(claim instanceof Number) || !Double.isFinite(((Number) claim).doubleValue())
+                || !isWithinAuthenticationWindow(new BigDecimal(claim.toString()), now, maxAge)) {
             final String msg = "ID-JAG 'auth_time' must be a timestamp within the configured maximum authentication age.";
             log.debug(msg);
             throw new WebApplicationException(response(error(400, TokenErrorResponseType.INVALID_GRANT, msg), executionContext.getAuditLog()));
         }
+    }
+
+    private boolean isWithinAuthenticationWindow(BigDecimal authTime, BigDecimal now, int maxAge) {
+        return authTime.compareTo(now.subtract(BigDecimal.valueOf(maxAge))) >= 0
+                && authTime.compareTo(now) <= 0;
     }
 
     private void verifyNotReplayed(Jwt jwt, ExecutionContext executionContext) {

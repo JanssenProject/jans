@@ -62,6 +62,7 @@ public class TraceEmitter {
     Executor delivery;
     /** Package-visible so tests can supply the key without a key store file. */
     Function<TraceSettings, PrivateKey> keySupplier;
+    Function<String, String> endpointResolver = new TraceLockDiscovery()::resolve;
     Clock clock = Clock.systemUTC();
 
     private final ExecutorService executor = new ThreadPoolExecutor(1, 1, 0L, TimeUnit.MILLISECONDS,
@@ -159,6 +160,10 @@ public class TraceEmitter {
                         content.getRecordId());
                 return;
             }
+            String endpoint = endpointResolver.apply(queuedUnder.getLockDiscoveryUrl());
+            if (endpoint == null || !queuedUnder.equals(liveSettings())) {
+                return;
+            }
             if (queuedUnder.equals(failedSettings.get())) {
                 LOG.debug("TRACE record {} not sent: the producer could not start with the current settings",
                         content.getRecordId());
@@ -177,7 +182,7 @@ public class TraceEmitter {
             ObjectNode unsigned = TraceEnvelope.build(content, queuedUnder.getProducerId(), queuedUnder.getProducerId(),
                     queuedUnder.getKeyAlias(), clock);
             ObjectNode signed = current.chainState.signAndAdvance(unsigned);
-            TraceLockTransport.Outcome result = transport.deliver(signed.toString(), queuedUnder, this::liveSettings);
+            TraceLockTransport.Outcome result = transport.deliver(endpoint, signed.toString(), queuedUnder, this::liveSettings);
             if (result != TraceLockTransport.Outcome.ACCEPTED) {
                 LOG.error("TRACE record {} ({}) not delivered to Lock, outcome {}; later records will show a coverage gap",
                         content.getRecordId(), content.getEventKind(), result);

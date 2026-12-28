@@ -18,14 +18,17 @@ import io.jans.as.server.ciba.CIBAPingCallbackService;
 import io.jans.as.server.ciba.CIBAPushTokenDeliveryService;
 import io.jans.as.server.model.authorize.ScopeChecker;
 import io.jans.as.server.model.common.AuthorizationGrantList;
+import io.jans.as.server.model.common.ExecutionContext;
 import io.jans.as.server.model.config.ConfigurationFactory;
 import io.jans.as.server.security.Identity;
 import io.jans.as.server.service.*;
 import io.jans.as.server.service.ciba.CibaRequestService;
 import io.jans.as.server.service.external.ExternalCreateUserService;
 import io.jans.as.server.service.external.ExternalPostAuthnService;
+import io.jans.as.server.service.external.ExternalResourceOwnerPasswordCredentialsService;
 import io.jans.as.server.service.external.ExternalUpdateTokenService;
-import io.jans.util.OxConstants;
+import io.jans.as.server.service.external.context.ExternalResourceOwnerPasswordCredentialsContext;
+import io.jans.model.custom.script.conf.CustomScriptConfiguration;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.ws.rs.HttpMethod;
 import org.jboss.resteasy.spi.NoLogWebApplicationException;
@@ -121,6 +124,12 @@ public class AuthorizeRestWebServiceImplTest {
 
     @Mock
     private ExternalPostAuthnService externalPostAuthnService;
+
+    @Mock
+    private ExternalResourceOwnerPasswordCredentialsService externalResourceOwnerPasswordCredentialsService;
+
+    @Mock
+    private AuthenticationService authenticationService;
 
     @Mock
     private CibaRequestService cibaRequestService;
@@ -348,7 +357,7 @@ public class AuthorizeRestWebServiceImplTest {
         SessionId session = new SessionId();
         session.setUserDn(userDn);
         Map<String, String> sessionAttributes = Map.of("client_id", "client", Constants.PROMPT, "none",
-                JwtClaimName.AUTHENTICATION_CONTEXT_CLASS_REFERENCE, OxConstants.SCRIPT_TYPE_INTERNAL_RESERVED_NAME);
+                JwtClaimName.AUTHENTICATION_CONTEXT_CLASS_REFERENCE, AuthenticationFilterService.ACR);
         when(sessionIdService.generateAuthenticatedSessionId(servletRequest, userDn, sessionAttributes)).thenReturn(session);
         when(userService.getUserByDnSilently(userDn)).thenReturn(new User());
 
@@ -357,6 +366,43 @@ public class AuthorizeRestWebServiceImplTest {
         method.invoke(authorizeRestWebService, authzRequest);
 
         verify(cookieService).createSessionIdCookie(session, servletRequest, null, false);
+    }
+
+    @Test
+    public void executeRopcIfRequired_whenScriptReusesSessionUser_returnsNoNewAuthentication() throws Exception {
+        when(appConfiguration.getForceRopcInAuthorizationEndpoint()).thenReturn(true);
+        when(externalResourceOwnerPasswordCredentialsService.isEnabled()).thenReturn(true);
+        when(externalResourceOwnerPasswordCredentialsService.executeExternalAuthenticate(any())).thenReturn(true);
+
+        assertNull(executeRopcIfRequired(new User()));
+        verify(authenticationService, never()).incUserAuthenticationMetricIfNotReported(true);
+    }
+
+    @Test
+    public void executeRopcIfRequired_whenScriptSetsSessionUser_returnsNewAuthentication() throws Exception {
+        User user = new User();
+        CustomScriptConfiguration authenticationScript = mock(CustomScriptConfiguration.class);
+        when(appConfiguration.getForceRopcInAuthorizationEndpoint()).thenReturn(true);
+        when(externalResourceOwnerPasswordCredentialsService.isEnabled()).thenReturn(true);
+        when(externalResourceOwnerPasswordCredentialsService.executeExternalAuthenticate(any())).thenAnswer(invocation -> {
+            ExternalResourceOwnerPasswordCredentialsContext context = invocation.getArgument(0);
+            context.setScript(authenticationScript);
+            context.setUser(user);
+            return true;
+        });
+
+        ExternalResourceOwnerPasswordCredentialsContext result = executeRopcIfRequired(user);
+
+        assertSame(result.getUser(), user);
+        assertSame(result.getAuthenticationScript(), authenticationScript);
+    }
+
+    private ExternalResourceOwnerPasswordCredentialsContext executeRopcIfRequired(User user) throws Exception {
+        Method method = AuthorizeRestWebServiceImpl.class.getDeclaredMethod(
+                "executeRopcIfRequired", User.class, ExecutionContext.class);
+        method.setAccessible(true);
+        return (ExternalResourceOwnerPasswordCredentialsContext) method.invoke(authorizeRestWebService, user,
+                new ExecutionContext());
     }
 
     private void invokeAddResponseParameterIss(RedirectUri redirectUri, ResponseMode responseMode) throws Exception {

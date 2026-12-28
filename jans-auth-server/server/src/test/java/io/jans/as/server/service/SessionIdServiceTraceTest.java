@@ -4,7 +4,9 @@ import io.jans.as.common.model.session.SessionId;
 import io.jans.as.common.model.session.SessionIdState;
 import io.jans.as.model.config.BaseDnConfiguration;
 import io.jans.as.model.config.StaticConfiguration;
+import io.jans.as.common.model.common.User;
 import io.jans.as.model.configuration.AppConfiguration;
+import io.jans.as.model.jwt.JwtClaimName;
 import io.jans.as.server.model.exception.InvalidSessionStateException;
 import io.jans.as.server.service.external.ExternalApplicationSessionService;
 import io.jans.as.server.service.trace.AuthenticationTraceSupport;
@@ -23,6 +25,7 @@ import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.slf4j.Logger;
 
+import java.util.Date;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -30,6 +33,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyMap;
@@ -115,6 +119,30 @@ class SessionIdServiceTraceTest {
         order.verify(sessionIdService).updateSessionId(eq(session), anyBoolean(), anyBoolean(), anyBoolean());
         order.verify(externalApplicationSessionService).executeExternalStartSessionMethods(request, session);
         order.verify(authenticationTraceSupport).emit(session, pending);
+    }
+
+    @Test
+    void authenticateRopcSession_keepsExistingSessionIdAndTracesNewAuthentication() {
+        SessionId session = unauthenticatedSession();
+        session.setState(SessionIdState.AUTHENTICATED);
+        session.setUserDn(USER_DN);
+        Date previousAuthentication = new Date(1);
+        session.setAuthenticationTime(previousAuthentication);
+        String sessionId = session.getId();
+        User user = new User();
+        user.setDn(USER_DN);
+        when(authenticationTraceSupport.prepare(session)).thenAnswer(invocation -> {
+            assertEquals("ropc-script", session.getSessionAttributes().get(JwtClaimName.AUTHENTICATION_CONTEXT_CLASS_REFERENCE));
+            assertTrue(session.getAuthenticationTime().after(previousAuthentication));
+            return pending;
+        });
+
+        SessionId authenticated = sessionIdService.authenticateRopcSession(request, mock(HttpServletResponse.class),
+                session, user, "ropc-script");
+
+        assertSame(session, authenticated);
+        assertEquals(sessionId, authenticated.getId());
+        verify(authenticationTraceSupport).emit(session, pending);
     }
 
     @Test

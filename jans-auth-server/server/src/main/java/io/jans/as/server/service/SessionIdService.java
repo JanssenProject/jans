@@ -540,6 +540,19 @@ public class SessionIdService {
     }
 
     public SessionId setSessionIdStateAuthenticated(HttpServletRequest httpRequest, HttpServletResponse httpResponse, SessionId sessionId, String userDn) {
+        return setSessionIdStateAuthenticated(httpRequest, httpResponse, sessionId, userDn, true);
+    }
+
+    public SessionId authenticateRopcSession(HttpServletRequest request, HttpServletResponse response, SessionId session,
+            User user, String acr) {
+        session.setUser(user);
+        session.getSessionAttributes().put(JwtClaimName.AUTHENTICATION_CONTEXT_CLASS_REFERENCE, acr);
+        return setSessionIdStateAuthenticated(request, response, session, user.getDn(),
+                session.getState() != SessionIdState.AUTHENTICATED);
+    }
+
+    private SessionId setSessionIdStateAuthenticated(HttpServletRequest httpRequest, HttpServletResponse httpResponse,
+            SessionId sessionId, String userDn, boolean allowRotation) {
         sessionId.setUserDn(userDn);
         sessionId.setAuthenticationTime(new Date());
         sessionId.setState(SessionIdState.AUTHENTICATED);
@@ -551,7 +564,7 @@ public class SessionIdService {
         }
 
         final boolean persisted;
-        if (isTrue(appConfiguration.getChangeSessionIdOnAuthentication()) && httpResponse != null) {
+        if (allowRotation && isTrue(appConfiguration.getChangeSessionIdOnAuthentication()) && httpResponse != null) {
             final String oldSessionId = sessionId.getId();
             final String newSessionId = UUID.randomUUID().toString();
 

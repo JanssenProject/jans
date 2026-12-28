@@ -19,6 +19,6 @@ public final class TraceGate {
 
     public static boolean isEnabled(AppConfiguration appConfiguration) {
         return appConfiguration != null
-                && FeatureFlagType.from(appConfiguration).contains(FeatureFlagType.TRACE_EMISSION);
+                && appConfiguration.isFeatureEnabled(FeatureFlagType.TRACE_EMISSION);
     }
 }
