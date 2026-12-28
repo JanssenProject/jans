@@ -102,6 +102,10 @@ With metrics enabled, `operational_stats` counts each status as `trace.<status>`
 
 A counter appears only after it is first incremented.
 
+## Custom policies are not in a record
+
+A record identifies only the policy store. If a request had [custom policies](./cedarling-authz.md#custom-policies-per-request), evaluating it against the policy store alone can give a different decision. The [decision log](./cedarling-logs.md#decision-log) names the custom set.
+
 ## Tokens in a record
 
 A record lists the tokens an `authorize_multi_issuer` decision used, by issuer, token type and `jti`, or a fingerprint of the token when it has no `jti`. A token reported in [`dropped_tokens`](./cedarling-logs.md) is not listed. A decision that used more than 32 tokens gets no record (`not_emitted_over_limit`).

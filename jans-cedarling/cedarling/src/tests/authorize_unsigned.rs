@@ -7,7 +7,7 @@ use test_utils::assert_eq;
 use tokio::test;
 
 use super::utils::*;
-use crate::log::interface::LogStorage;
+use crate::log::test_support::PopLogValues;
 use crate::{
     RequestUnsigned,
     tests::utils::cedarling_util::get_cedarling_with_callback,
@@ -374,7 +374,7 @@ async fn test_policy_evaluation_errors_logging_unsigned() {
         .expect("request should be parsed without errors");
 
     // Verify that logs were created and contain the request ID
-    let logs = cedarling.pop_logs();
+    let logs = cedarling.pop_log_values();
     assert!(!logs.is_empty(), "Should have created logs");
 
     let logs_with_request_id: Vec<&serde_json::Value> = logs
@@ -464,7 +464,7 @@ async fn test_unsigned_authz_works_without_trusted_issuers() {
 
     assert!(result.decision, "authorization should be allowed");
 
-    let logs = cedarling.pop_logs();
+    let logs = cedarling.pop_log_values();
     assert!(!logs.is_empty(), "Should have created logs");
 
     let warning_logs: Vec<&serde_json::Value> = logs

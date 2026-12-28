@@ -10,9 +10,9 @@
 use crate::{
     AuthorizeError, AuthorizeResult, BatchAuthorizeMultiIssuerRequest, BatchAuthorizeResponse,
     BatchAuthorizeUnsignedRequest, BatchItemError, BootstrapConfig, DataApi, DataEntry, DataError,
-    DataStoreStats, EntityData, InitCedarlingError, LogStorage, MetricsError, MetricsSnapshot,
-    MultiIssuerAuthorizeResult, PolicyId, PolicyMetadata, RequestUnsigned, TokenInput,
-    TrustedIssuerLoadingInfo,
+    DataStoreStats, EntityData, InitCedarlingError, LogJson, LogStorage, MetricsError,
+    MetricsSnapshot, MultiIssuerAuthorizeResult, PolicyId, PolicyMetadata, RequestUnsigned,
+    TokenInput, TrustedIssuerLoadingInfo,
 };
 use crate::{BootstrapConfigRaw, Cedarling as AsyncCedarling};
 use std::collections::HashMap;
@@ -231,11 +231,11 @@ impl Cedarling {
 }
 
 impl LogStorage for Cedarling {
-    fn pop_logs(&self) -> Vec<serde_json::Value> {
+    fn pop_logs(&self) -> Vec<LogJson> {
         self.instance.pop_logs()
     }
 
-    fn get_log_by_id(&self, id: &str) -> Option<serde_json::Value> {
+    fn get_log_by_id(&self, id: &str) -> Option<LogJson> {
         self.instance.get_log_by_id(id)
     }
 
@@ -243,15 +243,15 @@ impl LogStorage for Cedarling {
         self.instance.get_log_ids()
     }
 
-    fn get_logs_by_tag(&self, tag: &str) -> Vec<serde_json::Value> {
+    fn get_logs_by_tag(&self, tag: &str) -> Vec<LogJson> {
         self.instance.get_logs_by_tag(tag)
     }
 
-    fn get_logs_by_request_id(&self, request_id: &str) -> Vec<serde_json::Value> {
+    fn get_logs_by_request_id(&self, request_id: &str) -> Vec<LogJson> {
         self.instance.get_logs_by_request_id(request_id)
     }
 
-    fn get_logs_by_request_id_and_tag(&self, id: &str, tag: &str) -> Vec<serde_json::Value> {
+    fn get_logs_by_request_id_and_tag(&self, id: &str, tag: &str) -> Vec<LogJson> {
         self.instance.get_logs_by_request_id_and_tag(id, tag)
     }
 }

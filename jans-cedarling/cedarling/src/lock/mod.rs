@@ -1752,7 +1752,7 @@ mod test {
     #[cfg(not(target_arch = "wasm32"))]
     #[tokio::test]
     async fn insecure_trace_endpoint_warns_and_starts_without_sink() {
-        use crate::LogStorage;
+        use crate::log::test_support::PopLogValues;
 
         let mock_idp_server = Server::new_async().await;
         let mut mock_lock_server = Server::new_async().await;
@@ -1784,7 +1784,7 @@ mod test {
             service.trace_sink.is_none(),
             "the Lock token must not go over plain http to a remote host"
         );
-        let warned = log.pop_logs().iter().any(|entry| {
+        let warned = log.pop_log_values().iter().any(|entry| {
             entry["level"] == "WARN"
                 && entry["message"].as_str().is_some_and(|msg| {
                     msg.contains("CEDARLING_TRACE_ENDPOINT on http://lock.example.com")
@@ -1838,7 +1838,7 @@ mod test {
     #[cfg(not(target_arch = "wasm32"))]
     #[tokio::test]
     async fn discovered_without_trace_bulk_endpoint_has_no_sink() {
-        use crate::LogStorage;
+        use crate::log::test_support::PopLogValues;
 
         let mock_idp_server = Server::new_async().await;
         let mut mock_lock_server = Server::new_async().await;
@@ -1865,7 +1865,7 @@ mod test {
             service.trace_sink.is_none(),
             "without trace_bulk_endpoint there is nowhere to send records"
         );
-        let warned = log.pop_logs().iter().any(|entry| {
+        let warned = log.pop_log_values().iter().any(|entry| {
             entry["level"] == "WARN"
                 && entry["message"].as_str().is_some_and(|msg| {
                     msg.contains(
@@ -1922,7 +1922,7 @@ mod test {
     #[cfg(not(target_arch = "wasm32"))]
     #[tokio::test]
     async fn legacy_lock_config_endpoint_is_the_fallback() {
-        use crate::LogStorage;
+        use crate::log::test_support::PopLogValues;
 
         for (case, status, body) in [
             ("govops document missing", 404, String::new()),
@@ -1964,7 +1964,7 @@ mod test {
                 "{case}: records should go to the lock-server-configuration endpoint"
             );
             let warnings: Vec<String> = log
-                .pop_logs()
+                .pop_log_values()
                 .iter()
                 .filter(|entry| entry["level"] == "WARN")
                 .filter_map(|entry| entry["message"].as_str().map(str::to_string))
@@ -1979,8 +1979,8 @@ mod test {
     }
 
     fn messages(log: &crate::log::LogStrategy, level: &str) -> Vec<String> {
-        use crate::LogStorage;
-        log.pop_logs()
+        use crate::log::test_support::PopLogValues;
+        log.pop_log_values()
             .iter()
             .filter(|entry| entry["level"] == level)
             .filter_map(|entry| entry["message"].as_str().map(str::to_string))
@@ -2071,8 +2071,8 @@ mod test {
         published.assert_async().await;
         assert!(sink.is_some(), "the published endpoint should give a sink");
         let logs = {
-            use crate::LogStorage;
-            log.pop_logs()
+            use crate::log::test_support::PopLogValues;
+            log.pop_log_values()
         };
         let at = |level: &str| -> Vec<String> {
             logs.iter()
@@ -2172,7 +2172,7 @@ mod test {
     #[cfg(not(target_arch = "wasm32"))]
     #[tokio::test]
     async fn missing_govops_document_warns_and_starts_without_sink() {
-        use crate::LogStorage;
+        use crate::log::test_support::PopLogValues;
 
         let mock_idp_server = Server::new_async().await;
         let mut mock_lock_server = Server::new_async().await;
@@ -2206,7 +2206,7 @@ mod test {
             "without the govops document there is nowhere to send records"
         );
         let warnings: Vec<String> = log
-            .pop_logs()
+            .pop_log_values()
             .iter()
             .filter(|entry| entry["level"] == "WARN")
             .filter_map(|entry| entry["message"].as_str().map(str::to_string))
@@ -2288,7 +2288,7 @@ mod test {
     #[cfg(not(target_arch = "wasm32"))]
     #[tokio::test]
     async fn unsendable_token_fails_startup_when_audit_is_on() {
-        use crate::LogStorage;
+        use crate::log::test_support::PopLogValues;
 
         for &transport in TRANSPORTS {
             for stream in [
@@ -2333,7 +2333,9 @@ mod test {
                     "{stream:?} over {transport:?}: expected InvalidAccessToken, got {err:?}"
                 );
                 assert!(
-                    !log.pop_logs().iter().any(|entry| entry["level"] == "WARN"),
+                    !log.pop_log_values()
+                        .iter()
+                        .any(|entry| entry["level"] == "WARN"),
                     "{stream:?} over {transport:?}: startup fails, so it should not warn first"
                 );
             }
@@ -2343,7 +2345,7 @@ mod test {
     #[cfg(not(target_arch = "wasm32"))]
     #[tokio::test]
     async fn unsendable_token_without_audit_warns_once_and_starts_without_trace() {
-        use crate::LogStorage;
+        use crate::log::test_support::PopLogValues;
 
         /// TRACE as started, and the one `WARN` startup should log.
         struct Case {
@@ -2408,7 +2410,7 @@ mod test {
                 "the policy store should get no bearer it cannot send"
             );
             let warnings: Vec<String> = log
-                .pop_logs()
+                .pop_log_values()
                 .iter()
                 .filter(|entry| entry["level"] == "WARN")
                 .filter_map(|entry| entry["message"].as_str().map(str::to_string))
@@ -2499,7 +2501,7 @@ mod test {
     #[cfg(all(feature = "grpc", not(target_arch = "wasm32")))]
     #[tokio::test]
     async fn grpc_trace_warns_that_invalid_certificates_are_not_accepted() {
-        use crate::LogStorage;
+        use crate::log::test_support::PopLogValues;
 
         let mock_idp_server = Server::new_async().await;
         let mut mock_lock_server = Server::new_async().await;
@@ -2525,7 +2527,7 @@ mod test {
             service.ready_trace_sink().is_some(),
             "the setting only warns; TRACE still goes, with the certificate verified"
         );
-        let warned = log.pop_logs().iter().any(|entry| {
+        let warned = log.pop_log_values().iter().any(|entry| {
             entry["level"] == "WARN"
                 && entry["message"]
                     .as_str()
