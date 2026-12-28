@@ -7,6 +7,7 @@
 
 mod utils;
 
+mod authorize_custom_policies;
 mod authorize_multi_issuer;
 mod authorize_multi_issuer_batch;
 mod authorize_options;

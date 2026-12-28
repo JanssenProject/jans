@@ -18,12 +18,9 @@ use crate::sparkv::ItemSize;
 const UNSERIALIZABLE_ENTRY_JSON: &str =
     r#"{"log_kind":"System","level":"ERROR","msg":"failed to serialize log entry to JSON"}"#;
 
-/// The JSON text of one log entry.
-///
-/// Building it never fails or panics, so the sinks can write it as is, and its
-/// length is the memory it takes.
-#[derive(Debug)]
-pub(super) struct LogJson(Box<RawValue>);
+/// The JSON text of one log entry. Only Cedarling builds it, so it is always valid JSON.
+#[derive(Debug, Clone)]
+pub struct LogJson(Box<RawValue>);
 
 impl LogJson {
     /// Serializes `entry`; on failure, an [`ErrorLogEntry`] that keeps the
@@ -50,8 +47,16 @@ impl LogJson {
         Self(raw)
     }
 
-    pub(super) fn as_str(&self) -> &str {
+    /// The JSON text.
+    #[must_use]
+    pub fn as_str(&self) -> &str {
         self.0.get()
+    }
+
+    /// The JSON text, moved out without copying.
+    #[must_use]
+    pub fn into_string(self) -> String {
+        Box::<str>::from(self.0).into_string()
     }
 
     /// Parses the text back into a [`Value`].
@@ -59,7 +64,8 @@ impl LogJson {
     /// The text was serialized from a value, so parsing fails only when it is nested
     /// deeper than the parser's recursion limit; such an entry is returned as a
     /// [`Value::String`] holding its JSON text, so it is not lost.
-    pub(super) fn to_value(&self) -> Value {
+    #[must_use]
+    pub fn to_value(&self) -> Value {
         serde_json::from_str(self.as_str()).unwrap_or_else(|_| Value::String(self.as_str().into()))
     }
 }

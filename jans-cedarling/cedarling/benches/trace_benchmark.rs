@@ -241,6 +241,7 @@ fn request(options: AuthorizeOptions) -> RequestUnsigned {
         resource: entity("TestApp::Resource", "r1"),
         context: json!({}),
         options,
+        custom_policies: None,
     }
 }
 
