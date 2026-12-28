@@ -39,8 +39,7 @@ func authorizeBuiltinImpl(bctx rego.BuiltinContext, input *ast.Term) (*ast.Term,
 	}
 	var result cedarling_go.AuthorizeResult
 	err := cedarlingopa.WithCedarlingInstance(func(instance cedarlingopa.Cedarling) error {
-		// Stays on AuthorizeUnsigned until go.mod pins a cedarling_go that has Authorize.
-		res, err := instance.AuthorizeUnsigned(in)
+		res, err := instance.Authorize(in)
 		if err != nil {
 			return err
 		}
@@ -48,7 +47,7 @@ func authorizeBuiltinImpl(bctx rego.BuiltinContext, input *ast.Term) (*ast.Term,
 		return nil
 	})
 	if err != nil {
-		return errorAsResult(fmt.Errorf("Authorize_unsigned failed: %w", err))
+		return errorAsResult(fmt.Errorf("Authorize failed: %w", err))
 	}
 	reasons := result.Response.Reason()
 	if reasons == nil {
