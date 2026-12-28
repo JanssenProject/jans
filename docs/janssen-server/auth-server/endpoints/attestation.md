@@ -141,7 +141,7 @@ Errors:
 
 - `400 invalid_challenge`, with `reason` set to `challenge_unknown`, `challenge_used`, `challenge_expired` or
   `challenge_in_progress`. For the other reasons the server tries to store a fresh challenge. If it is stored, the error
-  also carries its `challenge_id`, `nonce` and `expires_in`, so the agent can retry in one round trip. Check for
+  also contains its `challenge_id`, `nonce` and `expires_in`, so the agent can retry in one round trip. Check for
   `challenge_id` before you retry with these values. For `challenge_unknown` the fresh challenge is created from the
   request's `attested_key` and `client_id`, and only if they pass the same checks as `POST /attestation/challenge`
   (known client, registered key, `createChallenge` script).
