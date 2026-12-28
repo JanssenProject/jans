@@ -13,7 +13,7 @@
 	</parent>
 
 	<properties>
-		<jackson.version>2.17.2</jackson.version>
+		<jackson.version>2.18.8</jackson.version> 
 	</properties>
 
 	<dependencies>
@@ -27,7 +27,7 @@
 		<!-- Shared-kernel primitives (Result, DomainError) used directly by mappers/adapters. -->
 		<dependency>
 			<groupId>io.jans</groupId>
-			<artifactId>jans-kernel</artifactId>
+			<artifactId>jans-shib-kernel</artifactId>
 			<version>${project.version}</version>
 		</dependency>
 
