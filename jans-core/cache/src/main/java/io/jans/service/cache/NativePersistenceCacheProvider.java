@@ -6,6 +6,8 @@
 
 package io.jans.service.cache;
 
+import java.util.function.Predicate;
+import java.util.Optional;
 import io.jans.orm.PersistenceEntryManager;
 import io.jans.orm.PersistenceEntryManager.PERSITENCE_TYPES;
 import io.jans.orm.exception.EntryPersistenceException;
@@ -157,9 +159,27 @@ public class NativePersistenceCacheProvider extends AbstractCacheProvider<Persis
     public void put(int expirationInSeconds, String key, Object object) {
         Date creationDate = new Date();
 
-        expirationInSeconds = expirationInSeconds > 0 ? expirationInSeconds : cacheConfiguration.getNativePersistenceConfiguration().getDefaultPutExpiration();
-
         putImpl(key, object, creationDate, expirationInSeconds, false);
+    }
+
+    @Override
+    public Optional<Boolean> removeIf(String key, Predicate<Object> matches) {
+        String dn = createDn(hashKey(key));
+        if (!entryManager.isTransactionSupported(dn)) {
+            return Optional.empty();
+        }
+        return Optional.of(entryManager.executeInTransaction(dn, () -> {
+            NativePersistenceCacheEntity entity = entryManager.findForUpdate(NativePersistenceCacheEntity.class, dn);
+            if (entity == null) {
+                return false;
+            }
+            byte[] data = entity.getLegacyData() != null ? entity.getLegacyData() : entity.getData();
+            if (data == null || !matches.test(deserialize(data))) {
+                return false;
+            }
+            entryManager.remove(dn, NativePersistenceCacheEntity.class);
+            return true;
+        }));
     }
 
     @Override
@@ -169,6 +189,9 @@ public class NativePersistenceCacheProvider extends AbstractCacheProvider<Persis
     }
 
     private void putImpl(String key, Object object, Date creationDate, int expirationInSeconds, boolean updateOnly) {
+        if (expirationInSeconds <= 0) {
+            expirationInSeconds = cacheConfiguration.getNativePersistenceConfiguration().getDefaultPutExpiration();
+        }
         Calendar expirationDate = Calendar.getInstance();
 		expirationDate.setTime(creationDate);
 		expirationDate.add(Calendar.SECOND, expirationInSeconds);

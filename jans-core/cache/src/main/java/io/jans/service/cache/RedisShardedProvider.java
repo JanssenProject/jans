@@ -6,6 +6,7 @@
 
 package io.jans.service.cache;
 
+import java.util.function.Predicate;
 import org.apache.commons.lang3.SerializationUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.pool2.impl.GenericObjectPoolConfig;
@@ -150,6 +151,14 @@ public class RedisShardedProvider extends AbstractRedisProvider {
             return deserialized;
         } finally {
             jedis.close();
+        }
+    }
+
+    @Override
+    public boolean removeIf(String key, Predicate<Object> matches) {
+        try (ShardedJedis shards = pool.getResource()) {
+            redis.clients.jedis.Jedis jedis = shards.getShard(key.getBytes());
+            return deleteUnchanged(key.getBytes(), matches, jedis::get, jedis::eval);
         }
     }
 

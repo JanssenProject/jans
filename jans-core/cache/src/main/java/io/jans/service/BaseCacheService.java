@@ -6,6 +6,8 @@
 
 package io.jans.service;
 
+import java.util.function.Predicate;
+import java.util.Optional;
 import io.jans.service.cache.CacheInterface;
 import io.jans.service.cache.CacheProvider;
 import io.jans.service.cache.CacheProviderType;
@@ -86,6 +88,14 @@ public abstract class BaseCacheService implements CacheInterface {
             }
             return loaded;
         }
+    }
+
+    public Optional<Boolean> removeIf(String key, Predicate<Object> matches) {
+        CacheProvider<?> provider = getCacheProvider();
+        if (provider == null) {
+            throw new IllegalStateException("Cache provider is unavailable");
+        }
+        return provider.removeIf(addKeyPrefix(key, provider), matches);
     }
 
     public boolean replace(int expirationInSeconds, String key, Object object) {

@@ -240,12 +240,94 @@ class SessionIdServiceTraceTest {
         when(appConfiguration.getSessionIdPersistInCache()).thenReturn(true);
         when(appConfiguration.getSessionIdLifetime()).thenReturn(3600);
         doCallRealMethod().when(sessionIdService).persistSessionId(any(), eq(true));
-        doCallRealMethod().when(sessionIdService).remove(any(SessionId.class));
+        lenient().doCallRealMethod().when(sessionIdService).remove(any(SessionId.class));
         SessionId original = unauthenticatedSession();
         original.setState(SessionIdState.AUTHENTICATED);
         original.setDn("sid=internal,ou=sessions,o=jans");
         original.setCreationDate(new Date());
         return original;
+    }
+
+    private void stubReplacementWrite() {
+        doAnswer(call -> {
+            SessionId replacement = call.getArgument(2);
+            doReturn(replacement).when(cacheService).get(replacement.getDn());
+            return null;
+        }).when(cacheService).put(anyInt(), anyString(), any());
+    }
+
+    @Test
+    void concurrentDeviceRotationPreservesTheNewCredentialAndRejectsStaleSuccessor() {
+        SessionId original = cachedSession();
+        original.getDeviceSecrets().add("previous");
+        SessionId concurrent = org.apache.commons.lang3.SerializationUtils.clone(original);
+        InMemoryCacheProvider cache = new InMemoryCacheProvider();
+        cache.configure(null);
+        cache.create();
+        cache.put(3600, original.getDn(), concurrent);
+        doAnswer(call -> {
+            cache.put(3600, call.getArgument(1), call.getArgument(2));
+            concurrent.getDeviceSecrets().clear();
+            concurrent.getDeviceSecrets().add("rotated");
+            assertTrue(cache.replace(3600, original.getDn(), concurrent));
+            return null;
+        }).when(cacheService).put(anyInt(), anyString(), any());
+        when(cacheService.get(anyString())).thenAnswer(call -> cache.get(call.getArgument(0)));
+        when(cacheService.removeIf(eq(original.getDn()), any())).thenAnswer(call ->
+                cache.removeIf(original.getDn(), call.getArgument(1)));
+        doAnswer(call -> {
+            cache.remove(call.getArgument(0));
+            return null;
+        }).when(cacheService).remove(anyString());
+        User user = new User();
+        user.setDn(USER_DN);
+        assertThrows(InvalidSessionStateException.class, () -> sessionIdService.authenticateRopcSession(
+                request, mock(HttpServletResponse.class), original, user, "ropc-script"));
+        assertSame(concurrent, cache.get(original.getDn()));
+        assertEquals(java.util.List.of("rotated"), concurrent.getDeviceSecrets());
+        verify(cookieService, never()).createSessionIdCookie(any(), any(), any(), anyBoolean());
+    }
+
+    @Test
+    void transientReadFailureAfterDeleteKeepsReplacement() {
+        SessionId original = cachedSession();
+        stubReplacementWrite();
+        when(cacheService.get(original.getDn())).thenThrow(new IllegalStateException()).thenReturn(null);
+        User user = new User();
+        user.setDn(USER_DN);
+        HttpServletResponse response = mock(HttpServletResponse.class);
+        SessionId active = sessionIdService.authenticateRopcSession(request, response, original, user, "ropc-script").getFirst();
+        assertTrue(original.isReplaced());
+        verify(cacheService, never()).remove(active.getDn());
+        verify(cookieService).createSessionIdCookie(active, request, response, false);
+    }
+
+    @Test
+    void lostConditionalDeleteResponseChecksSharedStorageBeforeRollback() {
+        SessionId original = cachedSession();
+        stubReplacementWrite();
+        when(cacheService.removeIf(eq(original.getDn()), any())).thenThrow(new IllegalStateException());
+        User user = new User();
+        user.setDn(USER_DN);
+        HttpServletResponse response = mock(HttpServletResponse.class);
+        SessionId active = sessionIdService.authenticateRopcSession(request, response, original, user, "ropc-script").getFirst();
+        verify(cacheService).get(original.getDn());
+        verify(cacheService, never()).remove(active.getDn());
+        verify(cookieService).createSessionIdCookie(active, request, response, false);
+    }
+
+    @Test
+    void indeterminateDeletionRetainsReplacementWithoutCookie() {
+        SessionId original = cachedSession();
+        stubReplacementWrite();
+        when(cacheService.get(original.getDn())).thenThrow(new IllegalStateException());
+        User user = new User();
+        user.setDn(USER_DN);
+        assertThrows(InvalidSessionStateException.class, () -> sessionIdService.authenticateRopcSession(
+                request, mock(HttpServletResponse.class), original, user, "ropc-script"));
+        verify(cacheService).remove(original.getDn());
+        verify(cacheService).remove(anyString());
+        verify(cookieService, never()).createSessionIdCookie(any(), any(), any(), anyBoolean());
     }
 
     @Test

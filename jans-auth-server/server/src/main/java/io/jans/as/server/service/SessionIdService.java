@@ -64,6 +64,7 @@ import java.security.NoSuchProviderException;
 import java.util.*;
 import java.util.Map.Entry;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Predicate;
 
 import static io.jans.as.server.service.AcrService.isAgama;
 import static org.apache.commons.lang3.BooleanUtils.isTrue;
@@ -612,7 +613,7 @@ public class SessionIdService {
         AuthenticationTraceSupport.PendingAuthentication pending = prepareSessionAuthentication(replacement, user.getDn());
 
         synchronized (replacement) {
-            if (!persistSessionId(replacement, true) || !remove(original)) {
+            if (!persistSessionId(replacement, true) || !retireOriginal(original, replacement)) {
                 if (!remove(replacement)) {
                     replacement.setState(SessionIdState.UNAUTHENTICATED);
                     replacement.setAuthenticationTime(null);
@@ -627,6 +628,55 @@ public class SessionIdService {
             cookieService.createSessionIdCookie(replacement, request, response, false);
             return new Pair<>(replacement, captureAuthentication(replacement));
         }
+    }
+
+    private boolean retireOriginal(SessionId original, SessionId replacement) {
+        String dn = original.getDn();
+        boolean cached = isTrue(appConfiguration.getSessionIdPersistInCache());
+        Predicate<Object> unchanged = value -> value instanceof SessionId
+                && original.getId().equals(((SessionId) value).getId())
+                && replacement.getDeviceSecrets().equals(((SessionId) value).getDeviceSecrets());
+        boolean retired;
+        try {
+            if (cached) {
+                Optional<Boolean> result = cacheService.removeIf(dn, unchanged);
+                if (result.isPresent()) {
+                    retired = result.get();
+                } else if (remove(original)) {
+                    return true;
+                } else {
+                    retired = cacheService.get(dn) == null;
+                }
+            } else if (dn != null && persistenceEntryManager.isTransactionSupported(dn)) {
+                retired = persistenceEntryManager.executeInTransaction(dn, () -> {
+                    if (!unchanged.test(persistenceEntryManager.findForUpdate(SessionId.class, dn))) {
+                        return false;
+                    }
+                    persistenceEntryManager.remove(dn, SessionId.class);
+                    return true;
+                });
+            } else {
+                return remove(original);
+            }
+        } catch (RuntimeException failure) {
+            // The delete may have committed even if the response was lost.
+            log.warn("Verifying session retirement after a storage failure", failure);
+            try {
+                retired = cached ? cacheService.get(dn) == null : persistenceEntryManager.find(SessionId.class, dn) == null;
+            } catch (RuntimeException unavailable) {
+                log.error("Cannot verify retirement. Retaining the replacement without issuing a cookie.", unavailable);
+                throw new InvalidSessionStateException("Could not verify session retirement after ROPC.");
+            }
+        }
+        if (retired) {
+            notifyRemoval(original);
+        }
+        return retired;
+    }
+
+    private void notifyRemoval(SessionId sessionId) {
+        localCacheService.remove(sessionId.getDn());
+        externalEvent(new SessionEvent(SessionEventType.GONE, sessionId));
     }
 
     private void setRopcUser(SessionId session, User user, String acr) {
@@ -1067,8 +1117,7 @@ public class SessionIdService {
             } else {
                 persistenceEntryManager.remove(sessionId.getDn(), SessionId.class);
             }
-            localCacheService.remove(sessionId.getDn());
-            externalEvent(new SessionEvent(SessionEventType.GONE, sessionId));
+            notifyRemoval(sessionId);
             return true;
         } catch (Exception e) {
             log.error(e.getMessage(), e);

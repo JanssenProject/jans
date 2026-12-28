@@ -6,6 +6,8 @@
 
 package io.jans.service.cache;
 
+import java.util.function.Predicate;
+import java.util.Optional;
 import io.jans.util.security.StringEncrypter;
 import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
@@ -113,6 +115,11 @@ public class RedisProvider extends AbstractCacheProvider<AbstractRedisProvider> 
             return null;
         }
         return redisProvider.get(key);
+    }
+
+    @Override
+    public Optional<Boolean> removeIf(String key, Predicate<Object> matches) {
+        return Optional.of(redisProvider.removeIf(key, matches));
     }
 
     @Override

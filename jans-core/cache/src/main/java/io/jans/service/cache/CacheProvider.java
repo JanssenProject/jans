@@ -6,6 +6,8 @@
 
 package io.jans.service.cache;
 
+import java.util.function.Predicate;
+import java.util.Optional;
 import java.util.Date;
 
 public abstract class CacheProvider<T> implements CacheInterface {
@@ -28,6 +30,11 @@ public abstract class CacheProvider<T> implements CacheInterface {
      * @return - the object if found or null if not
      */
     public abstract Object get(String key);
+
+    /** Empty when this backend cannot test and remove a single entry atomically. */
+    public Optional<Boolean> removeIf(String key, Predicate<Object> matches) {
+        return Optional.empty();
+    }
 
     public abstract boolean replace(int expirationInSeconds, String key, Object object);
 
