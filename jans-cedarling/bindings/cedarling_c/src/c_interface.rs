@@ -9,8 +9,8 @@ use std::sync::{LazyLock, Mutex};
 use std::time::Duration;
 
 use cedarling::{
-    BootstrapConfig, BootstrapConfigRaw, DataApi, DataError, LogStorage, TrustedIssuerLoadingInfo,
-    blocking,
+    BootstrapConfig, BootstrapConfigRaw, DataApi, DataError, LogJson, LogStorage,
+    TrustedIssuerLoadingInfo, blocking,
 };
 
 use crate::types::{
@@ -549,9 +549,7 @@ pub fn pop_logs(instance_id: u64) -> Result<CedarlingStringArray, CedarlingError
 
     let logs = instance.pop_logs();
 
-    let log_strings: Vec<String> = logs.iter().map(ToString::to_string).collect();
-
-    CedarlingStringArray::try_new(log_strings)
+    CedarlingStringArray::try_new(logs.into_iter().map(LogJson::into_string).collect())
 }
 
 /// Get a log by ID
@@ -574,7 +572,7 @@ pub fn get_log_by_id(instance_id: u64, log_id: &str) -> CedarlingResult {
     };
 
     match instance.get_log_by_id(log_id) {
-        Some(log) => CedarlingResult::success(log.to_string()),
+        Some(log) => CedarlingResult::success(log.into_string()),
         None => CedarlingResult::error(CedarlingErrorCode::KeyNotFound, "Log not found"),
     }
 }
@@ -625,9 +623,7 @@ pub fn get_logs_by_tag(
     };
     let logs = instance.get_logs_by_tag(tag);
 
-    let log_strings: Vec<String> = logs.iter().map(ToString::to_string).collect();
-
-    CedarlingStringArray::try_new(log_strings)
+    CedarlingStringArray::try_new(logs.into_iter().map(LogJson::into_string).collect())
 }
 
 /// Get logs by request ID
@@ -651,9 +647,7 @@ pub fn get_logs_by_request_id(
     };
     let logs = instance.get_logs_by_request_id(request_id);
 
-    let log_strings: Vec<String> = logs.iter().map(ToString::to_string).collect();
-
-    CedarlingStringArray::try_new(log_strings)
+    CedarlingStringArray::try_new(logs.into_iter().map(LogJson::into_string).collect())
 }
 
 /// Get logs by request ID and tag
@@ -677,9 +671,7 @@ pub fn get_logs_by_request_id_and_tag(
     };
     let logs = instance.get_logs_by_request_id_and_tag(request_id, tag);
 
-    let log_strings: Vec<String> = logs.iter().map(ToString::to_string).collect();
-
-    CedarlingStringArray::try_new(log_strings)
+    CedarlingStringArray::try_new(logs.into_iter().map(LogJson::into_string).collect())
 }
 
 /// Check whether a trusted issuer was loaded by issuer identifier

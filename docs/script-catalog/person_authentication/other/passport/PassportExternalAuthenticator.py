@@ -14,7 +14,7 @@ from org.gluu.oxauth.model.jwt import Jwt, JwtClaimName
 from org.gluu.oxauth.model.util import Base64Util
 from io.jans.as.server.service import AuthenticationService
 from io.jans.as.server.service.common import UserService, EncryptionService
-from io.jans.as.server.service.net import HttpService
+from io.jans.as.server.service.net import HttpService2
 from io.jans.as.server.security import Identity
 from io.jans.as.server.util import ServerUtil
 from org.gluu.config.oxtrust import LdapOxPassportConfiguration
@@ -418,15 +418,15 @@ class PersonAuthentication(PersonAuthenticationType):
             facesContext = CdiUtil.bean(FacesContext)
             tokenEndpoint = "https://%s/passport/token" % facesContext.getExternalContext().getRequest().getServerName()
 
-            httpService = CdiUtil.bean(HttpService)
-            httpclient = httpService.getHttpsClient()
+            HttpService2 = CdiUtil.bean(HttpService2)
+            httpclient = HttpService2.getHttpsClient()
 
             print "Passport. getPassportRedirectUrl. Obtaining token from passport at %s" % tokenEndpoint
-            resultResponse = httpService.executeGet(httpclient, tokenEndpoint, Collections.singletonMap("Accept", "text/json"))
+            resultResponse = HttpService2.executeGet(httpclient, tokenEndpoint, Collections.singletonMap("Accept", "text/json"))
             httpResponse = resultResponse.getHttpResponse()
-            bytes = httpService.getResponseContent(httpResponse)
+            bytes = HttpService2.getResponseContent(httpResponse)
 
-            response = httpService.convertEntityToString(bytes)
+            response = HttpService2.convertEntityToString(bytes)
             print "Passport. getPassportRedirectUrl. Response was %s" % httpResponse.getStatusLine().getStatusCode()
 
             tokenObj = json.loads(response)

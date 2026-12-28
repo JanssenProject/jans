@@ -16,9 +16,10 @@ import io.jans.lock.service.trace.model.StoredTraceRecord;
  * <p>{@link #getReason()} is {@code null} exactly when the status is {@link LinkStatus#RESOLVED}.
  * {@link #getTargetRef()} is the record the link points at when that is known: the parent named in
  * {@code parent_record_ids}, or the single bootstrap record of the execution. It is {@code null} when
- * no record is known ({@code no_reference}, no bootstrap, several bootstraps).
+ * no record is known ({@code no_reference}, no bootstrap, several bootstraps, or a {@code removed} link
+ * whose reference was in removed content).
  * {@link #getTarget()} is the stored target record when it is present; the item views use it, and it
- * is not part of the wire shape.
+ * is not part of the wire shape. A {@code removed} link has none.
  *
  * @author Yuriy Movchan
  */
@@ -53,6 +54,17 @@ public final class TraceLink {
 
 	public static TraceLink conflict(LinkReason reason, RecordRef targetRef, StoredTraceRecord target) {
 		return new TraceLink(LinkStatus.CONFLICT, Objects.requireNonNull(reason, "reason"), targetRef, target);
+	}
+
+	/**
+	 * {@code removed/retention} (LOCK-16): evidence retention removed the content of the target, or the
+	 * content needed to follow the link. The link carries no stored target record.
+	 *
+	 * @param targetRef the removed target when it is known, or {@code null} when the reference itself was in
+	 *                  the removed content
+	 */
+	public static TraceLink removed(RecordRef targetRef) {
+		return new TraceLink(LinkStatus.REMOVED, LinkReason.RETENTION, targetRef, null);
 	}
 
 	static RecordRef refOf(StoredTraceRecord record) {

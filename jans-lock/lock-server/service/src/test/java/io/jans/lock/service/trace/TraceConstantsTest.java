@@ -26,9 +26,18 @@ class TraceConstantsTest {
 	@Test
 	void testEventKinds_containsMvpAndMvp1Kinds() {
 		assertEquals(Arrays.asList("AUTHORIZATION_DECISION", "CAPABILITY_INVOKED", "RUNTIME_EFFECT",
-				"AUTHENTICATION_EVENT", "EXECUTION_STARTED"), new ArrayList<>(TraceConstants.EVENT_KINDS));
+				"AUTHENTICATION_EVENT", "EXECUTION_STARTED", "FIDO_CEREMONY"), new ArrayList<>(TraceConstants.EVENT_KINDS));
 		assertEquals("AUTHENTICATION_EVENT", TraceConstants.EVENT_KIND_AUTHENTICATION_EVENT);
 		assertEquals("EXECUTION_STARTED", TraceConstants.EVENT_KIND_EXECUTION_STARTED);
+		assertEquals("FIDO_CEREMONY", TraceConstants.EVENT_KIND_FIDO_CEREMONY);
+	}
+
+	@Test
+	void testSessionScopedEventKinds_authenticationEventAndFidoCeremonyOnly() {
+		assertEquals(Arrays.asList("AUTHENTICATION_EVENT", "FIDO_CEREMONY"),
+				new ArrayList<>(TraceConstants.SESSION_SCOPED_EVENT_KINDS));
+		assertTrue(TraceConstants.EVENT_KINDS.containsAll(TraceConstants.SESSION_SCOPED_EVENT_KINDS));
+		assertFalse(TraceConstants.SESSION_SCOPED_EVENT_KINDS.contains(TraceConstants.EVENT_KIND_EXECUTION_STARTED));
 	}
 
 	@ParameterizedTest

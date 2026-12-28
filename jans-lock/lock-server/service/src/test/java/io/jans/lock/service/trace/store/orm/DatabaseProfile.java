@@ -40,6 +40,11 @@ final class DatabaseProfile {
 
 	static final String PROPERTY = "lock.benchmark.profile";
 
+	/** Driver properties that name a file, resolved against the profile folder when relative. */
+	private static final String[] FILE_PROPERTIES = { "connection.driver-property.sslfactoryarg",
+			"connection.driver-property.trustCertificateKeyStoreUrl",
+			"connection.driver-property.clientCertificateKeyStoreUrl" };
+
 	private DatabaseProfile() {
 	}
 
@@ -86,10 +91,11 @@ final class DatabaseProfile {
 			salt.load(in);
 		}
 
-		String sslFactoryArg = properties.getProperty("connection.driver-property.sslfactoryarg");
-		if ((sslFactoryArg != null) && sslFactoryArg.startsWith("file:") && !new File(sslFactoryArg.substring(5)).isAbsolute()) {
-			properties.setProperty("connection.driver-property.sslfactoryarg",
-					"file:" + confDir.resolve(sslFactoryArg.substring(5)).toAbsolutePath());
+		for (String fileProperty : FILE_PROPERTIES) {
+			String value = properties.getProperty(fileProperty);
+			if ((value != null) && value.startsWith("file:") && !new File(value.substring(5)).isAbsolute()) {
+				properties.setProperty(fileProperty, "file:" + confDir.resolve(value.substring(5)).toAbsolutePath());
+			}
 		}
 
 		try {

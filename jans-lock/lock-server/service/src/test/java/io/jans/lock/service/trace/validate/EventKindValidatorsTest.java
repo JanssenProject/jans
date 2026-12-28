@@ -1074,6 +1074,130 @@ class EventKindValidatorsTest extends BaseLockServiceTest {
 		assertNotEquals(first.getIssuer(), sameJtiDifferentIssuer.getIssuer());
 	}
 
+	// -- FIDO_CEREMONY ----------------------------------------------------------------------------
+
+	private static final String FIDO_MINIMAL = "fido_ceremony_valid.json";
+
+	private static final String FIDO_FULL = "fido_ceremony_full_valid.json";
+
+	@ParameterizedTest
+	@ValueSource(strings = { FIDO_MINIMAL, FIDO_FULL })
+	void testFidoCeremony_minimalAndFullForms_acceptedWithoutExecutionTokensOrPolicy(String fixture)
+			throws IOException {
+		ParsedAssertion assertion = parseAndCommonValidate(loadFixture(fixture));
+
+		CorrelationInputs result = registry.validate(assertion);
+
+		assertEquals("FIDO_CEREMONY", result.getEventKind());
+		assertNull(result.getTraceExecutionId());
+		assertNull(result.getExecutionAuthority());
+		assertTrue(result.getTokenRefs().isEmpty());
+		assertNull(result.getPolicy());
+		assertTrue(assertion.getReservedMembers().isEmpty());
+	}
+
+	@ParameterizedTest(name = "{0}/{1}")
+	@CsvSource({ "REGISTRATION,SUCCESS", "REGISTRATION,FAILURE", "REGISTRATION,ABANDONED", "ASSERTION,SUCCESS",
+			"ASSERTION,FAILURE", "ASSERTION,ABANDONED" })
+	void testFidoCeremony_everyTypeAndOutcome_accepted(String type, String outcome) throws IOException {
+		ObjectNode root = loadFixture(FIDO_MINIMAL);
+		set(root, TextNode.valueOf(type), "trace", "event", "ceremony_type");
+		set(root, TextNode.valueOf(outcome), "trace", "event", "ceremony_outcome");
+
+		assertEquals("FIDO_CEREMONY", validateFully(root).getEventKind());
+	}
+
+	@ParameterizedTest(name = "{0}={1}")
+	@CsvSource({ "ceremony_type,SIGNUP,invalid", "ceremony_type,registration,invalid",
+			"ceremony_type,Assertion,invalid", "ceremony_type,'',empty", "ceremony_outcome,ABORTED,invalid",
+			"ceremony_outcome,success,invalid", "ceremony_outcome,ALLOW,invalid", "ceremony_outcome,'',empty" })
+	void testFidoCeremony_requiredMemberBadValue_rejected(String member, String value, String reasonPrefix)
+			throws IOException {
+		ObjectNode root = loadFixture(FIDO_MINIMAL);
+		set(root, TextNode.valueOf(value), "trace", "event", member);
+
+		assertRejected(root, reasonPrefix + ":trace.event." + member);
+	}
+
+	@ParameterizedTest
+	@ValueSource(strings = { "ceremony_type", "ceremony_outcome" })
+	void testFidoCeremony_requiredMemberMissingOrNotString_rejected(String member) throws IOException {
+		ObjectNode missing = loadFixture(FIDO_MINIMAL);
+		remove(missing, "trace", "event", member);
+		assertRejected(missing, "missing:trace.event." + member);
+
+		ObjectNode nullValue = loadFixture(FIDO_MINIMAL);
+		set(nullValue, MAPPER.nullNode(), "trace", "event", member);
+		assertRejected(nullValue, "missing:trace.event." + member);
+
+		ObjectNode number = loadFixture(FIDO_MINIMAL);
+		set(number, LongNode.valueOf(1), "trace", "event", member);
+		assertRejected(number, "type:trace.event." + member);
+	}
+
+	@ParameterizedTest
+	@ValueSource(strings = { "decision", "decisions", "invocation", "invocations", "tokens" })
+	void testFidoCeremony_forbiddenEventMember_rejected(String member) throws IOException {
+		ObjectNode root = loadFixture(FIDO_FULL);
+		ArrayNode value = MAPPER.createArrayNode().add(MAPPER.createObjectNode().put("issuer", "https://idp.example.org")
+				.put("token_type", "access_token").put("jti", "jti-1"));
+		set(root, value, "trace", "event", member);
+
+		assertRejected(root, "forbidden:trace.event." + member);
+	}
+
+	@Test
+	void testFidoCeremony_tokensWithRawJws_rejectedAsForbidden() throws IOException {
+		ObjectNode root = loadFixture(FIDO_MINIMAL);
+		set(root, MAPPER.createArrayNode().add(MAPPER.createObjectNode().put("issuer", "https://idp.example.org")
+				.put("token_type", "access_token")
+				.put("jti", "eyJhbGciOiJFUzI1NiJ9.eyJzdWIiOiI3ZjNjOWEifQ.c2lnbmF0dXJlLXZhbHVl")), "trace", "event",
+				"tokens");
+
+		assertRejected(root, "forbidden:trace.event.tokens");
+	}
+
+	@Test
+	void testFidoCeremony_policy_rejected() throws IOException {
+		ObjectNode root = loadFixture(FIDO_MINIMAL);
+		set(root, MAPPER.createObjectNode().put("policy_store_id", "ps-1"), "trace", "policy");
+
+		assertRejected(root, "forbidden:trace.policy");
+	}
+
+	@Test
+	void testFidoCeremony_optionalMembersAnyString_acceptedWithoutFormatCheck() throws IOException {
+		ObjectNode root = loadFixture(FIDO_MINIMAL);
+		ObjectNode event = (ObjectNode) at(root, "trace", "event");
+		event.put("authenticator_attachment", "smart-ring");
+		event.put("credential_id_hash", "not-a-hash");
+		event.put("attestation_format", "x-unknown");
+		event.put("aaguid", "00");
+		event.put("mds_status", "Revoked?");
+		event.put("x_future_member", "kept");
+		event.put("outcome", "SUCCESS");
+
+		assertEquals("FIDO_CEREMONY", validateFully(root).getEventKind());
+	}
+
+	@Test
+	void testFidoCeremony_humanPrincipalPresent_accepted() throws IOException {
+		ObjectNode root = loadFixture(FIDO_MINIMAL);
+		((ObjectNode) at(root, "trace")).putObject("subject").putObject("human_principal").put("issuer", "https://idp.example.org")
+				.put("sub", "7f3c9a");
+
+		assertEquals("FIDO_CEREMONY", validateFully(root).getEventKind());
+	}
+
+	@Test
+	void testFidoCeremony_capabilityIds_ignoredAndListed() throws IOException {
+		ObjectNode root = loadFixture(FIDO_MINIMAL);
+		((ObjectNode) at(root, "trace", "event")).set("capability_ids",
+				MAPPER.createArrayNode().add("invoke:payment-authorization"));
+
+		assertCapabilityIdsIgnored(root);
+	}
+
 	// -- registry ---------------------------------------------------------------------------------
 
 	@Test

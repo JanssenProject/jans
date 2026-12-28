@@ -24,7 +24,7 @@ from io.jans.as.common.cert.validation import CRLCertificateVerifier
 from io.jans.as.common.cert.validation.model import ValidationStatus
 from io.jans.as.server.util import CertUtil
 from io.jans.as.model.util import CertUtils
-from io.jans.as.server.service.net import HttpService
+from io.jans.as.server.service.net import HttpService2
 from org.apache.http.params import CoreConnectionPNames
 
 import sys
@@ -447,9 +447,9 @@ class PersonAuthentication(PersonAuthenticationType):
         remoteip = ServerUtil.getIpAddress(request)
         print "Cert. Validate recaptcha response. remoteip: '%s'" % remoteip
 
-        httpService = CdiUtil.bean(HttpService)
+        HttpService2 = CdiUtil.bean(HttpService2)
 
-        http_client = httpService.getHttpsClient()
+        http_client = HttpService2.getHttpsClient()
         http_client_params = http_client.getParams()
         http_client_params.setIntParameter(CoreConnectionPNames.CONNECTION_TIMEOUT, 15 * 1000)
         
@@ -458,21 +458,21 @@ class PersonAuthentication(PersonAuthenticationType):
         recaptcha_validation_headers = { "Content-type" : "application/x-www-form-urlencoded", "Accept" : "application/json" }
 
         try:
-            http_service_response = httpService.executePost(http_client, recaptcha_validation_url, None, recaptcha_validation_headers, recaptcha_validation_request)
+            http_service_response = HttpService2.executePost(http_client, recaptcha_validation_url, None, recaptcha_validation_headers, recaptcha_validation_request)
             http_response = http_service_response.getHttpResponse()
         except (Exception, Throwable):
             print "Cert. Validate recaptcha response. Exception: ", sys.exc_info()[1]
             return False
 
         try:
-            if not httpService.isResponseStastusCodeOk(http_response):
+            if not HttpService2.isResponseStastusCodeOk(http_response):
                 print "Cert. Validate recaptcha response. Get invalid response from validation server: ", str(http_response.getStatusLine().getStatusCode())
-                httpService.consume(http_response)
+                HttpService2.consume(http_response)
                 return False
     
-            response_bytes = httpService.getResponseContent(http_response)
-            response_string = httpService.convertEntityToString(response_bytes)
-            httpService.consume(http_response)
+            response_bytes = HttpService2.getResponseContent(http_response)
+            response_string = HttpService2.convertEntityToString(response_bytes)
+            HttpService2.consume(http_response)
         finally:
             http_service_response.closeConnection()
 

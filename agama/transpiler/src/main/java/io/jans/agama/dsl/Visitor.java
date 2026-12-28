@@ -27,7 +27,7 @@ public class Visitor {
     public static final String CONFIG_XPATH_EXPR = "/flow/header/configs/short_var/text()";
     public static final String TIMEOUT_XPATH_EXPR = "/flow/header/timeout/UINT/text()";
 
-    private static final Logger logger = LoggerFactory.getLogger(Visitor.class);
+    private static final Logger LOG = LoggerFactory.getLogger(Visitor.class);
     private static final Set<Integer> INCLUDE_SYMBOLS;
     private static final Set<Integer> RULES_AS_TEXT;
     
@@ -100,7 +100,7 @@ public class Visitor {
                 int type = token.getType();
 
                 if (INCLUDE_SYMBOLS.contains(type)) {
-                    //logger.debug("{} {}", token.getType(), token.getText());
+                    //LOG.debug("{} {}", token.getType(), token.getText());
                     String name = AuthnFlowParser.VOCABULARY.getSymbolicName(type);
                     elem = Saplings.elem(name).withText(token.getText());
                 }

@@ -39,6 +39,12 @@ final class EventKindValidationSupport {
 	static final Set<String> INVOCATION_OUTCOMES = Collections
 			.unmodifiableSet(new LinkedHashSet<>(Arrays.asList("SUCCESS", "FAILURE")));
 
+	static final Set<String> CEREMONY_TYPES = Collections
+			.unmodifiableSet(new LinkedHashSet<>(Arrays.asList("REGISTRATION", "ASSERTION")));
+
+	static final Set<String> CEREMONY_OUTCOMES = Collections
+			.unmodifiableSet(new LinkedHashSet<>(Arrays.asList("SUCCESS", "FAILURE", "ABANDONED")));
+
 	static final Set<String> EFFECT_STATUSES = Collections.unmodifiableSet(
 			new LinkedHashSet<>(Arrays.asList("planned", "dispatched", "confirmed", "failed", "reverted")));
 

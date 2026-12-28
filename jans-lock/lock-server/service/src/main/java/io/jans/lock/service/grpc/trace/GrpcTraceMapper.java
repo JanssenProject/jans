@@ -26,6 +26,7 @@ import io.jans.lock.model.trace.api.TraceBulkResultEntry;
 import io.jans.lock.model.trace.api.TraceErrorResponse;
 import io.jans.lock.model.trace.api.TraceExecutionResponse;
 import io.jans.lock.model.trace.api.TraceFlagsResponse;
+import io.jans.lock.model.trace.api.TraceIdentityResponse;
 import io.jans.lock.model.trace.api.TraceIngestionResponse;
 import io.jans.lock.model.trace.api.TraceRecordResponse;
 import io.jans.lock.model.trace.api.TraceRecordSearchResponse;
@@ -33,6 +34,7 @@ import io.jans.lock.model.trace.api.TraceVerificationResponse;
 import io.jans.lock.model.trace.grpc.BulkAcceptance;
 import io.jans.lock.model.trace.grpc.BulkResultEntry;
 import io.jans.lock.model.trace.grpc.ExecutionResult;
+import io.jans.lock.model.trace.grpc.HumanIdentity;
 import io.jans.lock.model.trace.grpc.ProducerChain;
 import io.jans.lock.model.trace.grpc.ProducerChainList;
 import io.jans.lock.model.trace.grpc.ProducerKey;
@@ -40,6 +42,7 @@ import io.jans.lock.model.trace.grpc.ProducerKeyList;
 import io.jans.lock.model.trace.grpc.RecordAcceptance;
 import io.jans.lock.model.trace.grpc.RecordEnvelope;
 import io.jans.lock.model.trace.grpc.RecordIngestion;
+import io.jans.lock.model.trace.grpc.RecordRetention;
 import io.jans.lock.model.trace.grpc.RecordSearchResult;
 import io.jans.lock.model.trace.grpc.RecordVerification;
 import io.jans.lock.model.trace.grpc.RegisterProducerChainRequest;
@@ -119,7 +122,18 @@ public class GrpcTraceMapper {
                 .setRecordId(nullToEmpty(response.getRecordId()))
                 .setAssertion(response.getAssertion() == null ? "" : response.getAssertion().toString())
                 .setAssertionRaw(nullToEmpty(response.getAssertionRaw()))
-                .setContentDigest(nullToEmpty(response.getContentDigest()));
+                .setContentDigest(nullToEmpty(response.getContentDigest()))
+                .setRestricted(Boolean.TRUE.equals(response.getRestricted()));
+        if (response.getRetention() != null) {
+            builder.setRetention(RecordRetention.newBuilder()
+                    .setRemovedAt(nullToEmpty(response.getRetention().getRemovedAt())).build());
+        }
+        if (response.getHumanPrincipal() != null) {
+            builder.setHumanPrincipal(toHumanIdentity(response.getHumanPrincipal()));
+        }
+        if (response.getHumanSponsor() != null) {
+            builder.setHumanSponsor(toHumanIdentity(response.getHumanSponsor()));
+        }
         if (response.getVerification() != null) {
             builder.setVerification(toVerification(response.getVerification()));
         }
@@ -199,6 +213,14 @@ public class GrpcTraceMapper {
             builder.addChains(toProducerChain(chain));
         }
         return builder.build();
+    }
+
+    private HumanIdentity toHumanIdentity(TraceIdentityResponse identity) {
+        return HumanIdentity.newBuilder()
+                .setIssuer(nullToEmpty(identity.getIssuer()))
+                .setSub(nullToEmpty(identity.getSub()))
+                .setSubMasked(Boolean.TRUE.equals(identity.getSubMasked()))
+                .build();
     }
 
     private BulkResultEntry toBulkResultEntry(TraceBulkResultEntry entry) {

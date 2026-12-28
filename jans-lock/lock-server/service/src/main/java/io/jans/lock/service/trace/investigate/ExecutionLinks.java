@@ -42,7 +42,8 @@ public final class ExecutionLinks {
 	/**
 	 * @return the bootstrap record when exactly one {@code EXECUTION_STARTED} record exists for the
 	 *         execution, whatever the status of the bootstrap link (it is also present on
-	 *         {@code token_mismatch}); {@code null} when there is none or more than one
+	 *         {@code token_mismatch}, and it is a tombstone on {@code removed/retention}); {@code null}
+	 *         when there is none or more than one
 	 */
 	public StoredTraceRecord getBootstrap() {
 		return bootstrap;
