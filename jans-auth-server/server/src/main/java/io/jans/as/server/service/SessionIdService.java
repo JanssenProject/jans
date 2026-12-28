@@ -638,30 +638,21 @@ public class SessionIdService {
                 && replacement.getDeviceSecrets().equals(((SessionId) value).getDeviceSecrets());
         boolean retired;
         try {
-            if (cached) {
-                Optional<Boolean> result = cacheService.removeIf(dn, unchanged);
-                if (!result.isPresent()) {
-                    log.warn("Cannot rotate ROPC session without conditional cache removal");
-                    return false;
-                }
-                retired = result.get();
-            } else if (dn != null && persistenceEntryManager.isTransactionSupported(dn)) {
-                retired = persistenceEntryManager.executeInTransaction(dn, () -> {
-                    if (!unchanged.test(persistenceEntryManager.findForUpdate(SessionId.class, dn))) {
-                        return false;
-                    }
-                    persistenceEntryManager.remove(dn, SessionId.class);
-                    return true;
-                });
-            } else {
-                log.warn("Cannot rotate ROPC session without transactional session storage");
+            if (dn == null) {
                 return false;
             }
+            Optional<Boolean> result = cached ? cacheService.removeIf(dn, unchanged)
+                    : persistenceEntryManager.removeIf(dn, SessionId.class, unchanged::test);
+            if (!result.isPresent()) {
+                log.warn("Cannot rotate ROPC session without conditional removal");
+                return false;
+            }
+            retired = result.get();
         } catch (RuntimeException failure) {
             // The delete may have committed even if the response was lost.
             log.warn("Verifying session retirement after a storage failure", failure);
             try {
-                retired = cached ? cacheService.get(dn) == null : persistenceEntryManager.find(SessionId.class, dn) == null;
+                retired = cached ? cacheService.isAbsent(dn) : persistenceEntryManager.find(SessionId.class, dn) == null;
             } catch (RuntimeException unavailable) {
                 log.error("Cannot verify retirement. Retaining the replacement without issuing a cookie.", unavailable);
                 throw new InvalidSessionStateException("Could not verify session retirement after ROPC.");

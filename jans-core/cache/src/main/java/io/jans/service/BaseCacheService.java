@@ -90,6 +90,14 @@ public abstract class BaseCacheService implements CacheInterface {
         }
     }
 
+    public boolean isAbsent(String key) {
+        CacheProvider<?> provider = getCacheProvider();
+        if (provider == null) {
+            throw new IllegalStateException("Cache provider is unavailable");
+        }
+        return provider.isAbsent(addKeyPrefix(key, provider));
+    }
+
     public Optional<Boolean> removeIf(String key, Predicate<Object> matches) {
         CacheProvider<?> provider = getCacheProvider();
         if (provider == null) {

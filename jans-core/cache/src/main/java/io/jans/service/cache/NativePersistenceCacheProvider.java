@@ -163,23 +163,16 @@ public class NativePersistenceCacheProvider extends AbstractCacheProvider<Persis
     }
 
     @Override
+    public boolean isAbsent(String key) {
+        return entryManager.find(NativePersistenceCacheEntity.class, createDn(hashKey(key))) == null;
+    }
+
+    @Override
     public Optional<Boolean> removeIf(String key, Predicate<Object> matches) {
-        String dn = createDn(hashKey(key));
-        if (!entryManager.isTransactionSupported(dn)) {
-            return Optional.empty();
-        }
-        return Optional.of(entryManager.executeInTransaction(dn, () -> {
-            NativePersistenceCacheEntity entity = entryManager.findForUpdate(NativePersistenceCacheEntity.class, dn);
-            if (entity == null) {
-                return false;
-            }
+        return entryManager.removeIf(createDn(hashKey(key)), NativePersistenceCacheEntity.class, entity -> {
             byte[] data = entity.getLegacyData() != null ? entity.getLegacyData() : entity.getData();
-            if (data == null || !matches.test(deserialize(data))) {
-                return false;
-            }
-            entryManager.remove(dn, NativePersistenceCacheEntity.class);
-            return true;
-        }));
+            return data != null && matches.test(deserialize(data));
+        });
     }
 
     @Override

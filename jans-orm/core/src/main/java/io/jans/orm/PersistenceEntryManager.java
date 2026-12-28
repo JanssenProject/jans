@@ -6,6 +6,8 @@
 
 package io.jans.orm;
 
+import java.util.function.Predicate;
+import java.util.Optional;
 import java.util.Collection;
 import java.util.Date;
 import java.util.HashSet;
@@ -332,6 +334,22 @@ public interface PersistenceEntryManager extends EntityManager {
             SearchProjection projection, int start, int count) {
         throw new UnsupportedOperationException(String.format(
                 "Server-side DISTINCT is not supported by '%s' persistence backend", getPersistenceType()));
+    }
+
+    /** Atomically test and remove a single entry. The predicate must be safe to retry.
+     * An empty result means the backend does not support conditional removal. */
+    default <T> Optional<Boolean> removeIf(String dn, Class<T> type, Predicate<T> matches) {
+        if (!isTransactionSupported(dn)) {
+            return Optional.empty();
+        }
+        return Optional.of(executeInTransaction(dn, () -> {
+            T current = findForUpdate(type, dn);
+            if (current == null || !matches.test(current)) {
+                return false;
+            }
+            remove(dn, type);
+            return true;
+        }));
     }
 
 	void remove(Object entry);

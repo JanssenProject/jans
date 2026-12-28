@@ -33,6 +33,11 @@ public abstract class CacheProvider<T> implements CacheInterface {
      */
     public abstract Object get(String key);
 
+    /** Return true only on a confirmed miss. Providers must propagate read errors. */
+    public boolean isAbsent(String key) {
+        return get(key) == null;
+    }
+
     /** Empty when this backend cannot test and remove a single entry atomically. */
     public Optional<Boolean> removeIf(String key, Predicate<Object> matches) {
         return Optional.empty();

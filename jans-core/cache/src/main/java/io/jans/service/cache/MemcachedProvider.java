@@ -131,6 +131,12 @@ public class MemcachedProvider extends AbstractCacheProvider<MemcachedClient> {
     }
 
     @Override
+    public boolean isAbsent(String key) {
+        // Unlike the best-effort get(), a timeout here must reach the caller.
+        return client.gets(key) == null;
+    }
+
+    @Override
     public Optional<Boolean> removeIf(String key, Predicate<Object> matches) {
         for (int attempt = 0; attempt < MAX_CONDITIONAL_REMOVE_ATTEMPTS; attempt++) {
             CASValue<Object> current = client.gets(key);

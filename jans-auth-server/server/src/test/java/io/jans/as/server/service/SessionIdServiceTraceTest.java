@@ -84,6 +84,9 @@ class SessionIdServiceTraceTest {
     private CookieService cookieService;
 
     @Mock
+    private io.jans.orm.PersistenceEntryManager persistenceEntryManager;
+
+    @Mock
     private CacheService cacheService;
 
     @Mock
@@ -310,15 +313,43 @@ class SessionIdServiceTraceTest {
     }
 
     @Test
-    void lostConditionalDeleteResponseChecksSharedStorageBeforeRollback() {
-        SessionId original = cachedSession();
-        stubReplacementWrite();
-        when(cacheService.removeIf(eq(original.getDn()), any())).thenThrow(new IllegalStateException());
+    void rotationUsesBackendConditionalDeleteWithoutRequiringGeneralTransactions() {
+        stubRopcRotation();
+        SessionId original = unauthenticatedSession();
+        original.setDn("sid=internal,ou=sessions,o=jans");
+        original.setState(SessionIdState.AUTHENTICATED);
+        original.getDeviceSecrets().add("current");
+        when(persistenceEntryManager.removeIf(eq(original.getDn()), eq(SessionId.class), any()))
+                .thenAnswer(call -> {
+                    java.util.function.Predicate<SessionId> matches = call.getArgument(2);
+                    assertTrue(matches.test(original));
+                    SessionId changed = original.copyForRotation(original.getId(), original.getDn());
+                    changed.getDeviceSecrets().add("new");
+                    assertFalse(matches.test(changed));
+                    return Optional.of(true);
+                });
+
         User user = new User();
         user.setDn(USER_DN);
         HttpServletResponse response = mock(HttpServletResponse.class);
         SessionId active = sessionIdService.authenticateRopcSession(request, response, original, user, "ropc-script").getFirst();
-        verify(cacheService).get(original.getDn());
+
+        verify(persistenceEntryManager, never()).remove(original.getDn(), SessionId.class);
+        verify(cookieService).createSessionIdCookie(active, request, response, false);
+        assertTrue(original.isReplaced());
+    }
+
+    @Test
+    void lostConditionalDeleteResponseChecksSharedStorageBeforeRollback() {
+        SessionId original = cachedSession();
+        stubReplacementWrite();
+        when(cacheService.removeIf(eq(original.getDn()), any())).thenThrow(new IllegalStateException());
+        when(cacheService.isAbsent(original.getDn())).thenReturn(true);
+        User user = new User();
+        user.setDn(USER_DN);
+        HttpServletResponse response = mock(HttpServletResponse.class);
+        SessionId active = sessionIdService.authenticateRopcSession(request, response, original, user, "ropc-script").getFirst();
+        verify(cacheService).isAbsent(original.getDn());
         verify(cacheService, never()).remove(active.getDn());
         verify(cookieService).createSessionIdCookie(active, request, response, false);
     }
@@ -328,7 +359,7 @@ class SessionIdServiceTraceTest {
         SessionId original = cachedSession();
         stubReplacementWrite();
         when(cacheService.removeIf(eq(original.getDn()), any())).thenThrow(new IllegalStateException());
-        when(cacheService.get(original.getDn())).thenThrow(new IllegalStateException());
+        when(cacheService.isAbsent(original.getDn())).thenThrow(new IllegalStateException());
         User user = new User();
         user.setDn(USER_DN);
         assertThrows(InvalidSessionStateException.class, () -> sessionIdService.authenticateRopcSession(
