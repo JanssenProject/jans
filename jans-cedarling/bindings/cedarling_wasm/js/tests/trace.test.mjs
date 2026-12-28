@@ -4,6 +4,7 @@ import { canonicalJson } from "./fixtures/canonical-json.mjs";
 import {
   digest,
   installTraceFixture,
+  TraceFixtureBusyError,
 } from "../examples/shared/trace-fixture.mjs";
 
 function check(condition, message) {
@@ -184,8 +185,8 @@ export async function runTraceTest(initFromArchiveBytes, delivery, archive) {
       );
       if (delivery === "reject") {
         check(
-          metrics["trace.rejected"] > 0,
-          "Cedarling must recognize the per-record rejection",
+          metrics["trace.rejected"] === 2,
+          "Cedarling must count both per-record rejections",
         );
         check(
           logs.some((entry) =>
@@ -197,9 +198,15 @@ export async function runTraceTest(initFromArchiveBytes, delivery, archive) {
         );
       } else {
         check(
-          metrics["trace.dropped"] > 0 &&
+          metrics["trace.dropped"] === 2 &&
             (metrics["trace.rejected"] ?? 0) === 0,
-          "HTTP 503 must count dropped records, not per-record rejections",
+          "HTTP 503 must count both records as dropped, not rejected",
+        );
+        check(
+          logs.some((entry) =>
+            entry.msg?.includes("TRACE records are dropped"),
+          ),
+          "Delivery logs must report the dropped records",
         );
       }
       check(
@@ -224,7 +231,7 @@ export async function runTraceTest(initFromArchiveBytes, delivery, archive) {
       overlap = error;
     }
     check(
-      overlap?.message === "A TRACE fixture is already running",
+      overlap instanceof TraceFixtureBusyError,
       "Overlapping fixtures must be refused",
     );
   } finally {

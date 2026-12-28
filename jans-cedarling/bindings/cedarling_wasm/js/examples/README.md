@@ -66,7 +66,7 @@ This workflow uses identities supplied by the app and disables JWT validation fo
 
 The workflow enables local metrics and disables periodic telemetry uploads. When local metrics are off or the interval for Lock telemetry is greater than zero, **TRACE delivery counters unavailable** reports the SDK's reason. Authorization results and delivery logs remain available. When metrics are off, set `CEDARLING_LOG_LEVEL: "DEBUG"` to see individual acceptance messages. The default INFO level omits these messages.
 
-The workflow awaits `shutDown()` to attempt delivery of queued records once, without retries, then frees the instance. Acceptance is not guaranteed. The Worker awaits the workflow before returning the response and registers the complete queued TRACE promise with `ctx.waitUntil()`. Queued cleanup can continue for up to [30 seconds](https://developers.cloudflare.com/workers/runtime-apis/context/#waituntil) after a response or client disconnection. Browser unload handlers cannot reliably finish delivery.
+The workflow awaits `shutDown()` to attempt delivery of queued records once, without retries, then frees the instance. Acceptance is not guaranteed. The Worker awaits the workflow before returning the response and registers the TRACE promise with `ctx.waitUntil()`. If a TRACE run is already active in the same Worker instance, `/trace` returns HTTP 409. Cleanup can continue for up to [30 seconds](https://developers.cloudflare.com/workers/runtime-apis/context/#waituntil) after a response or client disconnection. Browser unload handlers cannot reliably finish delivery.
 
 ## Security note
 

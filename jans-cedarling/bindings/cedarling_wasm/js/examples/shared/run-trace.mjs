@@ -1,7 +1,5 @@
 import { installTraceFixture } from "./trace-fixture.mjs";
 
-let demoQueue = Promise.resolve();
-
 /** Run TRACE with caller-supplied Lock/SSA/key configuration. Never logs credentials. */
 export async function runTrace(
   initFromArchiveBytes,
@@ -21,9 +19,6 @@ export async function runTrace(
     CEDARLING_LOCK_TELEMETRY_INTERVAL: 0,
     CEDARLING_TRACE: "enabled",
     CEDARLING_TRACE_TRANSPORT: "rest",
-    CEDARLING_TRACE_BULK_MAX_RECORDS: 2,
-    CEDARLING_HTTP_REQUEST_TIMEOUT: 2,
-    CEDARLING_HTTP_REQUEST_MAX_RETRIES: 0,
     ...config,
   };
   const records = [];
@@ -121,23 +116,8 @@ export async function runTraceDemo(
   initFromArchiveBytes,
   archive,
   onResult = () => {},
-  fixtureOptions,
 ) {
-  // The mock replaces global fetch, so queue the complete install/run/restore lifecycle.
-  const execution = demoQueue.then(() =>
-    executeTraceDemo(initFromArchiveBytes, archive, onResult, fixtureOptions),
-  );
-  demoQueue = execution.catch(() => {});
-  return execution;
-}
-
-async function executeTraceDemo(
-  initFromArchiveBytes,
-  archive,
-  onResult,
-  fixtureOptions,
-) {
-  const fixture = await installTraceFixture(fixtureOptions);
+  const fixture = await installTraceFixture();
   try {
     const results = await runTrace(
       initFromArchiveBytes,

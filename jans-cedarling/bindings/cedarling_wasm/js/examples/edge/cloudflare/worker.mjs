@@ -2,6 +2,7 @@ import { initFromArchiveBytes } from "@janssenproject/cedarling_wasm/edge";
 import archive from "../../.build/policy-store.cjar";
 import { runCedarling } from "../../shared/run-cedarling.mjs";
 import { runTraceDemo } from "../../shared/run-trace.mjs";
+import { TraceFixtureBusyError } from "../../shared/trace-fixture.mjs";
 
 export default {
   async fetch(request, _env, ctx) {
@@ -9,6 +10,7 @@ export default {
     if (path !== "/authorize" && path !== "/trace") {
       return new Response("Not found", { status: 404 });
     }
+    const name = path === "/trace" ? "TRACE" : "Cedarling";
     try {
       const run = path === "/trace" ? runTraceDemo : runCedarling;
       const execution = run(initFromArchiveBytes, archive);
@@ -16,9 +18,15 @@ export default {
       const result = await execution;
       return Response.json(result);
     } catch (error) {
-      console.error("Cedarling example failed", error);
+      if (error instanceof TraceFixtureBusyError) {
+        return Response.json(
+          { error: "TRACE example is already running" },
+          { status: 409 },
+        );
+      }
+      console.error(`${name} example failed`, error);
       return Response.json(
-        { error: "Cedarling example failed" },
+        { error: `${name} example failed` },
         { status: 500 },
       );
     }

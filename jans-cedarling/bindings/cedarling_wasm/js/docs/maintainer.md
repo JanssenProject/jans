@@ -61,7 +61,7 @@ targeted tasks:
 | `npm run format:check`   | Check formatting without changing files.                                                                                         |
 | `npm run lint`           | Check handwritten JavaScript scripts and tests for variable shadowing.                                                           |
 | `npm run build`          | Assemble the shippable distribution from `../pkg/`.                                                                              |
-| `npm test`               | Test initialization and the TRACE fixture contract.                                                                              |
+| `npm test`               | Run initialization tests and the TRACE fixture tests.                                                                            |
 | `npm run package:verify` | Build, pack, type-check, and execute installed ESM/CommonJS consumers; test edge packaging and automatic/manual browser loading. |
 | `npm run check`          | Check formatting and lint, run unit tests, and perform full packed-artifact verification.                                        |
 
@@ -77,17 +77,27 @@ then runs `npm run check`, which includes this verification.
 
 ### TRACE verification
 
-Package checks verify TRACE signatures, request correlation, archive hashes, and producer chains through installed ESM/CommonJS and automatic/manual browser entries. Decision logs must identify the evaluated archive and match its signed TRACE record. The checks also cover GovOps endpoint discovery, unchanged authorization decisions when delivery fails, and cleanup after initialization or reporting errors. Rejection cases inspect the example's public delivery logs and counters after shutdown. A response-parsing failure cannot count as a successful per-record rejection test. Cleanup tests verify snapshot release and the original error when a reporter or shutdown fails.
+TRACE checks run against [`trace-fixture.mjs`](../examples/shared/trace-fixture.mjs),
+an in-memory mock of Lock Server and its authorization server. It intercepts
+`fetch` calls to `https://cedarling-trace.example.invalid` and passes other
+requests through. Cleanup restores `fetch`. One fixture runs at a time, and
+installing a second one throws `TraceFixtureBusyError`.
 
-The separate `examples/` checks run the pinned published nightly, browser bundles, and local Cloudflare Worker. Run `npm run check` there after installing its locked dependencies. Update the nightly manifest and lockfile together and replay both the ordinary and TRACE examples. Browser checks wait for the workflow's completion text. Worker checks issue paired TRACE requests, verify separate execution and record IDs, and confirm that later requests succeed. Unit tests hold a demo at initialization and start another to verify queuing. They also verify that initialization or reporting failures preserve the original error and allow the next demo to finish. A Workerd check ends a queued request before releasing the active demo and verifies that later requests complete. It uses a stubbed Cedarling client to isolate Worker lifetime behavior.
+| Command                        | TRACE coverage                                                                                                                 |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------ |
+| `npm test`                     | The fixture and `runTrace()` cleanup, without WASM.                                                                            |
+| `npm run package:verify`       | Accepted, rejected, and unavailable delivery through installed ESM, CommonJS, and browser entries.                             |
+| `npm run check` in `examples/` | The same cases in Node.js on the pinned nightly, and accepted delivery in the browser bundles and the local Cloudflare Worker. |
 
-[`trace-fixture.mjs`](../examples/shared/trace-fixture.mjs) supplies discovery, SSA/JWKS, registration, token, and bulk responses through an in-memory `fetch` adapter. It intercepts requests to the reserved fixture origin and delegates other requests to the original `fetch`. Cleanup restores `fetch`. `runTraceDemo()` queues each fixture's installation, execution, and restoration in the same runtime. Direct fixture installations reject overlap, and `runTrace()` and the Worker's `/authorize` workflow run independently of the queue.
+The fixture returns rejection errors from Lock's catalog
+(`jans-lock/lock-server/service/src/test/resources/trace/errors.json`), so changes
+to that file run Cedarling CI.
 
-The collector models one producer, one valid test key, and `FIRST_OBSERVED` chain registration in one evidence domain. The collector returns Lock's acceptance and error objects. Identical replays keep the original receipt, while conflicting content produces `record_conflict`. Registered chains can arrive out of order or with broken links. The acceptance response includes the corresponding flags.
+When you update the nightly in `examples/package.json`, update its lockfile in
+the same change and run `npm run check` in `examples/`.
 
-The fixture does not distribute policy stores, so it does not enforce the example's archive ID, version, or hash. Those assertions belong to the consumer tests. Receipt sequences and timestamps are synthetic. The fixture checks request methods, client credentials, and requested TRACE scope. Production token validation, key administration or revocation, the full common/event validation rules, reserved-member scanning, persistence, and real receipt chains remain outside the fixture's scope. Fixture unit tests reuse Lock's authorization-decision JSON and error catalog. Test signatures and chain digests use a reference serializer independent of the fixture.
-
-The source-built package and pinned nightly `0.0.553` discover the TRACE bulk endpoint through the fixture's `govops-trace-configuration` document. Connections to a deployed Lock Server, TLS, and CORS require separate verification.
+The fixture does not test a deployed Lock Server, TLS, CORS, or Lock's full
+validation rules. Verify those against a real server.
 
 ### Stage a release
 

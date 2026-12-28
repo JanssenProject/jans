@@ -12,12 +12,10 @@ import { preview } from "vite";
 
 import { runCedarling } from "../shared/run-cedarling.mjs";
 import { runTraceDemo } from "../shared/run-trace.mjs";
-import { verifyWorkerLifecycle } from "./verify-worker-lifecycle.mjs";
 import {
   assertTraceRecords,
   runTraceTest,
   traceCases,
-  traceResult,
 } from "../../tests/trace.test.mjs";
 
 const execute = promisify(execFile);
@@ -66,8 +64,8 @@ function assertRecords(records, label) {
     const errors = result.response.diagnostics.errors;
     assert.equal(errors.length, 0, `${label}: ${item} errors`);
   }
-  const unsignedAllow = get("Authorization", "Allowed document");
-  assert.ok(unsignedAllow.request_id, `${label} needs a request ID`);
+  const allowed = get("Authorization", "Allowed document");
+  assert.ok(allowed.request_id, `${label} needs a request ID`);
   const description = "Allows Alice to read document-1";
   const annotations = { "allow-alice": { description } };
   const exactCases = [
@@ -259,44 +257,12 @@ async function checkWorker() {
     }
     assert.equal(response.status, 200, "Cloudflare Worker must authorize");
     assertRecords(await response.json(), "Cloudflare Worker");
-    const requestTrace = () =>
-      fetch(`http://127.0.0.1:${port}/trace`, {
-        signal: AbortSignal.timeout(10_000),
-      });
-    const traceResponse = await requestTrace();
+    const traceResponse = await fetch(`http://127.0.0.1:${port}/trace`, {
+      signal: AbortSignal.timeout(10_000),
+    });
     assert.equal(traceResponse.status, 200, "Worker TRACE route must complete");
     const traceResults = await traceResponse.json();
     assertTraceRecords(traceResults);
-    const concurrent = await Promise.all([requestTrace(), requestTrace()]);
-    assert.deepEqual(
-      concurrent.map((result) => result.status),
-      [200, 200],
-      "Concurrent Worker TRACE requests must both complete",
-    );
-    const pairedResults = await Promise.all(
-      concurrent.map((result) => result.json()),
-    );
-    for (const results of pairedResults) assertTraceRecords(results);
-    const pairedRecords = pairedResults.map((results) =>
-      traceResult(results, "Records accepted by mock Lock"),
-    );
-    assert.notEqual(
-      pairedRecords[0][0].trace.trace_execution_id,
-      pairedRecords[1][0].trace.trace_execution_id,
-      "Concurrent Worker runs must retain separate execution IDs",
-    );
-    assert.equal(
-      new Set(pairedRecords.flat().map((record) => record.record_id)).size,
-      4,
-      "Concurrent Worker runs must not share signed records",
-    );
-    const subsequent = await requestTrace();
-    assert.equal(
-      subsequent.status,
-      200,
-      "Worker TRACE must remain usable after concurrent requests",
-    );
-    assertTraceRecords(await subsequent.json());
   } finally {
     worker.kill("SIGTERM");
     await new Promise((resolveExit) => {
@@ -352,5 +318,4 @@ try {
   await browser.close();
 }
 await checkWorker();
-await verifyWorkerLifecycle();
 console.log("Cedarling examples passed");

@@ -1,38 +1,20 @@
 // Local example transport only. This is not a Lock Server implementation.
 const origin = "https://cedarling-trace.example.invalid";
-const producer = "javascript-trace-example";
 const kid = "example-ephemeral-key";
 const encoder = new TextEncoder();
-const zeroHash = `sha256:${"0".repeat(64)}`;
 const traceWrite = "https://jans.io/oauth/lock/trace.write";
 const descriptions = {
-  invalid_assertion: "The assertion failed a required field or format check.",
-  producer_mismatch:
-    "The producer identifier does not match the registered chain's producer.",
-  producer_not_allowed:
-    "The authenticated client is not allowed to submit for this producer.",
-  unknown_producer_key:
-    "No registered key matches the signing producer and key identifier.",
   invalid_signature: "The assertion's signature could not be verified.",
-  chain_not_registered: "The producer's chain is not registered.",
-  invalid_genesis:
-    "The record's genesis position or previous-record hash is invalid.",
-  record_conflict:
-    "A record with the same identity already exists with different content.",
 };
 
-function rejection(record, error, reason) {
-  return {
-    accepted: false,
-    ...(typeof record?.producer === "string" && {
-      producer_id: record.producer,
-    }),
-    ...(typeof record?.record_id === "string" && {
-      record_id: record.record_id,
-    }),
-    error: { error, error_description: descriptions[error], reason },
-  };
+/** Thrown when a fixture is installed while another one still replaces `fetch`. */
+export class TraceFixtureBusyError extends Error {
+  constructor() {
+    super("A TRACE fixture is already running");
+    this.name = "TraceFixtureBusyError";
+  }
 }
+
 let active = false;
 
 function base64Url(bytes) {
@@ -73,9 +55,9 @@ export async function digest(bytes) {
   return `sha256:${Array.from(hash, (b) => b.toString(16).padStart(2, "0")).join("")}`;
 }
 
-/** Install an in-memory fixture with one allowed producer and FIRST_OBSERVED chains. */
+/** Install an in-memory mock of Lock Server. Of each record, it checks only the signature. */
 export async function installTraceFixture({ delivery = "accept" } = {}) {
-  if (active) throw new Error("A TRACE fixture is already running");
+  if (active) throw new TraceFixtureBusyError();
   active = true;
   const realFetch = globalThis.fetch;
   try {
@@ -115,18 +97,12 @@ export async function installTraceFixture({ delivery = "accept" } = {}) {
     const records = [];
     const requests = [];
     let restored = false;
-    const identities = new Map();
-    const chains = new Map();
     let registered = false;
 
-    async function verify(record, bytes = signatureBytes(record.signature)) {
+    async function verify(record) {
       const { signature, ...unsigned } = record;
-      if (
-        record.producer !== producer ||
-        record.kid !== kid ||
-        bytes === undefined
-      )
-        return false;
+      const bytes = signatureBytes(signature);
+      if (bytes === undefined) return false;
       return crypto.subtle.verify(
         "Ed25519",
         signing.publicKey,
@@ -135,111 +111,25 @@ export async function installTraceFixture({ delivery = "accept" } = {}) {
       );
     }
 
-    // Admission models the subset used by the examples, not Lock's full validator.
     async function ingest(record) {
-      const chain = record?.producer_chain;
-      if (
-        !record ||
-        typeof record.record_id !== "string" ||
-        !record.trace ||
-        !Number.isSafeInteger(record.trace.signed_at) ||
-        !chain ||
-        !Number.isSafeInteger(chain.sequence_number) ||
-        chain.sequence_number < 1 ||
-        typeof chain.producer_instance_id !== "string" ||
-        typeof chain.producer_chain_id !== "string" ||
-        !/^sha256:[0-9a-f]{64}$/.test(chain.prev_record_hash)
-      ) {
-        return rejection(record, "invalid_assertion", "type:producer_chain");
-      }
-      if (record.producer !== producer)
-        return rejection(
-          record,
-          "producer_not_allowed",
-          "producer_not_allowed",
-        );
-      if (chain.producer_id !== producer)
-        return rejection(
-          record,
-          "producer_mismatch",
-          "producer_chain_mismatch",
-        );
-      if (record.kid !== kid)
-        return rejection(record, "unknown_producer_key", "key_not_registered");
-      const signature = signatureBytes(record.signature);
-      if (signature === undefined)
-        return rejection(record, "invalid_signature", "signature_format");
-      if (!(await verify(record, signature)) || delivery === "reject")
-        return rejection(record, "invalid_signature", "signature_mismatch");
-      const contentDigest = await digest(encoder.encode(canonical(record)));
-      const existing = identities.get(record.record_id);
-      if (existing) {
-        return existing.receipt.content_digest === contentDigest
-          ? { accepted: true, ...existing.receipt, idempotent_replay: true }
-          : rejection(record, "record_conflict", "digest_mismatch");
-      }
-      const sequence = chain.sequence_number;
-      const genesis = chain.prev_record_hash === zeroHash;
-      if ((sequence === 1) !== genesis)
-        return rejection(
-          record,
-          "invalid_genesis",
-          sequence === 1 ? "genesis_hash" : "sentinel_on_non_genesis",
-        );
-      const chainKey = JSON.stringify([
-        producer,
-        chain.producer_instance_id,
-        chain.producer_chain_id,
-      ]);
-      let positions = chains.get(chainKey);
-      if (!positions) {
-        if (sequence !== 1)
-          return rejection(record, "chain_not_registered", "not_registered");
-        positions = new Map();
-        chains.set(chainKey, positions);
-      }
-      const entry = {
-        record,
-        receipt: {
-          producer_id: producer,
-          record_id: record.record_id,
-          content_digest: contentDigest,
-          receipt_sequence: identities.size + 1,
-          received_at: new Date().toISOString(),
-          idempotent_replay: false,
-          coverage_gap_flag: false,
-          chain_link_failure_flag: false,
-          equivocation_flag: false,
-          late_flag:
-            Math.floor(Date.now() / 1000) - record.trace.signed_at > 300,
-          // This collector distributes no policy stores and performs no reserved-member scan.
-          policy_mismatch_flag: false,
-          reserved_member_flag: false,
-        },
+      const identity = {
+        producer_id: record.producer,
+        record_id: record.record_id,
       };
-      const peers = positions.get(sequence) ?? [];
-      peers.push(entry);
-      positions.set(sequence, peers);
-      identities.set(record.record_id, entry);
-      records.push(record);
-      // A later predecessor repairs coverage; peer arrivals may expose equivocation.
-      for (const position of [sequence, sequence + 1]) {
-        const rows = positions.get(position) ?? [];
-        const predecessors = positions.get(position - 1) ?? [];
-        for (const row of rows) {
-          row.receipt.coverage_gap_flag =
-            position > 1 && predecessors.length === 0;
-          row.receipt.chain_link_failure_flag ||=
-            predecessors.length > 0 &&
-            !predecessors.some(
-              (previous) =>
-                previous.receipt.content_digest ===
-                row.record.producer_chain.prev_record_hash,
-            );
-          row.receipt.equivocation_flag = rows.length > 1;
-        }
+      if (delivery === "reject" || !(await verify(record))) {
+        const error = "invalid_signature";
+        return {
+          accepted: false,
+          ...identity,
+          error: {
+            error,
+            error_description: descriptions[error],
+            reason: "signature_mismatch",
+          },
+        };
       }
-      return { accepted: true, ...entry.receipt };
+      records.push(record);
+      return { accepted: true, ...identity };
     }
 
     async function handle(request) {
@@ -371,6 +261,10 @@ export async function installTraceFixture({ delivery = "accept" } = {}) {
         CEDARLING_LOCK_SSA_JWT: ssa,
         CEDARLING_TRACE_SIGNING_KEY_PEM: pem,
         CEDARLING_TRACE_SIGNING_KID: kid,
+        // The mock answers from memory, so failed deliveries need no long waits.
+        CEDARLING_TRACE_BULK_MAX_RECORDS: 2,
+        CEDARLING_HTTP_REQUEST_TIMEOUT: 2,
+        CEDARLING_HTTP_REQUEST_MAX_RETRIES: 0,
       },
       records,
       requests,
