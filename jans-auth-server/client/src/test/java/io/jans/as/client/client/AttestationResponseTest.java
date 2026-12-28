@@ -15,6 +15,7 @@ import java.util.Arrays;
 import java.util.Collections;
 
 import static org.testng.Assert.assertEquals;
+import static org.testng.Assert.assertFalse;
 import static org.testng.Assert.assertNull;
 import static org.testng.Assert.assertTrue;
 
@@ -62,7 +63,25 @@ public class AttestationResponseTest {
         assertEquals(response.getExpiresAt(), Long.valueOf(1900L));
         assertEquals(response.getKeyBindingStrength(), "measured_guest");
         assertEquals(response.getReasons(), Collections.singletonList("measurement_policy_not_configured"));
+        assertFalse(response.isKeyBindingStrengthProvisional());
         assertNull(response.getChallengeId());
+    }
+
+    @Test
+    public void injectDataFromJson_forProvisionalVerdict_shouldReadProvisionalFlag() {
+        JSONObject json = new JSONObject()
+                .put("attestation_id", "att_2")
+                .put("status", "affirming")
+                .put("key_binding_strength", "certified")
+                .put("key_binding_strength_provisional", true);
+
+        AttestationResponse response = parse(json.toString());
+
+        assertEquals(response.getKeyBindingStrength(), "certified");
+        assertTrue(response.isKeyBindingStrengthProvisional());
+
+        response.injectDataFromJson(new JSONObject().put("status", "affirming").toString());
+        assertFalse(response.isKeyBindingStrengthProvisional());
     }
 
     @Test

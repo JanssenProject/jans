@@ -131,13 +131,14 @@ public class AttestationService {
             throw AttestationException.badRequest(AttestationErrorResponseType.INVALID_REQUEST, "purpose must be enroll or issue");
         }
 
-        AttestationChallenge challenge = challengeService.create(jkt, clientId, purpose, keyGenerationService.next(jkt));
+        AttestationChallenge challenge = challengeService.newChallenge(jkt, clientId, purpose);
 
         CustomScriptConfiguration script = externalAttestationService.findScriptForFormat(firstScriptFormat());
         AttestationContext context = newContext(executionContext, script, challenge, client, null, null);
         if (!externalAttestationService.executeCreateChallenge(script, context)) {
             throw AttestationException.badRequest(AttestationErrorResponseType.INVALID_REQUEST, "The challenge request was refused by policy");
         }
+        challengeService.persist(challenge, keyGenerationService.next(jkt));
 
         JSONObject response = challengeJson(challenge);
         externalAttestationService.executeModifyChallengeResponse(script, response, context);
@@ -352,7 +353,9 @@ public class AttestationService {
         String verifierResult = context.getEffectiveVerifierResult();
         if (StringUtils.isNotBlank(verifierResult)) {
             attributes.setVerifierResultDigest(AttestationUtil.sha256Digest(verifierResult));
-            if (Boolean.TRUE.equals(appConfiguration.getAttestationStoreVerifierResult())) {
+            boolean resultIsEvidence = verifierResult.equals(evidence);
+            if (Boolean.TRUE.equals(appConfiguration.getAttestationStoreVerifierResult())
+                    && (!resultIsEvidence || Boolean.TRUE.equals(appConfiguration.getAttestationStoreEvidence()))) {
                 attributes.setVerifierResultJwt(verifierResult);
             }
         }
@@ -438,6 +441,7 @@ public class AttestationService {
         putIfNotNull(json, AttestationConstants.VERIFIER, attributes.getVerifier());
         putIfNotNull(json, AttestationConstants.VERIFIER_RESULT_DIGEST, attributes.getVerifierResultDigest());
         json.put(AttestationConstants.KEY_BINDING_STRENGTH, attributes.getKeyBindingStrength());
+        json.put(AttestationConstants.KEY_BINDING_STRENGTH_PROVISIONAL, Boolean.TRUE.equals(attributes.getKeyBindingStrengthProvisional()));
         json.put(AttestationConstants.REASONS, new JSONArray(attributes.getReasons()));
         putIfNotNull(json, AttestationConstants.TRACE_RECORD_ID, attributes.getTraceRecordId());
         if (Boolean.TRUE.equals(appConfiguration.getAttestationEchoVerifierResult())) {

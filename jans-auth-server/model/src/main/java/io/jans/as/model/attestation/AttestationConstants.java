@@ -33,6 +33,7 @@ public final class AttestationConstants {
     public static final String VERIFIER_RESULT_DIGEST = "verifier_result_digest";
     public static final String VERIFIER_RESULT = "verifier_result";
     public static final String KEY_BINDING_STRENGTH = "key_binding_strength";
+    public static final String KEY_BINDING_STRENGTH_PROVISIONAL = "key_binding_strength_provisional";
     public static final String REASONS = "reasons";
     public static final String TRACE_RECORD_ID = "trace_record_id";
     public static final String REASON = "reason";

@@ -27,7 +27,7 @@ result API has no setters for binding facts.
 
 | Method | Endpoint | When |
 |--------|----------|------|
-| `createChallenge` | `POST /attestation/challenge` | After the challenge is created. Return `False` to refuse the request. |
+| `createChallenge` | `POST /attestation/challenge` | After the challenge is built and before it is stored. Return `False` to refuse the request; nothing is stored then. |
 | `modifyChallengeResponse` | `POST /attestation/challenge` | Before the response is returned. |
 | `verifyEvidence` | `POST /attestation` | After core validated the challenge and the attested key. Mandatory. |
 | `modifyResponse` | `POST /attestation` | Before a verdict (HTTP 200) is returned. |

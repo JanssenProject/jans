@@ -445,19 +445,18 @@ public class DpopServiceTest {
     }
 
     @Test
-    public void validateDpopForRequest_requiredServerNonceMissing_returnsNonceChallenge() throws Exception {
+    public void validateDpopForRequest_requiredServerNonceMissing_returnsNonceChallengeAndKeepsJtiUnused() throws Exception {
         when(appConfiguration.getDpopTimeframe()).thenReturn(5);
-        when(appConfiguration.getDpopJtiCacheTime()).thenReturn(60);
         when(appConfiguration.getDpopNonceCacheTime()).thenReturn(60);
         when(appConfiguration.getDpopUseNonce()).thenReturn(true);
         when(cryptoProvider.verifySignature(anyString(), anyString(), any(), any(), any(), any())).thenReturn(true);
-        when(cacheService.putIfAbsent(anyInt(), anyString(), any())).thenReturn(true);
 
         WebApplicationException thrown = expectThrows(WebApplicationException.class, () -> dpopService.validateDpopForRequest(
                 proof(proofKey(), "POST", ATTESTATION_URI, nowSeconds(), "jti-n"), "POST", ATTESTATION_URI));
 
         assertEquals(thrown.getResponse().getStatus(), 400);
         assertTrue(StringUtils.isNotBlank(thrown.getResponse().getHeaderString(DpopService.DPOP_NONCE)));
+        verify(cacheService, never()).putIfAbsent(anyInt(), eq("dpop_jti_jti-n"), any());
     }
 
     @Test

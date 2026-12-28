@@ -367,12 +367,12 @@ public class DpopService {
             throw new InvalidJwtException("Invalid DPoP Proof. " + e.getMessage(), e);
         }
 
+        validateDpopNonce(dpop.getClaims().getClaimAsString(DPoPJwtPayloadParam.NONCE));
+
         final String cacheKey = "dpop_jti_" + jti;
         if (!cacheService.putIfAbsent(appConfiguration.getDpopJtiCacheTime(), cacheKey, new DPoPJti(jti, iat, htu))) {
             throw new InvalidJwtException("Invalid DPoP Proof. The jti param has been used before.");
         }
-
-        validateDpopNonce(dpop.getClaims().getClaimAsString(DPoPJwtPayloadParam.NONCE));
         return thumbprint;
     }
 

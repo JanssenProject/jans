@@ -8,6 +8,7 @@ package io.jans.as.server.attestation;
 
 import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertNotEquals;
+import static org.testng.Assert.assertNotNull;
 import static org.testng.Assert.assertNull;
 import static org.testng.Assert.assertTrue;
 
@@ -49,6 +50,25 @@ public class AttestationChallengeServiceTest {
         assertTrue(stored.getExpirationDate().getTime() > stored.getAttributes().getExpiresAt());
         assertTrue(stored.isDeletable());
         assertEquals(service.expiresInSeconds(stored), 300L);
+    }
+
+    @Test
+    public void newChallenge_buildsPendingChallengeWithoutStoringIt() {
+        AttestationChallenge challenge = service.newChallenge("jkt", null, AttestationPurpose.ENROLL);
+
+        assertEquals(challenge.getState(), "pending");
+        assertNotNull(challenge.getAttributes().getNonce());
+        assertNull(challenge.getAttributes().getAppraisalGeneration());
+        assertNull(f.challenge(challenge.getId()));
+    }
+
+    @Test
+    public void persist_builtChallenge_storesItWithGeneration() {
+        AttestationChallenge challenge = service.newChallenge("jkt", null, AttestationPurpose.ENROLL);
+
+        service.persist(challenge, 3);
+
+        assertEquals(f.challenge(challenge.getId()).getAttributes().getAppraisalGeneration().longValue(), 3L);
     }
 
     @Test

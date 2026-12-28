@@ -1110,7 +1110,7 @@ public class AppConfiguration implements Configuration {
     @DocProperty(description = "When true, the raw evidence is stored with the assessment (it may contain platform identifiers). Its digest is always stored", defaultValue = "false")
     private Boolean attestationStoreEvidence = false;
 
-    @DocProperty(description = "When true, the platform verifier result JWT is stored with the assessment for later re-verification", defaultValue = "true")
+    @DocProperty(description = "When true, the platform verifier result JWT is stored with the assessment for later re-verification. When the evidence is the result, it is stored only if `attestationStoreEvidence` is also true", defaultValue = "true")
     private Boolean attestationStoreVerifierResult = true;
 
     @DocProperty(description = "When true, the platform verifier result JWT is returned to the agent in the `/attestation` response. This does not depend on `attestationStoreVerifierResult`", defaultValue = "false")

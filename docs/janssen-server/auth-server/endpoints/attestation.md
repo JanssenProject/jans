@@ -113,6 +113,7 @@ Response `200` (for **every** verdict; the verdict is the payload):
   "verifier": "https://<instance>.attest.azure.net",
   "verifier_result_digest": "sha256:...",
   "key_binding_strength": "certified",
+  "key_binding_strength_provisional": false,
   "reasons": []
 }
 ```
@@ -131,6 +132,11 @@ Response `200` (for **every** verdict; the verdict is the payload):
 - `none`: key custody was not established. The verdict is then `contraindicated` with `binding_unestablished`. A
   failed attestation-key binding is never downgraded to `measured_guest` automatically.
 
+`key_binding_strength_provisional` is `true` when the profile marks its key binding strength as provisional
+(`keyBindingStrengthProvisional`), or when an experimental profile grants `certified` without a proven attestation-key
+binding (`akBindingProven`). Treat a provisional `certified` as weaker than a validated one. Set
+`attestationRejectExperimentalProfiles=true` to refuse verdicts from experimental profiles.
+
 Errors:
 
 - `400 invalid_challenge`, with `reason` set to `challenge_unknown`, `challenge_used`, `challenge_expired` or
@@ -139,9 +145,10 @@ Errors:
 - `400 invalid_request`
 - `400 unsupported_evidence_format`
 - `400 evidence_too_large`
-- `503 verifier_unavailable`: the platform verifier could not be reached, timed out, or answered with a redirect, a
-  `5xx` or `429`. No verdict is implied. The challenge is kept, so the agent can resubmit the same evidence, up to
-  `attestationChallengeMaxRetries` times. The outage is still recorded as an assessment with status `none`.
+- `503 verifier_unavailable`: the connection to the platform verifier failed or timed out. The same applies when the
+  verifier answers with a redirect, a `5xx` or a `429`. No verdict is implied. The challenge is kept, so the agent can
+  resubmit the same evidence, up to `attestationChallengeMaxRetries` times. The outage is still recorded as an
+  assessment with status `none`.
 
 `500` is never used for a verdict.
 
@@ -159,7 +166,7 @@ therefore cannot knock the agent offline with a forged negative verdict.
 
 When `dpopUseNonce` is enabled and the proof has no server nonce, or a stale one, the endpoint returns `400` with
 `use_dpop_nonce` or `use_new_dpop_nonce` and a fresh `DPoP-Nonce` header. The challenge stays `pending`, so the agent
-can resubmit the same evidence with a new proof that carries the nonce.
+can resubmit the same evidence with a new proof that contains the nonce.
 
 Each challenge gets a per-key generation number when it is issued. The state keeps the verdict with the highest
 generation, regardless of which request finishes first. A verifier outage (`none`) never changes the state.
@@ -193,6 +200,7 @@ Core reads binding facts only through the profile claim paths.
 | `nonceClaimPath`, `keyClaimPath`, `measurementClaimPath`, `debugClaimPath`, `reportDataClaimPath` | Dotted claim paths in the verified result |
 | `akBindingMethods` | How an attestation key is shown to belong to the platform: `ak_cert_chain` (AK certificate chains to `akCertTrustAnchors`) or `runtime_data_commitment` (the AK is committed in runtime data whose SHA-256 is the attested report data) |
 | `keyBindingStrength` | Highest strength this profile can grant |
+| `keyBindingStrengthProvisional` | Report affirming verdicts of this profile with `key_binding_strength_provisional: true` |
 | `maturity` | `experimental` (default) or `validated`. Set `attestationRejectExperimentalProfiles=true` to refuse verdicts from experimental profiles. |
 
 ### Azure confidential VMs (SEV-SNP with vTPM)
@@ -279,7 +287,7 @@ It does **not** prove which process on that platform uses `K`, or that the agent
 | `attestationEvidenceFormatsSupported` | `azure-cvm-sev-snp+json`, `tpm2-quote+json`, `eat+jwt` | Accepted formats, advertised in discovery |
 | `attestationMaxEvidenceBytes` | 65536 | Maximum size of the serialized `evidence` value. The whole request body may be up to this value plus 16 KiB. |
 | `attestationStoreEvidence` | false | Store the raw evidence. Its digest is always stored. |
-| `attestationStoreVerifierResult` | true | Store the verifier result JWT |
+| `attestationStoreVerifierResult` | true | Store the verifier result JWT. When the evidence is the result (`evidenceIsResult`), it is stored only if `attestationStoreEvidence` is also true. Its digest is always stored. |
 | `attestationEchoVerifierResult` | false | Return the verifier result JWT to the agent. Independent of `attestationStoreVerifierResult`. |
 | `attestationScriptName` | - | Pin one attestation script |
 | `attestationVerifierProfiles` | [] | Verifier trust anchors and claim paths |

@@ -33,6 +33,7 @@ public class AttestationResponse extends BaseResponse {
     private String attestationStatus;
     private String attestedJkt;
     private String keyBindingStrength;
+    private boolean keyBindingStrengthProvisional;
     private String platform;
     private String verifier;
     private Long appraisedAt;
@@ -70,6 +71,7 @@ public class AttestationResponse extends BaseResponse {
         attestationStatus = json.optString("status", null);
         attestedJkt = json.optString("attested_jkt", null);
         keyBindingStrength = json.optString("key_binding_strength", null);
+        keyBindingStrengthProvisional = json.optBoolean("key_binding_strength_provisional", false);
         platform = json.optString("platform", null);
         verifier = json.optString("verifier", null);
         appraisedAt = optLong(json, "appraised_at");
@@ -90,6 +92,7 @@ public class AttestationResponse extends BaseResponse {
         attestationStatus = null;
         attestedJkt = null;
         keyBindingStrength = null;
+        keyBindingStrengthProvisional = false;
         platform = null;
         verifier = null;
         appraisedAt = null;
@@ -134,6 +137,10 @@ public class AttestationResponse extends BaseResponse {
 
     public String getKeyBindingStrength() {
         return keyBindingStrength;
+    }
+
+    public boolean isKeyBindingStrengthProvisional() {
+        return keyBindingStrengthProvisional;
     }
 
     public String getPlatform() {

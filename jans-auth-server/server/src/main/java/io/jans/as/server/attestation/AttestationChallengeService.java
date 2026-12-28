@@ -49,6 +49,13 @@ public class AttestationChallengeService {
     private Clock clock = Clock.systemUTC();
 
     public AttestationChallenge create(String jkt, String clientId, AttestationPurpose purpose, long appraisalGeneration) {
+        return persist(newChallenge(jkt, clientId, purpose), appraisalGeneration);
+    }
+
+    /**
+     * Builds a pending challenge without storing it and without an appraisal generation.
+     */
+    public AttestationChallenge newChallenge(String jkt, String clientId, AttestationPurpose purpose) {
         long now = clock.millis();
         long expiresAt = now + appConfiguration.getAttestationChallengeLifetimeSeconds() * 1000L;
 
@@ -66,10 +73,16 @@ public class AttestationChallengeService {
         attributes.setNonce(AttestationUtil.randomBase64Url(32));
         attributes.setPurpose(purpose.getValue());
         attributes.setExpiresAt(expiresAt);
-        attributes.setAppraisalGeneration(appraisalGeneration);
         attributes.setRetryCount(0);
         attributes.setLeaseEpoch(0L);
+        return challenge;
+    }
 
+    /**
+     * Stores a challenge built by {@link #newChallenge} with its appraisal generation.
+     */
+    public AttestationChallenge persist(AttestationChallenge challenge, long appraisalGeneration) {
+        challenge.getAttributes().setAppraisalGeneration(appraisalGeneration);
         store.persist(challenge);
         return challenge;
     }

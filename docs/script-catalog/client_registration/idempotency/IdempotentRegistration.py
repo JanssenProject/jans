@@ -17,7 +17,8 @@ from io.jans.service.cache import NativePersistenceCacheEntity
 from io.jans.util import StringHelper
 from org.apache.commons.codec.digest import DigestUtils
 from org.json import JSONObject, JSONArray
-from java.util import Date, Calendar
+from java.lang import String as JString
+from java.util import Date, Calendar, UUID
 
 import java
 
@@ -26,6 +27,7 @@ class ClientRegistration(ClientRegistrationType):
 
     REQUEST_PARAM = "idempotency_key"
     DN_ATTRIBUTE = "jans.idempotency.dn"
+    CLAIM_ATTRIBUTE = "jans.idempotency.claim"
     STATE_IN_PROGRESS = "in_progress"
     STATE_COMPLETED = "completed"
 
@@ -66,19 +68,20 @@ class ClientRegistration(ClientRegistrationType):
 
         dn = self.createDn(key)
         fingerprint = self.fingerprint(context.getRegisterRequest().getJsonObject())
+        caller = self.callerDigest(httpRequest)
+        claim = UUID.randomUUID().toString()
 
         entryManager = CdiUtil.bean(PersistenceEntryManager)
-        entity = self.newEntity(dn, self.STATE_IN_PROGRESS, fingerprint, "", self.inProgressTtl)
+        entity = self.newEntity(dn, self.STATE_IN_PROGRESS, fingerprint, caller, claim, "", self.inProgressTtl)
 
         if self.tryClaim(entryManager, entity):
-            httpRequest.setAttribute(self.DN_ATTRIBUTE, dn)
+            self.rememberClaim(httpRequest, dn, claim)
             return True
 
         existing = entryManager.find(NativePersistenceCacheEntity, dn)
         if existing is not None and self.isExpired(existing):
-            self.silentRemove(entryManager, dn)
-            if self.tryClaim(entryManager, entity):
-                httpRequest.setAttribute(self.DN_ATTRIBUTE, dn)
+            if self.replace(entryManager, existing, entity):
+                self.rememberClaim(httpRequest, dn, claim)
                 return True
             existing = entryManager.find(NativePersistenceCacheEntity, dn)
 
@@ -86,8 +89,8 @@ class ClientRegistration(ClientRegistrationType):
             self.reject(context, 409, "idempotency_conflict", "Concurrent registration with the same idempotency key. Retry later.")
             return False
 
-        stored = JSONObject(existing.getData())
-        if stored.optString("fingerprint") != fingerprint:
+        stored = self.readData(existing)
+        if stored.optString("fingerprint") != fingerprint or stored.optString("caller") != caller:
             self.reject(context, 422, "idempotency_key_reused", "Idempotency key was already used with a different request.")
             return False
 
@@ -97,9 +100,8 @@ class ClientRegistration(ClientRegistrationType):
 
         client = CdiUtil.bean(ClientService).getClient(stored.optString("client_id"))
         if client is None:
-            self.silentRemove(entryManager, dn)
-            if self.tryClaim(entryManager, entity):
-                httpRequest.setAttribute(self.DN_ATTRIBUTE, dn)
+            if self.replace(entryManager, existing, entity):
+                self.rememberClaim(httpRequest, dn, claim)
                 return True
             self.reject(context, 409, "idempotency_conflict", "Concurrent registration with the same idempotency key. Retry later.")
             return False
@@ -118,7 +120,8 @@ class ClientRegistration(ClientRegistrationType):
             return False
 
         dn = httpRequest.getAttribute(self.DN_ATTRIBUTE)
-        if dn is None:
+        claim = httpRequest.getAttribute(self.CLAIM_ATTRIBUTE)
+        if dn is None or claim is None:
             return False
 
         try:
@@ -127,11 +130,15 @@ class ClientRegistration(ClientRegistrationType):
             if entity is None:
                 return False
 
-            stored = JSONObject(entity.getData())
-            stored.put("state", self.STATE_COMPLETED)
-            stored.put("client_id", client.getClientId())
+            stored = self.readData(entity)
+            if stored.optString("claim") != claim:
+                print "Idempotent registration. Marker was claimed by another request, client %s is not recorded" % client.getClientId()
+                return False
+
+            stored.put("state", JString(self.STATE_COMPLETED))
+            stored.put("client_id", JString(client.getClientId()))
             self.applyTtl(entity, self.completedTtl)
-            entity.setData(stored.toString())
+            self.writeData(entity, stored)
             entryManager.merge(entity)
         except java.lang.Exception, e:
             print "Idempotent registration. Failed to mark registration as completed: %s" % e
@@ -191,20 +198,49 @@ class ClientRegistration(ClientRegistrationType):
         hashed = DigestUtils.sha256Hex("dcr-idempotency:" + key)
         return "uuid=%s,%s" % (hashed, self.branchDn)
 
-    def newEntity(self, dn, state, fingerprint, clientId, ttl):
+    def newEntity(self, dn, state, fingerprint, caller, claim, clientId, ttl):
         data = JSONObject()
-        data.put("state", state)
-        data.put("fingerprint", fingerprint)
-        data.put("client_id", clientId)
+        data.put("state", JString(state))
+        data.put("fingerprint", JString(fingerprint))
+        data.put("caller", JString(caller))
+        data.put("claim", JString(claim))
+        data.put("client_id", JString(clientId))
 
         entity = NativePersistenceCacheEntity()
         entity.setDn(dn)
         entity.setId(dn[len("uuid="):dn.index(",")])
         entity.setCreationDate(Date())
         entity.setDeletable(True)
-        entity.setData(data.toString())
+        self.writeData(entity, data)
         self.applyTtl(entity, ttl)
         return entity
+
+    def readData(self, entity):
+        return JSONObject(JString(entity.getData(), "UTF-8"))
+
+    def writeData(self, entity, data):
+        entity.setData(JString(data.toString()).getBytes("UTF-8"))
+
+    def rememberClaim(self, httpRequest, dn, claim):
+        httpRequest.setAttribute(self.DN_ATTRIBUTE, dn)
+        httpRequest.setAttribute(self.CLAIM_ATTRIBUTE, claim)
+
+    def callerDigest(self, httpRequest):
+        authorization = httpRequest.getHeader("Authorization")
+        if StringHelper.isEmpty(authorization):
+            return ""
+        return DigestUtils.sha256Hex(authorization)
+
+    # Removes the observed marker and claims the DN. The marker is read again just before removal, so a marker that
+    # another request claimed in the meantime is kept. Read and removal are separate calls, so two nodes can still
+    # race in that short interval.
+    def replace(self, entryManager, observed, entity):
+        current = entryManager.find(NativePersistenceCacheEntity, observed.getDn())
+        if current is not None:
+            if self.readData(current).optString("claim") != self.readData(observed).optString("claim"):
+                return False
+            self.silentRemove(entryManager, observed.getDn())
+        return self.tryClaim(entryManager, entity)
 
     def applyTtl(self, entity, ttl):
         calendar = Calendar.getInstance()
@@ -236,16 +272,21 @@ class ClientRegistration(ClientRegistrationType):
             return ""
         return DigestUtils.sha256Hex(self.canonical(requestJson, True))
 
+    # JSON text with sorted keys: strings are quoted and escaped, so different requests give different text.
     def canonical(self, value, top):
         if isinstance(value, JSONObject):
             keys = sorted([k for k in value.keySet() if not (top and k == self.REQUEST_PARAM)])
-            return "{" + ",".join(["%s:%s" % (k, self.canonical(value.get(k), False)) for k in keys]) + "}"
+            return "{" + ",".join(["%s:%s" % (JSONObject.quote(k), self.canonical(value.get(k), False)) for k in keys]) + "}"
         if isinstance(value, JSONArray):
             return "[" + ",".join([self.canonical(value.get(i), False) for i in range(value.length())]) + "]"
-        return unicode(value)
+        if isinstance(value, basestring):
+            return JSONObject.quote(value)
+        if value is None or JSONObject.NULL.equals(value):
+            return "null"
+        return JSONObject.valueToString(value)
 
     def reject(self, context, status, error, description):
         body = JSONObject()
-        body.put("error", error)
-        body.put("error_description", description)
+        body.put("error", JString(error))
+        body.put("error_description", JString(description))
         context.createWebApplicationException(status, body.toString())

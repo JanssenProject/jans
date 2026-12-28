@@ -47,6 +47,8 @@ public class NativePersistenceCacheProvider extends AbstractCacheProvider<Persis
 
 	private boolean attemptUpdateBeforeInsert;
 
+	private boolean insertRejectsDuplicate;
+
     @PostConstruct
     public void init() {
     }
@@ -79,6 +81,7 @@ public class NativePersistenceCacheProvider extends AbstractCacheProvider<Persis
             String persistenceType = entryManager.getPersistenceType(baseDn);
             sqlPersistence = PERSITENCE_TYPES.sql.name().equals(persistenceType);
             skipRemoveBeforePut = PERSITENCE_TYPES.couchbase.name().equals(persistenceType);
+            insertRejectsDuplicate = sqlPersistence || PERSITENCE_TYPES.ldap.name().equals(persistenceType);
             attemptUpdateBeforeInsert = sqlPersistence
                     && !cacheConfiguration.getNativePersistenceConfiguration().isDisableAttemptUpdateBeforeInsert();
 
@@ -163,12 +166,19 @@ public class NativePersistenceCacheProvider extends AbstractCacheProvider<Persis
     }
 
     /**
-     * Inserts the entry and relies on the unique DN to reject a second writer, so the check and the write are atomic
-     * across nodes. An expired entry that the cleanup timer has not removed yet still blocks the key.
+     * On SQL and LDAP the insert relies on the unique DN to reject a second writer, so the check and the write are
+     * atomic across nodes. An expired entry that the cleanup timer has not removed yet still blocks the key.
+     * <p>
+     * Couchbase and Spanner insert by upsert, which overwrites an existing entry. On those backends a live entry is
+     * looked up first, so a repeated key is rejected, but two concurrent writers of the same key can both succeed.
      */
     @Override
     public boolean putIfAbsent(int expirationInSeconds, String key, Object object) {
         expirationInSeconds = expirationInSeconds > 0 ? expirationInSeconds : cacheConfiguration.getNativePersistenceConfiguration().getDefaultPutExpiration();
+
+        if (!insertRejectsDuplicate && get(key) != null) {
+            return false;
+        }
 
         NativePersistenceCacheEntity entity = buildEntity(hashKey(key), object, new Date(), expirationInSeconds);
         try {

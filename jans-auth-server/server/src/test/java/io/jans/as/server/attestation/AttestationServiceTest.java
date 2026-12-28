@@ -152,10 +152,13 @@ public class AttestationServiceTest {
     }
 
     @Test
-    public void createChallenge_scriptRefuses_isInvalidRequest() {
+    public void createChallenge_scriptRefuses_isInvalidRequestAndStoresNothing() {
         when(f.externalAttestationService.executeCreateChallenge(any(), any())).thenReturn(false);
 
         expectThrows(AttestationException.class, () -> f.service.createChallenge(f.challengeRequest(agentKey.getPublic(), null), null));
+
+        assertEquals(f.db.size(), 0);
+        assertNull(f.db.get(f.store.keyGenerationDn(jkt), KeyGeneration.class));
     }
 
     @Test
@@ -169,6 +172,7 @@ public class AttestationServiceTest {
         assertEquals(body.getString("status"), "affirming");
         assertEquals(body.getString("attested_jkt"), jkt);
         assertEquals(body.getString("key_binding_strength"), "measured_guest");
+        assertFalse(body.getBoolean("key_binding_strength_provisional"));
         assertEquals(body.getString("platform"), "software-only");
         assertTrue(body.getString("attestation_id").startsWith("att_"));
         assertEquals(body.getLong("expires_at") - body.getLong("appraised_at"), 900L);
@@ -695,6 +699,7 @@ public class AttestationServiceTest {
         JSONObject body = outcome.getBody();
         assertEquals(body.getString("status"), "affirming", body.toString());
         assertEquals(body.getString("key_binding_strength"), "certified");
+        assertTrue(body.getBoolean("key_binding_strength_provisional"));
         assertEquals(body.getString("platform"), "azure-cvm-sev-snp");
         assertEquals(body.getString("measurement"), MaaSimulator.MEASUREMENT);
         assertTrue(body.getString("verifier_result_digest").startsWith("sha256:"));
@@ -800,13 +805,26 @@ public class AttestationServiceTest {
     }
 
     @Test
-    public void attest_evidenceIsResult_storesDigestAndResultOfTheEvidence() {
+    public void attest_evidenceIsResultWithEvidenceStorageOff_storesDigestButNotTheEvidence() {
         JSONObject challenge = newChallenge(null);
         String evidence = f.eat(challenge.getString("nonce"), agentKey.getPublic());
 
         AttestationOutcome outcome = f.service.attest(f.attestRequest(challenge.getString("challenge_id"), evidence, agentKey.getPublic(), null), null, null);
 
-        assertEquals(outcome.getAssessment().getAttributes().getVerifierResultDigest(), AttestationUtil.sha256Digest(evidence));
+        AttestationAssessment stored = f.db.get(outcome.getAssessment().getDn(), AttestationAssessment.class);
+        assertEquals(stored.getAttributes().getVerifierResultDigest(), AttestationUtil.sha256Digest(evidence));
+        assertNull(stored.getAttributes().getVerifierResultJwt());
+        assertNull(stored.getAttributes().getEvidence());
+    }
+
+    @Test
+    public void attest_evidenceIsResultWithEvidenceStorageOn_storesResultOfTheEvidence() {
+        f.appConfiguration.setAttestationStoreEvidence(true);
+        JSONObject challenge = newChallenge(null);
+        String evidence = f.eat(challenge.getString("nonce"), agentKey.getPublic());
+
+        AttestationOutcome outcome = f.service.attest(f.attestRequest(challenge.getString("challenge_id"), evidence, agentKey.getPublic(), null), null, null);
+
         assertEquals(outcome.getAssessment().getAttributes().getVerifierResultJwt(), evidence);
     }
 

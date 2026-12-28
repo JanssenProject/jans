@@ -5486,6 +5486,9 @@ components:
         key_binding_strength:
           type: string
           enum: [certified, measured_guest, none]
+        key_binding_strength_provisional:
+          type: boolean
+          description: True when the profile reports the key binding strength as provisional, for example an experimental profile without a proven attestation-key binding.
         reasons:
           type: array
           items:
@@ -5530,7 +5533,7 @@ components:
           type: string
     AttestationDpopNonceError:
       type: object
-      description: The DPoP proof has no server nonce or a stale one. Retry the same challenge with a new proof that carries the DPoP-Nonce value.
+      description: The DPoP proof has no server nonce or a stale one. Retry the same challenge with a new proof that contains the DPoP-Nonce value.
       required:
         - error
       properties:
