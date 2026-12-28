@@ -8,7 +8,7 @@ import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 
 import io.jans.agama.NativeJansFlowBridge;
-import io.jans.agama.engine.exception.*;
+import io.jans.agama.engine.exception.FlowTimeoutException;
 import io.jans.agama.engine.model.FlowStatus;
 
 @WebServlet(urlPatterns = RestartServlet.PATH)
@@ -32,8 +32,9 @@ public class RestartServlet extends BaseServlet {
         try {
             FlowStatus st = flowService.getRunningFlowStatus();
 
-            if (st == null || st.getStartedAt() == FlowStatus.FINISHED)
+            if (st == null || st.getStartedAt() == FlowStatus.FINISHED) {
                 throw new IOException("No flow to restart");
+            }
 
             try {
                 //If flow exists, ensure it is not about to be collected by cleaner job
