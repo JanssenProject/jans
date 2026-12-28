@@ -25,7 +25,7 @@ final class TraceLockDiscovery {
     private static final ObjectMapper MAPPER = new ObjectMapper();
     private static final Duration REQUEST_TIMEOUT = Duration.ofSeconds(5);
     private static final Duration CACHE_TTL = Duration.ofMinutes(5);
-    private static final Duration RETRY_DELAY = Duration.ofSeconds(10);
+    static final Duration RETRY_DELAY = Duration.ofSeconds(10);
 
     private String lastDiscoveryUrl;
     private String endpoint;

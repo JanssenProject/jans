@@ -539,20 +539,72 @@ public class SessionIdService {
         return sessionId;
     }
 
+    public static final class SessionAuthentication {
+        private final Long authenticationTimeMillis;
+        private final String recordId;
+        private final String sessionDn;
+        private final String acr;
+
+        private SessionAuthentication(Date time, String recordId, String sessionDn, String acr) {
+            this.authenticationTimeMillis = time != null ? time.getTime() : null;
+            this.recordId = recordId;
+            this.sessionDn = sessionDn;
+            this.acr = acr;
+        }
+
+        public Date getAuthenticationTime() {
+            return authenticationTimeMillis != null ? new Date(authenticationTimeMillis) : null;
+        }
+
+        public String getRecordId() {
+            return recordId;
+        }
+
+        public String getSessionDn() {
+            return sessionDn;
+        }
+
+        public String getAcr() {
+            return acr;
+        }
+    }
+
+    public SessionAuthentication captureAuthentication(SessionId session) {
+        synchronized (session) {
+            Date time = session.getAuthenticationTime();
+            String recordId = time != null ? AuthenticationTraceSupport.getAuthenticationRecordId(session) : null;
+            return new SessionAuthentication(time, recordId, session.getDn(), getAcr(session));
+        }
+    }
+
     public SessionId setSessionIdStateAuthenticated(HttpServletRequest httpRequest, HttpServletResponse httpResponse, SessionId sessionId, String userDn) {
-        return setSessionIdStateAuthenticated(httpRequest, httpResponse, sessionId, userDn, true);
+        synchronized (sessionId) {
+            authenticateSession(httpRequest, httpResponse, sessionId, userDn, true, shouldRotate(httpResponse));
+            return sessionId;
+        }
     }
 
-    public SessionId authenticateRopcSession(HttpServletRequest request, HttpServletResponse response, SessionId session,
-            User user, String acr) {
-        session.setUser(user);
-        session.getSessionAttributes().put(JwtClaimName.AUTHENTICATION_CONTEXT_CLASS_REFERENCE, acr);
-        return setSessionIdStateAuthenticated(request, response, session, user.getDn(),
-                session.getState() != SessionIdState.AUTHENTICATED);
+    public SessionAuthentication authenticateRopcSession(HttpServletRequest request, HttpServletResponse response,
+            SessionId session, User user, String acr) {
+        synchronized (session) {
+            boolean startSession = session.getState() != SessionIdState.AUTHENTICATED;
+            boolean rotate = shouldRotate(response);
+            if (!startSession && rotate && !remove(session)) {
+                throw new InvalidSessionStateException("Could not rotate the authenticated session after ROPC.");
+            }
+            session.setUser(user);
+            session.getSessionAttributes().put(JwtClaimName.AUTHENTICATION_CONTEXT_CLASS_REFERENCE, acr);
+            authenticateSession(request, response, session, user.getDn(), startSession, rotate);
+            return captureAuthentication(session);
+        }
     }
 
-    private SessionId setSessionIdStateAuthenticated(HttpServletRequest httpRequest, HttpServletResponse httpResponse,
-            SessionId sessionId, String userDn, boolean allowRotation) {
+    private boolean shouldRotate(HttpServletResponse response) {
+        return response != null && isTrue(appConfiguration.getChangeSessionIdOnAuthentication());
+    }
+
+    private void authenticateSession(HttpServletRequest httpRequest, HttpServletResponse httpResponse,
+            SessionId sessionId, String userDn, boolean startSession, boolean rotate) {
         sessionId.setUserDn(userDn);
         sessionId.setAuthenticationTime(new Date());
         sessionId.setState(SessionIdState.AUTHENTICATED);
@@ -564,12 +616,14 @@ public class SessionIdService {
         }
 
         final boolean persisted;
-        if (allowRotation && isTrue(appConfiguration.getChangeSessionIdOnAuthentication()) && httpResponse != null) {
+        if (rotate) {
             final String oldSessionId = sessionId.getId();
             final String newSessionId = UUID.randomUUID().toString();
 
             log.debug("Changing session id from {} to {} ...", oldSessionId, newSessionId);
-            remove(sessionId);
+            if (startSession) {
+                remove(sessionId);
+            }
 
             sessionId.setId(newSessionId);
             sessionId.setDn(buildDn(newSessionId));
@@ -585,7 +639,7 @@ public class SessionIdService {
         auditLogging(sessionId);
         log.trace("Authenticated session, id = '{}', state = '{}', persisted = '{}'", sessionId.getId(), sessionId.getState(), persisted);
 
-        if (externalApplicationSessionService.isEnabled()) {
+        if (startSession && externalApplicationSessionService.isEnabled()) {
             String userName = sessionId.getSessionAttributes().get(Constants.AUTHENTICATED_USER);
             boolean externalResult = externalApplicationSessionService.executeExternalStartSessionMethods(httpRequest, sessionId);
             log.info("Start session result for '{}': '{}'", userName, externalResult);
@@ -598,7 +652,6 @@ public class SessionIdService {
         }
 
         authenticationTraceSupport.emit(sessionId, traceAuthentication);
-        return sessionId;
     }
 
     public boolean persistSessionId(final SessionId sessionId) {

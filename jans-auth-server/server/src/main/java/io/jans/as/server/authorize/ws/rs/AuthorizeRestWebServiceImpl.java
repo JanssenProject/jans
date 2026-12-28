@@ -47,7 +47,6 @@ import io.jans.as.server.service.external.context.ExternalResourceOwnerPasswordC
 import io.jans.as.server.service.external.context.ExternalUpdateTokenContext;
 import io.jans.as.server.service.external.session.SessionEvent;
 import io.jans.as.server.service.external.session.SessionEventType;
-import io.jans.as.server.service.trace.AuthenticationTraceSupport;
 import io.jans.as.server.util.RedirectUtil;
 import io.jans.as.server.util.ServerUtil;
 import io.jans.orm.exception.EntryPersistenceException;
@@ -377,6 +376,7 @@ public class AuthorizeRestWebServiceImpl implements AuthorizeRestWebService {
         checkOfflineAccessScopes(responseTypes, authzRequest.getPromptList(), client, scopes);
         checkResponseType(authzRequest, responseTypes, client);
 
+        SessionIdService.SessionAuthentication ropcAuthentication = null;
         ExternalResourceOwnerPasswordCredentialsContext ropc = executeRopcIfRequired(
                 user, ExecutionContext.of(authzRequest).setClient(client));
         if (ropc != null) {
@@ -385,8 +385,9 @@ public class AuthorizeRestWebServiceImpl implements AuthorizeRestWebService {
             if (sessionUser == null || (StringUtils.isNotBlank(sessionUser.getUserDn())
                     && !StringUtils.equalsIgnoreCase(sessionUser.getUserDn(), user.getDn()))) {
                 sessionUser = createAuthenticatedSession(authzRequest, user.getDn(), acr);
+                ropcAuthentication = sessionIdService.captureAuthentication(sessionUser);
             } else {
-                sessionUser = sessionIdService.authenticateRopcSession(authzRequest.getHttpRequest(),
+                ropcAuthentication = sessionIdService.authenticateRopcSession(authzRequest.getHttpRequest(),
                         authzRequest.getHttpResponse(), sessionUser, user, acr);
             }
         }
@@ -423,8 +424,10 @@ public class AuthorizeRestWebServiceImpl implements AuthorizeRestWebService {
 
         checkPromptSelectAccount(authzRequest);
 
-        final String authenticationRecordId = AuthenticationTraceSupport.getAuthenticationRecordId(sessionUser);
-        final Date authenticationTime = sessionUser.getAuthenticationTime();
+        final SessionIdService.SessionAuthentication authentication =
+                ropcAuthentication != null ? ropcAuthentication : sessionIdService.captureAuthentication(sessionUser);
+        final String acr = StringUtils.defaultIfBlank(authentication.getAcr(), authzRequest.getAcrValues());
+        final Date authenticationTime = authentication.getAuthenticationTime();
         AuthorizationCode authorizationCode = null;
         if (responseTypes.contains(ResponseType.CODE)) {
             authorizationGrant = authorizationGrantList.createAuthorizationCodeGrant(user, client,
@@ -441,9 +444,9 @@ public class AuthorizeRestWebServiceImpl implements AuthorizeRestWebService {
             authorizationGrant.setDpopJkt(authzRequest.getDpopJkt());
 
             // Store acr_values
-            authorizationGrant.setAcrValues(getAcrForGrant(authzRequest.getAcrValues(), sessionUser));
-            authorizationGrant.setSessionDn(sessionUser.getDn());
-            authorizationGrant.setAuthenticationRecordId(authenticationRecordId);
+            authorizationGrant.setAcrValues(acr);
+            authorizationGrant.setSessionDn(authentication.getSessionDn());
+            authorizationGrant.setAuthenticationRecordId(authentication.getRecordId());
             authorizationGrant.save(); // call save after object modification!!!
 
             authorizationCode = authorizationGrant.getAuthorizationCode();
@@ -463,9 +466,9 @@ public class AuthorizeRestWebServiceImpl implements AuthorizeRestWebService {
                 authorizationGrant.setClaims(authzRequest.getClaims());
 
                 // Store acr_values
-                authorizationGrant.setAcrValues(getAcrForGrant(authzRequest.getAcrValues(), sessionUser));
-                authorizationGrant.setSessionDn(sessionUser.getDn());
-                authorizationGrant.setAuthenticationRecordId(authenticationRecordId);
+                authorizationGrant.setAcrValues(acr);
+                authorizationGrant.setSessionDn(authentication.getSessionDn());
+                authorizationGrant.setAuthenticationRecordId(authentication.getRecordId());
                 authorizationGrant.save(); // call save after object modification!!!
             }
 
@@ -491,9 +494,9 @@ public class AuthorizeRestWebServiceImpl implements AuthorizeRestWebService {
                 authorizationGrant.setClaims(authzRequest.getClaims());
 
                 // Store authentication acr values
-                authorizationGrant.setAcrValues(getAcrForGrant(authzRequest.getAcrValues(), sessionUser));
-                authorizationGrant.setSessionDn(sessionUser.getDn());
-                authorizationGrant.setAuthenticationRecordId(authenticationRecordId);
+                authorizationGrant.setAcrValues(acr);
+                authorizationGrant.setSessionDn(authentication.getSessionDn());
+                authorizationGrant.setAuthenticationRecordId(authentication.getRecordId());
                 authorizationGrant.save(); // call save after object modification, call is asynchronous!!!
             }
 
@@ -545,11 +548,21 @@ public class AuthorizeRestWebServiceImpl implements AuthorizeRestWebService {
 
         runCiba(authzRequest, client, user);
         processDeviceAuthorization(deviceAuthzUserCode, user, scopes);
-        if (StringUtils.isNotBlank(deviceAuthzUserCode)) {
-            deviceAuthorizationService.removeUserCodeFromSession(sessionIdService.getSessionId(authzRequest.getHttpRequest()));
-        }
+        clearConsumedDeviceCode(authzRequest.getHttpRequest(), sessionUser, deviceAuthzUserCode);
 
         return builder;
+    }
+
+    void clearConsumedDeviceCode(HttpServletRequest request, SessionId activeSession, String userCode) {
+        if (StringUtils.isBlank(userCode)) {
+            return;
+        }
+
+        deviceAuthorizationService.removeUserCodeFromSession(activeSession, userCode);
+        SessionId originalSession = sessionIdService.getSessionId(request);
+        if (originalSession != null && !Objects.equals(originalSession.getId(), activeSession.getId())) {
+            deviceAuthorizationService.removeUserCodeFromSession(originalSession, userCode);
+        }
     }
 
     @NotNull
@@ -906,11 +919,6 @@ public class AuthorizeRestWebServiceImpl implements AuthorizeRestWebService {
         }
     }
 
-    private String getAcrForGrant(String acrValuesStr, SessionId sessionUser) {
-        final String acr = sessionIdService.getAcr(sessionUser);
-        return StringUtils.isNotBlank(acr) ? acr : acrValuesStr;
-    }
-
     private void runCiba(AuthzRequest authzRequest, Client client, User user) {
         String authReqId = authzRequest.getAuthReqId();
         if (StringUtils.isBlank(authReqId)) {
@@ -1145,10 +1153,9 @@ public class AuthorizeRestWebServiceImpl implements AuthorizeRestWebService {
         }
 
         if (sessionUser != null) {
-            sessionUser.setUserDn(null);
-            sessionUser.setUser(null);
-            sessionUser.setAuthenticationTime(null);
-            sessionUser.getSessionAttributes().remove(AuthenticationService.AUTH_METRIC_SUCCESS_REPORTED);
+            synchronized (sessionUser) {
+                clearAuthentication(sessionUser);
+            }
         }
 
         identity.logout();
@@ -1163,17 +1170,24 @@ public class AuthorizeRestWebServiceImpl implements AuthorizeRestWebService {
             return true;
         }
 
-        persistenceSessionId.setState(SessionIdState.UNAUTHENTICATED);
-        persistenceSessionId.setUserDn(null);
-        persistenceSessionId.setUser(null);
-        persistenceSessionId.setAuthenticationTime(null);
-        persistenceSessionId.getSessionAttributes().remove(AuthenticationService.AUTH_METRIC_SUCCESS_REPORTED);
-        boolean result = sessionIdService.updateSessionId(persistenceSessionId);
+        final boolean result;
+        synchronized (persistenceSessionId) {
+            persistenceSessionId.setState(SessionIdState.UNAUTHENTICATED);
+            clearAuthentication(persistenceSessionId);
+            result = sessionIdService.updateSessionId(persistenceSessionId);
+        }
         sessionIdService.externalEvent(new SessionEvent(SessionEventType.UNAUTHENTICATED, persistenceSessionId).setHttpRequest(httpRequest));
         if (!result) {
             log.error("Failed to update session_id '{}'", sessionId);
         }
         return result;
+    }
+
+    private void clearAuthentication(SessionId session) {
+        session.setUserDn(null);
+        session.setUser(null);
+        session.setAuthenticationTime(null);
+        session.getSessionAttributes().remove(AuthenticationService.AUTH_METRIC_SUCCESS_REPORTED);
     }
 
     /**

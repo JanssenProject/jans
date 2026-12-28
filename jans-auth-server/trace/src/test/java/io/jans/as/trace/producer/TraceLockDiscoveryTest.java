@@ -11,6 +11,7 @@ import org.testng.annotations.Test;
 
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
+import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.testng.Assert.assertEquals;
@@ -21,13 +22,21 @@ public class TraceLockDiscoveryTest {
     @Test
     public void resolvesAndCachesOnlySameOriginIngestionEndpoints() throws Exception {
         HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
-        String origin = "http://127.0.0.1:" + server.getAddress().getPort();
+        int port = server.getAddress().getPort();
+        int otherPort = port == 65535 ? port - 1 : port + 1;
+        String origin = "http://127.0.0.1:" + port;
         String path = "/.well-known/govops-trace-configuration";
-        String endpoint = origin + "/jans-lock/api/v1/audit/trace";
+        String tracePath = "/jans-lock/api/v1/audit/trace";
+        String endpoint = origin + tracePath;
+        Map<String, String> otherOrigins = Map.of(
+                "scheme", "https://127.0.0.1:" + port + tracePath,
+                "host", "http://localhost:" + port + tracePath,
+                "port", "http://127.0.0.1:" + otherPort + tracePath);
         AtomicInteger requests = new AtomicInteger();
         server.createContext(path, exchange -> {
             requests.incrementAndGet();
-            String advertised = exchange.getRequestURI().getQuery() == null ? endpoint : "https://other.example.org/audit/trace";
+            String query = exchange.getRequestURI().getQuery();
+            String advertised = query == null ? endpoint : otherOrigins.get(query);
             byte[] body = ("{\"audit\":{\"trace_endpoint\":\"" + advertised + "\"}}").getBytes(StandardCharsets.UTF_8);
             try {
                 exchange.sendResponseHeaders(200, body.length);
@@ -42,8 +51,10 @@ public class TraceLockDiscoveryTest {
             assertEquals(discovery.resolve(origin + path), endpoint);
             assertEquals(discovery.resolve(origin + path), endpoint);
             assertEquals(requests.get(), 1);
-            assertNull(discovery.resolve(origin + path + "?changed"));
-            assertEquals(requests.get(), 2);
+            for (String component : otherOrigins.keySet()) {
+                assertNull(discovery.resolve(origin + path + "?" + component), "Different " + component + " must be rejected");
+            }
+            assertEquals(requests.get(), 4);
         } finally {
             server.stop(0);
         }

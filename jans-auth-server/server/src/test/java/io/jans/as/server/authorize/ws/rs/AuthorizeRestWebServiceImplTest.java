@@ -405,6 +405,30 @@ public class AuthorizeRestWebServiceImplTest {
                 new ExecutionContext());
     }
 
+    @Test
+    public void clearConsumedDeviceCode_clearsActiveSessionWhenOldCookieNoLongerResolves() {
+        SessionId rotated = new SessionId();
+        rotated.setId("rotated");
+
+        authorizeRestWebService.clearConsumedDeviceCode(servletRequest, rotated, "device-code");
+
+        verify(deviceAuthorizationService).removeUserCodeFromSession(rotated, "device-code");
+    }
+
+    @Test
+    public void clearConsumedDeviceCode_clearsBothSessionsAfterAccountSwitch() {
+        SessionId original = new SessionId();
+        original.setId("original");
+        SessionId active = new SessionId();
+        active.setId("active");
+        when(sessionIdService.getSessionId(servletRequest)).thenReturn(original);
+
+        authorizeRestWebService.clearConsumedDeviceCode(servletRequest, active, "device-code");
+
+        verify(deviceAuthorizationService).removeUserCodeFromSession(active, "device-code");
+        verify(deviceAuthorizationService).removeUserCodeFromSession(original, "device-code");
+    }
+
     private void invokeAddResponseParameterIss(RedirectUri redirectUri, ResponseMode responseMode) throws Exception {
         Method method = AuthorizeRestWebServiceImpl.class.getDeclaredMethod(
                 "addResponseParameterIss", RedirectUri.class, ResponseMode.class);

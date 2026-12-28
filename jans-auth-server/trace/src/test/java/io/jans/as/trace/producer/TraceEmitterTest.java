@@ -119,6 +119,8 @@ public class TraceEmitterTest {
     @Test
     public void discoveryRunsInWorkerAndMustResolveBeforeSigning() {
         AtomicInteger discoveries = new AtomicInteger();
+        List<Long> delays = new ArrayList<>();
+        emitter.discoverySleeper = delays::add;
         emitter.endpointResolver = url -> {
             assertEquals(url, DISCOVERY_URL);
             discoveries.incrementAndGet();
@@ -127,6 +129,39 @@ public class TraceEmitterTest {
         assertTrue(emitter.emit(content()));
         assertEquals(discoveries.get(), 0);
 
+        queued.get(0).run();
+
+        assertEquals(discoveries.get(), TraceEmitter.DISCOVERY_ATTEMPTS);
+        assertEquals(delays, List.of(TraceLockDiscovery.RETRY_DELAY.toMillis(), TraceLockDiscovery.RETRY_DELAY.toMillis()));
+        assertTrue(transport.delivered.isEmpty());
+        assertFalse(Files.exists(dir.resolve(TraceEmitter.CHAIN_STATE_FILE_NAME)));
+    }
+
+    @Test
+    public void discoveryRecoveryDeliversTheSameQueuedRecord() throws Exception {
+        AtomicInteger discoveries = new AtomicInteger();
+        emitter.endpointResolver = url -> discoveries.incrementAndGet() == 1 ? null : ENDPOINT;
+        emitter.discoverySleeper = delay -> { };
+        TraceRecordContent record = content();
+
+        assertTrue(emitter.emit(record));
+        queued.get(0).run();
+
+        assertEquals(discoveries.get(), 2);
+        assertEquals(transport.delivered.size(), 1);
+        assertEquals(MAPPER.readTree(transport.delivered.get(0)).get("record_id").asText(), record.getRecordId());
+    }
+
+    @Test
+    public void disablingTraceDuringDiscoveryCancelsTheRetry() {
+        AtomicInteger discoveries = new AtomicInteger();
+        emitter.endpointResolver = url -> {
+            discoveries.incrementAndGet();
+            return null;
+        };
+        emitter.discoverySleeper = delay -> conf.setFeatureFlags(List.of());
+
+        assertTrue(emitter.emit(content()));
         queued.get(0).run();
 
         assertEquals(discoveries.get(), 1);

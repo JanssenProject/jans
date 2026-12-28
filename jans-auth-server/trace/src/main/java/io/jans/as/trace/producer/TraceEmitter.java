@@ -46,6 +46,7 @@ public class TraceEmitter {
 
     static final String CHAIN_STATE_FILE_NAME = "trace-chain-state.json";
     static final int QUEUE_CAPACITY = 1000;
+    static final int DISCOVERY_ATTEMPTS = 3;
 
     private static final Logger LOG = LoggerFactory.getLogger(TraceEmitter.class);
 
@@ -63,6 +64,7 @@ public class TraceEmitter {
     /** Package-visible so tests can supply the key without a key store file. */
     Function<TraceSettings, PrivateKey> keySupplier;
     Function<String, String> endpointResolver = new TraceLockDiscovery()::resolve;
+    TraceLockTransport.Sleeper discoverySleeper = Thread::sleep;
     Clock clock = Clock.systemUTC();
 
     private final ExecutorService executor = new ThreadPoolExecutor(1, 1, 0L, TimeUnit.MILLISECONDS,
@@ -160,15 +162,22 @@ public class TraceEmitter {
                         content.getRecordId());
                 return;
             }
-            String endpoint = endpointResolver.apply(queuedUnder.getLockDiscoveryUrl());
-            if (endpoint == null || !queuedUnder.equals(liveSettings())) {
-                return;
-            }
             if (queuedUnder.equals(failedSettings.get())) {
                 LOG.debug("TRACE record {} not sent: the producer could not start with the current settings",
                         content.getRecordId());
                 return;
             }
+            String endpoint = resolveEndpoint(queuedUnder);
+            if (!queuedUnder.equals(liveSettings())) {
+                LOG.debug("TRACE record {} not sent: settings changed during Lock discovery", content.getRecordId());
+                return;
+            }
+            if (endpoint == null) {
+                LOG.error("TRACE record {} ({}) not delivered: Lock TRACE discovery unavailable",
+                        content.getRecordId(), content.getEventKind());
+                return;
+            }
+
             Pipeline current;
             try {
                 current = pipeline(queuedUnder);
@@ -190,6 +199,24 @@ public class TraceEmitter {
         } catch (RuntimeException e) {
             LOG.error("Failed to build or sign TRACE record " + content.getRecordId() + ", record not sent", e);
         }
+    }
+
+    private String resolveEndpoint(TraceSettings queuedUnder) {
+        for (int attempt = 1; attempt <= DISCOVERY_ATTEMPTS && queuedUnder.equals(liveSettings()); attempt++) {
+            String endpoint = endpointResolver.apply(queuedUnder.getLockDiscoveryUrl());
+            if (endpoint != null) {
+                return endpoint;
+            }
+            if (attempt < DISCOVERY_ATTEMPTS && queuedUnder.equals(liveSettings())) {
+                try {
+                    discoverySleeper.sleep(TraceLockDiscovery.RETRY_DELAY.toMillis());
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                    return null;
+                }
+            }
+        }
+        return null;
     }
 
     /**

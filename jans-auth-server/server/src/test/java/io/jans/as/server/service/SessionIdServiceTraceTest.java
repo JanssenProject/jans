@@ -30,6 +30,7 @@ import java.util.HashMap;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -122,7 +123,7 @@ class SessionIdServiceTraceTest {
     }
 
     @Test
-    void authenticateRopcSession_keepsExistingSessionIdAndTracesNewAuthentication() {
+    void authenticateRopcSession_withRotationDisabledKeepsIdAndCapturesItsOwnAuthentication() {
         SessionId session = unauthenticatedSession();
         session.setState(SessionIdState.AUTHENTICATED);
         session.setUserDn(USER_DN);
@@ -132,16 +133,54 @@ class SessionIdServiceTraceTest {
         User user = new User();
         user.setDn(USER_DN);
         when(authenticationTraceSupport.prepare(session)).thenAnswer(invocation -> {
+            assertTrue(Thread.holdsLock(session));
             assertEquals("ropc-script", session.getSessionAttributes().get(JwtClaimName.AUTHENTICATION_CONTEXT_CLASS_REFERENCE));
             assertTrue(session.getAuthenticationTime().after(previousAuthentication));
+            session.getSessionAttributes().put(AuthenticationTraceSupport.AUTHENTICATION_RECORD_ID, "ropc-record");
             return pending;
         });
 
-        SessionId authenticated = sessionIdService.authenticateRopcSession(request, mock(HttpServletResponse.class),
-                session, user, "ropc-script");
+        SessionIdService.SessionAuthentication authentication = sessionIdService.authenticateRopcSession(
+                request, mock(HttpServletResponse.class), session, user, "ropc-script");
+        Date authenticationTime = session.getAuthenticationTime();
 
-        assertSame(session, authenticated);
-        assertEquals(sessionId, authenticated.getId());
+        session.setAuthenticationTime(new Date(authenticationTime.getTime() + 1));
+        session.getSessionAttributes().put(AuthenticationTraceSupport.AUTHENTICATION_RECORD_ID, "later-record");
+
+        assertEquals(sessionId, session.getId());
+        assertEquals(authenticationTime, authentication.getAuthenticationTime());
+        assertEquals("ropc-record", authentication.getRecordId());
+        verify(authenticationTraceSupport).emit(session, pending);
+    }
+
+    @Test
+    void authenticateRopcSession_rotatesEstablishedSessionWithoutRestartingIt() {
+        SessionId session = unauthenticatedSession();
+        session.setState(SessionIdState.AUTHENTICATED);
+        Date oldAuthenticationTime = new Date(1);
+        session.setAuthenticationTime(oldAuthenticationTime);
+        String oldId = session.getId();
+        User user = new User();
+        user.setDn(USER_DN);
+        HttpServletResponse response = mock(HttpServletResponse.class);
+        when(appConfiguration.getChangeSessionIdOnAuthentication()).thenReturn(true);
+        BaseDnConfiguration baseDn = new BaseDnConfiguration();
+        baseDn.setSessions("ou=sessions,o=jans");
+        when(staticConfiguration.getBaseDn()).thenReturn(baseDn);
+        doAnswer(invocation -> {
+            assertEquals(oldAuthenticationTime, session.getAuthenticationTime());
+            return true;
+        }).when(sessionIdService).remove(session);
+        when(authenticationTraceSupport.prepare(session)).thenReturn(pending);
+
+        SessionIdService.SessionAuthentication authentication =
+                sessionIdService.authenticateRopcSession(request, response, session, user, "ropc-script");
+
+        assertNotEquals(oldId, session.getId());
+        assertEquals(session.getDn(), authentication.getSessionDn());
+        assertTrue(authentication.getAuthenticationTime().after(oldAuthenticationTime));
+        verify(cookieService).createSessionIdCookie(session, request, response, false);
+        verify(externalApplicationSessionService, never()).executeExternalStartSessionMethods(request, session);
         verify(authenticationTraceSupport).emit(session, pending);
     }
 
