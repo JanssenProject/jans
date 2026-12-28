@@ -4,6 +4,7 @@ import com.codahale.metrics.Timer;
 import io.jans.as.common.model.common.User;
 import io.jans.as.common.model.session.SessionId;
 import io.jans.as.common.service.common.UserService;
+import io.jans.as.model.config.Constants;
 import io.jans.as.model.configuration.AppConfiguration;
 import io.jans.as.model.jwt.JwtClaimName;
 import io.jans.as.server.security.Identity;
@@ -19,6 +20,7 @@ import org.slf4j.Logger;
 
 import java.lang.reflect.Field;
 import java.util.HashMap;
+import java.util.Map;
 import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -67,6 +69,21 @@ public class AuthenticationServiceTest {
 
     @Mock
     private AuthenticationProtectionService authenticationProtectionService;
+
+    @Test
+    public void configureEventUserWithAcr_passesResolvedAcrToSessionCreation() {
+        String userDn = "uid=alice,ou=people";
+        User user = new User();
+        user.setDn(userDn);
+        SessionId session = newSession();
+        Map<String, String> attributes = Map.of(Constants.PROMPT, "", JwtClaimName.AUTHENTICATION_CONTEXT_CLASS_REFERENCE, "service-acr");
+        when(identity.getUser()).thenReturn(user);
+        when(sessionIdService.generateAuthenticatedSessionId(null, userDn, attributes)).thenReturn(session);
+
+        assertEquals(session, newService().configureEventUserWithAcr("service-acr"));
+
+        verify(identity).setSessionId(session);
+    }
 
     @Test
     public void incUserAuthenticationMetricIfNotReported_calledTwiceInSameRequest_reportsOnce() {

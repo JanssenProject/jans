@@ -83,6 +83,7 @@ class AuthenticationTraceSupportTest {
         AuthenticationTraceData data = captureAuthentication();
 
         assertEquals("r1", data.getRecordId());
+        assertEquals("r1", AuthenticationTraceSupport.getAuthenticationRecordId(session));
         assertEquals("outside-sid", data.getSessionId());
         assertEquals("jdoe", data.getSubject());
         assertEquals("basic", data.getAcr());
@@ -93,10 +94,12 @@ class AuthenticationTraceSupportTest {
     @Test
     void prepare_withoutAcr_assignsNoRecordId() {
         SessionId session = session(USER_DN, SessionIdState.AUTHENTICATED);
+        session.getSessionAttributes().put(AuthenticationTraceSupport.AUTHENTICATION_RECORD_ID, "previous-record");
         when(hooks.isEnabled()).thenReturn(true);
 
         assertNull(support.prepare(session));
 
+        assertNull(AuthenticationTraceSupport.getAuthenticationRecordId(session));
         verify(hooks, never()).prepareAuthentication(anyMap(), any());
     }
 
@@ -179,7 +182,7 @@ class AuthenticationTraceSupportTest {
     }
 
     @Test
-    void onIdTokenIssued_readsFinalClaimsAndGrantSession() {
+    void onIdTokenIssued_readsFinalClaimsAndGrantRecord() {
         JsonWebResponse jwr = new JsonWebResponse();
         Date exp = new Date(System.currentTimeMillis() + 60_000L);
         jwr.getClaims().setClaim("sid", "outside-sid");
@@ -188,9 +191,7 @@ class AuthenticationTraceSupportTest {
         IAuthorizationGrant grant = mock(IAuthorizationGrant.class);
         Date authTime = new Date(1_700_000_000_000L);
         when(grant.getAuthenticationTime()).thenReturn(authTime);
-        when(grant.getSessionDn()).thenReturn("jansId=s1,ou=sessions");
-        SessionId session = session(USER_DN, SessionIdState.AUTHENTICATED);
-        when(sessionIdService.getSessionByDn("jansId=s1,ou=sessions", true)).thenReturn(session);
+        when(grant.getAuthenticationRecordId()).thenReturn("first-record");
 
         support.onIdTokenIssued(jwr, grant);
         IdTokenTraceData data = captureIdToken();
@@ -199,11 +200,12 @@ class AuthenticationTraceSupportTest {
         assertEquals("outside-sid", data.getSessionId());
         assertEquals(authTime, data.getAuthenticationTime());
         assertEquals(exp.getTime() / 1000, data.getExpirationTime().getTime() / 1000);
-        assertEquals(session.getSessionAttributes(), data.getSessionAttributes());
+        assertEquals("first-record", data.getRecordId());
+        verifyNoInteractions(sessionIdService);
     }
 
     @Test
-    void onIdTokenIssued_withoutSidOrSession_givesNoData() {
+    void onIdTokenIssued_withoutSidOrRecord_givesNoData() {
         JsonWebResponse jwr = new JsonWebResponse();
         jwr.getClaims().setClaim("jti", "jti-1");
         support.onIdTokenIssued(jwr, mock(IAuthorizationGrant.class));
@@ -213,7 +215,6 @@ class AuthenticationTraceSupportTest {
         withSid.getClaims().setClaim("jti", "jti-2");
         withSid.getClaims().setClaim("sid", "sid-2");
         IAuthorizationGrant grant = mock(IAuthorizationGrant.class);
-        when(sessionIdService.getSessionByDn(null, true)).thenReturn(null);
         support.onIdTokenIssued(withSid, grant);
 
         ArgumentCaptor<Supplier<IdTokenTraceData>> captor = idTokenCaptor();

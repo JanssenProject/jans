@@ -97,7 +97,7 @@ public enum FeatureFlagType {
     @DocFeatureFlag(description = "Enable/Disable SPIFFE-based client authentication (X.509-SVID mutual-TLS and JWT-SVID assertion), per draft-ietf-oauth-spiffe-client-auth",
             defaultValue = "Disabled")
     SPIFFE_CLIENT_AUTH("spiffe_client_auth"),
-    @DocFeatureFlag(description = "Enable/Disable TRACE record emission (AUTHENTICATION_EVENT, bootstrap EXECUTION_STARTED) to the Lock Server. Emission also requires enabledTraceEmission=true and the jans-auth-trace module in the war",
+    @DocFeatureFlag(description = "Enables TRACE record emission (AUTHENTICATION_EVENT, bootstrap EXECUTION_STARTED) to the Lock Server. Add trace_emission to featureFlags explicitly. Emission requires the jans-auth-trace module in the WAR.",
             defaultValue = "Disabled")
     TRACE_EMISSION("trace_emission");
 

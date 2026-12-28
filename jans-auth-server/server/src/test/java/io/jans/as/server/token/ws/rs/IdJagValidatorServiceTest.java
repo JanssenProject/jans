@@ -11,6 +11,7 @@ import io.jans.as.model.error.ErrorResponseFactory;
 import io.jans.as.model.jwt.Jwt;
 import io.jans.as.model.jwt.JwtClaimName;
 import io.jans.as.model.jwt.JwtType;
+import io.jans.as.model.token.TokenErrorResponseType;
 import io.jans.as.server.audit.ApplicationAuditLogger;
 import io.jans.as.server.model.audit.OAuth2AuditLog;
 import io.jans.as.server.model.common.ExecutionContext;
@@ -24,9 +25,11 @@ import org.mockito.Mock;
 import org.mockito.testng.MockitoTestNGListener;
 import org.slf4j.Logger;
 import org.testng.annotations.BeforeMethod;
+import org.testng.annotations.DataProvider;
 import org.testng.annotations.Listeners;
 import org.testng.annotations.Test;
 
+import java.time.Instant;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.Map;
@@ -449,6 +452,41 @@ public class IdJagValidatorServiceTest {
 
         assertNotNull(idJagValidatorService.validateIdJag(jwt, client, executionContext));
         verifyNoInteractions(cacheService);
+    }
+
+    @DataProvider
+    public Object[][] rejectedAuthenticationAges() {
+        return new Object[][] {{null}, {120L}, {-120L}};
+    }
+
+    @Test(dataProvider = "rejectedAuthenticationAges")
+    public void validateIdJag_whenAuthTimeIsMissingOrOutsideWindow_shouldReject(Long ageSeconds) throws Exception {
+        mockSignatureValid(true);
+        when(appConfiguration.getIdJagMaxAuthAge()).thenReturn(60);
+        Jwt jwt = buildValidIdJag(client.getClientId(), "https://resource.example.com", "https://idp.example.com");
+        jwt.getClaims().setClaim(JwtClaimName.JWT_ID, "jti-auth-age");
+        if (ageSeconds != null) {
+            jwt.getClaims().setClaim(JwtClaimName.AUTHENTICATION_TIME, Instant.now().getEpochSecond() - ageSeconds);
+        }
+
+        WebApplicationException exception = expectThrows(WebApplicationException.class,
+                () -> idJagValidatorService.validateIdJag(jwt, client, executionContext));
+
+        assertEquals(exception.getResponse().getStatus(), 400);
+        verify(errorResponseFactory).errorAsJson(eq(TokenErrorResponseType.INVALID_GRANT), contains("auth_time"));
+        verifyNoInteractions(cacheService, userService);
+    }
+
+    @Test
+    public void validateIdJag_whenAuthTimeIsRecent_shouldAccept() throws Exception {
+        mockSignatureValid(true);
+        when(appConfiguration.getIdJagMaxAuthAge()).thenReturn(60);
+        Jwt jwt = buildValidIdJag(client.getClientId(), "https://resource.example.com", "https://idp.example.com");
+        jwt.getClaims().setClaim(JwtClaimName.AUTHENTICATION_TIME, Instant.now().getEpochSecond() - 10L);
+        User user = new User();
+        when(userService.getUser("alice")).thenReturn(user);
+
+        assertSame(idJagValidatorService.validateIdJag(jwt, client, executionContext), user);
     }
 
     // ---- §4.4.1: authorization_details MUST be parsed as JSON array ----

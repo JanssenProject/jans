@@ -7,8 +7,6 @@
 package io.jans.as.model.trace;
 
 import java.util.Date;
-import java.util.HashMap;
-import java.util.Map;
 
 public class IdTokenTraceData {
 
@@ -16,7 +14,7 @@ public class IdTokenTraceData {
     private String sessionId;
     private Date authenticationTime;
     private Date expirationTime;
-    private Map<String, String> sessionAttributes = new HashMap<>();
+    private String recordId;
 
     public String getJti() {
         return jti;
@@ -54,12 +52,12 @@ public class IdTokenTraceData {
         return this;
     }
 
-    public Map<String, String> getSessionAttributes() {
-        return sessionAttributes;
+    public String getRecordId() {
+        return recordId;
     }
 
-    public IdTokenTraceData setSessionAttributes(Map<String, String> sessionAttributes) {
-        this.sessionAttributes = sessionAttributes == null ? new HashMap<>() : new HashMap<>(sessionAttributes);
+    public IdTokenTraceData setRecordId(String recordId) {
+        this.recordId = recordId;
         return this;
     }
 }

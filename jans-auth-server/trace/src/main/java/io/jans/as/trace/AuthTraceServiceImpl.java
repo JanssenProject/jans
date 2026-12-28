@@ -92,8 +92,8 @@ public class AuthTraceServiceImpl implements AuthTraceService {
         if (data == null || StringUtils.isAnyBlank(data.getJti(), data.getSessionId())) {
             return;
         }
-        final String recordId = AuthenticationHistory.findRecordId(data.getSessionAttributes(), data.getAuthenticationTime());
-        if (recordId == null) {
+        final String recordId = data.getRecordId();
+        if (StringUtils.isBlank(recordId) || data.getAuthenticationTime() == null) {
             log.debug("No authentication record for id_token {}, binding 1 not stored", data.getJti());
             return;
         }

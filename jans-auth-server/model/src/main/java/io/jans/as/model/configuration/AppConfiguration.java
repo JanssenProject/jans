@@ -797,9 +797,6 @@ public class AppConfiguration implements Configuration {
     @DocProperty(description = "Maximum age in seconds of the ID-JAG 'auth_time' accepted by the JWT bearer grant (Resource AS role). An ID-JAG without 'auth_time' or with an older one is rejected. 0 disables the check.", defaultValue = "0")
     private Integer idJagMaxAuthAge = 0;
 
-    @DocProperty(description = "Master switch for TRACE record emission. Emission runs only when this is true and the trace_emission feature flag is enabled.", defaultValue = "false")
-    private Boolean enabledTraceEmission = false;
-
     @DocProperty(description = "TRACE producer identifier: the 'producer' and 'producer_chain.producer_id' of every record. Required for emission.")
     private String traceProducerId;
 
@@ -4192,15 +4189,6 @@ public class AppConfiguration implements Configuration {
 
     public void setIdJagMaxAuthAge(Integer idJagMaxAuthAge) {
         this.idJagMaxAuthAge = idJagMaxAuthAge;
-    }
-
-    public Boolean getEnabledTraceEmission() {
-        if (enabledTraceEmission == null) enabledTraceEmission = false;
-        return enabledTraceEmission;
-    }
-
-    public void setEnabledTraceEmission(Boolean enabledTraceEmission) {
-        this.enabledTraceEmission = enabledTraceEmission;
     }
 
     public String getTraceProducerId() {

@@ -10,8 +10,7 @@ import io.jans.as.model.common.FeatureFlagType;
 import io.jans.as.model.configuration.AppConfiguration;
 
 /**
- * The on/off rule for TRACE emission. Both the trace_emission feature flag and enabledTraceEmission must be on.
- * The flag alone is not enough: with an empty featureFlags list every flag counts as enabled.
+ * TRACE emission requires explicit opt-in via the trace_emission feature flag.
  */
 public final class TraceGate {
 
@@ -20,7 +19,6 @@ public final class TraceGate {
 
     public static boolean isEnabled(AppConfiguration appConfiguration) {
         return appConfiguration != null
-                && Boolean.TRUE.equals(appConfiguration.getEnabledTraceEmission())
-                && appConfiguration.isFeatureEnabled(FeatureFlagType.TRACE_EMISSION);
+                && FeatureFlagType.from(appConfiguration).contains(FeatureFlagType.TRACE_EMISSION);
     }
 }

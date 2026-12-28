@@ -6,7 +6,6 @@
 
 package io.jans.as.server.authorize.ws.rs;
 
-import com.google.common.collect.Maps;
 import io.jans.as.common.model.common.User;
 import io.jans.as.common.model.registration.Client;
 import io.jans.as.common.model.session.SessionId;
@@ -21,6 +20,7 @@ import io.jans.as.model.configuration.AppConfiguration;
 import io.jans.as.model.crypto.binding.TokenBindingMessage;
 import io.jans.as.model.crypto.binding.TokenBindingParseException;
 import io.jans.as.model.error.ErrorResponseFactory;
+import io.jans.as.model.jwt.JwtClaimName;
 import io.jans.as.model.token.JsonWebResponse;
 import io.jans.as.model.util.QueryStringDecoder;
 import io.jans.as.model.util.Util;
@@ -47,11 +47,13 @@ import io.jans.as.server.service.external.context.ExternalResourceOwnerPasswordC
 import io.jans.as.server.service.external.context.ExternalUpdateTokenContext;
 import io.jans.as.server.service.external.session.SessionEvent;
 import io.jans.as.server.service.external.session.SessionEventType;
+import io.jans.as.server.service.trace.AuthenticationTraceSupport;
 import io.jans.as.server.util.RedirectUtil;
 import io.jans.as.server.util.ServerUtil;
 import io.jans.orm.exception.EntryPersistenceException;
 import io.jans.orm.exception.operation.SearchException;
 import io.jans.util.CoreCertUtil;
+import io.jans.util.OxConstants;
 import io.jans.util.Pair;
 import io.jans.util.StringHelper;
 import jakarta.inject.Inject;
@@ -376,10 +378,13 @@ public class AuthorizeRestWebServiceImpl implements AuthorizeRestWebService {
         checkOfflineAccessScopes(responseTypes, authzRequest.getPromptList(), client, scopes);
         checkResponseType(authzRequest, responseTypes, client);
 
-        User ropcUser = executeRopcIfRequired(user, new ExecutionContext(authzRequest.getHttpRequest(), authzRequest.getHttpResponse()));
-        if (ropcUser != null) {
-            user = ropcUser;
-            sessionUser = generatedAuthenticatedSessionForRopc(authzRequest, sessionUser, user);
+        ExternalResourceOwnerPasswordCredentialsContext ropc = executeRopcIfRequired(
+                user, ExecutionContext.of(authzRequest).setClient(client));
+        if (ropc != null) {
+            user = ropc.getUser();
+            if (sessionUser == null) {
+                sessionUser = createAuthenticatedSession(authzRequest, user.getDn(), ropc.getScript().getName());
+            }
         }
 
         checkPromptCreate(authzRequest); // must be run before ifUserIsNull() which can redirect to authorize.xhtml
@@ -414,10 +419,12 @@ public class AuthorizeRestWebServiceImpl implements AuthorizeRestWebService {
 
         checkPromptSelectAccount(authzRequest);
 
+        final String authenticationRecordId = AuthenticationTraceSupport.getAuthenticationRecordId(sessionUser);
+        final Date authenticationTime = sessionUser.getAuthenticationTime();
         AuthorizationCode authorizationCode = null;
         if (responseTypes.contains(ResponseType.CODE)) {
             authorizationGrant = authorizationGrantList.createAuthorizationCodeGrant(user, client,
-                    sessionUser.getAuthenticationTime());
+                    authenticationTime);
             authorizationGrant.setNonce(authzRequest.getNonce());
             authorizationGrant.setJwtAuthorizationRequest(authzRequest.getJwtRequest());
             authorizationGrant.setTokenBindingHash(TokenBindingMessage.getTokenBindingIdHashFromTokenBindingMessage(tokenBindingHeader, client.getIdTokenTokenBindingCnf()));
@@ -432,6 +439,7 @@ public class AuthorizeRestWebServiceImpl implements AuthorizeRestWebService {
             // Store acr_values
             authorizationGrant.setAcrValues(getAcrForGrant(authzRequest.getAcrValues(), sessionUser));
             authorizationGrant.setSessionDn(sessionUser.getDn());
+            authorizationGrant.setAuthenticationRecordId(authenticationRecordId);
             authorizationGrant.save(); // call save after object modification!!!
 
             authorizationCode = authorizationGrant.getAuthorizationCode();
@@ -443,7 +451,7 @@ public class AuthorizeRestWebServiceImpl implements AuthorizeRestWebService {
         if (responseTypes.contains(ResponseType.TOKEN)) {
             if (authorizationGrant == null) {
                 authorizationGrant = authorizationGrantList.createImplicitGrant(user, client,
-                        sessionUser.getAuthenticationTime());
+                        authenticationTime);
                 authorizationGrant.setNonce(authzRequest.getNonce());
                 authorizationGrant.setJwtAuthorizationRequest(authzRequest.getJwtRequest());
                 authorizationGrant.setScopes(scopes);
@@ -453,6 +461,7 @@ public class AuthorizeRestWebServiceImpl implements AuthorizeRestWebService {
                 // Store acr_values
                 authorizationGrant.setAcrValues(getAcrForGrant(authzRequest.getAcrValues(), sessionUser));
                 authorizationGrant.setSessionDn(sessionUser.getDn());
+                authorizationGrant.setAuthenticationRecordId(authenticationRecordId);
                 authorizationGrant.save(); // call save after object modification!!!
             }
 
@@ -470,7 +479,7 @@ public class AuthorizeRestWebServiceImpl implements AuthorizeRestWebService {
             if (authorizationGrant == null) {
                 includeIdTokenClaims = true;
                 authorizationGrant = authorizationGrantList.createImplicitGrant(user, client,
-                        sessionUser.getAuthenticationTime());
+                        authenticationTime);
                 authorizationGrant.setNonce(authzRequest.getNonce());
                 authorizationGrant.setJwtAuthorizationRequest(authzRequest.getJwtRequest());
                 authorizationGrant.setScopes(scopes);
@@ -480,6 +489,7 @@ public class AuthorizeRestWebServiceImpl implements AuthorizeRestWebService {
                 // Store authentication acr values
                 authorizationGrant.setAcrValues(getAcrForGrant(authzRequest.getAcrValues(), sessionUser));
                 authorizationGrant.setSessionDn(sessionUser.getDn());
+                authorizationGrant.setAuthenticationRecordId(authenticationRecordId);
                 authorizationGrant.save(); // call save after object modification, call is asynchronous!!!
             }
 
@@ -539,21 +549,15 @@ public class AuthorizeRestWebServiceImpl implements AuthorizeRestWebService {
     }
 
     @NotNull
-    private SessionId generatedAuthenticatedSessionForRopc(AuthzRequest authzRequest, SessionId sessionUser, User user) {
-        if (sessionUser == null) {
-            log.trace("Generating authenticated session.");
-            Map<String, String> genericRequestMap = getGenericRequestMap(authzRequest.getHttpRequest());
+    private SessionId createAuthenticatedSession(AuthzRequest authzRequest, String userDn, String acr) {
+        Map<String, String> attributes = requestParameterService.getAllowedParameters(
+                getGenericRequestMap(authzRequest.getHttpRequest()));
+        attributes.put(io.jans.as.model.config.Constants.PROMPT, authzRequest.getPrompt());
+        attributes.put(JwtClaimName.AUTHENTICATION_CONTEXT_CLASS_REFERENCE, acr);
+        SessionId session = sessionIdService.generateAuthenticatedSessionId(authzRequest.getHttpRequest(), userDn, attributes);
 
-            Map<String, String> parameterMap = Maps.newHashMap(genericRequestMap);
-            Map<String, String> requestParameterMap = requestParameterService.getAllowedParameters(parameterMap);
-            sessionUser = sessionIdService.generateAuthenticatedSessionId(authzRequest.getHttpRequest(), user.getDn(), authzRequest.getPrompt());
-            sessionUser.setSessionAttributes(requestParameterMap);
-
-            cookieService.createSessionIdCookie(sessionUser, authzRequest.getHttpRequest(), authzRequest.getHttpResponse(), false);
-            sessionIdService.updateAttributesWithUserClaims(sessionUser.getSessionAttributes(), user);
-            sessionIdService.updateSessionId(sessionUser);
-        }
-        return sessionUser;
+        cookieService.createSessionIdCookie(session, authzRequest.getHttpRequest(), authzRequest.getHttpResponse(), false);
+        return session;
     }
 
     private void addCustomHeaders(ResponseBuilder builder, AuthzRequest authzRequest) {
@@ -877,20 +881,8 @@ public class AuthorizeRestWebServiceImpl implements AuthorizeRestWebService {
 
                 String userDn = authenticationFilterService.processAuthenticationFilters(params);
                 if (userDn != null) {
-                    Map<String, String> genericRequestMap = getGenericRequestMap(authzRequest.getHttpRequest());
-
-                    Map<String, String> parameterMap = Maps.newHashMap(genericRequestMap);
-                    Map<String, String> requestParameterMap = requestParameterService.getAllowedParameters(parameterMap);
-
-                    SessionId sessionUser = sessionIdService.generateAuthenticatedSessionId(authzRequest.getHttpRequest(), userDn, authzRequest.getPrompt());
-                    User user = userService.getUserByDnSilently(sessionUser.getUserDn());
-                    sessionUser.setSessionAttributes(requestParameterMap);
-
-                    cookieService.createSessionIdCookie(sessionUser, authzRequest.getHttpRequest(), authzRequest.getHttpResponse(), false);
-                    sessionIdService.updateAttributesWithUserClaims(sessionUser.getSessionAttributes(), user);
-                    sessionIdService.updateSessionId(sessionUser);
-
-                    return new Pair<>(user, sessionUser);
+                    SessionId sessionUser = createAuthenticatedSession(authzRequest, userDn, OxConstants.SCRIPT_TYPE_INTERNAL_RESERVED_NAME);
+                    return new Pair<>(userService.getUserByDnSilently(sessionUser.getUserDn()), sessionUser);
                 } else {
                     applicationAuditLogger.sendMessage(authzRequest.getAuditLog());
                     throw new WebApplicationException(authzRequest.getRedirectUriResponse().createErrorBuilder(AuthorizeErrorResponseType.LOGIN_REQUIRED).build());
@@ -1214,7 +1206,7 @@ public class AuthorizeRestWebServiceImpl implements AuthorizeRestWebService {
         log.info("Granted device authorization request, user_code: {}, device_code: {}, grant_id: {}", userCode, cacheData.getDeviceCode(), deviceCodeGrant.getGrantId());
     }
 
-    private User executeRopcIfRequired(User user, ExecutionContext executionContext) {
+    private ExternalResourceOwnerPasswordCredentialsContext executeRopcIfRequired(User user, ExecutionContext executionContext) {
         if (!appConfiguration.getForceRopcInAuthorizationEndpoint()) {
             return null;
         }
@@ -1236,7 +1228,7 @@ public class AuthorizeRestWebServiceImpl implements AuthorizeRestWebService {
             if (user != null) {
                 log.trace("ROPC - User {} is authenticated successfully by external script.", user.getUserId());
                 authenticationService.incUserAuthenticationMetricIfNotReported(true);
-                return user;
+                return context;
             } else {
                 log.trace("ROPC returned True but user is not set (set valid user in context.setUser(<user>))");
             }

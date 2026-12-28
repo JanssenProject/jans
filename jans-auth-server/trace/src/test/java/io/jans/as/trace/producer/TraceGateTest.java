@@ -9,9 +9,9 @@ package io.jans.as.trace.producer;
 import static org.testng.Assert.assertFalse;
 import static org.testng.Assert.assertTrue;
 
-import java.util.ArrayList;
 import java.util.List;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import org.testng.annotations.Test;
 
 import io.jans.as.model.configuration.AppConfiguration;
@@ -26,24 +26,40 @@ public class TraceGateTest {
     @Test
     public void emptyFeatureFlagsAloneDoNotEnable() {
         AppConfiguration conf = new AppConfiguration();
-        conf.setFeatureFlags(new ArrayList<>());
+        conf.setFeatureFlags(List.of());
         assertFalse(TraceGate.isEnabled(conf));
     }
 
     @Test
-    public void switchWithoutFlagIsOff() {
+    public void otherFeatureFlagDoesNotEnableTrace() {
         AppConfiguration conf = new AppConfiguration();
-        conf.setFeatureFlags(new ArrayList<>(List.of("identity_assertion_authz_grant")));
-        conf.setEnabledTraceEmission(true);
+        conf.setFeatureFlags(List.of("identity_assertion_authz_grant"));
         assertFalse(TraceGate.isEnabled(conf));
     }
 
     @Test
-    public void flagAndSwitchEnable() {
+    public void unknownFeatureFlagDoesNotEnableTrace() {
         AppConfiguration conf = new AppConfiguration();
-        conf.setFeatureFlags(new ArrayList<>(List.of("trace_emission")));
-        conf.setEnabledTraceEmission(true);
+        conf.setFeatureFlags(List.of("unrecognized_flag"));
+        assertFalse(TraceGate.isEnabled(conf));
+    }
+
+    @Test
+    public void explicitFlagEnablesTrace() {
+        AppConfiguration conf = new AppConfiguration();
+        conf.setFeatureFlags(List.of("trace_emission"));
         assertTrue(TraceGate.isEnabled(conf));
+    }
+
+    @Test
+    public void legacyPropertyIsIgnoredWhenLoadingConfiguration() throws Exception {
+        ObjectMapper mapper = new ObjectMapper();
+        AppConfiguration withoutFlag = mapper.readValue("{\"enabledTraceEmission\":true}", AppConfiguration.class);
+        AppConfiguration withFlag = mapper.readValue(
+                "{\"enabledTraceEmission\":false,\"featureFlags\":[\"trace_emission\"]}", AppConfiguration.class);
+
+        assertFalse(TraceGate.isEnabled(withoutFlag));
+        assertTrue(TraceGate.isEnabled(withFlag));
     }
 
     @Test

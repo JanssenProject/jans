@@ -31,6 +31,7 @@ import org.json.JSONException;
 import org.json.JSONObject;
 import org.slf4j.Logger;
 
+import java.time.Instant;
 import java.util.Date;
 import java.util.List;
 import java.util.Map;
@@ -107,6 +108,7 @@ public class IdJagValidatorService {
             verifyAudience(jwt, executionContext);
             verifyClientId(jwt, client, executionContext);
             verifyExpiration(jwt, executionContext);
+            verifyAuthenticationAge(jwt, executionContext);
             verifyAuthorizationDetailsIfPresent(jwt, executionContext);
             verifyNotReplayed(jwt, executionContext);
 
@@ -229,6 +231,21 @@ public class IdJagValidatorService {
         final Date exp = jwt.getClaims().getClaimAsDate(JwtClaimName.EXPIRATION_TIME);
         if (exp == null || exp.before(new Date())) {
             final String msg = "ID-JAG is expired or 'exp' claim is absent.";
+            log.debug(msg);
+            throw new WebApplicationException(response(error(400, TokenErrorResponseType.INVALID_GRANT, msg), executionContext.getAuditLog()));
+        }
+    }
+
+    private void verifyAuthenticationAge(Jwt jwt, ExecutionContext executionContext) {
+        final int maxAge = appConfiguration.getIdJagMaxAuthAge();
+        if (maxAge == 0) {
+            return;
+        }
+
+        final Long authTime = jwt.getClaims().getClaimAsLong(JwtClaimName.AUTHENTICATION_TIME);
+        final long now = Instant.now().getEpochSecond();
+        if (authTime == null || authTime < now - maxAge || authTime > now) {
+            final String msg = "ID-JAG 'auth_time' must be a timestamp within the configured maximum authentication age.";
             log.debug(msg);
             throw new WebApplicationException(response(error(400, TokenErrorResponseType.INVALID_GRANT, msg), executionContext.getAuditLog()));
         }

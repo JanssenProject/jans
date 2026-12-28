@@ -47,8 +47,7 @@ public class TraceEmitterTest {
         conf = new AppConfiguration();
         conf.setIssuer("https://idp.example.org");
         conf.setTokenEndpoint("https://idp.example.org/jans-auth/restv1/token");
-        conf.setFeatureFlags(new ArrayList<>(List.of("trace_emission")));
-        conf.setEnabledTraceEmission(true);
+        conf.setFeatureFlags(List.of("trace_emission"));
         conf.setTraceProducerId("jans-auth");
         conf.setTraceEndpoint("https://lock.example.org/jans-lock/api/v1/audit/trace");
         conf.setTraceSigningKey(dir.resolve("trace.bcfks").toString());
@@ -83,14 +82,14 @@ public class TraceEmitterTest {
 
     @Test
     public void featureFlagOffQueuesNothing() {
-        conf.setFeatureFlags(new ArrayList<>(List.of("ssa")));
+        conf.setFeatureFlags(List.of("ssa"));
         assertFalse(emitter.emit(content()));
         assertTrue(queued.isEmpty());
     }
 
     @Test
-    public void switchOffQueuesNothing() {
-        conf.setEnabledTraceEmission(false);
+    public void emptyFeatureFlagsQueueNothing() {
+        conf.setFeatureFlags(List.of());
         assertFalse(emitter.emit(content()));
         assertTrue(queued.isEmpty());
     }
@@ -116,7 +115,7 @@ public class TraceEmitterTest {
     @Test
     public void disabledBeforeSigningDropsRecord() {
         assertTrue(emitter.emit(content()));
-        conf.setEnabledTraceEmission(false);
+        conf.setFeatureFlags(List.of());
         queued.get(0).run();
 
         assertTrue(transport.delivered.isEmpty());
@@ -204,10 +203,9 @@ public class TraceEmitterTest {
     @Test
     public void liveSettingsAreNullWhileEmissionIsDisabled() {
         assertEquals(emitter.liveSettings(), TraceSettings.of(conf));
-        conf.setEnabledTraceEmission(false);
+        conf.setFeatureFlags(List.of());
         assertNull(emitter.liveSettings());
-        conf.setEnabledTraceEmission(true);
-        conf.setFeatureFlags(new ArrayList<>(List.of("identity_assertion_authz_grant")));
+        conf.setFeatureFlags(List.of("identity_assertion_authz_grant"));
         assertNull(emitter.liveSettings());
     }
 

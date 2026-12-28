@@ -35,6 +35,8 @@ import java.util.Map;
 @ApplicationScoped
 public class AuthenticationTraceSupport {
 
+    public static final String AUTHENTICATION_RECORD_ID = "trace_auth_record_id";
+
     private static final String CLIENT_ID_ATTRIBUTE = "client_id";
     private static final String ACR_VALUES_ATTRIBUTE = "acr_values";
     private static final String SID_CLAIM = "sid";
@@ -80,18 +82,31 @@ public class AuthenticationTraceSupport {
      */
     public PendingAuthentication prepare(SessionId session) {
         if (session == null || session.getState() != SessionIdState.AUTHENTICATED || StringUtils.isBlank(session.getUserDn())
-                || session.getSessionAttributes() == null || session.getAuthenticationTime() == null || !hooks.isEnabled()) {
+                || session.getSessionAttributes() == null || session.getAuthenticationTime() == null) {
+            return null;
+        }
+        final Map<String, String> attributes = session.getSessionAttributes();
+        attributes.remove(AUTHENTICATION_RECORD_ID);
+        if (!hooks.isEnabled()) {
             return null;
         }
         final AuthenticationTraceData data = authenticationData(session);
         if (data == null) {
             return null;
         }
-        final String recordId = hooks.prepareAuthentication(session.getSessionAttributes(), session.getAuthenticationTime());
+        final String recordId = hooks.prepareAuthentication(attributes, session.getAuthenticationTime());
         if (StringUtils.isBlank(recordId)) {
             return null;
         }
+        attributes.put(AUTHENTICATION_RECORD_ID, recordId);
         return new PendingAuthentication(data.setRecordId(recordId));
+    }
+
+    public static String getAuthenticationRecordId(SessionId session) {
+        if (session == null || session.getState() != SessionIdState.AUTHENTICATED) {
+            return null;
+        }
+        return session.getSessionAttributes().get(AUTHENTICATION_RECORD_ID);
     }
 
     /**
@@ -171,17 +186,17 @@ public class AuthenticationTraceSupport {
             log.debug("id_token without sid or jti, binding 1 not stored");
             return null;
         }
-        final SessionId session = sessionIdService.getSessionByDn(grant.getSessionDn(), true);
-        if (session == null) {
-            log.debug("No session for id_token {}, binding 1 not stored", jti);
+        final String recordId = grant.getAuthenticationRecordId();
+        if (StringUtils.isBlank(recordId)) {
+            log.debug("No authentication record for id_token {}, binding 1 not stored", jti);
             return null;
         }
         return new IdTokenTraceData()
                 .setJti(jti)
                 .setSessionId(sid)
                 .setAuthenticationTime(grant.getAuthenticationTime())
-                .setExpirationTime(jwr.getClaims().getClaimAsDate(JwtClaimName.EXPIRATION_TIME))
-                .setSessionAttributes(session.getSessionAttributes());
+                .setRecordId(recordId)
+                .setExpirationTime(jwr.getClaims().getClaimAsDate(JwtClaimName.EXPIRATION_TIME));
     }
 
     private static String acrOf(Map<String, String> attributes) {

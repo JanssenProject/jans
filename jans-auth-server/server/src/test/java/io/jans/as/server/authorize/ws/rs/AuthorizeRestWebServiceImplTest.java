@@ -2,14 +2,17 @@ package io.jans.as.server.authorize.ws.rs;
 
 import com.google.common.collect.Lists;
 import com.google.common.collect.Sets;
+import io.jans.as.common.model.common.User;
 import io.jans.as.common.model.registration.Client;
 import io.jans.as.common.model.session.SessionId;
 import io.jans.as.common.util.RedirectUri;
 import io.jans.as.model.common.Prompt;
 import io.jans.as.model.common.ResponseType;
 import io.jans.as.model.common.ScopeConstants;
+import io.jans.as.model.config.Constants;
 import io.jans.as.model.configuration.AppConfiguration;
 import io.jans.as.model.error.ErrorResponseFactory;
+import io.jans.as.model.jwt.JwtClaimName;
 import io.jans.as.server.audit.ApplicationAuditLogger;
 import io.jans.as.server.ciba.CIBAPingCallbackService;
 import io.jans.as.server.ciba.CIBAPushTokenDeliveryService;
@@ -22,7 +25,9 @@ import io.jans.as.server.service.ciba.CibaRequestService;
 import io.jans.as.server.service.external.ExternalCreateUserService;
 import io.jans.as.server.service.external.ExternalPostAuthnService;
 import io.jans.as.server.service.external.ExternalUpdateTokenService;
+import io.jans.util.OxConstants;
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.ws.rs.HttpMethod;
 import org.jboss.resteasy.spi.NoLogWebApplicationException;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
@@ -36,6 +41,8 @@ import io.jans.as.model.common.ResponseMode;
 
 import java.lang.reflect.Method;
 import java.util.Date;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.Set;
 
 import static org.mockito.ArgumentMatchers.any;
@@ -324,6 +331,32 @@ public class AuthorizeRestWebServiceImplTest {
         authorizeRestWebService.validatePkceIfNeeded(authzRequest, client, null);
 
         verify(authorizeRestWebServiceValidator).validatePkce("challenge", "S256", authzRequest.getRedirectUriResponse(), client);
+    }
+
+    @Test
+    public void ifUserIsNull_whenPromptNoneFilterSucceeds_resolvesAcrBeforeSessionCreation() throws Exception {
+        String userDn = "uid=alice,ou=people";
+        AuthzRequest authzRequest = new AuthzRequest();
+        authzRequest.setPrompt("none");
+        authzRequest.setHttpRequest(servletRequest);
+        authzRequest.setHttpMethod(HttpMethod.POST);
+        when(servletRequest.getParameterMap()).thenReturn(Map.of("client_id", new String[]{"client"}));
+        when(authenticationFilterService.isEnabled()).thenReturn(true);
+        Map<String, String> requestAttributes = Map.of("client_id", "client");
+        when(authenticationFilterService.processAuthenticationFilters(requestAttributes)).thenReturn(userDn);
+        when(requestParameterService.getAllowedParameters(requestAttributes)).thenReturn(new HashMap<>(requestAttributes));
+        SessionId session = new SessionId();
+        session.setUserDn(userDn);
+        Map<String, String> sessionAttributes = Map.of("client_id", "client", Constants.PROMPT, "none",
+                JwtClaimName.AUTHENTICATION_CONTEXT_CLASS_REFERENCE, OxConstants.SCRIPT_TYPE_INTERNAL_RESERVED_NAME);
+        when(sessionIdService.generateAuthenticatedSessionId(servletRequest, userDn, sessionAttributes)).thenReturn(session);
+        when(userService.getUserByDnSilently(userDn)).thenReturn(new User());
+
+        Method method = AuthorizeRestWebServiceImpl.class.getDeclaredMethod("ifUserIsNull", AuthzRequest.class);
+        method.setAccessible(true);
+        method.invoke(authorizeRestWebService, authzRequest);
+
+        verify(cookieService).createSessionIdCookie(session, servletRequest, null, false);
     }
 
     private void invokeAddResponseParameterIss(RedirectUri redirectUri, ResponseMode responseMode) throws Exception {

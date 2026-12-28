@@ -81,15 +81,15 @@ public class AuthTraceServiceImplTest {
     }
 
     @Test
-    public void onIdTokenIssued_storesBindingToMatchingAuthentication() {
+    public void onIdTokenIssued_storesDistinctBindingsForAuthenticationsInSameSecond() {
         Map<String, String> attributes = new HashMap<>();
         Date firstLogin = new Date(1_700_000_000_000L);
-        Date secondLogin = new Date(1_700_000_100_000L);
+        Date secondLogin = new Date(1_700_000_000_500L);
         String first = service.prepareAuthentication(attributes, firstLogin);
         String second = service.prepareAuthentication(attributes, secondLogin);
 
-        service.onIdTokenIssued(idToken("jti-1", firstLogin, attributes));
-        service.onIdTokenIssued(idToken("jti-2", secondLogin, attributes));
+        service.onIdTokenIssued(idToken("jti-1", firstLogin, first));
+        service.onIdTokenIssued(idToken("jti-2", secondLogin, second));
 
         ObjectNode binding = store.getIdTokenBinding(ISSUER, "jti-1");
         assertEquals(binding.get("record_id").asText(), first);
@@ -103,16 +103,16 @@ public class AuthTraceServiceImplTest {
     public void onIdTokenIssued_ttlFollowsIdTokenExpiration() {
         Map<String, String> attributes = new HashMap<>();
         Date login = new Date();
-        service.prepareAuthentication(attributes, login);
+        String recordId = service.prepareAuthentication(attributes, login);
 
-        service.onIdTokenIssued(idToken("jti-1", login, attributes).setExpirationTime(new Date(System.currentTimeMillis() + 300_000L)));
+        service.onIdTokenIssued(idToken("jti-1", login, recordId).setExpirationTime(new Date(System.currentTimeMillis() + 300_000L)));
 
         assertTrue(cache.lastTtl >= 358 && cache.lastTtl <= 360, "ttl " + cache.lastTtl);
     }
 
     @Test
     public void onIdTokenIssued_noBindingWithoutMatchingAuthentication() {
-        service.onIdTokenIssued(idToken("jti-1", new Date(), new HashMap<>()));
+        service.onIdTokenIssued(idToken("jti-1", new Date(), ""));
         service.onIdTokenIssued(idToken("jti-2", new Date(), null));
         service.onIdTokenIssued(null);
 
@@ -125,9 +125,9 @@ public class AuthTraceServiceImplTest {
         assertEquals(AuthTraceServiceImpl.bindingTtl(new Date(0L), 3600), 60);
     }
 
-    private static IdTokenTraceData idToken(String jti, Date authTime, Map<String, String> attributes) {
+    private static IdTokenTraceData idToken(String jti, Date authTime, String recordId) {
         return new IdTokenTraceData().setJti(jti).setSessionId("sid-1").setAuthenticationTime(authTime)
-                .setSessionAttributes(attributes);
+                .setRecordId(recordId);
     }
 
     static final class RecordingEmitter extends TraceEmitter {

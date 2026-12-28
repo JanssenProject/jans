@@ -19,7 +19,7 @@ import java.util.Map;
 public interface AuthTraceService {
 
     /**
-     * @return true when the trace_emission feature flag and enabledTraceEmission are both on
+     * @return true when trace_emission is listed in featureFlags and the producer is ready
      */
     boolean isEnabled();
 
