@@ -83,7 +83,7 @@ func (c *Cedarling) Authorize(request RequestUnsigned) (AuthorizeResult, error) 
 	if err != nil {
 		return AuthorizeResult{}, err
 	}
-	result := internal.CallAuthorizeUnsigned(c.instance_id, unsafeString(request_json))
+	result := internal.CallAuthorize(c.instance_id, unsafeString(request_json))
 	err = result.Error()
 	if err != nil {
 		return AuthorizeResult{}, err
@@ -132,7 +132,7 @@ func (c *Cedarling) AuthorizeBatch(request BatchAuthorizeUnsignedRequest) (Batch
 	if err != nil {
 		return BatchAuthorizeUnsignedResponse{}, err
 	}
-	result := internal.CallAuthorizeUnsignedBatch(c.instance_id, unsafeString(request_json))
+	result := internal.CallAuthorizeBatch(c.instance_id, unsafeString(request_json))
 	if err = result.Error(); err != nil {
 		return BatchAuthorizeUnsignedResponse{}, err
 	}
