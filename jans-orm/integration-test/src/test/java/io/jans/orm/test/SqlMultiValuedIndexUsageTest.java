@@ -195,13 +195,13 @@ public class SqlMultiValuedIndexUsageTest extends BaseOrmTest {
 		String value = String.format("[\"%s\"]", deviceSecret1);
 
 		if (mysql) {
-			String sql = String.format("EXPLAIN SELECT 1 FROM `%s`.`jansSessId` WHERE JSON_CONTAINS(`deviceSecret`->>'$', CAST(? AS JSON))", schema);
+			String sql = String.format("SELECT 1 FROM `%s`.`jansSessId` WHERE JSON_CONTAINS(`deviceSecret`->>'$', CAST(? AS JSON))", schema);
 			String plan = explain(sql, Arrays.asList(value));
 			for (String indexName : indexNames) {
 				assertFalse(plan.contains(indexName), "The ->> form uses the index " + indexName + ": " + plan);
 			}
 		} else {
-			String sql = String.format("EXPLAIN (FORMAT JSON) SELECT 1 FROM \"%s\".\"jansSessId\" WHERE jsonb_path_query_array(\"deviceSecret\", '$[*]') @> ?::jsonb", schema);
+			String sql = String.format("SELECT 1 FROM \"%s\".\"jansSessId\" WHERE jsonb_path_query_array(\"deviceSecret\", '$[*]') @> ?::jsonb", schema);
 			String plan = explain(sql, Arrays.asList(value));
 			for (String indexName : indexNames) {
 				assertFalse(plan.contains("\"" + indexName + "\""), "The expression form uses the index " + indexName + ": " + plan);
@@ -213,7 +213,7 @@ public class SqlMultiValuedIndexUsageTest extends BaseOrmTest {
 		assertNotNull(bindings, "The ORM did not execute a filter statement for " + column);
 
 		List<String> indexNames = findSetupIndexNames(table, column);
-		String plan = explain((mysql ? "EXPLAIN " : "EXPLAIN (FORMAT JSON) ") + bindings.getSQL(), bindings.getNullFriendlyBindings());
+		String plan = explain(bindings.getSQL(), bindings.getNullFriendlyBindings());
 
 		boolean used = false;
 		for (String indexName : indexNames) {
@@ -264,6 +264,8 @@ public class SqlMultiValuedIndexUsageTest extends BaseOrmTest {
 	 * Returns the plan as text: MySQL possible_keys and key of every row, PostgreSQL the JSON plan.
 	 */
 	private String explain(String sql, List<Object> bindings) throws Exception {
+		// MySQL can default to TREE, which omits the possible_keys and key columns.
+		String prefix = mysql ? "EXPLAIN FORMAT=TRADITIONAL " : "EXPLAIN (FORMAT JSON) ";
 		StringBuilder plan = new StringBuilder();
 		try (Connection connection = sqlEntryManager.getOperationService().getConnection()) {
 			if (!mysql) {
@@ -274,7 +276,7 @@ public class SqlMultiValuedIndexUsageTest extends BaseOrmTest {
 			}
 
 			try {
-				try (PreparedStatement statement = connection.prepareStatement(sql)) {
+				try (PreparedStatement statement = connection.prepareStatement(prefix + sql)) {
 					for (int i = 0; i < bindings.size(); i++) {
 						statement.setObject(i + 1, bindings.get(i));
 					}
