@@ -92,6 +92,8 @@ public final class TraceChainState {
     private String prevRecordHash;
     private String chainLinkPrevious;
     private String pendingGenesis;
+    private String pendingDestination;
+    private String pendingKeyId;
 
     /**
      * @param stateFile file that holds the chain state for this node
@@ -137,6 +139,10 @@ public final class TraceChainState {
      * @throws IllegalStateException if signing or persisting fails; the chain does not advance
      */
     public synchronized ObjectNode signAndAdvance(ObjectNode unsigned) {
+        return signAndAdvance(unsigned, null);
+    }
+
+    synchronized ObjectNode signAndAdvance(ObjectNode unsigned, String destination) {
         if (pendingGenesis != null) {
             throw new IllegalStateException("TRACE genesis is awaiting delivery");
         }
@@ -161,6 +167,8 @@ public final class TraceChainState {
 
         // Checkpoint the exact wire representation and the next sequence together.
         String genesis = nextSequence == 1 && !preRegistered ? signed.toString() : null;
+        pendingDestination = destination;
+        pendingKeyId = text(signed, TraceEnvelope.FIELD_KID);
         persist(chainId, nextSequence + 1, digest, null, genesis);
         pendingGenesis = genesis;
         nextSequence++;
@@ -171,6 +179,20 @@ public final class TraceChainState {
 
     public synchronized String getPendingGenesis() {
         return pendingGenesis;
+    }
+
+    synchronized boolean matchesDestination(String destination) {
+        return destination.equals(pendingDestination);
+    }
+
+    synchronized boolean recoverRejectedGenesis(String currentKeyId) {
+        if (preRegistered || pendingGenesis == null || pendingKeyId == null || pendingKeyId.equals(currentKeyId)) {
+            return false;
+        }
+        // Lock may never have registered the previous chain, so a link to it could be invalid.
+        startChain(null);
+        pendingGenesis = null;
+        return true;
     }
 
     public synchronized void acknowledgeGenesis() {
@@ -295,6 +317,8 @@ public final class TraceChainState {
                 if (chainId.equals(text(chain, PRODUCER_CHAIN_ID)) && chain.path(SEQUENCE_NUMBER).asLong() == 1
                         && ZERO_HASH.equals(text(chain, PREV_RECORD_HASH))
                         && prevRecordHash.equals(TraceHashes.sha256Prefixed(TraceCanonicalizer.canonicalBytes(genesis)))) {
+                    pendingDestination = text(saved, "pending_destination");
+                    pendingKeyId = text(genesis, TraceEnvelope.FIELD_KID);
                     return wireRecord;
                 }
             }
@@ -315,6 +339,9 @@ public final class TraceChainState {
         }
         if (genesis != null) {
             state.put(PENDING_GENESIS, genesis);
+            if (pendingDestination != null) {
+                state.put("pending_destination", pendingDestination);
+            }
         }
         try {
             writer.write(stateFile, MAPPER.writeValueAsBytes(state));

@@ -107,6 +107,12 @@ public class RedisClusterProvider extends AbstractRedisProvider {
     }
 
     @Override
+    public boolean replace(int expirationInSeconds, String key, Object object) {
+        return "OK".equals(pool.set(key.getBytes(), SerializationUtils.serialize((Serializable) object),
+                redis.clients.jedis.params.SetParams.setParams().xx().ex(expirationInSeconds)));
+    }
+
+    @Override
     public void put(int expirationInSeconds, String key, Object object) {
         String status = pool.setex(key.getBytes(), expirationInSeconds, SerializationUtils.serialize((Serializable) object));
         LOG.trace("put - key: " + key + ", status: " + status);

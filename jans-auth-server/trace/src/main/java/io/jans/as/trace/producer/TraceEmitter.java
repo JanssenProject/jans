@@ -6,6 +6,7 @@
 
 package io.jans.as.trace.producer;
 
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.security.PrivateKey;
 import java.time.Clock;
@@ -188,15 +189,27 @@ public class TraceEmitter {
                 return;
             }
             failedSettings.set(null);
+            String destination = TraceHashes.sha256Hex((queuedUnder.getLockDiscoveryUrl() + "\n" + endpoint)
+                    .getBytes(StandardCharsets.UTF_8));
             String pendingGenesis = current.chainState.getPendingGenesis();
             if (pendingGenesis != null) {
+                if (!current.chainState.matchesDestination(destination)) {
+                    LOG.error("TRACE pending genesis has an unknown or different Lock destination. Restore the original "
+                            + "destination or provision a separate chain state before sending records.");
+                    return;
+                }
                 TraceLockTransport.Outcome replay = transport.deliver(endpoint, pendingGenesis, queuedUnder, this::liveSettings);
-                if (replay != TraceLockTransport.Outcome.ACCEPTED) {
+                if (replay == TraceLockTransport.Outcome.ACCEPTED) {
+                    current.chainState.acknowledgeGenesis();
+                } else if (replay == TraceLockTransport.Outcome.REJECTED && queuedUnder.equals(liveSettings())
+                        && current.chainState.recoverRejectedGenesis(queuedUnder.getKeyAlias())) {
+                    LOG.warn("Lock rejected the pending genesis signed with a previous key. Starting independent TRACE chain {}",
+                            current.chainState.getChainId());
+                } else {
                     LOG.error("TRACE record {} not delivered: the pending genesis is awaiting delivery to Lock ({})",
                             content.getRecordId(), replay);
                     return;
                 }
-                current.chainState.acknowledgeGenesis();
             }
             if (!queuedUnder.equals(liveSettings())) {
                 return;
@@ -204,7 +217,7 @@ public class TraceEmitter {
 
             ObjectNode unsigned = TraceEnvelope.build(content, queuedUnder.getProducerId(), queuedUnder.getProducerId(),
                     queuedUnder.getKeyAlias(), clock);
-            ObjectNode signed = current.chainState.signAndAdvance(unsigned);
+            ObjectNode signed = current.chainState.signAndAdvance(unsigned, destination);
             TraceLockTransport.Outcome result = transport.deliver(endpoint, signed.toString(), queuedUnder, this::liveSettings);
             if (result == TraceLockTransport.Outcome.ACCEPTED) {
                 current.chainState.acknowledgeGenesis();

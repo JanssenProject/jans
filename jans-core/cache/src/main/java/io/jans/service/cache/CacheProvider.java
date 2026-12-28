@@ -29,6 +29,8 @@ public abstract class CacheProvider<T> implements CacheInterface {
      */
     public abstract Object get(String key);
 
+    public abstract boolean replace(int expirationInSeconds, String key, Object object);
+
     public abstract void put(int expirationInSeconds, String key, Object object);
 
     /**

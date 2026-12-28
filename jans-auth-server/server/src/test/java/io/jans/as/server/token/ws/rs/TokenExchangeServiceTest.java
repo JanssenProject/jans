@@ -124,10 +124,25 @@ public class TokenExchangeServiceTest {
 
         when(sessionIdService.getSessionByDn("sessionDn")).thenReturn(sessionId);
 
+        when(sessionIdService.updateSessionId(sessionId, false, true, true)).thenReturn(true);
         final String deviceSecret = tokenExchangeService.createNewDeviceSecret("sessionDn", client, "openid device_sso");
 
         assertNotEmpty(deviceSecret);
         assertTrue(sessionId.getDeviceSecrets().contains(deviceSecret));
+    }
+
+    @Test
+    public void failedSessionUpdateDoesNotIssueDeviceSecret() {
+        SessionId session = new SessionId();
+        Client client = new Client();
+        client.setGrantTypes(new GrantType[]{GrantType.TOKEN_EXCHANGE});
+        when(sessionIdService.getSessionByDn("sessionDn")).thenReturn(session);
+        assertNull(tokenExchangeService.createNewDeviceSecret("sessionDn", client, "device_sso"));
+        assertTrue(session.getDeviceSecrets().isEmpty());
+        session.getDeviceSecrets().add("previous");
+        assertNull(tokenExchangeService.rotateDeviceSecret(session, "previous", true));
+        assertEquals(session.getDeviceSecrets().size(), 1);
+        assertTrue(session.getDeviceSecrets().contains("previous"));
     }
 
     @Test
@@ -150,6 +165,7 @@ public class TokenExchangeServiceTest {
         SessionId sessionId = new SessionId();
         sessionId.getDeviceSecrets().add("a");
 
+        when(sessionIdService.updateSessionId(sessionId, false, true, true)).thenReturn(true);
         final String newDeviceSecret = tokenExchangeService.rotateDeviceSecret(sessionId, "a");
         assertTrue(StringUtils.isNotBlank(newDeviceSecret) && !"a".equals(sessionId.getDeviceSecrets().get(0)));
         assertFalse(sessionId.getDeviceSecrets().contains("a"));

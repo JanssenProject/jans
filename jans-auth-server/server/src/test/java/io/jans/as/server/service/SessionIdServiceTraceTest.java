@@ -11,6 +11,9 @@ import io.jans.as.server.model.exception.InvalidSessionStateException;
 import io.jans.as.server.service.external.ExternalApplicationSessionService;
 import io.jans.as.server.service.trace.AuthenticationTraceSupport;
 import io.jans.as.server.service.trace.AuthenticationTraceSupport.PendingAuthentication;
+import io.jans.service.CacheService;
+import io.jans.service.LocalCacheService;
+import io.jans.service.cache.InMemoryCacheProvider;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import io.jans.util.security.SecurityProviderUtility;
@@ -30,6 +33,10 @@ import java.util.HashMap;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.Mockito.doCallRealMethod;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
@@ -74,6 +81,12 @@ class SessionIdServiceTraceTest {
 
     @Mock
     private CookieService cookieService;
+
+    @Mock
+    private CacheService cacheService;
+
+    @Mock
+    private LocalCacheService localCacheService;
 
     @Spy
     @InjectMocks
@@ -204,6 +217,81 @@ class SessionIdServiceTraceTest {
         verify(sessionIdService, never()).remove(original);
         verify(cookieService, never()).createSessionIdCookie(any(), any(), any(), anyBoolean());
         verify(authenticationTraceSupport, never()).emit(any(), any());
+    }
+
+    @Test
+    void failedCleanupInvalidatesReplacementBeforeRetry() {
+        stubRopcRotation();
+        SessionId original = unauthenticatedSession();
+        User user = new User();
+        user.setDn(USER_DN);
+        doReturn(false, false, true).when(sessionIdService).remove(any(SessionId.class));
+        assertThrows(InvalidSessionStateException.class, () -> sessionIdService.authenticateRopcSession(
+                request, mock(HttpServletResponse.class), original, user, "ropc-script"));
+        var replacement = org.mockito.ArgumentCaptor.forClass(SessionId.class);
+        verify(sessionIdService).updateSessionId(replacement.capture(), eq(false), eq(true), eq(true));
+        assertEquals(SessionIdState.UNAUTHENTICATED, replacement.getValue().getState());
+        assertTrue(replacement.getValue().getUserDn().isEmpty());
+        verify(sessionIdService, org.mockito.Mockito.times(2)).remove(replacement.getValue());
+    }
+
+    private SessionId cachedSession() {
+        stubRopcRotation();
+        when(appConfiguration.getSessionIdPersistInCache()).thenReturn(true);
+        when(appConfiguration.getSessionIdLifetime()).thenReturn(3600);
+        doCallRealMethod().when(sessionIdService).persistSessionId(any(), eq(true));
+        doCallRealMethod().when(sessionIdService).remove(any(SessionId.class));
+        SessionId original = unauthenticatedSession();
+        original.setState(SessionIdState.AUTHENTICATED);
+        original.setDn("sid=internal,ou=sessions,o=jans");
+        original.setCreationDate(new Date());
+        return original;
+    }
+
+    @Test
+    void silentCacheWriteFailureKeepsOriginal() {
+        SessionId original = cachedSession();
+        User user = new User();
+        user.setDn(USER_DN);
+        HttpServletResponse response = mock(HttpServletResponse.class);
+        assertThrows(InvalidSessionStateException.class,
+                () -> sessionIdService.authenticateRopcSession(request, response, original, user, "ropc-script"));
+        verify(cacheService).put(anyInt(), anyString(), any(SessionId.class));
+        verify(cacheService, never()).remove(original.getDn());
+        verify(cookieService, never()).createSessionIdCookie(any(), any(), any(), anyBoolean());
+        verify(authenticationTraceSupport, never()).emit(any(), any());
+    }
+
+    @Test
+    void staleCopyCannotRecreateRetiredCacheEntry() {
+        SessionId original = cachedSession();
+        InMemoryCacheProvider cache = new InMemoryCacheProvider();
+        cache.configure(null);
+        cache.create();
+        cache.put(3600, original.getDn(), original);
+        when(cacheService.get(anyString())).thenAnswer(call -> cache.get(call.getArgument(0)));
+        doAnswer(call -> {
+            cache.put(call.getArgument(0), call.getArgument(1), call.getArgument(2));
+            return null;
+        }).when(cacheService).put(anyInt(), anyString(), any());
+        doAnswer(call -> {
+            cache.remove(call.getArgument(0));
+            return null;
+        }).when(cacheService).remove(anyString());
+        when(cacheService.replace(anyInt(), anyString(), any())).thenAnswer(call ->
+                cache.replace(call.getArgument(0), call.getArgument(1), call.getArgument(2)));
+        doCallRealMethod().when(sessionIdService).updateSessionId(any(), anyBoolean(), anyBoolean(), anyBoolean());
+        SessionId stale = org.apache.commons.lang3.SerializationUtils.clone(sessionIdService.getSessionByDn(original.getDn()));
+        assertTrue(sessionIdService.updateSessionId(original, false, true, true));
+        User user = new User();
+        user.setDn(USER_DN);
+        SessionId active = sessionIdService.authenticateRopcSession(request, mock(HttpServletResponse.class),
+                original, user, "ropc-script").getFirst();
+
+        assertFalse(sessionIdService.updateSessionId(stale, false, true, true));
+        verify(cacheService).replace(anyInt(), eq(original.getDn()), org.mockito.ArgumentMatchers.same(stale));
+        assertNull(sessionIdService.getSessionByDn(original.getDn()));
+        assertSame(active, sessionIdService.getSessionByDn(active.getDn()));
     }
 
     private void stubRopcRotation() {

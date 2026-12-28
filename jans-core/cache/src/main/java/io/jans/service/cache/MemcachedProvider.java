@@ -125,6 +125,12 @@ public class MemcachedProvider extends AbstractCacheProvider<MemcachedClient> {
     }
 
     @Override
+    public boolean replace(int expirationInSeconds, String key, Object object) {
+        int expiration = expirationInSeconds > 0 ? expirationInSeconds : memcachedConfiguration.getDefaultPutExpiration();
+        return client.replace(key, expiration, object).getStatus().isSuccess();
+    }
+
+    @Override
     public void put(int expirationInSeconds, String key, Object object) {
         try {
             int expiration = expirationInSeconds > 0 ? expirationInSeconds : memcachedConfiguration.getDefaultPutExpiration();

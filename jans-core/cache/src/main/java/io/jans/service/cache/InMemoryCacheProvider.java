@@ -83,6 +83,16 @@ public class InMemoryCacheProvider extends AbstractCacheProvider<ExpiringMap> {
     }
 
     @Override
+    public boolean replace(int expirationInSeconds, String key, Object object) {
+        if (map.replace(key, object) == null) {
+            return false;
+        }
+        int ttl = expirationInSeconds >= 0 ? expirationInSeconds : inMemoryConfiguration.getDefaultPutExpiration();
+        map.setExpiration(key, ttl, TimeUnit.SECONDS);
+        return true;
+    }
+
+    @Override
     public void put(int expirationInSeconds, String key, Object object) {
         // if key already exists and hash is the same for value then expiration time is
         // not updated

@@ -613,7 +613,13 @@ public class SessionIdService {
 
         synchronized (replacement) {
             if (!persistSessionId(replacement, true) || !remove(original)) {
-                remove(replacement);
+                if (!remove(replacement)) {
+                    replacement.setState(SessionIdState.UNAUTHENTICATED);
+                    replacement.setAuthenticationTime(null);
+                    replacement.setUserDn(null);
+                    updateSessionId(replacement, false, true, true);
+                    remove(replacement);
+                }
                 throw new InvalidSessionStateException("Could not rotate the authenticated session after ROPC.");
             }
             original.markReplaced();
@@ -715,10 +721,14 @@ public class SessionIdService {
                 log.trace("sessionIdAttributes: {}", sessionId.getPermissionGrantedMap());
                 if (isTrue(appConfiguration.getSessionIdPersistInCache())) {
                     cacheService.put(expiration.getSecond(), sessionId.getDn(), sessionId);
+                    SessionId stored = (SessionId) cacheService.get(sessionId.getDn());
+                    if (stored == null || !sessionId.getId().equals(stored.getId())) {
+                        return false;
+                    }
                 } else {
                     persistenceEntryManager.persist(sessionId);
+                    localCacheService.put(DEFAULT_LOCAL_CACHE_EXPIRATION, sessionId.getDn(), sessionId);
                 }
-                localCacheService.put(DEFAULT_LOCAL_CACHE_EXPIRATION, sessionId.getDn(), sessionId);
                 return true;
             }
         } catch (Exception e) {
@@ -781,7 +791,7 @@ public class SessionIdService {
                 if (isExpired(sessionId)) {
                     log.debug("Session id expired: {} by lifetime property, remove it.", sessionId.getId());
                     remove(sessionId); // expired
-                    update = false;
+                    return false;
                 }
 
                 if (update) {
@@ -842,11 +852,13 @@ public class SessionIdService {
         for (int i = 1; i <= MAX_MERGE_ATTEMPTS; i++) {
             try {
                 if (isTrue(appConfiguration.getSessionIdPersistInCache())) {
-                    cacheService.put(expiration.getSecond(), sessionId.getDn(), sessionId);
+                    if (!cacheService.replace(expiration.getSecond(), sessionId.getDn(), sessionId)) {
+                        throw new InvalidSessionStateException("Cached session no longer exists.");
+                    }
                 } else {
                     persistenceEntryManager.merge(sessionId);
+                    localCacheService.put(DEFAULT_LOCAL_CACHE_EXPIRATION, sessionId.getDn(), sessionId);
                 }
-                localCacheService.put(DEFAULT_LOCAL_CACHE_EXPIRATION, sessionId.getDn(), sessionId);
                 externalEvent(new SessionEvent(SessionEventType.UPDATED, sessionId));
                 return;
             } catch (EntryPersistenceException ex) {
@@ -923,7 +935,9 @@ public class SessionIdService {
             return null;
         }
 
-        final Object localCopy = localCacheService.get(dn);
+        // Another node may already have retired the ID in the shared cache.
+        final boolean cached = isTrue(appConfiguration.getSessionIdPersistInCache());
+        final Object localCopy = cached ? null : localCacheService.get(dn);
         if (localCopy instanceof SessionId) {
             if (isSessionValid((SessionId) localCopy)) {
                 return (SessionId) localCopy;
@@ -933,12 +947,10 @@ public class SessionIdService {
         }
 
         try {
-            final SessionId sessionId;
-            if (isTrue(appConfiguration.getSessionIdPersistInCache())) {
-                sessionId = (SessionId) cacheService.get(dn);
-            } else {
-                sessionId = persistenceEntryManager.find(SessionId.class, dn);
+            if (cached) {
+                return (SessionId) cacheService.get(dn);
             }
+            final SessionId sessionId = persistenceEntryManager.find(SessionId.class, dn);
             localCacheService.put(DEFAULT_LOCAL_CACHE_EXPIRATION, sessionId.getDn(), sessionId);
             return sessionId;
         } catch (Exception e) {
@@ -1048,6 +1060,10 @@ public class SessionIdService {
         try {
             if (isTrue(appConfiguration.getSessionIdPersistInCache())) {
                 cacheService.remove(sessionId.getDn());
+                if (cacheService.get(sessionId.getDn()) != null) {
+                    log.error("Session is still present after cache removal");
+                    return false;
+                }
             } else {
                 persistenceEntryManager.remove(sessionId.getDn(), SessionId.class);
             }

@@ -154,6 +154,14 @@ public class RedisShardedProvider extends AbstractRedisProvider {
     }
 
     @Override
+    public boolean replace(int expirationInSeconds, String key, Object object) {
+        try (final ShardedJedis jedis = pool.getResource()) {
+            return "OK".equals(jedis.getShard(key.getBytes()).set(key.getBytes(), SerializationUtils.serialize((Serializable) object),
+                    redis.clients.jedis.params.SetParams.setParams().xx().ex(expirationInSeconds)));
+        }
+    }
+
+    @Override
     public void put(int expirationInSeconds, String key, Object object) {
         ShardedJedis jedis = pool.getResource();
         try {

@@ -116,6 +116,11 @@ public class RedisProvider extends AbstractCacheProvider<AbstractRedisProvider> 
     }
 
     @Override
+    public boolean replace(int expirationInSeconds, String key, Object object) {
+        return redisProvider.replace(expirationInSeconds > 0 ? expirationInSeconds : defaultPutExpiration, key, object);
+    }
+
+    @Override
     public void put(int expirationInSeconds, String key, Object object) {
         redisProvider.put(expirationInSeconds > 0 ? expirationInSeconds : defaultPutExpiration, key, object);
     }

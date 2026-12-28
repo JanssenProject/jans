@@ -723,8 +723,10 @@ public class AuthorizeRestWebServiceImpl implements AuthorizeRestWebService {
         if (authzRequest.getPromptList().contains(Prompt.LOGIN)) {
 
             //  workaround for #1030 - remove only authenticated session, for set up acr we set it unauthenticated and then drop in AuthorizeAction
-            if (identity.getSessionId().getState() == SessionIdState.AUTHENTICATED) {
-                unauthenticateSession(authzRequest.getSessionId(), authzRequest.getHttpRequest(), authzRequest.isPromptFromJwt());
+            SessionId active = identity.getSessionId();
+            if (active != null && active.getState() == SessionIdState.AUTHENTICATED) {
+                unauthenticateSession(StringUtils.defaultIfBlank(active.getId(), authzRequest.getSessionId()),
+                        authzRequest.getHttpRequest(), authzRequest.isPromptFromJwt());
             }
             authzRequest.setSessionId(null);
             authzRequest.removePrompt(Prompt.LOGIN);

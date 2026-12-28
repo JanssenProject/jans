@@ -88,6 +88,11 @@ public abstract class BaseCacheService implements CacheInterface {
         }
     }
 
+    public boolean replace(int expirationInSeconds, String key, Object object) {
+        CacheProvider provider = getCacheProvider();
+        return provider != null && provider.replace(expirationInSeconds, addKeyPrefix(key, provider), object);
+    }
+
 	public void put(int expirationInSeconds, String key, Object object) {
     	CacheProvider cacheProvider = getCacheProvider();
     	if (cacheProvider == null) {

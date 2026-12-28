@@ -220,6 +220,49 @@ public class TraceEmitterTest {
     }
 
     @Test
+    public void pendingGenesisNeverMovesToAnotherDestination() {
+        emitter.delivery = Runnable::run;
+        transport.outcome = TraceLockTransport.Outcome.EXHAUSTED;
+        emitter.emit(content());
+        conf.setTraceLockDiscoveryUrl("https://other.example.org/discovery");
+        emitter.emit(content());
+        conf.setTraceLockDiscoveryUrl(DISCOVERY_URL);
+        emitter.endpointResolver = url -> ENDPOINT + "/other";
+        emitter.emit(content());
+        assertEquals(transport.delivered.size(), 1);
+    }
+
+    @Test
+    public void onlyPermanentRejectionAfterKeyChangeStartsIndependentChain() throws Exception {
+        emitter.delivery = Runnable::run;
+        transport.outcome = TraceLockTransport.Outcome.REJECTED;
+        emitter.emit(content());
+        emitter.emit(content());
+        String original = transport.delivered.get(0);
+        assertEquals(transport.delivered.get(1), original);
+        KeyPair replacement = TraceTestKeys.newKeyPair();
+        emitter.keySupplier = settings -> replacement.getPrivate();
+        conf.setTraceSigningKeyAlias("auth-trace-2");
+        transport.outcome = TraceLockTransport.Outcome.EXHAUSTED;
+        emitter.emit(content());
+        assertEquals(transport.delivered.size(), 3);
+        assertEquals(transport.delivered.get(2), original);
+        transport.outcome = TraceLockTransport.Outcome.REJECTED;
+        emitter.emit(content());
+        assertEquals(transport.delivered.get(3), original);
+        JsonNode fresh = MAPPER.readTree(transport.delivered.get(4));
+        assertEquals(fresh.path("kid").asText(), "auth-trace-2");
+        JsonNode chain = fresh.path("producer_chain");
+        assertEquals(chain.path("sequence_number").asLong(), 1L);
+        assertFalse(chain.has("chain_link"));
+        assertFalse(chain.path("producer_chain_id").equals(MAPPER.readTree(original).at("/producer_chain/producer_chain_id")));
+        transport.outcome = TraceLockTransport.Outcome.ACCEPTED;
+        emitter.emit(content());
+        assertEquals(transport.delivered.get(5), transport.delivered.get(4));
+        assertEquals(MAPPER.readTree(transport.delivered.get(6)).at("/producer_chain/sequence_number").asLong(), 2L);
+    }
+
+    @Test
     public void undeliveredNonGenesisRecordDoesNotStopChain() throws Exception {
         emitter.emit(content());
         queued.get(0).run();

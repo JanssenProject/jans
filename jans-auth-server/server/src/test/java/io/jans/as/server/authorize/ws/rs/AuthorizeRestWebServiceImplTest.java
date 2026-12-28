@@ -237,7 +237,7 @@ public class AuthorizeRestWebServiceImplTest {
         assertEquals(authzRequest.getSessionId(), "some_id");
     }
 
-    @Test(expectedExceptions = NoLogWebApplicationException.class)
+    @Test
     public void checkPromptLogin_whenDisablePromptLoginIsFalse_shouldClearSession() {
         AuthzRequest authzRequest = new AuthzRequest();
         authzRequest.setSessionId("some_id");
@@ -248,12 +248,20 @@ public class AuthorizeRestWebServiceImplTest {
 
         authzRequest.setRedirectUriResponse(new RedirectUriResponse(redirectUri, "", mock(HttpServletRequest.class), mock(ErrorResponseFactory.class)));
 
-        when(identity.getSessionId()).thenReturn(new SessionId());
+        SessionId active = new SessionId();
+        active.setId("rotated");
+        active.setState(SessionIdState.AUTHENTICATED);
+        when(identity.getSessionId()).thenReturn(active);
+        when(sessionIdService.getSessionId("rotated")).thenReturn(active);
+        when(sessionIdService.updateSessionId(active)).thenReturn(true);
         when(appConfiguration.getDisablePromptLogin()).thenReturn(false);
         when(appConfiguration.getIssuer()).thenReturn("http://as.com");
         when(servletRequest.getContextPath()).thenReturn("/path");
 
-        authorizeRestWebService.checkPromptLogin(authzRequest);
+        org.testng.Assert.expectThrows(NoLogWebApplicationException.class,
+                () -> authorizeRestWebService.checkPromptLogin(authzRequest));
+        verify(sessionIdService).updateSessionId(active);
+        verify(sessionIdService, never()).getSessionId("some_id");
         assertNull(authzRequest.getSessionId());
     }
 

@@ -100,6 +100,14 @@ public class RedisStandaloneProvider extends AbstractRedisProvider {
     }
 
     @Override
+    public boolean replace(int expirationInSeconds, String key, Object object) {
+        try (final Jedis jedis = pool.getResource()) {
+            return "OK".equals(jedis.set(key.getBytes(), SerializationUtils.serialize((Serializable) object),
+                    redis.clients.jedis.params.SetParams.setParams().xx().ex(expirationInSeconds)));
+        }
+    }
+
+    @Override
     public void put(int expirationInSeconds, String key, Object object) {
         Jedis jedis = pool.getResource();
 

@@ -159,10 +159,16 @@ public class NativePersistenceCacheProvider extends AbstractCacheProvider<Persis
 
         expirationInSeconds = expirationInSeconds > 0 ? expirationInSeconds : cacheConfiguration.getNativePersistenceConfiguration().getDefaultPutExpiration();
 
-        putImpl(key, object, creationDate, expirationInSeconds);
+        putImpl(key, object, creationDate, expirationInSeconds, false);
     }
 
-	private void putImpl(String key, Object object, Date creationDate, int expirationInSeconds) {
+    @Override
+    public boolean replace(int expirationInSeconds, String key, Object object) {
+        putImpl(key, object, new Date(), expirationInSeconds, true);
+        return true;
+    }
+
+    private void putImpl(String key, Object object, Date creationDate, int expirationInSeconds, boolean updateOnly) {
         Calendar expirationDate = Calendar.getInstance();
 		expirationDate.setTime(creationDate);
 		expirationDate.add(Calendar.SECOND, expirationInSeconds);
@@ -185,6 +191,11 @@ public class NativePersistenceCacheProvider extends AbstractCacheProvider<Persis
         entity.setCreationDate(creationDate);
         entity.setExpirationDate(expirationDate.getTime());
         entity.setDeletable(true);
+
+        if (updateOnly) {
+            entryManager.merge(entity);
+            return;
+        }
 
         try {
         	if (attemptUpdateBeforeInsert) {
