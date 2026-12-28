@@ -172,7 +172,9 @@ public class SqConnectionProviderPool {
 	private void open() throws ClassNotFoundException {
 		preloadJdbcDriver();
 
-		ConnectionFactory connectionFactory = new DriverManagerConnectionFactory(connectionUri, connectionProperties);
+		// For this pool the breaker only pauses failed attempts; it does not validate new connections.
+		ConnectionFactory connectionFactory = new CircuitBreakerConnectionFactory(
+				new DriverManagerConnectionFactory(connectionUri, connectionProperties));
 		PoolableConnectionFactory poolableConnectionFactory = new PoolableConnectionFactory(connectionFactory, null);
 		ObjectPool<PoolableConnection> objectPool = new GenericObjectPool<>(poolableConnectionFactory, objectPoolConfig);
 		poolableConnectionFactory.setPool(objectPool);

@@ -36,6 +36,7 @@ import io.jans.orm.exception.EntryPersistenceException;
 import io.jans.orm.exception.InvalidArgumentException;
 import io.jans.orm.exception.MappingException;
 import io.jans.orm.exception.operation.DuplicateEntryException;
+import io.jans.orm.exception.operation.EntryNotFoundException;
 import io.jans.orm.exception.operation.SearchException;
 import io.jans.orm.impl.BaseEntryManager;
 import io.jans.orm.impl.GenericKeyConverter;
@@ -434,7 +435,7 @@ public class SqlEntryManager extends BaseEntryManager<SqlOperationService> imple
             if (modifications.size() > 0) {
                 boolean result = getOperationService().updateEntry(toSQLKey(dn).getKey(), baseObjectClass, modifications);
                 if (!result) {
-                    throw new EntryPersistenceException(String.format(MESSAGE_FAILED_TO_UPDATE_ENTRY, dn));
+                    throw new EntryNotFoundException(String.format(MESSAGE_FAILED_TO_UPDATE_ENTRY, dn));
                 }
             }
         } catch (Exception ex) {
