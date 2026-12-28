@@ -22,6 +22,7 @@ from cedarling_python import Cedarling
 from cedarling_python import (
     EntityData,
     AuthorizeMultiIssuerRequest,
+    AuthorizeResultResponse,
     RequestUnsigned,
     AuthorizeOptions,
     MultiIssuerAuthorizeResult,
@@ -71,6 +72,23 @@ def resolve_trace_workload_id(
                 f"Ignoring TRACE workload id over {MAX_TRACE_WORKLOAD_ID_LENGTH} characters"
             )
     return DEFAULT_TRACE_WORKLOAD_ID
+
+
+def cedar_response(
+    authorize_result: MultiIssuerAuthorizeResult | AuthorizeResult,
+) -> AuthorizeResultResponse:
+    """Return the Cedar response of either result type, with any supported
+    cedarling-python version.
+
+    In cedarling-python up to 2.7.11, `AuthorizeResult.response` is an attribute,
+    while `MultiIssuerAuthorizeResult.response` is a method. In later versions it
+    is a method on both. Supporting both forms lets the sidecar upgrade the
+    binding without a code change. Once the minimum version in pyproject.toml is
+    above 2.7.11, replace this function with a plain `.response()` call.
+    """
+    response = authorize_result.response
+    # A method gives a bound method here, the old attribute gives the response.
+    return response() if callable(response) else response
 
 
 class CedarlingInstance:
@@ -132,11 +150,7 @@ class CedarlingInstance:
         report: str,
     ) -> _t.List[str]:
         result = []
-        if isinstance(authorize_response, MultiIssuerAuthorizeResult):
-            response = authorize_response.response()
-        else:
-            response = authorize_response.response
-        diagnostic = response.diagnostics
+        diagnostic = cedar_response(authorize_response).diagnostics
         if report == "reason":
             for reason in diagnostic.reason:
                 result.append(reason)
@@ -150,7 +164,7 @@ class CedarlingInstance:
     ) -> _t.List[str]:
         result = []
         if authorize_response is not None:
-            for reason in authorize_response.response().diagnostics.reason:
+            for reason in cedar_response(authorize_response).diagnostics.reason:
                 result.append(reason)
         return result
 

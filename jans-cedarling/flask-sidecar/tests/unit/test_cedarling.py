@@ -1,5 +1,6 @@
 import pytest
 import json
+from types import SimpleNamespace
 from unittest.mock import MagicMock
 
 from main.base.cedarling.cedarling import (
@@ -117,6 +118,34 @@ def test_authorize_exception_during_authorization(debug_response, expected_conte
     assert not decision.decision, "Expected decision to be false"
     assert decision.context == expected_context, (
         f"Expected context to match {expected_context}"
+    )
+
+
+CEDAR_RESPONSE = SimpleNamespace(
+    diagnostics=SimpleNamespace(
+        reason={"policy-1"}, errors=[SimpleNamespace(id="policy-2", error="failed")]
+    )
+)
+
+
+# Stubs cover both forms of `response` whatever cedarling-python is installed: the
+# attribute (AuthorizeResult up to 2.7.11) and the method (every other case).
+@pytest.mark.parametrize(
+    "response",
+    [
+        pytest.param(CEDAR_RESPONSE, id="attribute"),
+        pytest.param(lambda: CEDAR_RESPONSE, id="method"),
+    ],
+)
+def test_generate_report_supports_both_response_apis(response):
+    instance = CedarlingInstance()
+    authorize_result = SimpleNamespace(response=response)
+
+    assert instance.generate_report(authorize_result, "reason") == ["policy-1"], (
+        "Report should list the policies that determined the decision"
+    )
+    assert instance.generate_report(authorize_result, "error") == ["failed"], (
+        "Report should list the policy evaluation errors"
     )
 
 

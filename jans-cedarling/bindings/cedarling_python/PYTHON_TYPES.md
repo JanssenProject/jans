@@ -75,6 +75,12 @@ Methods
 .. method:: is_allowed(self) -> bool
     Returns whether the request is allowed.
 
+.. method:: response(self) -> AuthorizeResultResponse
+    Returns the detailed Cedar policy response.
+
+.. method:: request_id(self) -> str
+    Returns the unique request ID for this authorization.
+
 ---
 
 AuthorizeResultResponse

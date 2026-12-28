@@ -39,7 +39,10 @@ class TestCedarlingAuthorize:
         assert cedarling_instance is not None
         assert cedarling_instance.get_cedarling_instance() is not None
 
-    def test_unsigned_authorize_allowed(self, cedarling_instance):
+    def test_unsigned_authorize_allowed(self, cedarling_instance, monkeypatch):
+        # The sidecar reads the Cedar response only in debug mode. Enable it so that
+        # an incompatible cedarling-python upgrade fails here, not in production.
+        monkeypatch.setattr(cedarling_instance, "debug_response", True)
         request = CedarlingRequest(
             principal=Principal(
                 cedar_entity_mapping=EntityMapping(
@@ -54,4 +57,8 @@ class TestCedarlingAuthorize:
             ),
             context={},
         )
-        assert cedarling_instance.authorize(request).decision is True
+        result = cedarling_instance.authorize(request)
+        assert result.decision is True
+        assert result.context["reason_admin"]["authorize_reason"], (
+            "Debug response should list the policies that allowed the request"
+        )

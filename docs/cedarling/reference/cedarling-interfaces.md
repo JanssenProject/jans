@@ -199,7 +199,7 @@ let by_policy = cedarling.annotations_by_policy(reason.iter().copied());
 
 ```python
 result = cedarling.authorize(request)
-reason = list(result.response.diagnostics.reason)
+reason = list(result.response().diagnostics.reason)
 
 merged = cedarling.annotations_map(reason)
 redirects = cedarling.annotation_values(reason, "redirect")

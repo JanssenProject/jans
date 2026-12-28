@@ -48,7 +48,10 @@ class TestCedarlingMultiIssuer:
         resource_entity = cedarling_instance.generate_resource(resource)
         assert resource_entity is not None
 
-    def test_authorization(self, cedarling_instance):
+    def test_authorization(self, cedarling_instance, monkeypatch):
+        # The sidecar reads the Cedar response only in debug mode. Enable it so that
+        # an incompatible cedarling-python upgrade fails here, not in production.
+        monkeypatch.setattr(cedarling_instance, "debug_response", True)
         resource = Resource(
             cedar_entity_mapping=EntityMapping(
                 entity_type="Jans::Issue", id="random_id"
@@ -82,6 +85,9 @@ class TestCedarlingMultiIssuer:
         assert result.decision is True
         assert "request_id" in result.context
         assert "policy_store_id" in result.context
+        assert result.context["reason_admin"]["authorize_reason"], (
+            "Debug response should list the policies that allowed the request"
+        )
 
     # def test_unsigned_authorize_allowed(self, unsigned_cedarling_instance):
     #    request = CedarlingRequest(
