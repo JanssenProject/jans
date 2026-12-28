@@ -11,6 +11,8 @@ import io.jans.as.server.model.exception.InvalidSessionStateException;
 import io.jans.as.server.service.external.ExternalApplicationSessionService;
 import io.jans.as.server.service.trace.AuthenticationTraceSupport;
 import io.jans.as.server.service.trace.AuthenticationTraceSupport.PendingAuthentication;
+import io.jans.orm.exception.EntryPersistenceException;
+import io.jans.orm.exception.operation.MissingEntrySearchException;
 import io.jans.service.CacheService;
 import io.jans.service.LocalCacheService;
 import io.jans.service.cache.InMemoryCacheProvider;
@@ -337,6 +339,29 @@ class SessionIdServiceTraceTest {
         verify(persistenceEntryManager, never()).remove(original.getDn(), SessionId.class);
         verify(cookieService).createSessionIdCookie(active, request, response, false);
         assertTrue(original.isReplaced());
+    }
+
+    @Test
+    void lostDeleteResponseWithConfirmedSqlMissCompletesRotation() {
+        stubRopcRotation();
+        SessionId original = unauthenticatedSession();
+        original.setState(SessionIdState.AUTHENTICATED);
+        String dn = "sid=internal,ou=sessions,o=jans";
+        original.setDn(dn);
+        when(persistenceEntryManager.removeIf(eq(dn), eq(SessionId.class), any()))
+                .thenThrow(new EntryPersistenceException("response lost"));
+        when(persistenceEntryManager.isEntryAbsent(SessionId.class, dn)).thenCallRealMethod();
+        when(persistenceEntryManager.find(SessionId.class, dn))
+                .thenThrow(new EntryPersistenceException(new MissingEntrySearchException("no row")));
+
+        User user = new User();
+        user.setDn(USER_DN);
+        HttpServletResponse response = mock(HttpServletResponse.class);
+        SessionId active = sessionIdService.authenticateRopcSession(request, response, original, user, "ropc-script").getFirst();
+
+        assertTrue(original.isReplaced());
+        verify(sessionIdService, never()).remove(active);
+        verify(cookieService).createSessionIdCookie(active, request, response, false);
     }
 
     @Test

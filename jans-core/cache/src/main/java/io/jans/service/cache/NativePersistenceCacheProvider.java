@@ -164,7 +164,7 @@ public class NativePersistenceCacheProvider extends AbstractCacheProvider<Persis
 
     @Override
     public boolean isAbsent(String key) {
-        return entryManager.find(NativePersistenceCacheEntity.class, createDn(hashKey(key))) == null;
+        return entryManager.isEntryAbsent(NativePersistenceCacheEntity.class, createDn(hashKey(key)));
     }
 
     @Override

@@ -10,6 +10,8 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.security.PrivateKey;
 import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.ArrayBlockingQueue;
@@ -48,6 +50,7 @@ public class TraceEmitter {
     static final String CHAIN_STATE_FILE_NAME = "trace-chain-state.json";
     static final int QUEUE_CAPACITY = 1000;
     static final int DISCOVERY_ATTEMPTS = 3;
+    static final Duration STARTUP_RETRY_DELAY = Duration.ofSeconds(10);
 
     private static final Logger LOG = LoggerFactory.getLogger(TraceEmitter.class);
 
@@ -78,7 +81,9 @@ public class TraceEmitter {
     private final AtomicLong droppedRecords = new AtomicLong();
     private final AtomicReference<Pipeline> pipelineRef = new AtomicReference<>();
     private final AtomicReference<List<String>> reportedMissing = new AtomicReference<>();
-    private final AtomicReference<TraceSettings> failedSettings = new AtomicReference<>();
+    // Only the delivery worker reads or writes the startup retry state.
+    private TraceSettings failedSettings;
+    private Instant retryStartupAt;
 
     static final class Pipeline {
         final TraceSettings settings;
@@ -163,7 +168,7 @@ public class TraceEmitter {
                         content.getRecordId());
                 return;
             }
-            if (queuedUnder.equals(failedSettings.get())) {
+            if (queuedUnder.equals(failedSettings) && clock.instant().isBefore(retryStartupAt)) {
                 LOG.debug("TRACE record {} not sent: the producer could not start with the current settings",
                         content.getRecordId());
                 return;
@@ -183,12 +188,13 @@ public class TraceEmitter {
             try {
                 current = pipeline(queuedUnder);
             } catch (RuntimeException e) {
-                failedSettings.set(queuedUnder);
-                LOG.error("TRACE producer could not start, records are not sent until the TRACE settings change: "
-                        + e.getMessage(), e);
+                retryStartupAt = clock.instant().plus(STARTUP_RETRY_DELAY);
+                failedSettings = queuedUnder;
+                LOG.error("TRACE producer could not start. Will retry on the next record at or after {} "
+                        + "or when settings change.", retryStartupAt, e);
                 return;
             }
-            failedSettings.set(null);
+            failedSettings = null;
             String destination = TraceHashes.sha256Hex((queuedUnder.getLockDiscoveryUrl() + "\n" + endpoint)
                     .getBytes(StandardCharsets.UTF_8));
             String pendingGenesis = current.chainState.getPendingGenesis();

@@ -652,7 +652,7 @@ public class SessionIdService {
             // The delete may have committed even if the response was lost.
             log.warn("Verifying session retirement after a storage failure", failure);
             try {
-                retired = cached ? cacheService.isAbsent(dn) : persistenceEntryManager.find(SessionId.class, dn) == null;
+                retired = cached ? cacheService.isAbsent(dn) : persistenceEntryManager.isEntryAbsent(SessionId.class, dn);
             } catch (RuntimeException unavailable) {
                 log.error("Cannot verify retirement. Retaining the replacement without issuing a cookie.", unavailable);
                 throw new InvalidSessionStateException("Could not verify session retirement after ROPC.");

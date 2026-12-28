@@ -33,6 +33,7 @@ import jakarta.persistence.metamodel.Metamodel;
 import io.jans.orm.annotation.AttributesList;
 import io.jans.orm.event.DeleteNotifier;
 import io.jans.orm.exception.EntryPersistenceException;
+import io.jans.orm.exception.operation.MissingEntrySearchException;
 import io.jans.orm.exception.MappingException;
 import io.jans.orm.extension.PersistenceExtension;
 import io.jans.orm.model.AttributeData;
@@ -334,6 +335,18 @@ public interface PersistenceEntryManager extends EntityManager {
             SearchProjection projection, int start, int count) {
         throw new UnsupportedOperationException(String.format(
                 "Server-side DISTINCT is not supported by '%s' persistence backend", getPersistenceType()));
+    }
+
+    /** Confirm absence without treating an unsuccessful read as a missing entry. */
+    default <T> boolean isEntryAbsent(Class<T> type, String dn) {
+        try {
+            return find(type, dn) == null;
+        } catch (EntryPersistenceException e) {
+            if (e.getCause() instanceof MissingEntrySearchException) {
+                return true;
+            }
+            throw e;
+        }
     }
 
     /** Atomically test and remove a single entry. The predicate must be safe to retry.

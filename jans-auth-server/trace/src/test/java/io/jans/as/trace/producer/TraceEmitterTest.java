@@ -14,6 +14,9 @@ import static org.testng.Assert.assertTrue;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.KeyPair;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -288,6 +291,36 @@ public class TraceEmitterTest {
 
         assertEquals(keyLoads.get(), 1);
         assertTrue(transport.delivered.isEmpty());
+    }
+
+    @Test
+    public void repairedPreRegisteredChainResumesWithoutRestartOrSettingsChange() throws Exception {
+        conf.setTraceChainGenesis("pre_registered");
+        emitter.delivery = Runnable::run;
+        Instant start = Instant.parse("2026-01-01T00:00:00Z");
+        emitter.clock = Clock.fixed(start, ZoneOffset.UTC);
+        emitter.emit(content());
+        assertTrue(transport.delivered.isEmpty());
+
+        Path file = dir.resolve(TraceEmitter.CHAIN_STATE_FILE_NAME);
+        ObjectNode state = MAPPER.createObjectNode();
+        state.put("node_id", conf.getTraceProducerId());
+        state.put("producer_chain_id", "chain-registered-1");
+        state.put("next_sequence", 1);
+        state.put("prev_record_hash", TraceChainState.ZERO_HASH);
+        MAPPER.writeValue(file.toFile(), state);
+
+        Instant retry = start.plus(TraceEmitter.STARTUP_RETRY_DELAY);
+        emitter.clock = Clock.fixed(retry.minusMillis(1), ZoneOffset.UTC);
+        emitter.emit(content());
+        assertTrue(transport.delivered.isEmpty());
+
+        emitter.clock = Clock.fixed(retry, ZoneOffset.UTC);
+        emitter.emit(content());
+        assertEquals(transport.delivered.size(), 1);
+        JsonNode chain = MAPPER.readTree(transport.delivered.get(0)).path("producer_chain");
+        assertEquals(chain.path("producer_chain_id").asText(), "chain-registered-1");
+        assertEquals(chain.path("sequence_number").asLong(), 1L);
     }
 
     @Test
