@@ -1156,13 +1156,14 @@ mod tests {
     use crate::lock::{
         BulkItemResult, BulkSink, InvalidAccessToken, PostBulkError, RejectedStatus,
     };
+    use crate::log::test_support::PopLogValues;
     use crate::log::{LogStrategy, TEST_LOGGER, gen_uuid7};
     use crate::trace::record::{
         DecisionFacts, IssuerRef, Outcome, PolicyFacts, RecordDraft, TokenRef,
     };
     use crate::trace::test_utils::{CjarStore, cjar_store};
     use crate::trace::{ProducerKey, TraceRecordStatus, TraceRecorder};
-    use crate::{LogConfig, LogStorage, LogTtl, LogTypeConfig, MemoryLogConfig};
+    use crate::{LogConfig, LogTtl, LogTypeConfig, MemoryLogConfig};
 
     /// RFC 8410 section 10.3 example key: public test vector, not a secret.
     const KEY_PEM: &str = include_str!("../../../test_files/trace/producer_ed25519.pem");
@@ -1954,7 +1955,7 @@ mod tests {
         );
         emitter.handle.shut_down().await;
         let errors: Vec<String> = log
-            .pop_logs()
+            .pop_log_values()
             .iter()
             .filter(|entry| entry["level"] == "ERROR")
             .filter_map(|entry| entry["msg"].as_str().map(str::to_string))
@@ -2097,7 +2098,7 @@ mod tests {
             [10, 20, 40, 0, 10],
             "the wait doubles while Lock refuses, is gone once it accepts, and starts over"
         );
-        let logs = log.pop_logs();
+        let logs = log.pop_log_values();
         let waits: Vec<&str> = logs
             .iter()
             .filter(|entry| entry["level"] == "WARN")
@@ -2325,7 +2326,7 @@ mod tests {
             "the records after the genesis record are dropped"
         );
         let opened = log
-            .pop_logs()
+            .pop_log_values()
             .iter()
             .filter(|entry| {
                 entry["msg"]
@@ -2431,7 +2432,7 @@ mod tests {
         emitter.handle.shut_down().await;
 
         let errors: Vec<String> = log
-            .pop_logs()
+            .pop_log_values()
             .iter()
             .filter(|entry| entry["level"] == "ERROR")
             .filter_map(|entry| entry["msg"].as_str().map(str::to_string))
@@ -2497,7 +2498,7 @@ mod tests {
         lock.bodies(1).await;
         emitter.handle.shut_down().await;
         let errors: Vec<String> = log
-            .pop_logs()
+            .pop_log_values()
             .iter()
             .filter(|entry| entry["level"] == "ERROR")
             .filter_map(|entry| entry["msg"].as_str().map(str::to_string))
@@ -2595,7 +2596,7 @@ mod tests {
             "the drafts of the batch whose signing failed are counted"
         );
         let warnings: Vec<String> = log
-            .pop_logs()
+            .pop_log_values()
             .iter()
             .filter(|entry| entry["level"] == "WARN")
             .filter_map(|entry| entry["msg"].as_str().map(str::to_string))

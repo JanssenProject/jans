@@ -7,7 +7,7 @@ use super::utils::cedarling_util::get_cedarling_with_callback;
 use super::utils::*;
 use crate::Cedarling;
 use crate::authz::request::{AuthorizeMultiIssuerRequest, EntityData, TokenInput};
-use crate::log::interface::LogStorage;
+use crate::log::test_support::PopLogValues;
 use serde_json::json;
 
 /// Helper function to create a Cedarling instance for multi-issuer tests
@@ -365,7 +365,7 @@ async fn test_unknown_mapping_is_dropped_without_failing_the_request() {
     );
 
     // Metrics are disabled without Lock telemetry, so assert the reason via logs.
-    let logs = cedarling.pop_logs();
+    let logs = cedarling.pop_log_values();
     let dropped_as_unknown_mapping = logs.iter().any(|log| {
         log.get("msg").and_then(|m| m.as_str()).is_some_and(|m| {
             m.contains("Nope::Token") && m.contains("no trusted issuer declares a token")
@@ -1177,7 +1177,7 @@ async fn test_validation_non_deterministic_tokens() {
         "the duplicate token must be reported as DuplicateToken at index 1"
     );
 
-    let logs = cedarling.pop_logs();
+    let logs = cedarling.pop_log_values();
     let decision_log = logs
         .iter()
         .find(|log| log.get("dropped_tokens").is_some())
@@ -1530,7 +1530,7 @@ async fn test_resource_entity_build_failure_logs_error() {
         "Should fail when resource entity type is invalid"
     );
 
-    let logs = cedarling.pop_logs();
+    let logs = cedarling.pop_log_values();
     let has_error_log = logs.iter().any(|log| {
         log.get("msg").and_then(|m| m.as_str()).is_some_and(|m| {
             m.contains("Failed to build resource entity for multi-issuer authorization")

@@ -161,6 +161,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         action: r#"Jans::Action::"Read""#.to_string(),
         resource,
         context: json!({}),
+        options: AuthorizeOptions::default(),
+        custom_policies: None,
     };
 
     let result = cedarling.authorize(request).await?;
@@ -217,8 +219,12 @@ pub struct RequestUnsigned {
     pub action: String,
     pub resource: EntityData,
     pub context: serde_json::Value,
+    pub options: AuthorizeOptions,
+    pub custom_policies: Option<CustomPolicies>,
 }
 ```
+
+`custom_policies` adds policies for this request only. See [Custom policies per request](../reference/cedarling-authz.md#custom-policies-per-request).
 
 #### `EntityData`
 
@@ -273,7 +279,7 @@ pub async fn authorize_multi_issuer(&self, request: AuthorizeMultiIssuerRequest)
 Retrieve and clear all logs.
 
 ```rust
-pub fn pop_logs(&self) -> Vec<LogEntry>
+pub fn pop_logs(&self) -> Vec<LogJson>
 ```
 
 #### `get_log_ids()`
@@ -289,7 +295,7 @@ pub fn get_log_ids(&self) -> Vec<String>
 Get a specific log entry by ID.
 
 ```rust
-pub fn get_log_by_id(&self, id: &str) -> Option<LogEntry>
+pub fn get_log_by_id(&self, id: &str) -> Option<LogJson>
 ```
 
 ## Configuration
