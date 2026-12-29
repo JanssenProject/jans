@@ -388,9 +388,9 @@ The request `context` must not contain keys that Cedarling adds:
 
 - `tokens` in multi-issuer authorization.
 - `data` when pushed context data exists.
-- Attributes populated with entity references from the schema in unsigned authorization.
+- Attributes populated with entity references from the schema in `authorize`.
 
-**Without a schema:** In unsigned authorization, Cedarling does not automatically add schema-based entity references to the context.
+**Without a schema:** `authorize` does not automatically add schema-based entity references to the context.
 Multi-issuer authorization still adds token entity references under `context.tokens`, including `total_token_count`.
 
 Both methods keep the request context and add `context.data` when pushed data exists.
@@ -457,7 +457,7 @@ namespace MyApp {
   // Placeholder principal type for multi-issuer authorization.
   entity Any;
 
-  // Unsigned authorization.
+  // Authorization with `authorize`.
   action "Update" appliesTo {
     principal: [User],
     resource: [Issue],
@@ -938,7 +938,7 @@ Cedarling also provides methods to discover which policies are potentially appli
 
 The policy introspection methods are:
 
-- `get_matching_policies_unsigned(principal, actions, resources)`: for unsigned authorization. The `principal` parameter is optional (pass `None` or `null`). Without a principal, policies with a principal constraint do not match.
+- `get_matching_policies_unsigned(principal, actions, resources)`: for `authorize`. The `principal` parameter is optional (pass `None` or `null`). Without a principal, policies with a principal constraint do not match.
 - `get_matching_policies_multi_issuer(tokens, actions, resources)`: for multi-issuer authorization. Cedarling validates the tokens first and returns an error if none is valid.
 
 Both methods return a list of `PolicyMetadata` objects containing the
