@@ -85,9 +85,27 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROPERTIES_FILE=""
 
 RETENTION=0
+SETUP=0
+LIVE_AUTH=0
+LIVE_SID=""
+AUTH_RECORD=""
+AUTH_PRODUCER=jans-auth
 
 usage() {
-  echo "Usage: ${0##*/} [-p FILE | --properties FILE] [--retention]"
+  echo "Usage: ${0##*/} [-p FILE | --properties FILE] [--setup | --retention | --live-auth | --auth-record PRODUCER_ID RECORD_ID]"
+  echo "  --setup  provision Auth TRACE on a single Jans test VM. Set LOCK_SSH_HOST to a"
+  echo "           trusted root SSH destination and optionally LOCK_SSH_CONFIG to an SSH config."
+  echo "           Requires matching profiles, Config API read-all and write-all, the Lock plugin,"
+  echo "           enabled Lock TRACE in PRE_REGISTERED mode and a bound TRACE test client."
+  echo "           Run --live-auth separately after Auth reloads its configuration."
+  echo "  --live-auth  sign in with the basic test user on a TRACE-enabled server."
+  echo "               Select matching Auth, Config API and Lock profiles with LOCK_TEST_PROFILE."
+  echo "               Requires the standard login form, an RS256 test client with automatic"
+  echo "               consent and /jans-auth-rp/home.htm callback, and config/read-all."
+  echo "               Register the Auth key and chain first. This mode leaves server settings unchanged."
+  echo "  --auth-record  reuse a successful Jans Auth login in the same Lock domain."
+  echo "                 Use traceProducerId and record_id from the session's trace_auth_records."
+  echo "                 Allow demo-bootstrap to write EXECUTION_STARTED on the test stand."
   echo "  --retention  also run scenario H (evidence retention). The stand needs"
   echo "               evidenceRetentionTestSeconds=120 and receiptRepairIntervalSeconds=60,"
   echo "               and the test retention removes the content of every record older"
@@ -104,11 +122,35 @@ while (( $# )); do
       fi
       shift 2
       ;;
+    --setup) SETUP=1; shift ;;
+    --live-auth) LIVE_AUTH=1; shift ;;
+    --auth-record)
+      if [[ -z "${2:-}" || "$2" == -* || ! "${3:-}" =~ ^[[:xdigit:]]{8}(-[[:xdigit:]]{4}){3}-[[:xdigit:]]{12}$ ]]; then
+        echo "--auth-record requires a producer ID and a record UUID" >&2
+        exit 2
+      fi
+      AUTH_PRODUCER="$2"
+      AUTH_RECORD="$3"
+      shift 3
+      ;;
     --retention) RETENTION=1; shift ;;
     -h|--help) usage; exit 0 ;;
     *) echo "Unknown option: $1" >&2; usage >&2; exit 2 ;;
   esac
 done
+
+if (( SETUP )) && [[ -n "$AUTH_RECORD" || "$RETENTION" == 1 || "$LIVE_AUTH" == 1 ]]; then
+  echo "Run --setup separately from demo scenarios" >&2
+  exit 2
+fi
+if (( LIVE_AUTH )) && [[ -n "$AUTH_RECORD" || "$RETENTION" == 1 ]]; then
+  echo "--live-auth cannot be combined with --auth-record or --retention" >&2
+  exit 2
+fi
+if [[ -n "$AUTH_RECORD" ]] && (( RETENTION )); then
+  echo "Use synthetic evidence for the retention scenario" >&2
+  exit 2
+fi
 
 if [[ -n "$PROPERTIES_FILE" && ( ! -f "$PROPERTIES_FILE" || ! -r "$PROPERTIES_FILE" ) ]]; then
   echo "Cannot read properties file: $PROPERTIES_FILE" >&2
@@ -176,6 +218,14 @@ elif command -v uv >/dev/null 2>&1; then
   PY=(uv run --quiet --with cryptography python3)
 else
   echo "need python3 with the 'cryptography' package, or uv"; exit 1
+fi
+
+live_profile="${TEST_PROFILE:-$(basename "$(dirname "$PROFILE_FILE")")}"
+if (( SETUP )); then
+  [[ -n "${LOCK_SSH_HOST:-}" ]] || { echo "Set LOCK_SSH_HOST to the test VM SSH destination" >&2; exit 2; }
+  printf '%s\0%s\0%s' "$CLIENT_ID" "$CLIENT_SECRET" "$LOCK_CONTEXT" |
+    "${PY[@]}" -B "$SCRIPT_DIR/demo_live_auth.py" "$HOST" "$live_profile" "$INSECURE" "$LOCK_SSH_HOST"
+  exit $?
 fi
 
 WORK="$(mktemp -d)"
@@ -250,8 +300,11 @@ pass() { PASS=$((PASS + 1)); echo "PASS  $1"; }
 fail() { FAIL=$((FAIL + 1)); echo "FAIL  $1"; [[ -n "${2:-}" ]] && echo "      $2"; return 0; }
 section() { echo; echo "=== $1"; }
 
-get_token() { # SCOPE_NAME -> token on stdout
-  local response token qid qsecret
+get_token() { # SCOPE_NAME... -> token on stdout
+  local response token qid qsecret scope scopes=""
+  for scope in "$@"; do
+    scopes+="${scopes:+ }$SCOPE_PREFIX/$scope"
+  done
   if [[ "$CLIENT_ID" == *:* ]]; then
     echo "client id must not contain ':'" >&2
     return 1
@@ -262,10 +315,10 @@ get_token() { # SCOPE_NAME -> token on stdout
   }
   response=$(printf 'user = "%s:%s"\n' "$qid" "$qsecret" \
     | curl "${CURL_BASE[@]}" -K - "$TOKEN_URL" -d "grant_type=client_credentials" \
-        -d "scope=${SCOPE_PREFIX}/$1") || return 1
+        --data-urlencode "scope=$scopes") || return 1
   token=$(jq -r '.access_token // empty' <<<"$response") || return 1
   if [[ -z "$token" ]]; then
-    echo "no access_token for scope $1: $(jq -r '.error // "unknown error"' <<<"$response")" >&2
+    echo "no access_token for scope $scopes: $(jq -r '.error // "unknown error"' <<<"$response")" >&2
     return 1
   fi
   if [[ ! "$token" =~ ^[A-Za-z0-9._~+/-]+=*$ ]]; then
@@ -300,6 +353,14 @@ check() { # DESC JQ_FILTER JSON : filter must evaluate to true on JSON
   fi
 }
 
+if (( LIVE_AUTH )); then
+  section "Fresh Jans Auth login"
+  live_result="$("${PY[@]}" "$SCRIPT_DIR/demo_live_auth.py" "$HOST" "$live_profile" "$INSECURE")" || exit 1
+  AUTH_PRODUCER="$(jq -er '.producer' <<<"$live_result")" || exit 1
+  AUTH_RECORD="$(jq -er '.record' <<<"$live_result")" || exit 1
+  LIVE_SID="$(jq -er '.sid' <<<"$live_result")" || exit 1
+fi
+
 # --- run identity and fixed values ------------------------------------------
 
 RUN="$(date +%s | tail -c 7)$(printf '%03d' $((RANDOM % 1000)))"
@@ -317,6 +378,12 @@ SESSION="S-${RUN}"
 EXEC_AUTHORITY="$IDP"
 
 declare -A PRODUCER=([auth]=jans-auth [pdp]=cedarling-gw-1 [pep]=demo-gateway-1)
+if [[ -n "$AUTH_RECORD" ]]; then
+  PRODUCER[auth]=demo-bootstrap
+  for producer in "${PRODUCER[@]}"; do
+    [[ "$AUTH_PRODUCER" != "$producer" ]] || { echo "Authentication producer conflicts with $producer" >&2; exit 2; }
+  done
+fi
 declare -A INSTANCE=([auth]=auth-1 [pdp]=cedarling-1 [pep]=gateway-1)
 declare -A KID CHAIN SEQ PREV
 for pk in auth pdp pep; do
@@ -343,6 +410,36 @@ echo "tokens obtained: trace.admin, trace.write, trace.readonly, trace.investiga
 
 VALID_FROM="$(py iso -86400)"
 declare -A KINDS=([auth]='["AUTHENTICATION_EVENT","EXECUTION_STARTED"]' [pdp]='["AUTHORIZATION_DECISION"]' [pep]='["CAPABILITY_INVOKED"]')
+if [[ -n "$AUTH_RECORD" ]]; then
+  # Lock can redact human identities for tokens with only trace.readonly.
+  AUTH_RECORD_TOKEN="$(get_token trace.readonly trace.investigate)" || exit 1
+  # Auth sends the event asynchronously after persisting the session.
+  for ((attempt=0; attempt<=15; attempt++)); do
+    http GET "$API/records/$AUTH_RECORD" "$AUTH_RECORD_TOKEN" -G --data-urlencode "producer_id=$AUTH_PRODUCER"
+    [[ "$HTTP_STATUS" == 404 && "$LIVE_AUTH" == 1 && "$attempt" -lt 15 ]] || break
+    sleep 1
+  done
+  if [[ "$HTTP_STATUS" != 200 ]] || ! jq -e --arg p "$AUTH_PRODUCER" --arg r "$AUTH_RECORD" '
+    def present: type == "string" and length > 0 and (test("[[:cntrl:]]") | not);
+    .producer_id == $p and .record_id == $r and
+    .verification.signature_valid == true and .verification.key_authorized == true and
+    (.assertion.trace | .event_kind == "AUTHENTICATION_EVENT" and .event.outcome == "SUCCESS"
+      and (.session_id | present) and (.session_issuer | present)
+      and .subject.human_principal.issuer == .session_issuer and (.subject.human_principal.sub | present))
+  ' >/dev/null <<<"$HTTP_BODY"; then
+    echo "Expected a verified successful AUTHENTICATION_EVENT from $AUTH_PRODUCER (HTTP $HTTP_STATUS)" >&2
+    exit 1
+  fi
+  IDP="$(jq -r '.assertion.trace.session_issuer' <<<"$HTTP_BODY")"
+  SESSION="$(jq -r '.assertion.trace.session_id' <<<"$HTTP_BODY")"
+  PERSON_SUB="$(jq -r '.assertion.trace.subject.human_principal.sub' <<<"$HTTP_BODY")"
+  if (( LIVE_AUTH )) && [[ "$SESSION" != "$LIVE_SID" || "$IDP" != "$HOST" ]]; then
+    echo "Lock authentication does not match the new Jans Auth session" >&2
+    exit 1
+  fi
+  KINDS[auth]='["EXECUTION_STARTED"]'
+  pass "verified authentication $AUTH_PRODUCER/$AUTH_RECORD (remaining events are synthetic)"
+fi
 for pk in auth pdp pep; do
   pub="$(py gen "$WORK/$pk.key")"
   body="$(jq -n --arg p "${PRODUCER[$pk]}" --arg k "${KID[$pk]}" --arg x "$pub" --argjson kinds "${KINDS[$pk]}" --arg vf "$VALID_FROM" \
@@ -356,15 +453,19 @@ for pk in auth pdp pep; do
   [[ "$HTTP_STATUS" == "201" ]] && pass "register chain ${CHAIN[$pk]}" || fail "register chain ${CHAIN[$pk]} (HTTP $HTTP_STATUS)" "$HTTP_BODY"
 done
 
+IDP_JSON="$(jq -n --arg v "$IDP" '$v')"
+SUB_JSON="$(jq -n --arg v "$PERSON_SUB" '$v')"
+SESSION_JSON="$(jq -n --arg v "$SESSION" '$v')"
+
 # --- record builders ---------------------------------------------------------
 
-token_ref() { jq -n --arg t "$1" --arg j "$2" '{issuer: "'"$IDP"'", token_type: $t, jti: $j}'; }
+token_ref() { jq -n --arg t "$1" --arg j "$2" '{issuer: '"$IDP_JSON"', token_type: $t, jti: $j}'; }
 
 trace_authentication() { # SESSION
   jq -n --arg s "$1" '{
     eat_profile: "tag:jans.io,2026:trace-v1", event_kind: "AUTHENTICATION_EVENT",
-    session_id: $s, session_issuer: "'"$IDP"'",
-    subject: { human_principal: { issuer: "'"$IDP"'", sub: "'"$PERSON_SUB"'" } },
+    session_id: $s, session_issuer: '"$IDP_JSON"',
+    subject: { human_principal: { issuer: '"$IDP_JSON"', sub: '"$SUB_JSON"' } },
     event: { outcome: "SUCCESS", auth_method: "passkey", acr: "urn:example:acr:passkey", amr: ["hwk", "user"] }
   }'
 }
@@ -377,8 +478,8 @@ trace_bootstrap() { # EXEC SESSION ISSUED_JTI
         --argjson iss "$(token_ref access_token "$3")" --argjson exp "$exp" '{
     eat_profile: "tag:jans.io,2026:trace-v1", event_kind: "EXECUTION_STARTED",
     trace_execution_id: $e, execution_authority: "'"$EXEC_AUTHORITY"'",
-    session_id: $s, session_issuer: "'"$IDP"'",
-    subject: { workload_id: "'"$WORKLOAD"'", human_sponsor: { issuer: "'"$IDP"'", sub: "'"$PERSON_SUB"'" } },
+    session_id: $s, session_issuer: '"$IDP_JSON"',
+    subject: { workload_id: "'"$WORKLOAD"'", human_sponsor: { issuer: '"$IDP_JSON"', sub: '"$SUB_JSON"' } },
     event: { bootstrap: {
       source_token_fingerprint: $fp, source_token_ref: $src, upstream_token_ref: $up, issued_token_ref: $iss,
       initial_capability_constraints: { capabilities: ["reports.publish"], resources: ["https://reports.example.org/reports"],
@@ -472,7 +573,7 @@ invocation_table() {
 
 T1="T1-${RUN}"; T2="T2-${RUN}"; T3="T3-${RUN}"
 J1="jti-${RUN}-1"; J2="jti-${RUN}-2"; J3="jti-${RUN}-3"; J3_OTHER="jti-${RUN}-3-other"
-R_AUTH="$(py uuid)"
+R_AUTH="${AUTH_RECORD:-$(py uuid)}"
 R_START1="$(py uuid)"; R_DEC1="$(py uuid)"; R_INV1="$(py uuid)"
 R_START2="$(py uuid)"; R_DEC2="$(py uuid)"; R_INV2="$(py uuid)"
 R_START3="$(py uuid)"; R_DEC3="$(py uuid)"; R_INV3="$(py uuid)"
@@ -481,8 +582,10 @@ R_START3="$(py uuid)"; R_DEC3="$(py uuid)"; R_INV3="$(py uuid)"
 
 section "A. Full chain in order (execution $T1)"
 
-submit auth "AUTHENTICATION_EVENT session $SESSION" "$R_AUTH" "$(trace_authentication "$SESSION")"
-submit auth "EXECUTION_STARTED $T1" "$R_START1" "$(trace_bootstrap "$T1" "$SESSION" "$J1")" jans-auth "$R_AUTH" authenticated_by
+if [[ -z "$AUTH_RECORD" ]]; then
+  submit auth "AUTHENTICATION_EVENT session $SESSION" "$R_AUTH" "$(trace_authentication "$SESSION")"
+fi
+submit auth "EXECUTION_STARTED $T1" "$R_START1" "$(trace_bootstrap "$T1" "$SESSION" "$J1")" "$AUTH_PRODUCER" "$R_AUTH" authenticated_by
 submit pdp "AUTHORIZATION_DECISION $T1" "$R_DEC1" "$(trace_decision "$T1" "$J1")"
 submit pep "CAPABILITY_INVOKED $T1" "$R_INV1" "$(trace_invocation "$T1" "$J1")" cedarling-gw-1 "$R_DEC1" authorized
 
@@ -495,7 +598,7 @@ else
   check "T1 decision resolved" '.decision.status == "resolved"' "$ITEM"
   check "T1 bootstrap resolved" '.bootstrap.status == "resolved"' "$ITEM"
   check "T1 authentication resolved" '.authentication.status == "resolved"' "$ITEM"
-  check "T1 initiator is (idp, $PERSON_SUB)" ".initiator == {issuer: \"$IDP\", sub: \"$PERSON_SUB\"}" "$ITEM"
+  check "T1 initiator is (idp, $PERSON_SUB)" ".initiator == {issuer: $IDP_JSON, sub: $SUB_JSON}" "$ITEM"
   check "T1 workload is agent-17" ".workload_id == \"$WORKLOAD\"" "$ITEM"
   check "T1 findings empty" '.findings == []' "$ITEM"
   check "T1 invocation record id matches" ".invocation_record.record_id == \"$R_INV1\"" "$ITEM"
@@ -521,7 +624,7 @@ else
 fi
 echo "  before bootstrap:"; invocation_table
 
-submit auth "EXECUTION_STARTED $T2 (late)" "$R_START2" "$(trace_bootstrap "$T2" "$SESSION" "$J2")" jans-auth "$R_AUTH" authenticated_by
+submit auth "EXECUTION_STARTED $T2 (late)" "$R_START2" "$(trace_bootstrap "$T2" "$SESSION" "$J2")" "$AUTH_PRODUCER" "$R_AUTH" authenticated_by
 
 q_invocations "$INVESTIGATE_TOKEN"
 ITEM="$(invocation_item "$T2")"
@@ -530,7 +633,7 @@ if [[ -z "$ITEM" ]]; then
 else
   check "T2 bootstrap resolved after late bootstrap" '.bootstrap.status == "resolved"' "$ITEM"
   check "T2 authentication resolved after late bootstrap" '.authentication.status == "resolved"' "$ITEM"
-  check "T2 initiator present" ".initiator == {issuer: \"$IDP\", sub: \"$PERSON_SUB\"}" "$ITEM"
+  check "T2 initiator present" ".initiator == {issuer: $IDP_JSON, sub: $SUB_JSON}" "$ITEM"
 fi
 echo "  after bootstrap:"; invocation_table
 
@@ -538,7 +641,7 @@ echo "  after bootstrap:"; invocation_table
 
 section "C. Token mismatch (execution $T3)"
 
-submit auth "EXECUTION_STARTED $T3 (issues $J3)" "$R_START3" "$(trace_bootstrap "$T3" "$SESSION" "$J3")" jans-auth "$R_AUTH" authenticated_by
+submit auth "EXECUTION_STARTED $T3 (issues $J3)" "$R_START3" "$(trace_bootstrap "$T3" "$SESSION" "$J3")" "$AUTH_PRODUCER" "$R_AUTH" authenticated_by
 submit pdp "AUTHORIZATION_DECISION $T3 (other jti)" "$R_DEC3" "$(trace_decision "$T3" "$J3_OTHER")"
 submit pep "CAPABILITY_INVOKED $T3 (other jti)" "$R_INV3" "$(trace_invocation "$T3" "$J3_OTHER")" cedarling-gw-1 "$R_DEC3" authorized
 
@@ -569,9 +672,14 @@ section "E. Person query: executions started by ($IDP, $PERSON_SUB)"
 q_executions "$INVESTIGATE_TOKEN"
 [[ "$HTTP_STATUS" == "200" ]] && pass "GET /executions (HTTP 200)" || fail "GET /executions (HTTP $HTTP_STATUS)" "$HTTP_BODY"
 EXEC_BODY="$HTTP_BODY"
+if [[ -n "$AUTH_RECORD" ]]; then
+  # The same person can have other executions in this time window.
+  EXEC_BODY="$(jq --arg a "$T1" --arg b "$T2" --arg c "$T3" \
+    '.items |= map(select(.trace_execution_id == ($a, $b, $c)))' <<<"$EXEC_BODY")"
+fi
 check "executions list T1, T2 and T3" "[.items[].trace_execution_id] | sort == [\"$T1\", \"$T2\", \"$T3\"]" "$EXEC_BODY"
 check "every execution has authentication resolved" '.items | length == 3 and all(.[]; .authentication.status == "resolved")' "$EXEC_BODY"
-check "every execution carries session $SESSION" ".items | all(.[]; .session_id == \"$SESSION\" and .session_issuer == \"$IDP\")" "$EXEC_BODY"
+check "every execution carries session $SESSION" ".items | all(.[]; .session_id == $SESSION_JSON and .session_issuer == $IDP_JSON)" "$EXEC_BODY"
 echo "  execution        started_at                 workload                                  authentication"
 jq -r '.items[]? | [.trace_execution_id, .started_at, .workload_id, (.authentication.status + "/" + (.authentication.reason // "-"))] | @tsv' <<<"$EXEC_BODY" \
   | awk -F'\t' '{printf "  %-16s %-26s %-41s %s\n", $1, $2, $3, $4}'
@@ -644,7 +752,7 @@ section "Answer for the T1 invocation"
 
 if [[ -n "$A_ITEM" ]]; then
   AUTH_METHOD=""
-  http GET "$API/records/$R_AUTH" "$READ_TOKEN"
+  http GET "$API/records/$R_AUTH" "${AUTH_RECORD_TOKEN:-$READ_TOKEN}" -G --data-urlencode "producer_id=$AUTH_PRODUCER"
   [[ "$HTTP_STATUS" == "200" ]] && AUTH_METHOD="$(jq -r '[.. | .auth_method? // empty] | .[0] // empty' <<<"$HTTP_BODY")"
   INVOKED_AT="$(jq -r '.invoked_at' <<<"$A_ITEM")"
   q_executions "$INVESTIGATE_TOKEN"
