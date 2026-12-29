@@ -14,9 +14,11 @@ See the License for the specific language governing permissions and
 limitations under the License.
 """
 
+from flask import Flask
+
 from flask_smorest import Api, Blueprint
 from flask_cors import CORS
-from main.base.cedarling.cedarling import CedarlingInstance
+from main.base.cedarling.cedarling import CedarlingInstance, resolve_trace_workload_id
 
 
 class BlueprintApi(Blueprint):
@@ -30,6 +32,27 @@ class BlueprintApi(Blueprint):
         return None
 
 
+class CedarlingExtension:
+    def __init__(self, app=None):
+        if app is not None:
+            self.init_app(app)
+
+    def init_app(self, app: Flask):
+        bootstrap_config = app.config.get("CEDARLING_BOOTSTRAP_CONFIG", None)
+        debug_response: bool = app.config.get("SIDECAR_DEBUG_RESPONSE", False)
+        trace_workload_id = resolve_trace_workload_id(
+            app.config.get("SIDECAR_TRACE_WORKLOAD_ID"), bootstrap_config
+        )
+        instance = CedarlingInstance(
+            bootstrap_config=bootstrap_config,
+            trace_workload_id=trace_workload_id,
+            debug_response=debug_response,
+        )
+        instance.initialize_cedarling()
+        app.extensions = getattr(app, "extensions", {})
+        app.extensions["cedarling_client"] = instance
+
+
 api = Api()
 cors = CORS(expose_headers="X-Pagination")
-cedarling = CedarlingInstance()
+cedarling = CedarlingExtension()
