@@ -82,6 +82,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                 ]),
             },
             options: AuthorizeOptions::default(),
+            custom_policies: None,
         })
         .await;
 

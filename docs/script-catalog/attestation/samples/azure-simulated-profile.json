@@ -1,0 +1,17 @@
+{
+  "kind": "azure-maa",
+  "jwksUri": "https://maa.simulator.example.org/certs",
+  "issuers": ["https://maa.simulator.example.org"],
+  "verifierEndpoints": ["https://maa.simulator.example.org/attest"],
+  "evidenceFormats": ["azure-cvm-sev-snp+json"],
+  "measurementClaimPath": "x-ms-sevsnpvm-launchmeasurement",
+  "debugClaimPath": "x-ms-sevsnpvm-is-debuggable",
+  "reportDataClaimPath": "x-ms-sevsnpvm-reportdata",
+  "akClaimPath": "x-ms-runtime.keys",
+  "akBindingMethods": ["runtime_data_commitment"],
+  "akBindingProven": false,
+  "platform": "azure-cvm-sev-snp",
+  "keyBindingStrength": "certified",
+  "keyBindingStrengthProvisional": true,
+  "maturity": "experimental"
+}

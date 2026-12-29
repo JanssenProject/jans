@@ -17,7 +17,7 @@ use super::utils::cedarling_util::get_cedarling_with_callback;
 use super::utils::*;
 use crate::authz::request::{AuthorizeMultiIssuerRequest, EntityData, TokenInput};
 use crate::common::policy_store::test_utils::PolicyStoreTestBuilder;
-use crate::log::interface::LogStorage;
+use crate::log::test_support::PopLogValues;
 use crate::{Cedarling, CustomTokenError, CustomTokenProcessor, ProcessedTokenClaims};
 
 const ISS: &str = "https://idp.gluu.test";
@@ -200,7 +200,7 @@ async fn migrated_required_custom_token_is_optional_and_reported() {
     let cedarling = cedarling().await;
 
     let warnings: Vec<String> = cedarling
-        .pop_logs()
+        .pop_log_values()
         .iter()
         .filter(|log| log["level"] == "WARN")
         .filter_map(|log| log["msg"].as_str().map(str::to_string))

@@ -10,7 +10,7 @@ import org.slf4j.LoggerFactory;
 public class VarsTransformer {
     
     private static final String EVAL_SYMBOL = "$";
-    private static final Logger logger = LoggerFactory.getLogger(VarsTransformer.class);
+    private static final Logger LOG = LoggerFactory.getLogger(VarsTransformer.class);
     private static final Set<String> JS_KEYWORDS;
     
     //See util.js
@@ -73,7 +73,7 @@ public class VarsTransformer {
         
         String identifier =  index == -1 ? variable : variable.substring(0, index);
         if (JS_KEYWORDS.contains(identifier)) {
-            logger.trace("Renaming variable {}", variable);
+            LOG.trace("Renaming variable {}", variable);
             identifier = "_" + identifier;
         }
         return index == -1 ? identifier : identifier + variable.substring(index);
@@ -123,7 +123,7 @@ public class VarsTransformer {
         
         sb.append(str.substring(j));
         subs = sb.toString();
-        logger.trace("processDotEvalAccessors: {} converted to {}", str, subs);
+        LOG.trace("processDotEvalAccessors: {} converted to {}", str, subs);
         return subs;
         
     }
@@ -152,7 +152,7 @@ public class VarsTransformer {
         
         sb.append(str.substring(j + 1));
         subs = sb.toString();
-        logger.trace("processStringAccessors: {} converted to {}", str, subs);
+        LOG.trace("processStringAccessors: {} converted to {}", str, subs);
         return subs;
         
     }
@@ -180,7 +180,7 @@ public class VarsTransformer {
         
         sb.append(str.substring(j));
         subs = sb.toString();
-        logger.trace("processExistingBrackets: {} converted to {}", str, subs);
+        LOG.trace("processExistingBrackets: {} converted to {}", str, subs);
         return subs;
 
     }

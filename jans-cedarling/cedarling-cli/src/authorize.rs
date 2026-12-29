@@ -97,6 +97,7 @@ pub async fn run(config: cedarling::BootstrapConfig, args: AuthorizeArgs) -> Res
         resource,
         context: context_val,
         options: AuthorizeOptions::default(),
+        custom_policies: None,
     };
 
     let result = cedarling
