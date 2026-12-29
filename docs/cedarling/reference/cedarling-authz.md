@@ -378,7 +378,7 @@ All validated token entities are placed under the `context.tokens` namespace. Ea
 **Both methods** also include:
 
 - Any [default entities](./cedarling-policy-store.md#default-entities) defined in the policy store
-- Any data pushed via the [Context Data API](../tutorials/cedarling-getting-started.md#context-data-api) under `context.data`. Cedarling adds the `data` key when pushed data exists. Policies should check `context has data` before accessing its fields.
+- Any data pushed via the [Context Data API](../tutorials/cedarling-getting-started.md#context-data-api) under `context.data`. Cedarling adds the `data` key when pushed data exists. Policies should check `context has data` before accessing its fields. If the policy store has a schema, declare `data` as an optional context attribute of each action. Otherwise, requests for that action fail after data is pushed. See [Schema Requirements](./cedarling-interfaces.md#schema-requirements).
 
 **Entity merging automatically resolves conflicts**, ensuring that default entities take precedence over request entities when UIDs match.
 
