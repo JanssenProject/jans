@@ -84,7 +84,7 @@ Before you begin, make sure you have the following:
 
 ## Policy Store Setup (Agama Lab)
 
-To begin using Cedarling, you need to set up a policy store. We'll use [Agama Lab](https://cloud.gluu.org/agama-lab/login) for this purpose.
+To begin using Cedarling, you need to set up a policy store. Steps below use the [Agama Lab](https://cloud.gluu.org/agama-lab/login) for this purpose.
 
 1. Sign in to [Agama Lab](https://cloud.gluu.org/agama-lab/login) using your GitHub account and click **Policy Designer**. See [Policy Designer Dashboard](https://help.gluu.org/kb/article/127/policy-designer---dashboard) for more details.
 
