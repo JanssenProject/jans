@@ -1681,9 +1681,7 @@
 
 <h1 id="cedarling-sidecar-tutorial">Cedarling Sidecar Tutorial<a class="headerlink" href="#cedarling-sidecar-tutorial" title="Permanent link">#</a></h1>
 <h2 id="introduction">Introduction<a class="headerlink" href="#introduction" title="Permanent link">#</a></h2>
-<p>The goal of this tutorial is to show how to use the Cedarling Sidecar. To demonstrate this,
-we'll build a very simple Python Flask API Gateway that calls the Cedarling sidecar Authzen
-REST endpoint to authorize access based on the content of a JWT access token.</p>
+<p>This document shows how to build a Python Flask API Gateway that calls the Cedarling sidecar Authzen REST endpoint to authorize access based on the content of a JWT access token. It uses the multi-issuer evaluation pathway.</p>
 <h3 id="sequence-diagram">Sequence diagram<a class="headerlink" href="#sequence-diagram" title="Permanent link">#</a></h3>
 <pre class="mermaid"><code>sequenceDiagram
 title API Gateway
@@ -1824,6 +1822,7 @@ when {
 <span class="w">  </span>-e<span class="w"> </span><span class="nv">APP_MODE</span><span class="o">=</span><span class="s1">&#39;development&#39;</span><span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>-e<span class="w"> </span><span class="nv">CEDARLING_BOOTSTRAP_CONFIG_FILE</span><span class="o">=</span>/bootstrap.json<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>-e<span class="w"> </span><span class="nv">SIDECAR_DEBUG_RESPONSE</span><span class="o">=</span>True<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>-e<span class="w"> </span><span class="nv">SIDECAR_EVALUATION_MODE</span><span class="o">=</span>MULTI_ISSUER<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--mount<span class="w"> </span><span class="nv">type</span><span class="o">=</span>bind,src<span class="o">=</span>&lt;/absolute/path/to/bootstrap.json&gt;,dst<span class="o">=</span>/bootstrap.json<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>-p<span class="w"> </span><span class="m">5000</span>:5000<span class="se">\</span>
 <span class="w">  </span>ghcr.io/janssenproject/jans/cedarling-flask-sidecar:0.0.0-nightly
@@ -1853,6 +1852,7 @@ it is your Docker container ID.</p>
 <div class="highlight"><pre><span></span><code>APP_MODE=development
 CEDARLING_BOOTSTRAP_CONFIG_FILE=../secrets/bootstrap.json
 SIDECAR_DEBUG_RESPONSE=False
+SIDECAR_EVALUATION_MODE=MULTI_ISSUER
 </code></pre></div>
 <ul>
 <li>

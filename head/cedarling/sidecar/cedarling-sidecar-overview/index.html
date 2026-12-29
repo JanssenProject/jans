@@ -1232,6 +1232,28 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#multi-issuer-authorization" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Multi-issuer authorization
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#regular-authorization" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Regular authorization
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#trace-correlation" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -1350,6 +1372,28 @@
   
     <nav class="md-nav" aria-label="Usage">
       <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#multi-issuer-authorization" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Multi-issuer authorization
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#regular-authorization" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Regular authorization
+      </span>
+    </span>
+  </a>
+  
+</li>
         
           <li class="md-nav__item">
   <a href="#trace-correlation" class="md-nav__link">
@@ -1487,6 +1531,7 @@
 <span class="w">  </span>-e<span class="w"> </span><span class="nv">APP_MODE</span><span class="o">=</span><span class="s1">&#39;development&#39;</span><span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>-e<span class="w"> </span><span class="nv">CEDARLING_BOOTSTRAP_CONFIG_FILE</span><span class="o">=</span>/bootstrap.json<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>-e<span class="w"> </span><span class="nv">SIDECAR_DEBUG_RESPONSE</span><span class="o">=</span>False<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>-e<span class="w"> </span><span class="nv">SIDECAR_EVALUATION_MODE</span><span class="o">=</span>MULTI_ISSUER<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--mount<span class="w"> </span><span class="nv">type</span><span class="o">=</span>bind,src<span class="o">=</span>&lt;/absolute/path/to/bootstrap.json&gt;,dst<span class="o">=</span>/bootstrap.json<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>-p<span class="w"> </span><span class="m">5000</span>:5000<span class="se">\</span>
 <span class="w">  </span>ghcr.io/janssenproject/jans/cedarling-flask-sidecar:0.0.0-nightly
@@ -1496,6 +1541,7 @@
 <li><code>SIDECAR_DEBUG_RESPONSE</code> will cause the sidecar to return extra diagnostic information for each query if set to <code>True</code>. This may be useful to check which policies are being used to reach a decision.</li>
 <li><code>SIDECAR_TRACE_WORKLOAD_ID</code> (optional) sets the TRACE <code>workload_id</code> used when a request has no <code>Audit-Workload-ID</code> header. See <a href="#trace-correlation">TRACE correlation</a>.</li>
 <li><code>GUNICORN_GRACEFUL_TIMEOUT</code> (optional, default <code>8</code>) is how many seconds Gunicorn waits on shutdown for in-flight requests and then the TRACE flush. It must cover the longest request plus the flush and stay below the platform stop grace period (Docker and Cloud Run 10 seconds, Kubernetes <code>terminationGracePeriodSeconds</code> 30 seconds by default).</li>
+<li><code>SIDECAR_EVALUATION_MODE</code> (optional, default MULTI_ISSUER) sets the evaluation pathway used by cedarling internally. <code>MULTI_ISSUER</code> uses <a href="../../reference/cedarling-multi-issuer/">multi-issuer authorization</a>, while <code>AUTHORIZE</code> uses <a href="../../reference/cedarling-authz/#authorization-authorize">authorize</a></li>
 <li>Take note of the output of the command. This is the container ID of the sidecar.</li>
 <li>The sidecar runs in the background on port 5000. OpenAPI documentation is available at <code>http://0.0.0.0:5000/swagger-ui</code></li>
 <li>To stop the sidecar, run <code>docker container stop &lt;container ID&gt;</code></li>
@@ -1503,7 +1549,8 @@
 </li>
 </ul>
 <h2 id="usage">Usage<a class="headerlink" href="#usage" title="Permanent link">#</a></h2>
-<p>The sidecar has one endpoint: <code>/access/v1/evaluation</code>.</p>
+<p>The sidecar has one endpoint for policy evaluation: <code>/access/v1/evaluation</code>.</p>
+<h3 id="multi-issuer-authorization">Multi-issuer authorization<a class="headerlink" href="#multi-issuer-authorization" title="Permanent link">#</a></h3>
 <p>Example request to the evaluation endpoint:</p>
 <div class="admonition note">
 <p class="admonition-title">Note</p>
@@ -1568,7 +1615,7 @@
 <span class="w">  </span><span class="p">}</span>
 <span class="p">}</span>
 </code></pre></div>
-<p>Cedarling requires OpenID tokens from one or more trusted issuers to perform authorization, as described <a href="../../reference/cedarling-authz/">Cedarling authorization reference</a>. These values are sent in the subject field's properties. A more detailed example of creating an AuthZen request can be seen in the <a href=".././cedarling-sidecar-tutorial/#setup-test-gateway">gateway example</a>.</p>
+<p>For multi-issuer authorization, Cedarling requires OpenID tokens from one or more trusted issuers to perform authorization, as described in the <a href="../../reference/cedarling-authz/">Cedarling authorization reference</a>. The caller sends these values in the subject field's properties. A more detailed example of creating an AuthZen request is available in the <a href=".././cedarling-sidecar-tutorial/#setup-test-gateway">gateway example</a>.</p>
 <p>Upon creating the principal, action, resource, and context entities, Cedarling will evaluate these entities against the policies defined in the policy store. Then it will return a true/false decision. If the decision is false, the sidecar will analyze Cedarling diagnostics and provide additional information for the admin.</p>
 <p>Example of <code>true</code> case:</p>
 <div class="highlight"><pre><span></span><code><span class="p">{</span>
@@ -1587,6 +1634,34 @@
 <span class="p">}</span>
 </code></pre></div>
 <p>In this example the evaluation was <code>DENY</code>, so the decision was false. Additional information is returned in the <code>context</code> field.</p>
+<h3 id="regular-authorization">Regular authorization<a class="headerlink" href="#regular-authorization" title="Permanent link">#</a></h3>
+<p>Start the sidecar with <code>SIDECAR_EVALUATION_MODE=AUTHORIZE</code>. In the default <code>MULTI_ISSUER</code> mode the request below returns <code>"decision": false</code>, because it has no tokens.</p>
+<p>The app that calls the sidecar supplies the principal in <code>subject</code> and must verify it before sending the request, because the sidecar does not authenticate the subject.</p>
+<p>Example request to the evaluation endpoint:</p>
+<div class="highlight"><pre><span></span><code><span class="p">{</span>
+<span class="w">  </span><span class="nt">&quot;subject&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="nt">&quot;type&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;Jans::TestPrincipal&quot;</span><span class="p">,</span>
+<span class="w">    </span><span class="nt">&quot;id&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;p1&quot;</span><span class="p">,</span>
+<span class="w">    </span><span class="nt">&quot;properties&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">      </span><span class="nt">&quot;is_ok&quot;</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="w">  </span><span class="p">},</span>
+<span class="w">  </span><span class="nt">&quot;action&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="nt">&quot;name&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;Jans::Action::\&quot;Write\&quot;&quot;</span>
+<span class="w">  </span><span class="p">},</span>
+<span class="w">  </span><span class="nt">&quot;resource&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="nt">&quot;type&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;Jans::Issue&quot;</span><span class="p">,</span>
+<span class="w">    </span><span class="nt">&quot;id&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;i1&quot;</span><span class="p">,</span>
+<span class="w">    </span><span class="nt">&quot;properties&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">      </span><span class="nt">&quot;country&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;US&quot;</span><span class="p">,</span>
+<span class="w">      </span><span class="nt">&quot;org_id&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;some_long_id&quot;</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="w">  </span><span class="p">},</span>
+<span class="w">  </span><span class="nt">&quot;context&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{}</span>
+<span class="p">}</span>
+</code></pre></div>
+<p>The subject <code>type</code> and <code>id</code> set the entity type and ID of the principal. To use different values, send <code>cedar_entity_mapping</code> with <code>entity_type</code> and <code>id</code> in the subject <code>properties</code>. All other <code>properties</code> become attributes of the principal.</p>
+<p>The sidecar rejects a request that has <code>tokens</code> in the subject <code>properties</code> with status code <code>400</code>. The response format is the same as for multi-issuer authorization.</p>
 <h3 id="trace-correlation">TRACE correlation<a class="headerlink" href="#trace-correlation" title="Permanent link">#</a></h3>
 <p>Callers that take part in Lock TRACE can send the correlation fields as headers on <code>/access/v1/evaluation</code>. The sidecar passes them to Cedarling as the request's <a href="../../reference/cedarling-authz/#authorize-options-and-trace-context">TRACE context</a>:</p>
 <table>
@@ -1676,7 +1751,7 @@
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    December 15, 2026
+    December 29, 2026
   </span>
 
     

@@ -2,9 +2,7 @@
 
 ## Introduction
 
-The goal of this tutorial is to show how to use the Cedarling Sidecar. To demonstrate this,
-we'll build a very simple Python Flask API Gateway that calls the Cedarling sidecar Authzen
-REST endpoint to authorize access based on the content of a JWT access token.
+This document shows how to build a Python Flask API Gateway that calls the Cedarling sidecar Authzen REST endpoint to authorize access based on the content of a JWT access token. It uses the multi-issuer evaluation pathway.
 
 ### Sequence diagram
 
@@ -153,6 +151,7 @@ docker run -d \
   -e APP_MODE='development' \
   -e CEDARLING_BOOTSTRAP_CONFIG_FILE=/bootstrap.json \
   -e SIDECAR_DEBUG_RESPONSE=True \
+  -e SIDECAR_EVALUATION_MODE=MULTI_ISSUER \
   --mount type=bind,src=</absolute/path/to/bootstrap.json>,dst=/bootstrap.json \
   -p 5000:5000\
   ghcr.io/janssenproject/jans/cedarling-flask-sidecar:0.0.0-nightly
@@ -180,6 +179,7 @@ Python 3.11 is required for this approach.
 APP_MODE=development
 CEDARLING_BOOTSTRAP_CONFIG_FILE=../secrets/bootstrap.json
 SIDECAR_DEBUG_RESPONSE=False
+SIDECAR_EVALUATION_MODE=MULTI_ISSUER
 ```
 
 - Run the sidecar: `flask run`
