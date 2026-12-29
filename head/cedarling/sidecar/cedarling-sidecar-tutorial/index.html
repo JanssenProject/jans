@@ -1745,15 +1745,23 @@ end
 <li><code>Python 3.11</code> and <code>uv</code> if you are not using Docker</li>
 </ul>
 <h2 id="policy-store-setup-agama-lab">Policy Store Setup (Agama Lab)<a class="headerlink" href="#policy-store-setup-agama-lab" title="Permanent link">#</a></h2>
-<p>To begin using Cedarling, you need to set up a policy store. We'll use this <a href="https://cloud.gluu.org/agama-lab/login">Agama Lab</a> for this purpose.</p>
+<p>To begin using Cedarling, you need to set up a policy store. Steps below use the <a href="https://cloud.gluu.org/agama-lab/login">Agama Lab</a> for this purpose.</p>
 <ol>
-<li>Sign in to <a href="https://cloud.gluu.org/agama-lab/login">Agama Lab</a> using your GitHub account and click on Policy Designer.
-   <img alt="image" src="../../../assets/cedarling-policy-designer.png" /></li>
-<li>Choose a repository to store your Cedarling policies and schemas. Ensure that the repository has at least one commit on the default branch.
-   <img alt="image" src="../../../assets/cedarling-select-repo.png" /></li>
-<li>After initialization, create a policy store named <code>gatewayDemo</code>.
-   <img alt="image" src="../../../assets/cedarling-policy-store-name.png" /></li>
-<li>Open the policy store and navigate to <code>Schema</code></li>
+<li>
+<p>Sign in to <a href="https://cloud.gluu.org/agama-lab/login">Agama Lab</a> using your GitHub account and click <strong>Policy Designer</strong>. See <a href="https://help.gluu.org/kb/article/127/policy-designer---dashboard">Policy Designer Dashboard</a> for more details.</p>
+<p><img alt="image" src="../../../../assets/cedarling-policy-designer.png" /></p>
+</li>
+<li>
+<p>Choose a repository to store your Cedarling policies and schemas. Ensure that the repository has at least one commit on its default branch.</p>
+<p><img alt="image" src="../../../../assets/cedarling-select-repo.png" /></p>
+</li>
+<li>
+<p>After initialization, create a policy store named <code>gatewayDemo</code>. See <a href="https://help.gluu.org/kb/article/127/policy-designer---dashboard">Policy Store Management</a> for more details.</p>
+<p><img alt="image" src="../../../../assets/cedarling-policy-store-name.png" /></p>
+</li>
+<li>
+<p>Open the policy store and navigate to <strong>Schema</strong>.</p>
+</li>
 <li>
 <p>Under <code>Common Types</code>, find <code>TokensContext</code>. Open it and add the following:</p>
 <ul>
@@ -1764,10 +1772,10 @@ end
 </ul>
 </li>
 <li>
-<p>Save your schema changes</p>
+<p>Save your schema changes. See <a href="https://help.gluu.org/kb/article/128/policy-designer---schema-management">Schema Management</a> for more details.</p>
 </li>
-<li>Navigate to Policies.</li>
-<li>Click <code>Add Policy</code></li>
+<li>Navigate to <strong>Policies</strong>.</li>
+<li>Click <code>Add Policy</code>.</li>
 <li>
 <p>Paste the following Cedar policy:</p>
 <p><code>bash
@@ -1784,22 +1792,23 @@ when {
 };</code></p>
 </li>
 <li>
-<p>Name it <code>add_one</code> and click <code>Save</code>. Agama Lab will validate your policy.</p>
+<p>Name the policy <code>add_one</code> and click <code>Save</code>. Agama Lab will validate your policy. See <a href="https://help.gluu.org/kb/article/129/policy-designer---policy-management">Policy Management</a> for more details.</p>
 </li>
 <li>
-<p>Next, click on <code>Trusted Issuers</code> and add the following issuer:</p>
+<p>Navigate to <code>Trusted Issuers</code> and add the following issuer:</p>
 <ul>
 <li>Name: <code>Jans</code></li>
 <li>Description: <code>Jans</code></li>
 <li>OpenID Configuration Endpoint: <code>https://account.gluu.org/.well-known/openid-configuration</code></li>
 <li>Base Schema: <code>Jans</code></li>
-<li>Save your changes</li>
 </ul>
+<p>Save your changes.</p>
+<p>See <a href="https://help.gluu.org/kb/article/130/policy-designer---trusted-issuer-management">Trusted Issuer Management</a> for more details.</p>
 </li>
 <li>
-<p>Click on <code>Release</code>, choose <code>pre-release</code> and give it a version number.</p>
+<p>Click <strong>Release</strong>, select <strong>Pre-release</strong>, and specify a version number.</p>
 </li>
-<li>Navigate to the releases section of your GitHub repository, find your pre-release and copy the URL to the CJAR asset. </li>
+<li>Navigate to the <strong>Releases</strong> section of your GitHub repository, locate your pre-release, and copy the URL of the CJAR asset. See <a href="https://help.gluu.org/kb/article/132/policy-designer---releases">Releases</a> for more details.</li>
 </ol>
 <h2 id="deploy-cedarling-sidecar">Deploy Cedarling Sidecar<a class="headerlink" href="#deploy-cedarling-sidecar" title="Permanent link">#</a></h2>
 <h3 id="docker-instructions">Docker Instructions<a class="headerlink" href="#docker-instructions" title="Permanent link">#</a></h3>
