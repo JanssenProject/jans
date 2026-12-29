@@ -22,7 +22,7 @@ This glossary keeps terms and their meanings consistent across the documentation
 
 * Janssen Server module names:
 
-    For the correct names of other modules, see the [README](https://github.com/JanssenProject/jans#janssen-modules)
+    For the correct names of other modules, see the [README](https://github.com/JanssenProject/jans#janssen-modules) and follow [these guidelines](#referencing-the-components).
 
 ## Documentation style guide
 
@@ -85,6 +85,11 @@ wget https://github.com/JanssenProject/jans/releases/download/vreplace-janssen-v
 
     * The `head` documentation may contain the release marker in URLs and commands, so these might not work as written. Replace the marker manually or use the latest stable release documentation
     * Use the release marker only in the latest documentation, not when updating documentation for previous releases
+
+### Referencing the components
+
+* Do not use `the` before module names. For example, write `Cedarling` instead of `the Cedarling`
+* Do not use `Jans` before module names. For example, write `Lock Server` instead of `Jans Lock Server`
 
 ### General text
 
@@ -253,7 +258,3 @@ Use these short courses to learn the basics of technical writing:
 * [Technical Writing One](https://developers.google.com/tech-writing/one)
 * [Technical Writing Two](https://developers.google.com/tech-writing/two)
 
-### Core modules
-
-* Do not use `the` before module names. For example, write `Cedarling` instead of `the Cedarling`
-* Do not use `Jans` before module names. For example, write `Lock Server` instead of `Jans Lock Server`
