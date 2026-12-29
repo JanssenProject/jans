@@ -6,11 +6,13 @@ on:
       - main
     paths:
       - "jans-cedarling/**"
+      - "jans-lock/lock-server/service/src/test/resources/trace/errors.json"
   push:
     branches:
       - main
     paths:
       - "jans-cedarling/**"
+      - "jans-lock/lock-server/service/src/test/resources/trace/errors.json"
   workflow_dispatch:
 permissions:
   contents: read

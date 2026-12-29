@@ -93,7 +93,7 @@
     "format:check": "prettier . --check",
     "lint": "eslint . --max-warnings 0",
     "build": "node scripts/clean.mjs && tsc -p tsconfig.build.json && node scripts/build.mjs",
-    "test": "node --test tests/runtime.test.mjs",
+    "test": "node --test tests/runtime.test.mjs tests/trace-fixture.test.mjs",
     "package:verify": "npm run build && node scripts/verify-consumer.mjs",
     "check": "npm run format:check && npm run lint && npm test && npm run package:verify"
   },

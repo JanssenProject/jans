@@ -402,6 +402,8 @@ management.
 
 ## Lock Server and TRACE in the browser
 
+The [runnable JavaScript TRACE examples](https://github.com/JanssenProject/jans/tree/main/jans-cedarling/bindings/cedarling_wasm/js/examples#trace) cover Node.js, browser bundlers, and a local Cloudflare Worker. They use temporary keys and a mock of Lock Server that runs in memory. Their README explains how to connect to a deployed Lock Server.
+
 In a browser, Cedarling reaches Lock Server and the Auth Server through the
 page's `fetch`, so the browser's rules apply to every request. Node.js and edge
 workers do not enforce CORS, but the certificate point below applies to them
