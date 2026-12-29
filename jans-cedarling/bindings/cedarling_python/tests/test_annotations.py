@@ -49,7 +49,7 @@ def authorize_and_get_reason(instance):
     result = instance.authorize(request)
     assert result.is_allowed()
 
-    reason = list(result.response.diagnostics.reason)
+    reason = list(result.response().diagnostics.reason)
     assert len(reason) > 0, "allow decision should have a reason set"
     return reason
 

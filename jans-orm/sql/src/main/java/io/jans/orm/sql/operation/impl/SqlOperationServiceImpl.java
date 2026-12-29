@@ -580,7 +580,7 @@ public class SqlOperationServiceImpl implements SqlOperationService {
         Instant startTime = OperationDurationUtil.instance().now();
         
         TableMapping tableMapping = connectionProvider.getTableMappingByKey(key, objectClass);
-        boolean result = updateEntryImpl(tableMapping, key, mods);
+        boolean result = updateEntryImpl(tableMapping, key, mods, null);
 
         Duration duration = OperationDurationUtil.instance().duration(startTime);
         OperationDurationUtil.instance().logDebug("SQL operation: modify, duration: {}, table: {}, key: {}, mods: {}", duration, tableMapping.getTableName(), key, describeModifications(mods));
@@ -588,7 +588,16 @@ public class SqlOperationServiceImpl implements SqlOperationService {
         return result;
     }
 
-	private boolean updateEntryImpl(TableMapping tableMapping, String key, List<AttributeDataModification> mods) throws PersistenceException {
+	@Override
+	public boolean updateEntryIfUnexpired(String key, String objectClass, List<AttributeDataModification> mods,
+			String expirationAttribute) throws PersistenceException {
+		TableMapping table = connectionProvider.getTableMappingByKey(key, objectClass);
+		Predicate live = Expressions.dateTimePath(Date.class, expirationAttribute)
+				.gt(Expressions.currentTimestamp());
+		return updateEntryImpl(table, key, mods, live);
+	}
+
+	private boolean updateEntryImpl(TableMapping tableMapping, String key, List<AttributeDataModification> mods, Predicate condition) throws PersistenceException {
 		try {
 			RelationalPathBase<Object> tableRelationalPath = buildTableRelationalPath(tableMapping);
 			SQLUpdateClause sqlUpdateQuery = buildUpdateClause(tableMapping, tableRelationalPath, mods);
@@ -596,9 +605,7 @@ public class SqlOperationServiceImpl implements SqlOperationService {
 			Predicate whereExp = ExpressionUtils.eq(Expressions.stringPath(SqlOperationService.DOC_ID),
 					Expressions.constant(key));
 
-			long rowInserted = sqlUpdateQuery.where(whereExp).execute();
-
-			return rowInserted == 1;
+			return sqlUpdateQuery.where(ExpressionUtils.allOf(whereExp, condition)).execute() == 1;
         } catch (QueryException ex) {
             throw new PersistenceException("Failed to update entry", ex);
         }

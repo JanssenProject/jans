@@ -1,3 +1,5 @@
+from main.base.shared.exceptions import BadRequestException
+from main.base.shared.constants import EvaluationMode
 import pytest
 from unittest.mock import patch
 from main.domain.usecases.cedarling_authorize_usecase import (
@@ -100,6 +102,14 @@ class TestResource:
             "Longer than maximum length 50."
         ], "Response should say `Longer than maximum length 50`"
 
+    def test_bad_request(self, client, mock_execute, mock_json_input):
+        mock_execute.side_effect = BadRequestException(message="Bad request received")
+        sut = self.makeSUT(client, mock_execute)
+        response = self.make_request(
+            sut, "/access/v1/evaluation", "POST", json=mock_json_input
+        )
+        assert response.status_code == 400
+
     def test_successful_request(self, client, mock_execute, mock_json_input):
         mock_execute.return_value = {"context": {}, "decision": True}
         sut = self.makeSUT(client, mock_execute)
@@ -135,7 +145,8 @@ class TestResource:
                 },
                 context=None,
                 trace_headers=None,
-            )
+            ),
+            EvaluationMode.MULTI_ISSUER,
         )
 
     def test_evaluation_passes_trace_headers(self, client, mock_execute):

@@ -6,6 +6,7 @@
 
 package io.jans.service.cache;
 
+import java.util.function.Predicate;
 import redis.clients.jedis.HostAndPort;
 import redis.clients.jedis.JedisPoolConfig;
 
@@ -74,7 +75,36 @@ public abstract class AbstractRedisProvider {
 
 	public abstract void clear();
 
+    private static final byte[] DELETE_UNCHANGED = ("if redis.call('get', KEYS[1]) == ARGV[1] then "
+            + "return redis.call('del', KEYS[1]) else return 0 end").getBytes(java.nio.charset.StandardCharsets.US_ASCII);
+
+    public abstract boolean removeIf(String key, Predicate<Object> matches);
+
+    @FunctionalInterface
+    protected interface DeleteScript {
+        Object eval(byte[] script, int keys, byte[]... args);
+    }
+
+    protected static boolean deleteUnchanged(byte[] key, Predicate<Object> matches,
+            java.util.function.Function<byte[], byte[]> read, DeleteScript script) {
+        for (int attempt = 0; attempt < CacheProvider.MAX_CONDITIONAL_REMOVE_ATTEMPTS; attempt++) {
+            byte[] current = read.apply(key);
+            if (current == null || !matches.test(org.apache.commons.lang3.SerializationUtils.deserialize(current))) {
+                return false;
+            }
+            if (Long.valueOf(1L).equals(script.eval(DELETE_UNCHANGED, 1, key, current))) {
+                return true;
+            }
+            // A concurrent write may have changed unrelated fields. Recheck the new value.
+        }
+        return false;
+    }
+
+	public abstract boolean replace(int expirationInSeconds, String key, Object object);
+
 	public abstract void put(int expirationInSeconds, String key, Object object);
+
+	public abstract boolean putIfAbsent(int expirationInSeconds, String key, Object object);
 
 	public abstract void put(String key, Object object);
 

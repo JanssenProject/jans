@@ -6,6 +6,7 @@
 
 package io.jans.orm.couchbase.operation;
 
+import java.util.function.Predicate;
 import java.util.Date;
 import java.util.List;
 
@@ -50,6 +51,8 @@ public interface CouchbaseOperationService extends PersistenceOperationService {
 	boolean addEntry(String key, JsonObject jsonObject, Integer expiration) throws DuplicateEntryException, PersistenceException;
 
     boolean updateEntry(String key, List<MutateInSpec> mods, Integer expiration) throws UnsupportedOperationException, PersistenceException;
+
+    boolean deleteIf(String key, Predicate<JsonObject> matches);
 
     boolean delete(String key) throws EntryNotFoundException;
     int delete(String key, QueryScanConsistency scanConsistency, ConvertedExpression expression, int count) throws DeleteException;

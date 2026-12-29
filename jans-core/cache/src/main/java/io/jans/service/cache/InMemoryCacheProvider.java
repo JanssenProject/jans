@@ -6,6 +6,8 @@
 
 package io.jans.service.cache;
 
+import java.util.function.Predicate;
+import java.util.Optional;
 import net.jodah.expiringmap.ExpirationPolicy;
 import net.jodah.expiringmap.ExpiringMap;
 import org.slf4j.Logger;
@@ -83,7 +85,23 @@ public class InMemoryCacheProvider extends AbstractCacheProvider<ExpiringMap> {
     }
 
     @Override
-    public void put(int expirationInSeconds, String key, Object object) {
+    public synchronized Optional<Boolean> removeIf(String key, Predicate<Object> matches) {
+        Object current = map.get(key);
+        return Optional.of(current != null && matches.test(current) && map.remove(key, current));
+    }
+
+    @Override
+    public synchronized boolean replace(int expirationInSeconds, String key, Object object) {
+        if (map.replace(key, object) == null) {
+            return false;
+        }
+        int ttl = expirationInSeconds >= 0 ? expirationInSeconds : inMemoryConfiguration.getDefaultPutExpiration();
+        map.setExpiration(key, ttl, TimeUnit.SECONDS);
+        return true;
+    }
+
+    @Override
+    public synchronized void put(int expirationInSeconds, String key, Object object) {
         // if key already exists and hash is the same for value then expiration time is
         // not updated
         // net.jodah.expiringmap.ExpiringMap.putInternal()
@@ -91,6 +109,16 @@ public class InMemoryCacheProvider extends AbstractCacheProvider<ExpiringMap> {
         map.remove(key);
         expirationInSeconds = expirationInSeconds >= 0 ? expirationInSeconds : inMemoryConfiguration.getDefaultPutExpiration();
         map.put(key, object, ExpirationPolicy.CREATED, expirationInSeconds, TimeUnit.SECONDS);
+    }
+
+    @Override
+    public synchronized boolean putIfAbsent(int expirationInSeconds, String key, Object object) {
+        if (map.containsKey(key)) {
+            return false;
+        }
+        int expiration = expirationInSeconds >= 0 ? expirationInSeconds : inMemoryConfiguration.getDefaultPutExpiration();
+        map.put(key, object, ExpirationPolicy.CREATED, expiration, TimeUnit.SECONDS);
+        return true;
     }
 
     @Override

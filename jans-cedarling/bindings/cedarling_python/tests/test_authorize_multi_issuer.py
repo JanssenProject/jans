@@ -139,6 +139,9 @@ def test_single_token_authorization():
     assert result is not None, "Result should not be None"
     assert result.is_allowed() is True, "Authorization should be ALLOW for single token"
     assert result.request_id() != "", "request_id should be present"
+    assert (
+        result.response().decision.value == "ALLOW"
+    ), "response() should report the Cedar decision"
 
 
 def test_multiple_tokens_from_different_issuers():

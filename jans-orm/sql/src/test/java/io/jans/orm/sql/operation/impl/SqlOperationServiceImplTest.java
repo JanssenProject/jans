@@ -22,10 +22,14 @@ import static org.testng.Assert.assertTrue;
 import static org.testng.Assert.expectThrows;
 
 import java.sql.Connection;
+import java.sql.PreparedStatement;
 import java.sql.SQLException;
+import java.util.List;
+import java.util.Map;
 import java.util.Properties;
 import java.util.concurrent.atomic.AtomicBoolean;
 
+import org.mockito.ArgumentCaptor;
 import org.mockito.InOrder;
 import org.testng.annotations.BeforeMethod;
 import org.testng.annotations.Test;
@@ -37,6 +41,11 @@ import com.querydsl.sql.MySQLTemplates;
 import com.querydsl.sql.SQLQueryFactory;
 
 import io.jans.orm.exception.operation.PersistenceException;
+import io.jans.orm.model.AttributeData;
+import io.jans.orm.model.AttributeDataModification;
+import io.jans.orm.model.AttributeDataModification.AttributeModificationType;
+import io.jans.orm.model.AttributeType;
+import io.jans.orm.sql.model.TableMapping;
 import io.jans.orm.sql.operation.SupportedDbType;
 
 public class SqlOperationServiceImplTest {
@@ -60,6 +69,27 @@ public class SqlOperationServiceImplTest {
 		when(connection.getAutoCommit()).thenReturn(true);
 
 		operationService = new SqlOperationServiceImpl(new Properties(), connectionProvider);
+	}
+
+	@Test
+	public void updateEntryIfUnexpired_checksStoredExpirationInUpdate() throws Exception {
+		TableMapping table = new TableMapping("", "jansCache", "jansCache",
+				Map.of("dat", new AttributeType("dat", "dat", "varchar")));
+		when(connectionProvider.getTableMappingByKey("key", "jansCache")).thenReturn(table);
+		PreparedStatement statement = mock(PreparedStatement.class);
+		when(connection.prepareStatement(anyString())).thenReturn(statement);
+		when(statement.executeUpdate()).thenReturn(0, 1);
+		List<AttributeDataModification> changes = List.of(new AttributeDataModification(
+				AttributeModificationType.FORCE_UPDATE, new AttributeData("dat", "new")));
+
+		assertFalse(operationService.updateEntryIfUnexpired("key", "jansCache", changes, "exp"));
+		assertTrue(operationService.updateEntryIfUnexpired("key", "jansCache", changes, "exp"));
+
+		ArgumentCaptor<String> sql = ArgumentCaptor.forClass(String.class);
+		verify(connection, times(2)).prepareStatement(sql.capture());
+		for (String query : sql.getAllValues()) {
+			assertTrue(query.contains("where doc_id = ? and exp > current_timestamp"), query);
+		}
 	}
 
 	@Test

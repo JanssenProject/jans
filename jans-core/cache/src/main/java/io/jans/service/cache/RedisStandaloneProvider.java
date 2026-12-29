@@ -6,6 +6,7 @@
 
 package io.jans.service.cache;
 
+import java.util.function.Predicate;
 import org.apache.commons.lang3.SerializationUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -15,6 +16,7 @@ import redis.clients.jedis.Jedis;
 import redis.clients.jedis.JedisClientConfig;
 import redis.clients.jedis.JedisPool;
 import redis.clients.jedis.JedisPoolConfig;
+import redis.clients.jedis.params.SetParams;
 
 import jakarta.annotation.PreDestroy;
 import java.io.Serializable;
@@ -100,6 +102,21 @@ public class RedisStandaloneProvider extends AbstractRedisProvider {
     }
 
     @Override
+    public boolean removeIf(String key, Predicate<Object> matches) {
+        try (Jedis jedis = pool.getResource()) {
+            return deleteUnchanged(key.getBytes(), matches, jedis::get, jedis::eval);
+        }
+    }
+
+    @Override
+    public boolean replace(int expirationInSeconds, String key, Object object) {
+        try (final Jedis jedis = pool.getResource()) {
+            return "OK".equals(jedis.set(key.getBytes(), SerializationUtils.serialize((Serializable) object),
+                    redis.clients.jedis.params.SetParams.setParams().xx().ex(expirationInSeconds)));
+        }
+    }
+
+    @Override
     public void put(int expirationInSeconds, String key, Object object) {
         Jedis jedis = pool.getResource();
 
@@ -108,6 +125,15 @@ public class RedisStandaloneProvider extends AbstractRedisProvider {
             LOG.trace("put - key: " + key + ", status: " + status);
         } finally {
             jedis.close();
+        }
+    }
+
+    @Override
+    public boolean putIfAbsent(int expirationInSeconds, String key, Object object) {
+        try (Jedis jedis = pool.getResource()) {
+            String status = jedis.set(key.getBytes(), SerializationUtils.serialize((Serializable) object), SetParams.setParams().nx().ex(expirationInSeconds));
+            LOG.trace("putIfAbsent - key: " + key + ", status: " + status);
+            return "OK".equals(status);
         }
     }
 

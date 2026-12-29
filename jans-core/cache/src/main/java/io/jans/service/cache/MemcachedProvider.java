@@ -6,6 +6,9 @@
 
 package io.jans.service.cache;
 
+import java.util.Optional;
+import java.util.function.Predicate;
+
 import net.spy.memcached.*;
 import net.spy.memcached.internal.OperationFuture;
 import net.spy.memcached.ops.OperationStatus;
@@ -42,6 +45,9 @@ public class MemcachedProvider extends AbstractCacheProvider<MemcachedClient> {
     public void init() {
         this.memcachedConfiguration = cacheConfiguration.getMemcachedConfiguration();
     }
+
+    // Memcached treats expiration values above 30 days as Unix timestamps.
+    private static final int EXPIRED_AT_2000_01_01 = 946684800;
 
     private MemcachedClient client;
 
@@ -125,6 +131,34 @@ public class MemcachedProvider extends AbstractCacheProvider<MemcachedClient> {
     }
 
     @Override
+    public boolean isAbsent(String key) {
+        // Unlike the best-effort get(), a timeout here must reach the caller.
+        return client.gets(key) == null;
+    }
+
+    @Override
+    public Optional<Boolean> removeIf(String key, Predicate<Object> matches) {
+        for (int attempt = 0; attempt < MAX_CONDITIONAL_REMOVE_ATTEMPTS; attempt++) {
+            CASValue<Object> current = client.gets(key);
+            if (current == null || current.getCas() == 0 || !matches.test(current.getValue())) {
+                return Optional.of(false);
+            }
+            // Expire the matched version atomically. A separate delete could remove a newer write.
+            CASResponse result = client.cas(key, current.getCas(), EXPIRED_AT_2000_01_01, new byte[0]);
+            if (result != CASResponse.EXISTS) {
+                return Optional.of(result == CASResponse.OK);
+            }
+        }
+        return Optional.of(false);
+    }
+
+    @Override
+    public boolean replace(int expirationInSeconds, String key, Object object) {
+        int expiration = expirationInSeconds > 0 ? expirationInSeconds : memcachedConfiguration.getDefaultPutExpiration();
+        return client.replace(key, expiration, object).getStatus().isSuccess();
+    }
+
+    @Override
     public void put(int expirationInSeconds, String key, Object object) {
         try {
             int expiration = expirationInSeconds > 0 ? expirationInSeconds : memcachedConfiguration.getDefaultPutExpiration();
@@ -133,6 +167,23 @@ public class MemcachedProvider extends AbstractCacheProvider<MemcachedClient> {
             log.trace("set - key:" + key + ", expiration: " + expiration + ", status:" + status + ", get:" + get(key));
         } catch (Exception e) {
             log.error("Failed to put object in cache, key: " + key, e);
+        }
+    }
+
+    @Override
+    public boolean putIfAbsent(int expirationInSeconds, String key, Object object) {
+        try {
+            int expiration = expirationInSeconds > 0 ? expirationInSeconds : memcachedConfiguration.getDefaultPutExpiration();
+            boolean added = Boolean.TRUE.equals(client.add(key, expiration, object).get());
+            log.trace("add - key:" + key + ", expiration: " + expiration + ", added:" + added);
+            return added;
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            log.error("Interrupted while adding object to cache, key: " + key, e);
+            return false;
+        } catch (Exception e) {
+            log.error("Failed to add object to cache, key: " + key, e);
+            return false;
         }
     }
 

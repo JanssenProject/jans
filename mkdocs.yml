@@ -97,6 +97,7 @@ nav:
         - Authorization: janssen-server/auth-server/endpoints/authorization.md
         - Authorization Challenge: janssen-server/auth-server/endpoints/authorization-challenge.md
         - Access Evaluation: janssen-server/auth-server/endpoints/access-evaluation.md
+        - Attestation: janssen-server/auth-server/endpoints/attestation.md
         - Token: janssen-server/auth-server/endpoints/token.md
         - SSA: janssen-server/auth-server/endpoints/ssa.md
         - Userinfo: janssen-server/auth-server/endpoints/userinfo.md
@@ -358,6 +359,7 @@ nav:
         - Token Exchange: script-catalog/token_exchange/token-exchange.md
         - Access Evaluation: script-catalog/access_evaluation/access-evaluation.md
         - Access Evaluation Discovery: script-catalog/access_evaluation/access-evaluation-discovery.md
+        - Attestation: script-catalog/attestation/attestation.md
         - Logout Status JWT: script-catalog/logout_status_jwt/logout-status-jwt.md
         - PAR: script-catalog/par/par.md
         - Transaction Token: script-catalog/tx_token/txtoken.md

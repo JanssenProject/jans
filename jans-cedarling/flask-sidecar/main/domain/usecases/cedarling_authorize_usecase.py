@@ -5,10 +5,13 @@ from main.domain.entities.authzen import (
     Decision,
     TraceCorrelation,
     resource_from_data,
+    principal_from_data,
+    CedarlingMultiIssuerRequest,
 )
 from main.domain.services.authzen_service import AuthzenService
-from flask_smorest import abort
 import typing as _t
+from main.base.shared.constants import EvaluationMode
+from main.base.shared.exceptions import BadRequestException
 
 
 TRACE_EXECUTION_ID_HEADER = "Audit-Trace-ID"
@@ -41,7 +44,9 @@ def trace_correlation_from_headers(
         value = (headers or {}).get(name)
         value = value.strip() if value else ""
         if len(value) > MAX_TRACE_VALUE_LENGTH:
-            abort(400, message=f"{name} exceeds {MAX_TRACE_VALUE_LENGTH} characters")
+            raise BadRequestException(
+                message=f"{name} exceeds {MAX_TRACE_VALUE_LENGTH} characters"
+            )
         values[name] = value or None
 
     execution_id = values[TRACE_EXECUTION_ID_HEADER]
@@ -49,9 +54,8 @@ def trace_correlation_from_headers(
     if execution_id is None and authority is None:
         return None
     if execution_id is None or authority is None:
-        abort(
-            400,
-            message=f"{TRACE_EXECUTION_ID_HEADER} and {EXECUTION_AUTHORITY_HEADER} must be sent together",
+        raise BadRequestException(
+            message=f"{TRACE_EXECUTION_ID_HEADER} and {EXECUTION_AUTHORITY_HEADER} must be sent together"
         )
     return TraceCorrelation(
         trace_execution_id=execution_id,
@@ -65,27 +69,58 @@ class CedarlingAuthorizeUseCase:
     def __init__(self, authzen_service: AuthzenService):
         self.authzen_service = authzen_service
 
-    def execute(self, input_port: CedarlingAuthorizeInputPort) -> Decision:
-        tokens = (input_port.subject.get("properties") or {}).get("tokens")
-        if tokens is None:
-            tokens = []
-        props = input_port.resource.get("properties") or {}
-        mapping = props.get("cedar_entity_mapping")
-        if mapping is None:
-            mapping = {
+    def execute(
+        self, input_port: CedarlingAuthorizeInputPort, mode: EvaluationMode
+    ) -> Decision:
+        resource_props = input_port.resource.get("properties") or {}
+        resource_mapping = resource_props.get("cedar_entity_mapping")
+        if resource_mapping is None:
+            resource_mapping = {
                 "entity_type": input_port.resource["type_field"],
                 "id": input_port.resource["id"],
             }
-        resource = resource_from_data({**props, "cedar_entity_mapping": mapping})
+        resource = resource_from_data(
+            {**resource_props, "cedar_entity_mapping": resource_mapping}
+        )
         action = input_port.action["name"]
         context = input_port.context if input_port.context else {}
-        token_list = [Token(**i) for i in tokens]
-        cedarling_request = CedarlingRequest(
-            token_list,
-            action,
-            resource,
-            context,
-            trace_correlation_from_headers(input_port.trace_headers),
-        )
-        result = self.authzen_service.authorize(cedarling_request)
-        return result
+        if mode == EvaluationMode.MULTI_ISSUER:
+            tokens = (input_port.subject.get("properties") or {}).get("tokens")
+            if tokens is None:
+                tokens = []
+
+            token_list = [Token(**i) for i in tokens]
+            cedarling_request = CedarlingMultiIssuerRequest(
+                token_list,
+                action,
+                resource,
+                context,
+                trace_correlation_from_headers(input_port.trace_headers),
+            )
+            result = self.authzen_service.authorize_multi_issuer(cedarling_request)
+            return result
+        else:
+            try:
+                subject_properties = input_port.subject.get("properties") or {}
+                subject_mapping = subject_properties.get("cedar_entity_mapping")
+                if subject_mapping is None:
+                    subject_mapping = {
+                        "entity_type": input_port.subject["type_field"],
+                        "id": input_port.subject["id"],
+                    }
+                principal = principal_from_data(
+                    {**subject_properties, "cedar_entity_mapping": subject_mapping}
+                )
+            except ValueError:
+                raise BadRequestException(
+                    message="Tokens not supported in AUTHORIZE mode"
+                )
+            cedarling_request = CedarlingRequest(
+                principal,
+                action,
+                resource,
+                context,
+                trace_correlation_from_headers(input_port.trace_headers),
+            )
+            result = self.authzen_service.authorize(cedarling_request)
+            return result

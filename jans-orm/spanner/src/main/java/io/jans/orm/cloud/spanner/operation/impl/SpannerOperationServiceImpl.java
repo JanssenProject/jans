@@ -6,6 +6,8 @@
 
 package io.jans.orm.cloud.spanner.operation.impl;
 
+import com.google.cloud.spanner.ReadContext;
+import java.util.function.Predicate;
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -367,6 +369,19 @@ public class SpannerOperationServiceImpl implements SpannerOperationService {
 		}
 	}
 
+    @Override
+    public boolean deleteIf(String key, String objectClass, Predicate<List<AttributeData>> matches) {
+        TableMapping table = connectionProvider.getTableMappingByKey(key, objectClass);
+        return databaseClient.readWriteTransaction().run(transaction -> {
+            List<AttributeData> current = lookupImpl(transaction, table, key, null);
+            if (current == null || !matches.test(current)) {
+                return false;
+            }
+            transaction.buffer(Mutation.delete(table.getTableName(), Key.of(key)));
+            return true;
+        });
+    }
+
 	@Override
     public boolean delete(String key, String objectClass) throws EntryNotFoundException {
         Instant startTime = OperationDurationUtil.instance().now();
@@ -489,7 +504,10 @@ public class SpannerOperationServiceImpl implements SpannerOperationService {
         
     	TableMapping tableMapping = connectionProvider.getTableMappingByKey(key, objectClass);
 
-    	List<AttributeData> result = lookupImpl(tableMapping, key, attributes);
+        List<AttributeData> result = lookupImpl(databaseClient.singleUse(), tableMapping, key, attributes);
+        if (result == null) {
+            throw new SearchException(String.format("Failed to lookup entry by key: '%s'", key));
+        }
 
         Duration duration = OperationDurationUtil.instance().duration(startTime);
         OperationDurationUtil.instance().logDebug("SQL operation: lookup, duration: {}, table: {}, key: {}, attributes: {}", duration, tableMapping.getTableName(), key, attributes);
@@ -497,7 +515,7 @@ public class SpannerOperationServiceImpl implements SpannerOperationService {
         return result;
     }
 
-	private List<AttributeData> lookupImpl(TableMapping tableMapping, String key, String... attributes) throws SearchException, EntryConvertationException {
+	private List<AttributeData> lookupImpl(ReadContext context, TableMapping tableMapping, String key, String... attributes) throws SearchException, EntryConvertationException {
 		try {
 			String tableName = tableMapping.getTableName();
 
@@ -508,12 +526,12 @@ public class SpannerOperationServiceImpl implements SpannerOperationService {
 				// All attributes in one table
 				if (attributes == null) {
 					// Request all attributes
-	                try (ResultSet resultSet = databaseClient.singleUse().read(tableName, KeySet.singleKey(Key.of(key)), tableMapping.getColumTypes().keySet())) {
+	                try (ResultSet resultSet = context.read(tableName, KeySet.singleKey(Key.of(key)), tableMapping.getColumTypes().keySet())) {
 	    				result = getAttributeDataList(tableMapping.getObjectClass(), resultSet, true);
 	                }
 				} else {
 					// Request only required attributes
-	                try (ResultSet resultSet = databaseClient.singleUse().read(tableName, KeySet.singleKey(Key.of(key)), Arrays.asList(attributes))) {
+	                try (ResultSet resultSet = context.read(tableName, KeySet.singleKey(Key.of(key)), Arrays.asList(attributes))) {
 	    				result = getAttributeDataList(tableMapping.getObjectClass(), resultSet, true);
 	                }
 				}
@@ -538,7 +556,7 @@ public class SpannerOperationServiceImpl implements SpannerOperationService {
 	    		Statement statement = Statement.newBuilder(sqlSelectQuery.toString()).bind(DOC_ID).to(key).build();
                 LOG.debug("Executing lookup query: '{}'", statement);
 
-                try (ResultSet resultSet = databaseClient.singleUse().executeQuery(statement)) {
+                try (ResultSet resultSet = context.executeQuery(statement)) {
     				result = getAttributeDataList(tableMapping.getObjectClass(), resultSet, true);
                 }
 			}
@@ -550,7 +568,7 @@ public class SpannerOperationServiceImpl implements SpannerOperationService {
 			throw new SearchException(String.format("Failed to lookup query by key: '%s'", key), ex);
 		}
 
-		throw new SearchException(String.format("Failed to lookup entry by key: '%s'", key));
+		return null;
 	}
 
 	@Override

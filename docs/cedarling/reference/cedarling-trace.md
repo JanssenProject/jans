@@ -40,6 +40,8 @@ If a requirement is not met or a TRACE property is invalid, Cedarling does not s
 
 Cedarling starts a new producer chain at every start, and Lock Server registers it from its first record only in `FIRST_OBSERVED` mode. Cedarling also registers a new client through DCR at every start, so the default evidence domain and producer list are simpler than a per-client `clientDomainBindings` entry.
 
+The Lock Server setting `chainRegistrationMode` controls who can open a producer chain: an administrator, or the producer with its first record. It affects every producer on that Lock Server, not one Cedarling instance. Read [Chain registration modes](../../janssen-server/lock/trace.md#chain-registration-modes) before you change it.
+
 To see why Lock Server refused a record, set `errorReasonEnabled: true` in Lock Server and restart it. Cedarling then logs the `reason` with the error.
 
 ## How records are sent
