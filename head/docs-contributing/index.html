@@ -1016,7 +1016,25 @@
 </ul>
 <h3 id="tone-and-ai-assisted-writing">Tone and AI-assisted writing<a class="headerlink" href="#tone-and-ai-assisted-writing" title="Permanent link">#</a></h3>
 <p>Contributors may use AI tools, but the contributor owns every line they submit. Review and verify each line before submitting it. AI-generated drafts may be long, vague, or repetitive, and may include commands or property names that do not exist. Revise the draft to match verified Janssen Server behavior.</p>
-<p>Test all documentation changes locally with <a href="https://vale.sh">Vale</a>. Install Vale, then run <code>vale sync</code> from the repository root to install the configured styles. Run <code>vale path/to/file.md</code> for each changed file. New content must have no Vale warnings or errors. Vale checks the whole file, so leave alerts on unchanged text alone unless editing that text.</p>
+<p>Test all documentation changes locally before committing:</p>
+<ol>
+<li>
+<p>Install <a href="https://vale.sh/docs/install">Vale</a> and <a href="https://github.com/reviewdog/reviewdog#installation">Reviewdog</a>.</p>
+</li>
+<li>
+<p>Run the following command from the repository root to install the configured Vale styles:</p>
+<div class="highlight"><pre><span></span><code>vale<span class="w"> </span>sync
+</code></pre></div>
+</li>
+<li>
+<p>Run Vale with Reviewdog to check added or modified lines in the <code>docs/</code> directory:</p>
+<div class="highlight"><pre><span></span><code>vale<span class="w"> </span>--output<span class="o">=</span>line<span class="w"> </span>docs<span class="w"> </span><span class="p">|</span><span class="w"> </span>reviewdog<span class="w"> </span>-efm<span class="o">=</span><span class="s2">&quot;%f:%l:%c:%m&quot;</span><span class="w"> </span>-diff<span class="o">=</span><span class="s2">&quot;git diff HEAD&quot;</span>
+</code></pre></div>
+<p>This command checks staged and unstaged changes to existing files. Git excludes untracked files from the diff, so use <code>git add</code> to include new files in the check.</p>
+</li>
+</ol>
+<p>To check an entire file, run <code>vale path/to/file.md</code>.</p>
+<p>New content must have no Vale warnings or errors. Leave alerts on unchanged text alone unless editing that text.</p>
 <p>In CI, Vale reports alerts on added lines in Markdown files under <code>docs/</code> for PRs targeting <code>main</code>, without failing the check. Files outside <code>docs/</code>, such as <code>docker-jans-*/README.md</code>, and PRs to other branches are not checked.</p>
 <p>See <a href="../AGENTS/">AGENTS.md</a> for instructions that AI tools must follow.</p>
 <h3 id="page-setup">Page setup<a class="headerlink" href="#page-setup" title="Permanent link">#</a></h3>
@@ -1202,7 +1220,7 @@ echo &quot;This is code&quot;
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    December 17, 2026
+    December 29, 2026
   </span>
 
     
