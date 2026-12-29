@@ -39,7 +39,6 @@ def env_setup(monkeypatch):
 
 @pytest.fixture(scope="session")
 def app():
-    import os
 
     from main.app import create_app
 

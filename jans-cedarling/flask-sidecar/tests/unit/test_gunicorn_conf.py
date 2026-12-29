@@ -4,7 +4,6 @@ from unittest.mock import patch
 from gunicorn.config import Config
 
 from main import gunicorn_conf
-from main.extensions import cedarling
 
 ENTRYPOINT = Path(__file__).parents[2] / "docker-entrypoint.sh"
 
