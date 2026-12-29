@@ -378,6 +378,7 @@ mod tests {
             resource_type: "TestApp::Resource".to_string(),
             outcome: Outcome::Allow,
             tokens: tokens.into(),
+            custom_policies: None,
         }
     }
 

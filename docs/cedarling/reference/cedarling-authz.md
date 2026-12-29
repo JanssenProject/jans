@@ -739,7 +739,7 @@ The [partial evaluation](#optional-principal-and-partial-evaluation) rules apply
 
 The ids of custom policies appear in `diagnostics().reason()` and in the decision log. The `policy_stats` metrics do not list them. A decision counts once under `{set_id}/*` if at least one policy of the set determined it. These metrics have one entry per `set_id`, so keep the `set_id` of a tenant the same when its text changes. Look up the annotations of custom policies on the handle (`annotations_map`, `annotation_values`, `annotations_by_policy`). The methods of the same name on `Cedarling` do not return them.
 
-The [decision log](./cedarling-logs.md#decision-log) identifies the custom set of each request. [TRACE records](./cedarling-trace.md) do not: their `bundle_hash` covers the policy store alone. A replay against that archive can give a different decision. Compare such records with the decision log.
+The [decision log](./cedarling-logs.md#decision-log) and the [TRACE record](./cedarling-trace.md#custom-policies-in-a-record) identify the custom set of each request. Their `bundle_hash` covers the policy store alone. To replay a decision, use both the archive and the custom policy text.
 
 ### Expression depth
 

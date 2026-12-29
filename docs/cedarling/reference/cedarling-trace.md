@@ -102,9 +102,18 @@ With metrics enabled, `operational_stats` counts each status as `trace.<status>`
 
 A counter appears only after it is first incremented.
 
-## Custom policies are not in a record
+## Custom policies in a record
 
-A record identifies only the policy store. If a request had [custom policies](./cedarling-authz.md#custom-policies-per-request), evaluating it against the policy store alone can give a different decision. The [decision log](./cedarling-logs.md#decision-log) names the custom set.
+`bundle_hash` covers the policy store alone. If a request had [custom policies](./cedarling-authz.md#custom-policies-per-request), its record also names them in `trace.policy`:
+
+```json
+"custom_policies": {
+  "set_id": "tenant-1",
+  "policy_hash": "sha256:<64 lowercase hex digits>"
+}
+```
+
+`policy_hash` is the SHA-256 of the policy text passed to `CustomPolicies::compile`. To replay the decision, use that text together with the policy store. Cedarling doesn't send a record whose `set_id` is over 255 characters (`not_emitted_over_limit`).
 
 ## Tokens in a record
 

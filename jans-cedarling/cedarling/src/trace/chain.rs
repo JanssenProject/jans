@@ -117,6 +117,20 @@ impl ProducerChain {
             event.insert("tokens".to_string(), Value::Array(tokens));
         }
 
+        let mut policy_member = json!({
+            "policy_store_id": policy.store_id,
+            "policy_store_version": policy.store_version,
+            "policy_language": POLICY_LANGUAGE,
+            "policy_language_version": policy.language_version,
+            "bundle_hash": policy.bundle_hash.to_string(),
+        });
+        if let Some(custom) = &decision.custom_policies {
+            policy_member["custom_policies"] = json!({
+                "set_id": custom.set_id,
+                "policy_hash": custom.policy_hash.to_string(),
+            });
+        }
+
         json!({
             "producer": producer,
             "kid": kid,
@@ -129,13 +143,7 @@ impl ProducerChain {
                 "execution_authority": trace.execution_authority,
                 "subject": subject,
                 "event": event,
-                "policy": {
-                    "policy_store_id": policy.store_id,
-                    "policy_store_version": policy.store_version,
-                    "policy_language": POLICY_LANGUAGE,
-                    "policy_language_version": policy.language_version,
-                    "bundle_hash": policy.bundle_hash.to_string(),
-                },
+                "policy": policy_member,
                 "runtime": {"pdp_id": pdp_id},
             },
             "producer_chain": {
@@ -219,6 +227,7 @@ mod tests {
             resource_type: "Jans::Issue".to_string(),
             outcome: Outcome::Allow,
             tokens: tokens.into(),
+            custom_policies: None,
         };
         let policy = Arc::new(PolicyFacts {
             store_id: "store-1".to_string(),

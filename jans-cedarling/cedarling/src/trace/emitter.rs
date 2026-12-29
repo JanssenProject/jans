@@ -1420,6 +1420,7 @@ mod tests {
             resource_type: "Jans::Issue".to_string(),
             outcome: Outcome::Allow,
             tokens: tokens.into(),
+            custom_policies: None,
         };
         let policy = Arc::new(PolicyFacts {
             store_id: "store-1".to_string(),
@@ -2020,6 +2021,7 @@ mod tests {
                     resource_type: "TestApp::Resource".to_string(),
                     outcome: Outcome::Allow,
                     tokens: Arc::from([]),
+                    custom_policies: None,
                 })
             })
         };
@@ -2659,6 +2661,7 @@ mod tests {
                 resource_type: "TestApp::Resource".to_string(),
                 outcome: Outcome::Allow,
                 tokens: Arc::from([]),
+                custom_policies: None,
             })
         })
     }

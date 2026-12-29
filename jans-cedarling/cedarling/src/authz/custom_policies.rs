@@ -15,6 +15,7 @@ use smol_str::SmolStr;
 use crate::common::policy_store::PoliciesContainer;
 use crate::common::policy_store::policy_parser::is_valid_policy_id;
 use crate::log::CustomPoliciesLogInfo;
+use crate::trace::CustomPolicyFacts;
 
 /// Policy text may come from a tenant, and deep nesting overflows the stack, which aborts the
 /// process. The value is low because wasm32 has a 1 MiB stack by default.
@@ -144,6 +145,15 @@ impl From<&CustomPolicies> for CustomPoliciesLogInfo {
         Self {
             set_id: custom_policies.0.set_id.clone(),
             hash: custom_policies.0.hash,
+        }
+    }
+}
+
+impl From<&CustomPolicies> for CustomPolicyFacts {
+    fn from(custom_policies: &CustomPolicies) -> Self {
+        Self {
+            set_id: custom_policies.0.set_id.clone(),
+            policy_hash: custom_policies.0.hash,
         }
     }
 }
