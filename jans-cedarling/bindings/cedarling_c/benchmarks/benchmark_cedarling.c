@@ -129,9 +129,9 @@ typedef int (*authorize_fn_t)(uint64_t, const char *, CedarlingResult *);
 
 static authorize_fn_t pick_authorize_fn(const char *kind) {
     if (strcmp(kind, "unsigned") == 0) return cedarling_authorize;
-    if (strcmp(kind, "multi_issuer") == 0) return cedarling_authorize_multi_issuer;
+    if (strcmp(kind, "multi_issuer") == 0) return cedarling_authorize_with_tokens;
     if (strcmp(kind, "unsigned_batch") == 0) return cedarling_authorize_batch;
-    if (strcmp(kind, "multi_issuer_batch") == 0) return cedarling_authorize_multi_issuer_batch;
+    if (strcmp(kind, "multi_issuer_batch") == 0) return cedarling_authorize_with_tokens_batch;
     return NULL;
 }
 

@@ -368,8 +368,7 @@ impl Cedarling {
         self.authorize(request).await
     }
 
-    /// Authorize multi-issuer request.
-    /// Makes authorization decision based on multiple JWT tokens from different issuers.
+    /// Authorize a request using tokens from one or more issuers.
     ///
     /// # Arguments
     ///
@@ -378,10 +377,10 @@ impl Cedarling {
     /// # Example
     ///
     /// ```javascript
-    /// const result = await cedarling.authorizeMultiIssuer(JSON.stringify(request));
+    /// const result = await cedarling.authorizeWithTokens(JSON.stringify(request));
     /// ```
-    #[wasm_bindgen(js_name = authorizeMultiIssuer)]
-    pub async fn authorize_multi_issuer(
+    #[wasm_bindgen(js_name = authorizeWithTokens)]
+    pub async fn authorize_with_tokens(
         &self,
         request: &str,
     ) -> Result<MultiIssuerAuthorizeResult, Error> {
@@ -393,6 +392,17 @@ impl Cedarling {
             .await
             .map_err(Error::new)?;
         Ok(result.into())
+    }
+
+    /// Old name of `authorizeWithTokens`.
+    ///
+    /// @deprecated Deprecated since 2.8.0, removed in 2.10.0: use authorizeWithTokens
+    #[wasm_bindgen(js_name = authorizeMultiIssuer)]
+    pub async fn authorize_multi_issuer(
+        &self,
+        request: &str,
+    ) -> Result<MultiIssuerAuthorizeResult, Error> {
+        self.authorize_with_tokens(request).await
     }
 
     /// Authorize a batch of requests against one shared principal, with entity
@@ -440,7 +450,7 @@ impl Cedarling {
         self.authorize_batch(request).await
     }
 
-    /// Authorize a batch of multi-issuer requests against one shared token set.
+    /// Authorize a batch against a shared token set from one or more issuers.
     ///
     /// Tokens are validated and token/issuer entities are built once, then
     /// each item is evaluated in input order. Batch-level failures (validation,
@@ -456,10 +466,10 @@ impl Cedarling {
     /// # Example
     ///
     /// ```javascript
-    /// const result = await cedarling.authorizeMultiIssuerBatch(JSON.stringify(batchRequest));
+    /// const result = await cedarling.authorizeWithTokensBatch(JSON.stringify(batchRequest));
     /// ```
-    #[wasm_bindgen(js_name = authorizeMultiIssuerBatch)]
-    pub async fn authorize_multi_issuer_batch(
+    #[wasm_bindgen(js_name = authorizeWithTokensBatch)]
+    pub async fn authorize_with_tokens_batch(
         &self,
         request: &str,
     ) -> Result<BatchAuthorizeMultiIssuerResponse, Error> {
@@ -471,6 +481,17 @@ impl Cedarling {
             .await
             .map_err(Error::new)?;
         Ok(response.into())
+    }
+
+    /// Old name of `authorizeWithTokensBatch`.
+    ///
+    /// @deprecated Deprecated since 2.8.0, removed in 2.10.0: use authorizeWithTokensBatch
+    #[wasm_bindgen(js_name = authorizeMultiIssuerBatch)]
+    pub async fn authorize_multi_issuer_batch(
+        &self,
+        request: &str,
+    ) -> Result<BatchAuthorizeMultiIssuerResponse, Error> {
+        self.authorize_with_tokens_batch(request).await
     }
 
     /// Merge the annotations (`@key("value")`) of the given policies into a single object.

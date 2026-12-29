@@ -690,7 +690,7 @@ fn test_authorize_multi_issuer_batch_ordered_results() {
         .collect();
 
     let response = cedarling
-        .authorize_multi_issuer_batch(vec![multi_issuer_access_token()], items, None)
+        .authorize_with_tokens_batch(vec![multi_issuer_access_token()], items, None)
         .expect("batch call should succeed at the UniFFI boundary");
 
     assert_eq!(
@@ -709,7 +709,7 @@ fn test_authorize_multi_issuer_batch_empty_tokens_rejected() {
     let cedarling = create_test_cedarling();
 
     let err = cedarling
-        .authorize_multi_issuer_batch(Vec::new(), vec![multi_issuer_item("x")], None)
+        .authorize_with_tokens_batch(Vec::new(), vec![multi_issuer_item("x")], None)
         .expect_err("empty tokens must be rejected");
     let msg = format!("{err:?}");
     assert!(
@@ -723,7 +723,7 @@ fn test_authorize_multi_issuer_batch_empty_items_rejected() {
     let cedarling = create_test_cedarling();
 
     let err = cedarling
-        .authorize_multi_issuer_batch(vec![multi_issuer_access_token()], Vec::new(), None)
+        .authorize_with_tokens_batch(vec![multi_issuer_access_token()], Vec::new(), None)
         .expect_err("empty items must be rejected");
     let msg = format!("{err:?}");
     assert!(
@@ -742,7 +742,7 @@ fn test_authorize_multi_issuer_batch_context_none_defaults() {
     };
 
     let response = cedarling
-        .authorize_multi_issuer_batch(vec![multi_issuer_access_token()], vec![item], None)
+        .authorize_with_tokens_batch(vec![multi_issuer_access_token()], vec![item], None)
         .expect("None context should default to {} and marshal cleanly");
 
     assert_eq!(
@@ -774,7 +774,7 @@ fn test_authorize_multi_issuer_batch_bad_action_surfaces_error_at_that_item() {
     ];
 
     let response = cedarling
-        .authorize_multi_issuer_batch(vec![multi_issuer_access_token()], items, None)
+        .authorize_with_tokens_batch(vec![multi_issuer_access_token()], items, None)
         .expect("batch call should succeed at the UniFFI boundary");
 
     assert_eq!(

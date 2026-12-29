@@ -96,8 +96,8 @@ def test_batch_multi_issuer_request_accepts_options():
     def decisions(response):
         return [r.unwrap().is_allowed() for r in response.results]
 
-    plain = instance.authorize_multi_issuer_batch(request())
-    traced = instance.authorize_multi_issuer_batch(request(_trace_options()))
+    plain = instance.authorize_with_tokens_batch(request())
+    traced = instance.authorize_with_tokens_batch(request(_trace_options()))
 
     assert decisions(plain) == [True], "baseline batch item should allow"
     assert decisions(traced) == decisions(plain), "options must not change batch decisions"

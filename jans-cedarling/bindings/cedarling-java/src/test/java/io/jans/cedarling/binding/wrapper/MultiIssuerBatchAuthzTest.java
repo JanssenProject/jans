@@ -35,7 +35,7 @@ import static org.testng.Assert.assertTrue;
 import static org.testng.Assert.expectThrows;
 
 /**
- * Tests for {@code authorizeMultiIssuerBatch}. Reuses the multi-issuer policy
+ * Tests for {@code authorizeWithTokensBatch}. Reuses the multi-issuer policy
  * store and JWT fixtures from {@link MultiIssuerAuthzTest} so a batch of N
  * items with the same valid token set marshals through the UniFFI boundary
  * cleanly, produces the right per-item arity, and returns a non-empty
@@ -112,7 +112,7 @@ public class MultiIssuerBatchAuthzTest {
         items.add(sameItem());
 
         BatchAuthorizeMultiIssuerResponse response =
-                adapter.authorizeMultiIssuerBatch(validTokensMap(), items);
+                adapter.authorizeWithTokensBatch(validTokensMap(), items);
 
         assertNotNull(response, "response should not be null");
         assertNotNull(response.getBatchId(), "batch_id should not be null");
@@ -130,9 +130,9 @@ public class MultiIssuerBatchAuthzTest {
     public void batchMatchesSingleItemResult() throws Exception {
         Map<String, String> tokens = validTokensMap();
         MultiIssuerAuthorizeResult single =
-                adapter.authorizeMultiIssuer(tokens, action, resource, new JSONObject());
+                adapter.authorizeWithTokens(tokens, action, resource, new JSONObject());
         BatchAuthorizeMultiIssuerResponse batch =
-                adapter.authorizeMultiIssuerBatch(tokens, List.of(sameItem()));
+                adapter.authorizeWithTokensBatch(tokens, List.of(sameItem()));
 
         assertEquals(batch.getResults().size(), 1);
         assertTrue(CedarlingAdapter.isOk(batch.getResults().get(0)));
@@ -146,7 +146,7 @@ public class MultiIssuerBatchAuthzTest {
     public void batchWithNullContextItemUsesDefault() throws Exception {
         BatchItem item = adapter.batchItemFromJson(resource, action, null);
         BatchAuthorizeMultiIssuerResponse response =
-                adapter.authorizeMultiIssuerBatch(validTokensMap(), List.of(item));
+                adapter.authorizeWithTokensBatch(validTokensMap(), List.of(item));
 
         assertEquals(response.getResults().size(), 1);
         assertTrue(CedarlingAdapter.isOk(response.getResults().get(0)));
@@ -163,7 +163,7 @@ public class MultiIssuerBatchAuthzTest {
         }
 
         BatchAuthorizeMultiIssuerResponse response =
-                adapter.authorizeMultiIssuerBatch(tokens, List.of(sameItem()));
+                adapter.authorizeWithTokensBatch(tokens, List.of(sameItem()));
 
         assertEquals(response.getResults().size(), 1);
         assertTrue(CedarlingAdapter.isOk(response.getResults().get(0)));
@@ -174,7 +174,7 @@ public class MultiIssuerBatchAuthzTest {
     public void batchEmptyTokensRejected() throws Exception {
         AuthorizeException err = expectThrows(
                 AuthorizeException.class,
-                () -> adapter.authorizeMultiIssuerBatch(new HashMap<>(), List.of(sameItem())));
+                () -> adapter.authorizeWithTokensBatch(new HashMap<>(), List.of(sameItem())));
         assertNotNull(err.getMessage(), "error message should be present");
         assertTrue(
                 err.getMessage().toLowerCase().contains("empty"),
@@ -185,7 +185,7 @@ public class MultiIssuerBatchAuthzTest {
     public void batchEmptyItemsRejected() throws Exception {
         AuthorizeException err = expectThrows(
                 AuthorizeException.class,
-                () -> adapter.authorizeMultiIssuerBatch(validTokensMap(), new ArrayList<>()));
+                () -> adapter.authorizeWithTokensBatch(validTokensMap(), new ArrayList<>()));
         assertNotNull(err.getMessage(), "error message should be present");
         assertTrue(
                 err.getMessage().toLowerCase().contains("empty"),
@@ -210,7 +210,7 @@ public class MultiIssuerBatchAuthzTest {
         items.add(sameItem());
 
         BatchAuthorizeMultiIssuerResponse response =
-                adapter.authorizeMultiIssuerBatch(tokens, items);
+                adapter.authorizeWithTokensBatch(tokens, items);
 
         assertEquals(response.getResults().size(), 3, "N=3 items → N=3 results");
         assertTrue(CedarlingAdapter.isOk(response.getResults().get(0)), "item 0 must be Ok");

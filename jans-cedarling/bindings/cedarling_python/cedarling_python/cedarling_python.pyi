@@ -135,12 +135,11 @@ class Cedarling:
         """Old name of `authorize`."""
         ...
 
-    def authorize_multi_issuer(
+    def authorize_with_tokens(
         self, request: AuthorizeMultiIssuerRequest
     ) -> MultiIssuerAuthorizeResult:
         """
-        Authorize multi-issuer request.
-        Makes authorization decision based on multiple JWT tokens from different issuers.
+        Authorize a request using tokens from one or more issuers.
 
         Args:
             request: AuthorizeMultiIssuerRequest struct for authorize.
@@ -162,6 +161,13 @@ class Cedarling:
             RequestValidationError: Error encountered while validating the request.
             RuntimeError: If JSON conversion of context fails.
         """
+        ...
+
+    @deprecated("Deprecated since 2.8.0, removed in 2.10.0: use authorize_with_tokens")
+    def authorize_multi_issuer(
+        self, request: AuthorizeMultiIssuerRequest
+    ) -> MultiIssuerAuthorizeResult:
+        """Old name of `authorize_with_tokens`."""
         ...
 
     def authorize_batch(
@@ -195,11 +201,11 @@ class Cedarling:
         """Old name of `authorize_batch`."""
         ...
 
-    def authorize_multi_issuer_batch(
+    def authorize_with_tokens_batch(
         self, request: BatchAuthorizeMultiIssuerRequest
     ) -> BatchAuthorizeMultiIssuerResponse:
         """
-        Authorize a batch of multi-issuer requests against one shared token set.
+        Authorize a batch against a shared token set from one or more issuers.
 
         Tokens are validated and token/issuer entities built once, then each
         item is evaluated in input order. Batch-level failures (validation,
@@ -216,6 +222,13 @@ class Cedarling:
             BatchValidationError: If the batch request is empty or malformed.
             AuthorizeError: Any batch-level authorization error variant.
         """
+        ...
+
+    @deprecated("Deprecated since 2.8.0, removed in 2.10.0: use authorize_with_tokens_batch")
+    def authorize_multi_issuer_batch(
+        self, request: BatchAuthorizeMultiIssuerRequest
+    ) -> BatchAuthorizeMultiIssuerResponse:
+        """Old name of `authorize_with_tokens_batch`."""
         ...
 
     def get_matching_policies_unsigned(
@@ -826,7 +839,7 @@ class BatchAuthorizeUnsignedResponse:
 
 @final
 class BatchAuthorizeMultiIssuerResponse:
-    """Result of `Cedarling.authorize_multi_issuer_batch`."""
+    """Result of `Cedarling.authorize_with_tokens_batch`."""
 
     batch_id: str
     results: List[BatchItemMultiIssuerResult]

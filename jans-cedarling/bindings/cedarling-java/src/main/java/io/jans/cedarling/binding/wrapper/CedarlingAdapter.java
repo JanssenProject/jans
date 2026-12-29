@@ -19,7 +19,7 @@ import java.util.Map;
  * <p>The legacy {@code authorize(Map&lt;String,String&gt; tokens, ...)} method
  * has been replaced by two dedicated methods:</p>
  * <ul>
- *   <li>{@link #authorizeMultiIssuer(Map, String, JSONObject, JSONObject)} –
+ *   <li>{@link #authorizeWithTokens(Map, String, JSONObject, JSONObject)} –
  *       drop-in replacement that takes a token map, validates JWTs, and evaluates
  *       policies.</li>
  *   <li>{@link #authorize(String, String, JSONObject, JSONObject)} and
@@ -60,7 +60,7 @@ public class CedarlingAdapter implements AutoCloseable {
         return tokenInputs;
     }
 
-    // ── authorize_multi_issuer ──────────────────────────────────────────
+    // ── authorize_with_tokens ───────────────────────────────────────────
 
     /**
      * Authorize using JWT tokens from multiple issuers.
@@ -76,22 +76,22 @@ public class CedarlingAdapter implements AutoCloseable {
      * @param context  context as JSONObject (may be null; sent as empty JSON object to the engine)
      * @return authorization result
      */
-    public MultiIssuerAuthorizeResult authorizeMultiIssuer(
+    public MultiIssuerAuthorizeResult authorizeWithTokens(
             Map<String, String> tokens,
             String action,
             JSONObject resource,
             JSONObject context) throws AuthorizeException, EntityException {
-        return authorizeMultiIssuer(tokens, action, resource, context, null);
+        return authorizeWithTokens(tokens, action, resource, context, null);
     }
 
     /**
-     * Same as {@link #authorizeMultiIssuer(Map, String, JSONObject, JSONObject)},
+     * Same as {@link #authorizeWithTokens(Map, String, JSONObject, JSONObject)},
      * with per-call options.
      *
      * @param options per-call options such as a TRACE context (may be null); they
      *     never change the decision
      */
-    public MultiIssuerAuthorizeResult authorizeMultiIssuer(
+    public MultiIssuerAuthorizeResult authorizeWithTokens(
             Map<String, String> tokens,
             String action,
             JSONObject resource,
@@ -99,7 +99,7 @@ public class CedarlingAdapter implements AutoCloseable {
             AuthorizeOptions options) throws AuthorizeException, EntityException {
 
         List<TokenInput> tokenInputs = toTokenInputs(tokens);
-        return authorizeMultiIssuer(tokenInputs, action, resource, context, options);
+        return authorizeWithTokens(tokenInputs, action, resource, context, options);
     }
 
     /**
@@ -107,22 +107,22 @@ public class CedarlingAdapter implements AutoCloseable {
      *
      * @param resource resource as JSONObject (must not be null)
      */
-    public MultiIssuerAuthorizeResult authorizeMultiIssuer(
+    public MultiIssuerAuthorizeResult authorizeWithTokens(
             List<TokenInput> tokens,
             String action,
             JSONObject resource,
             JSONObject context) throws AuthorizeException, EntityException {
-        return authorizeMultiIssuer(tokens, action, resource, context, null);
+        return authorizeWithTokens(tokens, action, resource, context, null);
     }
 
     /**
-     * Same as {@link #authorizeMultiIssuer(List, String, JSONObject, JSONObject)},
+     * Same as {@link #authorizeWithTokens(List, String, JSONObject, JSONObject)},
      * with per-call options.
      *
      * @param options per-call options such as a TRACE context (may be null); they
      *     never change the decision
      */
-    public MultiIssuerAuthorizeResult authorizeMultiIssuer(
+    public MultiIssuerAuthorizeResult authorizeWithTokens(
             List<TokenInput> tokens,
             String action,
             JSONObject resource,
@@ -134,7 +134,75 @@ public class CedarlingAdapter implements AutoCloseable {
         }
         EntityData resourceObj = EntityData.Companion.fromJson(resource.toString());
         JsonValue contextJson = context != null ? new JsonValue(context.toString()) : null;
+        // Stays on the UniFFI authorizeMultiIssuer until the nightly Kotlin bindings,
+        // which CI compiles this module against, carry authorizeWithTokens.
         return cedarling.authorizeMultiIssuer(tokens, action, resourceObj, contextJson, options);
+    }
+
+    /**
+     * Old name of
+     * {@link #authorizeWithTokens(Map, String, JSONObject, JSONObject)}.
+     *
+     * @deprecated Deprecated since 2.8.0, removed in 2.10.0: use
+     *     {@link #authorizeWithTokens(Map, String, JSONObject, JSONObject)}
+     */
+    @Deprecated(since = "2.8.0", forRemoval = true)
+    public MultiIssuerAuthorizeResult authorizeMultiIssuer(
+            Map<String, String> tokens,
+            String action,
+            JSONObject resource,
+            JSONObject context) throws AuthorizeException, EntityException {
+        return authorizeWithTokens(tokens, action, resource, context);
+    }
+
+    /**
+     * Old name of
+     * {@link #authorizeWithTokens(Map, String, JSONObject, JSONObject, AuthorizeOptions)}.
+     *
+     * @deprecated Deprecated since 2.8.0, removed in 2.10.0: use
+     *     {@link #authorizeWithTokens(Map, String, JSONObject, JSONObject, AuthorizeOptions)}
+     */
+    @Deprecated(since = "2.8.0", forRemoval = true)
+    public MultiIssuerAuthorizeResult authorizeMultiIssuer(
+            Map<String, String> tokens,
+            String action,
+            JSONObject resource,
+            JSONObject context,
+            AuthorizeOptions options) throws AuthorizeException, EntityException {
+        return authorizeWithTokens(tokens, action, resource, context, options);
+    }
+
+    /**
+     * Old name of
+     * {@link #authorizeWithTokens(List, String, JSONObject, JSONObject)}.
+     *
+     * @deprecated Deprecated since 2.8.0, removed in 2.10.0: use
+     *     {@link #authorizeWithTokens(List, String, JSONObject, JSONObject)}
+     */
+    @Deprecated(since = "2.8.0", forRemoval = true)
+    public MultiIssuerAuthorizeResult authorizeMultiIssuer(
+            List<TokenInput> tokens,
+            String action,
+            JSONObject resource,
+            JSONObject context) throws AuthorizeException, EntityException {
+        return authorizeWithTokens(tokens, action, resource, context);
+    }
+
+    /**
+     * Old name of
+     * {@link #authorizeWithTokens(List, String, JSONObject, JSONObject, AuthorizeOptions)}.
+     *
+     * @deprecated Deprecated since 2.8.0, removed in 2.10.0: use
+     *     {@link #authorizeWithTokens(List, String, JSONObject, JSONObject, AuthorizeOptions)}
+     */
+    @Deprecated(since = "2.8.0", forRemoval = true)
+    public MultiIssuerAuthorizeResult authorizeMultiIssuer(
+            List<TokenInput> tokens,
+            String action,
+            JSONObject resource,
+            JSONObject context,
+            AuthorizeOptions options) throws AuthorizeException, EntityException {
+        return authorizeWithTokens(tokens, action, resource, context, options);
     }
 
     // ── authorize ───────────────────────────────────────────────────────
@@ -421,7 +489,7 @@ public class CedarlingAdapter implements AutoCloseable {
         return authorizeBatch(principalJson, items, options);
     }
 
-    // ── authorize_multi_issuer_batch ────────────────────────────────────
+    // ── authorize_with_tokens_batch ─────────────────────────────────────
 
     /**
      * Authorize a batch of multi-issuer requests against one shared token set.
@@ -436,20 +504,20 @@ public class CedarlingAdapter implements AutoCloseable {
      * @param items list of {@link BatchItem} objects
      * @return response with {@code batch_id} and per-item results
      */
-    public BatchAuthorizeMultiIssuerResponse authorizeMultiIssuerBatch(
+    public BatchAuthorizeMultiIssuerResponse authorizeWithTokensBatch(
             List<TokenInput> tokens,
             List<BatchItem> items) throws AuthorizeException {
-        return authorizeMultiIssuerBatch(tokens, items, null);
+        return authorizeWithTokensBatch(tokens, items, null);
     }
 
     /**
-     * Same as {@link #authorizeMultiIssuerBatch(List, List)}, with per-call
+     * Same as {@link #authorizeWithTokensBatch(List, List)}, with per-call
      * options that apply to the whole batch.
      *
      * @param options per-call options such as a TRACE context (may be null); they
      *     never change the decision
      */
-    public BatchAuthorizeMultiIssuerResponse authorizeMultiIssuerBatch(
+    public BatchAuthorizeMultiIssuerResponse authorizeWithTokensBatch(
             List<TokenInput> tokens,
             List<BatchItem> items,
             AuthorizeOptions options) throws AuthorizeException {
@@ -459,36 +527,96 @@ public class CedarlingAdapter implements AutoCloseable {
         if (items == null) {
             throw new IllegalArgumentException("items must not be null");
         }
+        // Stays on the UniFFI authorizeMultiIssuerBatch until the nightly Kotlin
+        // bindings, which CI compiles this module against, carry authorizeWithTokensBatch.
         return cedarling.authorizeMultiIssuerBatch(tokens, items, options);
     }
 
     /**
      * Convenience overload: build the token list from a mapping-name →
      * JWT-string {@code Map}. Same rules apply as
-     * {@link #authorizeMultiIssuer(Map, String, JSONObject, JSONObject)}.
+     * {@link #authorizeWithTokens(Map, String, JSONObject, JSONObject)}.
      *
      * @param tokens map of token mapping name → JWT string
      * @param items list of {@link BatchItem} objects
      */
-    public BatchAuthorizeMultiIssuerResponse authorizeMultiIssuerBatch(
+    public BatchAuthorizeMultiIssuerResponse authorizeWithTokensBatch(
             Map<String, String> tokens,
             List<BatchItem> items) throws AuthorizeException {
-        return authorizeMultiIssuerBatch(tokens, items, null);
+        return authorizeWithTokensBatch(tokens, items, null);
     }
 
     /**
-     * Same as {@link #authorizeMultiIssuerBatch(Map, List)}, with per-call
+     * Same as {@link #authorizeWithTokensBatch(Map, List)}, with per-call
      * options that apply to the whole batch.
      *
      * @param options per-call options such as a TRACE context (may be null); they
      *     never change the decision
      */
-    public BatchAuthorizeMultiIssuerResponse authorizeMultiIssuerBatch(
+    public BatchAuthorizeMultiIssuerResponse authorizeWithTokensBatch(
             Map<String, String> tokens,
             List<BatchItem> items,
             AuthorizeOptions options) throws AuthorizeException {
         List<TokenInput> tokenInputs = toTokenInputs(tokens);
-        return authorizeMultiIssuerBatch(tokenInputs, items, options);
+        return authorizeWithTokensBatch(tokenInputs, items, options);
+    }
+
+    /**
+     * Old name of
+     * {@link #authorizeWithTokensBatch(Map, List)}.
+     *
+     * @deprecated Deprecated since 2.8.0, removed in 2.10.0: use
+     *     {@link #authorizeWithTokensBatch(Map, List)}
+     */
+    @Deprecated(since = "2.8.0", forRemoval = true)
+    public BatchAuthorizeMultiIssuerResponse authorizeMultiIssuerBatch(
+            Map<String, String> tokens,
+            List<BatchItem> items) throws AuthorizeException {
+        return authorizeWithTokensBatch(tokens, items);
+    }
+
+    /**
+     * Old name of
+     * {@link #authorizeWithTokensBatch(Map, List, AuthorizeOptions)}.
+     *
+     * @deprecated Deprecated since 2.8.0, removed in 2.10.0: use
+     *     {@link #authorizeWithTokensBatch(Map, List, AuthorizeOptions)}
+     */
+    @Deprecated(since = "2.8.0", forRemoval = true)
+    public BatchAuthorizeMultiIssuerResponse authorizeMultiIssuerBatch(
+            Map<String, String> tokens,
+            List<BatchItem> items,
+            AuthorizeOptions options) throws AuthorizeException {
+        return authorizeWithTokensBatch(tokens, items, options);
+    }
+
+    /**
+     * Old name of
+     * {@link #authorizeWithTokensBatch(List, List)}.
+     *
+     * @deprecated Deprecated since 2.8.0, removed in 2.10.0: use
+     *     {@link #authorizeWithTokensBatch(List, List)}
+     */
+    @Deprecated(since = "2.8.0", forRemoval = true)
+    public BatchAuthorizeMultiIssuerResponse authorizeMultiIssuerBatch(
+            List<TokenInput> tokens,
+            List<BatchItem> items) throws AuthorizeException {
+        return authorizeWithTokensBatch(tokens, items);
+    }
+
+    /**
+     * Old name of
+     * {@link #authorizeWithTokensBatch(List, List, AuthorizeOptions)}.
+     *
+     * @deprecated Deprecated since 2.8.0, removed in 2.10.0: use
+     *     {@link #authorizeWithTokensBatch(List, List, AuthorizeOptions)}
+     */
+    @Deprecated(since = "2.8.0", forRemoval = true)
+    public BatchAuthorizeMultiIssuerResponse authorizeMultiIssuerBatch(
+            List<TokenInput> tokens,
+            List<BatchItem> items,
+            AuthorizeOptions options) throws AuthorizeException {
+        return authorizeWithTokensBatch(tokens, items, options);
     }
 
     /**

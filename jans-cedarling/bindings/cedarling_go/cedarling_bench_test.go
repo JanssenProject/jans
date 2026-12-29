@@ -82,7 +82,7 @@ func BenchmarkAuthorizeMultiIssuer(b *testing.B) {
 
 	// Pre-measurement validation: matches the assert in Rust's multi-issuer bench
 	// that the request returns Allow before entering the iter loop.
-	result, err := instance.AuthorizeMultiIssuer(request)
+	result, err := instance.AuthorizeWithTokens(request)
 	if err != nil {
 		b.Fatalf("validation call failed: %v", err)
 	}
@@ -94,7 +94,7 @@ func BenchmarkAuthorizeMultiIssuer(b *testing.B) {
 	b.ReportAllocs()
 	var r MultiIssuerAuthorizeResult
 	for i := 0; i < b.N; i++ {
-		r, err = instance.AuthorizeMultiIssuer(request)
+		r, err = instance.AuthorizeWithTokens(request)
 		if err != nil {
 			b.Fatalf("authorization failed: %v", err)
 		}

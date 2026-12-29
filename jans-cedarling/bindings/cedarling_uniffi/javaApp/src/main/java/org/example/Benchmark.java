@@ -206,7 +206,7 @@ public class Benchmark {
 
         return () ->
             cedarling
-                .authorizeMultiIssuer(tokens, action, resource, context, null)
+                .authorizeWithTokens(tokens, action, resource, context, null)
                 .getDecision();
     }
 
@@ -251,7 +251,7 @@ public class Benchmark {
         List<BatchItem> items = buildBatchItems(scenario);
         return () -> {
             BatchAuthorizeMultiIssuerResponse resp =
-                cedarling.authorizeMultiIssuerBatch(tokens, items, null);
+                cedarling.authorizeWithTokensBatch(tokens, items, null);
             for (BatchItemMultiIssuerOutcome r : resp.getResults()) {
                 if (!(r instanceof BatchItemMultiIssuerOutcome.Success)) {
                     return false;

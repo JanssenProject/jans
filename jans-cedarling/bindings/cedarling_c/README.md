@@ -5,7 +5,7 @@ C bindings for the Jans Cedarling authorization engine, providing policy-based a
 ## Features
 
 - Custom principal authorization (`cedarling_authorize`)
-- Multi-issuer authorization (`cedarling_authorize_multi_issuer`)
+- Multi-issuer authorization (`cedarling_authorize_with_tokens`)
 - Comprehensive logging capabilities
 - Flexible configuration via JSON
 - Context Data API for pushing external data into policy evaluation context
@@ -136,7 +136,7 @@ cedarling_free_result(&auth_result);
 
 ### Multi-Issuer Authorization
 
-Use `cedarling_authorize_multi_issuer` when working with JWTs from multiple issuers:
+Use `cedarling_authorize_with_tokens` when working with JWTs from multiple issuers:
 
 ```c
 const char* request = "{"
@@ -153,7 +153,7 @@ const char* request = "{"
 "}";
 
 CedarlingResult auth_result;
-ret = cedarling_authorize_multi_issuer(instance_id, request, &auth_result);
+ret = cedarling_authorize_with_tokens(instance_id, request, &auth_result);
 
 if (ret == 0) {
     printf("Authorization result: %s\n", (char*)auth_result.data);
@@ -371,7 +371,7 @@ cedarling_clear_last_error();
 | Function | Description |
 |----------|-------------|
 | `cedarling_authorize(instance_id, request, result)` | Authorize with custom principals |
-| `cedarling_authorize_multi_issuer(instance_id, request, result)` | Authorize with JWT tokens |
+| `cedarling_authorize_with_tokens(instance_id, request, result)` | Authorize with JWT tokens |
 
 ### Trusted Issuer Loading Info
 

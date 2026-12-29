@@ -5,7 +5,7 @@ Go bindings for the Jans Cedarling authorization engine, providing policy-based 
 ## Features
 
 - Custom principal authorization (`Authorize()`)
-- Multi-issuer authorization (`AuthorizeMultiIssuer()`)
+- Multi-issuer authorization (`AuthorizeWithTokens()`)
 - Comprehensive logging capabilities
 - Flexible configuration options
 - Context Data API for pushing external data into policy evaluation context

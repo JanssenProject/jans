@@ -9,7 +9,7 @@
 # as `repository`, `ref`, and `environment` that Cedarling verifies cryptographically
 # before evaluating the Cedar policies.
 #
-# The script sends a `cedarling.opa.authorize_multi_issuer` request to OPA.
+# The script sends a `cedarling.opa.authorize_with_tokens` request to OPA.
 # Cedarling validates the JWT signature against GitHub's JWKS endpoint, maps the
 # verified claims to a CI::GitHubWorkflow Cedar entity, and evaluates the policies.
 #
@@ -202,7 +202,7 @@ JWT_REF=$(echo "${JWT_PAYLOAD}" | jq -r '.ref // "unknown"')
 JWT_ENV=$(echo "${JWT_PAYLOAD}" | jq -r '.environment // "(none)"')
 JWT_SUB=$(echo "${JWT_PAYLOAD}" | jq -r '.sub // "unknown"')
 
-# ─── Build the authorize_multi_issuer payload ─────────────────────────────────
+# ─── Build the authorize_with_tokens payload ─────────────────────────────────
 CURRENT_TIME=$(date +%s)
 
 PAYLOAD=$(jq -n \

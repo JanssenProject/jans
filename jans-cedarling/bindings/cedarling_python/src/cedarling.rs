@@ -58,10 +58,9 @@ use std::time::Duration;
 ///     Authorize a request with entity data supplied by the caller.
 ///     :param request: RequestUnsigned struct for authorize.
 ///
-/// .. method:: authorize_multi_issuer(self, request: AuthorizeMultiIssuerRequest) -> MultiIssuerAuthorizeResult
+/// .. method:: authorize_with_tokens(self, request: AuthorizeMultiIssuerRequest) -> MultiIssuerAuthorizeResult
 ///
-///     Authorize multi-issuer request.
-///     Makes authorization decision based on multiple JWT tokens from different issuers.
+///     Authorize a request using tokens from one or more issuers.
 ///     :param request: AuthorizeMultiIssuerRequest struct for authorize.
 ///
 /// .. method:: pop_logs(self) -> List[dict]
@@ -225,9 +224,8 @@ impl Cedarling {
         self.authorize(request)
     }
 
-    /// Authorize multi-issuer request.
-    /// Makes authorization decision based on multiple JWT tokens from different issuers.
-    fn authorize_multi_issuer(
+    /// Authorize a request using tokens from one or more issuers.
+    fn authorize_with_tokens(
         &self,
         request: Bound<'_, AuthorizeMultiIssuerRequest>,
     ) -> Result<MultiIssuerAuthorizeResult, PyErr> {
@@ -236,6 +234,18 @@ impl Cedarling {
             .authorize_with_tokens(request.borrow().to_cedarling()?)
             .map_err(authorize_error_to_py)?;
         Ok(cedarling_instance.into())
+    }
+
+    /// Old name of `authorize_with_tokens`.
+    #[pyo3(warn(
+        message = "Deprecated since 2.8.0, removed in 2.10.0: use authorize_with_tokens",
+        category = pyo3::exceptions::PyDeprecationWarning
+    ))]
+    fn authorize_multi_issuer(
+        &self,
+        request: Bound<'_, AuthorizeMultiIssuerRequest>,
+    ) -> Result<MultiIssuerAuthorizeResult, PyErr> {
+        self.authorize_with_tokens(request)
     }
 
     /// Authorize a batch of requests against one shared principal, with entity
@@ -270,7 +280,7 @@ impl Cedarling {
         self.authorize_batch(request)
     }
 
-    /// Authorize a batch of multi-issuer requests against one shared token set.
+    /// Authorize a batch against a shared token set from one or more issuers.
     ///
     /// Tokens are validated and token/issuer entities built once, then each
     /// item is evaluated in input order. Returns a
@@ -278,7 +288,7 @@ impl Cedarling {
     ///
     /// Batch-level failures (validation, JWT verification, status-list refresh)
     /// raise; per-item failures are returned as `BatchItemError` entries that callers must inspect.
-    fn authorize_multi_issuer_batch(
+    fn authorize_with_tokens_batch(
         &self,
         request: Bound<'_, BatchAuthorizeMultiIssuerRequest>,
     ) -> Result<BatchAuthorizeMultiIssuerResponse, PyErr> {
@@ -287,6 +297,18 @@ impl Cedarling {
             .authorize_with_tokens_batch(request.borrow().to_cedarling()?)
             .map_err(authorize_error_to_py)?;
         Python::attach(|py| BatchAuthorizeMultiIssuerResponse::from_cedarling(py, response))
+    }
+
+    /// Old name of `authorize_with_tokens_batch`.
+    #[pyo3(warn(
+        message = "Deprecated since 2.8.0, removed in 2.10.0: use authorize_with_tokens_batch",
+        category = pyo3::exceptions::PyDeprecationWarning
+    ))]
+    fn authorize_multi_issuer_batch(
+        &self,
+        request: Bound<'_, BatchAuthorizeMultiIssuerRequest>,
+    ) -> Result<BatchAuthorizeMultiIssuerResponse, PyErr> {
+        self.authorize_with_tokens_batch(request)
     }
 
     /// Returns metadata for all policies whose scope constraints are compatible

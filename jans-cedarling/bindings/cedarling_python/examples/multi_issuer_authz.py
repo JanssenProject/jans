@@ -5,7 +5,7 @@
 
 """Multi-issuer authorization -- authorize with JWT tokens from one or more issuers.
 
-Use ``authorize_multi_issuer`` when the caller presents JWT tokens.
+Use ``authorize_with_tokens`` when the caller presents JWT tokens.
 Each token is wrapped in a ``TokenInput`` that maps it to the Cedar
 entity type declared in the policy store's ``trusted-issuers.json``.
 
@@ -118,7 +118,7 @@ def main():
     )
 
     try:
-        result = instance.authorize_multi_issuer(request)
+        result = instance.authorize_with_tokens(request)
     except authorize_errors.AuthorizeError as e:
         print(f"Authorization error: {e}")
         return

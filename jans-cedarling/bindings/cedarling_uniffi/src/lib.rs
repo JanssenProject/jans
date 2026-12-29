@@ -533,9 +533,9 @@ impl Cedarling {
         self.authorize(principal, action, resource, context, options)
     }
 
-    // Handles multi-issuer authorization request
+    /// Authorize a request using tokens from one or more issuers.
     #[uniffi::method(default(options = None))]
-    pub fn authorize_multi_issuer(
+    pub fn authorize_with_tokens(
         &self,
         tokens: Vec<TokenInput>,
         action: String,
@@ -575,6 +575,22 @@ impl Cedarling {
                 error_msg: e.to_string(),
             })?;
         Ok(result.into())
+    }
+
+    /// Old name of `authorize_with_tokens`.
+    ///
+    /// Deprecated since 2.8.0, removed in 2.10.0: use `authorize_with_tokens`
+    /// (`authorizeWithTokens` in Kotlin and Swift)
+    #[uniffi::method(default(options = None))]
+    pub fn authorize_multi_issuer(
+        &self,
+        tokens: Vec<TokenInput>,
+        action: String,
+        resource: Arc<EntityData>,
+        context: Option<JsonValue>,
+        options: Option<AuthorizeOptions>,
+    ) -> Result<MultiIssuerAuthorizeResult, AuthorizeError> {
+        self.authorize_with_tokens(tokens, action, resource, context, options)
     }
 
     /// Authorize a batch of requests against one shared principal, with entity
@@ -624,14 +640,14 @@ impl Cedarling {
         self.authorize_batch(principal, items, options)
     }
 
-    /// Authorize a batch of multi-issuer requests against one shared token set.
+    /// Authorize a batch against a shared token set from one or more issuers.
     ///
     /// Tokens are validated and token/issuer entities built once, then each
     /// item is evaluated in input order. Batch-level failures (validation,
     /// JWT verification, status-list refresh) reject the whole call; per-item
     /// failures are returned as `BatchItemError` entries that callers must inspect.
     #[uniffi::method(default(options = None))]
-    pub fn authorize_multi_issuer_batch(
+    pub fn authorize_with_tokens_batch(
         &self,
         tokens: Vec<TokenInput>,
         items: Vec<BatchItem>,
@@ -661,6 +677,20 @@ impl Cedarling {
                 error_msg: e.to_string(),
             })?;
         Ok(response.into())
+    }
+
+    /// Old name of `authorize_with_tokens_batch`.
+    ///
+    /// Deprecated since 2.8.0, removed in 2.10.0: use `authorize_with_tokens_batch`
+    /// (`authorizeWithTokensBatch` in Kotlin and Swift)
+    #[uniffi::method(default(options = None))]
+    pub fn authorize_multi_issuer_batch(
+        &self,
+        tokens: Vec<TokenInput>,
+        items: Vec<BatchItem>,
+        options: Option<AuthorizeOptions>,
+    ) -> Result<BatchAuthorizeMultiIssuerResponse, AuthorizeError> {
+        self.authorize_with_tokens_batch(tokens, items, options)
     }
 
     // Returns logs as JSON strings and removes them from the storage

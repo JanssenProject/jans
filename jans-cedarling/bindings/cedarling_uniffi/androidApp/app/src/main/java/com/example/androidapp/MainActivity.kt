@@ -146,7 +146,7 @@ fun CardListScreen() {
                         val jsonContext: JsonValue = context.orEmpty()
 
                         val authResult: MultiIssuerAuthorizeResult? = tokenList?.let {
-                            instance?.authorizeMultiIssuer(
+                            instance?.authorizeWithTokens(
                                 it,
                                 action.orEmpty(),
                                 EntityData.fromJson(resource.orEmpty()),

@@ -64,7 +64,7 @@ def test_batch_multi_issuer_single_item():
         tokens=_tokens(),
         items=[_item("only")],
     )
-    response = instance.authorize_multi_issuer_batch(request)
+    response = instance.authorize_with_tokens_batch(request)
 
     assert len(response.results) == 1
     assert response.results[0].is_ok()
@@ -81,7 +81,7 @@ def test_batch_multi_issuer_n5_ordered():
         tokens=_tokens(),
         items=[_item(f"res-{i}") for i in range(5)],
     )
-    response = instance.authorize_multi_issuer_batch(request)
+    response = instance.authorize_with_tokens_batch(request)
 
     assert len(response.results) == 5
     for i, r in enumerate(response.results):
@@ -95,7 +95,7 @@ def test_batch_multi_issuer_empty_tokens_rejected():
 
     request = BatchAuthorizeMultiIssuerRequest(tokens=[], items=[_item("x")])
     with pytest.raises(authorize_errors.BatchValidationError):
-        instance.authorize_multi_issuer_batch(request)
+        instance.authorize_with_tokens_batch(request)
 
 
 def test_batch_multi_issuer_empty_items_rejected():
@@ -104,7 +104,7 @@ def test_batch_multi_issuer_empty_items_rejected():
 
     request = BatchAuthorizeMultiIssuerRequest(tokens=_tokens(), items=[])
     with pytest.raises(authorize_errors.BatchValidationError):
-        instance.authorize_multi_issuer_batch(request)
+        instance.authorize_with_tokens_batch(request)
 
 
 def test_batch_multi_issuer_bad_action_surfaces_error_only_at_that_item():
@@ -121,7 +121,7 @@ def test_batch_multi_issuer_bad_action_surfaces_error_only_at_that_item():
         tokens=_tokens(),
         items=[_item("a"), bad, _item("c")],
     )
-    response = instance.authorize_multi_issuer_batch(request)
+    response = instance.authorize_with_tokens_batch(request)
 
     assert len(response.results) == 3
     assert response.results[0].is_ok()

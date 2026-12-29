@@ -1033,9 +1033,9 @@ async fn test_multi_issuer_authorize_single_token() {
         .expect("Multi-issuer request should serialize to JSON");
 
     let result = instance
-        .authorize_multi_issuer(&request_str)
+        .authorize_with_tokens(&request_str)
         .await
-        .expect("authorize_multi_issuer request should be executed");
+        .expect("authorize_with_tokens request should be executed");
 
     assert!(
         result.decision,
@@ -1154,9 +1154,9 @@ async fn test_multi_issuer_authorize_multiple_tokens() {
         .expect("Multi-issuer request should serialize to JSON");
 
     let result = instance
-        .authorize_multi_issuer(&request_str)
+        .authorize_with_tokens(&request_str)
         .await
-        .expect("authorize_multi_issuer request should be executed");
+        .expect("authorize_with_tokens request should be executed");
 
     assert!(
         result.decision,
@@ -1233,7 +1233,7 @@ async fn test_multi_issuer_authorize_validation_graceful_degradation_invalid_tok
 
     // Graceful degradation: invalid tokens are ignored, valid tokens are processed
     let result = instance
-        .authorize_multi_issuer(&request_str)
+        .authorize_with_tokens(&request_str)
         .await
         .expect("Should succeed gracefully when some tokens are invalid");
 
@@ -1304,7 +1304,7 @@ async fn test_multi_issuer_dropped_tokens_expose_core_values() {
     let request_str = serde_json::to_string(&multi_issuer_request)
         .expect("Multi-issuer request should serialize to JSON");
     let result = instance
-        .authorize_multi_issuer(&request_str)
+        .authorize_with_tokens(&request_str)
         .await
         .expect("Should succeed gracefully when some tokens are invalid");
 
@@ -1392,7 +1392,7 @@ async fn test_multi_issuer_authorize_validation_empty_token_array() {
         .expect("Multi-issuer request should serialize to JSON");
 
     // This should fail due to empty tokens
-    let result = instance.authorize_multi_issuer(&request_str).await;
+    let result = instance.authorize_with_tokens(&request_str).await;
     assert!(result.is_err(), "Should fail with empty token array");
 }
 
@@ -2030,9 +2030,9 @@ async fn test_authorize_multi_issuer_batch_ordered() {
         serde_json::to_string(&batch_request).expect("batch request should serialize to JSON");
 
     let response = instance
-        .authorize_multi_issuer_batch(&js_request)
+        .authorize_with_tokens_batch(&js_request)
         .await
-        .expect("authorize_multi_issuer_batch should succeed");
+        .expect("authorize_with_tokens_batch should succeed");
 
     let results = response.results();
     assert_eq!(results.len(), 3, "N=3 items produce N=3 results");

@@ -304,10 +304,9 @@ Methods
     Authorize a request with entity data supplied by the caller.
     :param request: RequestUnsigned struct for authorize.
 
-.. method:: authorize_multi_issuer(self, request: AuthorizeMultiIssuerRequest) -> MultiIssuerAuthorizeResult
+.. method:: authorize_with_tokens(self, request: AuthorizeMultiIssuerRequest) -> MultiIssuerAuthorizeResult
 
-    Authorize multi-issuer request.
-    Makes authorization decision based on multiple JWT tokens from different issuers.
+    Authorize a request using tokens from one or more issuers.
     :param request: AuthorizeMultiIssuerRequest struct for authorize.
 
 .. method:: pop_logs(self) -> List[dict]

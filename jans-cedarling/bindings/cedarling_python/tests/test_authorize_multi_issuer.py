@@ -134,7 +134,7 @@ def test_single_token_authorization():
         resource=RESOURCE,
     )
 
-    result = instance.authorize_multi_issuer(request)
+    result = instance.authorize_with_tokens(request)
 
     assert result is not None, "Result should not be None"
     assert result.is_allowed() is True, "Authorization should be ALLOW for single token"
@@ -164,7 +164,7 @@ def test_multiple_tokens_from_different_issuers():
         resource=RESOURCE,
     )
 
-    result = instance.authorize_multi_issuer(request)
+    result = instance.authorize_with_tokens(request)
 
     assert result is not None, "Result should not be None"
     assert (
@@ -188,7 +188,7 @@ def test_validation_empty_token_array():
     )
 
     with pytest.raises(authorize_errors.MultiIssuerValidationError):
-        instance.authorize_multi_issuer(request)
+        instance.authorize_with_tokens(request)
 
 
 def test_validation_graceful_degradation_invalid_token():
@@ -213,7 +213,7 @@ def test_validation_graceful_degradation_invalid_token():
     )
 
     # Graceful degradation: invalid tokens are ignored, valid tokens are processed
-    result = instance.authorize_multi_issuer(request)
+    result = instance.authorize_with_tokens(request)
 
     assert result is not None, "Should succeed gracefully when some tokens are invalid"
     assert (
