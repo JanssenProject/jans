@@ -17,9 +17,13 @@ const postToken = async (
     method: 'POST',
     signal,
     credentials: 'omit',
+    redirect: 'manual',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded', Accept: 'application/json', ...headers },
     body: new URLSearchParams(form).toString(),
   });
+  if (response.type === 'opaqueredirect') {
+    throw new Error('The token endpoint answered with a redirect. Token requests are not sent to redirect targets.');
+  }
   const body = (await response.json().catch(() => ({}))) as Record<string, unknown>;
   signal?.throwIfAborted();
   return { status: response.status, body };

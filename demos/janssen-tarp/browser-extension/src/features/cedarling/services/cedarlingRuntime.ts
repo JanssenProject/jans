@@ -1,5 +1,6 @@
 import initWasm, { init, Cedarling } from '@janssenproject/cedarling_wasm';
 import { TraceContext, isConfigSecretsKey, isTraceEnabled, withStoredSecrets } from './traceSetupService';
+import { withEvidenceLock } from './traceEvidenceService';
 
 type CedarlingConfig = Record<string, unknown>;
 type Runtime = { key: string; config: CedarlingConfig; instance: Promise<Cedarling>; borrowers: number };
@@ -45,9 +46,11 @@ const stopRuntime = async (current: Runtime): Promise<void> => {
 type BorrowedCedarling = { instance: Cedarling; config: CedarlingConfig; release: () => void };
 
 export const getCedarling = async (): Promise<BorrowedCedarling | null> => {
-  const saved = await loadSavedConfig();
-  if (!saved) return null;
-  const config = await withStoredSecrets(saved);
+  const config = await withEvidenceLock(async () => {
+    const saved = await loadSavedConfig();
+    return saved ? withStoredSecrets(saved) : null;
+  });
+  if (!config) return null;
   const key = JSON.stringify(config);
   if (runtime?.key !== key) {
     const previous = shutDownCedarling();
@@ -186,17 +189,17 @@ export const checkTestDelivery = async (
   const issues = (['ERROR', 'WARN'] as const).flatMap((level) =>
     (instance.getLogsByTag(level) as LogEntry[]).filter((l) => l.msg?.includes('TRACE')).map((l) => `${level}: ${l.msg}`)
   );
-  let counters: Record<string, number> | undefined;
+  let counters: Record<string, number>;
   try {
     counters = drainTraceCounters(instance);
-  } catch {
-    counters = undefined;
+  } catch (err) {
+    throw new Error(`Could not read Cedarling metrics to confirm delivery: ${String(err)} ${issues.join(' ')}`.trim());
   }
-  const failed = (counters?.['trace.rejected'] ?? 0) + (counters?.['trace.dropped'] ?? 0) + (counters?.['trace.sign_failed'] ?? 0);
+  const failed = (counters['trace.rejected'] ?? 0) + (counters['trace.dropped'] ?? 0) + (counters['trace.sign_failed'] ?? 0);
   if (failed > 0) {
     throw new Error(`Lock Server did not accept the test TRACE record. ${issues.join(' ')}`.trim());
   }
-  if (counters?.['trace.accepted']) {
+  if (counters['trace.accepted']) {
     return `Lock Server accepted the test record (trace_execution_id ${trace.execution_id})`;
   }
   if (issues.length > 0) {
