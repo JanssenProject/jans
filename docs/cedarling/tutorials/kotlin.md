@@ -152,7 +152,7 @@ Cedarling provides two authorization methods. Both return a decision for an acti
 
 #### Token-based authorization (multi-issuer)
 
-For token-based authorization, use `authorizeMultiIssuer` which processes JWT tokens and maps them to Cedar entities based on the token types declared in your policy store's [`trusted-issuers.json`](../reference/cedarling-policy-store.md#trusted-issuersjson).
+For token-based authorization, use `authorizeWithTokens` which processes JWT tokens and maps them to Cedar entities based on the token types declared in your policy store's [`trusted-issuers.json`](../reference/cedarling-policy-store.md#trusted-issuersjson).
 
 **1. Prepare tokens**
 
@@ -202,7 +202,7 @@ val context = JSONObject("{}")
 **5. Authorize**
 
 ```kotlin
-val result = adapter.authorizeMultiIssuer(tokens, action, resource, context)
+val result = adapter.authorizeWithTokens(tokens, action, resource, context)
 
 if (result.decision) {
     println("Access granted")
@@ -303,7 +303,7 @@ response.results.forEachIndexed { i, r ->
 }
 ```
 
-For multi-issuer, call `adapter.authorizeMultiIssuerBatch(tokens, items)` (accepts either `List<TokenInput>` or a `Map<String, String>` of mapping → JWT); each `results[i]` is a `BatchItemMultiIssuerOutcome`. Pass `null` for `context` on `batchItemFromJson` to default to `{}`. See [Batch Authorization](../reference/cedarling-authz.md#batch-authorization) for the request / response shape, failure model, and `BatchItemError` variant list.
+For multi-issuer, call `adapter.authorizeWithTokensBatch(tokens, items)` (accepts either `List<TokenInput>` or a `Map<String, String>` of mapping → JWT); each `results[i]` is a `BatchItemMultiIssuerOutcome`. Pass `null` for `context` on `batchItemFromJson` to default to `{}`. See [Batch Authorization](../reference/cedarling-authz.md#batch-authorization) for the request / response shape, failure model, and `BatchItemError` variant list.
 
 ---
 

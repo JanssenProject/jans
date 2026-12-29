@@ -17,7 +17,7 @@ sequenceDiagram
     participant Client
     participant OPA
     participant Rego
-    participant Builtin as cedarling.opa.authorize_multi_issuer
+    participant Builtin as cedarling.opa.authorize_with_tokens
     participant Plugin as Cedarling Binding (Go)
     participant Cedarling
     participant Cedar
@@ -25,7 +25,7 @@ sequenceDiagram
     Client->>OPA: Query (input)
     OPA->>Rego: Evaluate rego policy
 
-    Rego->>Builtin: cedarling.opa.authorize_multi_issuer(input)
+    Rego->>Builtin: cedarling.opa.authorize_with_tokens(input)
 
     Builtin->>Plugin: Invoke Go built-in
     Plugin->>Cedarling: Build + send request
@@ -54,7 +54,7 @@ sequenceDiagram
 
 The plugin provides two new Rego functions:
 
-- `cedarling.opa.authorize_multi_issuer(input)`: Calls the [multi-issuer authorization](../reference/cedarling-authz.md#multi-issuer-authorization-authorize_multi_issuer) interface.
+- `cedarling.opa.authorize_with_tokens(input)`: Calls the [multi-issuer authorization](../reference/cedarling-authz.md#multi-issuer-authorization-authorize_with_tokens) interface.
     ```json title="OPA Query Payload"
     {
       "input": {
@@ -135,7 +135,7 @@ package cedarling_opa
 
 default allow := false
 
-result := cedarling.opa.authorize_multi_issuer(input)
+result := cedarling.opa.authorize_with_tokens(input)
 
 allow if {
         result.decision == true
@@ -355,7 +355,7 @@ package cedarling_opa
 
 default allow := false
 
-result := cedarling.opa.authorize_multi_issuer(input)
+result := cedarling.opa.authorize_with_tokens(input)
 
 allow if {
         result.decision == true
@@ -441,7 +441,7 @@ And we get a response:
 The following examples show end-to-end uses of the Cedarling-OPA plugin with realistic authorization models:
 
 - [Gating Terraform with Cedarling-OPA](./terraform-authz.md) — role-based control over `terraform plan / apply / destroy` across dev, staging, and production workspaces, enforced by a shell wrapper before any cloud change is made.
-- [Terraform Authorization with GitHub Actions OIDC JWTs](./terraform-authz-jwt.md) — CI/CD-first variant using `authorize_multi_issuer`; Cedarling validates GitHub OIDC tokens and evaluates Cedar policies that check JWT claims (`repository`, `ref`, `environment`) to gate Terraform operations with no service-account secrets.
+- [Terraform Authorization with GitHub Actions OIDC JWTs](./terraform-authz-jwt.md) — CI/CD-first variant using `authorize_with_tokens`; Cedarling validates GitHub OIDC tokens and evaluates Cedar policies that check JWT claims (`repository`, `ref`, `environment`) to gate Terraform operations with no service-account secrets.
 
 ## Docker
 A Dockerfile is provided to allow building a docker image embedded with the bootstrap configuration and Rego files. To build and run this image:

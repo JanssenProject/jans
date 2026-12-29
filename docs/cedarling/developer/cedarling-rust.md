@@ -286,7 +286,7 @@ The blocking client exposes both methods with the same request and response type
 
 #### `authorize_multi_issuer()`
 
-`authorize_multi_issuer()` and `authorize_multi_issuer_batch()` delegate to `authorize_with_tokens()` and `authorize_with_tokens_batch()`. Version 2.8.0 deprecates the aliases for removal in 2.10.0. Replace the method calls without changing request or response types. Public language-binding methods keep their existing names.
+`authorize_multi_issuer()` and `authorize_multi_issuer_batch()` delegate to `authorize_with_tokens()` and `authorize_with_tokens_batch()`. Version 2.8.0 deprecates the aliases for removal in 2.10.0. Replace the method calls without changing request or response types.
 
 #### `pop_logs()`
 

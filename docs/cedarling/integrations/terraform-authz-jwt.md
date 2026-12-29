@@ -70,7 +70,7 @@ sequenceDiagram
     GH->>Wrapper: terraform apply (TF_JWT=<jwt>)
     Wrapper->>OPA: POST /v1/data/infra/terraform_jwt
     OPA->>Rego: evaluate infra.terraform_jwt
-    Rego->>Cedarling: cedarling.opa.authorize_multi_issuer(input)
+    Rego->>Cedarling: cedarling.opa.authorize_with_tokens(input)
     Cedarling->>JWKS: Fetch public keys (cached)
     JWKS-->>Cedarling: JWK set
     Cedarling->>Cedarling: Verify JWT signature + expiry
@@ -209,14 +209,14 @@ No `permit` for `Destroy` means all CI destroy attempts are implicitly denied.
 
 ## OPA Rego Policy
 
-The Rego adapter calls `cedarling.opa.authorize_multi_issuer` instead of `authorize`:
+The Rego adapter calls `cedarling.opa.authorize_with_tokens` instead of `authorize`:
 
 ```rego
 package infra.terraform_jwt
 
 default allow := false
 
-result := cedarling.opa.authorize_multi_issuer(input)
+result := cedarling.opa.authorize_with_tokens(input)
 
 allow if {
     result.decision == true
@@ -430,7 +430,7 @@ See [`github-actions-example-composite.yml`](https://github.com/JanssenProject/j
 The composite action runs two steps internally:
 
 1. **Fetch GitHub OIDC token** — calls `ACTIONS_ID_TOKEN_REQUEST_URL` (automatically set by GitHub when `id-token: write` is present), extracts the signed JWT, and immediately masks it in the log.
-2. **Authorize and run Terraform** — maps the sub-command to a Cedar action (`Plan`, `Apply`, or `Destroy`), builds the `authorize_multi_issuer` OPA payload, queries the Cedarling-OPA server, and either runs `terraform <command>` (ALLOWED) or fails the step with the denial reason (DENIED). Non-auth commands (`init`, `fmt`, `validate`) are forwarded to Terraform directly without an OPA call.
+2. **Authorize and run Terraform** — maps the sub-command to a Cedar action (`Plan`, `Apply`, or `Destroy`), builds the `authorize_with_tokens` OPA payload, queries the Cedarling-OPA server, and either runs `terraform <command>` (ALLOWED) or fails the step with the denial reason (DENIED). Non-auth commands (`init`, `fmt`, `validate`) are forwarded to Terraform directly without an OPA call.
 
 ## Running the Demo Locally
 
@@ -447,7 +447,7 @@ See the [demo README](https://github.com/JanssenProject/jans/tree/main/jans-ceda
 | **Identity source** | Environment variables (self-asserted) | GitHub OIDC token (cryptographically signed) |
 | **Signature validation** | None — `CEDARLING_JWT_SIG_VALIDATION: "disabled"` | Enabled — Cedarling fetches GitHub's JWKS and verifies every token |
 | **Trusted issuer config** | Not required — no `trusted-issuers/` directory needed | Required — `policy-store/trusted-issuers/github-actions.json` declares the issuer |
-| **Cedarling built-in** | `authorize` | `authorize_multi_issuer` |
+| **Cedarling built-in** | `authorize` | `authorize_with_tokens` |
 | **OPA endpoint** | `/v1/data/infra/terraform` | `/v1/data/infra/terraform_jwt` |
 | **Cedar namespace** | `Infra` | `CI` |
 | **Principal entity** | `Infra::User` (role-based) | `CI::GitHubWorkflow` (claim-based) |
