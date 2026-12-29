@@ -72,21 +72,23 @@ class CedarlingAuthorizeUseCase:
     def execute(
         self, input_port: CedarlingAuthorizeInputPort, mode: EvaluationMode
     ) -> Decision:
+        resource_props = input_port.resource.get("properties") or {}
+        resource_mapping = resource_props.get("cedar_entity_mapping")
+        if resource_mapping is None:
+            resource_mapping = {
+                "entity_type": input_port.resource["type_field"],
+                "id": input_port.resource["id"],
+            }
+        resource = resource_from_data(
+            {**resource_props, "cedar_entity_mapping": resource_mapping}
+        )
+        action = input_port.action["name"]
+        context = input_port.context if input_port.context else {}
         if mode == EvaluationMode.MULTI_ISSUER:
             tokens = (input_port.subject.get("properties") or {}).get("tokens")
             if tokens is None:
                 tokens = []
 
-            props = input_port.resource.get("properties") or {}
-            mapping = props.get("cedar_entity_mapping")
-            if mapping is None:
-                mapping = {
-                    "entity_type": input_port.resource["type_field"],
-                    "id": input_port.resource["id"],
-                }
-            resource = resource_from_data({**props, "cedar_entity_mapping": mapping})
-            action = input_port.action["name"]
-            context = input_port.context if input_port.context else {}
             token_list = [Token(**i) for i in tokens]
             cedarling_request = CedarlingMultiIssuerRequest(
                 token_list,
@@ -99,30 +101,20 @@ class CedarlingAuthorizeUseCase:
             return result
         else:
             try:
-                props = input_port.subject.get("properties") or {}
-                mapping = props.get("cedar_entity_mapping")
-                if mapping is None:
-                    mapping = {
+                subject_properties = input_port.subject.get("properties") or {}
+                subject_mapping = subject_properties.get("cedar_entity_mapping")
+                if subject_mapping is None:
+                    subject_mapping = {
                         "entity_type": input_port.subject["type_field"],
                         "id": input_port.subject["id"],
                     }
                 principal = principal_from_data(
-                    {**props, "cedar_entity_mapping": mapping}
+                    {**subject_properties, "cedar_entity_mapping": subject_mapping}
                 )
             except ValueError:
                 raise BadRequestException(
                     message="Tokens not supported in AUTHORIZE mode"
                 )
-            props = input_port.resource.get("properties") or {}
-            mapping = props.get("cedar_entity_mapping")
-            if mapping is None:
-                mapping = {
-                    "entity_type": input_port.resource["type_field"],
-                    "id": input_port.resource["id"],
-                }
-            resource = resource_from_data({**props, "cedar_entity_mapping": mapping})
-            action = input_port.action["name"]
-            context = input_port.context if input_port.context else {}
             cedarling_request = CedarlingRequest(
                 principal,
                 action,

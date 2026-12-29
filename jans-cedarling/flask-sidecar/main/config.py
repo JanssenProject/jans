@@ -72,10 +72,10 @@ class BaseConfig:
         SIDECAR_EVALUATION_MODE != EvaluationMode.MULTI_ISSUER
         and SIDECAR_EVALUATION_MODE != EvaluationMode.AUTHORIZE
     ):
-        logger.error(
-            f"Unsupported value of SIDECAR_EVALUATION_MODE: {SIDECAR_EVALUATION_MODE}"
+        raise RuntimeError(
+            f"Unsupported SIDECAR_EVALUATION_MODE={SIDECAR_EVALUATION_MODE}, "
+            "expected MULTI_ISSUER or AUTHORIZE"
         )
-        exit(1)
 
 
 class TestingConfig(BaseConfig):

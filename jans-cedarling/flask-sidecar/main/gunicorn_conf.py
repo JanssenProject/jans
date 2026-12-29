@@ -14,10 +14,13 @@ See the License for the specific language governing permissions and
 limitations under the License.
 """
 
+import sys
+
 
 def worker_exit(server, worker):
-    from main.core import app
-
+    app = getattr(sys.modules.get("main.core"), "app", None)
+    if app is None:
+        return
     client = app.extensions.get("cedarling_client")
     if client is not None:
         client.shut_down()

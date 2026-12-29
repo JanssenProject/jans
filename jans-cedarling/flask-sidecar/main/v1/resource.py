@@ -20,7 +20,6 @@ from main.extensions import BlueprintApi
 from main.v1.schema import EvaluationRequestSchema, DecisionSchema, WellKnownSchema
 from flask.views import MethodView
 from flask import request, current_app
-from main.extensions import cedarling
 from main.infrastructure.services.cedarling_authzen_service import (
     CedarlingAuthzenService,
 )
@@ -31,7 +30,7 @@ from main.domain.usecases.cedarling_authorize_usecase import (
 )
 from flask_smorest import abort
 
-cedarling_service = CedarlingAuthzenService(cedarling)
+cedarling_service = CedarlingAuthzenService()
 usecase = CedarlingAuthorizeUseCase(cedarling_service)
 
 blp = BlueprintApi("Evaluate", __name__, description="AuthZen evaluation endpoint")

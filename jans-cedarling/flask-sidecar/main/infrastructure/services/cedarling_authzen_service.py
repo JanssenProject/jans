@@ -9,9 +9,6 @@ from flask import current_app
 
 
 class CedarlingAuthzenService(AuthzenService):
-    def __init__(self, extension=None):
-        self.extension = extension
-
     def _client(self) -> CedarlingInstance:
         return current_app.extensions["cedarling_client"]
 

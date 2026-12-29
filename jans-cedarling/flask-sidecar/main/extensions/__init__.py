@@ -19,7 +19,6 @@ from flask import Flask
 from flask_smorest import Api, Blueprint
 from flask_cors import CORS
 from main.base.cedarling.cedarling import CedarlingInstance, resolve_trace_workload_id
-import typing as _t
 
 
 class BlueprintApi(Blueprint):
@@ -52,11 +51,6 @@ class CedarlingExtension:
         instance.initialize_cedarling()
         app.extensions = getattr(app, "extensions", {})
         app.extensions["cedarling_client"] = instance
-
-    def shutdown_app(self, app: Flask):
-        instance = app.extensions.get("cedarling_client")
-        if instance is not None:
-            instance.shut_down()
 
 
 api = Api()
