@@ -31,6 +31,8 @@ import java.util.Map;
 @Named
 public class AuthenticationFilterService extends BaseAuthFilterService {
 
+    public static final String ACR = "authentication_filter";
+
     @Inject
     private PersistenceEntryManager ldapEntryManager;
 

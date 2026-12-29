@@ -6,6 +6,8 @@
 
 package io.jans.service.cache;
 
+import java.util.function.Predicate;
+import java.util.Optional;
 import io.jans.orm.PersistenceEntryManager;
 import io.jans.orm.PersistenceEntryManager.PERSITENCE_TYPES;
 import io.jans.orm.exception.EntryPersistenceException;
@@ -160,9 +162,30 @@ public class NativePersistenceCacheProvider extends AbstractCacheProvider<Persis
     public void put(int expirationInSeconds, String key, Object object) {
         Date creationDate = new Date();
 
-        expirationInSeconds = expirationInSeconds > 0 ? expirationInSeconds : cacheConfiguration.getNativePersistenceConfiguration().getDefaultPutExpiration();
-
         putImpl(key, object, creationDate, expirationInSeconds);
+    }
+
+    @Override
+    public boolean isAbsent(String key) {
+        return entryManager.isEntryAbsent(NativePersistenceCacheEntity.class, createDn(hashKey(key)));
+    }
+
+    @Override
+    public Optional<Boolean> removeIf(String key, Predicate<Object> matches) {
+        return entryManager.removeIf(createDn(hashKey(key)), NativePersistenceCacheEntity.class, entity -> {
+            byte[] data = entity.getLegacyData() != null ? entity.getLegacyData() : entity.getData();
+            return data != null && matches.test(deserialize(data));
+        });
+    }
+
+    @Override
+    public boolean replace(int expirationInSeconds, String key, Object object) {
+        NativePersistenceCacheEntity entity = buildEntity(hashKey(key), object, new Date(), expirationInSeconds);
+        if (sqlPersistence) {
+            return entryManager.mergeIfUnexpired(entity, "exp");
+        }
+        entryManager.merge(entity);
+        return true;
     }
 
     /**
@@ -174,8 +197,6 @@ public class NativePersistenceCacheProvider extends AbstractCacheProvider<Persis
      */
     @Override
     public boolean putIfAbsent(int expirationInSeconds, String key, Object object) {
-        expirationInSeconds = expirationInSeconds > 0 ? expirationInSeconds : cacheConfiguration.getNativePersistenceConfiguration().getDefaultPutExpiration();
-
         if (!insertRejectsDuplicate && get(key) != null) {
             return false;
         }
@@ -194,7 +215,7 @@ public class NativePersistenceCacheProvider extends AbstractCacheProvider<Persis
         return false;
     }
 
-	private void putImpl(String key, Object object, Date creationDate, int expirationInSeconds) {
+    private void putImpl(String key, Object object, Date creationDate, int expirationInSeconds) {
 		String originalKey = key;
 
         key = hashKey(key);
@@ -237,6 +258,9 @@ public class NativePersistenceCacheProvider extends AbstractCacheProvider<Persis
 	}
 
     private NativePersistenceCacheEntity buildEntity(String key, Object object, Date creationDate, int expirationInSeconds) {
+        if (expirationInSeconds <= 0) {
+            expirationInSeconds = cacheConfiguration.getNativePersistenceConfiguration().getDefaultPutExpiration();
+        }
         Calendar expirationDate = Calendar.getInstance();
         expirationDate.setTime(creationDate);
         expirationDate.add(Calendar.SECOND, expirationInSeconds);

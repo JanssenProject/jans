@@ -95,6 +95,10 @@ public class SessionId implements Deletable, Serializable {
     @Transient
     private transient boolean persisted;
 
+    @JsonIgnore
+    @Transient
+    private transient volatile boolean replaced;
+
     @Transient
     private User user;
 
@@ -272,6 +276,35 @@ public class SessionId implements Deletable, Serializable {
     @JsonIgnore
     public void setPersisted(boolean persisted) {
         this.persisted = persisted;
+    }
+
+    @JsonIgnore
+    public boolean isReplaced() {
+        return replaced;
+    }
+
+    public void markReplaced() {
+        replaced = true;
+    }
+
+    public SessionId copyForRotation(String newId, String newDn) {
+        SessionId copy = new SessionId();
+        copy.id = newId;
+        copy.dn = newDn;
+        copy.outsideSid = getOutsideSid();
+        copy.sessionState = sessionState;
+        copy.permissionGranted = permissionGranted;
+        if (permissionGrantedMap != null) {
+            copy.permissionGrantedMap = new SessionIdAccessMap(new HashMap<>(permissionGrantedMap.getPermissionGranted()));
+        }
+        copy.sessionAttributes = new HashMap<>(getSessionAttributes());
+        if (predefinedAttributes != null) {
+            copy.predefinedAttributes = new SessionIdPredefinedAttributes().setIndex(predefinedAttributes.getIndex());
+        }
+        copy.deviceSecrets = deviceSecrets != null ? new ArrayList<>(deviceSecrets) : null;
+        copy.deletable = deletable;
+        copy.creationDate = new Date(creationDate.getTime());
+        return copy;
     }
 
     public Date getExpirationDate() {

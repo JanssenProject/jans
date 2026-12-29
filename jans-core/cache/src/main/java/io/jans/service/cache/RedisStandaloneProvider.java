@@ -6,6 +6,7 @@
 
 package io.jans.service.cache;
 
+import java.util.function.Predicate;
 import org.apache.commons.lang3.SerializationUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -97,6 +98,21 @@ public class RedisStandaloneProvider extends AbstractRedisProvider {
             return deserialized;
         } finally {
             jedis.close();
+        }
+    }
+
+    @Override
+    public boolean removeIf(String key, Predicate<Object> matches) {
+        try (Jedis jedis = pool.getResource()) {
+            return deleteUnchanged(key.getBytes(), matches, jedis::get, jedis::eval);
+        }
+    }
+
+    @Override
+    public boolean replace(int expirationInSeconds, String key, Object object) {
+        try (final Jedis jedis = pool.getResource()) {
+            return "OK".equals(jedis.set(key.getBytes(), SerializationUtils.serialize((Serializable) object),
+                    redis.clients.jedis.params.SetParams.setParams().xx().ex(expirationInSeconds)));
         }
     }
 

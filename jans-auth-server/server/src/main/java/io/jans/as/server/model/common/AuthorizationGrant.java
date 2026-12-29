@@ -42,6 +42,7 @@ import io.jans.as.server.service.logout.LogoutStatusJwtService;
 import io.jans.as.server.service.stat.StatService;
 import io.jans.as.server.service.token.StatusListIndexService;
 import io.jans.as.server.service.token.StatusListService;
+import io.jans.as.server.service.trace.AuthenticationTraceSupport;
 import io.jans.as.server.util.ServerUtil;
 import io.jans.as.server.util.TokenHashUtil;
 import io.jans.model.metric.MetricType;
@@ -243,6 +244,9 @@ public abstract class AuthorizationGrant extends AbstractAuthorizationGrant {
         token.setAuthMode(getAcrValues());
         token.setSessionDn(getSessionDn());
         token.setAuthenticationTime(getAuthenticationTime());
+        if (StringUtils.isNotBlank(getAuthenticationRecordId())) {
+            token.getAttributes().getAttributes().put(AuthenticationTraceSupport.AUTHENTICATION_RECORD_ID, getAuthenticationRecordId());
+        }
         token.setCodeChallenge(getCodeChallenge());
         token.setCodeChallengeMethod(getCodeChallengeMethod());
         token.setClaims(getClaims());

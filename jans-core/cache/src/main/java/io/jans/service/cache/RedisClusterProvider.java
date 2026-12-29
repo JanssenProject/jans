@@ -6,6 +6,7 @@
 
 package io.jans.service.cache;
 
+import java.util.function.Predicate;
 import org.apache.commons.lang3.SerializationUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
@@ -105,6 +106,17 @@ public class RedisClusterProvider extends AbstractRedisProvider {
             deserialized = SerializationUtils.deserialize(value);
         }
         return deserialized;
+    }
+
+    @Override
+    public boolean removeIf(String key, Predicate<Object> matches) {
+        return deleteUnchanged(key.getBytes(), matches, pool::get, pool::eval);
+    }
+
+    @Override
+    public boolean replace(int expirationInSeconds, String key, Object object) {
+        return "OK".equals(pool.set(key.getBytes(), SerializationUtils.serialize((Serializable) object),
+                redis.clients.jedis.params.SetParams.setParams().xx().ex(expirationInSeconds)));
     }
 
     @Override
