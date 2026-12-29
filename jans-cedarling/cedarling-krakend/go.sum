@@ -1,4 +1,6 @@
-github.com/JanssenProject/jans/jans-cedarling/bindings/cedarling_go v0.0.0-20260327092028-934291d101e0 h1:E/OBaEPR4k6xWkfOS/gUiaXS69qhBisRszNPeuXKGE0=
-github.com/JanssenProject/jans/jans-cedarling/bindings/cedarling_go v0.0.0-20260327092028-934291d101e0/go.mod h1:2X4SOXytZUvTkNu5dCLVZW4Jzk54agrWXklfiQ/5VJg=
-github.com/ihciah/rust2go v0.0.0-20250427082441-4d6d8d2c2959 h1:vkmhmStmR6swQqpBsaGy4sqRHt4yP38wVdWmfF2VCN0=
-github.com/ihciah/rust2go v0.0.0-20250427082441-4d6d8d2c2959/go.mod h1:SpcZZoVYDXYhx373JZ1onR8dnEcalKA0H61x/FJ9O0s=
+github.com/JanssenProject/jans/jans-cedarling/bindings/cedarling_go v0.0.0-20261228165728-4b4663b32b3a h1:JJHa/+a+dNxVH8riT39pbUPW8eLQ90uWLFmJfnDT01Q=
+github.com/JanssenProject/jans/jans-cedarling/bindings/cedarling_go v0.0.0-20261228165728-4b4663b32b3a/go.mod h1:3kHrOLvAZCVsTVRQkbSDjX7RhnHtugS4vRRyy64OTsU=
+github.com/goccy/go-json v0.10.6 h1:p8HrPJzOakx/mn/bQtjgNjdTcN+/S6FcG2CTtQOrHVU=
+github.com/goccy/go-json v0.10.6/go.mod h1:oq7eo15ShAhp70Anwd5lgX2pLfOS3QCiwU/PULtXL6M=
+github.com/ihciah/rust2go v0.5.0 h1:7rlR9YIud/6vojTYAnwZINKkGwebv9GfwoyIAxWCKew=
+github.com/ihciah/rust2go v0.5.0/go.mod h1:SpcZZoVYDXYhx373JZ1onR8dnEcalKA0H61x/FJ9O0s=
