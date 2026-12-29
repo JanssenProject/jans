@@ -1,0 +1,13 @@
+{
+  "kind": "local",
+  "jwksUri": "https://attester.example.org/jwks",
+  "issuers": ["https://attester.example.org"],
+  "evidenceFormats": ["eat+jwt"],
+  "evidenceIsResult": true,
+  "nonceClaimPath": "eat_nonce",
+  "keyClaimPath": "cnf.jwk",
+  "measurementClaimPath": "measurements",
+  "platform": "software-only",
+  "keyBindingStrength": "measured_guest",
+  "maturity": "experimental"
+}
