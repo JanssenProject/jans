@@ -97,6 +97,7 @@ nav:
         - Authorization: janssen-server/auth-server/endpoints/authorization.md
         - Authorization Challenge: janssen-server/auth-server/endpoints/authorization-challenge.md
         - Access Evaluation: janssen-server/auth-server/endpoints/access-evaluation.md
+        - Attestation: janssen-server/auth-server/endpoints/attestation.md
         - Token: janssen-server/auth-server/endpoints/token.md
         - SSA: janssen-server/auth-server/endpoints/ssa.md
         - Userinfo: janssen-server/auth-server/endpoints/userinfo.md
@@ -358,6 +359,7 @@ nav:
         - Token Exchange: script-catalog/token_exchange/token-exchange.md
         - Access Evaluation: script-catalog/access_evaluation/access-evaluation.md
         - Access Evaluation Discovery: script-catalog/access_evaluation/access-evaluation-discovery.md
+        - Attestation: script-catalog/attestation/attestation.md
         - Logout Status JWT: script-catalog/logout_status_jwt/logout-status-jwt.md
         - PAR: script-catalog/par/par.md
         - Transaction Token: script-catalog/tx_token/txtoken.md
@@ -668,6 +670,9 @@ plugins:
       Janssen Project is a Linux Foundation-hosted platform for building
       identity and access management infrastructure: OAuth 2.0, OpenID Connect,
       FIDO2, SCIM and UMA services, plus the Cedarling policy engine.
+      The Cedarling is an embeddable Cedar policy decision point that authorizes
+      requests with or without tokens: the application either supplies the
+      principal itself, or passes JWTs that the Cedarling validates.
     sections:
       Introduction documentation:
       - index.md

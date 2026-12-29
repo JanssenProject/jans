@@ -32,7 +32,7 @@ func authorizeMultiIssuerBuiltinImpl(bctx rego.BuiltinContext, input *ast.Term) 
 		return nil
 	})
 	if err != nil {
-		return errorAsResult(fmt.Errorf("Authorize failed: %w", err))
+		return errorAsResult(fmt.Errorf("Authorize_multi_issuer failed: %w", err))
 	}
 	reasons := result.Response.Reason()
 	if reasons == nil {

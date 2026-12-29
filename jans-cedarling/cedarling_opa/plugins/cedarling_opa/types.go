@@ -17,7 +17,7 @@ type GenericError struct {
 
 type Cedarling interface {
 	AuthorizeMultiIssuer(request cedarling_go.AuthorizeMultiIssuerRequest) (cedarling_go.MultiIssuerAuthorizeResult, error)
-	AuthorizeUnsigned(request cedarling_go.RequestUnsigned) (cedarling_go.AuthorizeResult, error)
+	Authorize(request cedarling_go.RequestUnsigned) (cedarling_go.AuthorizeResult, error)
 	ShutDown()
 }
 

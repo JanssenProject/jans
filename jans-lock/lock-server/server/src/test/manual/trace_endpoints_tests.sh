@@ -7,6 +7,8 @@
 #   POST /api/v1/audit/trace/bulk                              (trace.write)
 #   GET  /api/v1/audit/trace/records/{record_id}               (trace.readonly)
 #   GET  /api/v1/audit/trace/executions/{trace_execution_id}   (trace.readonly)
+#   GET  /api/v1/audit/trace/executions?person_issuer=...      (trace.investigate)
+#   GET  /api/v1/audit/trace/invocations?resource_type=...     (trace.investigate)
 #   POST/GET /api/v1/audit/trace/admin/producer-keys[/revoke]  (trace.admin)
 #   POST/GET /api/v1/audit/trace/admin/producer-chains         (trace.admin)
 #
@@ -30,6 +32,11 @@
 #       https://jans.io/oauth/lock/trace.admin
 #       https://jans.io/oauth/lock/trace.write
 #       https://jans.io/oauth/lock/trace.readonly
+#   * For the investigation checks (section 7) the client should also hold
+#     https://jans.io/oauth/lock/trace.investigate (the section is skipped otherwise).
+#     The identity checks in section 7 show that a trace.readonly-only token gets a restricted record
+#     (traceConfiguration.restrictHumanIdentityForReadonly, default true; EXPECT_RESTRICTED_IDENTITY=0 skips
+#     the checks for a stand that has it false) and that a token with trace.readonly and trace.investigate gets the full record.
 #   * For the wrong-scope check the client should also hold
 #     https://jans.io/oauth/lock/log.write (the section is skipped otherwise).
 #
@@ -38,11 +45,18 @@
 #   CLIENT_ID       "2200...."
 #   CLIENT_SECRET   "..."
 #   INSECURE        set to 1 to add curl -k (self-signed test hosts only)
+#   CA_FILE         PEM file with the host certificate or CA, passed to curl as --cacert;
+#                   use it instead of INSECURE for a self-signed stand
 #   CHAIN_REGISTRATION_MODE
 #                   PRE_REGISTERED (default) or FIRST_OBSERVED: must match the
 #                   server's traceConfiguration.chainRegistrationMode; selects the
 #                   unregistered-chain checks in section 5. The script cannot
 #                   change the server configuration.
+#   EXPECT_RESTRICTED_IDENTITY
+#                   1 (default): the stand has traceConfiguration.restrictHumanIdentityForReadonly
+#                   true (the default), so the restricted-record checks in section 7 must pass and a
+#                   full record fails them. Set to 0 only for a stand configured with false: the
+#                   restricted-record checks are then skipped.
 #   OTHER_CLIENT_ID / OTHER_CLIENT_SECRET
 #                   optional: a client bound to a DIFFERENT evidence domain and
 #                   holding trace.readonly; enables the cross-domain 404 check.
@@ -60,7 +74,13 @@ CLIENT_SECRET="${CLIENT_SECRET:-...}"
 OTHER_CLIENT_ID="${OTHER_CLIENT_ID:-}"
 OTHER_CLIENT_SECRET="${OTHER_CLIENT_SECRET:-}"
 INSECURE="${INSECURE:-0}"
+CA_FILE="${CA_FILE:-}"
 CHAIN_REGISTRATION_MODE="${CHAIN_REGISTRATION_MODE:-PRE_REGISTERED}"
+EXPECT_RESTRICTED_IDENTITY="${EXPECT_RESTRICTED_IDENTITY:-1}"
+case "$EXPECT_RESTRICTED_IDENTITY" in
+  0|1) ;;
+  *) echo "❌ EXPECT_RESTRICTED_IDENTITY must be 0 or 1, got '${EXPECT_RESTRICTED_IDENTITY}'"; exit 2 ;;
+esac
 
 API="${HOST}/jans-lock/api/v1/audit/trace"
 TOKEN_URL="${HOST}/jans-auth/restv1/token"
@@ -68,12 +88,14 @@ TOKEN_URL="${HOST}/jans-auth/restv1/token"
 SCOPE_ADMIN="https://jans.io/oauth/lock/trace.admin"
 SCOPE_WRITE="https://jans.io/oauth/lock/trace.write"
 SCOPE_READ="https://jans.io/oauth/lock/trace.readonly"
+SCOPE_INVESTIGATE="https://jans.io/oauth/lock/trace.investigate"
 SCOPE_WRONG="https://jans.io/oauth/lock/log.write"
 
 ZERO_HASH="sha256:0000000000000000000000000000000000000000000000000000000000000000"
 
 CURL_BASE=(-sS)
 [[ "$INSECURE" == "1" ]] && CURL_BASE+=(-k)
+[[ -n "$CA_FILE" ]] && CURL_BASE+=(--cacert "$CA_FILE")
 
 PASS=0
 FAIL=0
@@ -147,6 +169,10 @@ elif cmd == "one-day-ago":
     import datetime
     t = datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(days=1)
     print(t.strftime("%Y-%m-%dT%H:%M:%SZ"))
+elif cmd == "time-offset":
+    import datetime
+    t = datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(seconds=int(sys.argv[2]))
+    print(t.strftime("%Y-%m-%dT%H:%M:%SZ"))
 elif cmd == "uuid":
     import uuid
     print(uuid.uuid4())
@@ -174,7 +200,7 @@ get_token() {
   local id="$1" secret="$2" scope="$3" response token error
   response=$(printf 'user = "%s:%s"\n' "$id" "$secret" \
     | curl "${CURL_BASE[@]}" -K - "$TOKEN_URL" \
-        -d "grant_type=client_credentials" -d "scope=${scope}") || return 1
+        -d "grant_type=client_credentials" -d "scope=${scope// /%20}") || return 1
   token=$(jq -r '.access_token // empty' <<<"$response") || return 1
   if [[ -z "$token" ]]; then
     error=$(jq -r '.error // empty' <<<"$response") || return 1
@@ -322,7 +348,7 @@ build_capability_invoked() { # RECORD_ID SEQ PREV_HASH SIGNED_AT PARENT_RECORD_I
       producer_id: $producer, producer_instance_id: $instance, producer_chain_id: $chain,
       sequence_number: $seq, prev_record_hash: $prev
     },
-    parent_record_ids: [ { producer_id: $pdp, record_id: $parent, relationship_type: "authorized_by" } ]
+    parent_record_ids: [ { producer_id: $pdp, record_id: $parent, relationship_type: "authorized" } ]
   }' | py sign "$WORK/pep.key"
 }
 
@@ -348,6 +374,20 @@ echo "trace.write token obtained"
 READ_TOKEN="$(get_token "$CLIENT_ID" "$CLIENT_SECRET" "$SCOPE_READ")"
 [[ -z "$READ_TOKEN" ]] && { echo "❌ failed to obtain trace.readonly token"; exit 1; }
 echo "trace.readonly token obtained"
+
+INVESTIGATE_TOKEN="$(get_token "$CLIENT_ID" "$CLIENT_SECRET" "$SCOPE_INVESTIGATE")"
+if [[ -z "$INVESTIGATE_TOKEN" ]]; then
+  echo "trace.investigate token not available: the investigation checks will be skipped"
+else
+  echo "trace.investigate token obtained"
+fi
+
+READ_INVESTIGATE_TOKEN="$(get_token "$CLIENT_ID" "$CLIENT_SECRET" "$SCOPE_READ $SCOPE_INVESTIGATE")"
+if [[ -z "$READ_INVESTIGATE_TOKEN" ]]; then
+  echo "trace.readonly + trace.investigate token not available: the full-record identity checks will be skipped"
+else
+  echo "trace.readonly + trace.investigate token obtained"
+fi
 
 WRONG_TOKEN="$(get_token "$CLIENT_ID" "$CLIENT_SECRET" "$SCOPE_WRONG")"
 if [[ -z "$WRONG_TOKEN" ]]; then
@@ -457,21 +497,26 @@ CHAIN_PDP_R="e2e-chain-pdp-reserved-${RUN_ID}"
 post_json "$API/admin/producer-chains" "$ADMIN_TOKEN" "$(chain_body "$PRODUCER_PDP" "$INSTANCE_PDP" "$CHAIN_PDP_R")"
 expect_status "admin → register chain for Lock-derived member records" 201
 
-reserved_record() { # SEQ JQ_FILTER -> record signed with the filter applied, on its own chain and execution
-  EXEC_ID="e2e-exec-reserved-${RUN_ID}" build_authorization_decision "$(py uuid)" "$1" "$ZERO_HASH" "$NOW" "$CHAIN_PDP_R" \
-    | jq -c "$2" | py sign "$WORK/pdp.key"
+reserved_record() { # SEQ PREV_HASH JQ_FILTER -> record signed with the filter applied, on its own chain and execution
+  EXEC_ID="e2e-exec-reserved-${RUN_ID}" build_authorization_decision "$(py uuid)" "$1" "$2" "$NOW" "$CHAIN_PDP_R" \
+    | jq -c "$3" | py sign "$WORK/pdp.key"
 }
 
-post_json "$API" "$WRITE_TOKEN" "$(reserved_record 1 '. + {evidence_domain_id: "other-domain"}')"
+RESERVED_1="$(reserved_record 1 "$ZERO_HASH" '. + {evidence_domain_id: "other-domain"}')"
+post_json "$API" "$WRITE_TOKEN" "$RESERVED_1"
 expect_status "write → body carrying evidence_domain_id (ignored, flagged)" 202
 expect_jq "write → evidence_domain_id listed as ignored" \
   '.reserved_member_flag == true and .reserved_members == ["evidence_domain_id"]'
 
-post_json "$API" "$WRITE_TOKEN" "$(reserved_record 2 '. + {cnf: {jwk: {kty: "OKP"}}}')"
+RESERVED_2="$(reserved_record 2 "$(py digest <<<"$RESERVED_1")" '. + {cnf: {jwk: {kty: "OKP"}}}')"
+post_json "$API" "$WRITE_TOKEN" "$RESERVED_2"
 expect_status "write → body carrying cnf (ignored, flagged)" 202
 expect_jq "write → cnf listed as ignored" '.reserved_members == ["cnf"]'
+expect_jq "write → the reserved-member record continues its chain without a link failure" \
+  '.coverage_gap_flag == false and .chain_link_failure_flag == false'
 
-post_json "$API" "$WRITE_TOKEN" "$(reserved_record 3 '.trace.trust_tier = "attested"')"
+RESERVED_3="$(reserved_record 3 "$(py digest <<<"$RESERVED_2")" '.trace.trust_tier = "attested"')"
+post_json "$API" "$WRITE_TOKEN" "$RESERVED_3"
 expect_status "write → body carrying trace.trust_tier (ignored, flagged)" 202
 expect_jq "write → trace.trust_tier listed as ignored" '.reserved_members == ["trace.trust_tier"]'
 
@@ -578,17 +623,33 @@ http GET "$API/records/${RID_C1_2}" "$READ_TOKEN" -G --data-urlencode "producer_
 expect_jq "chains → first chain record is untouched by the second chain" \
   '.ingestion.coverage_gap_flag == false and .ingestion.chain_link_failure_flag == false'
 
-RID_LINK="$(py uuid)"
+CHAIN_PDP_LINK="e2e-chain-pdp-link-${RUN_ID}"
 CHAIN_LINK='{"opaque":[1,{"x":null}],"kind":"e2e-arbitrary","nested":{"a":true}}'
-LINK_JSON="$(build_authorization_decision "$RID_LINK" 3 "$(py digest <<<"$C1_2_JSON")" "$NOW" "$CHAIN_PDP" "$CHAIN_LINK")"
+
+RID_LINK_BAD="$(py uuid)"
+post_json "$API" "$WRITE_TOKEN" \
+  "$(build_authorization_decision "$RID_LINK_BAD" 3 "$(py digest <<<"$C1_2_JSON")" "$NOW" "$CHAIN_PDP" "$CHAIN_LINK")"
+expect_status "chains → chain_link on a non-genesis record (sequence 3)" 400 "invalid_genesis"
+expect_jq "chains → the reason is chain_link_on_non_genesis when the server exposes reasons" \
+  '(.reason // "") as $r | $r == "" or $r == "chain_link_on_non_genesis"'
+http GET "$API/records/${RID_LINK_BAD}" "$READ_TOKEN" -G --data-urlencode "producer_id=${PRODUCER_PDP}"
+expect_status "chains → the rejected chain_link record is not stored" 404 "record_not_found"
+
+post_json "$API/admin/producer-chains" "$ADMIN_TOKEN" "$(chain_body "$PRODUCER_PDP" "$INSTANCE_PDP" "$CHAIN_PDP_LINK")"
+expect_status "chains → register a chain that starts by linking to an earlier chain" 201
+
+RID_LINK="$(py uuid)"
+LINK_JSON="$(build_authorization_decision "$RID_LINK" 1 "$ZERO_HASH" "$NOW" "$CHAIN_PDP_LINK" "$CHAIN_LINK")"
 post_json "$API" "$WRITE_TOKEN" "$LINK_JSON"
-if [[ "$HTTP_STATUS" == "202" ]]; then
-  http GET "$API/records/${RID_LINK}" "$READ_TOKEN" -G --data-urlencode "producer_id=${PRODUCER_PDP}"
-  expect_jq "chains → producer_chain.chain_link is returned unchanged and not interpreted" \
-    ".assertion.producer_chain.chain_link == ${CHAIN_LINK}"
-else
-  fail "chains → record carrying producer_chain.chain_link (HTTP $HTTP_STATUS, expected 202)" "$HTTP_BODY"
-fi
+expect_status "chains → genesis carrying producer_chain.chain_link" 202
+http GET "$API/records/${RID_LINK}" "$READ_TOKEN" -G --data-urlencode "producer_id=${PRODUCER_PDP}"
+expect_jq "chains → producer_chain.chain_link is returned unchanged and not interpreted" \
+  ".assertion.producer_chain.chain_link == ${CHAIN_LINK}"
+
+RID_C1_3="$(py uuid)"
+C1_3_JSON="$(build_authorization_decision "$RID_C1_3" 3 "$(py digest <<<"$C1_2_JSON")" "$NOW")"
+post_json "$API" "$WRITE_TOKEN" "$C1_3_JSON"
+expect_status "chains → first chain continues at position 3 after the rejected chain_link record" 202
 
 echo "    chainRegistrationMode under test: ${CHAIN_REGISTRATION_MODE}"
 UNREGISTERED_GENESIS="$(build_authorization_decision "$(py uuid)" 1 "$ZERO_HASH" "$NOW" "$CHAIN_PDP_NEW")"
@@ -618,7 +679,7 @@ esac
 echo -e "\n6. Bulk: one producer per batch, per-record results, 207\n"
 
 BULK_URL="$API/bulk"
-LAST_C1_DIGEST="$(py digest <<<"$LINK_JSON")"
+LAST_C1_DIGEST="$(py digest <<<"$C1_3_JSON")"
 LAST_C2_DIGEST="$(py digest <<<"$C2_3_JSON")"
 
 RID_B1="$(py uuid)"
@@ -651,7 +712,246 @@ expect_status "bulk → batch mixing producers is rejected as a whole" 400 "inva
 post_json "$BULK_URL" "$WRITE_TOKEN" "[]"
 expect_status "bulk → empty array" 400 "invalid_request"
 
-echo -e "\n7. Admin: revoke key, then submit with it\n"
+echo -e "\n7. Investigation: lookup by initiator and by resource key, links over single and bulk ingest\n"
+
+if [[ -z "$INVESTIGATE_TOKEN" ]]; then
+  skip "investigation checks (the client has no trace.investigate scope)"
+else
+  # One producer signs all five kinds here, so a bulk request can carry a whole execution.
+  PRODUCER_INV="e2e-inv-${RUN_ID}"
+  KID_INV="e2e-inv-${RUN_ID}-key-1"
+  INSTANCE_INV="e2e-inv-instance-1"
+  CHAIN_INV="e2e-chain-inv-${RUN_ID}"
+  CHAIN_KEYS="e2e-chain-keys-${RUN_ID}"
+  SESSION_ISSUER="https://auth.example.org"
+  TOKEN_ISSUER="https://accounts.example.org"
+
+  PUB_INV="$(py gen "$WORK/inv.key")"
+  post_json "$API/admin/producer-keys" "$ADMIN_TOKEN" "$(jq -n --arg p "$PRODUCER_INV" --arg k "$KID_INV" --arg x "$PUB_INV" --arg vf "$VALID_FROM" \
+    '{producer_id: $p, kid: $k, public_key_jwk: {kty: "OKP", crv: "Ed25519", x: $x},
+      authorized_event_kinds: ["AUTHENTICATION_EVENT", "EXECUTION_STARTED", "AUTHORIZATION_DECISION", "CAPABILITY_INVOKED"],
+      valid_from: $vf, valid_until: null}')"
+  expect_status "investigation → register a producer key for the MVP+1 event kinds" 201
+  post_json "$API/admin/producer-chains" "$ADMIN_TOKEN" "$(chain_body "$PRODUCER_INV" "$INSTANCE_INV" "$CHAIN_INV")"
+  expect_status "investigation → register the producer chain" 201
+  post_json "$API/admin/producer-chains" "$ADMIN_TOKEN" "$(chain_body "$PRODUCER_INV" "$INSTANCE_INV" "$CHAIN_KEYS")"
+  expect_status "investigation → register the key-limit chain (section 8)" 201
+
+  # build_inv KIND RECORD_ID CHAIN SEQ PREV_HASH JQ_FILTER -> signed JSON; the filter adds the members of the kind.
+  # The filters below embed only identifiers made of letters, digits and hyphens.
+  build_inv() {
+    jq -n --arg kind "$1" --arg rid "$2" --arg chain "$3" --argjson seq "$4" --arg prev "$5" \
+          --argjson signed "$(( $(date +%s) - 5 ))" --arg producer "$PRODUCER_INV" --arg kid "$KID_INV" \
+          --arg instance "$INSTANCE_INV" --arg auth "$EXEC_AUTHORITY" '{
+      producer: $producer, kid: $kid, record_id: $rid,
+      trace: { eat_profile: "tag:jans.io,2026:trace-v1", event_kind: $kind, signed_at: $signed, subject: {}, event: {} },
+      producer_chain: { producer_id: $producer, producer_instance_id: $instance, producer_chain_id: $chain,
+                        sequence_number: $seq, prev_record_hash: $prev },
+      parent_record_ids: []
+    } | '"$6" | py sign "$WORK/inv.key"
+  }
+
+  # inv_execution PERSON RESOURCE_ID FIRST_SEQ PREV_HASH -> sets INV_RECORDS (JSON array of the four signed
+  # records), INV_IDS (authentication, bootstrap, decision and invocation record ids) and INV_LAST_DIGEST,
+  # signing the records at consecutive positions of CHAIN_INV.
+  inv_execution() {
+    local person="$1" resource="$2" seq="$3" prev="$4" run exec_id session ids=() json records=()
+    run="$(py uuid)"
+    exec_id="e2e-inv-exec-${run}"
+    INV_EXEC_ID="$exec_id"
+    session="e2e-inv-session-${run}"
+    local sess_filter=".trace.session_id = \"${session}\" | .trace.session_issuer = \"${SESSION_ISSUER}\""
+    local exec_filter=".trace.trace_execution_id = \"${exec_id}\" | .trace.execution_authority = \$auth | .trace.subject.workload_id = \$auth"
+    local issued="e2e-iss-${run}" source="e2e-src-${run}"
+    local id_auth id_boot id_dec id_inv
+    id_auth="$(py uuid)"; id_boot="$(py uuid)"; id_dec="$(py uuid)"; id_inv="$(py uuid)"
+
+    json="$(build_inv AUTHENTICATION_EVENT "$id_auth" "$CHAIN_INV" "$seq" "$prev" \
+      "${sess_filter} | .trace.subject.human_principal = {issuer: \"${SESSION_ISSUER}\", sub: \"${person}\"}
+       | .trace.event = {outcome: \"SUCCESS\", auth_method: \"password\"}")"
+    records+=("$json"); prev="$(py digest <<<"$json")"; seq=$((seq + 1))
+
+    json="$(build_inv EXECUTION_STARTED "$id_boot" "$CHAIN_INV" "$seq" "$prev" \
+      "${exec_filter} | ${sess_filter} | .trace.subject.human_sponsor = {issuer: \"${SESSION_ISSUER}\", sub: \"${person}\"}
+       | .trace.event.bootstrap = {source_token_fingerprint: \"${ZERO_HASH}\",
+           source_token_ref: {issuer: \"${TOKEN_ISSUER}\", token_type: \"id_token\", jti: \"${source}\"},
+           issued_token_ref: {issuer: \"${TOKEN_ISSUER}\", token_type: \"access_token\", jti: \"${issued}\"},
+           initial_capability_constraints: {},
+           exchange_context: {grant_type: \"urn:ietf:params:oauth:grant-type:token-exchange\",
+                              requested_token_type: \"urn:ietf:params:oauth:token-type:id-jag\",
+                              exchange_service_id: \"https://example.org/exchange\"}}
+       | .parent_record_ids = [{producer_id: \$producer, record_id: \"${id_auth}\", relationship_type: \"authenticated_by\"}]")"
+    records+=("$json"); prev="$(py digest <<<"$json")"; seq=$((seq + 1))
+
+    json="$(build_inv AUTHORIZATION_DECISION "$id_dec" "$CHAIN_INV" "$seq" "$prev" \
+      "${exec_filter} | .trace.event.decision = {action: \"Acme::Action::\\\"Pay\\\"\", resource_type: \"Acme::Payment\", outcome: \"ALLOW\"}
+       | .trace.policy = {policy_store_id: \"https://example.org/policy-stores/payments\", policy_store_version: \"1.0.0\",
+                          policy_language: \"cedar\", policy_language_version: \"4.4.0\", bundle_hash: \"${ZERO_HASH}\"}
+       | .trace.runtime = {pdp_id: \"e2e-inv-pdp\"}")"
+    records+=("$json"); prev="$(py digest <<<"$json")"; seq=$((seq + 1))
+
+    json="$(build_inv CAPABILITY_INVOKED "$id_inv" "$CHAIN_INV" "$seq" "$prev" \
+      "${exec_filter} | .trace.event.invocation = {action: \"Acme::Action::\\\"Pay\\\"\", resource_type: \"Acme::Payment\", outcome: \"SUCCESS\"}
+       | .trace.event.enforcement_point_id = \"e2e-inv-gateway\"
+       | .trace.event.target = {resource_type: \"Acme::Payment\", resource_id: \"${resource}\"}
+       | .trace.event.tokens = [{issuer: \"${TOKEN_ISSUER}\", token_type: \"access_token\", jti: \"${issued}\"}]
+       | .parent_record_ids = [{producer_id: \$producer, record_id: \"${id_dec}\", relationship_type: \"authorized\"}]")"
+    records+=("$json"); INV_LAST_DIGEST="$(py digest <<<"$json")"
+
+    INV_IDS=("$id_auth" "$id_boot" "$id_dec" "$id_inv")
+    INV_RECORDS="$(printf '%s\n' "${records[@]}" | jq -sc '.')"
+  }
+
+  INV_RESOURCE="e2e-res-${RUN_ID}"
+  INV_PERSON_1="e2e-person-1-${RUN_ID}"
+  INV_PERSON_2="e2e-person-2-${RUN_ID}"
+
+  inv_execution "$INV_PERSON_1" "$INV_RESOURCE" 1 "$ZERO_HASH"
+  IDS_1=("${INV_IDS[@]}")
+  EXEC_ID_1="$INV_EXEC_ID"
+  for i in 0 1 2 3; do
+    post_json "$API" "$WRITE_TOKEN" "$(jq -c ".[$i]" <<<"$INV_RECORDS")"
+    expect_status "investigation → execution 1, record $((i + 1)) of 4 submitted singly" 202
+  done
+
+  inv_execution "$INV_PERSON_2" "$INV_RESOURCE" 5 "$INV_LAST_DIGEST"
+  IDS_2=("${INV_IDS[@]}")
+  post_json "$API/bulk" "$WRITE_TOKEN" "$INV_RECORDS"
+  expect_status "investigation → execution 2 submitted as one bulk request" 207
+  expect_jq "investigation → all four bulk records accepted" '[.results[].accepted] == [true, true, true, true]'
+
+  WINDOW=(--data-urlencode "from=$(py time-offset -600)" --data-urlencode "to=$(py time-offset 600)" --data-urlencode "count=1000")
+
+  http GET "$API/invocations" "$INVESTIGATE_TOKEN" -G --data-urlencode "resource_type=Acme::Payment" \
+    --data-urlencode "resource_id=${INV_RESOURCE}" "${WINDOW[@]}"
+  expect_status "investigation → invocations of the resource" 200
+  expect_jq "investigation → both executions are on the page" '.items | length == 2'
+  expect_jq "investigation → decision, bootstrap and authentication links are resolved for single and bulk ingest" \
+    '[.items[] | .decision.status, .bootstrap.status, .authentication.status] | all(. == "resolved")'
+  expect_jq "investigation → no findings" '[.items[].findings | length] == [0, 0]'
+  expect_jq "investigation → the links name the records of each execution" \
+    "[.items[] | [.decision.record.record_id, .bootstrap.record.record_id, .authentication.record.record_id, .invocation_record.record_id]] | sort
+       == ([[\"${IDS_1[2]}\", \"${IDS_1[1]}\", \"${IDS_1[0]}\", \"${IDS_1[3]}\"], [\"${IDS_2[2]}\", \"${IDS_2[1]}\", \"${IDS_2[0]}\", \"${IDS_2[3]}\"]] | sort)"
+  expect_jq "investigation → the initiator of each invocation is the person who started its execution" \
+    "[.items[].initiator.sub] | sort == ([\"${INV_PERSON_1}\", \"${INV_PERSON_2}\"] | sort)"
+
+  http GET "$API/executions" "$INVESTIGATE_TOKEN" -G --data-urlencode "person_issuer=${SESSION_ISSUER}" \
+    --data-urlencode "person_sub=${INV_PERSON_2}" "${WINDOW[@]}"
+  expect_status "investigation → executions of one person" 200
+  expect_jq "investigation → exactly the bulk-ingested execution, authentication resolved" \
+    ".items | length == 1 and .[0].bootstrap_record.record_id == \"${IDS_2[1]}\" and .[0].authentication.status == \"resolved\""
+
+  http GET "$API/executions" "$INVESTIGATE_TOKEN" -G --data-urlencode "person_issuer=${SESSION_ISSUER}" \
+    --data-urlencode "person_sub=e2e-nobody-${RUN_ID}" "${WINDOW[@]}"
+  expect_jq "investigation → an unknown person gives an empty page" '.items == []'
+  http GET "$API/invocations" "$INVESTIGATE_TOKEN" -G --data-urlencode "resource_type=Acme::Payment" \
+    --data-urlencode "resource_id=e2e-nothing-${RUN_ID}" "${WINDOW[@]}"
+  expect_jq "investigation → an unknown resource gives an empty page" '.items == []'
+
+  http GET "$API/invocations" "$READ_TOKEN" -G --data-urlencode "resource_type=Acme::Payment" \
+    --data-urlencode "resource_id=${INV_RESOURCE}" "${WINDOW[@]}"
+  expect_auth_denied "investigation → invocations with a trace.readonly token"
+
+  http GET "$API/records/${IDS_1[0]}" "$READ_TOKEN" -G --data-urlencode "producer_id=${PRODUCER_INV}"
+  expect_status "identity → trace.readonly token reads the authentication record" 200
+  if [[ "$EXPECT_RESTRICTED_IDENTITY" == "0" ]]; then
+    skip "restricted-by-default checks (EXPECT_RESTRICTED_IDENTITY=${EXPECT_RESTRICTED_IDENTITY}: the stand is configured with restrictHumanIdentityForReadonly=false)"
+  else
+    expect_jq "identity → trace.readonly-only token gets a restricted record without assertion and assertion_raw" \
+      '.restricted == true and (has("assertion") | not) and (has("assertion_raw") | not)
+       and .verification.signature_valid == true and (.ingestion.receipt_sequence != null)'
+    expect_jq "identity → the person is masked: same issuer, sub_masked true, sub is a SHA-256 pseudonym, not the person" \
+      ".human_principal.issuer == \"${SESSION_ISSUER}\" and .human_principal.sub_masked == true
+       and (.human_principal.sub | test(\"^[0-9a-f]{64}\$\")) and .human_principal.sub != \"${INV_PERSON_1}\""
+    expect_jq "identity → the person's sub appears nowhere in the restricted response" \
+      "tostring | contains(\"${INV_PERSON_1}\") | not"
+
+    http GET "$API/executions/${EXEC_ID_1}" "$READ_TOKEN" -G --data-urlencode "execution_authority=${EXEC_AUTHORITY}"
+    expect_status "identity → trace.readonly token reads the execution with the bootstrap record" 200
+    expect_jq "identity → the bootstrap record is restricted and names the sponsor masked, the others are unchanged" \
+      "(.records | length) == 3
+       and ([.records[] | select(.record_id == \"${IDS_1[1]}\")] | length == 1
+            and .[0].restricted == true and (.[0] | has(\"assertion_raw\") | not)
+            and .[0].human_sponsor.sub_masked == true and .[0].human_sponsor.sub != \"${INV_PERSON_1}\")
+       and ([.records[] | select(.record_id != \"${IDS_1[1]}\") | has(\"restricted\")] | any | not)
+       and (tostring | contains(\"${INV_PERSON_1}\") | not)"
+  fi
+
+  if [[ -z "$READ_INVESTIGATE_TOKEN" ]]; then
+    skip "identity checks with a trace.readonly + trace.investigate token (the client has no trace.investigate scope)"
+  else
+    http GET "$API/records/${IDS_1[0]}" "$READ_INVESTIGATE_TOKEN" -G --data-urlencode "producer_id=${PRODUCER_INV}"
+    expect_status "identity → token with trace.readonly and trace.investigate reads the authentication record" 200
+    expect_jq "identity → the record is full: assertion text and the person's sub, no restricted marker" \
+      "((.restricted // false) | not) and (has(\"human_principal\") | not)
+       and .assertion.trace.subject.human_principal.sub == \"${INV_PERSON_1}\"
+       and (.assertion_raw | contains(\"${INV_PERSON_1}\"))"
+    http GET "$API/executions/${EXEC_ID_1}" "$READ_INVESTIGATE_TOKEN" -G --data-urlencode "execution_authority=${EXEC_AUTHORITY}"
+    expect_status "identity → token with trace.readonly and trace.investigate reads the execution" 200
+    expect_jq "identity → every record of the execution is full, the sponsor is named in the bootstrap assertion" \
+      "([.records[] | ((.restricted // false) | not) and (.assertion_raw != null)] | all)
+       and ([.records[] | select(.record_id == \"${IDS_1[1]}\")][0].assertion.trace.subject.human_sponsor.sub == \"${INV_PERSON_1}\")"
+  fi
+
+  echo -e "\n8. Key limit: 64 distinct token keys per record are accepted, 65 are rejected (LOCK-33, LOCK-T18)\n"
+
+  KEY_EXEC="e2e-keys-exec-${RUN_ID}"
+  KEY_SEQ=1
+  KEY_PREV="$ZERO_HASH"
+
+  # tokens_record SEQ PREV RECORD_ID ENTRIES DISTINCT -> invocation whose tokens[] has ENTRIES entries over DISTINCT tokens
+  tokens_record() {
+    build_inv CAPABILITY_INVOKED "$3" "$CHAIN_KEYS" "$1" "$2" \
+      ".trace.trace_execution_id = \"${KEY_EXEC}\" | .trace.execution_authority = \$auth | .trace.subject.workload_id = \$auth
+       | .trace.event.invocation = {action: \"Acme::Action::\\\"Pay\\\"\", resource_type: \"Acme::Payment\", outcome: \"SUCCESS\"}
+       | .trace.event.enforcement_point_id = \"e2e-inv-gateway\"
+       | .trace.event.target = {resource_type: \"Acme::Payment\", resource_id: \"e2e-keys-res-${RUN_ID}-$3\"}
+       | .trace.event.tokens = [range(0; $4) | {issuer: \"${TOKEN_ISSUER}\", token_type: \"access_token\",
+                                                 jti: (\"e2e-tok-${RUN_ID}-$3-\" + (. % $5 | tostring))}]"
+  }
+
+  # A rejected record takes no chain position, so the next record reuses its sequence number.
+  RID_K64="$(py uuid)"
+  K64_JSON="$(tokens_record "$KEY_SEQ" "$KEY_PREV" "$RID_K64" 64 64)"
+  post_json "$API" "$WRITE_TOKEN" "$K64_JSON"
+  expect_status "key limit → record with 64 distinct token references" 202
+  KEY_SEQ=$((KEY_SEQ + 1)); KEY_PREV="$(py digest <<<"$K64_JSON")"
+
+  http GET "$API/invocations" "$INVESTIGATE_TOKEN" -G --data-urlencode "resource_type=Acme::Payment" \
+    --data-urlencode "resource_id=e2e-keys-res-${RUN_ID}-${RID_K64}" "${WINDOW[@]}"
+  expect_jq "key limit → the 64-token record is found through its resource key" \
+    ".items | length == 1 and .[0].invocation_record.record_id == \"${RID_K64}\""
+
+  RID_K65="$(py uuid)"
+  post_json "$API" "$WRITE_TOKEN" "$(tokens_record "$KEY_SEQ" "$KEY_PREV" "$RID_K65" 65 65)"
+  expect_status "key limit → record with 65 distinct token references" 400 "invalid_assertion"
+  expect_jq "key limit → the reason is max_token_keys_exceeded when the server exposes reasons" \
+    '(.reason // "") as $r | $r == "" or $r == "max_token_keys_exceeded"'
+  http GET "$API/records/${RID_K65}" "$READ_TOKEN" -G --data-urlencode "producer_id=${PRODUCER_INV}"
+  expect_status "key limit → the rejected record is not stored" 404 "record_not_found"
+
+  K65D_JSON="$(tokens_record "$KEY_SEQ" "$KEY_PREV" "$(py uuid)" 65 64)"
+  post_json "$API" "$WRITE_TOKEN" "$K65D_JSON"
+  expect_status "key limit → 65 entries over 64 distinct tokens count once each" 202
+  KEY_SEQ=$((KEY_SEQ + 1)); KEY_PREV="$(py digest <<<"$K65D_JSON")"
+
+  RID_B1="$(py uuid)"; RID_B2="$(py uuid)"; RID_B3="$(py uuid)"
+  BK1_JSON="$(tokens_record "$KEY_SEQ" "$KEY_PREV" "$RID_B1" 3 3)"
+  BK2_JSON="$(tokens_record "$((KEY_SEQ + 1))" "$(py digest <<<"$BK1_JSON")" "$RID_B2" 65 65)"
+  BK3_JSON="$(tokens_record "$((KEY_SEQ + 2))" "$(py digest <<<"$BK2_JSON")" "$RID_B3" 3 3)"
+  post_json "$API/bulk" "$WRITE_TOKEN" "$(jq -nc --argjson a "$BK1_JSON" --argjson b "$BK2_JSON" --argjson c "$BK3_JSON" '[$a, $b, $c]')"
+  expect_status "key limit → bulk with the middle record over the limit" 207
+  expect_jq "key limit → only the middle record is rejected" \
+    '[.results[].accepted] == [true, false, true] and .results[1].error.error == "invalid_assertion"'
+  expect_jq "key limit → the rejected entry names the record and the reason when the server exposes reasons" \
+    ".results[1].record_id == \"${RID_B2}\" and ((.results[1].error.reason // \"\") as \$r | \$r == \"\" or \$r == \"max_token_keys_exceeded\")"
+  http GET "$API/records/${RID_B1}" "$READ_TOKEN" -G --data-urlencode "producer_id=${PRODUCER_INV}"
+  expect_status "key limit → the record before the rejected one is stored" 200
+  http GET "$API/records/${RID_B3}" "$READ_TOKEN" -G --data-urlencode "producer_id=${PRODUCER_INV}"
+  expect_status "key limit → the record after the rejected one is stored" 200
+fi
+
+echo -e "\n9. Admin: revoke key, then submit with it\n"
 
 post_json "$API/admin/producer-keys/revoke" "$ADMIN_TOKEN" \
   "$(jq -n --arg p "$PRODUCER_PEP" --arg k "$KID_PEP" '{producer_id: $p, kid: $k}')"

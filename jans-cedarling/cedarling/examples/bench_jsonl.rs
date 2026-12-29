@@ -296,6 +296,7 @@ fn build_bench_fn<'a>(
                 resource,
                 context,
                 options: AuthorizeOptions::default(),
+                custom_policies: None,
             };
             Ok(Box::new(move || {
                 runtime

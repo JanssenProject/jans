@@ -61,9 +61,9 @@ targeted tasks:
 | `npm run format:check`   | Check formatting without changing files.                                                                                         |
 | `npm run lint`           | Check handwritten JavaScript scripts and tests for variable shadowing.                                                           |
 | `npm run build`          | Assemble the shippable distribution from `../pkg/`.                                                                              |
-| `npm test`               | Run focused initialization tests.                                                                                                |
+| `npm test`               | Run initialization tests and the TRACE fixture tests.                                                                            |
 | `npm run package:verify` | Build, pack, type-check, and execute installed ESM/CommonJS consumers; test edge packaging and automatic/manual browser loading. |
-| `npm run check`          | Check formatting and lint, run runtime tests, and perform full packed-artifact verification.                                     |
+| `npm run check`          | Check formatting and lint, run unit tests, and perform full packed-artifact verification.                                        |
 
 Prettier is pinned locally for consistent CLI and editor formatting. Generated
 output and the npm-managed lockfile are excluded; embedded examples are preserved.
@@ -74,6 +74,32 @@ excluded. TypeScript source is checked by the compiler during the build.
 `package:verify` verifies the installed tarball, not only the source checkout.
 Test CI regenerates `pkg/`, installs locked dependencies and browser engines,
 then runs `npm run check`, which includes this verification.
+
+### TRACE verification
+
+TRACE checks run against [`trace-fixture.mjs`](../examples/shared/trace-fixture.mjs),
+an in-memory mock of Lock Server and its authorization server. It intercepts
+`fetch` calls to `https://cedarling-trace.example.invalid` and passes other
+requests through. Cleanup restores `fetch`. One fixture runs at a time, and
+installing a second one throws `TraceFixtureBusyError`.
+
+| Command                        | TRACE coverage                                                                                                                 |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------ |
+| `npm test`                     | The fixture and `runTrace()` cleanup, without WASM.                                                                            |
+| `npm run package:verify`       | Accepted, rejected, and unavailable delivery through installed ESM, CommonJS, and browser entries.                             |
+| `npm run check` in `examples/` | The same cases in Node.js on the pinned nightly, and accepted delivery in the browser bundles and the local Cloudflare Worker. |
+
+The fixture returns rejection errors from Lock's catalog
+(`jans-lock/lock-server/service/src/test/resources/trace/errors.json`), so changes
+to that file run Cedarling CI.
+
+When you update the nightly in `examples/package.json`, update its lockfile in
+the same change and run `npm run check` in `examples/`.
+
+The fixture does not test a deployed Lock Server, TLS, CORS, or Lock's full
+validation rules. Verify those against a real server.
+
+### Stage a release
 
 To stage a publishable archive from an existing build, run from `js/`, replacing `1.2.3` with the intended version:
 

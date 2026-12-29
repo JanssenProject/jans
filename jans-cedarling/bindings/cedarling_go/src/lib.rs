@@ -10,7 +10,7 @@ use std::{
 use tokio::runtime::Runtime;
 
 use cedarling::{
-    self as base, BootstrapConfig, BootstrapConfigRaw, DataApi, LogStorage,
+    self as base, BootstrapConfig, BootstrapConfigRaw, DataApi, LogJson, LogStorage,
     TrustedIssuerLoadingInfo,
 };
 
@@ -175,7 +175,7 @@ impl cedarling_interface::G2RCall for cedarling_interface::G2RCallImpl {
         BINDINGS_RUNTIME.drop_instance(instance_id);
     }
 
-    fn authorize_unsigned(instance_id: usize, request_json: String) -> Result {
+    fn authorize(instance_id: usize, request_json: String) -> Result {
         let request = from_json_str!(request_json);
         let instance = get_instance!(instance_id);
         execute_in_runtime!(instance.authorize(request))
@@ -187,7 +187,7 @@ impl cedarling_interface::G2RCall for cedarling_interface::G2RCallImpl {
         execute_in_runtime!(instance.authorize_with_tokens(request))
     }
 
-    fn authorize_unsigned_batch(instance_id: usize, request_json: String) -> Result {
+    fn authorize_batch(instance_id: usize, request_json: String) -> Result {
         let request = from_json_str!(request_json);
         let instance = get_instance!(instance_id);
         execute_in_runtime!(instance.authorize_batch(request))
@@ -203,8 +203,8 @@ impl cedarling_interface::G2RCall for cedarling_interface::G2RCallImpl {
         let instance = get_instance_or_return!(instance_id);
         instance
             .pop_logs()
-            .iter()
-            .map(ToString::to_string)
+            .into_iter()
+            .map(LogJson::into_string)
             .collect()
     }
 
@@ -212,9 +212,7 @@ impl cedarling_interface::G2RCall for cedarling_interface::G2RCallImpl {
         let instance = get_instance_or_return!(instance_id);
         instance
             .get_log_by_id(&id)
-            .iter()
-            .map(ToString::to_string)
-            .collect()
+            .map_or_else(String::new, LogJson::into_string)
     }
 
     fn get_log_ids(instance_id: usize) -> Vec<String> {
@@ -226,8 +224,8 @@ impl cedarling_interface::G2RCall for cedarling_interface::G2RCallImpl {
         let instance = get_instance_or_return!(instance_id);
         instance
             .get_logs_by_tag(&tag)
-            .iter()
-            .map(ToString::to_string)
+            .into_iter()
+            .map(LogJson::into_string)
             .collect()
     }
 
@@ -235,8 +233,8 @@ impl cedarling_interface::G2RCall for cedarling_interface::G2RCallImpl {
         let instance = get_instance_or_return!(instance_id);
         instance
             .get_logs_by_request_id(&request_id)
-            .iter()
-            .map(ToString::to_string)
+            .into_iter()
+            .map(LogJson::into_string)
             .collect()
     }
 
@@ -244,8 +242,8 @@ impl cedarling_interface::G2RCall for cedarling_interface::G2RCallImpl {
         let instance = get_instance_or_return!(instance_id);
         instance
             .get_logs_by_request_id_and_tag(&id, &tag)
-            .iter()
-            .map(ToString::to_string)
+            .into_iter()
+            .map(LogJson::into_string)
             .collect()
     }
 

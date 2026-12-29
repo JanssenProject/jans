@@ -143,14 +143,16 @@ async fn test_log_memory_logger() {
     assert_eq!(
         strategy
             .get_log_by_id(&entry1.get_id().to_string())
-            .unwrap(),
+            .unwrap()
+            .to_value(),
         entry1_json,
         "Failed to get log entry by id"
     );
     assert_eq!(
         strategy
             .get_log_by_id(&entry2.get_id().to_string())
-            .unwrap(),
+            .unwrap()
+            .to_value(),
         entry2_json,
         "Failed to get log entry by id"
     );
@@ -158,8 +160,16 @@ async fn test_log_memory_logger() {
     // get logs using `pop_logs`
     let logs = strategy.pop_logs();
     assert_eq!(logs.len(), 2);
-    assert_eq!(logs[0], entry1_json, "First log entry is incorrect");
-    assert_eq!(logs[1], entry2_json, "Second log entry is incorrect");
+    assert_eq!(
+        logs[0].to_value(),
+        entry1_json,
+        "First log entry is incorrect"
+    );
+    assert_eq!(
+        logs[1].to_value(),
+        entry2_json,
+        "Second log entry is incorrect"
+    );
 
     // check that we have no entries in the log database
     assert!(

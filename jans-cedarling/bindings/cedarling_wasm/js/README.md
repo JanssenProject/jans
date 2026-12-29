@@ -8,7 +8,7 @@ It determines whether a principal or token set may perform an action on a resour
 
 Use Cedarling to apply consistent access policies, inspect authorization decisions,
 retain decision logs, and make application context available to policy evaluation.
-Try the signed and unsigned authorization examples in the [JavaScript (WASM) tutorial](https://docs.jans.io/stable/cedarling/tutorials/javascript/).
+Try the authorization examples, with and without tokens, in the [JavaScript (WASM) tutorial](https://docs.jans.io/stable/cedarling/tutorials/javascript/).
 
 ## Installation
 
@@ -149,8 +149,8 @@ See [bootstrap properties](https://docs.jans.io/nightly/cedarling/reference/ceda
 
 ### Authorization
 
-Choose token-based authorization when identity comes from JWTs, or unsigned
-authorization when the application supplies a trusted principal. Both methods
+Choose token-based authorization when identity comes from JWTs, or `authorize`
+when the application supplies a trusted principal. Both methods
 accept a JSON-string request and return a promise that resolves to an authorization
 result containing `decision` and `request_id`.
 
@@ -216,7 +216,7 @@ the initialization example retains Cedarling's validation defaults.
    }
    ```
 
-#### Unsigned Authorization
+#### `authorize`
 
 Use `authorize()` when your application supplies the principal and its
 attributes. Obtain those values from trusted application state. The policy store
@@ -296,7 +296,7 @@ const items = [
 ];
 ```
 
-For the unsigned walkthrough:
+For the `authorize` walkthrough:
 
 ```ts
 let batch;
@@ -339,6 +339,30 @@ for (const item of batch.results) {
 
 A valid denial has `is_ok === true` and a false decision. A per-item build error
 has `is_ok === false`. The returned `batch_id` correlates the batch's decision logs.
+
+### TRACE decision records
+
+Enable TRACE to queue decision records for signing and delivery to Lock Server. Include `options.trace` in each request that needs a record. Signing, batching, and transport run in Rust. The JavaScript wrapper forwards the configuration and request unchanged.
+
+Initialize from a `.cjar` archive with `CEDARLING_LOCK` and `CEDARLING_TRACE` enabled. WASM requires an inline `CEDARLING_TRACE_SIGNING_KEY_PEM` and uses SSA-based client registration. `CEDARLING_LOCK_ACCESS_TOKEN_JWT` and signing-key file paths are unavailable. Configure Lock, its authentication server, and the producer key as described in [TRACE setup](https://docs.jans.io/nightly/cedarling/reference/cedarling-trace/).
+
+Add this member to an authorization request:
+
+```js
+options: {
+  trace: {
+    execution_id: "document-read-123",
+    execution_authority: "https://example.com",
+    workload_id: "document-service",
+  },
+}
+```
+
+The signed record's `record_id` matches the authorization `request_id`. In the decision log, `trace_record_status: "emitted"` means queued. Individual acceptance messages require `CEDARLING_LOG_LEVEL: "DEBUG"`. The `trace.accepted` metric counts acceptances confirmed by Lock when `CEDARLING_METRICS_COLLECTION: "enabled"`. A delivery failure does not change ALLOW or DENY. Await `shutDown()` before `free()` to attempt delivery of queued records.
+
+`trace.rejected` includes explicit rejections and unreadable responses. An unreadable response leaves acceptance unconfirmed: Lock may have accepted the records. `trace.dropped` counts records Cedarling no longer attempts to deliver. Check delivery logs and Lock records to establish the outcome.
+
+Run the [TRACE examples](https://github.com/JanssenProject/jans/tree/main/jans-cedarling/bindings/cedarling_wasm/js/examples#trace) in Node.js, a browser, or a local Cloudflare Worker without deploying Lock Server. They use temporary keys and an in-memory mock transport. For deployed applications, read the [browser and runtime limitations](https://docs.jans.io/nightly/cedarling/tutorials/javascript/#lock-server-and-trace-in-the-browser): browser users can read inline keys, cross-origin requests need CORS, and page unload cannot guarantee delivery. Keep evidence-signing keys on a trusted server.
 
 ### Logging
 
@@ -430,7 +454,7 @@ permit (
 );
 ```
 
-Inside the unsigned walkthrough's `try` block, retrieve descriptions for the
+Inside the `authorize` walkthrough's `try` block, retrieve descriptions for the
 determining policy IDs returned in the result:
 
 ```ts

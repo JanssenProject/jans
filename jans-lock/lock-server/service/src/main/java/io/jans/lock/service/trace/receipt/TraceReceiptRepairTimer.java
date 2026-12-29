@@ -17,6 +17,7 @@ import io.jans.lock.model.trace.entity.TraceReceiptState;
 import io.jans.lock.service.event.TraceReceiptRepairEvent;
 import io.jans.lock.service.trace.correlation.PolicyMismatchCheck;
 import io.jans.lock.service.trace.model.ReceiptSettlement;
+import io.jans.lock.service.trace.retention.TraceEvidenceRetention;
 import io.jans.lock.service.trace.store.TraceStore;
 import io.jans.service.cdi.async.Asynchronous;
 import io.jans.service.cdi.event.Scheduled;
@@ -30,7 +31,9 @@ import jakarta.inject.Inject;
 /**
  * Periodically settles stale {@code PENDING} receipt-chain allocation claims (design §9): a claim with no matching record after
  * {@code pendingReceiptTimeoutSeconds} almost certainly lost its node before step 5/6 of the
- * protocol completed, so it is resolved here instead of staying {@code PENDING} forever.
+ * protocol completed, so it is resolved here instead of staying {@code PENDING} forever. Each run then
+ * prunes expired policy releases and runs evidence retention ({@link TraceEvidenceRetention}), each in its
+ * own {@code try}/{@code catch}, so a failed policy release prune never skips evidence retention.
  *
  * <p>Structured like {@link io.jans.lock.service.stat.StatTimer}: {@link #initTimer()} fires the
  * recurring {@link TraceReceiptRepairEvent}, {@link #process} is the CDI-scheduled observer, and
@@ -64,6 +67,9 @@ public class TraceReceiptRepairTimer {
 	@Inject
 	private PolicyMismatchCheck policyMismatchCheck;
 
+	@Inject
+	private TraceEvidenceRetention evidenceRetention;
+
 	private AtomicBoolean isActive;
 
 	private long lastFinishedTime;
@@ -96,6 +102,7 @@ public class TraceReceiptRepairTimer {
 			}
 			repairPendingReceipts();
 			prunePolicyReleases();
+			pruneExpiredEvidence();
 			this.lastFinishedTime = System.currentTimeMillis();
 		} catch (Exception ex) {
 			log.error("Exception happened while repairing TRACE receipts", ex);
@@ -121,6 +128,14 @@ public class TraceReceiptRepairTimer {
 			}
 		} catch (RuntimeException ex) {
 			log.warn("TRACE policy release retention failed", ex);
+		}
+	}
+
+	private void pruneExpiredEvidence() {
+		try {
+			evidenceRetention.pruneExpiredEvidence();
+		} catch (RuntimeException ex) {
+			log.warn("TRACE evidence retention failed", ex);
 		}
 	}
 

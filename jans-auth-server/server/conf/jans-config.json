@@ -560,7 +560,9 @@
             "enabled": false,
             "skipTemplateViews": false,
             "skipInstructionFrequencies": false,
-            "excludedFlows": [ ]
+            "excludedFlows": [ ],
+            "samplingFactor": 0.1,
+            "maxFrequentErrorsTracked": 4
         }
     },
     "blockWebviewAuthorizationEnabled": false,

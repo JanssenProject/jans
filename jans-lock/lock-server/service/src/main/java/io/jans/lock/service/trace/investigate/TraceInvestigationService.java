@@ -122,7 +122,8 @@ public class TraceInvestigationService {
 	/**
 	 * @param invocation a {@code CAPABILITY_INVOKED} record
 	 * @return the item; its initiator is set only when the bootstrap link is {@code resolved}, it is
-	 *         {@code null} for a pending or conflicting bootstrap link
+	 *         {@code null} for a pending, conflicting or removed bootstrap link. Every link that is not
+	 *         resolved, {@code removed/retention} included, adds one finding
 	 */
 	public InvocationItem buildInvocationItem(StoredTraceRecord invocation) {
 		return buildInvocationItem(invocation, null);

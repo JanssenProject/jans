@@ -283,6 +283,11 @@ public class UnmodifiableAuthorizationGrant implements IAuthorizationGrant {
     }
 
     @Override
+    public String getAuthenticationRecordId() {
+        return grant.getAuthenticationRecordId();
+    }
+
+    @Override
     public String getSessionDn() {
         return grant.getSessionDn();
     }

@@ -142,6 +142,12 @@
       "type": "VARCHAR"
     }
   },
+  "jansJkt": {
+    "mysql": {
+      "size": 64,
+      "type": "VARCHAR"
+    }
+  },
   "jansScr": {
         "mysql": {
       "type": "LONGTEXT"
@@ -174,6 +180,14 @@
     "mysql": {
       "size": 256,
       "type": "VARCHAR"
+    }
+  },
+  "jansCosePublicKey": {
+    "mysql": {
+      "type": "BLOB"
+    },
+    "pgsql": {
+      "type": "BYTEA"
     }
   },
   "jansRegistrationData": {

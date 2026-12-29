@@ -52,6 +52,7 @@ import io.jans.lock.service.trace.retrieve.TraceRetrievalService;
 import io.jans.lock.service.trace.model.VerificationResult;
 import io.jans.lock.service.trace.store.InMemoryTraceStore;
 import io.jans.lock.service.trace.testkit.StoredTraceRecordFactory;
+import io.jans.lock.util.ApiAccessConstants;
 import io.jans.lock.trace.crypto.bc.JcsCanonicalizer;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.ws.rs.WebApplicationException;
@@ -113,7 +114,8 @@ class TraceRetrievalRestTest extends BaseLockServiceTest {
 		traceConfiguration.setEnabled(true);
 		lenient().when(appConfiguration.getTraceConfiguration()).thenReturn(traceConfiguration);
 
-		SubmitterIdentity identity = new SubmitterIdentity(CLIENT_ID, true);
+		SubmitterIdentity identity = new SubmitterIdentity(CLIENT_ID, true,
+				java.util.Set.of(ApiAccessConstants.LOCK_TRACE_READ_ACCESS, ApiAccessConstants.LOCK_TRACE_INVESTIGATE_ACCESS));
 		lenient().when(submitterIdentityService.resolve(any())).thenReturn(identity);
 
 		lenient().when(errorResponseFactory.traceException(any(TraceErrorResponseType.class), org.mockito.ArgumentMatchers.anyString()))
@@ -371,6 +373,116 @@ class TraceRetrievalRestTest extends BaseLockServiceTest {
 		@SuppressWarnings("unchecked")
 		Map<String, String> entity = (Map<String, String>) ex.getResponse().getEntity();
 		assertEquals("invalid_request", entity.get("error"));
+	}
+
+	// -- evidence retention tombstones ----------------------------------------------------------------
+
+	private static final long REMOVED_AT_MS = 1_800_000_000_000L;
+
+	private void removeContent(String domainId, String producerId, String recordId) {
+		io.jans.lock.service.trace.model.RecordIdentity identity = new io.jans.lock.service.trace.model.RecordIdentity(
+				domainId, producerId, recordId);
+		long receivedAtMs = traceStore.findRecord(identity).orElseThrow().getReceipt().getReceivedAtMs();
+		assertEquals(io.jans.lock.service.trace.model.RetentionOutcome.REMOVED, traceStore.removeRecordContent(
+				io.jans.lock.service.trace.testkit.TraceTestCrypto.traceKeys().recordKey(identity), receivedAtMs + 1,
+				REMOVED_AT_MS));
+	}
+
+	@Test
+	void testGetRecord_Tombstone_Returns200WithRetentionAndWithoutAssertion() throws Exception {
+		traceStore.insertRecord(StoredTraceRecordFactory.builder().domainId("domain-a").producerId("producer-1")
+				.recordId("record-1").receiptSequence(7L).contentDigest("sha256:" + "1".repeat(64)).build());
+		traceStore.insertReceipt(receiptRow("domain-a", 7L, TraceReceiptState.COMMITTED));
+		removeContent("domain-a", "producer-1", "record-1");
+		boundToDomain("domain-a");
+
+		Response response = impl.getRecord("record-1", "producer-1");
+
+		assertEquals(200, response.getStatus());
+		TraceRecordResponse dto = (TraceRecordResponse) response.getEntity();
+		assertNull(dto.getAssertion());
+		assertNull(dto.getAssertionRaw());
+		assertNull(dto.getRestricted());
+		assertEquals("sha256:" + "1".repeat(64), dto.getContentDigest());
+		assertNotNull(dto.getVerification());
+		assertEquals(7L, dto.getIngestion().getReceiptSequence());
+		assertEquals("COMMITTED", dto.getIngestion().getReceiptState());
+		JsonNode wire = new ObjectMapper().valueToTree(dto);
+		assertFalse(wire.has("assertion"));
+		assertFalse(wire.has("assertion_raw"));
+		assertFalse(wire.has("restricted"));
+		assertEquals("removed", wire.get("retention").get("status").asText());
+		assertEquals("retention", wire.get("retention").get("reason").asText());
+		assertEquals("2027-01-15T08:00:00.000Z", wire.get("retention").get("removed_at").asText());
+		assertEquals(java.util.Arrays.asList("status", "reason", "removed_at"), fieldNames(wire.get("retention")));
+		assertEquals("producer-1", wire.get("producer_id").asText());
+		assertTrue(wire.has("verification"));
+		assertTrue(wire.has("ingestion"));
+	}
+
+	@Test
+	void testGetRecord_LiveRecord_HasNoRetentionMember() throws Exception {
+		traceStore.insertRecord(StoredTraceRecordFactory.builder().domainId("domain-a").producerId("producer-1")
+				.recordId("record-1").contentDigest("sha256:" + "1".repeat(64)).build());
+		boundToDomain("domain-a");
+
+		TraceRecordResponse dto = (TraceRecordResponse) impl.getRecord("record-1", null).getEntity();
+
+		assertNull(dto.getRetention());
+		assertFalse(new ObjectMapper().valueToTree(dto).has("retention"));
+	}
+
+	@Test
+	void testGetExecution_Tombstone_IsListedInReceiptOrderNextToLiveRecord() throws Exception {
+		traceStore.insertRecord(StoredTraceRecordFactory.builder().domainId("domain-a").producerId("producer-1")
+				.executionAuthority("spiffe://example.org/agent/planner").traceExecutionId("exec-1")
+				.recordId("record-1").receiptSequence(1L).contentDigest("sha256:" + "1".repeat(64))
+				.eventKind("AUTHORIZATION_DECISION").build());
+		traceStore.insertRecord(StoredTraceRecordFactory.builder().domainId("domain-a").producerId("producer-1")
+				.executionAuthority("spiffe://example.org/agent/planner").traceExecutionId("exec-1")
+				.recordId("record-2").receiptSequence(2L).contentDigest("sha256:" + "2".repeat(64))
+				.eventKind("CAPABILITY_INVOKED").build());
+		removeContent("domain-a", "producer-1", "record-1");
+		boundToDomain("domain-a");
+
+		Response response = impl.getExecution("exec-1", "spiffe://example.org/agent/planner", 0, 100);
+
+		assertEquals(200, response.getStatus());
+		TraceExecutionResponse dto = (TraceExecutionResponse) response.getEntity();
+		assertEquals(2, dto.getRecords().size());
+		TraceRecordResponse removed = dto.getRecords().get(0);
+		assertEquals("record-1", removed.getRecordId());
+		assertNotNull(removed.getRetention());
+		assertEquals("2027-01-15T08:00:00.000Z", removed.getRetention().getRemovedAt());
+		assertNull(removed.getAssertionRaw());
+		TraceRecordResponse live = dto.getRecords().get(1);
+		assertEquals("record-2", live.getRecordId());
+		assertNull(live.getRetention());
+		assertNotNull(live.getAssertionRaw());
+	}
+
+	@Test
+	void testSearchRecords_Tombstone_IsExcluded() throws Exception {
+		traceStore.insertRecord(StoredTraceRecordFactory.builder().domainId("domain-a").producerId("producer-1")
+				.recordId("record-1").receiptSequence(1L).contentDigest("sha256:" + "1".repeat(64))
+				.policy("store-1", "1.0.0", "sha256:" + "a".repeat(64)).build());
+		traceStore.insertRecord(StoredTraceRecordFactory.builder().domainId("domain-a").producerId("producer-1")
+				.recordId("record-2").receiptSequence(2L).contentDigest("sha256:" + "2".repeat(64))
+				.policy("store-1", "1.0.0", "sha256:" + "a".repeat(64)).build());
+		removeContent("domain-a", "producer-1", "record-1");
+		boundToDomain("domain-a");
+
+		TraceRecordSearchResponse dto = (TraceRecordSearchResponse) impl
+				.searchRecords("store-1", null, null, null, null, 0, 100).getEntity();
+
+		assertEquals(1, dto.getRecords().size());
+		assertEquals("record-2", dto.getRecords().get(0).getRecordId());
+	}
+
+	private static List<String> fieldNames(JsonNode node) {
+		List<String> names = new java.util.ArrayList<>();
+		node.fieldNames().forEachRemaining(names::add);
+		return names;
 	}
 
 	// -- getExecution ---------------------------------------------------------------------------------

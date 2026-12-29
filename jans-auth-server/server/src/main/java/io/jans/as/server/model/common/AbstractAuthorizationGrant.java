@@ -81,6 +81,7 @@ public abstract class AbstractAuthorizationGrant implements IAuthorizationGrant 
 
     private String acrValues;
     private String sessionDn;
+    private String authenticationRecordId;
     private boolean isAuthorizationChallenge;
 
     protected final ConcurrentMap<String, TxToken> txTokens = new ConcurrentHashMap<>();
@@ -344,6 +345,15 @@ public abstract class AbstractAuthorizationGrant implements IAuthorizationGrant 
 
     public void setSessionDn(String sessionDn) {
         this.sessionDn = sessionDn;
+    }
+
+    @Override
+    public String getAuthenticationRecordId() {
+        return authenticationRecordId;
+    }
+
+    public void setAuthenticationRecordId(String authenticationRecordId) {
+        this.authenticationRecordId = authenticationRecordId;
     }
 
     /**

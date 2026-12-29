@@ -47,7 +47,7 @@
         <jakarta.servlet.api.version>6.1.0</jakarta.servlet.api.version>
 
         <assertj.version>3.27.7</assertj.version>
-        <junit-jupiter-params.version>5.9.2</junit-jupiter-params.version>
+        <junit-jupiter-params.version>5.11.4</junit-jupiter-params.version>
         <mockito.version>5.23.0</mockito.version>
         <maven-checkstyle-plugin.version>3.6.0</maven-checkstyle-plugin.version>
         <checkstyle.version>10.20.1</checkstyle.version>
@@ -65,6 +65,7 @@
        <module>shib-adapter-kernel</module>
        <module>shib-kernel</module>
        <module>trust-domain</module>
+       <module>trust-adapters</module>
     </modules>
 
     <repositories>

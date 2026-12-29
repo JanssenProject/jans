@@ -17,7 +17,7 @@ public class FlowStatus {
     private long startedAt;
     private long finishBefore;
     private boolean nativeClient;
-    
+
     @JsonInclude(JsonInclude.Include.NON_NULL)
     private Object templateDataModel;
 
@@ -27,6 +27,7 @@ public class FlowStatus {
     private String jsonInput;
     private String startUrl;
 
+    private Integer trackHash;
     private String currentQname;
     private int currentLine;
 
@@ -142,6 +143,14 @@ public class FlowStatus {
 
     public void setCurrentLine(int currentLine) {
         this.currentLine = currentLine;
+    }
+
+    public Integer getTrackHash() {
+        return trackHash;
+    }
+
+    public void setTrackHash(Integer trackHash) {
+        this.trackHash = trackHash;
     }
 
 }

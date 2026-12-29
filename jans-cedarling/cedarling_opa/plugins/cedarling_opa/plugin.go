@@ -298,7 +298,7 @@ func (p *CedarPlugin) evaluateUnsigned(subject *Entity, action *Action, resource
 		Resource:  resource_entity,
 		Context:   context,
 	}
-	authorization_result, err := p.cedar.AuthorizeUnsigned(authorization_request)
+	authorization_result, err := p.cedar.Authorize(authorization_request)
 	if err != nil {
 		return nil, err
 	}

@@ -35,6 +35,7 @@ import io.jans.as.server.service.external.ExternalAuthenticationService;
 import io.jans.as.server.service.external.session.SessionEvent;
 import io.jans.as.server.service.external.session.SessionEventType;
 import io.jans.as.server.service.stat.StatService;
+import io.jans.as.server.service.trace.AuthenticationTraceSupport;
 import io.jans.as.server.util.ServerUtil;
 import io.jans.model.JansAttribute;
 import io.jans.orm.PersistenceEntryManager;
@@ -63,6 +64,7 @@ import java.security.NoSuchProviderException;
 import java.util.*;
 import java.util.Map.Entry;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Predicate;
 
 import static io.jans.as.server.service.AcrService.isAgama;
 import static org.apache.commons.lang3.BooleanUtils.isTrue;
@@ -79,6 +81,9 @@ public class SessionIdService {
 
     private static final int MAX_MERGE_ATTEMPTS = 3;
     private static final int DEFAULT_LOCAL_CACHE_EXPIRATION = 2;
+
+    @Inject
+    private AuthenticationTraceSupport authenticationTraceSupport;
 
     @Inject
     private Logger log;
@@ -400,7 +405,9 @@ public class SessionIdService {
 
         final User user = userService.getUserByDnSilently(userDn);
         updateAttributesWithUserClaims(sessionIdAttributes, user);
-        SessionId sessionId = generateSessionId(userDn, new Date(), SessionIdState.AUTHENTICATED, sessionIdAttributes, true);
+        final Date authenticationTime = new Date();
+        final AuthenticationTraceSupport.PendingAuthentication traceAuthentication = authenticationTraceSupport.prepare(sessionIdAttributes, authenticationTime, userDn);
+        SessionId sessionId = generateSessionId(userDn, authenticationTime, SessionIdState.AUTHENTICATED, sessionIdAttributes, true);
         if (sessionId == null) {
             throw new InvalidSessionStateException("Failed to generate authenticated session.");
         }
@@ -420,6 +427,7 @@ public class SessionIdService {
             externalEvent(new SessionEvent(SessionEventType.AUTHENTICATED, sessionId).setHttpRequest(httpRequest));
         }
 
+        authenticationTraceSupport.emit(sessionId, traceAuthentication);
         return sessionId;
     }
 
@@ -532,18 +540,150 @@ public class SessionIdService {
         return sessionId;
     }
 
-    public SessionId setSessionIdStateAuthenticated(HttpServletRequest httpRequest, HttpServletResponse httpResponse, SessionId sessionId, String userDn) {
-        sessionId.setUserDn(userDn);
-        sessionId.setAuthenticationTime(new Date());
-        sessionId.setState(SessionIdState.AUTHENTICATED);
+    public static final class SessionAuthentication {
+        private final Long authenticationTimeMillis;
+        private final String recordId;
+        private final String sessionDn;
+        private final String acr;
 
-        final User user = getUser(sessionId);
-        if (user != null) {
-            statService.reportActiveUser(user.getUserId());
+        private SessionAuthentication(Date time, String recordId, String sessionDn, String acr) {
+            this.authenticationTimeMillis = time != null ? time.getTime() : null;
+            this.recordId = recordId;
+            this.sessionDn = sessionDn;
+            this.acr = acr;
         }
 
+        public Date getAuthenticationTime() {
+            return authenticationTimeMillis != null ? new Date(authenticationTimeMillis) : null;
+        }
+
+        public String getRecordId() {
+            return recordId;
+        }
+
+        public String getSessionDn() {
+            return sessionDn;
+        }
+
+        public String getAcr() {
+            return acr;
+        }
+    }
+
+    public SessionAuthentication captureAuthentication(SessionId session) {
+        synchronized (session) {
+            Date time = session.getAuthenticationTime();
+            String recordId = time != null ? AuthenticationTraceSupport.getAuthenticationRecordId(session) : null;
+            return new SessionAuthentication(time, recordId, session.getDn(), getAcr(session));
+        }
+    }
+
+    public SessionId setSessionIdStateAuthenticated(HttpServletRequest httpRequest, HttpServletResponse httpResponse, SessionId sessionId, String userDn) {
+        synchronized (sessionId) {
+            authenticateSession(httpRequest, httpResponse, sessionId, userDn, true, shouldRotate(httpResponse));
+            return sessionId;
+        }
+    }
+
+    public Pair<SessionId, SessionAuthentication> authenticateRopcSession(HttpServletRequest request,
+            HttpServletResponse response, SessionId session, User user, String acr) {
+        synchronized (session) {
+            if (session.isReplaced() || (StringUtils.isNotBlank(session.getUserDn())
+                    && !StringUtils.equalsIgnoreCase(session.getUserDn(), user.getDn()))) {
+                throw new InvalidSessionStateException("Session changed during ROPC authentication.");
+            }
+
+            boolean startSession = session.getState() != SessionIdState.AUTHENTICATED;
+            if (shouldRotate(response)) {
+                return rotateRopcSession(request, response, session, user, acr, startSession);
+            }
+
+            setRopcUser(session, user, acr);
+            authenticateSession(request, response, session, user.getDn(), startSession, false);
+            return new Pair<>(session, captureAuthentication(session));
+        }
+    }
+
+    private Pair<SessionId, SessionAuthentication> rotateRopcSession(HttpServletRequest request,
+            HttpServletResponse response, SessionId original, User user, String acr, boolean startSession) {
+        String newId = UUID.randomUUID().toString();
+        SessionId replacement = original.copyForRotation(newId, buildDn(newId));
+        replacement.getSessionAttributes().put(SessionId.OLD_SESSION_ID_ATTR_KEY, original.getId());
+        setRopcUser(replacement, user, acr);
+        AuthenticationTraceSupport.PendingAuthentication pending = prepareSessionAuthentication(replacement, user.getDn());
+
+        synchronized (replacement) {
+            if (!persistSessionId(replacement, true) || !retireOriginal(original, replacement)) {
+                if (!remove(replacement)) {
+                    replacement.setState(SessionIdState.UNAUTHENTICATED);
+                    replacement.setAuthenticationTime(null);
+                    replacement.setUserDn(null);
+                    updateSessionId(replacement, false, true, true);
+                    remove(replacement);
+                }
+                throw new InvalidSessionStateException("Could not rotate the authenticated session after ROPC.");
+            }
+            original.markReplaced();
+            completeSessionAuthentication(request, response, replacement, startSession, true, pending);
+            cookieService.createSessionIdCookie(replacement, request, response, false);
+            return new Pair<>(replacement, captureAuthentication(replacement));
+        }
+    }
+
+    private boolean retireOriginal(SessionId original, SessionId replacement) {
+        String dn = original.getDn();
+        boolean cached = isTrue(appConfiguration.getSessionIdPersistInCache());
+        Predicate<Object> unchanged = value -> value instanceof SessionId
+                && original.getId().equals(((SessionId) value).getId())
+                && replacement.getDeviceSecrets().equals(((SessionId) value).getDeviceSecrets());
+        boolean retired;
+        try {
+            if (dn == null) {
+                return false;
+            }
+            Optional<Boolean> result = cached ? cacheService.removeIf(dn, unchanged)
+                    : persistenceEntryManager.removeIf(dn, SessionId.class, unchanged::test);
+            if (!result.isPresent()) {
+                log.warn("Cannot rotate ROPC session without conditional removal");
+                return false;
+            }
+            retired = result.get();
+        } catch (RuntimeException failure) {
+            // The delete may have committed even if the response was lost.
+            log.warn("Verifying session retirement after a storage failure", failure);
+            try {
+                retired = cached ? cacheService.isAbsent(dn) : persistenceEntryManager.isEntryAbsent(SessionId.class, dn);
+            } catch (RuntimeException unavailable) {
+                log.error("Cannot verify retirement. Retaining the replacement without issuing a cookie.", unavailable);
+                throw new InvalidSessionStateException("Could not verify session retirement after ROPC.");
+            }
+        }
+        if (retired) {
+            notifyRemoval(original);
+        }
+        return retired;
+    }
+
+    private void notifyRemoval(SessionId sessionId) {
+        localCacheService.remove(sessionId.getDn());
+        externalEvent(new SessionEvent(SessionEventType.GONE, sessionId));
+    }
+
+    private void setRopcUser(SessionId session, User user, String acr) {
+        session.setUser(user);
+        session.getSessionAttributes().put(JwtClaimName.AUTHENTICATION_CONTEXT_CLASS_REFERENCE, acr);
+    }
+
+    private boolean shouldRotate(HttpServletResponse response) {
+        return response != null && isTrue(appConfiguration.getChangeSessionIdOnAuthentication());
+    }
+
+    private void authenticateSession(HttpServletRequest httpRequest, HttpServletResponse httpResponse,
+            SessionId sessionId, String userDn, boolean startSession, boolean rotate) {
+        final AuthenticationTraceSupport.PendingAuthentication traceAuthentication = prepareSessionAuthentication(sessionId, userDn);
+
         final boolean persisted;
-        if (isTrue(appConfiguration.getChangeSessionIdOnAuthentication()) && httpResponse != null) {
+        if (rotate) {
             final String oldSessionId = sessionId.getId();
             final String newSessionId = UUID.randomUUID().toString();
 
@@ -561,10 +701,28 @@ public class SessionIdService {
             persisted = updateSessionId(sessionId, true, true, true);
         }
 
+        completeSessionAuthentication(httpRequest, httpResponse, sessionId, startSession, persisted, traceAuthentication);
+    }
+
+    private AuthenticationTraceSupport.PendingAuthentication prepareSessionAuthentication(SessionId sessionId, String userDn) {
+        sessionId.setUserDn(userDn);
+        sessionId.setAuthenticationTime(new Date());
+        sessionId.setState(SessionIdState.AUTHENTICATED);
+        return authenticationTraceSupport.prepare(sessionId);
+    }
+
+    private void completeSessionAuthentication(HttpServletRequest httpRequest, HttpServletResponse httpResponse,
+            SessionId sessionId, boolean startSession, boolean persisted,
+            AuthenticationTraceSupport.PendingAuthentication traceAuthentication) {
+        final User user = getUser(sessionId);
+        if (user != null) {
+            statService.reportActiveUser(user.getUserId());
+        }
+
         auditLogging(sessionId);
         log.trace("Authenticated session, id = '{}', state = '{}', persisted = '{}'", sessionId.getId(), sessionId.getState(), persisted);
 
-        if (externalApplicationSessionService.isEnabled()) {
+        if (startSession && externalApplicationSessionService.isEnabled()) {
             String userName = sessionId.getSessionAttributes().get(Constants.AUTHENTICATED_USER);
             boolean externalResult = externalApplicationSessionService.executeExternalStartSessionMethods(httpRequest, sessionId);
             log.info("Start session result for '{}': '{}'", userName, externalResult);
@@ -576,7 +734,7 @@ public class SessionIdService {
             externalEvent(new SessionEvent(SessionEventType.AUTHENTICATED, sessionId).setHttpRequest(httpRequest).setHttpResponse(httpResponse));
         }
 
-        return sessionId;
+        authenticationTraceSupport.emit(sessionId, traceAuthentication);
     }
 
     public boolean persistSessionId(final SessionId sessionId) {
@@ -603,10 +761,14 @@ public class SessionIdService {
                 log.trace("sessionIdAttributes: {}", sessionId.getPermissionGrantedMap());
                 if (isTrue(appConfiguration.getSessionIdPersistInCache())) {
                     cacheService.put(expiration.getSecond(), sessionId.getDn(), sessionId);
+                    SessionId stored = (SessionId) cacheService.get(sessionId.getDn());
+                    if (stored == null || !sessionId.getId().equals(stored.getId())) {
+                        return false;
+                    }
                 } else {
                     persistenceEntryManager.persist(sessionId);
+                    localCacheService.put(DEFAULT_LOCAL_CACHE_EXPIRATION, sessionId.getDn(), sessionId);
                 }
-                localCacheService.put(DEFAULT_LOCAL_CACHE_EXPIRATION, sessionId.getDn(), sessionId);
                 return true;
             }
         } catch (Exception e) {
@@ -627,6 +789,12 @@ public class SessionIdService {
     }
 
     public boolean updateSessionId(final SessionId sessionId, boolean updateLastUsedAt, boolean forceUpdate, boolean modified) {
+        synchronized (sessionId) {
+            return !sessionId.isReplaced() && updateCurrentSessionId(sessionId, updateLastUsedAt, forceUpdate, modified);
+        }
+    }
+
+    private boolean updateCurrentSessionId(SessionId sessionId, boolean updateLastUsedAt, boolean forceUpdate, boolean modified) {
         List<Prompt> prompts = getPromptsFromSessionId(sessionId);
 
         try {
@@ -663,7 +831,7 @@ public class SessionIdService {
                 if (isExpired(sessionId)) {
                     log.debug("Session id expired: {} by lifetime property, remove it.", sessionId.getId());
                     remove(sessionId); // expired
-                    update = false;
+                    return false;
                 }
 
                 if (update) {
@@ -724,11 +892,13 @@ public class SessionIdService {
         for (int i = 1; i <= MAX_MERGE_ATTEMPTS; i++) {
             try {
                 if (isTrue(appConfiguration.getSessionIdPersistInCache())) {
-                    cacheService.put(expiration.getSecond(), sessionId.getDn(), sessionId);
+                    if (!cacheService.replace(expiration.getSecond(), sessionId.getDn(), sessionId)) {
+                        throw new InvalidSessionStateException("Cached session no longer exists.");
+                    }
                 } else {
                     persistenceEntryManager.merge(sessionId);
+                    localCacheService.put(DEFAULT_LOCAL_CACHE_EXPIRATION, sessionId.getDn(), sessionId);
                 }
-                localCacheService.put(DEFAULT_LOCAL_CACHE_EXPIRATION, sessionId.getDn(), sessionId);
                 externalEvent(new SessionEvent(SessionEventType.UPDATED, sessionId));
                 return;
             } catch (EntryPersistenceException ex) {
@@ -805,7 +975,9 @@ public class SessionIdService {
             return null;
         }
 
-        final Object localCopy = localCacheService.get(dn);
+        // Another node may already have retired the ID in the shared cache.
+        final boolean cached = isTrue(appConfiguration.getSessionIdPersistInCache());
+        final Object localCopy = cached ? null : localCacheService.get(dn);
         if (localCopy instanceof SessionId) {
             if (isSessionValid((SessionId) localCopy)) {
                 return (SessionId) localCopy;
@@ -815,12 +987,10 @@ public class SessionIdService {
         }
 
         try {
-            final SessionId sessionId;
-            if (isTrue(appConfiguration.getSessionIdPersistInCache())) {
-                sessionId = (SessionId) cacheService.get(dn);
-            } else {
-                sessionId = persistenceEntryManager.find(SessionId.class, dn);
+            if (cached) {
+                return (SessionId) cacheService.get(dn);
             }
+            final SessionId sessionId = persistenceEntryManager.find(SessionId.class, dn);
             localCacheService.put(DEFAULT_LOCAL_CACHE_EXPIRATION, sessionId.getDn(), sessionId);
             return sessionId;
         } catch (Exception e) {
@@ -930,11 +1100,14 @@ public class SessionIdService {
         try {
             if (isTrue(appConfiguration.getSessionIdPersistInCache())) {
                 cacheService.remove(sessionId.getDn());
+                if (cacheService.get(sessionId.getDn()) != null) {
+                    log.error("Session is still present after cache removal");
+                    return false;
+                }
             } else {
                 persistenceEntryManager.remove(sessionId.getDn(), SessionId.class);
             }
-            localCacheService.remove(sessionId.getDn());
-            externalEvent(new SessionEvent(SessionEventType.GONE, sessionId));
+            notifyRemoval(sessionId);
             return true;
         } catch (Exception e) {
             log.error(e.getMessage(), e);
@@ -957,7 +1130,7 @@ public class SessionIdService {
     }
 
     public boolean isSessionValid(SessionId sessionId) {
-        if (sessionId == null) {
+        if (sessionId == null || sessionId.isReplaced()) {
             return false;
         }
 

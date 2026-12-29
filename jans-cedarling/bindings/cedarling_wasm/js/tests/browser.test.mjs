@@ -6,6 +6,7 @@ import test from "node:test";
 
 import { chromium, firefox, webkit } from "@playwright/test";
 import { multiIssuerCases } from "./multi-issuer.test.mjs";
+import { traceCases } from "./trace.test.mjs";
 
 const bundlePath = process.env.CEDARLING_BROWSER_BUNDLE;
 const archivePath = process.env.CEDARLING_BROWSER_ARCHIVE;
@@ -126,6 +127,19 @@ for (const [name, browserType] of [
           fixture.requests.some((path) => path.endsWith(".wasm")),
           expectsWasmRequest,
         );
+        for (const scenario of traceCases) {
+          await t.test("TRACE: " + scenario, async () => {
+            await page.evaluate(
+              (caseName) => globalThis.runTraceTest(caseName),
+              scenario,
+            );
+            assert.deepEqual(
+              diagnostics,
+              [],
+              "TRACE must not produce browser errors",
+            );
+          });
+        }
         for (const scenario of Object.keys(multiIssuerCases)) {
           await t.test("multi-issuer: " + scenario, async () => {
             await page.evaluate(

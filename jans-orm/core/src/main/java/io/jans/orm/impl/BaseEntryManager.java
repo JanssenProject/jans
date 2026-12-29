@@ -579,6 +579,16 @@ public abstract class BaseEntryManager<O extends PersistenceOperationService> im
 		return attribute == null ? null : attribute.getName();
 	}
 
+	protected List<AttributeDataModification> prepareForceUpdate(Object entry, String dn) {
+		Class<?> type = entry.getClass();
+		if (!isUseEntryForceUpdate(type) || getVersionProperty(type) != null) {
+			throw new MappingException("Conditional update requires a force-update entry without @Version");
+		}
+		List<PropertyAnnotation> properties = getEntryPropertyAnnotations(type);
+		return prepareAttributeDataModifications(type, dn, entry, properties,
+				getAttributesMap(getAttributesListForPersist(entry, properties)), new ArrayList<>(), null, false, false, true);
+	}
+
 	private List<AttributeDataModification> prepareAttributeDataModifications(Class<?> entryClass, Object dnValue,
 			Object entry, List<PropertyAnnotation> propertiesAnnotations, Map<String, AttributeData> attributesToPersistMap,
 			List<AttributeData> attributesFromLdap, AttributeModificationType schemaModificationType, boolean isSchemaUpdate,

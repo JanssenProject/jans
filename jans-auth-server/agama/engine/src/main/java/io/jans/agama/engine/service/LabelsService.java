@@ -4,7 +4,6 @@ import freemarker.template.*;
 
 import io.jans.agama.model.EngineConfig;
 import io.jans.as.model.util.Pair;
-import io.jans.service.cdi.util.CdiUtil;
 
 import jakarta.annotation.PostConstruct;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -36,11 +35,14 @@ public class LabelsService implements TemplateMethodModelEx {
     @Inject
     private EngineConfig econf;
     
+    @Inject
+    private WebContext webContext;
+    
     private Map<String, Map<String, Properties>> labelsMap;     //Map<path id, Map<locale id, ....
     
     public String get(String key, Object... args) {
 
-        Pair<String, Locale> p = getLocalizedLabel(key, CdiUtil.bean(WebContext.class).getLocale());
+        Pair<String, Locale> p = getLocalizedLabel(key, webContext.getLocale());
         String label = p.getFirst();
         
         if (label != null && args.length > 0) {
@@ -63,7 +65,7 @@ public class LabelsService implements TemplateMethodModelEx {
             throw new TemplateModelException("Unexpected key passed to labels(...) - value was " + 
                 strKey + " but string required");
         
-        Pair<String, Locale> p = getLocalizedLabel(strKey, CdiUtil.bean(WebContext.class).getLocale());
+        Pair<String, Locale> p = getLocalizedLabel(strKey, webContext.getLocale());
         String label = p.getFirst();
         if (label != null && size > 1) {
             
@@ -192,7 +194,7 @@ public class LabelsService implements TemplateMethodModelEx {
     
     private Properties propertiesFromSection(List<String> section) {
         
-        String cat = section.stream().reduce("", (a, b) -> a + "\n" + b );
+        String cat = section.stream().reduce("", (a, b) -> a + "\n" + b);
         Properties p = new Properties();
         
         try (StringReader sr = new StringReader(cat)) {

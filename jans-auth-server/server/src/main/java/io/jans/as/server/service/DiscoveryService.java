@@ -5,6 +5,7 @@ import io.jans.as.common.service.AttributeService;
 import io.jans.as.model.common.*;
 import io.jans.as.model.configuration.AppConfiguration;
 import io.jans.as.model.util.Util;
+import io.jans.as.server.attestation.AttestationService;
 import io.jans.as.persistence.model.Scope;
 import io.jans.as.persistence.model.ScopeAttributes;
 import io.jans.as.server.authzen.ws.rs.AccessEvaluationDiscoveryService;
@@ -240,6 +241,13 @@ public class DiscoveryService {
             jsonObj.put(SSA_ENDPOINT, appConfiguration.getSsaConfiguration().getSsaEndpoint());
         }
 
+        // Attestation endpoint (hardware-anchored agent identity)
+        if (appConfiguration.isFeatureEnabled(FeatureFlagType.ATTESTATION)) {
+            jsonObj.put(ATTESTATION_ENDPOINT, endpointUrl(AttestationService.ATTESTATION_PATH));
+            jsonObj.put(ATTESTATION_CHALLENGE_ENDPOINT, endpointUrl(AttestationService.CHALLENGE_PATH));
+            Util.putArray(jsonObj, appConfiguration.getAttestationEvidenceFormatsSupported(), ATTESTATION_EVIDENCE_FORMATS_SUPPORTED);
+        }
+
         // Client ID Metadata Document (CIMD)
         if (appConfiguration.isFeatureEnabled(FeatureFlagType.CLIENT_ID_METADATA_DOCUMENT)) {
             jsonObj.put(CLIENT_ID_METADATA_DOCUMENT_SUPPORTED, true);
@@ -300,7 +308,11 @@ public class DiscoveryService {
     }
 
     public List<String> getAcrValuesList() {
-        return getAcrValuesList(externalAuthenticationService.getAcrValuesList());
+        List<String> acrs = getAcrValuesList(externalAuthenticationService.getAcrValuesList());
+        if (Boolean.TRUE.equals(appConfiguration.getAuthenticationFiltersEnabled()) && !acrs.contains(AuthenticationFilterService.ACR)) {
+            acrs.add(AuthenticationFilterService.ACR);
+        }
+        return acrs;
     }
 
     public static List<String> getAcrValuesList(final List<String> scriptAliases) {

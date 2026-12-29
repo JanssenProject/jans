@@ -77,7 +77,7 @@ Speaking about Cedarling, it interacts with outside world mainly using 3 interfa
 
 - **Cedarling::authorize**
 
-   Handles unsigned authorization requests with a directly provided (optional) principal.
+   Handles authorization requests with an optional principal that the app supplies directly.
     
    ```declarative
    #[uniffi::method]
@@ -102,7 +102,7 @@ Speaking about Cedarling, it interacts with outside world mainly using 3 interfa
   val authResult: AuthorizeResult = cedarling.authorize(principalEntity, "Jans::Action::\"Update\"", resourceEntity, "{}")
   ```
 
-  Pass `null` for `principal` in Kotlin or `nil` in Swift when omitting the asserted principal (partial evaluation).
+  Pass `null` for `principal` in Kotlin or `nil` in Swift when omitting the principal (partial evaluation).
 
 - **Cedarling::pop_logs**
 
@@ -110,13 +110,13 @@ Speaking about Cedarling, it interacts with outside world mainly using 3 interfa
     
    ```declarative
    #[uniffi::method]
-   pub fn pop_logs(&self) -> Result<Vec<String>, LogError> 
+   pub fn pop_logs(&self) -> Vec<String> 
    ```
 
    **Usage in Swift:**
 
    ```declarative
-   let logs = try cedarling.popLogs()
+   let logs = cedarling.popLogs()
    ```
 
   **Usage in Kotlin:**
@@ -176,13 +176,13 @@ Speaking about Cedarling, it interacts with outside world mainly using 3 interfa
 
    ```declarative
    #[uniffi::method]
-   pub fn get_logs_by_tag(&self, tag: &str) -> Result<Vec<String>, LogError> {
+   pub fn get_logs_by_tag(&self, tag: &str) -> Vec<String> {
    ```
 
    **Usage in Swift:**
 
    ```declarative
-   let logs = try cedarling.getLogsByTag(tag: "DEBUG")
+   let logs = cedarling.getLogsByTag(tag: "DEBUG")
    ```
 
   **Usage in Kotlin:**
@@ -198,13 +198,13 @@ Speaking about Cedarling, it interacts with outside world mainly using 3 interfa
 
    ```declarative
    #[uniffi::method]
-   pub fn get_logs_by_request_id(&self, request_id: &str) -> Result<Vec<String>, LogError>
+   pub fn get_logs_by_request_id(&self, request_id: &str) -> Vec<String>
    ```
 
    **Usage in Swift:**
 
    ```declarative
-   let logs = try cedarling.getLogsByRequestId(request_id: "12434-32323-43434")
+   let logs = cedarling.getLogsByRequestId(request_id: "12434-32323-43434")
    ```
 
   **Usage in Kotlin:**
@@ -224,13 +224,13 @@ Speaking about Cedarling, it interacts with outside world mainly using 3 interfa
         &self,
         request_id: &str,
         tag: &str,
-    ) -> Result<Vec<String>, LogError>
+    ) -> Vec<String>
    ```
 
    **Usage in Swift:**
 
    ```declarative
-   let logs = try cedarling.getLogsByRequestIdAndTag(request_id: "12434-32323-43434", tag: "Decision")
+   let logs = cedarling.getLogsByRequestIdAndTag(request_id: "12434-32323-43434", tag: "Decision")
    ```
 
   **Usage in Kotlin:**

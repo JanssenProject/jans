@@ -44,6 +44,9 @@ public class TraceEmitter {
 
 	static final String CHAIN_STATE_FILE_NAME = "trace-chain-state.json";
 
+	private static final String GENESIS_FIRST_OBSERVED = "first_observed";
+	private static final String GENESIS_PRE_REGISTERED = "pre_registered";
+
 	@Inject
 	private Logger log;
 
@@ -202,10 +205,11 @@ public class TraceEmitter {
 			if (StringHelper.isEmpty(producerId)) {
 				throw new IllegalStateException("fido2TraceProducerId is not set");
 			}
+			boolean preRegistered = isPreRegistered(configuration.getFido2TraceChainGenesis());
 			PrivateKey key = keySupplier != null ? keySupplier.get() : TraceKeyLoader.fromConfiguration(configuration, s -> s);
 			TraceSigner signer = new TraceSigner(key);
 			Path stateFile = Path.of(configuration.getFido2TraceKeyStorePath()).resolveSibling(CHAIN_STATE_FILE_NAME);
-			TraceChainState chainState = new TraceChainState(stateFile, producerId, signer);
+			TraceChainState chainState = new TraceChainState(stateFile, producerId, signer, preRegistered);
 			TraceRecordBuilder builder = new TraceRecordBuilder(producerId, producerId, Clock.systemUTC(),
 					() -> UUID.randomUUID().toString(), configuration.isFido2TraceIncludeCredentialIdHash(),
 					configuration.isFido2TraceIncludeAttestationDetail());
@@ -213,6 +217,18 @@ public class TraceEmitter {
 			pipelineRef.set(current);
 			return current;
 		}
+	}
+
+	/** An unknown value is refused rather than treated as the default, which would open a chain the operator did not ask for. */
+	private static boolean isPreRegistered(String chainGenesis) {
+		if (StringHelper.isEmpty(chainGenesis) || GENESIS_FIRST_OBSERVED.equalsIgnoreCase(chainGenesis)) {
+			return false;
+		}
+		if (GENESIS_PRE_REGISTERED.equalsIgnoreCase(chainGenesis)) {
+			return true;
+		}
+		throw new IllegalStateException("fido2TraceChainGenesis must be " + GENESIS_FIRST_OBSERVED + " or "
+				+ GENESIS_PRE_REGISTERED + ", not '" + chainGenesis + "'");
 	}
 
 	@PreDestroy

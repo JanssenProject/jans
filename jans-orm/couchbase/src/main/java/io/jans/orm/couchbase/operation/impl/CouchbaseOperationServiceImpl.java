@@ -6,6 +6,11 @@
 
 package io.jans.orm.couchbase.operation.impl;
 
+import com.couchbase.client.core.error.CasMismatchException;
+import com.couchbase.client.core.error.DocumentNotFoundException;
+import com.couchbase.client.java.kv.RemoveOptions;
+import com.couchbase.client.java.kv.GetResult;
+import java.util.function.Predicate;
 import static java.time.format.DateTimeFormatter.ISO_INSTANT;
 
 import java.time.DateTimeException;
@@ -259,6 +264,27 @@ public class CouchbaseOperationServiceImpl implements CouchbaseOperationService 
             throw new PersistenceException("Failed to update entry", ex);
         }
 	}
+
+    @Override
+    public boolean deleteIf(String key, Predicate<JsonObject> matches) {
+        com.couchbase.client.java.Collection collection = connectionProvider.getBucketMappingByKey(key)
+                .getBucket().defaultCollection();
+        for (int attempt = 0; attempt < 3; attempt++) {
+            try {
+                GetResult current = collection.get(key);
+                if (!matches.test(current.contentAsObject())) {
+                    return false;
+                }
+                collection.remove(key, RemoveOptions.removeOptions().cas(current.cas()));
+                return true;
+            } catch (DocumentNotFoundException missing) {
+                return false;
+            } catch (CasMismatchException conflict) {
+                // A concurrent update requires a fresh predicate check.
+            }
+        }
+        return false;
+    }
 
     @Override
     public boolean delete(String key) throws EntryNotFoundException {

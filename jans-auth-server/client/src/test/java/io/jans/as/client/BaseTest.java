@@ -96,6 +96,8 @@ public abstract class BaseTest {
     protected String tokenRevocationEndpoint;
     protected String statusListEndpoint;
     protected String accessEvaluationV1Endpoint;
+    protected String attestationEndpoint;
+    protected String attestationChallengeEndpoint;
     protected String userInfoEndpoint;
     protected String clientInfoEndpoint;
     protected String checkSessionIFrame;
@@ -1079,6 +1081,8 @@ public abstract class BaseTest {
             authorizationChallengeEndpoint = response.getAuthorizationChallengeEndpoint();
             statusListEndpoint = response.getStatusListEndpoint();
             accessEvaluationV1Endpoint = response.getAccessEvaluationV1Endpoint();
+            attestationEndpoint = response.getAttestationEndpoint();
+            attestationChallengeEndpoint = response.getAttestationChallengeEndpoint();
             tokenEndpoint = response.getTokenEndpoint();
             tokenRevocationEndpoint = response.getRevocationEndpoint();
             userInfoEndpoint = response.getUserInfoEndpoint();
@@ -1104,6 +1108,8 @@ public abstract class BaseTest {
             authorizationChallengeEndpoint = context.getCurrentXmlTest().getParameter("authorizationChallengeEndpoint");
             statusListEndpoint = context.getCurrentXmlTest().getParameter("statusListEndpoint");
             accessEvaluationV1Endpoint = context.getCurrentXmlTest().getParameter("accessEvaluationV1Endpoint");
+            attestationEndpoint = context.getCurrentXmlTest().getParameter("attestationEndpoint");
+            attestationChallengeEndpoint = context.getCurrentXmlTest().getParameter("attestationChallengeEndpoint");
             tokenEndpoint = context.getCurrentXmlTest().getParameter("tokenEndpoint");
             tokenRevocationEndpoint = context.getCurrentXmlTest().getParameter("tokenRevocationEndpoint");
             userInfoEndpoint = context.getCurrentXmlTest().getParameter("userInfoEndpoint");

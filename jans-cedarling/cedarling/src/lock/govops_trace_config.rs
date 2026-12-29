@@ -35,6 +35,16 @@ pub(super) enum GetGovOpsTraceConfigError {
     Request(HttpClientError),
 }
 
+impl GetGovOpsTraceConfigError {
+    /// Whether asking again later may find the document, as after a Lock restart.
+    pub(super) fn is_transient(&self) -> bool {
+        match self {
+            Self::Uri(_) => false,
+            Self::Request(err) => err.is_transient(),
+        }
+    }
+}
+
 impl GovOpsTraceConfig {
     /// Lock serves this document next to `lock-server-configuration` in each layout:
     /// `/.well-known/`, `/jans-lock/.well-known/` and `/jans-lock/api/v1/`.

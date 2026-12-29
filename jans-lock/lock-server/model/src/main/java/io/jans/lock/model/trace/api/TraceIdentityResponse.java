@@ -7,6 +7,7 @@
 package io.jans.lock.model.trace.api;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
 
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -28,6 +29,11 @@ public class TraceIdentityResponse {
 	@Schema(description = "Subject at the issuer", example = "7f3c9a")
 	private String sub;
 
+	@JsonProperty("sub_masked")
+	@JsonInclude(JsonInclude.Include.NON_NULL)
+	@Schema(description = "true when sub is a pseudonym (lowercase hex SHA-256) instead of the subject at the issuer; absent otherwise")
+	private Boolean subMasked;
+
 	public String getIssuer() {
 		return issuer;
 	}
@@ -42,6 +48,14 @@ public class TraceIdentityResponse {
 
 	public void setSub(String sub) {
 		this.sub = sub;
+	}
+
+	public Boolean getSubMasked() {
+		return subMasked;
+	}
+
+	public void setSubMasked(Boolean subMasked) {
+		this.subMasked = subMasked;
 	}
 
 }

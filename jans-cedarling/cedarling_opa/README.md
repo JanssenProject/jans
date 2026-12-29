@@ -90,4 +90,4 @@ docker run -p 8181:8181 opa-cedarling:latest
 ```
 
 ## Examples
-The `demo` folder provides a set of defaults to demonstrate the plugin. The configuration file contains a bootstrap for Cedarling where an [example policy store](https://github.com/JanssenProject/CedarlingQuickstart/tree/main/tarpUnsignedDemo) is configured for unsigned authorization. If instead multi-issuer authorization is required for AuthZen, a policy store with trusted issuers must be provided. The `rego` folder contains two example Rego files, one for unsigned and one for multi-issuer authorization.
+The `demo` folder provides a set of defaults to demonstrate the plugin. The configuration file contains a bootstrap for Cedarling where an [example policy store](https://github.com/JanssenProject/CedarlingQuickstart/tree/main/tarpUnsignedDemo) is configured for authorization with `cedarling.opa.authorize`. If instead multi-issuer authorization is required for AuthZen, a policy store with trusted issuers must be provided. The `rego` folder contains two example Rego files, one for `cedarling.opa.authorize` and one for multi-issuer authorization.

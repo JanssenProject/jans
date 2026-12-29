@@ -38,6 +38,10 @@ public final class TraceRecordBuilder {
 
 	public static final String FIXTURE_EXECUTION_STARTED = SignedAssertionFactory.FIXTURE_EXECUTION_STARTED;
 
+	public static final String FIXTURE_FIDO_CEREMONY = SignedAssertionFactory.FIXTURE_FIDO_CEREMONY;
+
+	public static final String FIXTURE_FIDO_CEREMONY_FULL = SignedAssertionFactory.FIXTURE_FIDO_CEREMONY_FULL;
+
 	private final SignedAssertionFactory delegate;
 
 	private TraceRecordBuilder(SignedAssertionFactory delegate) {
@@ -81,6 +85,14 @@ public final class TraceRecordBuilder {
 
 	public static TraceRecordBuilder executionStarted() {
 		return fromFixture(FIXTURE_EXECUTION_STARTED);
+	}
+
+	public static TraceRecordBuilder fidoCeremony() {
+		return fromFixture(FIXTURE_FIDO_CEREMONY);
+	}
+
+	public static TraceRecordBuilder fidoCeremonyFull() {
+		return fromFixture(FIXTURE_FIDO_CEREMONY_FULL);
 	}
 
 	/** @return a fresh UUID v4 string, usable directly as {@code record_id} or a ULID-free substitute */

@@ -6,6 +6,8 @@
 
 package io.jans.orm.hybrid.impl;
 
+import java.util.function.Predicate;
+import java.util.Optional;
 import java.io.Serializable;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -397,6 +399,11 @@ public class HybridEntryManager extends BaseEntryManager<HybridPersistenceOperat
     }
 
     @Override
+    public boolean mergeIfUnexpired(Object entry, String expirationAttribute) {
+        return getEntryManagerForDn(getDNValue(entry)).mergeIfUnexpired(entry, expirationAttribute);
+    }
+
+    @Override
     public Void merge(Object entry) {
 		Class<?> entryClass = entry.getClass();
 		Object dnValue = getDNValue(entry, entryClass);
@@ -540,6 +547,11 @@ public class HybridEntryManager extends BaseEntryManager<HybridPersistenceOperat
 
 		return result;
 	}
+
+    @Override
+    public <T> Optional<Boolean> removeIf(String dn, Class<T> type, Predicate<T> matches) {
+        return getEntryManagerForDn(dn).removeIf(dn, type, matches);
+    }
 
 	@Override
     public void remove(Object entry) {
