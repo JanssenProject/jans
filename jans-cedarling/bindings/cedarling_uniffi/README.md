@@ -360,6 +360,8 @@ The UniFFI binding exposes two authorization methods:
 
 `AuthorizeResult` contains `response` (Cedar decision and diagnostics), `decision`, and `requestId` (for log correlation). The legacy `authorize` that took a map of tokens was replaced by `authorizeMultiIssuer`; `authorize` now takes a principal.
 
+Both methods, and their batch forms, take an optional `CustomPolicies` handle as the last argument: policies that decide together with the policy store for that request. Compile it once with `CustomPolicies.compile(setId, policyText)` and reuse it. See [Custom policies per request](https://github.com/JanssenProject/jans/blob/main/docs/cedarling/reference/cedarling-authz.md#custom-policies-per-request).
+
 ### Testing Configuration
 
 For testing scenarios, you may want to disable JWT validation. You can configure this in your bootstrap configuration:

@@ -47,6 +47,7 @@ cp ./target/release/{build_file} ./bindings/cedarling-java/src/main/resources
 
 - `authorize(String principalJson, ...)` — `principalJson` may be `null` for evaluation without a principal (Cedar partial mode), matching core `RequestUnsigned.principal == None`.
 - `authorizeEntity(EntityData principal, ...)` — use when you already have `EntityData`; `principal` may be `null`. This name avoids Java overload ambiguity with the `String` overload when passing `null`.
+- Every `authorize*` method except the deprecated `authorizeUnsigned*` names has an overload that ends with `(..., AuthorizeOptions options, CustomPolicies customPolicies)`. It adds policies for that call only.
 
 ### Using Cedarling-java Maven dependency
 
