@@ -11,6 +11,7 @@ import java.util.Date;
 import java.util.Map;
 import java.util.Objects;
 
+import com.fasterxml.jackson.annotation.JsonAlias;
 import com.fasterxml.jackson.annotation.JsonFormat;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
@@ -42,12 +43,14 @@ public class HealthEntry extends BaseEntry implements Serializable {
 	private String inum;
 
 	@JsonProperty("creationDate")
+	@JsonAlias("creation_date")
 	@JsonFormat(shape = JsonFormat.Shape.STRING, timezone = "UTC")
 	@Schema(description = "Creation date of the entry", example = "2026-07-24T15:33:06.875Z")
 	@AttributeName(name = "creationDate")
 	private Date creationDate;
 
 	@JsonProperty("eventTime")
+	@JsonAlias("event_time")
 	@JsonFormat(shape = JsonFormat.Shape.STRING, timezone = "UTC")
 	@Schema(description = "Time when the event occurred", example = "2026-07-24T15:33:06.875Z")
 	@AttributeName(name = "eventTime")
@@ -59,6 +62,7 @@ public class HealthEntry extends BaseEntry implements Serializable {
 	private String service;
 
 	@JsonProperty("nodeName")
+	@JsonAlias("node_name")
 	@Schema(description = "Node name or identifier", example = "04bbe9ef-a853-417c-a2b8-5328b62936e2")
 	@AttributeName(name = "jansNodeName")
 	private String nodeName;
@@ -70,6 +74,7 @@ public class HealthEntry extends BaseEntry implements Serializable {
 
 	// Details: policy_load, core, etc..
 	@JsonProperty("engineStatus")
+	@JsonAlias("engine_status")
 	@JsonObject
 	@AttributeName(name = "engineStatus")
 	private Map<String, String> engineStatus;
