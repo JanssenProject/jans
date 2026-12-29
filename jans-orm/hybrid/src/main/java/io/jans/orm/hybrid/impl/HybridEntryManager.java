@@ -399,6 +399,11 @@ public class HybridEntryManager extends BaseEntryManager<HybridPersistenceOperat
     }
 
     @Override
+    public boolean mergeIfUnexpired(Object entry, String expirationAttribute) {
+        return getEntryManagerForDn(getDNValue(entry)).mergeIfUnexpired(entry, expirationAttribute);
+    }
+
+    @Override
     public Void merge(Object entry) {
 		Class<?> entryClass = entry.getClass();
 		Object dnValue = getDNValue(entry, entryClass);

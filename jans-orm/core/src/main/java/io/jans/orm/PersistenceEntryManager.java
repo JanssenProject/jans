@@ -76,6 +76,11 @@ public interface PersistenceEntryManager extends EntityManager {
 	 */
 	Void merge(Object entry);
 
+	/** Atomically update a force-update entry only if its stored expiration is still in the future. */
+	default boolean mergeIfUnexpired(Object entry, String expirationAttribute) {
+		throw new UnsupportedOperationException("Conditional expiration update is unsupported");
+	}
+
 	/**
 	 * Conditionally updates {@code entry}, succeeding only if the entry's currently stored
 	 * {@code @Version} value still equals the value held on {@code entry} at call time. On success,

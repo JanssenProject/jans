@@ -89,6 +89,21 @@ public class NativePersistenceCacheProviderTest {
     }
 
     @Test
+    public void replaceSqlOnlyUpdatesLiveRows() {
+        NativePersistenceCacheProvider provider = provider("sql");
+        assertFalse(provider.replace(60, "key", "missing"));
+        provider.putIfAbsent(60, "key", "first");
+        assertTrue(provider.replace(60, "key", "second"));
+        assertEquals(provider.get("key"), "second");
+
+        NativePersistenceCacheEntity row = store.values().iterator().next();
+        row.setExpirationDate(new Date(0));
+        assertFalse(provider.replace(60, "key", "expired"));
+        assertSame(store.get(row.getDn()), row);
+        assertEquals(persistCalls, 1);
+    }
+
+    @Test
     public void putIfAbsent_sqlFreshKey_insertsAndReturnsTrue() {
         NativePersistenceCacheProvider provider = provider("sql");
 
@@ -150,6 +165,15 @@ public class NativePersistenceCacheProviderTest {
                             return false;
                         case "getPersistenceType":
                             return persistenceType;
+                        case "mergeIfUnexpired":
+                            assertEquals(args[1], "exp");
+                            NativePersistenceCacheEntity replacement = (NativePersistenceCacheEntity) args[0];
+                            NativePersistenceCacheEntity current = store.get(replacement.getDn());
+                            if (current == null || !current.getExpirationDate().after(new Date())) {
+                                return false;
+                            }
+                            store.put(replacement.getDn(), replacement);
+                            return true;
                         case "persist":
                             NativePersistenceCacheEntity entity = (NativePersistenceCacheEntity) args[0];
                             persistCalls++;
