@@ -296,10 +296,11 @@ fn build_bench_fn<'a>(
                 resource,
                 context,
                 options: AuthorizeOptions::default(),
+                custom_policies: None,
             };
             Ok(Box::new(move || {
                 runtime
-                    .block_on(cedarling.authorize_unsigned(req.clone()))
+                    .block_on(cedarling.authorize(req.clone()))
                     .map(|r| r.decision)
                     .map_err(|e| e.to_string())
             }))
@@ -332,7 +333,7 @@ fn build_bench_fn<'a>(
                 build_unsigned_batch_items(&base, &scenario.action, &context, scenario.item_count);
             let req = BatchAuthorizeUnsignedRequest::new(principal, items);
             Ok(Box::new(move || {
-                match runtime.block_on(cedarling.authorize_unsigned_batch(req.clone())) {
+                match runtime.block_on(cedarling.authorize_batch(req.clone())) {
                     Ok(resp) => Ok(!resp.results.is_empty()
                         && resp
                             .results

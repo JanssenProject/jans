@@ -84,8 +84,8 @@ public class Fido2Configuration {
 	private String fido2TraceProducerId;
 	@DocProperty(description = "Chain genesis mode: pre_registered (Lock knows the genesis in advance) or first_observed", defaultValue = "first_observed")
 	private String fido2TraceChainGenesis = "first_observed";
-	@DocProperty(description = "Whether TRACE records include credential_id_hash, a hash of the WebAuthn credential ID", defaultValue = "true")
-	private boolean fido2TraceIncludeCredentialIdHash = true;
+	@DocProperty(description = "Whether TRACE records include credential_id_hash, a hash of the WebAuthn credential ID", defaultValue = "false")
+	private boolean fido2TraceIncludeCredentialIdHash = false;
 	@DocProperty(description = "Whether TRACE records include optional signed attestation and MDS trust detail", defaultValue = "false")
 	private boolean fido2TraceIncludeAttestationDetail = false;
 	@DocProperty(description = "Lock Server TRACE ingestion endpoint (/api/v1/audit/trace). May default to the discovered Lock audit endpoint")

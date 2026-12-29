@@ -12,7 +12,7 @@ public class CredAndCounterData {
 	private String credId;
 	private int counters;
 	private String attestationType;
-	private String uncompressedEcPoint;
+	private byte[] cosePublicKey;
 	private int signatureAlgorithm;
 	// The BS flag SHALL be set if and only if the credential is a multi-device
 	// credential and is currently backed up. If the backup status of a credential
@@ -31,9 +31,30 @@ public class CredAndCounterData {
 	private boolean userVerifiedFlag;
 	private boolean userPresentFlag;
 	private String authenticatorName;
+	// Attestation detail for TRACE (fido2TraceIncludeAttestationDetail); not persisted.
+	private String aaguid;
+	private String mdsStatus;
 	// True unless a monitored attestation-trust failure (MDS lookup, certificate chain, etc.)
 	// was tolerated under "monitor" mode. Core cryptographic checks are always enforced.
 	private boolean attestationTrusted = true;
+
+	public String getAaguid() {
+		return aaguid;
+	}
+
+	public CredAndCounterData setAaguid(String aaguid) {
+		this.aaguid = aaguid;
+		return this;
+	}
+
+	public String getMdsStatus() {
+		return mdsStatus;
+	}
+
+	public CredAndCounterData setMdsStatus(String mdsStatus) {
+		this.mdsStatus = mdsStatus;
+		return this;
+	}
 
 	public String getCredId() {
 		return credId;
@@ -62,13 +83,13 @@ public class CredAndCounterData {
 		return attestationType;
 	}
 
-	public CredAndCounterData setUncompressedEcPoint(String uncompressedEcPoint) {
-		this.uncompressedEcPoint = uncompressedEcPoint;
+	public CredAndCounterData setCosePublicKey(byte[] cosePublicKey) {
+		this.cosePublicKey = cosePublicKey;
 		return this;
 	}
 
-	public String getUncompressedEcPoint() {
-		return uncompressedEcPoint;
+	public byte[] getCosePublicKey() {
+		return cosePublicKey;
 	}
 
 	public int getSignatureAlgorithm() {

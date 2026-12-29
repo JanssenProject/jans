@@ -1,4 +1,4 @@
-This person authentication module for oxAuth allows to restrict access to RP for specific user groups. It allows to define configuration for each client.
+This person authentication module for oxAuth allows restricting access to RP for specific user groups. It allows defining configuration for each client.
 
 This module has one mandatory property `configuration_file`. It's path to JSON configuration file
    Example: /etc/certs/client_group.json

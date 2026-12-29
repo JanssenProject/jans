@@ -109,11 +109,11 @@ async fn options_do_not_change_decision() {
     let cedarling = unsigned_cedarling().await;
     for is_ok in [true, false] {
         let plain = cedarling
-            .authorize_unsigned(unsigned_request(is_ok))
+            .authorize(unsigned_request(is_ok))
             .await
             .expect("plain unsigned request should be authorized");
         let traced = cedarling
-            .authorize_unsigned(unsigned_request(is_ok).with_options(trace_options()))
+            .authorize(unsigned_request(is_ok).with_options(trace_options()))
             .await
             .expect("unsigned request with options should be authorized");
         assert_eq!(
@@ -130,14 +130,14 @@ async fn options_do_not_change_decision() {
         }]
     };
     let plain = cedarling
-        .authorize_unsigned_batch(BatchAuthorizeUnsignedRequest::new(
+        .authorize_batch(BatchAuthorizeUnsignedRequest::new(
             Some(unsigned_principal(true)),
             items(),
         ))
         .await
         .expect("plain unsigned batch should be processed");
     let traced = cedarling
-        .authorize_unsigned_batch(
+        .authorize_batch(
             BatchAuthorizeUnsignedRequest::new(Some(unsigned_principal(true)), items())
                 .with_options(trace_options()),
         )

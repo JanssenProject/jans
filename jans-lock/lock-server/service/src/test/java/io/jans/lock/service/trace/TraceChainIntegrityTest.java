@@ -298,6 +298,79 @@ public class TraceChainIntegrityTest {
 		}
 	}
 
+	// -- evidence retention (T3.7): tombstones keep identity, chain position and digest ------------
+
+	@Test
+	void retention_successorOfATombstone_noCoverageGap_andItsLinkIsCheckedAgainstTheKeptDigest() {
+		KeyPair keyPair = harness.registerKey(DOMAIN_A, PRODUCER, KID);
+		harness.registerChain(DOMAIN_A, PRODUCER, INSTANCE, CHAIN);
+		harness.registerChain(DOMAIN_A, PRODUCER, INSTANCE, SECOND_CHAIN);
+		String a1 = signedAt(keyPair, CHAIN, 1, TraceConstants.ZERO_HASH, TraceRecordBuilder.freshRecordId());
+		String a2 = signedAt(keyPair, CHAIN, 2, contentDigestOf(a1), TraceRecordBuilder.freshRecordId());
+		String b1 = signedAt(keyPair, SECOND_CHAIN, 1, TraceConstants.ZERO_HASH, TraceRecordBuilder.freshRecordId());
+		String b2 = signedAt(keyPair, SECOND_CHAIN, 2, TraceConstants.HASH_PREFIX + "1".repeat(64),
+				TraceRecordBuilder.freshRecordId());
+		AcceptanceResult ra1 = harness.ingest(a1, harness.ctx(DOMAIN_A));
+		AcceptanceResult rb1 = harness.ingest(b1, harness.ctx(DOMAIN_A));
+		harness.removeRecordContent(DOMAIN_A, ra1.getRecordId(), PRODUCER);
+		harness.removeRecordContent(DOMAIN_A, rb1.getRecordId(), PRODUCER);
+
+		AcceptanceResult ra2 = harness.ingest(a2, harness.ctx(DOMAIN_A));
+		AcceptanceResult rb2 = harness.ingest(b2, harness.ctx(DOMAIN_A));
+
+		assertFalse(ra2.isCoverageGapFlag(), "a tombstone at the predecessor position counts as seen");
+		assertFalse(ra2.isChainLinkFailureFlag(), "prev_record_hash matches the digest the tombstone keeps");
+		assertFalse(rb2.isCoverageGapFlag());
+		assertTrue(rb2.isChainLinkFailureFlag());
+		ChainVerificationReport report = harness.verifyDomain(DOMAIN_A);
+		assertTrue(report.isOk(), () -> "report: " + report);
+	}
+
+	@Test
+	void retention_secondRecordAtATombstonesPosition_equivocationOnBoth_tombstoneKept() {
+		KeyPair keyPair = harness.registerKey(DOMAIN_A, PRODUCER, KID);
+		harness.registerChain(DOMAIN_A, PRODUCER, INSTANCE, CHAIN);
+		String a1 = signedAt(keyPair, CHAIN, 1, TraceConstants.ZERO_HASH, TraceRecordBuilder.freshRecordId());
+		String a1Fork = signedAt(keyPair, CHAIN, 1, TraceConstants.ZERO_HASH, TraceRecordBuilder.freshRecordId());
+		AcceptanceResult ra1 = harness.ingest(a1, harness.ctx(DOMAIN_A));
+		harness.removeRecordContent(DOMAIN_A, ra1.getRecordId(), PRODUCER);
+
+		AcceptanceResult fork = harness.ingest(a1Fork, harness.ctx(DOMAIN_A));
+
+		assertTrue(fork.isEquivocationFlag());
+		StoredTraceRecord tombstone = harness.getRecord(DOMAIN_A, ra1.getRecordId(), PRODUCER);
+		assertTrue(tombstone.getFlags().isEquivocation(), "the flag update on the tombstone succeeds");
+		assertTrue(tombstone.isRemoved());
+	}
+
+	@Test
+	void retention_resubmittedTombstone_sameDigestIsAReplayWithTheOriginalReceipt_otherDigestIsAConflict() {
+		KeyPair keyPair = harness.registerKey(DOMAIN_A, PRODUCER, KID);
+		harness.registerChain(DOMAIN_A, PRODUCER, INSTANCE, CHAIN);
+		String recordId = TraceRecordBuilder.freshRecordId();
+		String a1 = signedAt(keyPair, CHAIN, 1, TraceConstants.ZERO_HASH, recordId);
+		String a2 = signedAt(keyPair, CHAIN, 2, contentDigestOf(a1), TraceRecordBuilder.freshRecordId());
+		String rival = TraceRecordBuilder.fromJson(a1).withField("9.9.9-rival", "trace", "policy",
+				"policy_store_version").sign(keyPair.getPrivate());
+		AcceptanceResult original = harness.ingest(a1, harness.ctx(DOMAIN_A));
+		harness.ingest(a2, harness.ctx(DOMAIN_A));
+		harness.removeRecordContent(DOMAIN_A, recordId, PRODUCER);
+
+		AcceptanceResult replay = harness.ingest(a1, harness.ctx(DOMAIN_A));
+		TraceConflictException ex = assertThrows(TraceConflictException.class,
+				() -> harness.ingest(rival, harness.ctx(DOMAIN_A)));
+
+		assertTrue(replay.isIdempotentReplay());
+		assertEquals(original.getReceiptSequence(), replay.getReceiptSequence());
+		assertEquals(original.getContentDigest(), replay.getContentDigest());
+		assertEquals(io.jans.lock.model.error.TraceErrorResponseType.RECORD_CONFLICT, ex.getErrorId());
+		assertTrue(harness.getRecord(DOMAIN_A, recordId, PRODUCER).isRemoved(), "the content is not stored again");
+		assertEquals(2, harness.traceStore().countRecords(DOMAIN_A));
+		ChainVerificationReport report = harness.verifyDomain(DOMAIN_A);
+		assertTrue(report.isOk(), () -> "report: " + report);
+		assertEquals(2, report.getHeadSequence(), "neither resubmission claims a receipt");
+	}
+
 	private static void addAll(List<Op> ops, String domainId, List<String> jsons) {
 		for (String json : jsons) {
 			ops.add(new Op(domainId, json));

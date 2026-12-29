@@ -5,12 +5,12 @@ import io.jans.ads.model.Deployment;
 import io.jans.ads.model.DeploymentDetails;
 import io.jans.orm.model.PagedResult;
 import io.jans.orm.PersistenceEntryManager;
+import io.jans.orm.PersistenceEntryManager.PERSITENCE_TYPES;
 import io.jans.orm.search.filter.Filter;
 
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 
-import java.util.Base64;
 import java.util.Date;
 import java.util.UUID;
 
@@ -92,8 +92,8 @@ public class AgamaDeploymentsService {
         d.setFinishedAt(null);
         d.setDetails(dd);
         
-        byte[] encoded = Base64.getEncoder().encode(gamaBinary);
-        d.setAssets(new String(encoded, UTF_8));
+        boolean sql = PERSITENCE_TYPES.sql.name().equals(entryManager.getPersistenceType(d.getDn()));
+        d.storeAssets(gamaBinary, sql);
         
         logger.info("Persisting deployment task for project {}", name);
         if (existing) {

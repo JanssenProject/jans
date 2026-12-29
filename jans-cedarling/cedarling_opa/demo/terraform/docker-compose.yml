@@ -1,8 +1,8 @@
 services:
   opa-cedarling:
     # Pre-built image published by the Janssen CI pipeline.
-    # To pin to a specific release, replace "0.0.0-nightly" with a version tag, e.g.:
-    #   image: ghcr.io/janssenproject/jans/cedarling-opa:2.0.0-1
+    # To pin to a specific release, replace "0.0.0-nightly" with a version tag.
+    # The demo policies call cedarling.opa.authorize, so the tag must be 2.8.0 or newer.
     image: ghcr.io/janssenproject/jans/cedarling-opa:0.0.0-nightly
     # Mount the demo-specific files into the path the command references.
     # The published image is distroless (binary only) so these are not baked in.

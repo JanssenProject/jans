@@ -757,6 +757,25 @@ jansScr::%(identity_assertion_identityassertion)s
 jansScrTyp: identity_assertion
 jansProgLng: python
 
+dn: inum=A77E-0001,ou=scripts,o=jans
+objectClass: top
+objectClass: jansCustomScr
+description: Attestation (hardware-anchored agent identity) sample script
+displayName: attestation_sample
+inum: A77E-0001
+jansEnabled: false
+jansLevel: 1
+jansModuleProperty: {"value1":"location_type","value2":"db","description":""}
+jansConfProperty: {"value1":"formats","value2":"eat+jwt","description":"Comma separated evidence formats handled by this script"}
+jansConfProperty: {"value1":"verifier_kind","value2":"local","description":"Specifies the attestationVerifierProfiles entry to verify under"}
+jansConfProperty: {"value1":"allowed_measurements","value2":"","description":"Comma separated allowed measurements; empty means record only (warning)"}
+jansConfProperty: {"value1":"policy_version","value2":"agent-policy-1","description":"Policy version echoed in the verdict"}
+jansConfProperty: {"value1":"require_debug_disabled","value2":"true","description":"Reject evidence of a debuggable platform"}
+jansRevision: 1
+jansScr::%(attestation_agentattestation)s
+jansScrTyp: attestation
+jansProgLng: python
+
 dn: inum=1DAF-1A90,ou=scripts,o=jans
 description: Role Based Scopes Introspection Script
 displayName: introspection_role_based_scope

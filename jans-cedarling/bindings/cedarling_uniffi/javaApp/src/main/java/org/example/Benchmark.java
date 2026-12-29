@@ -181,7 +181,7 @@ public class Benchmark {
 
         return () ->
             cedarling
-                .authorizeUnsigned(principal, action, resource, context, null)
+                .authorize(principal, action, resource, context, null)
                 .getDecision();
     }
 
@@ -222,7 +222,7 @@ public class Benchmark {
         List<BatchItem> items = buildBatchItems(scenario);
         return () -> {
             BatchAuthorizeUnsignedResponse resp =
-                cedarling.authorizeUnsignedBatch(principal, items, null);
+                cedarling.authorizeBatch(principal, items, null);
             for (BatchItemUnsignedOutcome r : resp.getResults()) {
                 if (!(r instanceof BatchItemUnsignedOutcome.Success)) {
                     return false;

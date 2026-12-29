@@ -213,14 +213,15 @@ pub unsafe extern "C" fn cedarling_new_with_env(
 pub unsafe extern "C" fn cedarling_drop(instance_id: u64) -> c_int {
     ffi_guard_int!({ drop_instance(instance_id) as c_int })
 }
-/// Authorize an unsigned request from JSON.
+/// Authorize a request from JSON whose principal (optional), action, resource
+/// and context the caller supplies as entity data.
 ///
 /// # Safety
 ///
 /// - `request_json` must be a valid NUL-terminated UTF-8 C string.
 /// - `result` must point to writable [`CedarlingResult`] storage; release with [`cedarling_free_result`].
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn cedarling_authorize_unsigned(
+pub unsafe extern "C" fn cedarling_authorize(
     instance_id: u64,
     request_json: *const c_char,
     result: *mut CedarlingResult,
@@ -253,6 +254,24 @@ pub unsafe extern "C" fn cedarling_authorize_unsigned(
         unsafe { *result = auth_result };
         unsafe { (*result).error_code as c_int }
     })
+}
+
+/// Old name of [`cedarling_authorize`].
+///
+/// # Safety
+///
+/// Same as [`cedarling_authorize`].
+#[deprecated(
+    since = "2.8.0",
+    note = "Deprecated since 2.8.0, removed in 2.10.0: use cedarling_authorize"
+)]
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn cedarling_authorize_unsigned(
+    instance_id: u64,
+    request_json: *const c_char,
+    result: *mut CedarlingResult,
+) -> c_int {
+    unsafe { cedarling_authorize(instance_id, request_json, result) }
 }
 
 /// Authorize a multi-issuer request (JSON body).
@@ -297,7 +316,7 @@ pub unsafe extern "C" fn cedarling_authorize_multi_issuer(
     })
 }
 
-/// Authorize a batch of unsigned requests (JSON body).
+/// Authorize a batch of requests with entity data supplied by the caller (JSON body).
 ///
 /// The request body is a JSON object of the shape
 /// `{ "principal": {...} | null, "items": [ { "resource": {...}, "action": "...",
@@ -312,7 +331,7 @@ pub unsafe extern "C" fn cedarling_authorize_multi_issuer(
 /// - `request_json` must be a valid NUL-terminated UTF-8 C string.
 /// - `result` must point to writable [`CedarlingResult`] storage; release with [`cedarling_free_result`].
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn cedarling_authorize_unsigned_batch(
+pub unsafe extern "C" fn cedarling_authorize_batch(
     instance_id: u64,
     request_json: *const c_char,
     result: *mut CedarlingResult,
@@ -347,11 +366,29 @@ pub unsafe extern "C" fn cedarling_authorize_unsigned_batch(
     })
 }
 
+/// Old name of [`cedarling_authorize_batch`].
+///
+/// # Safety
+///
+/// Same as [`cedarling_authorize_batch`].
+#[deprecated(
+    since = "2.8.0",
+    note = "Deprecated since 2.8.0, removed in 2.10.0: use cedarling_authorize_batch"
+)]
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn cedarling_authorize_unsigned_batch(
+    instance_id: u64,
+    request_json: *const c_char,
+    result: *mut CedarlingResult,
+) -> c_int {
+    unsafe { cedarling_authorize_batch(instance_id, request_json, result) }
+}
+
 /// Authorize a batch of multi-issuer requests (JSON body).
 ///
 /// The request body is a JSON object of the shape `{ "tokens": [...],
 /// "items": [...] }`. Response semantics mirror
-/// [`cedarling_authorize_unsigned_batch`]: shared `batch_id` + per-item
+/// [`cedarling_authorize_batch`]: shared `batch_id` + per-item
 /// results, batch-level errors fail the whole call, per-item failures
 /// are returned as `Err` (`BatchItemError`) entries that callers must inspect.
 ///

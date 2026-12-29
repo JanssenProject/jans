@@ -47,8 +47,7 @@ impl Outcome {
         if allowed { Self::Allow } else { Self::Deny }
     }
 
-    /// Read only by the producer chain, which signs on native targets only.
-    #[cfg(not(target_arch = "wasm32"))]
+    /// Read only by the producer chain.
     pub(crate) fn as_str(self) -> &'static str {
         match self {
             Self::Allow => "ALLOW",
@@ -63,7 +62,7 @@ pub(crate) struct DecisionFacts {
     pub(crate) action: String,
     pub(crate) resource_type: String,
     pub(crate) outcome: Outcome,
-    /// Empty for `authorize_unsigned`, which uses no tokens.
+    /// Empty for `authorize`, which uses no tokens.
     pub(crate) tokens: Arc<[TokenRef]>,
 }
 
@@ -658,7 +657,6 @@ mod tests {
         );
     }
 
-    #[cfg(not(target_arch = "wasm32"))]
     #[test]
     fn outcome_serializes_as_lock_vocabulary() {
         assert_eq!(Outcome::Allow.as_str(), "ALLOW", "allow outcome");

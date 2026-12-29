@@ -11,7 +11,7 @@ tags:
 
 Cedarling creates Cedar entities automatically based on the authorization interface used. The two interfaces build different sets of entities:
 
-| Entity Type | `authorize_unsigned` | `authorize_multi_issuer` |
+| Entity Type | `authorize` | `authorize_multi_issuer` |
 | --- | --- | --- |
 | [Trusted Issuer](#trusted-issuer) | Created at startup | Created at startup |
 | [Principal (User, Workload, etc.)](#principal-entities) | Built from `EntityData` (optional) | Not created |
@@ -37,7 +37,7 @@ Issuers that share one `iss` each get their own entity, in their own namespace. 
 
 ## Principal Entities
 
-Principals are created only in the `authorize_unsigned` interface. The caller optionally provides a single principal as `EntityData`, specifying the Cedar entity type, ID, and attributes explicitly.
+Principals are created only in the `authorize` interface. The caller optionally provides a single principal as `EntityData`, specifying the Cedar entity type, ID, and attributes explicitly.
 
 There is no fixed set of principal types -- any entity type defined in the Cedar schema can be used as a principal. Common examples include `User` and `Workload`, but these are just conventions defined in your schema.
 
@@ -66,7 +66,7 @@ The principal is passed as an `EntityData`:
 
 ### Example: User Principal
 
-Given the following `authorize_unsigned` request with a User principal:
+Given the following `authorize` request with a User principal:
 
 ```json
 {

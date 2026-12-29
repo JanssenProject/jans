@@ -14,7 +14,7 @@ Follow this step-by-step guide to install, configure, and run `Jans CE` and its 
 
 ## Data preparation
 
-1. Install Jans CE into VM with all required components. During install select LDAP server. It's most easier way to copy data developer workstation
+1. Install Jans CE into VM with all required components. During install select LDAP server. It's the easiest way to copy data developer workstation
 2. Copy folders to local disk to tree like this:
 
 ```

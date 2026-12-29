@@ -12,7 +12,7 @@ This document serves as a high-level overview of Cedarling's current internals a
 For feature-specific plans, refer to the [Cedarling Nativity Plan](https://github.com/JanssenProject/jans/wiki/Cedarling-Nativity-Plan).
 
 
-Powered by the Cedar Rust engine, the Cedarling validates JWTs and maps the JSON payload claims to Cedar entities, enabling authorization via the `Cedarling::authorize` method. It also offers a secondary method, `Cedarling::authorize_unsigned`, which accepts pre-constructed Cedar entities.
+Powered by the Cedar Rust engine, the Cedarling validates JWTs and maps the JSON payload claims to Cedar entities, enabling authorization via the `Cedarling::authorize_multi_issuer` method. It also offers `Cedarling::authorize`, which accepts pre-constructed Cedar entities.
 
 The Cedarling performs other tasks associated with a Policy Decision Point, or "PDP", like logging, policy store management, workload identity registration, and communication with enterprise IT infrastructure. In order to perform these services, the Cedarling runs an in-memory KV store with built-in record expiration.
 
@@ -22,7 +22,7 @@ The Cedarling performs other tasks associated with a Policy Decision Point, or "
 * `authz`: Policy evaluation logic
 * `bootstrap_config`: Loads config structs via Serde::Deserialize
 * `common`: Shared data structures across the app
-* `entity_builder`: Builds Cedar entities from JWTs or manually for unsigned auth
+* `entity_builder`: Builds Cedar entities from JWTs or from entity data the app supplies
 * `http`: HTTP helpers (multi-target safe)
 * `init`: Initializes the services using the bootstrap configs
 * `jwt`: JWT parsing and validation
@@ -49,13 +49,13 @@ The Cedarling performs other tasks associated with a Policy Decision Point, or "
 
 Typical JWT-based flow:
 
-1. Call `Cedarling::authorize`
+1. Call `Cedarling::authorize_multi_issuer`
 2. Validate JWT via `JwtService`
 3. Build entities using `EntityBuilder`.
 4. Evaluate entities against policies in `authz`.
 5. Return `Ok(AuthorizeResult)` or `Err(AuthorizeError)`
 
-Alternative: Use `Cedarling::authorize_unsigned` for direct entity input.
+Alternative: Use `Cedarling::authorize` for direct entity input.
 
 ### JWT Validation
 
@@ -118,7 +118,7 @@ Use the `CEDARLING_LOCK_SSA_JWT` to provide the Software Statement Assertion JWT
 
 ### Local Setup Notes
 
-Use the [head](https://docs.jans.io/head/) branch of the Jans server. Earlier versions (e.g. 1.5) had bugs.
+Use the [head](https://docs.jans.io/head/) branch of the Janssen Server. Earlier versions (e.g. 1.5) had bugs.
 
 Download the latest builds from: [Dynamic Download](../../../janssen-server/install/vm-install/dynamic-download.md).
 

@@ -12,13 +12,16 @@ import io.jans.as.server.service.token.StatusListIndexService;
 import io.jans.model.token.StatusIndexPool;
 import io.jans.model.token.StatusIndexPoolData;
 import io.jans.model.token.StatusIndexPoolExpiration;
+import io.jans.model.tokenstatus.StatusList;
 import io.jans.model.tokenstatus.TokenStatus;
 import io.jans.orm.PersistenceEntryManager;
+import io.jans.orm.PersistenceEntryManager.PERSITENCE_TYPES;
 import io.jans.service.cdi.util.CdiUtil;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import org.slf4j.Logger;
 
+import java.io.IOException;
 import java.util.Date;
 import java.util.List;
 
@@ -104,10 +107,18 @@ public class StatusIndexPoolService extends AbstractStatusIndexPoolService<Statu
     }
 
     @Override
+    protected void storeStatusList(StatusIndexPool pool, StatusList statusList) throws IOException {
+        boolean sql = PERSITENCE_TYPES.sql.name().equals(entryManager.getPersistenceType(pool.getDn()));
+        pool.setBinaryData(sql ? statusList.encodeAsBytes() : null);
+        pool.setData(sql ? null : statusList.getLst());
+    }
+
+    @Override
     public void updateData(StatusIndexPool pool) {
         final StatusIndexPoolData entry = new StatusIndexPoolData();
         entry.setDn(pool.getDn());
         entry.setData(pool.getData());
+        entry.setBinaryData(pool.getBinaryData());
         entry.setLockKey(pool.getLockKey());
         entry.setLastUpdate(pool.getLastUpdate());
         entryManager.merge(entry);

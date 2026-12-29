@@ -74,7 +74,7 @@ Example:
 ## Custom Script Registration
 In the table **jansCustomScr** enable 2 new scripts:
 1. Script type **resource_owner_password_credentials** displayName **ropc-backchannel** [ropc-backchannel-script.py] See script below.
-2. Script type **person_autentication** displayName **backchannel-authentication** [backchannel-authentication-script.py] See script below.
+2. Script type **person_authentication** displayName **backchannel-authentication** [backchannel-authentication-script.py] See script below.
 
 ## Client Configuration
 Associate script **person_authentication** on table **jansClnt**.

@@ -26,9 +26,9 @@ npm install @janssenproject/cedarling_wasm
 <span id="usage"></span>
 <span id="authorization"></span>
 
-## Unsigned authorization
+## Authorization (`authorize`)
 
-Save this as `unsigned.mjs`. Its inline YAML defines a policy store with a single
+Save this as `authorize.mjs`. Its inline YAML defines a policy store with a single
 policy that lets Alice read `document-1`. The loop asks Cedarling whether she can
 read each of two documents.
 
@@ -85,7 +85,7 @@ function readDocument(id) {
 try {
   for (const id of ["document-1", "document-2"]) {
     const request = { principal, ...readDocument(id) };
-    const result = await cedarling.authorizeUnsigned(JSON.stringify(request));
+    const result = await cedarling.authorize(JSON.stringify(request));
     try {
       console.log(id, result.decision ? "allow" : "deny");
       const logs = cedarling.getLogsByRequestId(result.request_id);
@@ -100,7 +100,7 @@ try {
 }
 ```
 
-Run `node unsigned.mjs`. You'll see `document-1 allow` and `document-2 deny`,
+Run `node authorize.mjs`. You'll see `document-1 allow` and `document-2 deny`,
 each followed by `Request has logs: true`. Both calls succeeded. Cedarling
 denied the second request because no policy lets Alice read that document.
 The binding takes JSON text. An invalid request rejects the promise, while a
@@ -120,7 +120,7 @@ entity type and `payload` holds the JWT.
 
 Save [demo-issuers.mjs](../../assets/cedarling/wasm/demo-issuers.mjs){: download }
 and [signed-policy.yml](../../assets/cedarling/wasm/signed-policy.yml){: download }
-alongside `unsigned.mjs`. The demo runs both issuers on a local HTTP server.
+alongside `authorize.mjs`. The demo runs both issuers on a local HTTP server.
 Each gets its own signing key and issues a token that lasts five minutes.
 Cedarling reads each issuer's discovery document, fetches its public key, and
 checks the token's signature. In your application, use your identity providers'
@@ -269,11 +269,11 @@ excluded at least one token.
 
 A batch lets you check several actions or resources for the same principal or
 set of tokens. To try it with Alice's two documents, add this code inside the
-outer `try` in the unsigned example.
+outer `try` in `authorize.mjs`.
 
 ```js
 const items = [readDocument("document-1"), readDocument("document-2")];
-const batch = await cedarling.authorizeUnsignedBatch(JSON.stringify({ principal, items }));
+const batch = await cedarling.authorizeBatch(JSON.stringify({ principal, items }));
 try {
   console.log("Batch ID:", batch.batch_id);
   for (const item of batch.results) {
@@ -332,7 +332,7 @@ console.log(cedarling.isTrustedIssuerLoadedByIss(demo.origin + "/Acme"));
 
 ## Logging
 
-The unsigned example keeps logs in memory. Use `request_id` to find the
+The `authorize.mjs` example keeps logs in memory. Use `request_id` to find the
 records for one decision, or a log ID to look up one record. Call `popLogs()`
 when you're ready to collect and clear everything the logger still holds.
 
@@ -399,6 +399,78 @@ own `free()` method. Read the fields you need before releasing each wrapper.
 For wrappers with `jsonString()`, you can keep a JSON copy. Generated wrappers
 also implement `[Symbol.dispose]()` for runtimes with explicit resource
 management.
+
+## Lock Server and TRACE in the browser
+
+In a browser, Cedarling reaches Lock Server and the Auth Server through the
+page's `fetch`, so the browser's rules apply to every request. Node.js and edge
+workers do not enforce CORS, but the certificate point below applies to them
+too. Lock Server setup is in
+[Lock Server integration](../reference/cedarling-lock-server.md), TRACE setup in
+[Cedarling TRACE](../reference/cedarling-trace.md).
+
+### CORS
+
+Lock Server does not send CORS headers, so the page cannot read its answers.
+Cedarling then does not start: it fails to get the Lock Server configuration,
+and the browser console shows a CORS error.
+
+In the proxy in front of Lock Server, add CORS to the Lock Server configuration
+endpoint (`/.well-known/lock-server-configuration`), to the TRACE configuration
+endpoint (`/.well-known/govops-trace-configuration`) and to the endpoints they
+list (audit, TRACE and policy store endpoints):
+
+- allow the application's origin and the methods `GET`, `POST` and `OPTIONS`
+- allow the request headers `Authorization` and `Content-Type`
+- expose `Retry-After`: without it, TRACE cannot read how long Lock Server asks
+  it to wait and retries on its own backoff
+
+The Auth Server endpoints that Cedarling uses for client registration and
+tokens send CORS headers themselves. In a browser extension, CORS does not
+apply when Cedarling runs in the service worker or an extension page and the
+host permissions include Lock Server. A content script runs under the web page's
+CORS rules, so it needs the CORS headers above.
+
+### gRPC transport
+
+In a browser, `CEDARLING_LOCK_TRANSPORT=grpc` and `CEDARLING_TRACE_TRANSPORT=grpc`
+send gRPC-Web, which Lock Server does not serve. Lock Server answers with plain
+gRPC, which the browser cannot read: TRACE logs `TRACE bulk request failed: gRPC
+Unknown: invalid content type: application/grpc` and drops the records. Use
+`rest`, the default, or put a proxy that translates gRPC-Web to gRPC in front
+of the `io.jans.lock.*` services, such as the Envoy `grpc_web` filter or the
+Traefik `grpcWeb` middleware. That proxy must also answer CORS for those
+services.
+
+### Certificates
+
+`CEDARLING_LOCK_ACCEPT_INVALID_CERTS` has no effect in any JavaScript runtime:
+the runtime's `fetch` checks certificates by the runtime's own settings, which
+verify them by default. The browser must trust the certificates of Lock Server
+and the Auth Server. In Node.js, add a private CA with the `NODE_EXTRA_CA_CERTS`
+environment variable.
+
+### TRACE signing key
+
+The browser has no file system, so the key can only be set inline with
+`CEDARLING_TRACE_SIGNING_KEY_PEM`. Whoever can open the page can read that key
+and sign records as the producer it is registered for. Use TRACE in the browser
+where the page's users are trusted, for example a demo or an internal tool. For
+records that must stand as evidence, run Cedarling on a server.
+
+### Page lifetime
+
+Records wait in memory until they are sent. Await `cedarling.shutDown()` at a
+point your application controls, such as logout or when the component that holds
+Cedarling unmounts: it sends what is queued once, without retries, and each
+request waits at most `CEDARLING_HTTP_REQUEST_TIMEOUT`. Do not call it from
+`beforeunload`, `pagehide` or `unload`: the browser does not wait for the
+promise and cancels the requests as the page goes away. Records still queued
+when the page closes are lost.
+
+Each page load starts a new producer chain. With
+`chainRegistrationMode: FIRST_OBSERVED`, Lock Server registers a chain for
+every load.
 
 ## Choose a runtime
 

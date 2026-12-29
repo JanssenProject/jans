@@ -22,6 +22,10 @@ import java.util.Objects;
  * full content. The raw {@link #getAssertionRaw()} text is carried verbatim and is never
  * re-serialized by the store (design rule 4, immutability of evidence).
  *
+ * <p>A record whose content evidence retention removed is a tombstone ({@link #isRemoved()}): it has no
+ * assertion text, no token references, no index keys and no policy. Everything else is kept, so lookups by
+ * identity, execution pair and chain position still find it.
+ *
  * @author Yuriy Movchan
  */
 public final class StoredTraceRecord {
@@ -58,6 +62,10 @@ public final class StoredTraceRecord {
 
 	private final PolicyRef policy;
 
+	private final List<String> indexKeys;
+
+	private final Long removedAtMs;
+
 	public StoredTraceRecord(RecordIdentity identity, String assertionRaw, String contentDigest,
 			VerificationResult verification, ReceiptEntry receipt, IngestionFlags flags, ExecutionIdentity execution,
 			ChainPosition chainPosition, String prevRecordHash, List<TokenRef> tokenRefs, String eventKind, long signedAt, String nodeId,
@@ -73,13 +81,48 @@ public final class StoredTraceRecord {
 			VerificationResult verification, ReceiptEntry receipt, IngestionFlags flags, ExecutionIdentity execution,
 			ChainPosition chainPosition, String prevRecordHash, List<TokenRef> tokenRefs, String eventKind, long signedAt, String nodeId,
 			long createdAtMs, long version, PolicyRef policy) {
+		this(identity, assertionRaw, contentDigest, verification, receipt, flags, execution, chainPosition,
+				prevRecordHash, tokenRefs, eventKind, signedAt, nodeId, createdAtMs, version, policy, null);
+	}
+
+	/**
+	 * @param indexKeys the derived {@code sess}/{@code init}/{@code res} keys of the record, or {@code null}
+	 *                  for none
+	 */
+	public StoredTraceRecord(RecordIdentity identity, String assertionRaw, String contentDigest,
+			VerificationResult verification, ReceiptEntry receipt, IngestionFlags flags, ExecutionIdentity execution,
+			ChainPosition chainPosition, String prevRecordHash, List<TokenRef> tokenRefs, String eventKind, long signedAt, String nodeId,
+			long createdAtMs, long version, PolicyRef policy, List<String> indexKeys) {
+		this(identity, assertionRaw, contentDigest, verification, receipt, flags, execution, chainPosition,
+				prevRecordHash, tokenRefs, eventKind, signedAt, nodeId, createdAtMs, version, policy, indexKeys, null);
+	}
+
+	/**
+	 * @param removedAtMs when evidence retention removed the content of the record, epoch milliseconds, or
+	 *                    {@code null} for a record that still holds its content. A removed record (a
+	 *                    tombstone) has no assertion text, no token references, no index keys and no
+	 *                    policy; a record that is not removed always has its assertion text
+	 * @throws IllegalArgumentException when a removed record carries content
+	 */
+	public StoredTraceRecord(RecordIdentity identity, String assertionRaw, String contentDigest,
+			VerificationResult verification, ReceiptEntry receipt, IngestionFlags flags, ExecutionIdentity execution,
+			ChainPosition chainPosition, String prevRecordHash, List<TokenRef> tokenRefs, String eventKind, long signedAt, String nodeId,
+			long createdAtMs, long version, PolicyRef policy, List<String> indexKeys, Long removedAtMs) {
 		this.identity = Objects.requireNonNull(identity, "identity");
-		this.assertionRaw = Objects.requireNonNull(assertionRaw, "assertionRaw");
+		if (removedAtMs == null) {
+			this.assertionRaw = Objects.requireNonNull(assertionRaw, "assertionRaw");
+		} else if (assertionRaw != null || (tokenRefs != null && !tokenRefs.isEmpty())
+				|| (indexKeys != null && !indexKeys.isEmpty()) || policy != null) {
+			throw new IllegalArgumentException("A removed record carries no assertion, token references, index keys or policy");
+		} else {
+			this.assertionRaw = null;
+		}
+		this.removedAtMs = removedAtMs;
 		this.contentDigest = Objects.requireNonNull(contentDigest, "contentDigest");
 		this.verification = Objects.requireNonNull(verification, "verification");
 		this.receipt = Objects.requireNonNull(receipt, "receipt");
 		this.flags = new IngestionFlags(Objects.requireNonNull(flags, "flags"));
-		this.execution = Objects.requireNonNull(execution, "execution");
+		this.execution = execution;
 		this.chainPosition = Objects.requireNonNull(chainPosition, "chainPosition");
 		this.prevRecordHash = Objects.requireNonNull(prevRecordHash, "prevRecordHash");
 		this.tokenRefs = tokenRefs == null ? Collections.emptyList()
@@ -90,14 +133,36 @@ public final class StoredTraceRecord {
 		this.createdAtMs = createdAtMs;
 		this.version = version;
 		this.policy = policy;
+		this.indexKeys = indexKeys == null ? Collections.emptyList()
+				: Collections.unmodifiableList(new ArrayList<>(indexKeys));
 	}
 
 	public RecordIdentity getIdentity() {
 		return identity;
 	}
 
+	/**
+	 * @return the verbatim assertion text; {@code null} exactly when the record {@link #isRemoved() is removed}
+	 */
 	public String getAssertionRaw() {
 		return assertionRaw;
+	}
+
+	/**
+	 * @return {@code true} for a tombstone: evidence retention removed the assertion text and the derived
+	 *         token, index and policy keys, and kept the identity, execution pair, chain position, content
+	 *         digest, receipt, verification metadata and flags
+	 */
+	public boolean isRemoved() {
+		return removedAtMs != null;
+	}
+
+	/**
+	 * @return when evidence retention removed the content, epoch milliseconds, or {@code null} when the
+	 *         record still holds its content
+	 */
+	public Long getRemovedAtMs() {
+		return removedAtMs;
 	}
 
 	public String getContentDigest() {
@@ -119,6 +184,11 @@ public final class StoredTraceRecord {
 		return flags.copy();
 	}
 
+	/**
+	 * @return the execution the record belongs to, or {@code null} for a record without an execution
+	 *         pair (a session-scoped kind: {@code AUTHENTICATION_EVENT} or {@code FIDO_CEREMONY}); such a
+	 *         record matches no execution lookup
+	 */
 	public ExecutionIdentity getExecution() {
 		return execution;
 	}
@@ -170,12 +240,32 @@ public final class StoredTraceRecord {
 	}
 
 	/**
+	 * @return the derived session, initiator and resource index keys computed at ingestion, as an
+	 *         unmodifiable list, never {@code null}. They are stored in their own column and are
+	 *         never part of {@link #getTokenRefs()}
+	 */
+	public List<String> getIndexKeys() {
+		return indexKeys;
+	}
+
+	/**
 	 * @return an independent deep copy of this record (defensive copy of the mutable
 	 *         {@link IngestionFlags} and the two lists; everything else is already immutable)
 	 */
 	public StoredTraceRecord copy() {
 		return new StoredTraceRecord(identity, assertionRaw, contentDigest, verification, receipt, flags, execution,
-				chainPosition, prevRecordHash, tokenRefs, eventKind, signedAt, nodeId, createdAtMs, version, policy);
+				chainPosition, prevRecordHash, tokenRefs, eventKind, signedAt, nodeId, createdAtMs, version, policy,
+				indexKeys, removedAtMs);
+	}
+
+	/**
+	 * @return the tombstone of this record: an independent copy without assertion text, token references,
+	 *         index keys and policy, removed at {@code removedAtMs}, with {@link #getVersion()} replaced
+	 */
+	public StoredTraceRecord asRemoved(long removedAtMs, long newVersion) {
+		return new StoredTraceRecord(identity, null, contentDigest, verification, receipt, flags, execution,
+				chainPosition, prevRecordHash, null, eventKind, signedAt, nodeId, createdAtMs, newVersion, null, null,
+				removedAtMs);
 	}
 
 	/**
@@ -186,7 +276,7 @@ public final class StoredTraceRecord {
 	public StoredTraceRecord withFlags(IngestionFlags newFlags, long newVersion) {
 		return new StoredTraceRecord(identity, assertionRaw, contentDigest, verification, receipt, newFlags,
 				execution, chainPosition, prevRecordHash, tokenRefs, eventKind, signedAt, nodeId, createdAtMs,
-				newVersion, policy);
+				newVersion, policy, indexKeys, removedAtMs);
 	}
 
 	@Override
@@ -211,7 +301,7 @@ public final class StoredTraceRecord {
 		return "StoredTraceRecord [identity=" + identity + ", contentDigest=" + contentDigest + ", receipt="
 				+ receipt + ", flags=" + flags + ", execution=" + execution + ", chainPosition=" + chainPosition
 				+ ", eventKind=" + eventKind + ", signedAt=" + signedAt + ", nodeId=" + nodeId + ", createdAtMs="
-				+ createdAtMs + ", version=" + version + ", policy=" + policy + "]";
+				+ createdAtMs + ", version=" + version + ", policy=" + policy + ", removedAtMs=" + removedAtMs + "]";
 	}
 
 }

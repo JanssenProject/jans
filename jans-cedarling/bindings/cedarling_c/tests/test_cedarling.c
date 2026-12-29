@@ -169,7 +169,7 @@ void test_authorization(){
 
     CedarlingResult auth_result;
 
-    ret=cedarling_authorize_unsigned(instance_id,valid_request,&auth_result);
+    ret=cedarling_authorize(instance_id,valid_request,&auth_result);
 
     // Test the authorization result
     TEST_ASSERT(ret==0,"Authorization request executed successfully");
@@ -191,20 +191,38 @@ void test_authorization(){
     }
     cedarling_free_result(&auth_result);
 
+    // The deprecated cedarling_authorize_unsigned gives the same decision.
+    CedarlingResult new_result;
+    CedarlingResult old_result;
+    int new_ret = cedarling_authorize(instance_id, valid_request, &new_result);
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wdeprecated-declarations"
+    int old_ret = cedarling_authorize_unsigned(instance_id, valid_request, &old_result);
+#pragma GCC diagnostic pop
+    TEST_ASSERT(new_ret == 0 && old_ret == 0,
+                "cedarling_authorize and deprecated cedarling_authorize_unsigned both succeed");
+    if (new_ret == 0 && old_ret == 0) {
+        TEST_ASSERT((strstr(new_result.data, "\"decision\":true") != NULL)
+                        == (strstr(old_result.data, "\"decision\":true") != NULL),
+                    "cedarling_authorize and cedarling_authorize_unsigned agree on the decision");
+    }
+    cedarling_free_result(&new_result);
+    cedarling_free_result(&old_result);
+
     // Test invalid JSON request
-    ret=cedarling_authorize_unsigned(instance_id,"{Invalid Json}",&auth_result);
+    ret=cedarling_authorize(instance_id,"{Invalid Json}",&auth_result);
     TEST_ASSERT(ret!=0,"Reject invalid JSON request");
     TEST_ASSERT(auth_result.error_message!=NULL,"Error message for invalid JSON");
     cedarling_free_result(&auth_result);
 
     // Test NULL parameters
-    ret=cedarling_authorize_unsigned(instance_id,NULL,&auth_result);
+    ret=cedarling_authorize(instance_id,NULL,&auth_result);
     TEST_ASSERT(ret!=0,"Reject NULL request");
-    ret=cedarling_authorize_unsigned(instance_id,valid_request,NULL);
+    ret=cedarling_authorize(instance_id,valid_request,NULL);
     TEST_ASSERT(ret!=0,"Reject NULL result pointer");
 
     // Test invalid instance ID
-    ret=cedarling_authorize_unsigned(99999,valid_request,&auth_result);
+    ret=cedarling_authorize(99999,valid_request,&auth_result);
     TEST_ASSERT(ret!=0,"Reject invalid instance ID");
     cedarling_free_result(&auth_result);
 
@@ -777,7 +795,7 @@ void test_authorize_unsigned_batch(void) {
         "}";
 
     CedarlingResult auth_result;
-    ret = cedarling_authorize_unsigned_batch(instance_id, valid_batch, &auth_result);
+    ret = cedarling_authorize_batch(instance_id, valid_batch, &auth_result);
     TEST_ASSERT(ret == 0, "Batch call executes successfully");
     if (ret == 0) {
         TEST_ASSERT(auth_result.data != NULL, "Batch response has data");
@@ -796,10 +814,28 @@ void test_authorize_unsigned_batch(void) {
     }
     cedarling_free_result(&auth_result);
 
+    // The deprecated cedarling_authorize_unsigned_batch gives the same per-item decisions.
+    CedarlingResult new_batch;
+    CedarlingResult old_batch;
+    int new_ret = cedarling_authorize_batch(instance_id, valid_batch, &new_batch);
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wdeprecated-declarations"
+    int old_ret = cedarling_authorize_unsigned_batch(instance_id, valid_batch, &old_batch);
+#pragma GCC diagnostic pop
+    TEST_ASSERT(new_ret == 0 && old_ret == 0,
+                "cedarling_authorize_batch and deprecated cedarling_authorize_unsigned_batch both succeed");
+    if (new_ret == 0 && old_ret == 0) {
+        TEST_ASSERT(count_occurrences(new_batch.data, "\"decision\":true")
+                        == count_occurrences(old_batch.data, "\"decision\":true"),
+                    "cedarling_authorize_batch and cedarling_authorize_unsigned_batch agree on per-item decisions");
+    }
+    cedarling_free_result(&new_batch);
+    cedarling_free_result(&old_batch);
+
     // Empty items — batch-level validation error.
     const char* empty_items =
         "{\"principal\": {\"cedar_entity_mapping\": {\"entity_type\": \"Jans::TestPrincipal1\", \"id\": \"x\"}, \"is_ok\": true}, \"items\": []}";
-    ret = cedarling_authorize_unsigned_batch(instance_id, empty_items, &auth_result);
+    ret = cedarling_authorize_batch(instance_id, empty_items, &auth_result);
     TEST_ASSERT(ret != 0, "Empty items batch is rejected");
     TEST_ASSERT(auth_result.error_message != NULL, "Empty items error has message");
     if (auth_result.error_message != NULL) {
@@ -810,14 +846,14 @@ void test_authorize_unsigned_batch(void) {
     cedarling_free_result(&auth_result);
 
     // NULL guards. First call writes to auth_result; free before reuse.
-    ret = cedarling_authorize_unsigned_batch(instance_id, NULL, &auth_result);
+    ret = cedarling_authorize_batch(instance_id, NULL, &auth_result);
     TEST_ASSERT(ret != 0, "Reject NULL batch JSON");
     cedarling_free_result(&auth_result);
-    ret = cedarling_authorize_unsigned_batch(instance_id, valid_batch, NULL);
+    ret = cedarling_authorize_batch(instance_id, valid_batch, NULL);
     TEST_ASSERT(ret != 0, "Reject NULL result pointer");
 
     // Unknown instance id.
-    ret = cedarling_authorize_unsigned_batch(99999, valid_batch, &auth_result);
+    ret = cedarling_authorize_batch(99999, valid_batch, &auth_result);
     TEST_ASSERT(ret != 0, "Reject unknown instance id");
     cedarling_free_result(&auth_result);
 
@@ -868,7 +904,7 @@ void test_authorize_unsigned_batch_mixed_ordering(void) {
         "}";
 
     CedarlingResult auth_result;
-    ret = cedarling_authorize_unsigned_batch(instance_id, mixed_batch, &auth_result);
+    ret = cedarling_authorize_batch(instance_id, mixed_batch, &auth_result);
     TEST_ASSERT(ret == 0, "Mixed-item batch itself succeeds");
     if (ret == 0) {
         TEST_ASSERT(auth_result.data != NULL, "Response has data");
@@ -957,7 +993,7 @@ void test_authorize_multi_issuer_batch(void) {
 // 1 for allow, 0 for deny, -1 when the call failed.
 static int unsigned_decision(uint64_t instance_id, const char* request) {
     CedarlingResult auth_result;
-    int ret = cedarling_authorize_unsigned(instance_id, request, &auth_result);
+    int ret = cedarling_authorize(instance_id, request, &auth_result);
     int decision = -1;
     if (ret == 0 && auth_result.data != NULL) {
         decision = strstr(auth_result.data, "\"decision\":true") != NULL ? 1 : 0;
@@ -995,7 +1031,7 @@ void test_authorize_unsigned_with_options(void) {
         ",\"options\":{\"trace\":{\"execution_id\":\"exec-1\","
         "\"execution_authority\":\"https://gateway.example.com\"}}");
     CedarlingResult auth_result;
-    ret = cedarling_authorize_unsigned(instance_id, missing_workload, &auth_result);
+    ret = cedarling_authorize(instance_id, missing_workload, &auth_result);
     TEST_ASSERT(ret == JSON_ERROR,
                 "Trace context without workload_id is a JSON error");
     TEST_ASSERT(auth_result.error_message != NULL &&

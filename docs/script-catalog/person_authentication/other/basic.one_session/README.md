@@ -1,1 +1,1 @@
-This person authentication module for oxAuth which allows to restrict access to RP for one user session.
+This person authentication module for oxAuth which allows restricting access to RP for one user session.

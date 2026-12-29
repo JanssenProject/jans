@@ -9,7 +9,7 @@
 use std::time::Duration;
 
 use super::StatusListExpiry;
-use crate::common::retry::Backoff;
+use crate::common::retry::{Backoff, RefreshSchedule};
 
 /// Floor for an issuer-requested `ttl` and for a retry while a list nears its
 /// expiry, so a small `ttl` or an outage cannot turn the refresh task into a busy
@@ -48,52 +48,18 @@ fn next_refresh_in(
     }
 }
 
-/// When the refresh task fetches the list next. After a failed fetch it waits
-/// less than the regular interval, backing off exponentially from
-/// [`MIN_REFRESH_INTERVAL`], so a list that could not be loaded is soon retried
-/// without the task hammering an issuer that stays down; a successful fetch
-/// restores the regular interval.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub(super) struct RefreshSchedule {
-    /// The JWT `ttl` capped by `refresh_interval_max`, see
-    /// [`effective_refresh_interval`].
-    interval: Duration,
-    /// Failed fetches since the last successful one.
-    failures: u32,
-}
+/// How a status list's refresh task backs off after a failed fetch: from
+/// [`MIN_REFRESH_INTERVAL`], so a list that could not be loaded is soon retried.
+pub(super) const RETRY_BACKOFF: Backoff = Backoff::exponential(MIN_REFRESH_INTERVAL);
 
-impl RefreshSchedule {
-    pub(super) fn after_load(interval: Duration) -> Self {
-        Self {
-            interval,
-            failures: 0,
-        }
-    }
-
-    pub(super) fn after_failed_load(interval: Duration) -> Self {
-        Self {
-            interval,
-            failures: 1,
-        }
-    }
-
-    pub(super) fn record_success(&mut self, interval: Duration) {
-        *self = Self::after_load(interval);
-    }
-
-    pub(super) fn record_failure(&mut self) {
-        self.failures = self.failures.saturating_add(1);
-    }
-
-    /// How long to wait before the next fetch: the regular wait (see
-    /// [`next_refresh_in`]), shortened by the backoff after a failure.
-    pub(super) fn next_in(&self, expiry: Option<StatusListExpiry>, now: u64) -> Duration {
-        let regular = next_refresh_in(self.interval, expiry, now);
-        match self.failures.checked_sub(1) {
-            None => regular,
-            Some(retry) => regular.min(Backoff::exponential(MIN_REFRESH_INTERVAL).delay(retry)),
-        }
-    }
+/// How long the refresh task waits before fetching the list next: the regular wait
+/// (see [`next_refresh_in`]), shortened by the backoff after a failure.
+pub(super) fn next_refresh_wait(
+    schedule: &RefreshSchedule,
+    expiry: Option<StatusListExpiry>,
+    now: u64,
+) -> Duration {
+    schedule.next_wait_within(next_refresh_in(schedule.interval(), expiry, now))
 }
 
 #[cfg(test)]
@@ -170,10 +136,10 @@ mod test {
     #[test]
     fn refresh_schedule_backs_off_after_failures_and_resets_on_success() {
         let interval = Duration::from_secs(300);
-        let mut schedule = RefreshSchedule::after_failed_load(interval);
+        let mut schedule = RefreshSchedule::after_failed_load(interval, RETRY_BACKOFF);
         let waits: Vec<u64> = (0..8)
             .map(|_| {
-                let wait = schedule.next_in(None, 0).as_secs();
+                let wait = next_refresh_wait(&schedule, None, 0).as_secs();
                 schedule.record_failure();
                 wait
             })
@@ -186,12 +152,16 @@ mod test {
 
         schedule.record_success(interval);
         assert_eq!(
-            schedule.next_in(None, 0),
+            next_refresh_wait(&schedule, None, 0),
             interval,
             "a successful fetch restores the regular interval"
         );
         assert_eq!(
-            RefreshSchedule::after_load(Duration::from_millis(200)).next_in(None, 0),
+            next_refresh_wait(
+                &RefreshSchedule::after_load(Duration::from_millis(200), RETRY_BACKOFF),
+                None,
+                0
+            ),
             Duration::from_millis(200),
             "a list that loaded waits the regular interval, even below 5 s"
         );

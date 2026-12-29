@@ -38,7 +38,6 @@ impl RestTraceClient {
     /// retry or a resend after `401` does not copy the batch.
     fn bulk_request(&self, token: &LockAccessToken, body: &Bytes) -> reqwest::RequestBuilder {
         self.http
-            .raw_client
             .post(self.endpoint.clone())
             .header(AUTHORIZATION, token.bearer())
             .header(CONTENT_TYPE, "application/json")

@@ -145,6 +145,7 @@ mod interval_serde {
 #[derive(Debug, Clone, Serialize)]
 pub struct MetricsSnapshot {
     /// Per-policy evaluation counts (`policy_id`, `policy_id.allow`, `policy_id.deny`).
+    /// Custom policies count per set, as `set_id/*`.
     pub policy_stats: HashMap<String, i64>,
     /// Classified error counters keyed by the error's metric key.
     pub error_counters: HashMap<String, i64>,
@@ -973,7 +974,6 @@ impl MetricsCollector {
     }
 
     /// Counts `count` occurrences of what the TRACE emitter did.
-    #[cfg(not(target_arch = "wasm32"))]
     pub(crate) fn record_trace_emitter(&self, event: EmitterEvent, count: usize) {
         if !self.mode.collects() {
             return;

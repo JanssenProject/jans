@@ -15,7 +15,9 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 import io.jans.orm.annotation.AttributeName;
+import io.jans.orm.annotation.DataEntry;
 import io.jans.orm.annotation.ObjectClass;
+import io.jans.orm.annotation.Version;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -54,6 +56,53 @@ public class TraceEntityAnnotationsTest {
                 Arrays.asList("jansTraceCoverageGap", "jansTraceChainLinkFailure", "jansTraceEquivocation"));
 
         assertEquals(expected, mutableAttributeNames(TraceRecordEntry.class));
+    }
+
+    @Test
+    public void testRecordEntry_indexKeysAreSeparateImmutableColumn() throws Exception {
+        AttributeName index = TraceRecordEntry.class.getDeclaredField("indexKeys").getAnnotation(AttributeName.class);
+        AttributeName token = TraceRecordEntry.class.getDeclaredField("tokenKeys").getAnnotation(AttributeName.class);
+
+        assertEquals("jansTraceIdxKeys", index.name());
+        assertEquals("jansTraceTokenKeys", token.name());
+        assertTrue(index.ignoreDuringUpdate());
+    }
+
+    @Test
+    public void testRecordEntry_retentionAndProducerChainAttributesAreImmutable() throws Exception {
+        String[][] expected = {{"retentionKeyMs", "jansTraceRetentionKeyMs"},
+                {"removedAtMs", "jansTraceRemovedAtMs"}, {"producerInstanceId", "jansTraceProducerInstanceId"},
+                {"producerChainId", "jansTraceProducerChainId"}};
+        for (String[] pair : expected) {
+            AttributeName annotation = TraceRecordEntry.class.getDeclaredField(pair[0])
+                    .getAnnotation(AttributeName.class);
+            assertEquals(pair[1], annotation.name());
+            assertTrue(annotation.ignoreDuringUpdate());
+        }
+    }
+
+    @Test
+    public void testRecordRetentionEntry_onlyRetainedContentAndRetentionAttributesAreUpdatable() {
+        Set<String> expected = new HashSet<>(Arrays.asList("jansTraceRetentionKeyMs", "jansTraceRemovedAtMs",
+                "jansTraceAssertion", "jansTraceTokenKeys", "jansTraceIdxKeys", "jansTracePolicyStoreId",
+                "jansTracePolicyStoreVersion", "jansTraceBundleHash"));
+
+        assertEquals(expected, mutableAttributeNames(TraceRecordRetentionEntry.class));
+    }
+
+    @Test
+    public void testRecordRetentionEntry_mapsRecordObjectClassAndSortsByScanKey() throws Exception {
+        assertEquals("jansTraceRecord", TraceRecordRetentionEntry.class.getAnnotation(ObjectClass.class).value());
+        assertEquals(Arrays.asList("jansTraceRetentionKeyMs"),
+                Arrays.asList(TraceRecordRetentionEntry.class.getAnnotation(DataEntry.class).sortByName()));
+        assertTrue(TraceRecordRetentionEntry.class.getDeclaredField("version").isAnnotationPresent(Version.class));
+        for (Field field : TraceRecordRetentionEntry.class.getDeclaredFields()) {
+            AttributeName attributeName = field.getAnnotation(AttributeName.class);
+            if (attributeName != null) {
+                assertTrue(TraceRecordEntry.class.getDeclaredField(field.getName()).getAnnotation(AttributeName.class)
+                        .name().equals(attributeName.name()), field.getName());
+            }
+        }
     }
 
     @Test

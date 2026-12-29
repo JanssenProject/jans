@@ -12,14 +12,14 @@ tags:
 
 The [JSON Web Token (JWT) Profile for OAuth 2.0 Client Authentication and Authorization Grants (RFC 7523)](https://datatracker.ietf.org/doc/html/rfc7523) defines how JWT assertions can be used to request access tokens from an authorization server.
 
-The Janssen Authentication Server supports the JWT Bearer Grant using `grant_type=urn:ietf:params:oauth:grant-type:jwt-bearer` at the token endpoint. The client submits a signed JWT assertion, which Janssen validates before issuing an access token.
+The Janssen Authentication Server supports the JWT Bearer Grant using `grant_type=urn:ietf:params:oauth:grant-type:jwt-bearer` at the token endpoint. The client submits a signed JWT assertion, which Janssen Server validates before issuing an access token.
 
-Janssen requires client authentication when using the JWT Bearer Grant.
+Janssen Server requires client authentication when using the JWT Bearer Grant.
 
 ## Assertion Validation
 
-1. Janssen validates the JWT assertion's signature using the public keys obtained from the client's configured `jwks` or `jwks_uri`.
-2. `aud` claim of `assertion` must contain AS `issuer` or otherwise any `aud` claim value must starts from AS `issuer` (for example if Token Endpoint address is set in `aud` claim value)
+1. Janssen Server validates the JWT assertion's signature using the public keys obtained from the client's configured `jwks` or `jwks_uri`.
+2. `aud` claim of `assertion` must contain AS `issuer` or otherwise any `aud` claim value must start from AS `issuer` (for example if Token Endpoint address is set in `aud` claim value)
 3. `iss` must not be blank. If AS `trustedSsaIssuers` configuration property is set then AS will validate `iss` value against `trustedSsaIssuers` configuration property.
 4. `exp` is required; an assertion without `exp` or with an expired `exp` is rejected
 5. AS validates `nbf` if it's present
@@ -43,7 +43,7 @@ Janssen requires client authentication when using the JWT Bearer Grant.
 By default there is no user in assertion and thus no user in JWT Grant.
 It means that User Info Endpoint can't be called with access token obtains with JWT Grant.
 
-However it's possible to associate user with JWT Grant for this two things has to be done:
+However it's possible to associate user with JWT Grant. For this, two things have to be done:
 1. explicitly allow it by setting `jwtGrantAllowUserByUidInAssertion` AS configuration property to `true`
 2. add `uid` claim to `assertion` payload. 
 

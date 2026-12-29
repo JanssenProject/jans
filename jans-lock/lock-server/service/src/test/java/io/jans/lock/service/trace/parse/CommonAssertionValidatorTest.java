@@ -8,6 +8,7 @@ package io.jans.lock.service.trace.parse;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -670,6 +671,402 @@ class CommonAssertionValidatorTest extends BaseLockServiceTest {
 		((ObjectNode) event.get("tokens").get(0)).set("cnf", TextNode.valueOf("x"));
 
 		assertTrue(reservedMembersOf(root).isEmpty());
+	}
+
+	// -- MVP+1 kinds: per-kind execution and session rules -------------------------------------
+
+	private static ObjectNode loadFixture(String name) throws IOException {
+		try (InputStream is = CommonAssertionValidatorTest.class.getResourceAsStream("/trace/assertions/" + name)) {
+			return (ObjectNode) MAPPER.readTree(is);
+		}
+	}
+
+	private static ObjectNode authenticationEvent() throws IOException {
+		return loadFixture("authentication_event_valid.json");
+	}
+
+	private static ObjectNode executionStarted() throws IOException {
+		return loadFixture("execution_started_valid.json");
+	}
+
+	private static void addExecutionPair(ObjectNode root) {
+		set(root, TextNode.valueOf("exec-1"), "trace", "trace_execution_id");
+		set(root, TextNode.valueOf("spiffe://example.org/agent/planner"), "trace", "execution_authority");
+	}
+
+	@Test
+	void testValidate_authenticationEventSessionPairWithoutExecutionPair_accepted() throws IOException {
+		ParsedAssertion assertion = assertionOf(authenticationEvent());
+
+		validator.validate(assertion);
+
+		assertEquals("AUTHENTICATION_EVENT", assertion.getEventKind());
+		assertNull(assertion.getTraceExecutionId());
+		assertNull(assertion.getExecutionAuthority());
+		assertEquals("7f3c9a", assertion.getSessionId());
+		assertEquals("https://idp.example.org", assertion.getSessionIssuer());
+	}
+
+	@Test
+	void testValidate_authenticationEventWithExecutionPairAndSessionPair_accepted() throws IOException {
+		ObjectNode root = authenticationEvent();
+		addExecutionPair(root);
+		ParsedAssertion assertion = assertionOf(root);
+
+		validator.validate(assertion);
+
+		assertEquals("exec-1", assertion.getTraceExecutionId());
+		assertEquals("spiffe://example.org/agent/planner", assertion.getExecutionAuthority());
+		assertEquals("7f3c9a", assertion.getSessionId());
+	}
+
+	@Test
+	void testValidate_authenticationEventOnlyExecutionId_throwsMissingExecutionAuthority() throws IOException {
+		ObjectNode root = authenticationEvent();
+		set(root, TextNode.valueOf("exec-1"), "trace", "trace_execution_id");
+
+		TraceValidationException ex = validateAndCapture(root);
+
+		assertEquals(TraceValidationException.ERROR_INVALID_ASSERTION, ex.getErrorId());
+		assertEquals("missing:trace.execution_authority", ex.getReason());
+	}
+
+	@Test
+	void testValidate_authenticationEventOnlyExecutionAuthority_throwsMissingExecutionId() throws IOException {
+		ObjectNode root = authenticationEvent();
+		set(root, TextNode.valueOf("spiffe://example.org/agent/planner"), "trace", "execution_authority");
+
+		TraceValidationException ex = validateAndCapture(root);
+
+		assertEquals(TraceValidationException.ERROR_INVALID_ASSERTION, ex.getErrorId());
+		assertEquals("missing:trace.trace_execution_id", ex.getReason());
+	}
+
+	@Test
+	void testValidate_authenticationEventExecutionIdTooLong_throwsLength() throws IOException {
+		ObjectNode root = authenticationEvent();
+		addExecutionPair(root);
+		set(root, TextNode.valueOf("e".repeat(256)), "trace", "trace_execution_id");
+
+		TraceValidationException ex = validateAndCapture(root);
+
+		assertEquals("length:trace.trace_execution_id", ex.getReason());
+	}
+
+	@Test
+	void testValidate_authenticationEventEmptyExecutionAuthority_throwsEmpty() throws IOException {
+		ObjectNode root = authenticationEvent();
+		addExecutionPair(root);
+		set(root, TextNode.valueOf(""), "trace", "execution_authority");
+
+		TraceValidationException ex = validateAndCapture(root);
+
+		assertEquals("empty:trace.execution_authority", ex.getReason());
+	}
+
+	@Test
+	void testValidate_authenticationEventMissingSessionId_throwsMissingSessionId() throws IOException {
+		ObjectNode root = authenticationEvent();
+		remove(root, "trace", "session_id");
+
+		TraceValidationException ex = validateAndCapture(root);
+
+		assertEquals(TraceValidationException.ERROR_INVALID_ASSERTION, ex.getErrorId());
+		assertEquals("missing:trace.session_id", ex.getReason());
+	}
+
+	@Test
+	void testValidate_authenticationEventMissingSessionIssuer_throwsMissingSessionIssuer() throws IOException {
+		ObjectNode root = authenticationEvent();
+		remove(root, "trace", "session_issuer");
+
+		TraceValidationException ex = validateAndCapture(root);
+
+		assertEquals(TraceValidationException.ERROR_INVALID_ASSERTION, ex.getErrorId());
+		assertEquals("missing:trace.session_issuer", ex.getReason());
+	}
+
+	@Test
+	void testValidate_executionStartedMissingSessionId_throwsMissingSessionId() throws IOException {
+		ObjectNode root = executionStarted();
+		remove(root, "trace", "session_id");
+
+		TraceValidationException ex = validateAndCapture(root);
+
+		assertEquals("missing:trace.session_id", ex.getReason());
+	}
+
+	@Test
+	void testValidate_executionStartedMissingSessionIssuer_throwsMissingSessionIssuer() throws IOException {
+		ObjectNode root = executionStarted();
+		remove(root, "trace", "session_issuer");
+
+		TraceValidationException ex = validateAndCapture(root);
+
+		assertEquals("missing:trace.session_issuer", ex.getReason());
+	}
+
+	@Test
+	void testValidate_executionStartedWithBothPairs_accepted() throws IOException {
+		ParsedAssertion assertion = assertionOf(executionStarted());
+
+		validator.validate(assertion);
+
+		assertEquals("EXECUTION_STARTED", assertion.getEventKind());
+		assertEquals("exec-01JABCXYZQK8P5N9F2C7R3T4V6", assertion.getTraceExecutionId());
+		assertEquals("7f3c9a", assertion.getSessionId());
+		assertEquals("https://idp.example.org", assertion.getSessionIssuer());
+	}
+
+	@Test
+	void testValidate_executionStartedWithoutExecutionPair_throwsMissingExecutionId() throws IOException {
+		ObjectNode root = executionStarted();
+		remove(root, "trace", "trace_execution_id");
+		remove(root, "trace", "execution_authority");
+
+		TraceValidationException ex = validateAndCapture(root);
+
+		assertEquals("missing:trace.trace_execution_id", ex.getReason());
+	}
+
+	@Test
+	void testValidate_executionStartedOnlyExecutionId_throwsMissingExecutionAuthority() throws IOException {
+		ObjectNode root = executionStarted();
+		remove(root, "trace", "execution_authority");
+
+		TraceValidationException ex = validateAndCapture(root);
+
+		assertEquals("missing:trace.execution_authority", ex.getReason());
+	}
+
+	@ParameterizedTest
+	@ValueSource(strings = { "authentication_event_valid.json", "execution_started_valid.json" })
+	void testValidate_newKindSessionIdAtLimit_accepted(String fixture) throws IOException {
+		ObjectNode root = loadFixture(fixture);
+		set(root, TextNode.valueOf("s".repeat(255)), "trace", "session_id");
+		ParsedAssertion assertion = assertionOf(root);
+
+		validator.validate(assertion);
+
+		assertEquals(255, assertion.getSessionId().length());
+	}
+
+	@ParameterizedTest
+	@ValueSource(strings = { "authentication_event_valid.json", "execution_started_valid.json" })
+	void testValidate_newKindSessionIdTooLong_throwsLength(String fixture) throws IOException {
+		ObjectNode root = loadFixture(fixture);
+		set(root, TextNode.valueOf("s".repeat(256)), "trace", "session_id");
+
+		TraceValidationException ex = validateAndCapture(root);
+
+		assertEquals(TraceValidationException.ERROR_INVALID_ASSERTION, ex.getErrorId());
+		assertEquals("length:trace.session_id", ex.getReason());
+	}
+
+	@ParameterizedTest
+	@ValueSource(strings = { "authentication_event_valid.json", "execution_started_valid.json" })
+	void testValidate_newKindSessionIssuerNotCanonical_throwsInvalid(String fixture) throws IOException {
+		ObjectNode root = loadFixture(fixture);
+		set(root, TextNode.valueOf("http://idp.example.org"), "trace", "session_issuer");
+
+		TraceValidationException ex = validateAndCapture(root);
+
+		assertEquals("invalid:trace.session_issuer", ex.getReason());
+	}
+
+	@ParameterizedTest
+	@ValueSource(strings = { "authentication_event_valid.json", "execution_started_valid.json" })
+	void testValidate_newKindSessionIdEmpty_throwsEmpty(String fixture) throws IOException {
+		ObjectNode root = loadFixture(fixture);
+		set(root, TextNode.valueOf(""), "trace", "session_id");
+
+		TraceValidationException ex = validateAndCapture(root);
+
+		assertEquals("empty:trace.session_id", ex.getReason());
+	}
+
+	@ParameterizedTest
+	@ValueSource(strings = { "AUTHORIZATION_DECISION", "CAPABILITY_INVOKED", "RUNTIME_EFFECT" })
+	void testValidate_mvpKindWithoutExecutionPair_stillRejected(String kind) throws IOException {
+		ObjectNode root = loadFixture();
+		set(root, TextNode.valueOf(kind), "trace", "event_kind");
+		remove(root, "trace", "trace_execution_id");
+		remove(root, "trace", "execution_authority");
+
+		TraceValidationException ex = validateAndCapture(root);
+
+		assertEquals(TraceValidationException.ERROR_INVALID_ASSERTION, ex.getErrorId());
+		assertEquals("missing:trace.trace_execution_id", ex.getReason());
+	}
+
+	@ParameterizedTest
+	@ValueSource(strings = { "AUTHORIZATION_DECISION", "CAPABILITY_INVOKED", "RUNTIME_EFFECT" })
+	void testValidate_mvpKindWithoutSessionPair_accepted(String kind) throws IOException {
+		ObjectNode root = loadFixture();
+		set(root, TextNode.valueOf(kind), "trace", "event_kind");
+		ParsedAssertion assertion = assertionOf(root);
+
+		validator.validate(assertion);
+
+		assertNull(assertion.getSessionId());
+		assertNull(assertion.getSessionIssuer());
+	}
+
+	@Test
+	void testValidate_mvpKindSessionIdLongerThanExecutionIdLimit_throwsLength() throws IOException {
+		ObjectNode root = loadFixture();
+		set(root, TextNode.valueOf("s".repeat(256)), "trace", "session_id");
+		set(root, TextNode.valueOf("https://idp.example.org"), "trace", "session_issuer");
+		ParsedAssertion assertion = assertionOf(root);
+
+		TraceValidationException ex = assertThrows(TraceValidationException.class, () -> validator.validate(assertion));
+
+		assertEquals("length:trace.session_id", ex.getReason());
+	}
+
+	@Test
+	void testValidate_mvpKindSessionIdAtExecutionIdLimit_accepted() throws IOException {
+		ObjectNode root = loadFixture();
+		set(root, TextNode.valueOf("s".repeat(255)), "trace", "session_id");
+		set(root, TextNode.valueOf("https://idp.example.org"), "trace", "session_issuer");
+		ParsedAssertion assertion = assertionOf(root);
+
+		validator.validate(assertion);
+
+		assertEquals(255, assertion.getSessionId().length());
+		assertEquals("https://idp.example.org", assertion.getSessionIssuer());
+	}
+
+	@Test
+	void testValidate_mvpKindSessionIdWithoutIssuer_stillThrowsMissingIssuer() throws IOException {
+		ObjectNode root = loadFixture();
+		set(root, TextNode.valueOf("7f3c9a"), "trace", "session_id");
+
+		TraceValidationException ex = validateAndCapture(root);
+
+		assertEquals("missing:trace.session_issuer", ex.getReason());
+	}
+
+	// -- FIDO_CEREMONY: session-scoped like AUTHENTICATION_EVENT ---------------------------------
+
+	private static ObjectNode fidoCeremony() throws IOException {
+		return loadFixture("fido_ceremony_valid.json");
+	}
+
+	@Test
+	void testValidate_fidoCeremonySessionPairWithoutExecutionPair_accepted() throws IOException {
+		ParsedAssertion assertion = assertionOf(fidoCeremony());
+
+		validator.validate(assertion);
+
+		assertEquals(TraceConstants.EVENT_KIND_FIDO_CEREMONY, assertion.getEventKind());
+		assertNull(assertion.getTraceExecutionId());
+		assertNull(assertion.getExecutionAuthority());
+		assertNull(assertion.getSubject());
+		assertEquals("sess-1", assertion.getSessionId());
+		assertEquals("https://issuer.example.com", assertion.getSessionIssuer());
+		assertEquals(assertion.getProducer(), assertion.getProducerChain().getProducerInstanceId());
+	}
+
+	@Test
+	void testValidate_fidoCeremonyWithExecutionPairAndSessionPair_accepted() throws IOException {
+		ObjectNode root = fidoCeremony();
+		addExecutionPair(root);
+		ParsedAssertion assertion = assertionOf(root);
+
+		validator.validate(assertion);
+
+		assertEquals("exec-1", assertion.getTraceExecutionId());
+		assertEquals("spiffe://example.org/agent/planner", assertion.getExecutionAuthority());
+		assertEquals("sess-1", assertion.getSessionId());
+	}
+
+	@Test
+	void testValidate_fidoCeremonyOnlyExecutionId_throwsMissingExecutionAuthority() throws IOException {
+		ObjectNode root = fidoCeremony();
+		set(root, TextNode.valueOf("exec-1"), "trace", "trace_execution_id");
+
+		TraceValidationException ex = validateAndCapture(root);
+
+		assertEquals(TraceValidationException.ERROR_INVALID_ASSERTION, ex.getErrorId());
+		assertEquals("missing:trace.execution_authority", ex.getReason());
+	}
+
+	@Test
+	void testValidate_fidoCeremonyOnlyExecutionAuthority_throwsMissingExecutionId() throws IOException {
+		ObjectNode root = fidoCeremony();
+		set(root, TextNode.valueOf("spiffe://example.org/agent/planner"), "trace", "execution_authority");
+
+		TraceValidationException ex = validateAndCapture(root);
+
+		assertEquals(TraceValidationException.ERROR_INVALID_ASSERTION, ex.getErrorId());
+		assertEquals("missing:trace.trace_execution_id", ex.getReason());
+	}
+
+	@ParameterizedTest
+	@ValueSource(strings = { "session_id", "session_issuer" })
+	void testValidate_fidoCeremonyMissingSessionMember_throwsMissing(String member) throws IOException {
+		ObjectNode root = fidoCeremony();
+		remove(root, "trace", member);
+
+		TraceValidationException ex = validateAndCapture(root);
+
+		assertEquals(TraceValidationException.ERROR_INVALID_ASSERTION, ex.getErrorId());
+		assertEquals("missing:trace." + member, ex.getReason());
+	}
+
+	@Test
+	void testValidate_fidoCeremonyWithoutSessionPair_throwsMissingSessionId() throws IOException {
+		ObjectNode root = fidoCeremony();
+		remove(root, "trace", "session_id");
+		remove(root, "trace", "session_issuer");
+
+		TraceValidationException ex = validateAndCapture(root);
+
+		assertEquals("missing:trace.session_id", ex.getReason());
+	}
+
+	@Test
+	void testValidate_fidoCeremonySessionIdAtLimit_accepted() throws IOException {
+		ObjectNode root = fidoCeremony();
+		set(root, TextNode.valueOf("s".repeat(255)), "trace", "session_id");
+		ParsedAssertion assertion = assertionOf(root);
+
+		validator.validate(assertion);
+
+		assertEquals(255, assertion.getSessionId().length());
+	}
+
+	@Test
+	void testValidate_fidoCeremonySessionIdTooLong_throwsLength() throws IOException {
+		ObjectNode root = fidoCeremony();
+		set(root, TextNode.valueOf("s".repeat(256)), "trace", "session_id");
+
+		TraceValidationException ex = validateAndCapture(root);
+
+		assertEquals(TraceValidationException.ERROR_INVALID_ASSERTION, ex.getErrorId());
+		assertEquals("length:trace.session_id", ex.getReason());
+	}
+
+	@Test
+	void testValidate_fidoCeremonySessionIdEmpty_throwsEmpty() throws IOException {
+		ObjectNode root = fidoCeremony();
+		set(root, TextNode.valueOf(""), "trace", "session_id");
+
+		TraceValidationException ex = validateAndCapture(root);
+
+		assertEquals("empty:trace.session_id", ex.getReason());
+	}
+
+	@ParameterizedTest
+	@ValueSource(strings = { "http://issuer.example.com", "issuer.example.com" })
+	void testValidate_fidoCeremonySessionIssuerNotCanonical_throwsInvalid(String issuer) throws IOException {
+		ObjectNode root = fidoCeremony();
+		set(root, TextNode.valueOf(issuer), "trace", "session_issuer");
+
+		TraceValidationException ex = validateAndCapture(root);
+
+		assertEquals("invalid:trace.session_issuer", ex.getReason());
 	}
 
 }

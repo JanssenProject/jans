@@ -12,7 +12,6 @@ import io.jans.configapi.model.configuration.ApiAppConfiguration;
 import io.jans.configapi.model.configuration.AssetDirMapping;
 import io.jans.configapi.model.configuration.AssetMgtConfiguration;
 import io.jans.configapi.util.ApiConstants;
-import io.jans.configapi.util.AuthUtil;
 import io.jans.model.SearchRequest;
 import io.jans.orm.model.PagedResult;
 import io.jans.orm.model.SortOrder;
@@ -26,11 +25,8 @@ import io.jans.util.exception.InvalidConfigurationException;
 import io.jans.service.document.store.service.DocumentStoreService;
 
 import java.io.ByteArrayInputStream;
-import java.io.ByteArrayOutputStream;
 import java.io.File;
-import java.io.IOException;
 import java.io.InputStream;
-import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -42,7 +38,6 @@ import jakarta.inject.Inject;
 import jakarta.inject.Named;
 import jakarta.ws.rs.NotFoundException;
 import jakarta.ws.rs.WebApplicationException;
-import org.apache.commons.codec.binary.Base64InputStream;
 import org.apache.commons.io.FilenameUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
@@ -59,9 +54,6 @@ public class AssetService {
     @Inject
     @Named(ApplicationFactory.PERSISTENCE_ENTRY_MANAGER_NAME)
     PersistenceEntryManager persistenceEntryManager;
-
-    @Inject
-    AuthUtil authUtil;
 
     @Inject
     DocumentStoreService documentStoreService;
@@ -176,27 +168,8 @@ public class AssetService {
         // validation
         validateModules(asset);
         validateAssetMetadata(asset);
-        ByteArrayOutputStream bos = null;
         if (documentStream != null) {
             validateFileExtension(asset);
-
-            bos = getByteArrayOutputStream(documentStream);
-            log.trace("Asset ByteArrayOutputStream :{}", bos);
-
-            // get asset
-            try (InputStream is = new Base64InputStream(getInputStream(bos), true)) {
-                asset = setAssetContent(asset, is);
-            }
-        }
-
-        if (isUpdate && documentStream == null) {
-            // update request without asset file, get the existing asset content from DB
-            Document existingDoc = getAssetByInum(asset.getInum());
-            if (existingDoc == null) {
-                throw new InvalidAttributeException("Asset with inum '" + asset.getInum() + "' does not exist!!!");
-            } else {
-                asset.setDocument(existingDoc.getDocument());
-            }
         }
 
         // update asset revision
@@ -204,21 +177,28 @@ public class AssetService {
 
         // save asset in DB store
         String inum = asset.getInum();
-        log.trace("inum of asset to be saved is:{}", inum);
-        if (StringUtils.isBlank(inum)) {
-            inum = dbDocumentService.generateInumForNewDocument();
-            asset.setInum(inum);
-            String dn = "inum=" + asset.getInum() + ",ou=document,o=jans";
-            asset.setDn(dn);
-            log.info("As inum is blank create new asset with inum:{}", inum);
-            dbDocumentService.addDocument(asset);
+        boolean newAsset = StringUtils.isBlank(inum) && !isUpdate;
+        if (newAsset) {
+            asset.setInum(dbDocumentService.generateInumForNewDocument());
+            asset.setDn(dbDocumentService.getDnForDocument(asset.getInum()));
         } else {
-            log.info("Inum is not blank hence update existing asset with inum :{}", inum);
             Document existingAsset = getAssetByInum(inum);
             if (existingAsset == null) {
                 throw new InvalidAttributeException("Asset with inum '" + inum + "' does not exist!!!");
             }
             asset.setDn(existingAsset.getDn());
+            if (documentStream == null) {
+                asset.setDocument(existingAsset.getDocument());
+                asset.setBinaryDocument(existingAsset.getBinaryDocument());
+            }
+        }
+        if (documentStream != null) {
+            dbDocumentService.setBinaryContent(asset, documentStream.readAllBytes());
+        }
+
+        if (newAsset) {
+            dbDocumentService.addDocument(asset);
+        } else {
             dbDocumentService.updateDocument(asset);
         }
 
@@ -248,7 +228,7 @@ public class AssetService {
 
         // copy assets on server
         for (Document asset : assets) {
-            InputStream in = this.readDocumentAsStream(asset.getFileName(), asset.getDocument());
+            InputStream in = readDocumentAsStream(asset);
             if (in == null) {
                 sb.append("Asset file for service{" + serviceName + "} is blank");
             }
@@ -341,27 +321,12 @@ public class AssetService {
         if (asset == null) {
             throw new InvalidAttributeException(" Asset object is null!!!");
         }
-        return readDocumentAsStream(asset.getFileName(), asset.getDocument());
-
-    }
-    
-    /* Helper methods */
-
-    private Document setAssetContent(Document asset, InputStream documentStream) throws IOException {
-        log.info(" Set asset content - asset:{}, documentStream:{}", asset, documentStream);
-        if (asset == null) {
-            throw new InvalidAttributeException(" Asset object is null!!!");
+        byte[] content = asset.readBinaryContent();
+        if (content == null || content.length == 0) {
+            log.error("Asset file name '{}' is empty", asset.getFileName());
+            return null;
         }
-
-        if (documentStream == null) {
-            throw new InvalidAttributeException(" Asset data stream is null!!!");
-        }
-
-        String documentContent = new String(documentStream.readAllBytes(), StandardCharsets.UTF_8);
-        asset.setDocument(documentContent);
-
-        log.info("Successfully updated asset");
-        return asset;
+        return new ByteArrayInputStream(content);
     }
 
     private Document updateRevision(Document asset, boolean isUpdate) {
@@ -404,14 +369,6 @@ public class AssetService {
                 asset.getFileName());
 
         return asset;
-    }
-
-    private ByteArrayOutputStream getByteArrayOutputStream(InputStream input) throws IOException {
-        return authUtil.getByteArrayOutputStream(input);
-    }
-
-    private InputStream getInputStream(ByteArrayOutputStream bos) {
-        return authUtil.getInputStream(bos);
     }
 
     private String getFileExtension(String fileName) {
@@ -580,16 +537,6 @@ public class AssetService {
         }
     }
 
-    private InputStream readDocumentAsStream(String name, String assetContent) {
-        log.debug("Asset name:{} assetContent: '{}'", name, assetContent);
-
-        if (StringUtils.isBlank(assetContent)) {
-            log.error("Asset file name '{}' is empty", name);
-            return null;
-        }
-        return new ByteArrayInputStream(assetContent.getBytes());
-    }
-    
     private boolean validateAssetMgtConfiguration() {        
         log.debug("AssetMgtConfiguration():{}", this.getAssetMgtConfiguration());
         return (this.getAssetMgtConfiguration() == null

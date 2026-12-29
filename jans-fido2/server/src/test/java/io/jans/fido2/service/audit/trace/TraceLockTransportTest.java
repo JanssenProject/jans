@@ -9,6 +9,7 @@ package io.jans.fido2.service.audit.trace;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -16,8 +17,10 @@ import static org.mockito.Mockito.when;
 
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.atomic.AtomicReference;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -107,7 +110,7 @@ class TraceLockTransportTest {
 	void deliver_ifLockAccepts_returnsAcceptedAfterOneAttempt() {
 		responses.add(status(202));
 
-		assertEquals(TraceLockTransport.Outcome.ACCEPTED, transport.deliver(RECORD));
+		assertEquals(TraceLockTransport.Outcome.ACCEPTED, transport.deliver(RECORD, identity()));
 		assertEquals(1, postCalls);
 		assertEquals(List.of(), sleeps);
 		assertEquals("trace-token", tokensSeen.get(0));
@@ -118,7 +121,7 @@ class TraceLockTransportTest {
 		responses.add(status(503));
 		responses.add(status(202));
 
-		assertEquals(TraceLockTransport.Outcome.ACCEPTED, transport.deliver(RECORD));
+		assertEquals(TraceLockTransport.Outcome.ACCEPTED, transport.deliver(RECORD, identity()));
 		assertEquals(2, postCalls);
 		assertEquals(List.of(1_000L), sleeps);
 	}
@@ -127,7 +130,7 @@ class TraceLockTransportTest {
 	void deliver_ifClientRejects_doesNotRetry() {
 		responses.add(status(400));
 
-		assertEquals(TraceLockTransport.Outcome.REJECTED, transport.deliver(RECORD));
+		assertEquals(TraceLockTransport.Outcome.REJECTED, transport.deliver(RECORD, identity()));
 		assertEquals(1, postCalls);
 		assertEquals(List.of(), sleeps);
 	}
@@ -136,7 +139,7 @@ class TraceLockTransportTest {
 	void deliver_ifConflict_isRejectedNotRetried() {
 		responses.add(status(409));
 
-		assertEquals(TraceLockTransport.Outcome.REJECTED, transport.deliver(RECORD));
+		assertEquals(TraceLockTransport.Outcome.REJECTED, transport.deliver(RECORD, identity()));
 		assertEquals(1, postCalls);
 	}
 
@@ -144,7 +147,7 @@ class TraceLockTransportTest {
 	void deliver_ifNestedBodySaysNotRetryable_rejectsEvenOnServerError() {
 		responses.add(status(503, null, "{\"error\":{\"retryable\":false}}"));
 
-		assertEquals(TraceLockTransport.Outcome.REJECTED, transport.deliver(RECORD));
+		assertEquals(TraceLockTransport.Outcome.REJECTED, transport.deliver(RECORD, identity()));
 		assertEquals(1, postCalls);
 	}
 
@@ -153,7 +156,7 @@ class TraceLockTransportTest {
 		responses.add(status(400, null, "{\"error\":{\"retryable\":true}}"));
 		responses.add(status(202));
 
-		assertEquals(TraceLockTransport.Outcome.ACCEPTED, transport.deliver(RECORD));
+		assertEquals(TraceLockTransport.Outcome.ACCEPTED, transport.deliver(RECORD, identity()));
 		assertEquals(2, postCalls);
 	}
 
@@ -162,7 +165,7 @@ class TraceLockTransportTest {
 		responses.add(status(400, null, "{\"retryable\":true,\"error\":{\"code\":\"temporarily_unavailable\"}}"));
 		responses.add(status(202));
 
-		assertEquals(TraceLockTransport.Outcome.ACCEPTED, transport.deliver(RECORD));
+		assertEquals(TraceLockTransport.Outcome.ACCEPTED, transport.deliver(RECORD, identity()));
 		assertEquals(2, postCalls);
 	}
 
@@ -170,7 +173,7 @@ class TraceLockTransportTest {
 	void deliver_ifTopLevelRetryableIsFalseOnServerError_rejects() {
 		responses.add(status(503, null, "{\"retryable\":false,\"error\":{\"code\":\"collector_unavailable\"}}"));
 
-		assertEquals(TraceLockTransport.Outcome.REJECTED, transport.deliver(RECORD));
+		assertEquals(TraceLockTransport.Outcome.REJECTED, transport.deliver(RECORD, identity()));
 		assertEquals(1, postCalls);
 	}
 
@@ -180,7 +183,7 @@ class TraceLockTransportTest {
 			responses.add(status(429));
 		}
 
-		assertEquals(TraceLockTransport.Outcome.EXHAUSTED, transport.deliver(RECORD));
+		assertEquals(TraceLockTransport.Outcome.EXHAUSTED, transport.deliver(RECORD, identity()));
 		assertEquals(TraceLockTransport.MAX_ATTEMPTS, postCalls);
 		assertEquals(List.of(1_000L, 2_000L, 4_000L, 8_000L), sleeps);
 	}
@@ -190,7 +193,7 @@ class TraceLockTransportTest {
 		responses.add(status(429, "3"));
 		responses.add(status(202));
 
-		assertEquals(TraceLockTransport.Outcome.ACCEPTED, transport.deliver(RECORD));
+		assertEquals(TraceLockTransport.Outcome.ACCEPTED, transport.deliver(RECORD, identity()));
 		assertEquals(List.of(3_000L), sleeps);
 	}
 
@@ -198,7 +201,7 @@ class TraceLockTransportTest {
 	void deliver_ifRetryAfterBeyondCap_givesUpWithoutWaiting() {
 		responses.add(status(429, "3600"));
 
-		assertEquals(TraceLockTransport.Outcome.EXHAUSTED, transport.deliver(RECORD));
+		assertEquals(TraceLockTransport.Outcome.EXHAUSTED, transport.deliver(RECORD, identity()));
 		assertEquals(1, postCalls);
 		assertEquals(List.of(), sleeps);
 	}
@@ -208,7 +211,7 @@ class TraceLockTransportTest {
 		scriptedFailures.add(new ProcessingException("connection reset"));
 		responses.add(status(202));
 
-		assertEquals(TraceLockTransport.Outcome.ACCEPTED, transport.deliver(RECORD));
+		assertEquals(TraceLockTransport.Outcome.ACCEPTED, transport.deliver(RECORD, identity()));
 		assertEquals(2, postCalls);
 		assertEquals(List.of(1_000L), sleeps);
 	}
@@ -219,7 +222,7 @@ class TraceLockTransportTest {
 		responses.add(status(503));
 		responses.add(status(202));
 
-		assertEquals(TraceLockTransport.Outcome.ACCEPTED, transport.deliver(RECORD));
+		assertEquals(TraceLockTransport.Outcome.ACCEPTED, transport.deliver(RECORD, identity()));
 		assertEquals(List.of(0L), sleeps);
 	}
 
@@ -228,7 +231,7 @@ class TraceLockTransportTest {
 		when(lockAuditTokenService.getTraceAccessToken(any(), any(), any())).thenReturn(null, "trace-token");
 		responses.add(status(202));
 
-		assertEquals(TraceLockTransport.Outcome.ACCEPTED, transport.deliver(RECORD));
+		assertEquals(TraceLockTransport.Outcome.ACCEPTED, transport.deliver(RECORD, identity()));
 		assertEquals(1, postCalls);
 	}
 
@@ -241,7 +244,7 @@ class TraceLockTransportTest {
 			transport.onConfigurationReloading(null);
 		};
 
-		assertEquals(TraceLockTransport.Outcome.NOT_CONFIGURED, transport.deliver(RECORD));
+		assertEquals(TraceLockTransport.Outcome.NOT_CONFIGURED, transport.deliver(RECORD, identity()));
 		assertEquals(1, postCalls);
 	}
 
@@ -251,7 +254,7 @@ class TraceLockTransportTest {
 		responses.add(status(202));
 		transport.sleeper = millis -> transport.onConfigurationReloading(null);
 
-		assertEquals(TraceLockTransport.Outcome.NOT_CONFIGURED, transport.deliver(RECORD));
+		assertEquals(TraceLockTransport.Outcome.NOT_CONFIGURED, transport.deliver(RECORD, identity()));
 		assertEquals(0, postCalls);
 		verify(lockAuditTokenService, times(1)).getTraceAccessToken(any(), any(), any());
 	}
@@ -268,7 +271,7 @@ class TraceLockTransportTest {
 			when(appConfiguration.getIssuer()).thenReturn("https://other-issuer.example.com");
 		};
 
-		assertEquals(TraceLockTransport.Outcome.ACCEPTED, transport.deliver(RECORD));
+		assertEquals(TraceLockTransport.Outcome.ACCEPTED, transport.deliver(RECORD, identity()));
 		assertEquals(List.of(ENDPOINT, ENDPOINT), endpointsSeen);
 		verify(lockAuditTokenService, times(2)).getTraceAccessToken(ISSUER, "client-a", "enc-a");
 	}
@@ -277,7 +280,7 @@ class TraceLockTransportTest {
 	void deliver_ifEndpointMissing_sendsNothing() {
 		fido2Configuration.setFido2TraceEndpoint(null);
 
-		assertEquals(TraceLockTransport.Outcome.NOT_CONFIGURED, transport.deliver(RECORD));
+		assertEquals(TraceLockTransport.Outcome.NOT_CONFIGURED, transport.deliver(RECORD, identity()));
 		assertEquals(0, postCalls);
 	}
 
@@ -285,7 +288,7 @@ class TraceLockTransportTest {
 	void deliver_ifEndpointIsPlainHttp_sendsNothing() {
 		fido2Configuration.setFido2TraceEndpoint("http://lock.example.com/api/v1/audit/trace");
 
-		assertEquals(TraceLockTransport.Outcome.NOT_CONFIGURED, transport.deliver(RECORD));
+		assertEquals(TraceLockTransport.Outcome.NOT_CONFIGURED, transport.deliver(RECORD, identity()));
 		assertEquals(0, postCalls);
 	}
 
@@ -325,5 +328,117 @@ class TraceLockTransportTest {
 		assertEquals(Optional.of(false), TraceLockTransport.declaredRetryable("{\"error\":{\"retryable\":false}}"));
 		assertEquals(Optional.of(true), TraceLockTransport.declaredRetryable("{\"retryable\":true}"));
 		assertEquals(Optional.of(false), TraceLockTransport.declaredRetryable("{\"retryable\":true,\"error\":{\"retryable\":false}}"));
+	}
+
+	/** A 401 means the trace token was rejected: it must be dropped, and the record retried with a new one. */
+	@Test
+	void deliver_ifLockAnswers401_invalidatesTheTokenAndRetriesWithTheReplacement() {
+		// Like the real cache: the old token is served until it is invalidated.
+		AtomicReference<String> currentToken = new AtomicReference<>("revoked-token");
+		when(lockAuditTokenService.getTraceAccessToken(any(), any(), any())).thenAnswer(inv -> currentToken.get());
+		doAnswer(inv -> {
+			currentToken.set("replacement-token");
+			return null;
+		}).when(lockAuditTokenService).invalidateTraceAccessToken();
+		responses.add(status(401));
+		responses.add(status(202));
+
+		assertEquals(TraceLockTransport.Outcome.ACCEPTED, transport.deliver(RECORD, identity()));
+		assertEquals(List.of("revoked-token", "replacement-token"), tokensSeen);
+		assertEquals(List.of(1_000L), sleeps);
+		verify(lockAuditTokenService).invalidateTraceAccessToken();
+	}
+
+	@Test
+	void deliver_ifLockAnswers401WithRetryAfter_waitsForRetryAfter() {
+		responses.add(status(401, "60", "{\"retryable\":true}"));
+		responses.add(status(202));
+
+		assertEquals(TraceLockTransport.Outcome.ACCEPTED, transport.deliver(RECORD, identity()));
+		assertEquals(List.of(60_000L), sleeps);
+		verify(lockAuditTokenService).invalidateTraceAccessToken();
+	}
+
+	@Test
+	void deliver_ifLockAnswers401WithRetryAfterBeyondCap_invalidatesTheTokenAndGivesUp() {
+		responses.add(status(401, "3600"));
+
+		assertEquals(TraceLockTransport.Outcome.EXHAUSTED, transport.deliver(RECORD, identity()));
+		assertEquals(1, postCalls);
+		assertEquals(List.of(), sleeps);
+		verify(lockAuditTokenService).invalidateTraceAccessToken();
+	}
+
+	/** An explicit {@code retryable: false} wins over the 401 default, but the rejected token is still dropped. */
+	@Test
+	void deliver_ifLockAnswers401NotRetryable_invalidatesTheTokenAndRejects() {
+		responses.add(status(401, null, "{\"retryable\":false}"));
+
+		assertEquals(TraceLockTransport.Outcome.REJECTED, transport.deliver(RECORD, identity()));
+		assertEquals(1, postCalls);
+		assertEquals(List.of(), sleeps);
+		verify(lockAuditTokenService).invalidateTraceAccessToken();
+	}
+
+	private List<String> identity() {
+		return TraceEmitter.deliveryIdentity(fido2Configuration, ISSUER);
+	}
+
+	/**
+	 * The identity a record is signed under, written out by hand (issuer, producer ID, endpoint, keystore path,
+	 * keystore alias, Lock client ID, Lock client secret) so these tests do not depend on the helper under test.
+	 */
+	private static List<String> expectedIdentity() {
+		return Arrays.asList(ISSUER, null, ENDPOINT, null, null, "client-a", "enc-a");
+	}
+
+	private void assertSendsNothingWhenSignedUnder(int fieldIndex, String otherValue) {
+		List<String> signedUnder = new ArrayList<>(expectedIdentity());
+		signedUnder.set(fieldIndex, otherValue);
+
+		assertEquals(TraceLockTransport.Outcome.NOT_CONFIGURED, transport.deliver(RECORD, signedUnder));
+		assertEquals(0, postCalls);
+	}
+
+	@Test
+	void deliver_ifSignedUnderTheSameSettings_delivers() {
+		responses.add(status(202));
+		assertEquals(TraceLockTransport.Outcome.ACCEPTED, transport.deliver(RECORD, expectedIdentity()));
+		assertEquals(1, postCalls);
+	}
+
+	@Test
+	void deliver_ifIssuerDiffers_sendsNothing() {
+		assertSendsNothingWhenSignedUnder(0, "https://other-issuer.example.com");
+	}
+
+	@Test
+	void deliver_ifProducerIdDiffers_sendsNothing() {
+		assertSendsNothingWhenSignedUnder(1, "fido-node-9");
+	}
+
+	@Test
+	void deliver_ifEndpointDiffers_sendsNothing() {
+		assertSendsNothingWhenSignedUnder(2, "https://other.example.com/api/v1/audit/trace");
+	}
+
+	@Test
+	void deliver_ifKeyStorePathDiffers_sendsNothing() {
+		assertSendsNothingWhenSignedUnder(3, "/other/keystore.bcfks");
+	}
+
+	@Test
+	void deliver_ifKeyAliasDiffers_sendsNothing() {
+		assertSendsNothingWhenSignedUnder(4, "other-alias");
+	}
+
+	@Test
+	void deliver_ifLockClientIdDiffers_sendsNothing() {
+		assertSendsNothingWhenSignedUnder(5, "client-b");
+	}
+
+	@Test
+	void deliver_ifLockClientSecretDiffers_sendsNothing() {
+		assertSendsNothingWhenSignedUnder(6, "enc-b");
 	}
 }

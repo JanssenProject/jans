@@ -1,0 +1,2 @@
+-r ../../automation/requirements.txt
+setuptools==84.2.1

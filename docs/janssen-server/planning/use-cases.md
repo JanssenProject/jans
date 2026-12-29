@@ -8,7 +8,7 @@ tags:
 
 ## Browser Single Sign-On (B-SS0)
 
-Web browser SSO is one of the main use cases for Janssen. The OpenID Connect
+Web browser SSO is one of the main use cases for Janssen Server. The OpenID Connect
 interfaces of the Auth Server provide the identity layer that manages
 authentication and B-SSO. Auth Server tracks web browser sessions via a cookie.
 An end user may actually have several active sessions, although only one session is
@@ -46,8 +46,8 @@ square-peg situation. But with that said, Auth Server supports it.
 ## API Access Management
 
 Janssen Auth Server is frequently used to issue access tokens to authenticate
-software clients that needs to call an API. The [OAuth WG](https://datatracker.ietf.org/group/oauth/documents/) has published many useful
-specifications about how to do this securely, and Janssen implements [many](../auth-server/README.md#supported-standards) of
+software clients that need to call an API. The [OAuth WG](https://datatracker.ietf.org/group/oauth/documents/) has published many useful
+specifications about how to do this securely, and Janssen Server implements [many](../auth-server/README.md#supported-standards) of
 these RFCs and drafts. In OAuth parlance, Jans Auth Server is the Authorization
 Server; and Jans Client API is a service that helps clients with advanced
 features like MTLS and private key authentication. As OAuth scopes are frequently
@@ -104,7 +104,7 @@ platforms that will enable you to do so.
 This could really be covered under the MFA section. But it's not uncommon that
 as part of an authentication workflow, Auth Server may redirect you to an
 external identity provider, which then sends you back to Auth Server with
-some kind of reference id or assertion. Out of the box, Jans supports the top
+some kind of reference id or assertion. Out of the box, Janssen Server supports the top
 three social sites: Google, Apple, and Facebook (which account for 80% of social
 login). But of course, you can implement any social login using an Agama project.
 
@@ -118,7 +118,7 @@ what's happening: [prompt=create](https://github.com/JanssenProject/jans/issues/
 As we're just displaying a series of web pages, we can display a registration
 form, process the form (with some kind of remote identity proofing?), send an email,
 SMS, Telegram messages, or whatever. Also, frequently social login is tied to
-registration--the first time you login with an external IDP, Auth Server creates
+registration--the first time you log in with an external IDP, Auth Server creates
 an account on the fly with the user claims sent by the remote IDP.
 
 ## Authorization

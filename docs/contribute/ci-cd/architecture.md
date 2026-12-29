@@ -16,7 +16,7 @@ Workflows are named `<domain>-<purpose>.yml` with a matching `name:` field:
 
 | Prefix | Purpose |
 |---|---|
-| `build-` | produce/publish artifacts (Maven, containers, packages, docs, sandbox) |
+| `build-` | produce/publish artifacts (Maven, containers, packages, docs) |
 | `test-` | acceptance/integration/unit tests |
 | `scan-` | security & quality scanning (CodeQL, Scorecard, Dependency Review, SBOM, CBOM, pen-test) |
 | `release-` | release orchestration (bump/tag, backport, crates.io) |
@@ -73,4 +73,3 @@ against them, so that run is the signal to publish the provider. See
 - `test-terraform-provider.yml` and `scan-pentest.yml` — bring up the prebuilt AIO
   compose stack (consul+vault+traefik+DB+AIO) on the runner.
 - `test-tf-authz-*` — start the demo OPA via the shared `.github/actions/opa-up` composite action.
-- `build-sandbox.yml` — provisions a developer DigitalOcean VM via easycloud.

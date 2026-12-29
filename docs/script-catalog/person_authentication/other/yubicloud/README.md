@@ -8,9 +8,9 @@ password, Yubico's YubiKey OTP will be taken in as password.
 
 This script uses the Yubicloud Service by Yubico for validation of the OTP.
 
-Here are the steps required to setup the Yubico OTP as password.
+Here are the steps required to set up the Yubico OTP as password.
 
-    1. Setup a custom attribute named the `yubikeyId`.  Add this attribute the
+    1. Set up a custom attribute named the `yubikeyId`.  Add this attribute the
        users who have to be authenticated via this method. Store the public part
        of the Yubikey Idendity (usually the first 12 chars of OTP) in this
        attribute against each user. This matches the user against the key.

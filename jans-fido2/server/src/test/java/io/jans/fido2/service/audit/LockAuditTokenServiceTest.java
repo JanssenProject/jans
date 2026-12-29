@@ -11,6 +11,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.MockedConstruction;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
@@ -21,6 +22,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.concurrent.atomic.AtomicReference;
 
+import io.jans.as.client.TokenClient;
 import io.jans.as.client.TokenResponse;
 import io.jans.fido2.model.conf.AppConfiguration;
 import io.jans.fido2.model.conf.Fido2Configuration;
@@ -30,6 +32,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.mockConstruction;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
@@ -197,5 +200,49 @@ class LockAuditTokenServiceTest {
 
 		assertEquals("cached-token-xyz", accessToken);
 		verifyNoInteractions(appConfiguration, encryptionService, log);
+	}
+
+	/**
+	 * Invalidation must drop the trace.write token, so a replacement is requested, and leave the separate
+	 * log.write cache alone. {@code TokenClient} construction is mocked in place of a live token endpoint.
+	 */
+	@Test
+	void invalidateTraceAccessToken_requestsAReplacementAndKeepsTheLogToken() throws Exception {
+		String issuer = "https://issuer.example.com";
+		Instant expiresAt = Instant.now().plusSeconds(60);
+		String key = LockAuditTokenService.credentialsKey(issuer, "client-id", "encrypted-secret");
+		seedCache("cachedTraceToken", new LockAuditTokenService.CachedToken("revoked-token", expiresAt, key));
+		seedCache("cachedToken", new LockAuditTokenService.CachedToken("log-token", expiresAt));
+		setField("cachedTokenEndpoint", issuer + "/token");
+		setField("cachedTokenEndpointIssuer", issuer);
+		when(encryptionService.decrypt("encrypted-secret")).thenReturn("secret");
+		TokenResponse replacement = new TokenResponse();
+		replacement.setStatus(200);
+		replacement.setAccessToken("replacement-token");
+		replacement.setExpiresIn(300);
+
+		try (MockedConstruction<TokenClient> tokenClients = mockConstruction(TokenClient.class, (client, context) ->
+				when(client.execClientCredentialsGrant("https://jans.io/oauth/lock/trace.write", "client-id", "secret")).thenReturn(replacement))) {
+			assertEquals("revoked-token", lockAuditTokenService.getTraceAccessToken(issuer, "client-id", "encrypted-secret"));
+
+			lockAuditTokenService.invalidateTraceAccessToken();
+
+			assertEquals("replacement-token", lockAuditTokenService.getTraceAccessToken(issuer, "client-id", "encrypted-secret"));
+			assertEquals("log-token", lockAuditTokenService.getAccessToken());
+			assertEquals(1, tokenClients.constructed().size());
+		}
+	}
+
+	@SuppressWarnings("unchecked")
+	private void seedCache(String fieldName, LockAuditTokenService.CachedToken token) throws Exception {
+		Field field = LockAuditTokenService.class.getDeclaredField(fieldName);
+		field.setAccessible(true);
+		((AtomicReference<LockAuditTokenService.CachedToken>) field.get(lockAuditTokenService)).set(token);
+	}
+
+	private void setField(String fieldName, String value) throws Exception {
+		Field field = LockAuditTokenService.class.getDeclaredField(fieldName);
+		field.setAccessible(true);
+		field.set(lockAuditTokenService, value);
 	}
 }

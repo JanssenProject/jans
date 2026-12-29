@@ -3,88 +3,53 @@
 //
 // Copyright (c) 2024, Gluu, Inc.
 
-use std::collections::{HashMap, HashSet};
-use std::hash::Hash;
+use std::collections::{BTreeSet, HashMap};
 
-/// Util type to guarantee compile type check
-#[derive(Hash, Eq, PartialEq, Clone)]
-pub(crate) struct IndexKey(pub String);
-
-#[derive(Debug, Hash, Eq, PartialEq, Clone, PartialOrd, Ord)]
-pub(crate) struct ValueKey(pub String);
-
-/// `HashMapIndex` allows to group keys (to origin value) by index key.
-/// And get it efficiently.
+/// Primary keys grouped by index key. Each entry keeps its own index keys, so the
+/// index never needs to look up which keys an entry has.
 pub(super) struct HashMapIndex {
-    buckets: HashMap<IndexKey, HashSet<ValueKey>>,
-    // is used to track what `IndexKey` is used for `ValueKey`
-    index_tracker: HashMap<ValueKey, HashSet<IndexKey>>,
+    /// Sorted, so lookups return entries in key order without sorting.
+    buckets: HashMap<String, BTreeSet<String>>,
 }
 
 impl HashMapIndex {
     pub(super) fn new() -> Self {
         Self {
             buckets: HashMap::new(),
-            index_tracker: HashMap::new(),
         }
     }
 
-    fn add_to_bucket(&mut self, index_key: IndexKey, value_key: ValueKey) {
-        if let Some(bucket) = self.buckets.get_mut(&index_key) {
-            bucket.insert(value_key);
+    pub(super) fn add(&mut self, index_key: &str, key: &str) {
+        if let Some(bucket) = self.buckets.get_mut(index_key) {
+            bucket.insert(key.to_owned());
         } else {
-            let mut bucket = HashSet::new();
-            bucket.insert(value_key);
-            self.buckets.insert(index_key, bucket);
+            self.buckets
+                .insert(index_key.to_owned(), BTreeSet::from([key.to_owned()]));
         }
     }
 
-    fn add_to_index_tracker(&mut self, index_key: IndexKey, value_key: ValueKey) {
-        if let Some(index_tracker) = self.index_tracker.get_mut(&value_key) {
-            index_tracker.insert(index_key);
-        } else {
-            let mut index_tracker = HashSet::new();
-            index_tracker.insert(index_key);
-            self.index_tracker.insert(value_key, index_tracker);
+    /// Removes `key` from the bucket of `index_key`, and the bucket once it is empty.
+    pub(super) fn remove(&mut self, index_key: &str, key: &str) {
+        if let Some(bucket) = self.buckets.get_mut(index_key)
+            && bucket.remove(key)
+            && bucket.is_empty()
+        {
+            self.buckets.remove(index_key);
         }
     }
 
-    /// Add `value_key` to storage by `index_key`
-    pub(super) fn add_key_value(&mut self, index_key: IndexKey, value_key: ValueKey) {
-        self.add_to_index_tracker(index_key.clone(), value_key.clone());
-        self.add_to_bucket(index_key, value_key);
-    }
-
-    /// Get iterator with all elements in the index by `index_key`
-    pub(super) fn get_by_index_key<'a>(
-        &'a self,
-        index_key: &IndexKey,
-    ) -> impl Iterator<Item = &'a ValueKey> {
+    /// Primary keys under `index_key`, in key order.
+    pub(super) fn get(&self, index_key: &str) -> impl Iterator<Item = &String> {
         self.buckets.get(index_key).into_iter().flatten()
     }
 
-    /// Remove `value_key` from the index storage
-    pub(super) fn remove_value_key(&mut self, value_key: &ValueKey) {
-        if let Some(index_keys) = self.index_tracker.get(value_key) {
-            for index_key in index_keys {
-                let empty = if let Some(bucket) = self.buckets.get_mut(index_key) {
-                    bucket.remove(value_key);
-                    bucket.is_empty()
-                } else {
-                    false
-                };
-                if empty {
-                    self.buckets.remove(index_key);
-                }
-            }
-        }
-        self.index_tracker.remove(value_key);
+    /// Removes the bucket of `index_key` and returns its primary keys.
+    pub(super) fn take(&mut self, index_key: &str) -> BTreeSet<String> {
+        self.buckets.remove(index_key).unwrap_or_default()
     }
 
-    /// Clear all index entries
     pub(super) fn clear(&mut self) {
         self.buckets.clear();
-        self.index_tracker.clear();
     }
 }
 
@@ -92,73 +57,69 @@ impl HashMapIndex {
 mod tests {
     use super::*;
 
-    #[test]
-    fn test_add_key_value() {
-        let mut index = HashMapIndex::new();
-        let index_key = IndexKey("index1".to_string());
-        let value_key = ValueKey("value1".to_string());
-
-        index.add_key_value(index_key.clone(), value_key.clone());
-
-        let values: Vec<&ValueKey> = index.get_by_index_key(&index_key).collect();
-        assert_eq!(
-            values,
-            vec![&value_key],
-            "index should return the added value_key"
-        );
+    fn keys<'a>(index: &'a HashMapIndex, index_key: &str) -> Vec<&'a str> {
+        index.get(index_key).map(String::as_str).collect()
     }
 
     #[test]
-    fn test_get_by_index_key() {
+    fn get_returns_keys_in_order() {
         let mut index = HashMapIndex::new();
-        let index_key = IndexKey("index1".to_string());
-        let value_key1 = ValueKey("value1".to_string());
-        let value_key2 = ValueKey("value2".to_string());
+        index.add("tag", "b");
+        index.add("tag", "a");
+        index.add("other", "c");
 
-        index.add_key_value(index_key.clone(), value_key1.clone());
-        index.add_key_value(index_key.clone(), value_key2.clone());
-
-        let mut values: Vec<&ValueKey> = index.get_by_index_key(&index_key).collect();
-        values.sort();
         assert_eq!(
-            values,
-            vec![&value_key1, &value_key2],
-            "index should return all added value_keys"
+            keys(&index, "tag"),
+            ["a", "b"],
+            "the bucket should hold both keys, in key order"
         );
-    }
-
-    #[test]
-    fn test_remove_value_key() {
-        let mut index = HashMapIndex::new();
-        let index_key = IndexKey("index1".to_string());
-        let value_key = ValueKey("value1".to_string());
-
-        index.add_key_value(index_key.clone(), value_key.clone());
-        index.remove_value_key(&value_key);
-
-        let values: Vec<&ValueKey> = index.get_by_index_key(&index_key).collect();
         assert!(
-            values.is_empty(),
-            "after removing value_key, index should have no values"
+            keys(&index, "missing").is_empty(),
+            "an unknown index key should have no keys"
         );
     }
 
     #[test]
-    fn test_clear() {
+    fn remove_drops_the_bucket_once_empty() {
         let mut index = HashMapIndex::new();
-        let index_key = IndexKey("index1".to_string());
-        let value_key = ValueKey("value1".to_string());
+        index.add("tag", "a");
+        index.add("tag", "b");
 
-        index.add_key_value(index_key.clone(), value_key.clone());
-        index.clear();
+        index.remove("tag", "a");
+        assert_eq!(keys(&index, "tag"), ["b"], "only `a` should be removed");
 
+        index.remove("tag", "b");
         assert!(
             index.buckets.is_empty(),
-            "after clear, buckets should be empty"
+            "removing the last key should drop the bucket"
         );
+    }
+
+    #[test]
+    fn take_removes_the_bucket() {
+        let mut index = HashMapIndex::new();
+        index.add("tag", "a");
+
+        assert_eq!(
+            index.take("tag"),
+            BTreeSet::from(["a".to_owned()]),
+            "take should return the bucket's keys"
+        );
+        assert!(index.buckets.is_empty(), "take should drop the bucket");
         assert!(
-            index.index_tracker.is_empty(),
-            "after clear, index_tracker should be empty"
+            index.take("tag").is_empty(),
+            "taking a missing bucket should return no keys"
         );
+    }
+
+    #[test]
+    fn clear_drops_every_bucket() {
+        let mut index = HashMapIndex::new();
+        index.add("tag", "a");
+        index.add("other", "b");
+
+        index.clear();
+
+        assert!(index.buckets.is_empty(), "clear should drop every bucket");
     }
 }

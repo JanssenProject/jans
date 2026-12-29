@@ -18,7 +18,7 @@ The module has a few properties:
    Example: true
 
 4) crl_max_response_size - Specify maximum allowed size of CRL response
-   Allowed values: integer value greater that 0
+   Allowed values: integer value greater than 0
    Example: 10485760
    Default value: 5242880
 
@@ -161,7 +161,7 @@ OCSP;URI.0 = http://pki.gluu.org/ocsp/
 OCSP;URI.1 = http://pki.backup.com/ocsp/
 
 ```
-#### 1.4. Create a few files where the CA will store it's serials:
+#### 1.4. Create a few files where the CA will store its serials:
 
 ```
 touch certindex

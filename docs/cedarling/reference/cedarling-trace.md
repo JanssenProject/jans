@@ -17,9 +17,9 @@ This page covers what Cedarling needs to emit records and how to find out why re
 
 - `CEDARLING_LOCK` set to `enabled`.
 - A `.cjar` policy store: a local `.cjar` file, a `.cjar` URL, Lock Server or a policy store URI. A directory or YAML policy store cannot be used, because each record carries the SHA-256 of the `.cjar` Cedarling loaded.
-- A signing key: `CEDARLING_TRACE_SIGNING_KEY` or `CEDARLING_TRACE_SIGNING_KEY_PEM`.
-- A native build. TRACE is not supported on WASM.
+- A signing key: `CEDARLING_TRACE_SIGNING_KEY` or `CEDARLING_TRACE_SIGNING_KEY_PEM`. On WASM only `CEDARLING_TRACE_SIGNING_KEY_PEM`, because WASM has no file system.
 - Auth Server and Lock Server set up as below.
+- In a browser, Lock Server reachable from the page: see [Lock Server and TRACE in the browser](../tutorials/javascript.md#lock-server-and-trace-in-the-browser).
 
 If a requirement is not met or a TRACE property is invalid, Cedarling does not start, and the error names the property.
 
@@ -33,7 +33,7 @@ If a requirement is not met or a TRACE property is invalid, Cedarling does not s
 
 | Setting | Set it to | Without it |
 |---|---|---|
-| `enabled` | `true` | no `trace_bulk_endpoint` is published, so no records are sent |
+| `enabled` | `true` | `govops-trace-configuration` publishes no `trace_bulk_endpoint`, so no records are sent |
 | `chainRegistrationMode` | `FIRST_OBSERVED` | every record is refused with `chain_not_registered` |
 | `defaultEvidenceDomainId` | a domain id, for example `default` | every request is refused with HTTP `403` `client_not_bound` |
 | `defaultAllowedProducerIds` | a list that contains `CEDARLING_TRACE_PRODUCER_ID` | every record is refused with `producer_not_allowed` |
@@ -55,7 +55,10 @@ To see why Lock Server refused a record, set `errorReasonEnabled: true` in Lock 
 
 | Symptom | Cause | What to change |
 |---|---|---|
-| `WARN` "Lock Server does not publish trace_bulk_endpoint", status `not_emitted_no_endpoint` | TRACE is disabled in Lock Server | enable `traceConfiguration.enabled`, or set `CEDARLING_TRACE_ENDPOINT` |
+| `WARN` "Lock Server publishes trace_bulk_endpoint neither in govops-trace-configuration nor in lock-server-configuration", status `not_emitted_no_endpoint` | TRACE is disabled in Lock Server | enable `traceConfiguration.enabled`, or set `CEDARLING_TRACE_ENDPOINT` |
+| `WARN` "govops-trace-configuration could not be read from Lock Server", status `not_emitted_no_endpoint` | Lock Server does not serve `/.well-known/govops-trace-configuration` next to the Lock configuration URI (in Helm, `govopsTraceConfigEnabled` is off), and `lock-server-configuration` publishes no `trace_bulk_endpoint` | expose the document, or set `CEDARLING_TRACE_ENDPOINT` |
+| `WARN` "TRACE records are not sent until govops-trace-configuration can be read", status `not_emitted_no_endpoint` | the document request failed with a network error, `5xx`, `408` or `429`; Cedarling retries in the background. In a browser, a response without CORS headers is also a network error | make Lock Server reachable, and in a browser serve the document with CORS headers; records start without a restart |
+| `WARN` "using trace_bulk_endpoint from lock-server-configuration", records are sent | Lock Server is a release before `govops-trace-configuration` (2.6.1 or earlier), or the document is not exposed | upgrade Lock Server and expose the document, or set `CEDARLING_TRACE_ENDPOINT` |
 | `WARN` that the endpoint "must use https", status `not_emitted_no_endpoint` | the endpoint is plain `http` to a host other than `localhost` | use `https` in `CEDARLING_TRACE_ENDPOINT` or in the Lock Server `baseEndpoint` |
 | `WARN` "the Lock access token cannot be sent as an HTTP Bearer header", status `not_emitted_no_endpoint` | the token has a character no header can carry, such as a line break; requests to Lock Server, such as for the policy store, also go without a token; with Lock log, telemetry or health sending (its interval set and Lock Server publishing its endpoint), Cedarling does not start | check the token, for example `CEDARLING_LOCK_ACCESS_TOKEN_JWT` |
 | HTTP `403` `client_not_bound` | no evidence domain for the Cedarling client | `defaultEvidenceDomainId` |
@@ -98,6 +101,10 @@ With metrics enabled, `operational_stats` counts each status as `trace.<status>`
 - `trace.chains_opened`: producer chains started again because Lock Server lost or did not accept the previous one.
 
 A counter appears only after it is first incremented.
+
+## Custom policies are not in a record
+
+A record identifies only the policy store. If a request had [custom policies](./cedarling-authz.md#custom-policies-per-request), evaluating it against the policy store alone can give a different decision. The [decision log](./cedarling-logs.md#decision-log) names the custom set.
 
 ## Tokens in a record
 

@@ -67,7 +67,7 @@ def _build_bench_fn(cedarling: Cedarling, scenario: dict) -> Callable[[], Any]:
             context=context,
             resource=resource,
         )
-        return lambda: cedarling.authorize_unsigned(request).is_allowed()
+        return lambda: cedarling.authorize(request).is_allowed()
 
     if kind == "multi_issuer":
         tokens = [
@@ -87,7 +87,7 @@ def _build_bench_fn(cedarling: Cedarling, scenario: dict) -> Callable[[], Any]:
         principal = EntityData.from_dict(principal_dict) if principal_dict else None
         items = _build_batch_items(scenario, action, context)
         request = BatchAuthorizeUnsignedRequest(items=items, principal=principal)
-        return lambda: _all_allow(cedarling.authorize_unsigned_batch(request).results)
+        return lambda: _all_allow(cedarling.authorize_batch(request).results)
 
     if kind == "multi_issuer_batch":
         tokens = [

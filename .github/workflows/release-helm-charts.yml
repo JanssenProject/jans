@@ -43,12 +43,14 @@ jobs:
       tag: ${{ steps.tag.outputs.tag }}
     steps:
       - name: Harden Runner
-        uses: step-security/harden-runner@8d3c67de8e2fe68ef647c8db1e6a09f647780f40 # v2.19.0
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
         with:
           egress-policy: audit
 
       - name: Checkout
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
 
       - name: Resolve release tag
         id: tag
@@ -105,7 +107,7 @@ jobs:
       - name: Upload chart to release
         if: ${{ !inputs.dry_run }}
         env:
-          GH_TOKEN: ${{ secrets.MOAUTO2_WORKFLOW_TOKEN || secrets.MOAUTO_WORKFLOW_TOKEN }}
+          GH_TOKEN: ${{ secrets.MOAUTO2_WORKFLOW_TOKEN }}
           CHART: ${{ steps.package.outputs.chart }}
           TAG: ${{ steps.tag.outputs.tag }}
         run: |
@@ -200,7 +202,7 @@ jobs:
           merge-multiple: true
       - name: Upload provenance to release
         env:
-          GH_TOKEN: ${{ secrets.MOAUTO2_WORKFLOW_TOKEN || secrets.MOAUTO_WORKFLOW_TOKEN }}
+          GH_TOKEN: ${{ secrets.MOAUTO2_WORKFLOW_TOKEN }}
           TAG: ${{ needs.collect-chart-digests.outputs.tag }}
         run: |
           shopt -s nullglob
@@ -225,7 +227,7 @@ jobs:
       contents: read
     steps:
       - name: Harden Runner
-        uses: step-security/harden-runner@8d3c67de8e2fe68ef647c8db1e6a09f647780f40 # v2.19.0
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
         with:
           egress-policy: audit
 
@@ -241,7 +243,7 @@ jobs:
           python-version: "3.10"
 
       - name: Install dependencies
-        run: pip install pyyaml
+        run: pip install --require-hashes -r ./.github/requirements/pyyaml.txt
 
       - name: Download packaged charts
         uses: actions/download-artifact@95815c38cf2ff2164869cbab79da8d1f422bc89e # v4.2.1

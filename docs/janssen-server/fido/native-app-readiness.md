@@ -140,7 +140,7 @@ Run only when the file answered HTTP 200 and was not cut off at the size limit.
 | `content.android.fingerprint` | Every configured fingerprint is listed. Comparison ignores case and colons. | The file lists fingerprints for the package that are not configured. The count is stated. | A configured fingerprint is missing, or an app has no fingerprint configured. |
 | `content.android.relation` | A statement for the package that lists each configured fingerprint carries `delegate_permission/common.get_login_creds`. | | No such statement does. The relation on a different statement than the one holding the fingerprints is not enough. |
 | `content.ios.app` | `webcredentials.apps` contains `TeamID.BundleID` (case-insensitive). | | It does not, or an app is configured without a team ID or bundle ID. |
-| `content.drift` | The file matches what Jans would generate from the configuration. | The deployed file differs, for example after a signing key rotation. Counts of missing and unexpected entries are stated. Order, whitespace and unrelated extra content are ignored. | Never. |
+| `content.drift` | The file matches what Janssen Server would generate from the configuration. | The deployed file differs, for example after a signing key rotation. Counts of missing and unexpected entries are stated. Order, whitespace and unrelated extra content are ignored. | Never. |
 | `content.ios.cdn` | | Always, for the Apple file, whether the other checks pass or fail. | Never. |
 
 `content.drift` and `content.ios.cdn` are advice, not verdicts, and never fail a check on their own.

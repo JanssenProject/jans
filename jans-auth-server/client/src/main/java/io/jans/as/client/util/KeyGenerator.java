@@ -6,6 +6,7 @@
 
 package io.jans.as.client.util;
 
+import io.jans.as.model.crypto.AbstractCryptoProvider;
 import io.jans.as.model.crypto.AuthCryptoProvider;
 import io.jans.as.model.crypto.encryption.KeyEncryptionAlgorithm;
 import io.jans.as.model.crypto.signature.SignatureAlgorithm;
@@ -129,7 +130,7 @@ public class KeyGenerator {
                 }
 
                 KeyGeneratorContext context = new KeyGeneratorContext();
-                context.setKeyLength(StringHelper.toInt(cmd.getOptionValue(KEY_LENGTH), 2048));
+                context.setKeyLength(StringHelper.toInt(cmd.getOptionValue(KEY_LENGTH), AbstractCryptoProvider.DEFAULT_RSA_KEY_LENGTH));
                 context.setExpirationDays(StringHelper.toInt(cmd.getOptionValue(EXPIRATION), 0));
                 context.setExpirationHours(StringHelper.toInt(cmd.getOptionValue(EXPIRATION_HOURS), 0));
                 context.calculateExpiration();

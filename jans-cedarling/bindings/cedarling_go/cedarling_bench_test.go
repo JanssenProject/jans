@@ -42,7 +42,7 @@ func BenchmarkAuthorizeUnsigned(b *testing.B) {
 	}
 
 	// Pre-measurement validation (matches `validate_cedarling_works` in Rust).
-	result, err := instance.AuthorizeUnsigned(request)
+	result, err := instance.Authorize(request)
 	if err != nil {
 		b.Fatalf("validation call failed: %v", err)
 	}
@@ -54,7 +54,7 @@ func BenchmarkAuthorizeUnsigned(b *testing.B) {
 	b.ReportAllocs()
 	var r AuthorizeResult
 	for i := 0; i < b.N; i++ {
-		r, err = instance.AuthorizeUnsigned(request)
+		r, err = instance.Authorize(request)
 		if err != nil {
 			b.Fatalf("authorization failed: %v", err)
 		}

@@ -11,8 +11,8 @@
 
 use cedarling::{
     AuthorizationConfig, BootstrapConfig, Cedarling, DataStoreConfig, HttpClientConfig, JwtConfig,
-    LogConfig, LogLevel, LogStorage, LogTypeConfig, MemoryLogConfig, PolicyStoreConfig,
-    PolicyStoreSource, log_config::StdOutLoggerMode,
+    LogConfig, LogJson, LogLevel, LogStorage, LogTtl, LogTypeConfig, MemoryLogConfig,
+    PolicyStoreConfig, PolicyStoreSource, log_config::StdOutLoggerMode,
 };
 use std::env;
 
@@ -71,15 +71,13 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     println!("Show results of get_logs(): returns a list of all log ids: {logs_ids:?}");
     println!("\n\nStage 2:\nShow result of get_log_by_id for each key.");
     for id in logs_ids {
-        let entry = cedarling
-            .get_log_by_id(&id)
-            .map(|v| serde_json::json!(v).to_string());
+        let entry = cedarling.get_log_by_id(&id).map(LogJson::into_string);
         println!("\nkey:{id}\nvalue:{entry:?}");
     }
 
     println!("\n\n Stage 3:\nShow result of pop_logs");
     for (i, entry) in cedarling.pop_logs().iter().enumerate() {
-        println!("entry n:{i}\nvalue: {}", serde_json::json!(entry));
+        println!("entry n:{i}\nvalue: {}", entry.as_str());
     }
 
     println!("\n\n Stage 4:\nShow len of keys left using get_log_ids");
@@ -98,7 +96,7 @@ fn extract_memory_config(args: &[String]) -> LogTypeConfig {
         .parse()
         .expect("Invalid ttl value, should be integer");
     LogTypeConfig::Memory(MemoryLogConfig {
-        log_ttl,
+        log_ttl: LogTtl::from_secs(log_ttl),
         max_item_size: None,
         max_items: None,
     })

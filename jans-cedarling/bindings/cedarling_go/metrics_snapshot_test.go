@@ -90,7 +90,7 @@ func TestDrainMetricsEnabledCollectsAndResets(t *testing.T) {
 		Resource:  unsignedTestResource(),
 		Context:   nil,
 	}
-	result, err := instance.AuthorizeUnsigned(request)
+	result, err := instance.Authorize(request)
 	if err != nil {
 		t.Fatalf("Authorization failed: %v", err)
 	}

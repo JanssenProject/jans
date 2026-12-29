@@ -55,9 +55,10 @@ pub async fn run(config: cedarling::BootstrapConfig, test_file_path: PathBuf) ->
             resource: test.request.resource.into(),
             context: test.request.context,
             options: AuthorizeOptions::default(),
+            custom_policies: None,
         };
 
-        match cedarling.authorize_unsigned(req).await {
+        match cedarling.authorize(req).await {
             Ok(result) => {
                 let actual_decision = if result.decision {
                     ExpectedDecision::Allow

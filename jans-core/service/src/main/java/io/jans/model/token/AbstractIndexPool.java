@@ -1,9 +1,12 @@
 package io.jans.model.token;
 
+import io.jans.model.tokenstatus.StatusList;
 import io.jans.orm.annotation.AttributeName;
 import io.jans.orm.model.base.BaseEntry;
 import jakarta.persistence.Transient;
+import org.apache.commons.lang3.StringUtils;
 
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
@@ -68,6 +71,10 @@ public class AbstractIndexPool extends BaseEntry {
 
     public void setData(String data) {
         this.data = data;
+    }
+
+    public StatusList readStatusList(int bits) throws IOException {
+        return StringUtils.isBlank(data) ? null : StatusList.fromEncoded(data, bits);
     }
 
     public Date getLastUpdate() {

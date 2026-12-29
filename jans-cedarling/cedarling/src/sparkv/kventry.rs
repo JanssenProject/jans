@@ -4,48 +4,26 @@
  *
  * Copyright (c) 2024 U-Zyn Chua
  */
-use chrono::Duration;
-use chrono::prelude::*;
+use super::expires_at::ExpiresAt;
 
+/// `pub(crate)` because the store aliases name it; the module is private, so only
+/// sparkv can.
 #[derive(Debug, Clone)]
-pub struct KvEntry<T> {
-    pub key: String,
-    pub value: T,
-    pub expired_at: DateTime<Utc>,
+pub(crate) struct KvEntry<T> {
+    pub(super) key: String,
+    pub(super) value: T,
+    pub(super) expired_at: ExpiresAt,
+    /// Set once with the value, so removing the entry finds its index keys here.
+    pub(super) index_keys: Vec<String>,
 }
 
 impl<T> KvEntry<T> {
-    pub fn new<S: AsRef<str>>(key: S, value: T, expiration: Duration) -> Self {
-        let expired_at: DateTime<Utc> = Utc::now() + expiration;
+    pub(super) fn new(key: &str, value: T, expired_at: ExpiresAt, index_keys: Vec<String>) -> Self {
         Self {
-            key: key.as_ref().into(),
+            key: key.to_owned(),
             value,
             expired_at,
+            index_keys,
         }
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn test_new() {
-        let before = Utc::now();
-        let item = KvEntry::<String>::new("key", "value".into(), Duration::seconds(10));
-        let after = Utc::now();
-        assert_eq!(item.key, "key", "KvEntry key should match the provided key");
-        assert_eq!(
-            item.value, "value",
-            "KvEntry value should match the provided value"
-        );
-        assert!(
-            item.expired_at >= before + Duration::seconds(10),
-            "expired_at should be at least before + 10s"
-        );
-        assert!(
-            item.expired_at <= after + Duration::seconds(10),
-            "expired_at should be at most after + 10s"
-        );
     }
 }

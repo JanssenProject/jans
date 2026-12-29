@@ -6,9 +6,11 @@ import java.util.Date;
 import java.util.List;
 import java.util.UUID;
 
+import org.apache.commons.codec.binary.Base64;
 import org.slf4j.Logger;
 
 import io.jans.orm.PersistenceEntryManager;
+import io.jans.orm.PersistenceEntryManager.PERSITENCE_TYPES;
 import io.jans.orm.search.filter.Filter;
 import io.jans.service.document.store.model.Document;
 import io.jans.util.StringHelper;
@@ -65,6 +67,12 @@ public class DBDocumentService implements Serializable {
 	public void addDocument(Document document) throws Exception {
 		document.setCreationDate(new Date());
 		persistenceEntryManager.persist(document);
+	}
+
+	public void setBinaryContent(Document document, byte[] content) {
+		boolean sql = PERSITENCE_TYPES.sql.name().equals(persistenceEntryManager.getPersistenceType(document.getDn()));
+		document.setBinaryDocument(sql ? content : null);
+		document.setDocument(sql ? null : Base64.encodeBase64String(content));
 	}
 
 	/**

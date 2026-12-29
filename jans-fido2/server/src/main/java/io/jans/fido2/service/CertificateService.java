@@ -127,7 +127,7 @@ public class CertificateService {
         ArrayList<X509Certificate> certificates = new ArrayList<>();
         List<Document> tocCertificatesDocuments = dbDocumentService.getDocumentsByFilePath(rootCertificatePath);
         for (Document certDB : tocCertificatesDocuments)
-            certificates.add(getCertificate(certDB.getDocument()));
+            certificates.add(getDocumentCertificate(certDB));
 
         return certificates;
     }
@@ -135,14 +135,21 @@ public class CertificateService {
     public X509Certificate getCertificateByDisplayName(String displayName) {
         try {
             Document doc = dbDocumentService.getDocumentByDisplayName(displayName);
-            if (doc == null || doc.getDocument() == null) {
+            if (doc == null || (doc.getDocument() == null && doc.getBinaryDocument() == null)) {
                 return null;
             }
-            return getCertificate(doc.getDocument());
+            return getDocumentCertificate(doc);
         } catch (Exception e) {
             log.error("Failed to load certificate with displayName {}", displayName, e);
             return null;
         }
+    }
+
+    private X509Certificate getDocumentCertificate(Document document) {
+        if (document.getDocument() != null) {
+            return getCertificate(document.getDocument());
+        }
+        return getCertificate(new ByteArrayInputStream(document.getBinaryDocument()));
     }
 
     public X509Certificate getCertificate(String certsFolder, String certFileName) {

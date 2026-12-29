@@ -114,7 +114,6 @@ impl MockLock {
                         "log_endpoint": format!("{base}/audit/log"),
                         "health_endpoint": format!("{base}/audit/health"),
                         "telemetry_endpoint": format!("{base}/audit/telemetry"),
-                        "trace_bulk_endpoint": format!("{base}{BULK_PATH}"),
                     },
                     "config": {
                         "config_endpoint": format!("{base}/config"),
@@ -123,6 +122,18 @@ impl MockLock {
                         "schema_endpoint": format!("{base}/config/schema"),
                         "sse_endpoint": format!("{base}/sse"),
                     },
+                })
+                .to_string(),
+            )
+            .create_async()
+            .await;
+        server
+            .mock("GET", "/.well-known/govops-trace-configuration")
+            .with_body(
+                json!({
+                    "version": "1.0",
+                    "issuer": base,
+                    "audit": { "trace_bulk_endpoint": format!("{base}{BULK_PATH}") },
                 })
                 .to_string(),
             )
@@ -230,6 +241,7 @@ fn request(options: AuthorizeOptions) -> RequestUnsigned {
         resource: entity("TestApp::Resource", "r1"),
         context: json!({}),
         options,
+        custom_policies: None,
     }
 }
 
@@ -257,7 +269,7 @@ fn drain_trace_counter(cedarling: &Cedarling, name: &str) -> i64 {
 async fn expect_status(cedarling: &Cedarling, options: AuthorizeOptions, status: &str) {
     cedarling.drain_metrics().expect("metrics are collected");
     let result = cedarling
-        .authorize_unsigned(request(options))
+        .authorize(request(options))
         .await
         .expect("the decision should be made");
     assert!(result.decision, "the benchmark policy allows the request");
@@ -316,7 +328,7 @@ fn trace_authorize_unsigned(c: &mut Criterion) {
         let request = request((variant.options)());
         group.bench_function(variant.name, |b| {
             b.to_async(&runtime)
-                .iter(|| cedarling.authorize_unsigned(black_box(request.clone())));
+                .iter(|| cedarling.authorize(black_box(request.clone())));
         });
 
         runtime.block_on(cedarling.shut_down());
@@ -373,7 +385,7 @@ fn trace_emitter_throughput(c: &mut Criterion) {
                     let start = Instant::now();
                     for _ in 0..THROUGHPUT_DECISIONS {
                         cedarling
-                            .authorize_unsigned(request.clone())
+                            .authorize(request.clone())
                             .await
                             .expect("the decision should be made");
                     }

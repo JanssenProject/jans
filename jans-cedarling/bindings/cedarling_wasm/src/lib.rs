@@ -14,7 +14,7 @@ use cedarling::{
     BatchAuthorizeResponse as CedarBatchAuthorizeResponse, BatchAuthorizeUnsignedRequest,
     BatchItemError as CedarBatchItemError, BootstrapConfig, BootstrapConfigRaw, DataApi,
     DataEntry as CedarDataEntry, DataStoreStats as CedarDataStoreStats,
-    DropReason as CedarDropReason, DroppedToken as CedarDroppedToken, LogStorage,
+    DropReason as CedarDropReason, DroppedToken as CedarDroppedToken, LogJson, LogStorage,
     MetricsSnapshot as CedarMetricsSnapshot, PolicyId, RequestUnsigned, TrustedIssuerLoadingInfo,
 };
 use serde::ser::{Serialize, SerializeStruct, Serializer};
@@ -331,8 +331,8 @@ impl Cedarling {
         Self::new(&conf_object).await
     }
 
-    /// Authorize an unsigned request carrying an optional single principal.
-    /// Makes an authorization decision based on the [`RequestUnsigned`].
+    /// Authorize a request whose principal (optional), action, resource and
+    /// context the caller supplies as entity data.
     ///
     /// When `principal` is omitted / `null` on the JS side the core uses Cedar
     /// partial evaluation; residual-dependent requests fail closed with
@@ -346,18 +346,26 @@ impl Cedarling {
     /// # Example
     ///
     /// ```javascript
-    /// const result = await cedarling.authorizeUnsigned(JSON.stringify(request));
+    /// const result = await cedarling.authorize(JSON.stringify(request));
     /// ```
-    #[wasm_bindgen(js_name = authorizeUnsigned)]
-    pub async fn authorize_unsigned(&self, request: &str) -> Result<AuthorizeResult, Error> {
+    #[wasm_bindgen(js_name = authorize)]
+    pub async fn authorize(&self, request: &str) -> Result<AuthorizeResult, Error> {
         let cedar_request: RequestUnsigned = serde_json::from_str(request)
             .map_err(|e| Error::new(format!("invalid request JSON: {e}")))?;
         let result = self
             .instance
-            .authorize_unsigned(cedar_request)
+            .authorize(cedar_request)
             .await
             .map_err(Error::new)?;
         Ok(result.into())
+    }
+
+    /// Old name of `authorize`.
+    ///
+    /// @deprecated Deprecated since 2.8.0, removed in 2.10.0: use authorize
+    #[wasm_bindgen(js_name = authorizeUnsigned)]
+    pub async fn authorize_unsigned(&self, request: &str) -> Result<AuthorizeResult, Error> {
+        self.authorize(request).await
     }
 
     /// Authorize multi-issuer request.
@@ -387,7 +395,8 @@ impl Cedarling {
         Ok(result.into())
     }
 
-    /// Authorize a batch of unsigned requests against one shared principal.
+    /// Authorize a batch of requests against one shared principal, with entity
+    /// data supplied by the caller.
     ///
     /// Setup work (principal build + pushed-data snapshot) runs once and each
     /// item is evaluated in input order. Results are returned inside a
@@ -403,10 +412,10 @@ impl Cedarling {
     /// # Example
     ///
     /// ```javascript
-    /// const result = await cedarling.authorizeUnsignedBatch(JSON.stringify(batchRequest));
+    /// const result = await cedarling.authorizeBatch(JSON.stringify(batchRequest));
     /// ```
-    #[wasm_bindgen(js_name = authorizeUnsignedBatch)]
-    pub async fn authorize_unsigned_batch(
+    #[wasm_bindgen(js_name = authorizeBatch)]
+    pub async fn authorize_batch(
         &self,
         request: &str,
     ) -> Result<BatchAuthorizeUnsignedResponse, Error> {
@@ -414,10 +423,21 @@ impl Cedarling {
             .map_err(|e| Error::new(format!("invalid request JSON: {e}")))?;
         let response = self
             .instance
-            .authorize_unsigned_batch(cedar_request)
+            .authorize_batch(cedar_request)
             .await
             .map_err(Error::new)?;
         Ok(response.into())
+    }
+
+    /// Old name of `authorizeBatch`.
+    ///
+    /// @deprecated Deprecated since 2.8.0, removed in 2.10.0: use authorizeBatch
+    #[wasm_bindgen(js_name = authorizeUnsignedBatch)]
+    pub async fn authorize_unsigned_batch(
+        &self,
+        request: &str,
+    ) -> Result<BatchAuthorizeUnsignedResponse, Error> {
+        self.authorize_batch(request).await
     }
 
     /// Authorize a batch of multi-issuer requests against one shared token set.
@@ -542,12 +562,7 @@ impl Cedarling {
     /// ```
     #[wasm_bindgen(js_name = popLogs)]
     pub fn pop_logs(&self) -> Result<Array, Error> {
-        let result = Array::new();
-        for log in self.instance.pop_logs() {
-            let js_log = convert_json_to_object(&log)?;
-            result.push(&js_log);
-        }
-        Ok(result)
+        self.instance.pop_logs().iter().map(log_to_js).collect()
     }
 
     /// Returns one retained memory log by ID, or `null` when it is not retained.
@@ -563,12 +578,9 @@ impl Cedarling {
     /// ```
     #[wasm_bindgen(js_name = getLogById)]
     pub fn get_log_by_id(&self, id: &str) -> Result<JsValue, Error> {
-        let result = if let Some(log_json_value) = self.instance.get_log_by_id(id) {
-            convert_json_to_object(&log_json_value)?
-        } else {
-            JsValue::NULL
-        };
-        Ok(result)
+        self.instance
+            .get_log_by_id(id)
+            .map_or(Ok(JsValue::NULL), |log| log_to_js(&log))
     }
 
     /// Returns identifiers for all retained memory logs.
@@ -610,7 +622,7 @@ impl Cedarling {
         self.instance
             .get_logs_by_tag(tag)
             .iter()
-            .map(convert_json_to_object)
+            .map(log_to_js)
             .collect()
     }
 
@@ -630,7 +642,7 @@ impl Cedarling {
         self.instance
             .get_logs_by_request_id(request_id)
             .iter()
-            .map(convert_json_to_object)
+            .map(log_to_js)
             .collect()
     }
 
@@ -656,7 +668,7 @@ impl Cedarling {
         self.instance
             .get_logs_by_request_id_and_tag(request_id, tag)
             .iter()
-            .map(convert_json_to_object)
+            .map(log_to_js)
             .collect()
     }
 
@@ -1006,10 +1018,9 @@ impl Cedarling {
     }
 }
 
-/// convert json to js object
-fn convert_json_to_object(json_value: &serde_json::Value) -> Result<JsValue, Error> {
-    let js_map_value = serde_wasm_bindgen::to_value(json_value)?;
-    to_object_recursive(js_map_value)
+/// `JSON.parse` rounds integers above 2^53; `serde_wasm_bindgen` fails on them.
+fn log_to_js(log: &LogJson) -> Result<JsValue, Error> {
+    Ok(js_sys::JSON::parse(log.as_str())?)
 }
 
 /// recurcive convert [`Map`] to object

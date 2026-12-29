@@ -39,7 +39,7 @@ The sidecar is a containerized Flask project that uses the `cedarling_python` bi
 
 ## Usage
 
-The sidecar has one endpoint: `/cedarling/evaluation`.
+The sidecar has one endpoint: `/access/v1/evaluation`.
 
 Example request to the evaluation endpoint:
 
@@ -137,7 +137,7 @@ In this example the evaluation was `DENY`, so the decision was false. Additional
 
 ### TRACE correlation
 
-Callers that take part in Lock TRACE can send the correlation fields as headers on `/cedarling/evaluation`. The sidecar passes them to Cedarling as the request's [TRACE context](../reference/cedarling-authz.md#authorize-options-and-trace-context):
+Callers that take part in Lock TRACE can send the correlation fields as headers on `/access/v1/evaluation`. The sidecar passes them to Cedarling as the request's [TRACE context](../reference/cedarling-authz.md#authorize-options-and-trace-context):
 
 | Header | TRACE field |
 | --- | --- |

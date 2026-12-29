@@ -9,6 +9,7 @@ package io.jans.fido2.service.audit.trace;
 import java.net.URI;
 import java.net.URISyntaxException;
 import java.time.Clock;
+import java.util.Base64;
 import java.util.Objects;
 import java.util.UUID;
 import java.util.function.Supplier;
@@ -23,13 +24,12 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
  * username, no credential material, and no raw attestation. The producer_chain member holds only producer_id and
  * producer_instance_id. {@link TraceChainState#signAndAdvance(ObjectNode)} adds the chain fields and the signature.
  *
- * <p>Lock does not accept FIDO_CEREMONY yet. The event kind and member names are set in one place here so a rename
- * is a one-line change. The field placement follows docs/janssen-server/lock/trace.md; the exact profile is still
- * pending.
+ * <p>The event kind and member names are set in one place here so a rename is a one-line change. The field
+ * placement follows docs/janssen-server/lock/trace.md (FIDO ceremony records).
  */
 public final class TraceRecordBuilder {
 
-    /** Event kind. Lock does not accept this value yet. */
+    /** Event kind. */
     public static final String EVENT_KIND = "FIDO_CEREMONY";
 
     /** trace.eat_profile required by Lock (TraceConstants.EAT_PROFILE). */
@@ -48,6 +48,11 @@ public final class TraceRecordBuilder {
     static final String FIELD_SESSION_ISSUER = "session_issuer";
     static final String FIELD_EVENT = "event";
     static final String FIELD_CEREMONY_TYPE = "ceremony_type";
+    static final String FIELD_AUTHENTICATOR_ATTACHMENT = "authenticator_attachment";
+    static final String FIELD_CREDENTIAL_ID_HASH = "credential_id_hash";
+    static final String FIELD_ATTESTATION_FORMAT = "attestation_format";
+    static final String FIELD_AAGUID = "aaguid";
+    static final String FIELD_MDS_STATUS = "mds_status";
     static final String FIELD_CEREMONY_OUTCOME = "ceremony_outcome";
 
     /** Ceremony type: registration or assertion. */
@@ -67,6 +72,9 @@ public final class TraceRecordBuilder {
         private final Outcome outcome;
         private final String sessionId;
         private final String sessionIssuer;
+        private final String authenticatorAttachment;
+        private final String credentialId;
+        private final TraceAttestationDetail attestation;
 
         /**
          * @param type registration or assertion
@@ -76,10 +84,46 @@ public final class TraceRecordBuilder {
          * @throws IllegalArgumentException if the session id or issuer is missing or blank
          */
         public Ceremony(CeremonyType type, Outcome outcome, String sessionId, String sessionIssuer) {
+            this(type, outcome, sessionId, sessionIssuer, null, null);
+        }
+
+        /**
+         * @param authenticatorAttachment {@code platform} or {@code cross-platform}; any other value is omitted
+         * @param credentialId the WebAuthn credential ID, base64url; hashed into the record, never stored raw. May be null
+         */
+        public Ceremony(CeremonyType type, Outcome outcome, String sessionId, String sessionIssuer,
+                String authenticatorAttachment, String credentialId) {
+            this(type, outcome, sessionId, sessionIssuer, authenticatorAttachment, credentialId, null);
+        }
+
+        /**
+         * @param attestation the registration's attestation detail; null for assertions and when not reported
+         */
+        public Ceremony(CeremonyType type, Outcome outcome, String sessionId, String sessionIssuer,
+                String authenticatorAttachment, String credentialId, TraceAttestationDetail attestation) {
+            this.attestation = attestation;
             this.type = Objects.requireNonNull(type, "type");
             this.outcome = Objects.requireNonNull(outcome, "outcome");
             this.sessionId = requireNonBlank(sessionId, "session_id");
             this.sessionIssuer = requireIssuer(sessionIssuer);
+            this.authenticatorAttachment = validAttachment(authenticatorAttachment);
+            this.credentialId = credentialId;
+        }
+
+        private static String validAttachment(String value) {
+            return "platform".equals(value) || "cross-platform".equals(value) ? value : null;
+        }
+
+        String getAuthenticatorAttachment() {
+            return authenticatorAttachment;
+        }
+
+        TraceAttestationDetail getAttestation() {
+            return attestation;
+        }
+
+        String getCredentialId() {
+            return credentialId;
         }
 
         CeremonyType getType() {
@@ -130,6 +174,8 @@ public final class TraceRecordBuilder {
     private final String producerInstanceId;
     private final Clock clock;
     private final Supplier<String> recordIds;
+    private final boolean includeCredentialIdHash;
+    private final boolean includeAttestationDetail;
 
     /**
      * @param producerId stable producer identifier
@@ -138,10 +184,29 @@ public final class TraceRecordBuilder {
      * @param recordIds source of record_id values; a UUID is generated when none is given
      */
     public TraceRecordBuilder(String producerId, String producerInstanceId, Clock clock, Supplier<String> recordIds) {
+        this(producerId, producerInstanceId, clock, recordIds, true);
+    }
+
+    /**
+     * @param includeCredentialIdHash whether records carry credential_id_hash (fido2TraceIncludeCredentialIdHash)
+     */
+    public TraceRecordBuilder(String producerId, String producerInstanceId, Clock clock, Supplier<String> recordIds,
+            boolean includeCredentialIdHash) {
+        this(producerId, producerInstanceId, clock, recordIds, includeCredentialIdHash, false);
+    }
+
+    /**
+     * @param includeAttestationDetail whether registration records carry attestation_format, aaguid and mds_status
+     *        (fido2TraceIncludeAttestationDetail)
+     */
+    public TraceRecordBuilder(String producerId, String producerInstanceId, Clock clock, Supplier<String> recordIds,
+            boolean includeCredentialIdHash, boolean includeAttestationDetail) {
         this.producerId = requireNonBlankArg(producerId, "producerId");
         this.producerInstanceId = requireNonBlankArg(producerInstanceId, "producerInstanceId");
         this.clock = Objects.requireNonNull(clock, "clock");
         this.recordIds = Objects.requireNonNull(recordIds, "recordIds");
+        this.includeCredentialIdHash = includeCredentialIdHash;
+        this.includeAttestationDetail = includeAttestationDetail;
     }
 
     /**
@@ -177,7 +242,37 @@ public final class TraceRecordBuilder {
         ObjectNode event = trace.putObject(FIELD_EVENT);
         event.put(FIELD_CEREMONY_TYPE, ceremony.getType().name());
         event.put(FIELD_CEREMONY_OUTCOME, ceremony.getOutcome().name());
+        if (ceremony.getAuthenticatorAttachment() != null) {
+            event.put(FIELD_AUTHENTICATOR_ATTACHMENT, ceremony.getAuthenticatorAttachment());
+        }
+        if (includeCredentialIdHash && ceremony.getCredentialId() != null) {
+            byte[] raw = decodeCredentialId(ceremony.getCredentialId());
+            if (raw != null) {
+                event.put(FIELD_CREDENTIAL_ID_HASH, TraceHashes.sha256Prefixed(raw));
+            }
+        }
+        if (includeAttestationDetail && ceremony.getAttestation() != null) {
+            TraceAttestationDetail attestation = ceremony.getAttestation();
+            putIfPresent(event, FIELD_ATTESTATION_FORMAT, attestation.getFormat());
+            putIfPresent(event, FIELD_AAGUID, attestation.getAaguid());
+            putIfPresent(event, FIELD_MDS_STATUS, attestation.getMdsStatus());
+        }
         return record;
+    }
+
+    private static void putIfPresent(ObjectNode node, String field, String value) {
+        if (value != null) {
+            node.put(field, value);
+        }
+    }
+
+    /** @return the raw credential ID, or null if the value is not base64url (the field is then omitted, not guessed). */
+    private static byte[] decodeCredentialId(String credentialId) {
+        try {
+            return Base64.getUrlDecoder().decode(credentialId);
+        } catch (IllegalArgumentException e) {
+            return null;
+        }
     }
 
     private static String requireNonBlankArg(String value, String name) {

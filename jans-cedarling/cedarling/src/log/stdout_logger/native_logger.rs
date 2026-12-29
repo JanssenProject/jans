@@ -141,6 +141,7 @@ impl AsyncSink {
         let dropped = Arc::new(AtomicU64::new(0));
 
         let writer = QueueWriter {
+            jobs: jobs_receiver,
             out,
             buffer: String::new(),
             buffer_limit: config.buffer_limit,
@@ -153,7 +154,7 @@ impl AsyncSink {
         };
         // `run` owns the writer, so its progress sender closes when the thread
         // exits, even by a panic.
-        thread::spawn(move || writer.run(&jobs_receiver));
+        thread::spawn(move || writer.run());
 
         Self {
             jobs: ArcSwapOption::from_pointee(jobs),
@@ -189,6 +190,9 @@ impl AsyncSink {
 
 /// The writer thread's state: lines waiting to be written and when they must be.
 struct QueueWriter {
+    /// Before `progress`, so the queue is closed by the time the writer reports its
+    /// exit, even when unwinding, and later entries are counted as dropped.
+    jobs: Receiver<SerializeJob>,
     out: BoxedWriter,
     buffer: String,
     buffer_limit: usize,
@@ -203,13 +207,13 @@ struct QueueWriter {
 }
 
 impl QueueWriter {
-    fn run(mut self, jobs: &Receiver<SerializeJob>) {
+    fn run(mut self) {
         loop {
             let wait = match self.flush_deadline {
                 None => self.idle_report_interval,
                 Some(deadline) => deadline.saturating_duration_since(Instant::now()),
             };
-            let next = jobs.recv_timeout(wait);
+            let next = self.jobs.recv_timeout(wait);
 
             // Written by the writer itself, so the report cannot be dropped too.
             if let Some(report) = dropped_report(self.dropped.swap(0, Ordering::Relaxed)) {

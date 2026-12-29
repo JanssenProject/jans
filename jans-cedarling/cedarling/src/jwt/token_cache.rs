@@ -15,7 +15,7 @@ use crate::authz::metrics::MetricsCollector;
 use crate::common::issuer_utils::IssClaim;
 use crate::jwt::token::Token;
 use crate::log::{BaseLogEntry, LogEntry, LogWriter, Logger};
-use crate::sparkv::{Config, HashMapSparKV};
+use crate::sparkv::{Config, ExpiresAt, HashMapSparKV};
 
 /// A dedicated cache for storing validated JWT tokens.
 ///
@@ -65,7 +65,9 @@ impl TokenCache {
         metrics: Arc<MetricsCollector>,
     ) -> Self {
         let cache = (max_ttl > 0).then(|| {
-            Arc::new(RwLock::new(HashMapSparKV::with_config(Config {
+            // No item-size limit: a token is cached only after it was decoded for the
+            // request, and capacity and its TTL already bound the cache.
+            Arc::new(RwLock::new(HashMapSparKV::new(Config {
                 max_ttl: Duration::seconds(i64::try_from(max_ttl).unwrap_or_default()),
                 max_items: capacity,
                 earliest_expiration_eviction,
@@ -180,10 +182,17 @@ impl TokenCache {
             index_keys.push(IndexKey::Custom.index_value());
         }
 
+        let expired_at = match ExpiresAt::after(Utc::now(), Duration::seconds(duration)) {
+            Ok(expired_at) => expired_at,
+            Err(err) => {
+                self.log_warn(format!("could not set token to token cache: {err}"));
+                return;
+            },
+        };
         let result = cache
             .write()
             .expect("token cache mutex shouldn't be poisoned")
-            .set_with_ttl(key, token, Duration::seconds(duration), &index_keys);
+            .set(key, token, expired_at, index_keys);
         if let Err(err) = result {
             self.log_warn(format!("could not set token to token cache: {err}"));
         }
@@ -208,7 +217,7 @@ impl TokenCache {
             return max_ttl;
         };
         // Anchor the remaining lifetime to insert time (`Utc::now()`), not the
-        // request-start `now`: sparkv stamps the entry from insert, so using the
+        // request-start `now`: the entry's expiry is stamped at insert, so using the
         // older `now` would over-extend the TTL and let the cache serve a token the
         // fresh path already rejects as expired. An elapsed `exp` is never cached.
         let duration = exp - Utc::now().timestamp();

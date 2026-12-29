@@ -3,7 +3,7 @@
 //
 // Copyright (c) 2024, Gluu, Inc.
 
-use chrono::Utc;
+use chrono::{DateTime, Utc};
 use std::{
     collections::{HashMap, hash_map::Entry},
     sync::{Arc, Mutex},
@@ -18,6 +18,7 @@ use crate::{
     common::{
         issuer_utils::IssClaim,
         policy_store::{KeySource, TokenTypes},
+        retry::{Backoff, RefreshSchedule},
     },
     http::HttpClient,
     jwt::{
@@ -27,15 +28,21 @@ use crate::{
         status_list::{InitForIssArgs, start_status_list},
         validation::JwtValidator,
     },
-    jwt_config::{DEFAULT_JWKS_REFRESH_INTERVAL_SECS, TrustedIssuerLoaderConfig},
+    jwt_config::TrustedIssuerLoaderConfig,
     log::{BaseLogEntry, LogEntry, LogWriter, Logger},
     rt::sleep,
 };
 
 use crate::rt::spawn_task;
 
-/// How long a failed JWKS refresh waits before the regular interval starts again.
-const REFRESH_RETRY_DELAY: Duration = Duration::from_secs(10);
+/// How a failed JWKS refresh is retried: soon (10 s), then backing off, so a short
+/// outage recovers quickly without hammering an endpoint that stays down.
+const REFRESH_RETRY_BACKOFF: Backoff = Backoff::exponential(Duration::from_secs(10));
+
+/// JWKS refresh interval until a server freshness hint arrives, and the longest
+/// interval a hint can set: the server may shorten it but never lengthen it. See
+/// [`max_jwks_interval`].
+const DEFAULT_JWKS_REFRESH_INTERVAL: Duration = Duration::from_secs(3600);
 
 #[derive(Error, Debug)]
 pub(crate) enum TrustedIssuerLoaderError {
@@ -366,7 +373,7 @@ async fn install_trusted_issuer(
     } = issuer;
     let http_client = loader.http_client.clone();
 
-    if loader.jwt_config.jwt_sig_validation
+    let jwks_fetched_at = if loader.jwt_config.jwt_sig_validation
         && let Some(jwks_uri) = &jwks_uri
     {
         loader
@@ -378,7 +385,10 @@ async fn install_trusted_issuer(
                 http_client.clone(),
             )
             .await?;
-    }
+        Some(Utc::now())
+    } else {
+        None
+    };
 
     // The token validator checks tokens against the list loaded here.
     let status_list = if loader.jwt_config.jwt_status_validation {
@@ -414,10 +424,10 @@ async fn install_trusted_issuer(
         loader.jwt_config.jwt_status_validation,
     );
 
-    if loader.jwt_config.jwt_sig_validation
+    if let Some(fetched_at) = jwks_fetched_at
         && let Some(jwks_uri) = jwks_uri
     {
-        spawn_jwks_refresh(loader, iss_claim.clone(), jwks_uri);
+        spawn_jwks_refresh(loader, iss_claim.clone(), jwks_uri, fetched_at);
     }
 
     loader.issuer_configs.insert(
@@ -433,17 +443,19 @@ async fn install_trusted_issuer(
 
 /// Starts the background task that keeps the JWKS of `iss` fresh, once per `iss`:
 /// issuers sharing an `iss` share its keys, as conflicting JWKS were rejected.
-fn spawn_jwks_refresh(loader: &TrustedIssuerLoader, iss: IssClaim, jwks_uri: url::Url) {
+/// `fetched_at` is when the startup fetch ended, where the refresh cooldown starts.
+fn spawn_jwks_refresh(
+    loader: &TrustedIssuerLoader,
+    iss: IssClaim,
+    jwks_uri: url::Url,
+    fetched_at: DateTime<Utc>,
+) {
     let notify = Arc::new(Notify::new());
 
-    let initial_interval = Duration::from_secs(
-        loader
-            .jwt_config
-            .jwks_refresh_interval
-            .unwrap_or(DEFAULT_JWKS_REFRESH_INTERVAL_SECS),
-    );
     let min_interval = Duration::from_secs(loader.jwt_config.jwks_refresh_min_interval);
     let config_override = loader.jwt_config.jwks_refresh_interval;
+    let initial_interval =
+        config_override.map_or_else(|| max_jwks_interval(min_interval), Duration::from_secs);
 
     {
         let mut notifiers = loader
@@ -468,6 +480,7 @@ fn spawn_jwks_refresh(loader: &TrustedIssuerLoader, iss: IssClaim, jwks_uri: url
         notify,
         logger: loader.logger.clone(),
         http_client: loader.http_client.clone(),
+        fetched_at,
     });
     let cancel_tkn = loader.jwks_cancel_token.clone();
     // Stops the task at whichever await it is on, a key fetch included: the keys
@@ -529,6 +542,61 @@ struct JwksRefreshParams {
     notify: Arc<Notify>,
     logger: Option<Logger>,
     http_client: HttpClient,
+    fetched_at: DateTime<Utc>,
+}
+
+/// Upper bound on any server-driven JWKS refresh interval, and the fallback used
+/// before any freshness hint is seen: `max(3600 seconds, min_interval)`. The
+/// server may ask us to refresh *more* often (down to `min_interval`) but never
+/// *less* often than the 1-hour default, so a long `max-age` cannot schedule
+/// refreshes further apart than that. This bounds the wait between refresh
+/// attempts, not how long keys stay trusted: a failed refresh keeps the
+/// previously loaded keys until a later attempt succeeds. A minimum above an
+/// hour raises the bound to the minimum.
+///
+/// Keeping the cap at or above the floor also stops a configured minimum larger
+/// than the default from inverting the clamp range and panicking.
+fn max_jwks_interval(min_interval: Duration) -> Duration {
+    DEFAULT_JWKS_REFRESH_INTERVAL.max(min_interval)
+}
+
+/// Selects the next JWKS refresh interval after a successful fetch.
+///
+/// - `config_override` (operator-set `CEDARLING_JWKS_REFRESH_INTERVAL`) always
+///   wins when present, used as-is: an explicit operator choice is trusted.
+/// - otherwise the server's freshness hint (`fresh_for`, already `Age`-adjusted
+///   by [`CacheHeadersState`](crate::http::cache_headers::CacheHeadersState))
+///   drives it, clamped into `[min_interval, max(3600 seconds, min_interval)]`: a
+///   hint below the minimum (`max-age=1`, or a zero hint from `max-age=0` or an
+///   already-stale response) is raised to `min_interval`; one above the ceiling is
+///   capped there, which is the 1-hour default unless a minimum above an hour
+///   raises it.
+/// - a `None` hint (no parseable `max-age`/`Expires`, or `no-cache`/`no-store`
+///   suppressed it) keeps the `current` interval unchanged.
+fn next_jwks_interval(
+    config_override: Option<u64>,
+    fresh_for: Option<Duration>,
+    current: Duration,
+    min_interval: Duration,
+) -> Duration {
+    if let Some(secs) = config_override {
+        return Duration::from_secs(secs);
+    }
+    match fresh_for {
+        Some(d) => d.clamp(min_interval, max_jwks_interval(min_interval)),
+        None => current,
+    }
+}
+
+/// When a token with an unknown `kid` moves the next fetch, as time after the last
+/// attempt ended: to `min_interval`, if the fetch is due later than that; `None` when
+/// it is due no later, so an unknown `kid` never delays a fetch. `kid` comes from the
+/// token before its signature is checked, so anyone can send these; counting from the
+/// last attempt, failed ones included, holds them to one fetch per `min_interval`, and
+/// during an outage they probe at that rate, so keys rotated meanwhile load soon
+/// after the endpoint recovers.
+fn sooner_due_for_unknown_kid(due: Duration, min_interval: Duration) -> Option<Duration> {
+    (min_interval < due).then_some(min_interval)
 }
 
 /// Background task that periodically re-fetches JWKS for a single trusted issuer
@@ -543,20 +611,37 @@ async fn keep_jwks_updated(params: JwksRefreshParams) {
         notify,
         logger,
         http_client,
+        fetched_at,
     } = params;
 
-    let mut interval = initial_interval;
-    let mut last_refresh = Utc::now() - interval;
+    let mut schedule = RefreshSchedule::after_load(initial_interval, REFRESH_RETRY_BACKOFF);
+    // The startup fetch is the first attempt; the cooldown runs from when it ended.
+    let mut last_attempt = fetched_at;
+
+    // A clock that went back counts as no time passed.
+    let since = |last_attempt| {
+        Utc::now()
+            .signed_duration_since(last_attempt)
+            .to_std()
+            .unwrap_or_default()
+    };
 
     loop {
-        tokio::select! {
-            () = sleep(interval) => {},
-            () = notify.notified() => {
-                let elapsed = Utc::now().signed_duration_since(last_refresh).num_seconds().cast_unsigned();
-                if elapsed < min_interval.as_secs() {
-                    sleep(Duration::from_secs(min_interval.as_secs() - elapsed)).await;
-                }
-            },
+        // Wait until the next fetch is due. An unknown `kid` may bring it forward; the
+        // timer is replaced only then, so a signal never delays a pending fetch.
+        let mut due = schedule.next_wait();
+        let timer = sleep(due.saturating_sub(since(last_attempt)));
+        tokio::pin!(timer);
+        loop {
+            tokio::select! {
+                () = &mut timer => break,
+                () = notify.notified() => {
+                    if let Some(sooner) = sooner_due_for_unknown_kid(due, min_interval) {
+                        due = sooner;
+                        timer.set(sleep(due.saturating_sub(since(last_attempt))));
+                    }
+                },
+            }
         }
 
         logger.log_any(JwtLogEntry::new(
@@ -564,22 +649,21 @@ async fn keep_jwks_updated(params: JwksRefreshParams) {
             Some(LogLevel::DEBUG),
         ));
 
-        match key_service
+        let refreshed = key_service
             .refresh_keys(&iss, &jwks_uri, logger.as_ref(), &http_client)
-            .await
-        {
-            Ok(max_age) => {
-                last_refresh = Utc::now();
-
-                if let Some(config_secs) = config_override {
-                    interval = Duration::from_secs(config_secs);
-                } else if let Some(max_age_secs) = max_age {
-                    interval = if max_age_secs == 0 {
-                        min_interval
-                    } else {
-                        Duration::from_secs(max_age_secs)
-                    };
-                }
+            .await;
+        // From when the attempt ended, so a slow failing fetch (timeouts, HTTP
+        // retries) does not eat into the cooldown.
+        last_attempt = Utc::now();
+        match refreshed {
+            Ok(fresh_for) => {
+                let interval = next_jwks_interval(
+                    config_override,
+                    fresh_for,
+                    schedule.interval(),
+                    min_interval,
+                );
+                schedule.record_success(interval);
 
                 logger.log_any(JwtLogEntry::new(
                     format!(
@@ -591,16 +675,18 @@ async fn keep_jwks_updated(params: JwksRefreshParams) {
                 ));
             },
             Err(err) => {
+                schedule.record_failure();
+
                 logger.log_any(JwtLogEntry::new(
                     format!(
-                        "failed to refresh JWKS for issuer '{}': {}",
+                        "failed to refresh JWKS for issuer '{}': {}; keeping the previously \
+                         loaded keys, retrying in {}s",
                         iss.as_str(),
                         err,
+                        schedule.next_wait().as_secs(),
                     ),
                     Some(LogLevel::ERROR),
                 ));
-
-                sleep(REFRESH_RETRY_DELAY).await;
             },
         }
     }
@@ -636,6 +722,223 @@ mod test {
         })
         .expect("http client should be constructed")
     });
+
+    #[test]
+    fn next_jwks_interval_config_override_always_wins() {
+        let d = next_jwks_interval(
+            Some(900),
+            Some(Duration::from_secs(50)),
+            Duration::from_secs(300),
+            Duration::from_secs(60),
+        );
+        assert_eq!(
+            d,
+            Duration::from_secs(900),
+            "configured override must take precedence over the server hint",
+        );
+    }
+
+    #[test]
+    fn next_jwks_interval_in_bounds_hint_used_directly() {
+        // A hint within [min, 1h] drives the next interval unchanged.
+        let d = next_jwks_interval(
+            None,
+            Some(Duration::from_secs(300)),
+            Duration::from_secs(100),
+            Duration::from_secs(60),
+        );
+        assert_eq!(
+            d,
+            Duration::from_secs(300),
+            "a hint within [min, 1h] must be used as the next interval",
+        );
+    }
+
+    #[test]
+    fn next_jwks_interval_hint_below_min_clamps_up() {
+        // max-age=1 is below the 60 s minimum --> raised to it, so a tiny server
+        // hint cannot make every instance re-fetch each second.
+        let d = next_jwks_interval(
+            None,
+            Some(Duration::from_secs(1)),
+            Duration::from_secs(300),
+            Duration::from_secs(60),
+        );
+        assert_eq!(
+            d,
+            Duration::from_secs(60),
+            "a sub-minimum hint must clamp up to min_interval",
+        );
+    }
+
+    #[test]
+    fn next_jwks_interval_hint_above_default_caps_at_one_hour() {
+        // max-age=31536000 (a year) must not push the next refresh a year away;
+        // it caps at one hour.
+        let d = next_jwks_interval(
+            None,
+            Some(Duration::from_secs(31_536_000)),
+            Duration::from_secs(300),
+            Duration::from_secs(30),
+        );
+        assert_eq!(
+            d, DEFAULT_JWKS_REFRESH_INTERVAL,
+            "an over-long hint must cap at the 1-hour default",
+        );
+    }
+
+    #[test]
+    fn next_jwks_interval_min_above_default_does_not_panic() {
+        // A configured minimum above the 1-hour default must not invert the clamp
+        // range (`clamp(lo, hi)` panics when lo > hi). The minimum then wins as
+        // both floor and cap, for every hint.
+        let min = Duration::from_secs(7200);
+        for hint in [1u64, 100, 10_000, 31_536_000] {
+            let d = next_jwks_interval(
+                None,
+                Some(Duration::from_secs(hint)),
+                Duration::from_secs(300),
+                min,
+            );
+            assert_eq!(
+                d, min,
+                "with min {min:?} above the default, hint {hint}s must resolve to min",
+            );
+        }
+    }
+
+    #[test]
+    fn max_jwks_interval_is_default_unless_min_is_larger() {
+        assert_eq!(
+            max_jwks_interval(Duration::from_secs(30)),
+            DEFAULT_JWKS_REFRESH_INTERVAL,
+            "a sub-default minimum leaves the cap at the 1-hour default",
+        );
+        assert_eq!(
+            max_jwks_interval(Duration::from_secs(7200)),
+            Duration::from_secs(7200),
+            "a minimum above the default raises the cap to it, so the range never inverts",
+        );
+    }
+
+    #[test]
+    fn next_jwks_interval_zero_hint_clamps_to_min() {
+        // max-age=0 (or Age >= lifetime) --> fresh_for=0 --> minimum interval.
+        let d = next_jwks_interval(
+            None,
+            Some(Duration::ZERO),
+            Duration::from_secs(300),
+            Duration::from_secs(60),
+        );
+        assert_eq!(
+            d,
+            Duration::from_secs(60),
+            "zero hint must clamp to min_interval"
+        );
+    }
+
+    #[test]
+    fn next_jwks_interval_no_hint_keeps_current() {
+        let d = next_jwks_interval(
+            None,
+            None,
+            Duration::from_secs(300),
+            Duration::from_secs(60),
+        );
+        assert_eq!(
+            d,
+            Duration::from_secs(300),
+            "no hint must keep the current interval"
+        );
+    }
+
+    fn schedule_after_failures(interval: Duration, failures: u32) -> RefreshSchedule {
+        let mut schedule = RefreshSchedule::after_load(interval, REFRESH_RETRY_BACKOFF);
+        for _ in 0..failures {
+            schedule.record_failure();
+        }
+        schedule
+    }
+
+    #[test]
+    fn unknown_kid_brings_a_refresh_forward_to_min_interval() {
+        assert_eq!(
+            sooner_due_for_unknown_kid(Duration::from_secs(3600), Duration::from_secs(30)),
+            Some(Duration::from_secs(30)),
+            "an unknown kid moves the hourly refresh to 30 s after the last attempt",
+        );
+        // Five failures: the retry is due 160 s after the attempt.
+        let schedule = schedule_after_failures(Duration::from_secs(3600), 5);
+        assert_eq!(
+            sooner_due_for_unknown_kid(schedule.next_wait(), Duration::from_secs(30)),
+            Some(Duration::from_secs(30)),
+            "an unknown kid during an outage probes at the minimum interval, not the backoff, \
+             so a recovered endpoint serves rotated keys quickly",
+        );
+    }
+
+    #[test]
+    fn unknown_kid_never_delays_a_fetch_due_sooner() {
+        // One failure: the retry is due 10 s after the attempt, below the 30 s minimum.
+        let schedule = schedule_after_failures(Duration::from_secs(3600), 1);
+        assert_eq!(
+            sooner_due_for_unknown_kid(schedule.next_wait(), Duration::from_secs(30)),
+            None,
+            "an unknown kid after a failure must not push the 10 s retry to 30 s",
+        );
+        assert_eq!(
+            sooner_due_for_unknown_kid(Duration::from_secs(30), Duration::from_secs(30)),
+            None,
+            "a fetch already due at the minimum interval keeps its timer",
+        );
+    }
+
+    #[test]
+    fn failed_jwks_refresh_is_retried_soon_then_backs_off() {
+        let mut schedule =
+            RefreshSchedule::after_load(DEFAULT_JWKS_REFRESH_INTERVAL, REFRESH_RETRY_BACKOFF);
+        schedule.record_failure();
+        assert_eq!(
+            schedule.next_wait(),
+            Duration::from_secs(10),
+            "the first retry comes 10 s after a failure, not after the full interval",
+        );
+        schedule.record_failure();
+        assert_eq!(
+            schedule.next_wait(),
+            Duration::from_secs(20),
+            "a second failure doubles the wait",
+        );
+    }
+
+    #[test]
+    fn age_reduces_the_next_jwks_interval() {
+        // End-to-end composition: cache-header parsing (`Age` subtracted from
+        // `max-age`) feeding `next_jwks_interval`. `cache_headers` and
+        // `next_jwks_interval` are each unit-tested in isolation; this proves
+        // they join up — a JWKS response with `max-age=300` and `Age: 250`
+        // schedules the next refresh 50 s out, not 300 s. (#15684 test plan.)
+        use crate::http::cache_headers::CacheHeadersState;
+        use reqwest::header::{AGE, CACHE_CONTROL, HeaderMap};
+
+        let mut headers = HeaderMap::new();
+        headers.insert(CACHE_CONTROL, "max-age=300".parse().expect("valid header"));
+        headers.insert(AGE, "250".parse().expect("valid header"));
+
+        let fresh_for = CacheHeadersState::from_headers(&headers, Utc::now()).fresh_for;
+        let next = next_jwks_interval(
+            None,
+            fresh_for,
+            Duration::from_secs(3600),
+            Duration::from_secs(30),
+        );
+
+        assert_eq!(
+            next,
+            Duration::from_secs(50),
+            "Age must shorten the server-hint interval (300s - 250s = 50s)",
+        );
+    }
 
     /// Helper to retry an assertion for a short period, useful for async tests
     /// where operations may complete slightly after tasks are awaited.
@@ -1328,9 +1631,9 @@ mod test {
                 .expect("a refresh should be registered for the iss")
         };
 
-        spawn_jwks_refresh(&loader, iss.clone(), jwks.clone());
+        spawn_jwks_refresh(&loader, iss.clone(), jwks.clone(), Utc::now());
         let first = notifier();
-        spawn_jwks_refresh(&loader, iss.clone(), jwks);
+        spawn_jwks_refresh(&loader, iss.clone(), jwks, Utc::now());
         loader.jwks_cancel_token.cancel();
 
         assert!(
@@ -1368,7 +1671,7 @@ mod test {
         .expect("http client should be constructed");
         let iss = IssClaim::new("https://idp.example");
 
-        spawn_jwks_refresh(&loader, iss.clone(), jwks);
+        spawn_jwks_refresh(&loader, iss.clone(), jwks, Utc::now());
         let notify = loader
             .jwks_refresh_notifiers
             .lock()

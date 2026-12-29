@@ -22,9 +22,9 @@ import java.util.Map;
  *   <li>{@link #authorizeMultiIssuer(Map, String, JSONObject, JSONObject)} –
  *       drop-in replacement that takes a token map, validates JWTs, and evaluates
  *       policies.</li>
- *   <li>{@link #authorizeUnsigned(String, String, JSONObject, JSONObject)} and
- *       {@link #authorizeUnsignedEntity(EntityData, String, JSONObject, JSONObject)} –
- *       for pre-validated / unsigned entity data (omit the principal or pass null
+ *   <li>{@link #authorize(String, String, JSONObject, JSONObject)} and
+ *       {@link #authorizeEntity(EntityData, String, JSONObject, JSONObject)} –
+ *       for entity data supplied by the caller (omit the principal or pass null
  *       for partial evaluation when no asserted principal is supplied).</li>
  * </ul>
  */
@@ -137,12 +137,12 @@ public class CedarlingAdapter implements AutoCloseable {
         return cedarling.authorizeMultiIssuer(tokens, action, resourceObj, contextJson, options);
     }
 
-    // ── authorize_unsigned ──────────────────────────────────────────────
+    // ── authorize ───────────────────────────────────────────────────────
 
     /**
      * Authorize with an optional principal provided as a JSON string.
      *
-     * <p>This is the simplest way to call {@code authorizeUnsigned} without
+     * <p>This is the simplest way to call {@code authorize} without
      * importing any UniFFI types. When {@code principalJson} is non-null it is
      * parsed into {@link EntityData}; when null, the engine runs without an asserted
      * principal (partial evaluation / Cedar partial mode), matching core
@@ -154,22 +154,22 @@ public class CedarlingAdapter implements AutoCloseable {
      * @param context  context as JSONObject (may be null; sent as empty JSON object to the engine)
      * @return authorization result
      */
-    public AuthorizeResult authorizeUnsigned(
+    public AuthorizeResult authorize(
             String principalJson,
             String action,
             JSONObject resource,
             JSONObject context) throws AuthorizeException, EntityException {
-        return authorizeUnsigned(principalJson, action, resource, context, null);
+        return authorize(principalJson, action, resource, context, null);
     }
 
     /**
-     * Same as {@link #authorizeUnsigned(String, String, JSONObject, JSONObject)},
+     * Same as {@link #authorize(String, String, JSONObject, JSONObject)},
      * with per-call options.
      *
      * @param options per-call options such as a TRACE context (may be null); they
      *     never change the decision
      */
-    public AuthorizeResult authorizeUnsigned(
+    public AuthorizeResult authorize(
             String principalJson,
             String action,
             JSONObject resource,
@@ -178,7 +178,7 @@ public class CedarlingAdapter implements AutoCloseable {
 
         EntityData principal =
                 principalJson != null ? EntityData.Companion.fromJson(principalJson) : null;
-        return authorizeUnsignedEntity(principal, action, resource, context, options);
+        return authorizeEntity(principal, action, resource, context, options);
     }
 
     /**
@@ -189,29 +189,29 @@ public class CedarlingAdapter implements AutoCloseable {
      * principal should be supplied. A null {@code context} is sent as an empty JSON
      * object to the engine.</p>
      *
-     * <p>This method is named {@code authorizeUnsignedEntity} (rather than an overload of
-     * {@link #authorizeUnsigned(String, String, JSONObject, JSONObject)}) so that a null
+     * <p>This method is named {@code authorizeEntity} (rather than an overload of
+     * {@link #authorize(String, String, JSONObject, JSONObject)}) so that a null
      * principal does not make overload resolution ambiguous in Java.</p>
      *
      * @param principal optional principal entity, or null for partial evaluation without one
      * @param resource resource as JSONObject (must not be null)
      */
-    public AuthorizeResult authorizeUnsignedEntity(
+    public AuthorizeResult authorizeEntity(
             EntityData principal,
             String action,
             JSONObject resource,
             JSONObject context) throws AuthorizeException, EntityException {
-        return authorizeUnsignedEntity(principal, action, resource, context, null);
+        return authorizeEntity(principal, action, resource, context, null);
     }
 
     /**
-     * Same as {@link #authorizeUnsignedEntity(EntityData, String, JSONObject, JSONObject)},
+     * Same as {@link #authorizeEntity(EntityData, String, JSONObject, JSONObject)},
      * with per-call options.
      *
      * @param options per-call options such as a TRACE context (may be null); they
      *     never change the decision
      */
-    public AuthorizeResult authorizeUnsignedEntity(
+    public AuthorizeResult authorizeEntity(
             EntityData principal,
             String action,
             JSONObject resource,
@@ -223,15 +223,80 @@ public class CedarlingAdapter implements AutoCloseable {
         }
         EntityData resourceObj = EntityData.Companion.fromJson(resource.toString());
         String contextStr = context != null ? context.toString() : "{}";
+        // Stays on the UniFFI authorizeUnsigned until the nightly Kotlin bindings,
+        // which CI compiles this module against, carry authorize.
         return cedarling.authorizeUnsigned(
                 principal, action, resourceObj, new JsonValue(contextStr), options);
     }
 
-    // ── authorize_unsigned_batch ────────────────────────────────────────
+    /**
+     * Old name of {@link #authorize(String, String, JSONObject, JSONObject)}.
+     *
+     * @deprecated Deprecated since 2.8.0, removed in 2.10.0: use
+     *     {@link #authorize(String, String, JSONObject, JSONObject)}
+     */
+    @Deprecated(since = "2.8.0", forRemoval = true)
+    public AuthorizeResult authorizeUnsigned(
+            String principalJson,
+            String action,
+            JSONObject resource,
+            JSONObject context) throws AuthorizeException, EntityException {
+        return authorize(principalJson, action, resource, context);
+    }
 
     /**
-     * Authorize a batch of unsigned requests against a pre-built {@link EntityData}
-     * principal.
+     * Old name of {@link #authorize(String, String, JSONObject, JSONObject, AuthorizeOptions)}.
+     *
+     * @deprecated Deprecated since 2.8.0, removed in 2.10.0: use
+     *     {@link #authorize(String, String, JSONObject, JSONObject, AuthorizeOptions)}
+     */
+    @Deprecated(since = "2.8.0", forRemoval = true)
+    public AuthorizeResult authorizeUnsigned(
+            String principalJson,
+            String action,
+            JSONObject resource,
+            JSONObject context,
+            AuthorizeOptions options) throws AuthorizeException, EntityException {
+        return authorize(principalJson, action, resource, context, options);
+    }
+
+    /**
+     * Old name of {@link #authorizeEntity(EntityData, String, JSONObject, JSONObject)}.
+     *
+     * @deprecated Deprecated since 2.8.0, removed in 2.10.0: use
+     *     {@link #authorizeEntity(EntityData, String, JSONObject, JSONObject)}
+     */
+    @Deprecated(since = "2.8.0", forRemoval = true)
+    public AuthorizeResult authorizeUnsignedEntity(
+            EntityData principal,
+            String action,
+            JSONObject resource,
+            JSONObject context) throws AuthorizeException, EntityException {
+        return authorizeEntity(principal, action, resource, context);
+    }
+
+    /**
+     * Old name of
+     * {@link #authorizeEntity(EntityData, String, JSONObject, JSONObject, AuthorizeOptions)}.
+     *
+     * @deprecated Deprecated since 2.8.0, removed in 2.10.0: use
+     *     {@link #authorizeEntity(EntityData, String, JSONObject, JSONObject, AuthorizeOptions)}
+     */
+    @Deprecated(since = "2.8.0", forRemoval = true)
+    public AuthorizeResult authorizeUnsignedEntity(
+            EntityData principal,
+            String action,
+            JSONObject resource,
+            JSONObject context,
+            AuthorizeOptions options) throws AuthorizeException, EntityException {
+        return authorizeEntity(principal, action, resource, context, options);
+    }
+
+    // ── authorize_batch ─────────────────────────────────────────────────
+
+    /**
+     * Authorize a batch of requests against a pre-built {@link EntityData}
+     * principal, with entity data supplied by the caller.
      *
      * <p>Setup work (principal build + pushed-data snapshot) runs once and each
      * item is evaluated in input order. Batch-level failures (validation,
@@ -240,64 +305,120 @@ public class CedarlingAdapter implements AutoCloseable {
      * represent Cedar {@code Deny} decisions without affecting other items.</p>
      *
      * <p>Named {@code ...Entity} rather than overloaded so a null principal
-     * isn't ambiguous — mirrors {@link #authorizeUnsignedEntity}.</p>
+     * isn't ambiguous — mirrors {@link #authorizeEntity}.</p>
      *
      * @param principal optional principal entity, or null for partial evaluation
      * @param items list of {@link BatchItem} objects evaluated in input order
      * @return response with {@code batch_id} and per-item results
      */
-    public BatchAuthorizeUnsignedResponse authorizeUnsignedBatchEntity(
+    public BatchAuthorizeUnsignedResponse authorizeBatchEntity(
             EntityData principal,
             List<BatchItem> items) throws AuthorizeException {
-        return authorizeUnsignedBatchEntity(principal, items, null);
+        return authorizeBatchEntity(principal, items, null);
     }
 
     /**
-     * Same as {@link #authorizeUnsignedBatchEntity(EntityData, List)}, with
+     * Same as {@link #authorizeBatchEntity(EntityData, List)}, with
      * per-call options that apply to the whole batch.
      *
      * @param options per-call options such as a TRACE context (may be null); they
      *     never change the decision
      */
-    public BatchAuthorizeUnsignedResponse authorizeUnsignedBatchEntity(
+    public BatchAuthorizeUnsignedResponse authorizeBatchEntity(
             EntityData principal,
             List<BatchItem> items,
             AuthorizeOptions options) throws AuthorizeException {
         if (items == null) {
             throw new IllegalArgumentException("items must not be null");
         }
+        // Stays on the UniFFI authorizeUnsignedBatch until the nightly Kotlin
+        // bindings, which CI compiles this module against, carry authorizeBatch.
         return cedarling.authorizeUnsignedBatch(principal, items, options);
     }
 
     /**
-     * Authorize a batch of unsigned requests with a JSON-string principal.
+     * Authorize a batch of requests with a JSON-string principal.
      * Parses {@code principalJson} into {@link EntityData}; pass null for
      * partial evaluation. If you already have an {@link EntityData}, use
-     * {@link #authorizeUnsignedBatchEntity(EntityData, List)}.
+     * {@link #authorizeBatchEntity(EntityData, List)}.
      *
      * @param principalJson principal as a JSON string, or null for no asserted principal
      * @param items list of {@link BatchItem} objects
      */
-    public BatchAuthorizeUnsignedResponse authorizeUnsignedBatch(
+    public BatchAuthorizeUnsignedResponse authorizeBatch(
             String principalJson,
             List<BatchItem> items) throws AuthorizeException, EntityException {
-        return authorizeUnsignedBatch(principalJson, items, null);
+        return authorizeBatch(principalJson, items, null);
     }
 
     /**
-     * Same as {@link #authorizeUnsignedBatch(String, List)}, with per-call
+     * Same as {@link #authorizeBatch(String, List)}, with per-call
      * options that apply to the whole batch.
      *
      * @param options per-call options such as a TRACE context (may be null); they
      *     never change the decision
      */
-    public BatchAuthorizeUnsignedResponse authorizeUnsignedBatch(
+    public BatchAuthorizeUnsignedResponse authorizeBatch(
             String principalJson,
             List<BatchItem> items,
             AuthorizeOptions options) throws AuthorizeException, EntityException {
         EntityData principal =
                 principalJson != null ? EntityData.Companion.fromJson(principalJson) : null;
-        return authorizeUnsignedBatchEntity(principal, items, options);
+        return authorizeBatchEntity(principal, items, options);
+    }
+
+    /**
+     * Old name of {@link #authorizeBatchEntity(EntityData, List)}.
+     *
+     * @deprecated Deprecated since 2.8.0, removed in 2.10.0: use
+     *     {@link #authorizeBatchEntity(EntityData, List)}
+     */
+    @Deprecated(since = "2.8.0", forRemoval = true)
+    public BatchAuthorizeUnsignedResponse authorizeUnsignedBatchEntity(
+            EntityData principal,
+            List<BatchItem> items) throws AuthorizeException {
+        return authorizeBatchEntity(principal, items);
+    }
+
+    /**
+     * Old name of {@link #authorizeBatchEntity(EntityData, List, AuthorizeOptions)}.
+     *
+     * @deprecated Deprecated since 2.8.0, removed in 2.10.0: use
+     *     {@link #authorizeBatchEntity(EntityData, List, AuthorizeOptions)}
+     */
+    @Deprecated(since = "2.8.0", forRemoval = true)
+    public BatchAuthorizeUnsignedResponse authorizeUnsignedBatchEntity(
+            EntityData principal,
+            List<BatchItem> items,
+            AuthorizeOptions options) throws AuthorizeException {
+        return authorizeBatchEntity(principal, items, options);
+    }
+
+    /**
+     * Old name of {@link #authorizeBatch(String, List)}.
+     *
+     * @deprecated Deprecated since 2.8.0, removed in 2.10.0: use
+     *     {@link #authorizeBatch(String, List)}
+     */
+    @Deprecated(since = "2.8.0", forRemoval = true)
+    public BatchAuthorizeUnsignedResponse authorizeUnsignedBatch(
+            String principalJson,
+            List<BatchItem> items) throws AuthorizeException, EntityException {
+        return authorizeBatch(principalJson, items);
+    }
+
+    /**
+     * Old name of {@link #authorizeBatch(String, List, AuthorizeOptions)}.
+     *
+     * @deprecated Deprecated since 2.8.0, removed in 2.10.0: use
+     *     {@link #authorizeBatch(String, List, AuthorizeOptions)}
+     */
+    @Deprecated(since = "2.8.0", forRemoval = true)
+    public BatchAuthorizeUnsignedResponse authorizeUnsignedBatch(
+            String principalJson,
+            List<BatchItem> items,
+            AuthorizeOptions options) throws AuthorizeException, EntityException {
+        return authorizeBatch(principalJson, items, options);
     }
 
     // ── authorize_multi_issuer_batch ────────────────────────────────────

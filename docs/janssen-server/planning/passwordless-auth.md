@@ -33,11 +33,11 @@ Net-net, "passwordless" is really just marketing jargon. Normally it implies
 some kind of risk assessment to optimize user experience. If you can imagine
 any such authentication flow, you can implement it in Auth Server.
 
-## Passkeys with Janssen
+## Passkeys with Janssen Server
 
 The most widely deployed passwordless credential today is the **passkey** — a
 phishing-resistant, cross-device FIDO2/WebAuthn credential backed by platform
-biometrics (Touch ID, Face ID, Windows Hello) or a hardware security key. Janssen
+biometrics (Touch ID, Face ID, Windows Hello) or a hardware security key. Janssen Server
 ships a complete passkey stack, so this is a first-class capability of a Janssen
 deployment, not an add-on:
 

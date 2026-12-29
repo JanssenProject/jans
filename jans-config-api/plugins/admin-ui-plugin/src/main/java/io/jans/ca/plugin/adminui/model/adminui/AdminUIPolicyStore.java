@@ -1,13 +1,17 @@
 package io.jans.ca.plugin.adminui.model.adminui;
 
+import com.fasterxml.jackson.annotation.JsonGetter;
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonView;
 import io.jans.ca.plugin.adminui.model.adminui.PolicyStoreViews.Create;
 import io.jans.ca.plugin.adminui.model.adminui.PolicyStoreViews.Edit;
 import io.jans.orm.annotation.AttributeName;
+import io.jans.orm.annotation.BinaryData;
 import io.jans.orm.annotation.DN;
 import io.jans.orm.annotation.DataEntry;
 import io.jans.orm.annotation.ObjectClass;
 import io.swagger.v3.oas.annotations.media.Schema;
+import java.util.Base64;
 import java.util.Date;
 
     @DataEntry(sortBy = {"jansStatus"})
@@ -34,10 +38,14 @@ import java.util.Date;
         @Schema(description = "Free-text description of the policy store and its purpose.", example = "Cedarling policy store used to derive Admin UI role-to-scope mappings")
         private String description;
         // Read-only on edit: the policy store document itself is immutable once uploaded.
-        @AttributeName(name = "document")
+        @AttributeName(name = "document", ignoreDuringUpdate = true)
         @JsonView(Create.class)
         @Schema(description = "Base64-encoded Cedar policy store archive (.cjar zip). Required on create; immutable and ignored on edit.", example = "UEsDBBQACAgIAABb...==")
         private String policyStore;
+        @BinaryData
+        @AttributeName(name = "jansDocumentBin", ignoreDuringUpdate = true)
+        @JsonIgnore
+        private byte[] binaryPolicyStore;
         // Read-only on edit: owner cannot be reassigned via edit.
         @AttributeName(name = "jansUsrDN")
         @JsonView(Create.class)
@@ -96,6 +104,23 @@ import java.util.Date;
 
         public void setPolicyStore(String policyStore) {
             this.policyStore = policyStore;
+        }
+
+        public byte[] getBinaryPolicyStore() {
+            return binaryPolicyStore;
+        }
+
+        public void setBinaryPolicyStore(byte[] binaryPolicyStore) {
+            this.binaryPolicyStore = binaryPolicyStore;
+        }
+
+        @JsonGetter("policyStore")
+        @JsonView(Create.class)
+        public String policyStoreRepresentation() {
+            if (binaryPolicyStore == null) {
+                return policyStore;
+            }
+            return Base64.getEncoder().encodeToString(binaryPolicyStore);
         }
 
         public String getJansUsrDN() {

@@ -40,7 +40,7 @@ For development and POC purposes, 4GB RAM and 10 GB HDD should be available for 
 
 In this setup, we have four important components.
 - **Protected resource** is a resource that we need to protect using authentication. A web application for example. 
-- **User workstation** is from where the user will use a browser(i.e user agent) to access the protected resource
+- **User workstation** is from where the user will use a browser(i.e. user agent) to access the protected resource
 - **Apache reverse proxy with mod_auth_openidc** is our reverse proxy server and relying party.
   - _Reverse Proxy_: In our setup protected resources will be accessible through the proxy's FQDN `https://test.apache.rp.io`. For simplicity, we will use a CGI script as a protected resource and host it on the Apache proxy itself. In a typical production setup, protected resources are usually hosted on a separate server. 
   - _Relying Party_: We will use Apache module [mod_auth_openidc](https://github.com/zmartzone/mod_auth_openidc) to provide relying party(RP) functionality. RP implements authentication flows from OpenID Connect specification. For each incoming request, RP ensures that the request is authenticated. If the request is not pre-authenticated, then RP will coordinate with Janssen Server to integrate authentication.
@@ -60,7 +60,7 @@ To register a new OpenID connect client on the Janssen Server, we will use `jans
   - Run the command below on Janssen Server to enter interactive mode. 
 
 
-     > Note: </br> `jans-cli` has to be authenticated and authorized with the respective Janssen server. If `jans-cli` is being executed for the first time or if there is no valid access token available, then running the command below will initiate device authentication and authorization flow. In that case, follow the steps for [jans-cli authorization](../../config-guide/config-tools/jans-cli/README.md#cli-authorization) to continue running the command.
+     > Note: </br> `jans-cli` has to be authenticated and authorized with the respective Janssen Server. If `jans-cli` is being executed for the first time or if there is no valid access token available, then running the command below will initiate device authentication and authorization flow. In that case, follow the steps for [jans-cli authorization](../../config-guide/config-tools/jans-cli/README.md#cli-authorization) to continue running the command.
   
     ```
     /opt/jans/jans-cli/config-cli.py
@@ -91,7 +91,7 @@ To register a new OpenID connect client on the Janssen Server, we will use `jans
 
    - Once values for all the above properties are provided, input `c` at the prompt to instruct `jans-cli` to create schema using inputs provided till now. At this time, `jans-cli` will show the schema(JSON) that will be used to create a new OpenID Connect client on Janssen Server. Verify that schema has captured all the provided inputs correctly.
    - Now next step is for `jans-cli` to post this JSON schema to Janssen Server to actually register new client. To do this, input `y` on the prompt.
-   - If the client is successfully registered then we will receive JSON data back. This data describes newly registered client. Some of these values from this JSON response, like `inum` and `clientSecret`, will be required when we configure `mod_auth_openidc` as a client. So keep this reponse JSON handy. See a sample of JSON response below:
+   - If the client is successfully registered then we will receive JSON data back. This data describes newly registered client. Some of these values from this JSON response, like `inum` and `clientSecret`, will be required when we configure `mod_auth_openidc` as a client. So keep this response JSON handy. See a sample of JSON response below:
    
 
       ```
@@ -260,8 +260,8 @@ service apache2 restart
 ## Test Complete Flow
 
 - Accessing `https://test.apache.rp.io/cgi-bin/printHeaders.py` should redirect to the Janssen authentication screen.
-- Upon valid authentication, Janssen will present the user with a consent screen where the user will be able to allow user attributes that can be provided to the app
-- If allowed, the user will be successfully taken to the `printHeaders.py` page. In the process, `mod_auth_openidc` also requests user claims (i.e attributes) from the `/userinfo` endpoint of the Janssen Server. And makes these claims available as environment variables to the application.
+- Upon valid authentication, Janssen Server will present the user with a consent screen where the user will be able to allow user attributes that can be provided to the app
+- If allowed, the user will be successfully taken to the `printHeaders.py` page. In the process, `mod_auth_openidc` also requests user claims (i.e. attributes) from the `/userinfo` endpoint of the Janssen Server. And makes these claims available as environment variables to the application.
 - `printHeaders.py` prints all the environment variables, along with user claims received from the Janssen Server. The application can use this information to identify the user and also enforce access policies. Sample output below shows some of this user information and token information printed as part of environment variables:
 
 ```

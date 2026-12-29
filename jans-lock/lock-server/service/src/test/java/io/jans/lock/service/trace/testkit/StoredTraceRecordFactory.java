@@ -42,6 +42,8 @@ public final class StoredTraceRecordFactory {
 
 	private String traceExecutionId = "exec-1";
 
+	private boolean withoutExecution;
+
 	private String producerInstanceId = "instance-1";
 
 	private String producerChainId = "chain-1";
@@ -88,6 +90,8 @@ public final class StoredTraceRecordFactory {
 
 	private PolicyRef policy;
 
+	private List<String> indexKeys;
+
 	private StoredTraceRecordFactory() {
 	}
 
@@ -112,6 +116,12 @@ public final class StoredTraceRecordFactory {
 
 	public StoredTraceRecordFactory executionAuthority(String executionAuthority) {
 		this.executionAuthority = executionAuthority;
+		return this;
+	}
+
+	/** Builds a record without an execution pair, as an {@code AUTHENTICATION_EVENT} may be. */
+	public StoredTraceRecordFactory withoutExecution() {
+		this.withoutExecution = true;
 		return this;
 	}
 
@@ -244,6 +254,11 @@ public final class StoredTraceRecordFactory {
 		return this;
 	}
 
+	public StoredTraceRecordFactory indexKeys(List<String> indexKeys) {
+		this.indexKeys = indexKeys;
+		return this;
+	}
+
 	public StoredTraceRecord build() {
 		if (recordId == null) {
 			throw new IllegalStateException("recordId must be set");
@@ -253,7 +268,8 @@ public final class StoredTraceRecordFactory {
 		}
 
 		RecordIdentity identity = new RecordIdentity(domainId, producerId, recordId);
-		ExecutionIdentity execution = new ExecutionIdentity(domainId, executionAuthority, traceExecutionId);
+		ExecutionIdentity execution = withoutExecution ? null
+				: new ExecutionIdentity(domainId, executionAuthority, traceExecutionId);
 		ChainIdentity chainIdentity = new ChainIdentity(domainId, producerId, producerInstanceId, producerChainId);
 		ChainPosition chainPosition = new ChainPosition(chainIdentity, sequenceNumber);
 		VerificationResult verificationResult = this.verification != null ? this.verification
@@ -263,7 +279,7 @@ public final class StoredTraceRecordFactory {
 
 		return new StoredTraceRecord(identity, assertionRaw, contentDigest, verificationResult, receipt, flags,
 				execution, chainPosition, prevRecordHash, tokenRefs, eventKind, signedAt, nodeId, createdAtMs, version,
-				policy);
+				policy, indexKeys);
 	}
 
 }

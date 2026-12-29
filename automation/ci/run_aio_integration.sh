@@ -152,11 +152,16 @@ echo "::endgroup::"
 
 # Without the local native lib (empty $CED_OPTS) cedarling-java falls back to the nightly release's.
 set -e
-echo "::group::build cedarling-java + jans-core-cedarling + jans-config-api"
+echo "::group::build cedarling-java + jans-core-cedarling + link/lock models + jans-config-api"
 mvn $MVN_PAR -B -ntp -s "$MVN_SETTINGS" -Dcfg=default -Dmaven.test.skip=true $MVN_SKIPS -fae $CED_OPTS \
   -f jans-cedarling/bindings/cedarling-java/pom.xml clean install
 mvn $MVN_PAR -B -ntp -s "$MVN_SETTINGS" -Dcfg=default -Dmaven.test.skip=true $MVN_SKIPS -fae \
   -pl cedarling -f jans-core/pom.xml clean install
+# config-api's jans-link and lock plugins need these models; lock-model needs jans-core-cedarling.
+mvn $MVN_PAR -B -ntp -s "$MVN_SETTINGS" -Dcfg=default -Dmaven.test.skip=true $MVN_SKIPS -fae \
+  -pl model -am -f jans-link/pom.xml clean install
+mvn $MVN_PAR -B -ntp -s "$MVN_SETTINGS" -Dcfg=default -Dmaven.test.skip=true $MVN_SKIPS -fae $CED_OPTS \
+  -pl model -am -f jans-lock/lock-server/pom.xml clean install
 mvn $MVN_PAR -B -ntp -s "$MVN_SETTINGS" -Dcfg=default -Dmaven.test.skip=true $MVN_SKIPS -fae \
   $NO_FIPS -f jans-config-api/pom.xml clean install
 echo "::endgroup::"
@@ -169,7 +174,7 @@ for mod in jans-lock/lock-server; do
     *lock*) [ "$CED_READY" = 1 ] || { echo "[info] skip build $mod (cedarling native lib not ready)"; continue; } ;;
   esac
   pl=""
-  case "$mod" in *lock-server) pl="$NO_FIPS" ;; esac
+  case "$mod" in *lock-server) pl="$NO_FIPS,!model" ;; esac  # model installed before config-api
   echo "::group::build $mod"
   mvn $MVN_PAR -B -ntp -s "$MVN_SETTINGS" -Dcfg=default -Dmaven.test.skip=true $MVN_SKIPS -fae $CED_OPTS \
     $pl -f "$mod/pom.xml" clean install || echo "[warn] build $mod failed; its tests will be skipped"

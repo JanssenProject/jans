@@ -75,8 +75,8 @@ def test_request_unsigned_with_trace_options(is_ok):
     """Options must not change the unsigned decision, allow or deny."""
     instance = Cedarling(load_bootstrap_config(UNSIGNED_POLICY_STORE))
 
-    plain = instance.authorize_unsigned(_unsigned_request(is_ok))
-    traced = instance.authorize_unsigned(_unsigned_request(is_ok, _trace_options()))
+    plain = instance.authorize(_unsigned_request(is_ok))
+    traced = instance.authorize(_unsigned_request(is_ok, _trace_options()))
 
     assert plain.is_allowed() == is_ok, "baseline decision should follow is_ok"
     assert traced.is_allowed() == plain.is_allowed(), "options must not change the decision"
@@ -115,7 +115,7 @@ def test_request_without_options_unchanged():
     request = _unsigned_request(True)
 
     assert request.options is None, "options should default to None"
-    assert instance.authorize_unsigned(request).is_allowed(), "old request should still allow"
+    assert instance.authorize(request).is_allowed(), "old request should still allow"
 
 
 @pytest.mark.parametrize(

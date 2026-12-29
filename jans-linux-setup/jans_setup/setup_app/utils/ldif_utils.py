@@ -10,6 +10,8 @@ from setup_app.pylib.schema import AttributeType, ObjectClass
 from setup_app.utils.attributes import attribDataTypes
 
 
+
+
 class myLdifParser(LDIFParser):
     def __init__(self, ldif_file):
         super().__init__(ldif_file)
@@ -20,10 +22,6 @@ class myLdifParser(LDIFParser):
         with open(self.ldif_file, 'rb') as f:
             parser = LDIFParser(f)
             for dn, entry in parser.parse():
-                for e in entry:
-                    for i, v in enumerate(entry[e][:]):
-                        if isinstance(v, bytes):
-                            entry[e][i] = v.decode('utf-8')
                 self.entries.append((dn, entry))
 
 

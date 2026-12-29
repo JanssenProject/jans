@@ -84,6 +84,7 @@ public class ConfigurationService {
             audit.put("trace_bulk_endpoint", baseEndpointUri + "/audit/trace/bulk");
             audit.put("trace_record_endpoint", baseEndpointUri + "/audit/trace/records");
             audit.put("trace_execution_endpoint", baseEndpointUri + "/audit/trace/executions");
+            audit.put("trace_invocation_endpoint", baseEndpointUri + "/audit/trace/invocations");
         }
 
         return response;

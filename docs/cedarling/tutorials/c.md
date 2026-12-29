@@ -151,14 +151,14 @@ int main() {
 
 ## Authorization
 
-Cedarling provides two main authorization interfaces:
+Cedarling provides two authorization methods. Both return a decision for an action on a resource in a context. They differ in where the identity data comes from:
 
-- **Multi-Issuer Authorization**: Processes JWT tokens from multiple issuers. Token data is mapped to Cedar entities based on the token types declared in the policy store's [`trusted-issuers.json`](../reference/cedarling-policy-store.md#trusted-issuersjson).
-- **Unsigned Authorization**: Allows you to pass principals directly, bypassing tokens entirely. Useful for internal data or when tokens are not available.
+- [**Token-based authorization**](#token-based-authorization-multi-issuer): the app passes JSON Web Tokens (JWTs). The Cedarling validates them and maps them to Cedar entities under `context.tokens`.
+- [**`authorize`**](#authorize): the app passes the principal directly, for example a user from its own login or a workload or service without a token.
 
-### Multi-Issuer Authorization
+### Token-based authorization (multi-issuer)
 
-Use `cedarling_authorize_multi_issuer` when authorizing with JWT tokens:
+Use `cedarling_authorize_multi_issuer` with JWTs. Cedarling maps token data to Cedar entities based on the token types declared in the policy store's [`trusted-issuers.json`](../reference/cedarling-policy-store.md#trusted-issuersjson).
 
 **1. Define the request JSON:**
 
@@ -194,9 +194,9 @@ cedarling_free_result(&auth_result);
 
 See [Multi-Issuer Authorization](../reference/cedarling-multi-issuer.md) for more details.
 
-### Unsigned Authorization
+### `authorize`
 
-Use `cedarling_authorize_unsigned` when you have custom principals (not derived from JWTs):
+Use `cedarling_authorize` when you have custom principals (not derived from JWTs):
 
 **1. Define the request JSON with principals:**
 
@@ -222,7 +222,7 @@ const char* request = "{"
 
 ```c
 CedarlingResult auth_result;
-int ret = cedarling_authorize_unsigned(instance_id, request, &auth_result);
+int ret = cedarling_authorize(instance_id, request, &auth_result);
 
 if (ret == 0) {
     char* result_str = (char*)auth_result.data;
@@ -259,7 +259,7 @@ const char* request =
     "}";
 
 CedarlingResult batch_result;
-int ret = cedarling_authorize_unsigned_batch(instance_id, request, &batch_result);
+int ret = cedarling_authorize_batch(instance_id, request, &batch_result);
 if (ret == 0) {
     // batch_result.data is a JSON string. Feed it through your JSON parser to
     // switch on `"Ok"` / `"Err"` per item, e.g.:
@@ -530,7 +530,7 @@ int main() {
     "}";
 
     CedarlingResult auth_result;
-    if (cedarling_authorize_unsigned(instance_id, request, &auth_result) == 0) {
+    if (cedarling_authorize(instance_id, request, &auth_result) == 0) {
         printf("Authorization: %s\n", (char*)auth_result.data);
     } else {
         printf("Authorization error: %s\n", auth_result.error_message);

@@ -282,7 +282,7 @@ A user's Super Gluu device(s) can be removed by a Janssen administrator by direc
 
 1. Find the `DN` of the user in MySQL
 
-1. Find the registation under `ou=fido2_register` for associated with the user
+1. Find the registration under `ou=fido2_register` for associated with the user
 
 1. Remove the `jansId DN`
 

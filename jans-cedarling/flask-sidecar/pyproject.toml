@@ -20,7 +20,6 @@ dependencies = [
     "structlog>=24.4.0,<25",
     "python-json-logger>=2.0.7,<3",
     "gunicorn>=22.0.0,<23",
-    "orjson>=3.11.5,<4",
     "cedarling-python>=2.5.22",
 ]
 

@@ -131,9 +131,9 @@ public class StatResponseService {
 
     private HLL decodeHll(StatEntry entry) {
         try {
-            return HLL.fromBytes(Base64.getDecoder().decode(entry.getUserHllData()));
+            return HLL.fromBytes(entry.readUserHllData());
         } catch (Exception e) {
-            log.error("Failed to decode HLL data, entry dn: {}, data: {}", entry.getDn(), entry.getUserHllData());
+            log.error("Failed to decode HLL data, entry dn: {}", entry.getDn(), e);
             return statService.newHll();
         }
     }

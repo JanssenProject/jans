@@ -28,10 +28,8 @@ mod jwt;
 mod lock;
 mod log;
 mod rt;
+mod sparkv;
 mod trace;
-// is reexported in hidden bindings module
-#[doc(hidden)]
-pub mod sparkv;
 
 #[cfg(not(target_arch = "wasm32"))]
 #[cfg(feature = "blocking")]
@@ -67,8 +65,9 @@ pub use authz::request::{
     TokenInput,
 };
 pub use authz::{
-    AuthorizeError, AuthorizeOptions, AuthorizeResult, BatchItemError, DropReason, DroppedToken,
-    MultiIssuerAuthorizeResult, TokenInputError, TraceContext,
+    AuthorizeError, AuthorizeOptions, AuthorizeResult, BatchItemError, CompileCustomPoliciesError,
+    CustomPolicies, DropReason, DroppedToken, MultiIssuerAuthorizeResult, TokenInputError,
+    TraceContext,
 };
 pub use bootstrap_config::*;
 /// Identifier of a Cedar policy, re-exported from [`cedar_policy`] so callers can
@@ -92,18 +91,14 @@ use init::policy_store_signature::ArchiveVerifier;
 use init::service_config::{ServiceConfig, ServiceConfigError};
 use init::service_factory::ServiceFactoryParams;
 use init::service_factory::ServiceInitError;
-#[cfg(not(target_arch = "wasm32"))]
 use init::service_factory::StartTraceError;
-#[cfg(not(target_arch = "wasm32"))]
 pub use init::service_factory::{InvalidTraceKeyError, LoadProducerKeyError};
 use lock::InitLockServiceError;
 use lock::health_registry::HealthStatus;
 use log::interface::LogWriter;
 use log::{BaseLogEntry, LogEntry};
-pub use log::{LogLevel, LogStorage};
-#[cfg(not(target_arch = "wasm32"))]
+pub use log::{LogJson, LogLevel, LogStorage};
 use trace::EmitterHandle;
-#[cfg(not(target_arch = "wasm32"))]
 pub use trace::EmitterInitError;
 pub use trace::{ParseProducerIdError, ParseTraceSigningKidError, ProducerId, TraceSigningKid};
 
@@ -124,7 +119,6 @@ pub mod bindings {
         AuthorizationLogInfo, Decision, Diagnostics, LogEntry, PolicyEvaluationError,
     };
     pub use crate::rt::spawn_task;
-    pub use crate::sparkv;
     pub use serde_json;
     pub use serde_saphyr;
 }
@@ -157,16 +151,13 @@ pub enum InitCedarlingError {
     #[error(transparent)]
     TraceSetup(#[from] TraceSetupError),
     /// Error returned when TRACE is enabled but its signing key cannot be loaded.
-    #[cfg(not(target_arch = "wasm32"))]
     #[error(transparent)]
     TraceKey(#[from] LoadProducerKeyError),
     /// Error returned when TRACE is enabled but its emitter cannot start.
-    #[cfg(not(target_arch = "wasm32"))]
     #[error(transparent)]
     TraceEmitter(#[from] EmitterInitError),
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 impl From<StartTraceError> for InitCedarlingError {
     fn from(err: StartTraceError) -> Self {
         match err {
@@ -208,7 +199,6 @@ pub struct Cedarling {
     /// Signs and sends TRACE records; `None` when TRACE is disabled or Lock has
     /// no TRACE endpoint. Stopped by [`Self::shut_down`] before the log, as it
     /// writes to the log and sends with the Lock token.
-    #[cfg(not(target_arch = "wasm32"))]
     trace_emitter: Option<Arc<EmitterHandle>>,
 }
 
@@ -306,14 +296,10 @@ impl Cedarling {
             log_service: log.clone(),
             data_store: data.clone(),
             metrics: metrics.clone(),
-            #[cfg(not(target_arch = "wasm32"))]
-            trace_sink: initialized.trace_sink,
-            #[cfg(not(target_arch = "wasm32"))]
             pdp_id,
         });
 
-        #[cfg(not(target_arch = "wasm32"))]
-        let trace_emitter = service_factory.start_trace().await?;
+        let trace_emitter = service_factory.start_trace(initialized.trace_sink).await?;
 
         // Log policy store metadata if available (new format only)
         if let Some(metadata) = service_factory.policy_store_metadata() {
@@ -361,7 +347,6 @@ impl Cedarling {
             data,
             metrics,
             _refresh_handle: refresh_handle,
-            #[cfg(not(target_arch = "wasm32"))]
             trace_emitter,
         })
     }
@@ -402,17 +387,33 @@ impl Cedarling {
     // they no longer await internally. Future maintainers can safely remove
     // or refactor these methods when compatibility constraints allow.
 
-    /// Authorize request with unsigned data.
-    /// makes authorization decision based on the [`RequestUnverified`]
+    /// Authorize a request whose principal, action, resource and context the
+    /// caller supplies as entity data.
+    ///
+    /// The principal is optional: without it Cedar partial evaluation runs and
+    /// policies that depend on the principal fail closed.
     #[allow(unknown_lints, clippy::unused_async, clippy::unused_async_trait_impl)]
-    pub async fn authorize_unsigned(
+    pub async fn authorize(
         &self,
         request: RequestUnsigned,
     ) -> Result<AuthorizeResult, AuthorizeError> {
         self.authz.load().authorize_unsigned(&request)
     }
 
-    /// Authorize a batch of unsigned requests against one shared principal.
+    /// Old name of [`Cedarling::authorize`].
+    #[deprecated(
+        since = "2.8.0",
+        note = "Deprecated since 2.8.0, removed in 2.10.0: use `authorize`"
+    )]
+    pub async fn authorize_unsigned(
+        &self,
+        request: RequestUnsigned,
+    ) -> Result<AuthorizeResult, AuthorizeError> {
+        self.authorize(request).await
+    }
+
+    /// Authorize a batch of requests against one shared principal, with entity
+    /// data supplied by the caller.
     ///
     /// Runs setup work (principal build + pushed-data snapshot) once and
     /// evaluates each item with its own resource and context. Results are
@@ -423,12 +424,25 @@ impl Cedarling {
     /// per-item failures are returned as `Err(BatchItemError)` for that item,
     /// while genuine Cedar denials remain `Ok(AuthorizeResult)` with `decision=false`.
     #[allow(unknown_lints, clippy::unused_async, clippy::unused_async_trait_impl)]
-    pub async fn authorize_unsigned_batch(
+    pub async fn authorize_batch(
         &self,
         request: BatchAuthorizeUnsignedRequest,
     ) -> Result<BatchAuthorizeResponse<Result<AuthorizeResult, BatchItemError>>, AuthorizeError>
     {
         self.authz.load().authorize_unsigned_batch(&request)
+    }
+
+    /// Old name of [`Cedarling::authorize_batch`].
+    #[deprecated(
+        since = "2.8.0",
+        note = "Deprecated since 2.8.0, removed in 2.10.0: use `authorize_batch`"
+    )]
+    pub async fn authorize_unsigned_batch(
+        &self,
+        request: BatchAuthorizeUnsignedRequest,
+    ) -> Result<BatchAuthorizeResponse<Result<AuthorizeResult, BatchItemError>>, AuthorizeError>
+    {
+        self.authorize_batch(request).await
     }
 
     /// Authorize multi-issuer request.
@@ -517,6 +531,9 @@ impl Cedarling {
     /// Resolve annotations promptly after `authorize*()`: a concurrent policy-store
     /// refresh may swap the store, in which case IDs that no longer resolve are
     /// silently dropped from the result.
+    ///
+    /// Only the store's policies resolve here; use [`CustomPolicies::annotations_map`] for
+    /// policies passed with the request.
     pub fn annotations_map<'a>(
         &self,
         ids: impl IntoIterator<Item = &'a PolicyId>,
@@ -533,6 +550,9 @@ impl Cedarling {
     /// Resolve annotations promptly after `authorize*()`: a concurrent policy-store
     /// refresh may swap the store, in which case IDs that no longer resolve are
     /// silently dropped from the result.
+    ///
+    /// Only the store's policies resolve here; use [`CustomPolicies::annotation_values`] for
+    /// policies passed with the request.
     pub fn annotation_values<'a>(
         &self,
         ids: impl IntoIterator<Item = &'a PolicyId>,
@@ -550,6 +570,9 @@ impl Cedarling {
     /// Resolve annotations promptly after `authorize*()`: a concurrent policy-store
     /// refresh may swap the store, in which case IDs that no longer resolve are
     /// silently dropped from the result.
+    ///
+    /// Only the store's policies resolve here; use [`CustomPolicies::annotations_by_policy`] for
+    /// policies passed with the request.
     pub fn annotations_by_policy<'a>(
         &self,
         ids: impl IntoIterator<Item = &'a PolicyId>,
@@ -574,7 +597,6 @@ impl Cedarling {
 
     /// Closes the connections to the Lock Server and pushes all available logs.
     pub async fn shut_down(&self) {
-        #[cfg(not(target_arch = "wasm32"))]
         if let Some(emitter) = &self.trace_emitter {
             emitter.shut_down().await;
         }
@@ -893,11 +915,11 @@ fn log_policy_store_metadata(
 // implements LogStorage for Cedarling
 // we can use this methods outside crate only when import trait
 impl LogStorage for Cedarling {
-    fn pop_logs(&self) -> Vec<serde_json::Value> {
+    fn pop_logs(&self) -> Vec<LogJson> {
         self.log.pop_logs()
     }
 
-    fn get_log_by_id(&self, id: &str) -> Option<serde_json::Value> {
+    fn get_log_by_id(&self, id: &str) -> Option<LogJson> {
         self.log.get_log_by_id(id)
     }
 
@@ -905,15 +927,15 @@ impl LogStorage for Cedarling {
         self.log.get_log_ids()
     }
 
-    fn get_logs_by_tag(&self, tag: &str) -> Vec<serde_json::Value> {
+    fn get_logs_by_tag(&self, tag: &str) -> Vec<LogJson> {
         self.log.get_logs_by_tag(tag)
     }
 
-    fn get_logs_by_request_id(&self, request_id: &str) -> Vec<serde_json::Value> {
+    fn get_logs_by_request_id(&self, request_id: &str) -> Vec<LogJson> {
         self.log.get_logs_by_request_id(request_id)
     }
 
-    fn get_logs_by_request_id_and_tag(&self, id: &str, tag: &str) -> Vec<serde_json::Value> {
+    fn get_logs_by_request_id_and_tag(&self, id: &str, tag: &str) -> Vec<LogJson> {
         self.log.get_logs_by_request_id_and_tag(id, tag)
     }
 }

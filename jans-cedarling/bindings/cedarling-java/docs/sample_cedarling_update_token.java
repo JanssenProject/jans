@@ -105,7 +105,7 @@ public class UpdateTokenCedarling implements UpdateTokenType {
             JSONObject contextJson = new JSONObject("{}");
 
             // Call Cedarling authorization
-            AuthorizeResult result = cedarlingAdapter.authorizeUnsigned(
+            AuthorizeResult result = cedarlingAdapter.authorize(
                     principalEntities,
                     "Jans::Action::\"Execute\"",
                     resourceJson,

@@ -121,14 +121,14 @@ function pickInvoker(cedarling, scenario, request) {
   switch (scenario.kind) {
     case "unsigned":
       return async () =>
-        (await cedarling.authorizeUnsigned(request)).decision;
+        (await cedarling.authorize(request)).decision;
     case "multi_issuer":
       return async () =>
         (await cedarling.authorizeMultiIssuer(request)).decision;
     case "unsigned_batch":
       return async () =>
         batchAllAllow(
-          (await cedarling.authorizeUnsignedBatch(request)).results,
+          (await cedarling.authorizeBatch(request)).results,
         );
     case "multi_issuer_batch":
       return async () =>

@@ -697,7 +697,7 @@ The worker selects from three fetch strategies and degrades automatically when t
 
 Across all three strategies the worker maintains a body-hash short-circuit: even when the server returns `200` with byte-identical bytes (some servers ignore conditional headers, some emit non-deterministic `ETag`s), Cedarling skips parse / rebuild / swap entirely.
 
-A `Cache-Control: max-age` / `Expires` hint in any successful response may **shorten** the next sleep but never lengthens it past the operator-configured interval.
+A `Cache-Control: max-age` / `Expires` hint in any successful response may **shorten** the next sleep but never lengthens it past the operator-configured interval. `no-cache`/`no-store` suppress the hint, so the configured interval applies when either is present, even alongside `max-age`/`Expires`.
 
 ### Failure handling
 
@@ -1412,10 +1412,10 @@ trusted IDPs and to publish a policy store to a GitHub repository.
 
 There are no mandatory entity types — your schema depends on which authorization interface you use:
 
-- **`authorize_unsigned`**: Define any principal, resource, and action types your application needs. Entity types and attributes are entirely up to you.
+- **`authorize`**: Define any principal, resource, and action types your application needs. Entity types and attributes are entirely up to you.
 - **`authorize_multi_issuer`**: Token entities require specific attributes and `tags Set<String>` declaration. See [Schema Requirements for Multi-Issuer](#schema-requirements-for-multi-issuer).
 
-Here is an example of a minimal schema for `authorize_unsigned`:
+Here is an example of a minimal schema for `authorize`:
 
 ```cedarschema
 // Jans namespace: shared infrastructure types used across namespaces.

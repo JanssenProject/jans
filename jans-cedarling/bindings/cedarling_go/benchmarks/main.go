@@ -194,7 +194,7 @@ func buildBenchFn(instance *cedarling.Cedarling, s scenario) (func() (bool, erro
 			Context:   ctx,
 		}
 		return func() (bool, error) {
-			r, err := instance.AuthorizeUnsigned(req)
+			r, err := instance.Authorize(req)
 			if err != nil {
 				return false, err
 			}
@@ -247,7 +247,7 @@ func buildBenchFn(instance *cedarling.Cedarling, s scenario) (func() (bool, erro
 			Items:     items,
 		}
 		return func() (bool, error) {
-			r, err := instance.AuthorizeUnsignedBatch(req)
+			r, err := instance.AuthorizeBatch(req)
 			if err != nil {
 				return false, err
 			}

@@ -6,6 +6,7 @@
 from typing import Optional, List, final, Dict, Any, ClassVar
 from datetime import timedelta
 from enum import Enum
+from typing_extensions import deprecated
 
 @final
 class BootstrapConfig:
@@ -105,9 +106,9 @@ class Cedarling:
         """
         ...
 
-    def authorize_unsigned(self, request: RequestUnsigned) -> AuthorizeResult:
+    def authorize(self, request: RequestUnsigned) -> AuthorizeResult:
         """
-        Authorize request with unsigned data.
+        Authorize a request with entity data supplied by the caller.
 
         Args:
             request: RequestUnsigned struct for authorize.
@@ -127,6 +128,11 @@ class Cedarling:
             RequestValidationError: Error encountered while validating the request.
             RuntimeError: If JSON conversion of context fails.
         """
+        ...
+
+    @deprecated("Deprecated since 2.8.0, removed in 2.10.0: use authorize")
+    def authorize_unsigned(self, request: RequestUnsigned) -> AuthorizeResult:
+        """Old name of `authorize`."""
         ...
 
     def authorize_multi_issuer(
@@ -158,11 +164,12 @@ class Cedarling:
         """
         ...
 
-    def authorize_unsigned_batch(
+    def authorize_batch(
         self, request: BatchAuthorizeUnsignedRequest
     ) -> BatchAuthorizeUnsignedResponse:
         """
-        Authorize a batch of unsigned requests against one shared principal.
+        Authorize a batch of requests against one shared principal, with entity
+        data supplied by the caller.
 
         Setup work (principal build + pushed-data snapshot) runs once and each
         item is evaluated in input order. Batch-level failures (validation,
@@ -179,6 +186,13 @@ class Cedarling:
             BatchValidationError: If the batch request is empty or malformed.
             AuthorizeError: Any batch-level authorization error variant.
         """
+        ...
+
+    @deprecated("Deprecated since 2.8.0, removed in 2.10.0: use authorize_batch")
+    def authorize_unsigned_batch(
+        self, request: BatchAuthorizeUnsignedRequest
+    ) -> BatchAuthorizeUnsignedResponse:
+        """Old name of `authorize_batch`."""
         ...
 
     def authorize_multi_issuer_batch(
@@ -806,7 +820,7 @@ class BatchItemMultiIssuerResult:
 
 @final
 class BatchAuthorizeUnsignedResponse:
-    """Result of `Cedarling.authorize_unsigned_batch`."""
+    """Result of `Cedarling.authorize_batch`."""
 
     batch_id: str
     results: List[BatchItemUnsignedResult]

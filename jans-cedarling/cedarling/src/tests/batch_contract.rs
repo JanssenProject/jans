@@ -123,6 +123,18 @@ fn diagnostic_reasons(result_response: &cedar_policy::Response) -> Vec<String> {
 
 // ── Result equivalence ──────────────────────────────────────────────
 
+/// The single-item call that `item` of a batch stands for.
+fn single_request(principal: &EntityData, item: &BatchItem) -> RequestUnsigned {
+    RequestUnsigned {
+        principal: Some(principal.clone()),
+        action: item.action.clone(),
+        resource: item.resource.clone(),
+        context: item.context.clone(),
+        options: AuthorizeOptions::default(),
+        custom_policies: None,
+    }
+}
+
 /// Batch must produce the same per-item decisions and diagnostic reasons as
 /// the sequence of single-item calls with the same inputs.
 #[tokio::test]
@@ -151,13 +163,7 @@ async fn batch_unsigned_matches_sequence_of_single() {
     let mut seq_ok = Vec::with_capacity(items.len());
     for item in &items {
         let r = cedarling
-            .authorize_unsigned(RequestUnsigned {
-                principal: Some(principal_ok.clone()),
-                action: item.action.clone(),
-                resource: item.resource.clone(),
-                context: item.context.clone(),
-                options: AuthorizeOptions::default(),
-            })
+            .authorize(single_request(&principal_ok, item))
             .await
             .expect("single call should succeed");
         seq_ok.push(r);
@@ -165,7 +171,7 @@ async fn batch_unsigned_matches_sequence_of_single() {
 
     // Same inputs via the batch call.
     let batch_ok = cedarling
-        .authorize_unsigned_batch(BatchAuthorizeUnsignedRequest::new(
+        .authorize_batch(BatchAuthorizeUnsignedRequest::new(
             Some(principal_ok.clone()),
             items.clone(),
         ))
@@ -199,19 +205,13 @@ async fn batch_unsigned_matches_sequence_of_single() {
     let mut seq_bad = Vec::with_capacity(items.len());
     for item in &items {
         let r = cedarling
-            .authorize_unsigned(RequestUnsigned {
-                principal: Some(principal_bad.clone()),
-                action: item.action.clone(),
-                resource: item.resource.clone(),
-                context: item.context.clone(),
-                options: AuthorizeOptions::default(),
-            })
+            .authorize(single_request(&principal_bad, item))
             .await
             .expect("single call should succeed");
         seq_bad.push(r);
     }
     let batch_bad = cedarling
-        .authorize_unsigned_batch(BatchAuthorizeUnsignedRequest::new(
+        .authorize_batch(BatchAuthorizeUnsignedRequest::new(
             Some(principal_bad),
             items,
         ))
@@ -326,7 +326,7 @@ async fn batch_unsigned_reverse_order_preserves_positional_mapping() {
         .collect();
 
     let baseline = cedarling
-        .authorize_unsigned_batch(BatchAuthorizeUnsignedRequest::new(
+        .authorize_batch(BatchAuthorizeUnsignedRequest::new(
             Some(principal.clone()),
             items.clone(),
         ))
@@ -336,7 +336,7 @@ async fn batch_unsigned_reverse_order_preserves_positional_mapping() {
     let mut reversed = items;
     reversed.reverse();
     let shuffled = cedarling
-        .authorize_unsigned_batch(BatchAuthorizeUnsignedRequest::new(
+        .authorize_batch(BatchAuthorizeUnsignedRequest::new(
             Some(principal),
             reversed,
         ))
@@ -400,7 +400,7 @@ async fn batch_unsigned_batch_id_is_uuidv7_and_indexes_per_item_logs() {
         .collect();
 
     let response = cedarling
-        .authorize_unsigned_batch(BatchAuthorizeUnsignedRequest::new(Some(principal), items))
+        .authorize_batch(BatchAuthorizeUnsignedRequest::new(Some(principal), items))
         .await
         .expect("batch should succeed");
 
@@ -418,6 +418,7 @@ async fn batch_unsigned_batch_id_is_uuidv7_and_indexes_per_item_logs() {
     );
 
     for entry in &logs {
+        let entry = entry.to_value();
         let entry_batch_id = entry
             .get("batch_id")
             .and_then(|v| v.as_str())

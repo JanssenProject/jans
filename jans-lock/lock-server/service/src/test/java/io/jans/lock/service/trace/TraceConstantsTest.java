@@ -6,11 +6,14 @@
 
 package io.jans.lock.service.trace;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.ArrayList;
 import java.util.Arrays;
 
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
@@ -19,6 +22,23 @@ import org.junit.jupiter.params.provider.ValueSource;
  * by assertion validation and producer-key/producer-chain registration.
  */
 class TraceConstantsTest {
+
+	@Test
+	void testEventKinds_containsMvpAndMvp1Kinds() {
+		assertEquals(Arrays.asList("AUTHORIZATION_DECISION", "CAPABILITY_INVOKED", "RUNTIME_EFFECT",
+				"AUTHENTICATION_EVENT", "EXECUTION_STARTED", "FIDO_CEREMONY"), new ArrayList<>(TraceConstants.EVENT_KINDS));
+		assertEquals("AUTHENTICATION_EVENT", TraceConstants.EVENT_KIND_AUTHENTICATION_EVENT);
+		assertEquals("EXECUTION_STARTED", TraceConstants.EVENT_KIND_EXECUTION_STARTED);
+		assertEquals("FIDO_CEREMONY", TraceConstants.EVENT_KIND_FIDO_CEREMONY);
+	}
+
+	@Test
+	void testSessionScopedEventKinds_authenticationEventAndFidoCeremonyOnly() {
+		assertEquals(Arrays.asList("AUTHENTICATION_EVENT", "FIDO_CEREMONY"),
+				new ArrayList<>(TraceConstants.SESSION_SCOPED_EVENT_KINDS));
+		assertTrue(TraceConstants.EVENT_KINDS.containsAll(TraceConstants.SESSION_SCOPED_EVENT_KINDS));
+		assertFalse(TraceConstants.SESSION_SCOPED_EVENT_KINDS.contains(TraceConstants.EVENT_KIND_EXECUTION_STARTED));
+	}
 
 	@ParameterizedTest
 	@ValueSource(strings = { //

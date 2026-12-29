@@ -19,10 +19,14 @@ import org.slf4j.Logger;
 
 import java.lang.reflect.Field;
 import java.util.HashMap;
+import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
@@ -157,6 +161,76 @@ public class AuthenticationServiceTest {
         secondStepRequest.incUserAuthenticationMetricIfNotReported(false);
 
         verify(metricService, never()).incCounter(MetricType.USER_AUTHENTICATION_FAILURES);
+    }
+
+    @Test
+    public void authenticateByUserInum_successAlreadyReportedInSession_doesNotCountLoginTwice() {
+        SessionId session = newSession();
+        session.getSessionAttributes().put(JwtClaimName.AUTHENTICATION_CONTEXT_CLASS_REFERENCE, "agama");
+        when(sessionIdService.getSessionId()).thenReturn(session);
+        when(credentials.getUsername()).thenReturn("testuser");
+        when(appConfiguration.getUpdateUserLastLogonTime()).thenReturn(false);
+
+        Timer timer = Mockito.mock(Timer.class);
+        Timer.Context timerContext = Mockito.mock(Timer.Context.class);
+        when(timer.time()).thenReturn(timerContext);
+        when(metricService.getTimer(MetricType.USER_AUTHENTICATION_RATE)).thenReturn(timer);
+
+        User user = new User();
+        user.setUserId("testuser");
+        user.setStatus(GluuStatus.ACTIVE);
+        when(userService.getUser("testuser")).thenReturn(user);
+        when(userService.getUserByInum("inum1")).thenReturn(user);
+
+        assertTrue(newService().authenticate("testuser"));
+        assertTrue(newService().authenticateByUserInum("inum1"));
+
+        verify(metricService, times(1)).incCounter(MetricType.USER_AUTHENTICATION_SUCCESS);
+        verify(metricService, times(1)).incCounter(MetricType.USER_AUTHENTICATION_SUCCESS, "agama");
+        verify(timer, times(1)).time();
+        verify(timerContext, times(1)).stop();
+        verify(timer, never()).update(anyLong(), any(TimeUnit.class));
+    }
+
+    @Test
+    public void authenticateByUserInum_failureAfterReportedSuccess_keepsTimerSampleAndCountsFailure() {
+        SessionId session = newSession();
+        session.getSessionAttributes().put(AuthenticationService.AUTH_METRIC_SUCCESS_REPORTED, Boolean.TRUE.toString());
+        when(sessionIdService.getSessionId()).thenReturn(session);
+
+        Timer timer = Mockito.mock(Timer.class);
+        when(metricService.getTimer(MetricType.USER_AUTHENTICATION_RATE)).thenReturn(timer);
+
+        User user = new User();
+        user.setUserId("testuser");
+        user.setStatus(GluuStatus.INACTIVE);
+        when(userService.getUserByInum("inum1")).thenReturn(user);
+
+        assertFalse(newService().authenticateByUserInum("inum1"));
+
+        verify(metricService, times(1)).incCounter(MetricType.USER_AUTHENTICATION_FAILURES);
+        verify(timer, times(1)).update(anyLong(), eq(TimeUnit.NANOSECONDS));
+    }
+
+    @Test
+    public void authenticateByUserInum_noPriorSuccessInSession_countsLogin() {
+        SessionId session = newSession();
+        when(sessionIdService.getSessionId()).thenReturn(session);
+        when(credentials.getUsername()).thenReturn("testuser");
+        when(appConfiguration.getUpdateUserLastLogonTime()).thenReturn(false);
+
+        Timer timer = Mockito.mock(Timer.class);
+        when(metricService.getTimer(MetricType.USER_AUTHENTICATION_RATE)).thenReturn(timer);
+
+        User user = new User();
+        user.setUserId("testuser");
+        user.setStatus(GluuStatus.ACTIVE);
+        when(userService.getUserByInum("inum1")).thenReturn(user);
+
+        assertTrue(newService().authenticateByUserInum("inum1"));
+
+        verify(metricService, times(1)).incCounter(MetricType.USER_AUTHENTICATION_SUCCESS);
+        verify(timer, times(1)).update(anyLong(), eq(TimeUnit.NANOSECONDS));
     }
 
     private AuthenticationService newService() {

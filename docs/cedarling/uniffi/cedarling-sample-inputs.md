@@ -149,7 +149,7 @@ public class UpdateTokenCedarling implements UpdateTokenType {
 
             // Call Cedarling authorization
             AuthorizeResult result =
-                    cedarlingAdapter.authorizeUnsignedEntity(
+                    cedarlingAdapter.authorizeEntity(
                     principalEntity,
                     "Jans::Action::\"Execute\"",
                     resourceJson,

@@ -63,8 +63,12 @@ class TraceEntityMapperTest {
 	}
 
 	private static StoredTraceRecord newRecord(String assertion, VerificationResult verification) {
+		return newRecord(assertion, verification, new ExecutionIdentity(DOMAIN, "authority-1", "exec-1"));
+	}
+
+	private static StoredTraceRecord newRecord(String assertion, VerificationResult verification,
+			ExecutionIdentity execution) {
 		RecordIdentity identity = new RecordIdentity(DOMAIN, "producer-1", "record-1");
-		ExecutionIdentity execution = new ExecutionIdentity(DOMAIN, "authority-1", "exec-1");
 		ChainIdentity chainIdentity = new ChainIdentity(DOMAIN, "producer-1", "instance-1", "chain-1");
 		ChainPosition chainPosition = new ChainPosition(chainIdentity, 7L);
 		ReceiptEntry receipt = new ReceiptEntry(42L, 5000L, TraceConstants.ZERO_HASH, "sha256:" + "1".repeat(64));
@@ -73,6 +77,127 @@ class TraceEntityMapperTest {
 				execution, chainPosition, TraceConstants.ZERO_HASH,
 				Collections.singletonList(new TokenRef("https://issuer.example.org", "access_token", "jti-1", null)),
 				TraceConstants.EVENT_KIND_CAPABILITY_INVOKED, 500L, "node-1", 9000L, 7L);
+	}
+
+	@Test
+	void testToEntity_tokenKeysAndIndexKeysInSeparateColumns_bothReadBack() {
+		StoredTraceRecord base = newRecord(ASSERTION);
+		String sessionKey = TRACE_KEYS.sessionKey(DOMAIN, "https://idp.example.org", "s-1");
+		String resourceKey = TRACE_KEYS.resourceKey(DOMAIN, "Report", "r-1");
+		StoredTraceRecord stored = new StoredTraceRecord(base.getIdentity(), base.getAssertionRaw(),
+				base.getContentDigest(), base.getVerification(), base.getReceipt(), base.getFlags(),
+				base.getExecution(), base.getChainPosition(), base.getPrevRecordHash(), base.getTokenRefs(),
+				base.getEventKind(), base.getSignedAt(), base.getNodeId(), base.getCreatedAtMs(), base.getVersion(),
+				null, Arrays.asList(sessionKey, resourceKey, sessionKey));
+		String tokenKey = TRACE_KEYS.tokenKey(DOMAIN, base.getTokenRefs().get(0));
+
+		TraceRecordEntry entity = TraceEntityMapper.toEntity(stored, "jansId=x,ou=records,ou=trace,ou=lock,o=jans", TRACE_KEYS);
+		StoredTraceRecord roundTripped = TraceEntityMapper.toStoredTraceRecord(entity);
+
+		assertEquals(Arrays.asList(tokenKey), entity.getTokenKeys());
+		assertEquals(Arrays.asList(sessionKey, resourceKey), entity.getIndexKeys());
+		assertEquals(base.getTokenRefs(), roundTripped.getTokenRefs());
+		assertEquals(Arrays.asList(sessionKey, resourceKey), roundTripped.getIndexKeys());
+	}
+
+	@Test
+	void testToEntity_setsRetentionKeyAndProducerChainIdentity_leavesRemovedAtUnset() {
+		StoredTraceRecord stored = newRecord(ASSERTION);
+
+		TraceRecordEntry entity = TraceEntityMapper.toEntity(stored, "jansId=x,ou=records,ou=trace,ou=lock,o=jans", TRACE_KEYS);
+
+		assertEquals(5000L, entity.getReceivedAtMs());
+		assertEquals(entity.getReceivedAtMs(), entity.getRetentionKeyMs());
+		assertEquals("instance-1", entity.getProducerInstanceId());
+		assertEquals("chain-1", entity.getProducerChainId());
+		assertNull(entity.getRemovedAtMs());
+	}
+
+	private static final String DN = "jansId=x,ou=records,ou=trace,ou=lock,o=jans";
+
+	/** The row as evidence retention leaves it: content columns cleared, removal time set. */
+	private static TraceRecordEntry tombstoneEntity() {
+		StoredTraceRecord live = new StoredTraceRecord(newRecord(ASSERTION).getIdentity(), ASSERTION,
+				"sha256:" + "2".repeat(64), new VerificationResult(true, "kid-1", 1000L, "Ed25519"),
+				new ReceiptEntry(42L, 5000L, TraceConstants.ZERO_HASH, "sha256:" + "1".repeat(64)),
+				new IngestionFlags(true, false, true, false), new ExecutionIdentity(DOMAIN, "authority-1", "exec-1"),
+				newRecord(ASSERTION).getChainPosition(), TraceConstants.ZERO_HASH, newRecord(ASSERTION).getTokenRefs(),
+				TraceConstants.EVENT_KIND_CAPABILITY_INVOKED, 500L, "node-1", 9000L, 7L,
+				new PolicyRef("store-1", "1.0", "sha256:" + "3".repeat(64)),
+				Collections.singletonList(TRACE_KEYS.resourceKey(DOMAIN, "Report", "r-1")));
+		TraceRecordEntry entity = TraceEntityMapper.toEntity(live, DN, TRACE_KEYS);
+		entity.setAssertion(null);
+		entity.setTokenKeys(null);
+		entity.setIndexKeys(null);
+		entity.setPolicyStoreId(null);
+		entity.setPolicyStoreVersion(null);
+		entity.setBundleHash(null);
+		entity.setRetentionKeyMs(null);
+		entity.setRemovedAtMs(8000L);
+		return entity;
+	}
+
+	@Test
+	void testToStoredTraceRecord_tombstone_mapsWithoutContentAndChainPositionFromColumns() {
+		TraceRecordEntry entity = tombstoneEntity();
+
+		StoredTraceRecord tombstone = TraceEntityMapper.toStoredTraceRecord(entity);
+
+		assertTrue(tombstone.isRemoved());
+		assertEquals(Long.valueOf(8000L), tombstone.getRemovedAtMs());
+		assertNull(tombstone.getAssertionRaw());
+		assertTrue(tombstone.getTokenRefs().isEmpty());
+		assertTrue(tombstone.getIndexKeys().isEmpty());
+		assertNull(tombstone.getPolicy());
+		assertEquals(newRecord(ASSERTION).getChainPosition(), tombstone.getChainPosition());
+		assertEquals(newRecord(ASSERTION).getIdentity(), tombstone.getIdentity());
+		assertEquals(new ExecutionIdentity(DOMAIN, "authority-1", "exec-1"), tombstone.getExecution());
+		assertEquals("sha256:" + "2".repeat(64), tombstone.getContentDigest());
+		assertEquals(42L, tombstone.getReceipt().getReceiptSequence());
+		assertEquals(5000L, tombstone.getReceipt().getReceivedAtMs());
+		assertEquals(500L, tombstone.getSignedAt());
+		assertEquals(TraceConstants.EVENT_KIND_CAPABILITY_INVOKED, tombstone.getEventKind());
+		assertTrue(tombstone.getFlags().isCoverageGap());
+		assertEquals("kid-1", tombstone.getVerification().getKeyId());
+	}
+
+	@Test
+	void testToStoredTraceRecord_tombstoneWithoutChainIdentityColumns_throwsTraceStorageException() {
+		TraceRecordEntry entity = tombstoneEntity();
+		entity.setProducerChainId(null);
+
+		TraceStorageException ex = assertThrows(TraceStorageException.class,
+				() -> TraceEntityMapper.toStoredTraceRecord(entity));
+		assertEquals("chain_identity_missing", ex.getReason());
+	}
+
+	@Test
+	void testToStoredTraceRecord_liveRowWithoutAssertion_throwsTraceStorageException() {
+		TraceRecordEntry entity = TraceEntityMapper.toEntity(newRecord(ASSERTION), DN, TRACE_KEYS);
+		entity.setAssertion(null);
+
+		TraceStorageException ex = assertThrows(TraceStorageException.class,
+				() -> TraceEntityMapper.toStoredTraceRecord(entity));
+		assertEquals("assertion_missing", ex.getReason());
+	}
+
+	@Test
+	void testToEntity_tombstone_writesNoContentNoRetentionKeyAndTheRemovalTime() {
+		StoredTraceRecord tombstone = TraceEntityMapper.toStoredTraceRecord(tombstoneEntity());
+
+		TraceRecordEntry entity = TraceEntityMapper.toEntity(tombstone, DN, TRACE_KEYS);
+
+		assertNull(entity.getAssertion());
+		assertNull(entity.getTokenKeys());
+		assertNull(entity.getIndexKeys());
+		assertNull(entity.getPolicyStoreId());
+		assertNull(entity.getBundleHash());
+		assertNull(entity.getRetentionKeyMs());
+		assertEquals(Long.valueOf(8000L), entity.getRemovedAtMs());
+		assertEquals("instance-1", entity.getProducerInstanceId());
+		assertEquals("chain-1", entity.getProducerChainId());
+		assertEquals(TRACE_KEYS.chainPositionKey(tombstone.getChainPosition()), entity.getChainPosKey());
+		assertTrue(TraceEntityMapper.toStoredTraceRecord(entity).isRemoved());
 	}
 
 	@Test
@@ -96,6 +221,22 @@ class TraceEntityMapperTest {
 		assertEquals(stored.getVerification(), roundTripped.getVerification());
 		assertEquals(stored.getFlags(), roundTripped.getFlags());
 		assertEquals(stored.getVersion(), roundTripped.getVersion());
+	}
+
+	@Test
+	void testToEntity_thenToStoredTraceRecord_withoutExecution_leavesExecutionColumnsNullAndMapsBackToNull() {
+		StoredTraceRecord stored = newRecord(ASSERTION, new VerificationResult(true, "kid-1", 1000L, "Ed25519"),
+				null);
+
+		TraceRecordEntry entity = TraceEntityMapper.toEntity(stored, "jansId=x,ou=records,ou=trace,ou=lock,o=jans", TRACE_KEYS);
+
+		assertNull(entity.getExecKey());
+		assertNull(entity.getExecId());
+		assertNull(entity.getExecAuthority());
+		StoredTraceRecord roundTripped = TraceEntityMapper.toStoredTraceRecord(entity);
+		assertNull(roundTripped.getExecution());
+		assertEquals(stored.getIdentity(), roundTripped.getIdentity());
+		assertEquals(stored.getAssertionRaw(), roundTripped.getAssertionRaw());
 	}
 
 	@Test
@@ -190,6 +331,7 @@ class TraceEntityMapperTest {
 		assertEquals(TRACE_KEYS.chainKey(stored.getChainPosition().getChainIdentity()), entity.getChainKey());
 		assertEquals(TRACE_KEYS.chainPositionKey(stored.getChainPosition()), entity.getChainPosKey());
 		assertEquals(Arrays.asList(TRACE_KEYS.tokenKey(DOMAIN, stored.getTokenRefs().get(0))), entity.getTokenKeys());
+		assertTrue(entity.getIndexKeys().isEmpty());
 	}
 
 	@Test

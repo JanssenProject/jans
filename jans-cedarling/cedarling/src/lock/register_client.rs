@@ -66,9 +66,8 @@ pub(super) async fn register_client(
         client_id,
         client_secret,
     } = client
-        .post_json(|client| {
-            client
-                .post(registration_endpoint.0.as_str())
+        .post_json(registration_endpoint.0.as_str(), |request| {
+            request
                 .header("Content-Type", "application/json")
                 .body(dcr_body.to_string())
         })
@@ -102,9 +101,8 @@ pub(super) async fn request_access_token(
         ("scope", source.scope.as_str()),
     ];
     let AccessToken { access_token } = http
-        .post_json(|client| {
-            client
-                .post(source.token_endpoint.0.as_str())
+        .post_json(source.token_endpoint.0.as_str(), |request| {
+            request
                 .basic_auth(&source.client_id, Some(&source.client_secret))
                 .header("Content-Type", "application/x-www-form-urlencoded")
                 .form(&form_data)

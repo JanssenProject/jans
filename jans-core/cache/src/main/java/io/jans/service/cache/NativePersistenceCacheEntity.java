@@ -23,8 +23,14 @@ public class NativePersistenceCacheEntity extends DeletableEntity implements Ser
     private String id;
     @AttributeName(name = "iat")
     private Date creationDate;
+    @BinaryData
+    @AttributeName(name = "datBin")
+    private byte[] data;
+
+    // Text storage used by non-SQL backends and older SQL entries. ORM handles Base64.
+    @BinaryData
     @AttributeName(name = "dat")
-    private String data;
+    private byte[] legacyData;
 
 	public Integer getTtl() {
 		return ttl;
@@ -50,17 +56,24 @@ public class NativePersistenceCacheEntity extends DeletableEntity implements Ser
         this.creationDate = creationDate;
     }
 
-    public String getData() {
+    public byte[] getData() {
         return data;
     }
 
-    public void setData(String data) {
+    public void setData(byte[] data) {
         this.data = data;
+    }
+
+    public byte[] getLegacyData() {
+        return legacyData;
+    }
+
+    public void setLegacyData(byte[] legacyData) {
+        this.legacyData = legacyData;
     }
 
     @Override
 	public String toString() {
-		return "NativePersistenceCacheEntity [dn=" + getDn() + ", ttl=" + ttl + ", id=" + id + ", creationDate=" + creationDate + ", data="
-				+ data + "]";
+		return "NativePersistenceCacheEntity [dn=" + getDn() + ", ttl=" + ttl + ", id=" + id + ", creationDate=" + creationDate + "]";
 	}
 }

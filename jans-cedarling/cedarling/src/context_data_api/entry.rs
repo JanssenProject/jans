@@ -3,11 +3,9 @@
 //
 // Copyright (c) 2024, Gluu, Inc.
 
-use super::store::std_duration_to_chrono_duration;
 use chrono::{DateTime, NaiveDate, Utc};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use std::time::Duration as StdDuration;
 
 /// Helper module for serializing `DateTime`
 mod datetime {
@@ -271,26 +269,21 @@ pub struct DataEntry {
 }
 
 impl DataEntry {
-    /// Create a new `DataEntry` with the given key and value.
-    ///
-    /// The `created_at` timestamp is set to the current time,
-    /// and `expires_at` is calculated from the optional TTL.
-    /// Uses saturating conversion for TTL to prevent overflow.
+    /// Takes its times from the store, so `expires_at` is the instant the store
+    /// drops the entry at.
     #[must_use]
-    pub fn new(key: String, value: Value, ttl: Option<StdDuration>) -> Self {
-        let created_at = Utc::now();
-        let expires_at = ttl.map(|duration| {
-            // Use saturating conversion to prevent overflow
-            let chrono_duration = std_duration_to_chrono_duration(duration);
-            created_at + chrono_duration
-        });
-
+    pub(crate) fn new(
+        key: String,
+        value: Value,
+        created_at: DateTime<Utc>,
+        expires_at: DateTime<Utc>,
+    ) -> Self {
         Self {
             key,
             data_type: CedarType::from_value(&value),
             value,
             created_at,
-            expires_at,
+            expires_at: Some(expires_at),
             access_count: 0,
         }
     }
@@ -298,16 +291,6 @@ impl DataEntry {
     /// Increment the access count for this entry.
     pub fn increment_access(&mut self) {
         self.access_count = self.access_count.saturating_add(1);
-    }
-
-    /// Check if this entry has expired.
-    #[must_use]
-    pub fn is_expired(&self, now: DateTime<Utc>) -> bool {
-        if let Some(expires_at) = self.expires_at {
-            now > expires_at
-        } else {
-            false
-        }
     }
 }
 
@@ -329,31 +312,42 @@ mod tests {
         );
     }
 
+    fn entry_at(created_at: DateTime<Utc>) -> DataEntry {
+        DataEntry::new(
+            "key1".to_string(),
+            json!("value1"),
+            created_at,
+            created_at + chrono::Duration::seconds(60),
+        )
+    }
+
+    fn fixed_now() -> DateTime<Utc> {
+        DateTime::from_timestamp(1_700_000_000, 0).expect("a valid timestamp")
+    }
+
     #[test]
     fn test_data_entry_new() {
         use test_utils::assert_eq;
-        let entry = DataEntry::new("key1".to_string(), json!("value1"), None);
+        let now = fixed_now();
+        let entry = entry_at(now);
         assert_eq!(entry.key, "key1");
         assert_eq!(&entry.value, &json!("value1"));
         assert_eq!(entry.data_type, CedarType::String);
         assert_eq!(entry.access_count, 0);
-        assert!(entry.expires_at.is_none());
-    }
-
-    #[test]
-    fn test_data_entry_with_ttl() {
-        let entry = DataEntry::new(
-            "key1".to_string(),
-            json!("value1"),
-            Some(StdDuration::from_secs(60)),
+        assert_eq!(
+            entry.created_at, now,
+            "created_at should be the given instant"
         );
-        assert!(entry.expires_at.is_some());
-        assert!(entry.expires_at.unwrap() > entry.created_at);
+        assert_eq!(
+            entry.expires_at,
+            Some(now + chrono::Duration::seconds(60)),
+            "expires_at should be the given instant"
+        );
     }
 
     #[test]
     fn test_increment_access() {
-        let mut entry = DataEntry::new("key1".to_string(), json!("value1"), None);
+        let mut entry = entry_at(fixed_now());
         assert_eq!(entry.access_count, 0);
         entry.increment_access();
         assert_eq!(entry.access_count, 1);
@@ -362,29 +356,8 @@ mod tests {
     }
 
     #[test]
-    #[cfg(not(target_arch = "wasm32"))]
-    fn test_is_expired() {
-        let entry = DataEntry::new(
-            "key1".to_string(),
-            json!("value1"),
-            Some(StdDuration::from_millis(100)),
-        );
-        let now = Utc::now();
-        assert!(!entry.is_expired(now));
-
-        // Wait for expiration
-        std::thread::sleep(StdDuration::from_millis(150));
-        let now_after = Utc::now();
-        assert!(entry.is_expired(now_after));
-    }
-
-    #[test]
     fn test_serialization() {
-        let entry = DataEntry::new(
-            "key1".to_string(),
-            json!("value1"),
-            Some(StdDuration::from_secs(3600)),
-        );
+        let entry = entry_at(Utc::now());
         let serialized = serde_json::to_string(&entry).expect("should serialize");
         let deserialized: DataEntry =
             serde_json::from_str(&serialized).expect("should deserialize");

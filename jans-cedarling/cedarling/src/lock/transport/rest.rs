@@ -94,7 +94,6 @@ impl AuditTransport for RestTransport {
     async fn send(&self, batch: &RestBatch) -> Result<(), SendFailure> {
         let result = self
             .client
-            .raw_client
             .post(batch.url.as_str())
             .header(CONTENT_TYPE, "application/json")
             .body(batch.body.clone())

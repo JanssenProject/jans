@@ -1,6 +1,11 @@
 package io.jans.as.server.token.ws.rs;
 
+import io.jans.as.common.model.common.User;
 import io.jans.as.common.model.registration.Client;
+import io.jans.as.common.model.session.SessionId;
+import io.jans.as.server.service.SectorIdentifierService;
+import io.jans.as.server.service.SessionIdService;
+import io.jans.as.server.service.UserService;
 import io.jans.as.model.common.FeatureFlagType;
 import io.jans.as.model.config.WebKeysConfiguration;
 import io.jans.as.model.configuration.AppConfiguration;
@@ -67,6 +72,15 @@ public class IdJagServiceTest {
     @Mock
     private AbstractCryptoProvider cryptoProvider;
 
+    @Mock
+    private SessionIdService sessionIdService;
+
+    @Mock
+    private UserService userService;
+
+    @Mock
+    private SectorIdentifierService sectorIdentifierService;
+
     private ExecutionContext executionContext;
     private Client client;
 
@@ -96,6 +110,12 @@ public class IdJagServiceTest {
         jwt.getClaims().setSubjectIdentifier("alice");
         jwt.getClaims().setExpirationTime(new Date(System.currentTimeMillis() + 60_000));
         return jwt;
+    }
+
+    private void stubSessionUserSub(String userDn, String recomputedSub) {
+        User user = new User();
+        when(userService.getUserByDnSilently(userDn)).thenReturn(user);
+        when(sectorIdentifierService.getSub(client, user, false)).thenReturn(recomputedSub);
     }
 
     private void mockSignatureValid(boolean valid) throws Exception {
@@ -141,6 +161,96 @@ public class IdJagServiceTest {
         } catch (WebApplicationException e) {
             // Signing fails in unit tests — validates pre-signing path only
         }
+    }
+
+    @Test
+    public void addLocalUserInumForAlgorithmicPairwise_whenSameServerAndSessionResolved_shouldSetLocalUserInum() {
+        lenient().when(appConfiguration.getPairwiseIdType()).thenReturn("algorithmic");
+        Jwt subject = buildValidSubjectJwt();
+        subject.getClaims().setClaim("sid", "sid-1");
+        SessionId session = new SessionId();
+        session.setUserDn("inum=user-inum,ou=people,o=jans");
+        when(sessionIdService.getSessionBySid("sid-1")).thenReturn(session);
+        when(userService.getUserInumByDn("inum=user-inum,ou=people,o=jans")).thenReturn("user-inum");
+        stubSessionUserSub("inum=user-inum,ou=people,o=jans", "alice");
+
+        Jwt idJag = new Jwt();
+        idJagService.addLocalUserInumForAlgorithmicPairwise(idJag, client, subject, "https://idp.example.com");
+
+        assertEquals(idJag.getClaims().getClaimAsString("local_user_inum"), "user-inum");
+    }
+
+    @Test
+    public void addLocalUserInumForAlgorithmicPairwise_whenRequestingClientIsNotFirstAudience_shouldSetLocalUserInum() {
+        lenient().when(appConfiguration.getPairwiseIdType()).thenReturn("algorithmic");
+        Jwt subject = buildValidSubjectJwt();
+        subject.getClaims().setClaim(JwtClaimName.AUDIENCE, new org.json.JSONArray("[\"other-client\",\"test-client\"]"));
+        subject.getClaims().setClaim("sid", "sid-1");
+        SessionId session = new SessionId();
+        session.setUserDn("inum=user-inum,ou=people,o=jans");
+        when(sessionIdService.getSessionBySid("sid-1")).thenReturn(session);
+        when(userService.getUserInumByDn("inum=user-inum,ou=people,o=jans")).thenReturn("user-inum");
+        stubSessionUserSub("inum=user-inum,ou=people,o=jans", "alice");
+
+        Jwt idJag = new Jwt();
+        idJagService.addLocalUserInumForAlgorithmicPairwise(idJag, client, subject, "https://idp.example.com");
+
+        assertEquals(idJag.getClaims().getClaimAsString("local_user_inum"), "user-inum");
+    }
+
+    @Test
+    public void addLocalUserInumForAlgorithmicPairwise_whenSessionUserDiffersFromSubjectSub_shouldNotSetLocalUserInum() {
+        lenient().when(appConfiguration.getPairwiseIdType()).thenReturn("algorithmic");
+        Jwt subject = buildValidSubjectJwt();
+        subject.getClaims().setClaim("sid", "sid-1");
+        SessionId session = new SessionId();
+        session.setUserDn("inum=other-inum,ou=people,o=jans");
+        when(sessionIdService.getSessionBySid("sid-1")).thenReturn(session);
+        stubSessionUserSub("inum=other-inum,ou=people,o=jans", "sub-of-another-user");
+
+        Jwt idJag = new Jwt();
+        idJagService.addLocalUserInumForAlgorithmicPairwise(idJag, client, subject, "https://idp.example.com");
+
+        assertNull(idJag.getClaims().getClaimAsString("local_user_inum"));
+    }
+
+    @Test
+    public void addLocalUserInumForAlgorithmicPairwise_whenAudienceIsAnotherServer_shouldNotSetLocalUserInum() {
+        lenient().when(appConfiguration.getPairwiseIdType()).thenReturn("algorithmic");
+        Jwt subject = buildValidSubjectJwt();
+        subject.getClaims().setClaim("sid", "sid-1");
+
+        Jwt idJag = new Jwt();
+        idJagService.addLocalUserInumForAlgorithmicPairwise(idJag, client, subject, "https://resource.example.com");
+
+        assertNull(idJag.getClaims().getClaimAsString("local_user_inum"));
+        verifyNoInteractions(sessionIdService);
+    }
+
+    @Test
+    public void addLocalUserInumForAlgorithmicPairwise_whenPersistentPairwise_shouldNotSetLocalUserInum() {
+        lenient().when(appConfiguration.getPairwiseIdType()).thenReturn("persistent");
+        Jwt subject = buildValidSubjectJwt();
+        subject.getClaims().setClaim("sid", "sid-1");
+
+        Jwt idJag = new Jwt();
+        idJagService.addLocalUserInumForAlgorithmicPairwise(idJag, client, subject, "https://idp.example.com");
+
+        assertNull(idJag.getClaims().getClaimAsString("local_user_inum"));
+        verifyNoInteractions(sessionIdService);
+    }
+
+    @Test
+    public void addLocalUserInumForAlgorithmicPairwise_whenSessionNotFound_shouldNotSetLocalUserInum() {
+        lenient().when(appConfiguration.getPairwiseIdType()).thenReturn("algorithmic");
+        Jwt subject = buildValidSubjectJwt();
+        subject.getClaims().setClaim("sid", "sid-1");
+        when(sessionIdService.getSessionBySid("sid-1")).thenReturn(null);
+
+        Jwt idJag = new Jwt();
+        idJagService.addLocalUserInumForAlgorithmicPairwise(idJag, client, subject, "https://idp.example.com");
+
+        assertNull(idJag.getClaims().getClaimAsString("local_user_inum"));
     }
 
     // ---- validateSubjectToken — blank / non-JWT ----

@@ -26,6 +26,13 @@ public class TraceConfiguration {
     public static final int DEFAULT_LATENESS_THRESHOLD_SECONDS = 300;
     public static final int DEFAULT_POLICY_MISMATCH_GRACE_SECONDS = 300;
     public static final int DEFAULT_POLICY_RELEASE_RETENTION_DAYS = 30;
+    public static final int DEFAULT_INVESTIGATION_SEARCH_RETENTION_DAYS = 90;
+    public static final int DEFAULT_EVIDENCE_RETENTION_DAYS = 0;
+    public static final int DEFAULT_EVIDENCE_RETENTION_TEST_SECONDS = 0;
+    /** Lowest effective {@link #getEvidenceRetentionTestSeconds()} when the test setting is used. */
+    public static final int MIN_EVIDENCE_RETENTION_TEST_SECONDS = 60;
+    public static final int DEFAULT_INVESTIGATION_MAX_PAGE_SIZE = 1000;
+    public static final int MAX_INVESTIGATION_MAX_PAGE_SIZE = 1000;
     public static final int DEFAULT_MAX_FUTURE_SKEW_SECONDS = 300;
     public static final int DEFAULT_MAX_REQUEST_BYTES = 262144;
     public static final int DEFAULT_MAX_JSON_DEPTH = 32;
@@ -44,6 +51,7 @@ public class TraceConfiguration {
     public static final String DEFAULT_CHAIN_REGISTRATION_MODE = "PRE_REGISTERED";
     public static final String DEFAULT_CRYPTO_PROVIDER = "JAVA";
     public static final boolean DEFAULT_BATCH_INGEST_ENABLED = false;
+    public static final boolean DEFAULT_RESTRICT_HUMAN_IDENTITY_FOR_READONLY = true;
     public static final int DEFAULT_BATCH_VERIFY_THREADS = 0;
     public static final int DEFAULT_POST_COMMIT_CORRELATION_THREADS = 0;
     /** Ceiling the two ingest thread counts clamp to regardless of configuration. */
@@ -80,6 +88,26 @@ public class TraceConfiguration {
     @DocProperty(description = "Days a policy store release no node serves any more is kept for the policy release check before it is deleted; never less than the check's acceptance window", defaultValue = "30")
     @Schema(description = "Days a policy store release no node serves any more is kept for the policy release check before it is deleted; never less than the check's acceptance window")
     private int policyReleaseRetentionDays = DEFAULT_POLICY_RELEASE_RETENTION_DAYS;
+
+    @DocProperty(description = "Days back from now an investigation search returns index entries; older entries are not returned", defaultValue = "90")
+    @Schema(description = "Days back from now an investigation search returns index entries; older entries are not returned")
+    private int investigationSearchRetentionDays = DEFAULT_INVESTIGATION_SEARCH_RETENTION_DAYS;
+
+    @DocProperty(description = "Days after receipt when evidence retention removes the stored assertion text and the derived token, index and policy keys of a record and keeps a tombstone with the record identity, execution pair, content digest and receipt data; 0 or less disables evidence retention and Lock keeps the content forever", defaultValue = "0")
+    @Schema(description = "Days after receipt when evidence retention removes the stored assertion text and the derived token, index and policy keys of a record and keeps a tombstone with the record identity, execution pair, content digest and receipt data; 0 or less disables evidence retention and Lock keeps the content forever")
+    private int evidenceRetentionDays = DEFAULT_EVIDENCE_RETENTION_DAYS;
+
+    @DocProperty(description = "Test stands only: when above 0, replaces evidenceRetentionDays with this many seconds, never less than 60; Lock logs a warning at each retention run while it is set", defaultValue = "0")
+    @Schema(description = "Test stands only: when above 0, replaces evidenceRetentionDays with this many seconds, never less than 60; Lock logs a warning at each retention run while it is set")
+    private int evidenceRetentionTestSeconds = DEFAULT_EVIDENCE_RETENTION_TEST_SECONDS;
+
+    @DocProperty(description = "Maximum count accepted by the investigation endpoints, 1-1000", defaultValue = "1000")
+    @Schema(description = "Maximum count accepted by the investigation endpoints, 1-1000")
+    private int investigationMaxPageSize = DEFAULT_INVESTIGATION_MAX_PAGE_SIZE;
+
+    @DocProperty(description = "When true, a caller whose token has trace.readonly but neither trace.investigate nor trace.admin receives, for a record that names a human_principal or human_sponsor, no assertion text and a pseudonymized sub in place of the person's sub; false returns the full record to every trace.readonly caller; the default is true", defaultValue = "true")
+    @Schema(description = "When true, a caller whose token has trace.readonly but neither trace.investigate nor trace.admin receives, for a record that names a human_principal or human_sponsor, no assertion text and a pseudonymized sub in place of the person's sub; false returns the full record to every trace.readonly caller; the default is true")
+    private boolean restrictHumanIdentityForReadonly = DEFAULT_RESTRICT_HUMAN_IDENTITY_FOR_READONLY;
 
     @DocProperty(description = "Seconds a signed_at may be ahead of Lock's clock before the record is rejected", defaultValue = "300")
     @Schema(description = "Seconds a signed_at may be ahead of Lock's clock before the record is rejected")
@@ -215,6 +243,61 @@ public class TraceConfiguration {
 
     public void setPolicyReleaseRetentionDays(int policyReleaseRetentionDays) {
         this.policyReleaseRetentionDays = policyReleaseRetentionDays;
+    }
+
+    public int getInvestigationSearchRetentionDays() {
+        return investigationSearchRetentionDays > 0 ? investigationSearchRetentionDays : DEFAULT_INVESTIGATION_SEARCH_RETENTION_DAYS;
+    }
+
+    public void setInvestigationSearchRetentionDays(int investigationSearchRetentionDays) {
+        this.investigationSearchRetentionDays = investigationSearchRetentionDays;
+    }
+
+    /**
+     * @return the configured value; {@code 0} or less means evidence retention is disabled. Unlike
+     *         {@link #getInvestigationSearchRetentionDays()}, a value of {@code 0} or less never falls
+     *         back to a positive default, because a misread value must never remove evidence
+     */
+    public int getEvidenceRetentionDays() {
+        return evidenceRetentionDays;
+    }
+
+    public void setEvidenceRetentionDays(int evidenceRetentionDays) {
+        this.evidenceRetentionDays = evidenceRetentionDays;
+    }
+
+    /**
+     * @return {@code 0} when the test setting is not used ({@code 0} or less), otherwise the configured
+     *         seconds, never less than {@value #MIN_EVIDENCE_RETENTION_TEST_SECONDS}
+     */
+    public int getEvidenceRetentionTestSeconds() {
+        if (evidenceRetentionTestSeconds <= 0) {
+            return 0;
+        }
+        return Math.max(evidenceRetentionTestSeconds, MIN_EVIDENCE_RETENTION_TEST_SECONDS);
+    }
+
+    public void setEvidenceRetentionTestSeconds(int evidenceRetentionTestSeconds) {
+        this.evidenceRetentionTestSeconds = evidenceRetentionTestSeconds;
+    }
+
+    public int getInvestigationMaxPageSize() {
+        if (investigationMaxPageSize <= 0) {
+            return DEFAULT_INVESTIGATION_MAX_PAGE_SIZE;
+        }
+        return Math.min(investigationMaxPageSize, MAX_INVESTIGATION_MAX_PAGE_SIZE);
+    }
+
+    public void setInvestigationMaxPageSize(int investigationMaxPageSize) {
+        this.investigationMaxPageSize = investigationMaxPageSize;
+    }
+
+    public boolean isRestrictHumanIdentityForReadonly() {
+        return restrictHumanIdentityForReadonly;
+    }
+
+    public void setRestrictHumanIdentityForReadonly(boolean restrictHumanIdentityForReadonly) {
+        this.restrictHumanIdentityForReadonly = restrictHumanIdentityForReadonly;
     }
 
     public int getMaxFutureSkewSeconds() {
@@ -399,6 +482,11 @@ public class TraceConfiguration {
                 + ", defaultAllowedProducerIds=" + defaultAllowedProducerIds + ", clientDomainBindings=" + clientDomainBindings + ", latenessThresholdSeconds="
                 + getLatenessThresholdSeconds() + ", policyMismatchGraceSeconds=" + getPolicyMismatchGraceSeconds()
                 + ", policyReleaseRetentionDays=" + getPolicyReleaseRetentionDays()
+                + ", investigationSearchRetentionDays=" + getInvestigationSearchRetentionDays()
+                + ", evidenceRetentionDays=" + getEvidenceRetentionDays()
+                + ", evidenceRetentionTestSeconds=" + getEvidenceRetentionTestSeconds()
+                + ", investigationMaxPageSize=" + getInvestigationMaxPageSize()
+                + ", restrictHumanIdentityForReadonly=" + isRestrictHumanIdentityForReadonly()
                 + ", maxFutureSkewSeconds=" + getMaxFutureSkewSeconds()
                 + ", maxRequestBytes=" + getMaxRequestBytes() + ", maxJsonDepth="
                 + getMaxJsonDepth() + ", maxStringLength=" + getMaxStringLength() + ", maxArrayLength="

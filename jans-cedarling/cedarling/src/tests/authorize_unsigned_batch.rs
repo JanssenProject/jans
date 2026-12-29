@@ -59,7 +59,7 @@ async fn batch_unsigned_single_item_allow() {
     );
 
     let response = cedarling
-        .authorize_unsigned_batch(request)
+        .authorize_batch(request)
         .await
         .expect("batch should be processed");
 
@@ -70,6 +70,92 @@ async fn batch_unsigned_single_item_allow() {
     );
     // batch_id is a UUIDv7 — a non-nil value.
     assert_ne!(response.batch_id.to_string(), "");
+}
+
+/// `authorize_batch` is the primary name for batch authorization with caller-supplied entities.
+#[test]
+async fn batch_authorize_single_item_allow() {
+    let cedarling = get_cedarling_with_callback(
+        PolicyStoreSource::Yaml(POLICY_STORE_RAW_YAML.to_string()),
+        |_| {},
+    )
+    .await;
+
+    let request = BatchAuthorizeUnsignedRequest::new(
+        Some(
+            create_test_principal("Jans::TestPrincipal1", "id1", json!({"is_ok": true}))
+                .expect("principal should build"),
+        ),
+        vec![make_item(
+            "Jans::Action::\"UpdateForTestPrincipals\"",
+            make_issue("only", "some_long_id"),
+        )],
+    );
+
+    let response = cedarling
+        .authorize_batch(request)
+        .await
+        .expect("batch should be processed");
+
+    assert_eq!(response.results.len(), 1, "batch should return one result");
+    assert!(
+        expect_ok(&response.results[0], 0).decision,
+        "single item should allow"
+    );
+}
+
+/// The deprecated `authorize_unsigned_batch` gives the same per-item decisions,
+/// in the same order, as `authorize_batch`.
+#[test]
+#[allow(deprecated)]
+async fn test_deprecated_authorize_unsigned_batch_matches_authorize_batch() {
+    let cedarling = get_cedarling_with_callback(
+        PolicyStoreSource::Yaml(POLICY_STORE_RAW_YAML.to_string()),
+        |_| {},
+    )
+    .await;
+
+    let request = BatchAuthorizeUnsignedRequest::new(
+        Some(
+            create_test_principal("Jans::TestPrincipal1", "id1", json!({"is_ok": true}))
+                .expect("principal should build"),
+        ),
+        vec![
+            make_item(
+                "Jans::Action::\"UpdateForTestPrincipals\"",
+                make_issue("allowed", "some_long_id"),
+            ),
+            make_item(
+                "Jans::Action::\"NoSuchAction\"",
+                make_issue("denied", "org"),
+            ),
+        ],
+    );
+
+    let old = cedarling
+        .authorize_unsigned_batch(request.clone())
+        .await
+        .expect("deprecated batch should be processed");
+    let new = cedarling
+        .authorize_batch(request)
+        .await
+        .expect("new batch should be processed");
+
+    let decisions = |results: &[Result<AuthorizeResult, BatchItemError>]| {
+        results
+            .iter()
+            .map(|r| {
+                r.as_ref()
+                    .map(|res| res.decision)
+                    .map_err(ToString::to_string)
+            })
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(
+        decisions(&old.results),
+        decisions(&new.results),
+        "deprecated and new batch calls should give the same per-item outcomes in order"
+    );
 }
 
 /// Happy path: N=25, mixed allow/deny items keep their per-item decisions and
@@ -99,7 +185,7 @@ async fn batch_unsigned_n25_mixed_results_ordered() {
 
     let request = BatchAuthorizeUnsignedRequest::new(principal, items);
     let response = cedarling
-        .authorize_unsigned_batch(request)
+        .authorize_batch(request)
         .await
         .expect("batch should be processed");
 
@@ -139,7 +225,7 @@ async fn batch_unsigned_deny_propagates_per_item() {
     );
 
     let response = cedarling
-        .authorize_unsigned_batch(request)
+        .authorize_batch(request)
         .await
         .expect("batch should be processed");
 
@@ -176,7 +262,7 @@ async fn batch_unsigned_no_principal_residual_denies_that_item_only() {
     );
 
     let response = cedarling
-        .authorize_unsigned_batch(request)
+        .authorize_batch(request)
         .await
         .expect("batch should be processed");
 
@@ -209,7 +295,7 @@ async fn batch_unsigned_empty_items_rejected() {
     );
 
     let err = cedarling
-        .authorize_unsigned_batch(request)
+        .authorize_batch(request)
         .await
         .expect_err("empty items should be rejected");
 
@@ -250,7 +336,7 @@ async fn batch_unsigned_non_object_context_rejected() {
     );
 
     let err = cedarling
-        .authorize_unsigned_batch(request)
+        .authorize_batch(request)
         .await
         .expect_err("non-object context should be rejected");
 
@@ -295,7 +381,7 @@ async fn batch_unsigned_bad_action_surfaces_error_only_at_that_item() {
     );
 
     let response = cedarling
-        .authorize_unsigned_batch(request)
+        .authorize_batch(request)
         .await
         .expect("batch itself succeeds even when one item has a bad action");
 
@@ -343,7 +429,7 @@ async fn batch_unsigned_multiple_errors_do_not_leak_across_items() {
     );
 
     let response = cedarling
-        .authorize_unsigned_batch(request)
+        .authorize_batch(request)
         .await
         .expect("batch itself succeeds");
 

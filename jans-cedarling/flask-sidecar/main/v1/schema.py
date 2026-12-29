@@ -15,7 +15,7 @@ limitations under the License.
 """
 
 import marshmallow as ma
-from marshmallow import EXCLUDE, INCLUDE
+from marshmallow import EXCLUDE, INCLUDE, RAISE
 from marshmallow import validate
 
 
@@ -39,33 +39,38 @@ class TokenSchema(BaseSchema):
     payload = ma.fields.Str(required=True)
 
 
-class TokenListSchema(BaseSchema):
-    tokens = ma.fields.List(
-        SmartNested(TokenSchema), required=True, validate=validate.Length(max=50)
-    )
+class EntityMappingSchema(BaseSchema):
+    class Meta(BaseSchema.Meta):
+        unknown = RAISE
+
+    entity_type = ma.fields.Str(required=True)
+    id = ma.fields.Str(required=True)
+
+
+class SubjectPropertiesSchema(BaseSchema):
+    class Meta(BaseSchema.Meta):
+        unknown = INCLUDE
+
+    tokens = ma.fields.List(SmartNested(TokenSchema), validate=validate.Length(max=50))
+
+
+class ResourcePropertiesSchema(BaseSchema):
+    class Meta(BaseSchema.Meta):
+        unknown = INCLUDE
+
+    cedar_entity_mapping = SmartNested(EntityMappingSchema)
 
 
 class SubjectSchema(BaseSchema):
     type_field = ma.fields.Str(required=True, data_key="type")
     id = ma.fields.Str(required=True)
-    properties = SmartNested(TokenListSchema)
-
-
-class CedarEntityMappingSchema(BaseSchema):
-    class Meta:
-        unknown = INCLUDE
-
-    class EntityMappingSchema(BaseSchema):
-        entity_type = ma.fields.Str(required=True)
-        id = ma.fields.Str(required=True)
-
-    cedar_entity_mapping = SmartNested(EntityMappingSchema, required=True)
+    properties = SmartNested(SubjectPropertiesSchema, load_default=None)
 
 
 class ResourceSchema(BaseSchema):
     type_field = ma.fields.Str(required=True, data_key="type")
     id = ma.fields.Str(required=True)
-    properties = SmartNested(CedarEntityMappingSchema)
+    properties = SmartNested(ResourcePropertiesSchema, load_default=None)
 
 
 class ActionSchema(BaseSchema):
@@ -86,4 +91,5 @@ class DecisionSchema(BaseSchema):
 
 
 class WellKnownSchema(BaseSchema):
-    access_evaluation_v1_endpoint = ma.fields.Str()
+    access_evaluation_endpoint = ma.fields.Str()
+    policy_decision_point = ma.fields.Str()

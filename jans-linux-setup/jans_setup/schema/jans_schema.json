@@ -2480,6 +2480,15 @@
       "x_origin": "Jans created attribute"
     },
     {
+      "desc": "Binary data payload",
+      "names": [
+        "datBin"
+      ],
+      "oid": "jansAttr",
+      "syntax": "1.3.6.1.4.1.1466.115.121.1.40",
+      "x_origin": "Jans created attribute"
+    },
+    {
       "desc": "Jans client data",
       "equality": "caseIgnoreMatch",
       "names": [
@@ -2488,6 +2497,15 @@
       "oid": "jansAttr",
       "substr": "caseIgnoreSubstringsMatch",
       "syntax": "1.3.6.1.4.1.1466.115.121.1.15",
+      "x_origin": "Jans created attribute"
+    },
+    {
+      "desc": "Binary client data payload",
+      "names": [
+        "clntDatBin"
+      ],
+      "oid": "jansAttr",
+      "syntax": "1.3.6.1.4.1.1466.115.121.1.40",
       "x_origin": "Jans created attribute"
     },
     {
@@ -2986,6 +3004,15 @@
       "x_origin": "Jans created attribute"
     },
     {
+      "desc": "FIDO2 credential public key encoded as COSE",
+      "names": [
+        "jansCosePublicKey"
+      ],
+      "oid": "jansAttr",
+      "syntax": "1.3.6.1.4.1.1466.115.121.1.40",
+      "x_origin": "Jans created attribute"
+    },
+    {
       "desc": "jansPublicKeyIdHash",
       "equality": "integerMatch",
       "names": [
@@ -3290,6 +3317,15 @@
       "x_origin": "Jans created attribute"
     },
     {
+      "desc": "Serialized Agama flow continuation",
+      "names": [
+        "agFlowCont"
+      ],
+      "oid": "jansAttr",
+      "syntax": "1.3.6.1.4.1.1466.115.121.1.40",
+      "x_origin": "Jans created attribute"
+    },
+    {
       "desc": "Full name of an agama flow",
       "equality": "caseIgnoreMatch",
       "names": [
@@ -3323,6 +3359,15 @@
       "x_origin": "Jans created attribute"
     },
     {
+      "desc": "Binary document content",
+      "names": [
+        "jansDocumentBin"
+      ],
+      "oid": "jansAttr",
+      "syntax": "1.3.6.1.4.1.1466.115.121.1.40",
+      "x_origin": "Jans created attribute"
+    },
+    {
       "desc": "Transpiled code of an agama flow",
       "equality": "caseIgnoreMatch",
       "names": [
@@ -3342,6 +3387,15 @@
       "oid": "jansAttr",
       "substr": "caseIgnoreSubstringsMatch",
       "syntax": "1.3.6.1.4.1.1466.115.121.1.15",
+      "x_origin": "Jans created attribute"
+    },
+    {
+      "desc": "Binary archive of an Agama deployment",
+      "names": [
+        "adsPrjAssetsBin"
+      ],
+      "oid": "jansAttr",
+      "syntax": "1.3.6.1.4.1.1466.115.121.1.40",
       "x_origin": "Jans created attribute"
     },
     {
@@ -4997,6 +5051,19 @@
       "x_origin": "Jans created attribute"
     },
     {
+      "desc": "TRACE session, initiator and resource index keys of the record",
+      "equality": "caseExactMatch",
+      "names": [
+        "jansTraceIdxKeys"
+      ],
+      "oid": "jansAttr",
+      "multivalued": true,
+      "rdbm_json_column": true,
+      "substr": "caseExactSubStringsMatch",
+      "syntax": "1.3.6.1.4.1.1466.115.121.1.15",
+      "x_origin": "Jans created attribute"
+    },
+    {
       "desc": "TRACE assertion body text exactly as received",
       "equality": "caseIgnoreMatch",
       "names": [
@@ -5057,6 +5124,26 @@
       "equality": "integerMatch",
       "names": [
         "jansTraceReceivedAtMs"
+      ],
+      "oid": "jansAttr",
+      "syntax": "1.3.6.1.4.1.1466.115.121.1.27",
+      "x_origin": "Jans created attribute"
+    },
+    {
+      "desc": "TRACE retention scan key: the record´s received_at in epoch milliseconds while the record holds its content",
+      "equality": "integerMatch",
+      "names": [
+        "jansTraceRetentionKeyMs"
+      ],
+      "oid": "jansAttr",
+      "syntax": "1.3.6.1.4.1.1466.115.121.1.27",
+      "x_origin": "Jans created attribute"
+    },
+    {
+      "desc": "TRACE time in epoch milliseconds at which evidence retention removed the record content",
+      "equality": "integerMatch",
+      "names": [
+        "jansTraceRemovedAtMs"
       ],
       "oid": "jansAttr",
       "syntax": "1.3.6.1.4.1.1466.115.121.1.27",
@@ -5351,6 +5438,26 @@
       "equality": "integerMatch",
       "names": [
         "jansVersion"
+      ],
+      "oid": "jansAttr",
+      "syntax": "1.2.840.113556.1.4.906",
+      "x_origin": "Jans created attribute"
+    },
+    {
+      "desc": "RFC 7638 JWK thumbprint of an attested key",
+      "equality": "caseExactMatch",
+      "names": [
+        "jansJkt"
+      ],
+      "oid": "jansAttr",
+      "syntax": "1.3.6.1.4.1.1466.115.121.1.15",
+      "x_origin": "Jans created attribute"
+    },
+    {
+      "desc": "Monotonic per-key attestation appraisal generation",
+      "equality": "integerMatch",
+      "names": [
+        "jansGeneration"
       ],
       "oid": "jansAttr",
       "syntax": "1.2.840.113556.1.4.906",
@@ -6337,7 +6444,8 @@
         "iat",
         "exp",
         "del",
-        "dat"
+        "dat",
+        "datBin"
       ],
       "must": [
         "objectclass"
@@ -6390,6 +6498,7 @@
         "jansCodeChallengeHash",
         "jansPublicKeyId",
         "jansPublicKeyIdHash",
+        "jansCosePublicKey",
         "personInum",
         "jansRegistrationData",
         "jansDeviceData",
@@ -6456,6 +6565,7 @@
       "may": [
         "jansId",
         "dat",
+        "datBin",
         "jansData",
         "attr"
       ],
@@ -6476,7 +6586,9 @@
       "may": [
         "jansId",
         "dat",
+        "datBin",
         "clntDat",
+        "clntDatBin",
         "jansData",
         "attr"
       ],
@@ -6515,6 +6627,97 @@
     {
       "kind": "STRUCTURAL",
       "may": [
+        "jansId",
+        "clnId",
+        "jansJkt",
+        "jansState",
+        "creationDate",
+        "jansVersion",
+        "jansAttrs",
+        "exp",
+        "del"
+      ],
+      "must": [
+        "objectclass"
+      ],
+      "names": [
+        "jansAttestChallenge"
+      ],
+      "oid": "jansObjClass",
+      "sup": [
+        "top"
+      ],
+      "x_origin": "Jans created objectclass"
+    },
+    {
+      "kind": "STRUCTURAL",
+      "may": [
+        "jansId",
+        "clnId",
+        "jansJkt",
+        "jansStatus",
+        "creationDate",
+        "jansAttrs",
+        "exp",
+        "del"
+      ],
+      "must": [
+        "objectclass"
+      ],
+      "names": [
+        "jansAttest"
+      ],
+      "oid": "jansObjClass",
+      "sup": [
+        "top"
+      ],
+      "x_origin": "Jans created objectclass"
+    },
+    {
+      "kind": "STRUCTURAL",
+      "may": [
+        "jansId",
+        "clnId",
+        "jansJkt",
+        "jansStatus",
+        "jansVersion",
+        "jansAttrs"
+      ],
+      "must": [
+        "objectclass"
+      ],
+      "names": [
+        "jansKeyAttestState"
+      ],
+      "oid": "jansObjClass",
+      "sup": [
+        "top"
+      ],
+      "x_origin": "Jans created objectclass"
+    },
+    {
+      "kind": "STRUCTURAL",
+      "may": [
+        "jansId",
+        "jansJkt",
+        "jansGeneration",
+        "jansVersion"
+      ],
+      "must": [
+        "objectclass"
+      ],
+      "names": [
+        "jansKeyGeneration"
+      ],
+      "oid": "jansObjClass",
+      "sup": [
+        "top"
+      ],
+      "x_origin": "Jans created objectclass"
+    },
+    {
+      "kind": "STRUCTURAL",
+      "may": [
         "jansStatus",
         "inum",
         "jansPrimaryKeyAttrName",
@@ -6542,6 +6745,7 @@
         "jansId",
         "agFlowSt",
         "agFlowEncCont",
+        "agFlowCont",
         "jansCustomMessage",
         "exp"
       ],
@@ -6584,11 +6788,32 @@
     {
       "kind": "STRUCTURAL",
       "may": [
+        "inum",
+        "jansRevision",
+        "jansActive",
+        "document"
+      ],
+      "must": [
+        "objectclass"
+      ],
+      "names": [
+        "agmMetrics"
+      ],
+      "oid": "jansObjClass",
+      "sup": [
+        "top"
+      ],
+      "x_origin": "Jans created objectclass"
+    },
+    {
+      "kind": "STRUCTURAL",
+      "may": [
         "jansId",
         "jansStartDate",
         "jansActive",
         "jansEndDate",
         "adsPrjAssets",
+        "adsPrjAssetsBin",
         "adsPrjDeplDetails"
       ],
       "must": [
@@ -6612,6 +6837,7 @@
         "jansFilePath",
         "description",
         "document",
+        "jansDocumentBin",
         "creationDate",
         "jansService",
         "jansLevel",
@@ -6949,6 +7175,7 @@
         "jansNum",
         "jansNodeId",
         "dat",
+        "datBin",
         "jansLastUpd",
         "exp",
         "lockKey"
@@ -7108,12 +7335,17 @@
         "jansTraceSeqNum",
         "jansTracePrevRecordHash",
         "jansTraceTokenKeys",
+        "jansTraceIdxKeys",
         "jansTraceAssertion",
         "jansTraceContentDigest",
         "jansTraceVerification",
         "jansTraceReceiptSeq",
         "jansTraceReceivedAt",
         "jansTraceReceivedAtMs",
+        "jansTraceRetentionKeyMs",
+        "jansTraceRemovedAtMs",
+        "jansTraceProducerInstanceId",
+        "jansTraceProducerChainId",
         "jansTracePrevReceiptHash",
         "jansTraceReceiptHash",
         "jansTraceCoverageGap",

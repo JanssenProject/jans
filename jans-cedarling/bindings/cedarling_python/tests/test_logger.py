@@ -65,7 +65,7 @@ def test_memory_logger():
         context={},
         resource=RESOURCE,
     )
-    authorize_result = cedarling.authorize_unsigned(request)
+    authorize_result = cedarling.authorize(request)
 
     request_id = authorize_result.request_id()
 

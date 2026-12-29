@@ -58,7 +58,7 @@ rules, error codes, JWT signing requirements) read the spec.
 
 ## Token delivery modes
 
-Janssen supports the three delivery modes defined by the spec. The mode
+Janssen Server supports the three delivery modes defined by the spec. The mode
 is **a per-client setting**, but the AS-wide list of allowed modes is
 controlled by the `backchannelTokenDeliveryModesSupported` server
 property.
@@ -176,7 +176,7 @@ request:
 
 ## Endpoints
 
-Janssen exposes two CIBA-specific endpoints, both under the standard
+Janssen Server exposes two CIBA-specific endpoints, both under the standard
 `/jans-auth/restv1` prefix:
 
 - **`POST /jans-auth/restv1/bc-authorize`** — the CIBA Authentication

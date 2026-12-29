@@ -20,7 +20,7 @@ The Janssen Authorization Server uses **interception scripts** to enable you to 
 
 ## Configuring keys, certificates and SSA validation endpoints
 
-The client registration custom script will use configuration parameters like SSA Validation endpoint, JWKS endpoints, keystores, trust stores etc which are listed in the tabular format below.
+The client registration custom script will use configuration parameters like SSA Validation endpoint, JWKS endpoints, keystores, trust stores etc. which are listed in the tabular format below.
 
 |	Property	|	Description	|	Example		|
 |-----------------------|---------------|-----------------------|

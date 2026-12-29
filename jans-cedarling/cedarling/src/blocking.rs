@@ -10,9 +10,9 @@
 use crate::{
     AuthorizeError, AuthorizeResult, BatchAuthorizeMultiIssuerRequest, BatchAuthorizeResponse,
     BatchAuthorizeUnsignedRequest, BatchItemError, BootstrapConfig, DataApi, DataEntry, DataError,
-    DataStoreStats, EntityData, InitCedarlingError, LogStorage, MetricsError, MetricsSnapshot,
-    MultiIssuerAuthorizeResult, PolicyId, PolicyMetadata, RequestUnsigned, TokenInput,
-    TrustedIssuerLoadingInfo,
+    DataStoreStats, EntityData, InitCedarlingError, LogJson, LogStorage, MetricsError,
+    MetricsSnapshot, MultiIssuerAuthorizeResult, PolicyId, PolicyMetadata, RequestUnsigned,
+    TokenInput, TrustedIssuerLoadingInfo,
 };
 use crate::{BootstrapConfigRaw, Cedarling as AsyncCedarling};
 use std::collections::HashMap;
@@ -50,20 +50,29 @@ impl Cedarling {
             })
     }
 
-    /// Authorize request with unsigned data.
-    /// makes authorization decision based on the [`RequestUnverified`]
+    /// Authorize a request with entity data supplied by the caller. See
+    /// [`crate::Cedarling::authorize`] for full semantics.
     #[allow(clippy::needless_pass_by_value)] // to respect the ownership of the request in the async version
+    pub fn authorize(&self, request: RequestUnsigned) -> Result<AuthorizeResult, AuthorizeError> {
+        self.instance.authz.load().authorize_unsigned(&request)
+    }
+
+    /// Old name of [`Cedarling::authorize`].
+    #[deprecated(
+        since = "2.8.0",
+        note = "Deprecated since 2.8.0, removed in 2.10.0: use `authorize`"
+    )]
     pub fn authorize_unsigned(
         &self,
         request: RequestUnsigned,
     ) -> Result<AuthorizeResult, AuthorizeError> {
-        self.instance.authz.load().authorize_unsigned(&request)
+        self.authorize(request)
     }
 
-    /// Authorize a batch of unsigned requests. See
-    /// [`crate::Cedarling::authorize_unsigned_batch`] for full semantics.
+    /// Authorize a batch of requests with entity data supplied by the caller.
+    /// See [`crate::Cedarling::authorize_batch`] for full semantics.
     #[allow(clippy::needless_pass_by_value)]
-    pub fn authorize_unsigned_batch(
+    pub fn authorize_batch(
         &self,
         request: BatchAuthorizeUnsignedRequest,
     ) -> Result<BatchAuthorizeResponse<Result<AuthorizeResult, BatchItemError>>, AuthorizeError>
@@ -72,6 +81,19 @@ impl Cedarling {
             .authz
             .load()
             .authorize_unsigned_batch(&request)
+    }
+
+    /// Old name of [`Cedarling::authorize_batch`].
+    #[deprecated(
+        since = "2.8.0",
+        note = "Deprecated since 2.8.0, removed in 2.10.0: use `authorize_batch`"
+    )]
+    pub fn authorize_unsigned_batch(
+        &self,
+        request: BatchAuthorizeUnsignedRequest,
+    ) -> Result<BatchAuthorizeResponse<Result<AuthorizeResult, BatchItemError>>, AuthorizeError>
+    {
+        self.authorize_batch(request)
     }
 
     /// Authorize multi-issuer request.
@@ -209,11 +231,11 @@ impl Cedarling {
 }
 
 impl LogStorage for Cedarling {
-    fn pop_logs(&self) -> Vec<serde_json::Value> {
+    fn pop_logs(&self) -> Vec<LogJson> {
         self.instance.pop_logs()
     }
 
-    fn get_log_by_id(&self, id: &str) -> Option<serde_json::Value> {
+    fn get_log_by_id(&self, id: &str) -> Option<LogJson> {
         self.instance.get_log_by_id(id)
     }
 
@@ -221,15 +243,15 @@ impl LogStorage for Cedarling {
         self.instance.get_log_ids()
     }
 
-    fn get_logs_by_tag(&self, tag: &str) -> Vec<serde_json::Value> {
+    fn get_logs_by_tag(&self, tag: &str) -> Vec<LogJson> {
         self.instance.get_logs_by_tag(tag)
     }
 
-    fn get_logs_by_request_id(&self, request_id: &str) -> Vec<serde_json::Value> {
+    fn get_logs_by_request_id(&self, request_id: &str) -> Vec<LogJson> {
         self.instance.get_logs_by_request_id(request_id)
     }
 
-    fn get_logs_by_request_id_and_tag(&self, id: &str, tag: &str) -> Vec<serde_json::Value> {
+    fn get_logs_by_request_id_and_tag(&self, id: &str, tag: &str) -> Vec<LogJson> {
         self.instance.get_logs_by_request_id_and_tag(id, tag)
     }
 }

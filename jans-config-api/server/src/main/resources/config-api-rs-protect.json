@@ -4862,6 +4862,96 @@
           ]
         }
       ]
+    },
+    {
+      "path": "/jans-config-api/lock/audit/trace/records",
+      "conditions": [
+        {
+          "httpMethods": [
+            "GET"
+          ],
+          "scopes": [
+            {
+              "inum": "4000.01.4",
+              "name": "https://jans.io/oauth/lock/trace.readonly"
+            }
+          ],
+          "groupScopes": [],
+          "superScopes": []
+        }
+      ]
+    },
+    {
+      "path": "/jans-config-api/lock/audit/trace/records/{record_id}",
+      "conditions": [
+        {
+          "httpMethods": [
+            "GET"
+          ],
+          "scopes": [
+            {
+              "inum": "4000.01.4",
+              "name": "https://jans.io/oauth/lock/trace.readonly"
+            }
+          ],
+          "groupScopes": [],
+          "superScopes": []
+        }
+      ]
+    },
+    {
+      "path": "/jans-config-api/lock/audit/trace/executions/{trace_execution_id}",
+      "conditions": [
+        {
+          "httpMethods": [
+            "GET"
+          ],
+          "scopes": [
+            {
+              "inum": "4000.01.4",
+              "name": "https://jans.io/oauth/lock/trace.readonly"
+            }
+          ],
+          "groupScopes": [],
+          "superScopes": []
+        }
+      ]
+    },
+    {
+      "path": "/jans-config-api/lock/audit/trace/executions",
+      "conditions": [
+        {
+          "httpMethods": [
+            "GET"
+          ],
+          "scopes": [
+            {
+              "inum": "4000.01.9",
+              "name": "https://jans.io/oauth/lock/trace.investigate"
+            }
+          ],
+          "groupScopes": [],
+          "superScopes": []
+        }
+      ]
+    },
+    {
+      "path": "/jans-config-api/lock/audit/trace/invocations",
+      "conditions": [
+        {
+          "httpMethods": [
+            "GET"
+          ],
+          "scopes": [
+            {
+              "inum": "4000.01.9",
+              "name": "https://jans.io/oauth/lock/trace.investigate"
+            }
+          ],
+          "groupScopes": [],
+          "superScopes": []
+        }
+      ]
     }
   ]
 }

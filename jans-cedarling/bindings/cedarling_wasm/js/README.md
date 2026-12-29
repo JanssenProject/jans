@@ -8,7 +8,7 @@ It determines whether a principal or token set may perform an action on a resour
 
 Use Cedarling to apply consistent access policies, inspect authorization decisions,
 retain decision logs, and make application context available to policy evaluation.
-Try the signed and unsigned authorization examples in the [JavaScript (WASM) tutorial](https://docs.jans.io/stable/cedarling/tutorials/javascript/).
+Try the authorization examples, with and without tokens, in the [JavaScript (WASM) tutorial](https://docs.jans.io/stable/cedarling/tutorials/javascript/).
 
 ## Installation
 
@@ -149,8 +149,8 @@ See [bootstrap properties](https://docs.jans.io/nightly/cedarling/reference/ceda
 
 ### Authorization
 
-Choose token-based authorization when identity comes from JWTs, or unsigned
-authorization when the application supplies a trusted principal. Both methods
+Choose token-based authorization when identity comes from JWTs, or `authorize`
+when the application supplies a trusted principal. Both methods
 accept a JSON-string request and return a promise that resolves to an authorization
 result containing `decision` and `request_id`.
 
@@ -216,9 +216,9 @@ the initialization example retains Cedarling's validation defaults.
    }
    ```
 
-#### Unsigned Authorization
+#### `authorize`
 
-Use `authorizeUnsigned()` when your application supplies the principal and its
+Use `authorize()` when your application supplies the principal and its
 attributes. Obtain those values from trusted application state. The policy store
 for this example must define `Task::User` with a `role`, `Task::Document` with an
 `owner`, and the `Read` action with the `tenant` context field.
@@ -263,7 +263,7 @@ for this example must define `Task::User` with a `role`, `Task::Document` with a
 
    ```ts
    try {
-     const result = await cedarling.authorizeUnsigned(JSON.stringify(request));
+     const result = await cedarling.authorize(JSON.stringify(request));
      console.log(result.decision ? "Allowed" : "Denied", result.request_id);
    } catch (error) {
      console.error("Authorization failed", error);
@@ -296,12 +296,12 @@ const items = [
 ];
 ```
 
-For the unsigned walkthrough:
+For the `authorize` walkthrough:
 
 ```ts
 let batch;
 try {
-  batch = await cedarling.authorizeUnsignedBatch(
+  batch = await cedarling.authorizeBatch(
     JSON.stringify({ principal, items }),
   );
 } catch (error) {
@@ -430,7 +430,7 @@ permit (
 );
 ```
 
-Inside the unsigned walkthrough's `try` block, retrieve descriptions for the
+Inside the `authorize` walkthrough's `try` block, retrieve descriptions for the
 determining policy IDs returned in the result:
 
 ```ts
@@ -521,7 +521,7 @@ depends on your bundler.
 
 ## Upgrading Existing Applications
 
-Update calls such as `authorize_unsigned()` to `authorizeUnsigned()`,
+Update calls such as `authorize_unsigned()` and `authorizeUnsigned()` to `authorize()`,
 `shut_down()` to `shutDown()`, and `json_string()` to `jsonString()`.
 Bootstrap keys (`CEDARLING_*`), request JSON, result/data fields such as
 `request_id`, and serialized JSON retain their names.

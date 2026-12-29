@@ -4,7 +4,7 @@ Go bindings for the Jans Cedarling authorization engine, providing policy-based 
 
 ## Features
 
-- Custom principal authorization (`AuthorizeUnsigned()`)
+- Custom principal authorization (`Authorize()`)
 - Multi-issuer authorization (`AuthorizeMultiIssuer()`)
 - Comprehensive logging capabilities
 - Flexible configuration options
@@ -151,7 +151,7 @@ if err != nil {
 }
 ```
 
-### Custom Principal Authorization (Unsigned)
+### Authorization (`authorize`)
 
 **1. Define the resource (optional, reuse for multiple requests):**
 
@@ -197,7 +197,7 @@ request := cedarling_go.RequestUnsigned{
 **4. Authorize:**
 
 ```go
-result, err := instance.AuthorizeUnsigned(request)
+result, err := instance.Authorize(request)
 if err != nil {
     // Handle error
 }

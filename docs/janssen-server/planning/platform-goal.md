@@ -44,7 +44,7 @@ with regard to scaling identity infrastructure.
 
 Janssen Project tackles the most challenging security requirements. This means
 keeping current with OpenID and FIDO self-certifications, creating distributions
-that enables conformance with FIPS 140-2, and implementing best practices for
+that enable conformance with FIPS 140-2, and implementing best practices for
 software development.
 
 Janssen Project is unapologetically Java. The reason is simple: Java has the

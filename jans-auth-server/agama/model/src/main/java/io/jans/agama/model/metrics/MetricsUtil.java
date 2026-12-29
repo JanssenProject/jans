@@ -6,6 +6,7 @@ public class MetricsUtil {
     
     public static Metrics consolidate(List<Metrics> metrics, int maxErrsTracked) {
 
+        int mxErrsTracked = Math.max(1, maxErrsTracked);
         Metrics summary = new Metrics();
         HashMap<Integer, FlowMetrics> gata = new HashMap<>();
 
@@ -28,7 +29,7 @@ public class MetricsUtil {
             for (Metrics m: metrics) {
                 Optional.ofNullable(m.getData().get(hash)).ifPresent(fms::add);                               
             }
-            
+
             int fmsLen = fms.size();
             if (fmsLen == 0) continue;
             
@@ -76,12 +77,12 @@ public class MetricsUtil {
             acc.setSuccessAvgRuntime(s < 1 ? 0 : (int) (sar / s));
             acc.setFailedAvgRuntime(f < 1 ? 0 : (int) (far / f));
             
-            fce = computeFrequent(fce, maxErrsTracked);
+            fce = computeFrequent(fce, mxErrsTracked);
             acc.setFailedCommonErrors(fce);
             fce.keySet().forEach(h -> errors.putIfAbsent(h, allErrors.get(h)));            
 
             for (Integer ln: lce.keySet()) {
-                IntHMap m = computeFrequent(lce.get(ln), maxErrsTracked);
+                IntHMap m = computeFrequent(lce.get(ln), mxErrsTracked);
                 lce.put(ln, m);
                 m.keySet().forEach(h -> errors.putIfAbsent(h, allErrors.get(h)));
             }           
@@ -111,7 +112,7 @@ public class MetricsUtil {
         for (Map.Entry<Integer, Integer> e: src.entrySet()) {
             
             int hash = e.getKey(); 
-            Integer freq = Optional.ofNullable(dest.get(hash)).orElse(0);
+            int freq = Optional.ofNullable(dest.get(hash)).orElse(0);
             dest.put(hash, freq + e.getValue());
         }
         
@@ -132,7 +133,7 @@ public class MetricsUtil {
         if (sz <= cap) return map;
         
         IntHMap frequent = new IntHMap();
-        int chunk = sz / cap;       //chunk is greater than zero
+        int chunk = sz / cap;       //chunk is greater than one
         int remainder = sz % cap;
 
         int elemsInChunk = 0;

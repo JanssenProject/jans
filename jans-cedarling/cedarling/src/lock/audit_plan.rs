@@ -75,8 +75,7 @@ impl LockAccess {
         }
     }
 
-    /// Only TRACE reads the token before the audit streams take it, and WASM has no TRACE.
-    #[cfg(not(target_arch = "wasm32"))]
+    /// Only TRACE reads the token before the audit streams take it.
     pub(super) fn token(&self) -> Option<&LockAccessToken> {
         match self {
             Self::Sendable { token, .. } => Some(token),

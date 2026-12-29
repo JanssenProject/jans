@@ -2,7 +2,6 @@ package io.jans.lock.service.stat;
 
 import static io.jans.lock.service.util.LogEscaper.escapeLog;
 
-import java.util.Base64;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -145,9 +144,9 @@ public class StatResponseService {
 
     private HLL decodeUserHll(StatEntry entry) {
         try {
-            return HLL.fromBytes(Base64.getDecoder().decode(entry.getUserHllData()));
+            return HLL.fromBytes(entry.readUserHllData());
         } catch (Exception e) {
-            log.error("Failed to decode user HLL data, entry dn: {}, data: {}", entry.getDn(), entry.getUserHllData());
+            log.error("Failed to decode user HLL data, entry dn: {}", entry.getDn(), e);
             return statService.newUserHll();
         }
     }
@@ -155,9 +154,9 @@ public class StatResponseService {
 
     private HLL decodeClientHll(StatEntry entry) {
         try {
-            return HLL.fromBytes(Base64.getDecoder().decode(entry.getClientHllData()));
+            return HLL.fromBytes(entry.readClientHllData());
         } catch (Exception e) {
-            log.error("Failed to decode client HLL data, entry dn: {}, data: {}", entry.getDn(), entry.getUserHllData());
+            log.error("Failed to decode client HLL data, entry dn: {}", entry.getDn(), e);
             return statService.newClientHll();
         }
     }

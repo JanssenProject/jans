@@ -38,7 +38,8 @@
 //!
 //! The transport is selected via [`LockServiceConfig.transport`](crate::LockServiceConfig::transport).
 //! TRACE bulk requests have their own, [`TraceConfig.transport`](crate::TraceConfig::transport),
-//! so moving audit data to gRPC does not move TRACE with it.
+//! so moving audit data to gRPC does not move TRACE with it. Their discovered endpoint
+//! comes from `govops-trace-configuration`, else from `lock-server-configuration`.
 //!
 //! ### Flow
 //!
@@ -130,6 +131,7 @@
 
 mod access_token;
 mod audit_plan;
+mod govops_trace_config;
 #[cfg(feature = "grpc")]
 mod grpc_failure;
 pub(crate) mod health_registry;
@@ -141,7 +143,6 @@ mod register_client;
 pub(crate) mod ssa_validation;
 mod telemetry_ticker;
 mod ticker_task;
-#[cfg(not(target_arch = "wasm32"))]
 mod trace_sink;
 mod transport;
 pub(crate) use transport::{AuditItem, AuditPayload};
@@ -154,8 +155,8 @@ mod proto {
     tonic::include_proto!("io.jans.lock.audit");
 }
 
-/// Client for Lock's `TraceService`. TRACE is native only, like the sink using it.
-#[cfg(all(feature = "grpc", not(target_arch = "wasm32")))]
+/// Client for Lock's `TraceService`.
+#[cfg(feature = "grpc")]
 mod trace_proto {
     // These lints are disabled because they are triggered by the generated code
     #![allow(unreachable_pub)]
@@ -166,7 +167,9 @@ mod trace_proto {
 use crate::app_types::{ApplicationName, PdpID};
 use crate::authz::metrics::MetricsCollector;
 use crate::common::issuer_utils::IssClaim;
-use crate::http::{HttpClient, InitializeHttpClientError, is_secure_transport};
+use crate::common::retry::{Attempt, Backoff, RetryError, RetryPolicy, retry};
+use crate::http::{ErrorChain, HttpClient, InitializeHttpClientError, is_secure_transport};
+use crate::lock::govops_trace_config::GovOpsTraceConfig;
 use crate::lock::health_registry::HealthRegistry;
 use crate::lock::health_ticker::{HealthTicker, HealthTickerParams};
 use crate::lock::lock_config::GetLockConfigError;
@@ -177,6 +180,7 @@ use crate::{HttpClientConfig, LockServiceConfig, LockTransport, TraceEndpoint};
 #[cfg(all(test, not(target_arch = "wasm32")))]
 pub(crate) use access_token::InvalidAccessToken;
 use access_token::LockAccessToken;
+use async_trait::async_trait;
 use audit_plan::{AuditPlan, LockAccess};
 use lock_config::{AuditEndpoints, LockConfig};
 use log_entry::LockLogEntry;
@@ -189,20 +193,16 @@ use std::sync::Arc;
 use std::time::Duration;
 use tokio::sync::mpsc;
 use tokio_util::sync::CancellationToken;
-#[cfg(all(test, not(target_arch = "wasm32")))]
+#[cfg(test)]
 pub(crate) use trace_sink::RejectedStatus;
-#[cfg(not(target_arch = "wasm32"))]
 use trace_sink::rest::RestTraceClient;
-#[cfg(not(target_arch = "wasm32"))]
-pub(crate) use trace_sink::{BulkItemResult, BulkSink, PostBulkError, RequestRefusal, TraceSink};
+pub(crate) use trace_sink::{
+    BulkItemResult, BulkSink, DiscoverSink, PostBulkError, RequestRefusal, TraceSink,
+};
 use transport::{AuditKind, rest::RestTransport};
 
 /// Where TRACE bulk requests go and the transport that carries them.
 #[derive(Debug, Clone, Copy)]
-#[cfg_attr(
-    target_arch = "wasm32",
-    expect(dead_code, reason = "TRACE is refused on WASM before Lock starts")
-)]
 pub(crate) struct TraceRoute<'a> {
     pub(crate) endpoint: &'a TraceEndpoint,
     pub(crate) transport: LockTransport,
@@ -290,8 +290,8 @@ pub(crate) struct LockService {
     access_token: Option<LockAccessToken>,
     /// Where TRACE records go; `None` when TRACE is off, there is no endpoint the
     /// token may go to, the gRPC client cannot be built, or the token cannot be sent.
-    #[cfg(not(target_arch = "wasm32"))]
-    trace_sink: Option<Arc<TraceSink>>,
+    /// Taken once, by whoever starts the TRACE emitter.
+    trace_sink: Option<TraceSinkState>,
 }
 
 impl LockService {
@@ -304,9 +304,8 @@ impl LockService {
         bearer_for_origin(&self.lock_origin, self.access_token.as_ref()?, uri)
     }
 
-    #[cfg(not(target_arch = "wasm32"))]
-    pub(crate) fn trace_sink(&self) -> Option<Arc<TraceSink>> {
-        self.trace_sink.clone()
+    pub(crate) fn take_trace_sink(&mut self) -> Option<TraceSinkState> {
+        self.trace_sink.take()
     }
 }
 
@@ -376,19 +375,25 @@ impl LockService {
                 )));
         }
 
-        #[cfg(not(target_arch = "wasm32"))]
+        let discovery = TraceDiscovery {
+            lock_config_uri: &bootstrap_conf.config_uri,
+            lock_config_endpoint: lock_config
+                .audit_endpoints
+                .trace_bulk
+                .as_ref()
+                .map(AsRef::as_ref),
+            http_client: &http_client,
+        };
         let trace_sink = create_trace_sink(
             trace,
-            &lock_config,
+            discovery,
             access.token(),
             token.source,
             bootstrap_conf.accept_invalid_certs,
             http_conf,
             logger.as_ref(),
-        )?;
-        // TRACE is rejected on WASM before Lock starts; the scope above is all it affects.
-        #[cfg(target_arch = "wasm32")]
-        let _ = token.source;
+        )
+        .await?;
 
         let cancel_tkn = CancellationToken::new();
         let (access_token, audit) = match access {
@@ -424,7 +429,6 @@ impl LockService {
             cancel_tkn,
             lock_origin: bootstrap_conf.config_uri.origin(),
             access_token,
-            #[cfg(not(target_arch = "wasm32"))]
             trace_sink,
         })
     }
@@ -766,20 +770,58 @@ pub enum InitLockServiceError {
     InsecureConfigUri(String),
 }
 
-/// The TRACE sink; `None` when TRACE is off, when the token cannot be sent
-/// (`LockService::new` already warned), or with a warning when there is no
-/// endpoint the Lock token may go to: Cedarling still decides, and each decision
-/// reports that no record was sent.
-#[cfg(not(target_arch = "wasm32"))]
-fn create_trace_sink(
+/// Where a discovered TRACE endpoint comes from.
+struct TraceDiscovery<'a> {
+    lock_config_uri: &'a url::Url,
+    /// `trace_bulk_endpoint` of `lock-server-configuration`, the fallback.
+    lock_config_endpoint: Option<&'a url::Url>,
+    http_client: &'a HttpClient,
+}
+
+impl TraceDiscovery<'_> {
+    /// Reads `govops-trace-configuration` only here: an explicit endpoint needs no
+    /// document Lock may not serve.
+    async fn endpoint(&self) -> Result<trace_sink::TraceTarget, trace_sink::NoTraceEndpoint> {
+        let govops = GovOpsTraceConfig::get(self.lock_config_uri, self.http_client).await;
+        trace_sink::discovered_trace_endpoint(
+            govops,
+            self.lock_config_endpoint,
+            &self.lock_config_uri.origin(),
+        )
+    }
+}
+
+/// Where TRACE records go once Cedarling has started.
+pub(crate) enum TraceSinkState {
+    Ready(Arc<TraceSink>),
+    /// `govops-trace-configuration` failed in a way that may clear, so it is read
+    /// again in the background.
+    Pending(Box<PendingTraceSink>),
+}
+
+#[cfg(test)]
+impl std::fmt::Debug for TraceSinkState {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Ready(sink) => f.debug_tuple("Ready").field(sink).finish(),
+            Self::Pending(_) => f.write_str("Pending"),
+        }
+    }
+}
+
+/// The TRACE sink, or the discovery that finds it; `None` when TRACE is off,
+/// when the token cannot be sent (`LockService::new` already warned), or with a
+/// warning when there is no endpoint the Lock token may go to: Cedarling still
+/// decides, and each decision reports that no record was sent.
+async fn create_trace_sink(
     trace: Option<TraceRoute<'_>>,
-    lock_config: &LockConfig,
+    discovery: TraceDiscovery<'_>,
     access_token: Option<&LockAccessToken>,
     source: Option<TokenSource>,
     accept_invalid_certs: bool,
     http_conf: HttpClientConfig,
     logger: Option<&LoggerWeak>,
-) -> Result<Option<Arc<TraceSink>>, InitLockServiceError> {
+) -> Result<Option<TraceSinkState>, InitializeHttpClientError> {
     let Some(TraceRoute {
         endpoint,
         transport,
@@ -791,53 +833,200 @@ fn create_trace_sink(
     let Some(token) = access_token.cloned() else {
         return Ok(None);
     };
-    let discovered = lock_config
-        .audit_endpoints
-        .trace_bulk
-        .as_ref()
-        .map(|url| &url.0);
-    let endpoint = match trace_sink::resolve_trace_endpoint(endpoint, discovered) {
-        Ok(endpoint) => endpoint,
-        Err(reason) => {
-            logger
-                .cloned()
-                .log_any(LockLogEntry::warn(reason.to_string()));
-            return Ok(None);
-        },
+    let warn_with_cause = |reason: &(dyn std::error::Error + 'static)| {
+        logger
+            .cloned()
+            .log_any(LockLogEntry::warn(ErrorChain(reason).to_string()));
     };
-    // One client, so REST bulk requests and token reissues share a pool.
-    let http = init_http_client(None, accept_invalid_certs, http_conf)?;
-    let channel = match transport {
-        LockTransport::Rest => {
-            trace_sink::TraceChannel::Rest(RestTraceClient::new(endpoint, http.clone()))
+    let target = match endpoint {
+        TraceEndpoint::Url(_) => {
+            trace_sink::resolve_trace_endpoint(endpoint, None).map(|url| trace_sink::TraceTarget {
+                url,
+                fallback_warning: None,
+            })
         },
-        #[cfg(feature = "grpc")]
-        LockTransport::Grpc => {
-            let warn = |message: String| logger.cloned().log_any(LockLogEntry::warn(message));
-            if accept_invalid_certs {
-                warn(
-                    "CEDARLING_LOCK_ACCEPT_INVALID_CERTS does not apply to TRACE over gRPC: \
-                     the Lock Server certificate is verified"
-                        .to_string(),
-                );
-            }
-            match trace_sink::grpc::GrpcTraceClient::new(&endpoint, &http_conf) {
-                Ok(client) => trace_sink::TraceChannel::Grpc(client),
-                Err(err) => {
-                    let cause = std::error::Error::source(&err)
-                        .map_or_else(String::new, |source| format!(": {source}"));
-                    warn(format!("{err}{cause}: TRACE records will not be sent"));
-                    return Ok(None);
-                },
-            }
-        },
+        TraceEndpoint::Discovered => discovery.endpoint().await,
     };
-    Ok(Some(Arc::new(TraceSink {
-        channel,
-        http,
-        token: tokio::sync::RwLock::new(token),
+    let setup = TraceSinkSetup {
+        transport,
+        token,
         source,
-    })))
+        accept_invalid_certs,
+        http_conf,
+    };
+    match target {
+        Ok(target) => {
+            if let Some(warning) = &target.fallback_warning {
+                warn_with_cause(warning);
+            }
+            let sink = start_trace_sink(setup, target.url, logger)?;
+            Ok(sink.map(TraceSinkState::Ready))
+        },
+        Err(reason @ trace_sink::NoTraceEndpoint::Unavailable { .. }) => {
+            warn_with_cause(&reason);
+            Ok(Some(TraceSinkState::Pending(Box::new(PendingTraceSink {
+                lock_config_uri: discovery.lock_config_uri.clone(),
+                http_client: discovery.http_client.clone(),
+                setup,
+                logger: logger.cloned(),
+            }))))
+        },
+        Err(reason) => {
+            warn_with_cause(&reason);
+            Ok(None)
+        },
+    }
+}
+
+/// Builds the sink for a checked endpoint and logs what the admin should know;
+/// `None` when the gRPC client cannot be built, which is warned.
+fn start_trace_sink(
+    setup: TraceSinkSetup,
+    endpoint: url::Url,
+    #[cfg_attr(
+        not(feature = "grpc"),
+        expect(unused_variables, reason = "only the gRPC client has warnings to log")
+    )]
+    logger: Option<&LoggerWeak>,
+) -> Result<Option<Arc<TraceSink>>, InitializeHttpClientError> {
+    #[cfg(feature = "grpc")]
+    if setup.transport == LockTransport::Grpc && setup.accept_invalid_certs {
+        logger.cloned().log_any(LockLogEntry::warn(
+            "CEDARLING_LOCK_ACCEPT_INVALID_CERTS does not apply to TRACE over gRPC: the Lock \
+             Server certificate is verified"
+                .to_string(),
+        ));
+    }
+    match setup.build(endpoint) {
+        Ok(sink) => Ok(Some(sink)),
+        Err(BuildTraceSinkError::HttpClient(err)) => Err(err),
+        #[cfg(feature = "grpc")]
+        Err(BuildTraceSinkError::GrpcClient(err)) => {
+            logger.cloned().log_any(LockLogEntry::warn(format!(
+                "{}: TRACE records will not be sent",
+                ErrorChain(&err)
+            )));
+            Ok(None)
+        },
+    }
+}
+
+/// Rediscovery has no attempt limit, so a zero `CEDARLING_HTTP_REQUEST_RETRY_DELAY`
+/// must still leave a pause between requests to a Lock Server that is down.
+const MIN_REDISCOVERY_DELAY: Duration = Duration::from_secs(1);
+
+/// Reads `govops-trace-configuration` again until it publishes an endpoint, or
+/// until Lock answers that it has none.
+pub(crate) struct PendingTraceSink {
+    lock_config_uri: url::Url,
+    http_client: HttpClient,
+    setup: TraceSinkSetup,
+    logger: Option<LoggerWeak>,
+}
+
+#[cfg_attr(not(any(target_arch = "wasm32", target_arch = "wasm64")), async_trait)]
+#[cfg_attr(any(target_arch = "wasm32", target_arch = "wasm64"), async_trait(?Send))]
+impl DiscoverSink for PendingTraceSink {
+    /// Waits as the HTTP client does between retries, up to a few minutes, with no
+    /// attempt limit: the outage may last any time, and each try is one GET.
+    async fn discover(self: Box<Self>) -> Option<Arc<dyn BulkSink>> {
+        let origin = self.lock_config_uri.origin();
+        let policy = RetryPolicy {
+            backoff: Backoff::exponential(
+                self.setup.http_conf.retry_delay.max(MIN_REDISCOVERY_DELAY),
+            )
+            .jittered(),
+            max_retries: u32::MAX,
+        };
+        let found = retry(policy, || async {
+            let govops = GovOpsTraceConfig::get(&self.lock_config_uri, &self.http_client).await;
+            match trace_sink::discovered_trace_endpoint(govops, None, &origin) {
+                Ok(target) => Attempt::Done(target.url),
+                Err(reason @ trace_sink::NoTraceEndpoint::Unavailable { .. }) => {
+                    // The startup WARN says discovery continues; each try says why it failed.
+                    self.logger
+                        .clone()
+                        .log_any(LockLogEntry::debug(ErrorChain(&reason).to_string()));
+                    Attempt::Retryable {
+                        error: reason,
+                        wait_at_least: None,
+                    }
+                },
+                Err(reason) => Attempt::Final(reason),
+            }
+        })
+        .await;
+        let logger = self.logger.as_ref();
+        let endpoint = match found {
+            Ok(endpoint) => endpoint,
+            Err(RetryError::Final(reason) | RetryError::RetriesExhausted { last: reason, .. }) => {
+                logger
+                    .cloned()
+                    .log_any(LockLogEntry::warn(ErrorChain(&reason).to_string()));
+                return None;
+            },
+        };
+        let sink = match start_trace_sink(self.setup, endpoint, logger) {
+            Ok(sink) => sink?,
+            Err(err) => {
+                logger.cloned().log_any(LockLogEntry::warn(format!(
+                    "{}: TRACE records will not be sent",
+                    ErrorChain(&err)
+                )));
+                return None;
+            },
+        };
+        logger.cloned().log_any(LockLogEntry::info(format!(
+            "govops-trace-configuration on {} can be read now and publishes \
+             trace_bulk_endpoint: TRACE records of decisions from now on are sent",
+            origin.ascii_serialization()
+        )));
+        Some(sink)
+    }
+}
+
+/// What a TRACE sink is built from besides its endpoint, so the endpoint can be
+/// chosen at startup or found later.
+struct TraceSinkSetup {
+    transport: LockTransport,
+    token: LockAccessToken,
+    /// `None` when the token was given as is and cannot be reissued.
+    source: Option<TokenSource>,
+    accept_invalid_certs: bool,
+    http_conf: HttpClientConfig,
+}
+
+/// Why a TRACE sink could not be built for an endpoint already checked.
+#[derive(Debug, thiserror::Error)]
+enum BuildTraceSinkError {
+    #[error(transparent)]
+    HttpClient(#[from] InitializeHttpClientError),
+    #[cfg(feature = "grpc")]
+    #[error("the TRACE gRPC client cannot be built")]
+    GrpcClient(#[source] trace_sink::grpc::GrpcTraceClientError),
+}
+
+impl TraceSinkSetup {
+    fn build(self, endpoint: url::Url) -> Result<Arc<TraceSink>, BuildTraceSinkError> {
+        // One client, so REST bulk requests and token reissues share a pool.
+        let http = init_http_client(None, self.accept_invalid_certs, self.http_conf)?;
+        let channel = match self.transport {
+            LockTransport::Rest => {
+                trace_sink::TraceChannel::Rest(RestTraceClient::new(endpoint, http.clone()))
+            },
+            #[cfg(feature = "grpc")]
+            LockTransport::Grpc => trace_sink::TraceChannel::Grpc(
+                trace_sink::grpc::GrpcTraceClient::new(&endpoint, &self.http_conf)
+                    .map_err(BuildTraceSinkError::GrpcClient)?,
+            ),
+        };
+        Ok(Arc::new(TraceSink {
+            channel,
+            http,
+            token: tokio::sync::RwLock::new(self.token),
+            source: self.source,
+        }))
+    }
 }
 
 #[cfg(test)]
@@ -853,6 +1042,16 @@ mod test {
     use serde_json::json;
     use std::time::Duration;
     use tokio::time::sleep;
+
+    impl LockService {
+        /// The sink, when Lock published its endpoint at startup.
+        fn ready_trace_sink(&self) -> Option<Arc<TraceSink>> {
+            match &self.trace_sink {
+                Some(TraceSinkState::Ready(sink)) => Some(Arc::clone(sink)),
+                Some(TraceSinkState::Pending(_)) | None => None,
+            }
+        }
+    }
 
     fn generate_test_jwt() -> String {
         let mut header = Header::new(jsonwebtoken::Algorithm::HS256);
@@ -1336,20 +1535,11 @@ mod test {
         mock: Mock,
     }
 
-    /// Mocks the `.well-known/lock-server-configuration` endpoint
+    /// Mocks the `.well-known/lock-server-configuration` endpoint, which has no
+    /// TRACE endpoints since Lock moved them to govops-trace-configuration.
     fn mock_lock_config_endpoint(
         lock_server: &mut ServerGuard,
         idp_server: &ServerGuard,
-    ) -> MockedLockConfig {
-        mock_lock_config_endpoint_with(lock_server, idp_server, false)
-    }
-
-    /// Mocks the `.well-known/lock-server-configuration` endpoint; `trace_bulk`
-    /// adds `trace_bulk_endpoint`, as Lock does when its TRACE is enabled.
-    fn mock_lock_config_endpoint_with(
-        lock_server: &mut ServerGuard,
-        idp_server: &ServerGuard,
-        trace_bulk: bool,
     ) -> MockedLockConfig {
         let lock_config_path = "/.well-known/lock-server-configuration";
         let lock_config_uri: url::Url = format!("{}{}", lock_server.url(), lock_config_path)
@@ -1384,7 +1574,6 @@ mod test {
                     "log_endpoint": log_endpoint,
                     "health_endpoint": health_endpoint,
                     "telemetry_endpoint": telemetry_endpoint,
-                    "trace_bulk_endpoint": trace_bulk.then(|| trace_bulk_url(lock_server)),
                 },
                 "config": {
                     "config_endpoint": config_endpoint,
@@ -1407,6 +1596,27 @@ mod test {
 
     fn trace_bulk_url(lock_server: &ServerGuard) -> String {
         format!("{}/jans-auth/v1/audit/trace/bulk", lock_server.url())
+    }
+
+    const GOVOPS_TRACE_CONFIG_PATH: &str = "/.well-known/govops-trace-configuration";
+
+    /// Mocks `.well-known/govops-trace-configuration`; `published` adds
+    /// `trace_bulk_endpoint`, as Lock does when its TRACE is enabled.
+    fn mock_govops_trace_config(lock_server: &mut ServerGuard, published: bool) -> Mock {
+        let audit = if published {
+            json!({ "trace_bulk_endpoint": trace_bulk_url(lock_server) })
+        } else {
+            json!({})
+        };
+        let body = json!({
+            "version": "1.0",
+            "issuer": lock_server.host_with_port(),
+            "audit": audit,
+        });
+        lock_server
+            .mock("GET", GOVOPS_TRACE_CONFIG_PATH)
+            .with_body(body.to_string())
+            .create()
     }
 
     /// Lock configuration with the direct access token, so no IDP is needed.
@@ -1455,7 +1665,8 @@ mod test {
         let MockedLockConfig {
             uri: config_uri,
             mock: _config_endpoint,
-        } = mock_lock_config_endpoint_with(&mut mock_lock_server, &mock_idp_server, true);
+        } = mock_lock_config_endpoint(&mut mock_lock_server, &mock_idp_server);
+        let _govops = mock_govops_trace_config(&mut mock_lock_server, true);
         let _oidc = mock_oidc_endpoint(&mut mock_idp_server);
         let _dcr = mock_dcr_endpoint_without_ssa(&mut mock_idp_server, pdp_id);
         let token_endpoint = mock_token_endpoint_with_scope(&mut mock_idp_server, scope);
@@ -1492,7 +1703,7 @@ mod test {
             .await
             .expect("Lock service with TRACE should start");
         let sink = service
-            .trace_sink()
+            .ready_trace_sink()
             .expect("a discovered trace_bulk_endpoint should give a TRACE sink");
         assert!(
             matches!(&sink.channel, trace_sink::TraceChannel::Rest(client)
@@ -1513,7 +1724,7 @@ mod test {
             .expect("Lock service without TRACE should start");
         #[cfg(not(target_arch = "wasm32"))]
         assert!(
-            service.trace_sink().is_none(),
+            service.trace_sink.is_none(),
             "without TRACE there is no TRACE sink"
         );
         let _ = service;
@@ -1522,12 +1733,12 @@ mod test {
     /// A logger keeping its entries, so a test can read the warnings.
     #[cfg(not(target_arch = "wasm32"))]
     fn memory_log() -> Arc<crate::log::LogStrategy> {
-        use crate::{LogConfig, LogTypeConfig, MemoryLogConfig};
+        use crate::{LogConfig, LogTtl, LogTypeConfig, MemoryLogConfig};
 
         Arc::new(crate::log::LogStrategy::new(
             &LogConfig {
                 log_type: LogTypeConfig::Memory(MemoryLogConfig {
-                    log_ttl: 60,
+                    log_ttl: LogTtl::from_secs(60),
                     max_item_size: None,
                     max_items: None,
                 }),
@@ -1541,14 +1752,15 @@ mod test {
     #[cfg(not(target_arch = "wasm32"))]
     #[tokio::test]
     async fn insecure_trace_endpoint_warns_and_starts_without_sink() {
-        use crate::LogStorage;
+        use crate::log::test_support::PopLogValues;
 
         let mock_idp_server = Server::new_async().await;
         let mut mock_lock_server = Server::new_async().await;
         let MockedLockConfig {
             uri: config_uri,
             mock: _config_endpoint,
-        } = mock_lock_config_endpoint_with(&mut mock_lock_server, &mock_idp_server, true);
+        } = mock_lock_config_endpoint(&mut mock_lock_server, &mock_idp_server);
+        let _govops = mock_govops_trace_config(&mut mock_lock_server, true);
         let log = memory_log();
         let endpoint = TraceEndpoint::Url(
             "http://lock.example.com/audit/trace/bulk"
@@ -1569,10 +1781,10 @@ mod test {
         .expect("a misconfigured TRACE endpoint should not stop Cedarling");
 
         assert!(
-            service.trace_sink().is_none(),
+            service.trace_sink.is_none(),
             "the Lock token must not go over plain http to a remote host"
         );
-        let warned = log.pop_logs().iter().any(|entry| {
+        let warned = log.pop_log_values().iter().any(|entry| {
             entry["level"] == "WARN"
                 && entry["message"].as_str().is_some_and(|msg| {
                     msg.contains("CEDARLING_TRACE_ENDPOINT on http://lock.example.com")
@@ -1592,7 +1804,11 @@ mod test {
         let MockedLockConfig {
             uri: config_uri,
             mock: _config_endpoint,
-        } = mock_lock_config_endpoint_with(&mut mock_lock_server, &mock_idp_server, true);
+        } = mock_lock_config_endpoint(&mut mock_lock_server, &mock_idp_server);
+        let govops = mock_lock_server
+            .mock("GET", GOVOPS_TRACE_CONFIG_PATH)
+            .expect(0)
+            .create();
         let url: url::Url = "https://proxy.example.com/trace/bulk"
             .parse()
             .expect("valid URL");
@@ -1609,26 +1825,28 @@ mod test {
         .await
         .expect("Lock service with an explicit TRACE endpoint should start");
         let sink = service
-            .trace_sink()
+            .ready_trace_sink()
             .expect("an explicit endpoint should give a TRACE sink");
         assert!(
             matches!(&sink.channel, trace_sink::TraceChannel::Rest(client) if client.endpoint == url),
             "CEDARLING_TRACE_ENDPOINT should override the discovered endpoint, got {:?}",
             sink.channel
         );
+        govops.assert_async().await;
     }
 
     #[cfg(not(target_arch = "wasm32"))]
     #[tokio::test]
     async fn discovered_without_trace_bulk_endpoint_has_no_sink() {
-        use crate::LogStorage;
+        use crate::log::test_support::PopLogValues;
 
         let mock_idp_server = Server::new_async().await;
         let mut mock_lock_server = Server::new_async().await;
         let MockedLockConfig {
             uri: config_uri,
             mock: _config_endpoint,
-        } = mock_lock_config_endpoint_with(&mut mock_lock_server, &mock_idp_server, false);
+        } = mock_lock_config_endpoint(&mut mock_lock_server, &mock_idp_server);
+        let _govops = mock_govops_trace_config(&mut mock_lock_server, false);
         let log = memory_log();
 
         let service = LockService::new(
@@ -1644,18 +1862,362 @@ mod test {
         .expect("a Lock without TRACE should not stop Cedarling");
 
         assert!(
-            service.trace_sink().is_none(),
+            service.trace_sink.is_none(),
             "without trace_bulk_endpoint there is nowhere to send records"
         );
-        let warned = log.pop_logs().iter().any(|entry| {
+        let warned = log.pop_log_values().iter().any(|entry| {
             entry["level"] == "WARN"
-                && entry["message"]
-                    .as_str()
-                    .is_some_and(|msg| msg.contains("trace_bulk_endpoint"))
+                && entry["message"].as_str().is_some_and(|msg| {
+                    msg.contains(
+                        "publishes trace_bulk_endpoint neither in govops-trace-configuration nor \
+                         in lock-server-configuration",
+                    )
+                })
         });
         assert!(
             warned,
-            "startup should warn that Lock publishes no trace_bulk_endpoint"
+            "startup should warn that neither document publishes trace_bulk_endpoint"
+        );
+    }
+
+    /// Mocks `lock-server-configuration` as Lock Server releases before
+    /// govops-trace-configuration publish it: with `trace_bulk_endpoint`.
+    #[cfg(not(target_arch = "wasm32"))]
+    fn mock_legacy_lock_config(lock_server: &mut ServerGuard) -> MockedLockConfig {
+        let path = "/.well-known/lock-server-configuration";
+        let body = json!({
+            "version": "1.0",
+            "issuer": lock_server.host_with_port(),
+            "audit": { "trace_bulk_endpoint": legacy_trace_bulk_url(lock_server).as_str() },
+        });
+        let mock = lock_server
+            .mock("GET", path)
+            .with_body(body.to_string())
+            .create();
+        MockedLockConfig {
+            uri: format!("{}{path}", lock_server.url())
+                .parse()
+                .expect("a valid Url for the lock config endpoint"),
+            mock,
+        }
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    fn legacy_trace_bulk_url(lock_server: &ServerGuard) -> url::Url {
+        format!("{}/jans-lock/api/v1/audit/trace/bulk", lock_server.url())
+            .parse()
+            .expect("a valid legacy bulk URL")
+    }
+
+    /// The REST endpoint of a started service's TRACE sink; `None` without one.
+    #[cfg(not(target_arch = "wasm32"))]
+    fn rest_endpoint(service: &LockService) -> Option<url::Url> {
+        match &service.ready_trace_sink()?.channel {
+            trace_sink::TraceChannel::Rest(client) => Some(client.endpoint.clone()),
+            #[cfg(feature = "grpc")]
+            trace_sink::TraceChannel::Grpc(_) => None,
+        }
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    #[tokio::test]
+    async fn legacy_lock_config_endpoint_is_the_fallback() {
+        use crate::log::test_support::PopLogValues;
+
+        for (case, status, body) in [
+            ("govops document missing", 404, String::new()),
+            // An older Lock never serves the document, so no rediscovery starts.
+            ("govops document unavailable", 503, String::new()),
+            (
+                "govops document without the endpoint",
+                200,
+                json!({ "version": "1.0", "audit": {} }).to_string(),
+            ),
+        ] {
+            let mut mock_lock_server = Server::new_async().await;
+            let MockedLockConfig {
+                uri: config_uri,
+                mock: _config_endpoint,
+            } = mock_legacy_lock_config(&mut mock_lock_server);
+            let _govops = mock_lock_server
+                .mock("GET", GOVOPS_TRACE_CONFIG_PATH)
+                .with_status(status)
+                .with_body(body)
+                .create();
+            let log = memory_log();
+
+            let service = LockService::new(
+                PdpID::new(),
+                &direct_token_config(config_uri),
+                Some(Arc::downgrade(&log)),
+                Arc::new(MetricsCollector::new(MetricsMode::Local)),
+                None,
+                HttpClientConfig::default(),
+                Some(rest(&TraceEndpoint::Discovered)),
+            )
+            .await
+            .expect("an older Lock Server should not stop Cedarling");
+
+            assert_eq!(
+                rest_endpoint(&service),
+                Some(legacy_trace_bulk_url(&mock_lock_server)),
+                "{case}: records should go to the lock-server-configuration endpoint"
+            );
+            let warnings: Vec<String> = log
+                .pop_log_values()
+                .iter()
+                .filter(|entry| entry["level"] == "WARN")
+                .filter_map(|entry| entry["message"].as_str().map(str::to_string))
+                .collect();
+            assert!(
+                warnings.iter().any(|msg| {
+                    msg.starts_with("using trace_bulk_endpoint from lock-server-configuration")
+                }),
+                "{case}: startup should warn that the old source is used, got {warnings:?}"
+            );
+        }
+    }
+
+    fn messages(log: &crate::log::LogStrategy, level: &str) -> Vec<String> {
+        use crate::log::test_support::PopLogValues;
+        log.pop_log_values()
+            .iter()
+            .filter(|entry| entry["level"] == level)
+            .filter_map(|entry| entry["message"].as_str().map(str::to_string))
+            .collect()
+    }
+
+    /// Starts Lock while govops-trace-configuration answers `503`, once, so TRACE
+    /// discovery is left pending; the `503` mock is gone when this returns.
+    /// `None` when startup did not leave discovery pending.
+    #[cfg(not(target_arch = "wasm32"))]
+    async fn pending_discovery(
+        lock_server: &mut ServerGuard,
+        log: &Arc<crate::log::LogStrategy>,
+    ) -> Option<Box<PendingTraceSink>> {
+        let idp_server = Server::new_async().await;
+        let MockedLockConfig {
+            uri: config_uri,
+            mock: _config_endpoint,
+        } = mock_lock_config_endpoint(lock_server, &idp_server);
+        // A `5xx` is what `get_json` retries, as it does a browser's CORS failure.
+        let outage = lock_server
+            .mock("GET", GOVOPS_TRACE_CONFIG_PATH)
+            .with_status(503)
+            .expect(1)
+            .create();
+
+        let mut service = LockService::new(
+            PdpID::new(),
+            &direct_token_config(config_uri),
+            Some(Arc::downgrade(log)),
+            Arc::new(MetricsCollector::new(MetricsMode::Local)),
+            None,
+            crate::http::test_support::fast_retries(),
+            Some(rest(&TraceEndpoint::Discovered)),
+        )
+        .await
+        .expect("a failing govops document should not stop Cedarling");
+
+        outage.assert_async().await;
+        outage.remove_async().await;
+        match service.take_trace_sink() {
+            Some(TraceSinkState::Pending(discovery)) => Some(discovery),
+            Some(TraceSinkState::Ready(_)) | None => None,
+        }
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    #[tokio::test]
+    async fn failing_govops_document_is_tried_once_then_left_to_rediscovery() {
+        let mut lock_server = Server::new_async().await;
+        let log = memory_log();
+
+        pending_discovery(&mut lock_server, &log)
+            .await
+            .expect("a 503 should leave discovery pending");
+
+        let warnings = messages(&log, "WARN");
+        assert!(
+            warnings.iter().any(|msg| {
+                msg.contains(
+                    "TRACE records are not sent until govops-trace-configuration can be read",
+                ) && msg.contains("tries again in the background")
+                    && msg.contains("503")
+            }),
+            "startup should warn that discovery goes on, with the cause, got {warnings:?}"
+        );
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    #[tokio::test]
+    async fn pending_discovery_finds_the_endpoint_once_lock_publishes_it() {
+        let mut lock_server = Server::new_async().await;
+        let log = memory_log();
+        let discovery = pending_discovery(&mut lock_server, &log)
+            .await
+            .expect("a 503 should leave discovery pending");
+        // A mock short of its expected hits answers first: one more `503`, then the document.
+        let outage = lock_server
+            .mock("GET", GOVOPS_TRACE_CONFIG_PATH)
+            .with_status(503)
+            .expect(1)
+            .create();
+        let published = mock_govops_trace_config(&mut lock_server, true).expect(1);
+
+        let sink = discovery.discover().await;
+
+        outage.assert_async().await;
+        published.assert_async().await;
+        assert!(sink.is_some(), "the published endpoint should give a sink");
+        let logs = {
+            use crate::log::test_support::PopLogValues;
+            log.pop_log_values()
+        };
+        let at = |level: &str| -> Vec<String> {
+            logs.iter()
+                .filter(|entry| entry["level"] == level)
+                .filter_map(|entry| entry["message"].as_str().map(str::to_string))
+                .collect()
+        };
+        let debugs = at("DEBUG");
+        assert!(
+            debugs.iter().any(|msg| {
+                msg.contains("govops-trace-configuration can be read") && msg.contains("503")
+            }),
+            "the failed try should be logged with its cause, got {debugs:?}"
+        );
+        let infos = at("INFO");
+        assert!(
+            infos
+                .iter()
+                .any(|msg| msg.contains("can be read now and publishes trace_bulk_endpoint")),
+            "finding the endpoint should be logged, got {infos:?}"
+        );
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    #[tokio::test]
+    async fn rediscovery_waits_between_requests_without_a_retry_delay() {
+        let mut lock_server = Server::new_async().await;
+        let log = memory_log();
+        let mut discovery = pending_discovery(&mut lock_server, &log)
+            .await
+            .expect("a 503 should leave discovery pending");
+        discovery.setup.http_conf.retry_delay = Duration::ZERO;
+        let outage = lock_server
+            .mock("GET", GOVOPS_TRACE_CONFIG_PATH)
+            .with_status(503)
+            .expect(1)
+            .create();
+
+        let mut discover = std::pin::pin!(discovery.discover());
+        // Bounded: the first request goes out at once, so only a stalled test waits 5 s.
+        let first_answered = async {
+            for _ in 0..500 {
+                if outage.matched_async().await {
+                    return true;
+                }
+                crate::rt::sleep(Duration::from_millis(10)).await;
+            }
+            false
+        };
+        let first_request = tokio::select! {
+            _ = &mut discover => false,
+            answered = first_answered => answered,
+        };
+        assert!(
+            first_request,
+            "discovery should send one request and keep waiting"
+        );
+
+        let waiting = tokio::time::timeout(Duration::from_millis(300), &mut discover).await;
+
+        assert!(
+            waiting.is_err(),
+            "discovery should still be waiting for Lock"
+        );
+        outage.assert_async().await;
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    #[tokio::test]
+    async fn final_govops_answer_ends_rediscovery() {
+        let mut lock_server = Server::new_async().await;
+        let log = memory_log();
+        let discovery = pending_discovery(&mut lock_server, &log)
+            .await
+            .expect("a 503 should leave discovery pending");
+        // Lock came back without the document: in Helm, `govopsTraceConfigEnabled` is off.
+        let missing = lock_server
+            .mock("GET", GOVOPS_TRACE_CONFIG_PATH)
+            .with_status(404)
+            .expect(1)
+            .create();
+
+        let sink = discovery.discover().await;
+
+        missing.assert_async().await;
+        assert!(sink.is_none(), "a 404 is Lock's answer, not an outage");
+        let warnings = messages(&log, "WARN");
+        assert!(
+            warnings.iter().any(|msg| {
+                msg.contains("govops-trace-configuration could not be read from Lock Server on")
+                    && msg.contains("404")
+            }),
+            "the end of rediscovery should be warned with its cause, got {warnings:?}"
+        );
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    #[tokio::test]
+    async fn missing_govops_document_warns_and_starts_without_sink() {
+        use crate::log::test_support::PopLogValues;
+
+        let mock_idp_server = Server::new_async().await;
+        let mut mock_lock_server = Server::new_async().await;
+        let MockedLockConfig {
+            uri: config_uri,
+            mock: _config_endpoint,
+        } = mock_lock_config_endpoint(&mut mock_lock_server, &mock_idp_server);
+        // Helm serves the govops document only when `govopsTraceConfigEnabled` is set.
+        let govops = mock_lock_server
+            .mock("GET", GOVOPS_TRACE_CONFIG_PATH)
+            .with_status(404)
+            .expect(1)
+            .create();
+        let log = memory_log();
+
+        let service = LockService::new(
+            PdpID::new(),
+            &direct_token_config(config_uri),
+            Some(Arc::downgrade(&log)),
+            Arc::new(MetricsCollector::new(MetricsMode::Local)),
+            None,
+            HttpClientConfig::default(),
+            Some(rest(&TraceEndpoint::Discovered)),
+        )
+        .await
+        .expect("a Lock without the govops document should not stop Cedarling");
+
+        govops.assert_async().await;
+        assert!(
+            service.trace_sink.is_none(),
+            "without the govops document there is nowhere to send records"
+        );
+        let warnings: Vec<String> = log
+            .pop_log_values()
+            .iter()
+            .filter(|entry| entry["level"] == "WARN")
+            .filter_map(|entry| entry["message"].as_str().map(str::to_string))
+            .collect();
+        assert!(
+            warnings.iter().any(|msg| {
+                msg.contains("govops-trace-configuration could not be read from Lock Server on")
+                    && msg.contains("404")
+            }),
+            "startup should warn that the govops document could not be read, with the cause, \
+             got {warnings:?}"
         );
     }
 
@@ -1667,7 +2229,8 @@ mod test {
         let MockedLockConfig {
             uri: config_uri,
             mock: _config_endpoint,
-        } = mock_lock_config_endpoint_with(&mut mock_lock_server, &mock_idp_server, true);
+        } = mock_lock_config_endpoint(&mut mock_lock_server, &mock_idp_server);
+        let _govops = mock_govops_trace_config(&mut mock_lock_server, true);
 
         let service = LockService::new(
             PdpID::new(),
@@ -1681,7 +2244,7 @@ mod test {
         .await
         .expect("Lock service with a direct token should start");
         let sink = service
-            .trace_sink()
+            .ready_trace_sink()
             .expect("a discovered trace_bulk_endpoint should give a TRACE sink");
         assert!(
             sink.source.is_none(),
@@ -1725,7 +2288,7 @@ mod test {
     #[cfg(not(target_arch = "wasm32"))]
     #[tokio::test]
     async fn unsendable_token_fails_startup_when_audit_is_on() {
-        use crate::LogStorage;
+        use crate::log::test_support::PopLogValues;
 
         for &transport in TRANSPORTS {
             for stream in [
@@ -1738,7 +2301,8 @@ mod test {
                 let MockedLockConfig {
                     uri: config_uri,
                     mock: _config_endpoint,
-                } = mock_lock_config_endpoint_with(&mut mock_lock_server, &mock_idp_server, false);
+                } = mock_lock_config_endpoint(&mut mock_lock_server, &mock_idp_server);
+                let _govops = mock_govops_trace_config(&mut mock_lock_server, false);
                 let mut config = LockServiceConfig {
                     access_token_jwt: Some(UNSENDABLE_TOKEN.to_string()),
                     transport,
@@ -1769,7 +2333,9 @@ mod test {
                     "{stream:?} over {transport:?}: expected InvalidAccessToken, got {err:?}"
                 );
                 assert!(
-                    !log.pop_logs().iter().any(|entry| entry["level"] == "WARN"),
+                    !log.pop_log_values()
+                        .iter()
+                        .any(|entry| entry["level"] == "WARN"),
                     "{stream:?} over {transport:?}: startup fails, so it should not warn first"
                 );
             }
@@ -1779,7 +2345,7 @@ mod test {
     #[cfg(not(target_arch = "wasm32"))]
     #[tokio::test]
     async fn unsendable_token_without_audit_warns_once_and_starts_without_trace() {
-        use crate::LogStorage;
+        use crate::log::test_support::PopLogValues;
 
         /// TRACE as started, and the one `WARN` startup should log.
         struct Case {
@@ -1809,7 +2375,8 @@ mod test {
             let MockedLockConfig {
                 uri: config_uri,
                 mock: _config_endpoint,
-            } = mock_lock_config_endpoint_with(&mut mock_lock_server, &mock_idp_server, true);
+            } = mock_lock_config_endpoint(&mut mock_lock_server, &mock_idp_server);
+            let _govops = mock_govops_trace_config(&mut mock_lock_server, true);
             let lock_url = mock_lock_server.url();
             let config = LockServiceConfig {
                 access_token_jwt: Some(UNSENDABLE_TOKEN.to_string()),
@@ -1833,7 +2400,7 @@ mod test {
             .expect("no audit stream needs the token, so Cedarling should start");
 
             assert!(
-                service.trace_sink().is_none(),
+                service.trace_sink.is_none(),
                 "TRACE {transport:?} cannot send the token, so there should be no sink"
             );
             assert!(
@@ -1843,7 +2410,7 @@ mod test {
                 "the policy store should get no bearer it cannot send"
             );
             let warnings: Vec<String> = log
-                .pop_logs()
+                .pop_log_values()
                 .iter()
                 .filter(|entry| entry["level"] == "WARN")
                 .filter_map(|entry| entry["message"].as_str().map(str::to_string))
@@ -1886,7 +2453,8 @@ mod test {
         let MockedLockConfig {
             uri: config_uri,
             mock: _config_endpoint,
-        } = mock_lock_config_endpoint_with(&mut mock_lock_server, &mock_idp_server, true);
+        } = mock_lock_config_endpoint(&mut mock_lock_server, &mock_idp_server);
+        let _govops = mock_govops_trace_config(&mut mock_lock_server, true);
         let config = direct_token_config(config_uri);
         let explicit = TraceEndpoint::Url(
             "https://proxy.example.com:8443/trace/bulk?key=1"
@@ -1897,7 +2465,7 @@ mod test {
         for endpoint in [&TraceEndpoint::Discovered, &explicit] {
             let sink = start_grpc_trace(&config, endpoint, None)
                 .await
-                .trace_sink()
+                .ready_trace_sink()
                 .expect("a secure TRACE endpoint should give a TRACE sink");
             assert!(
                 matches!(sink.channel, trace_sink::TraceChannel::Grpc(_)),
@@ -1914,7 +2482,8 @@ mod test {
         let MockedLockConfig {
             uri: config_uri,
             mock: _config_endpoint,
-        } = mock_lock_config_endpoint_with(&mut mock_lock_server, &mock_idp_server, true);
+        } = mock_lock_config_endpoint(&mut mock_lock_server, &mock_idp_server);
+        let _govops = mock_govops_trace_config(&mut mock_lock_server, true);
         let endpoint = TraceEndpoint::Url(
             "http://lock.example.com/audit/trace/bulk"
                 .parse()
@@ -1924,7 +2493,7 @@ mod test {
         let service = start_grpc_trace(&direct_token_config(config_uri), &endpoint, None).await;
 
         assert!(
-            service.trace_sink().is_none(),
+            service.trace_sink.is_none(),
             "the Lock token must not go over plaintext gRPC to a remote host"
         );
     }
@@ -1932,14 +2501,15 @@ mod test {
     #[cfg(all(feature = "grpc", not(target_arch = "wasm32")))]
     #[tokio::test]
     async fn grpc_trace_warns_that_invalid_certificates_are_not_accepted() {
-        use crate::LogStorage;
+        use crate::log::test_support::PopLogValues;
 
         let mock_idp_server = Server::new_async().await;
         let mut mock_lock_server = Server::new_async().await;
         let MockedLockConfig {
             uri: config_uri,
             mock: _config_endpoint,
-        } = mock_lock_config_endpoint_with(&mut mock_lock_server, &mock_idp_server, true);
+        } = mock_lock_config_endpoint(&mut mock_lock_server, &mock_idp_server);
+        let _govops = mock_govops_trace_config(&mut mock_lock_server, true);
         let log = memory_log();
         let config = LockServiceConfig {
             accept_invalid_certs: true,
@@ -1954,10 +2524,10 @@ mod test {
         .await;
 
         assert!(
-            service.trace_sink().is_some(),
+            service.ready_trace_sink().is_some(),
             "the setting only warns; TRACE still goes, with the certificate verified"
         );
-        let warned = log.pop_logs().iter().any(|entry| {
+        let warned = log.pop_log_values().iter().any(|entry| {
             entry["level"] == "WARN"
                 && entry["message"]
                     .as_str()

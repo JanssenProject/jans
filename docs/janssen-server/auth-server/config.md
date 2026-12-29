@@ -47,7 +47,7 @@ page.
 
 ## Interception Scripts
 
-Janssen is a very flexible platform, that lets you customize many of the flows
+Janssen Server is a very flexible platform, that lets you customize many of the flows
 to meet your exact requirements. The black magic behind this flexibility is
 interception scripts--these are standard programming interfaces that enable
 you to add or change the behavior of Jans endpoints. Just to give one example,
@@ -58,7 +58,7 @@ around 20 of these scripts. For a full list, see the
 
 ## Customization
 
-You don't want out of the box look and feel provided by Janssen. We know we
+You don't want out of the box look and feel provided by Janssen Server. We know we
 are UX-challenged, backend developer geeks. Check out the
 [Customization Guide](../developer/customization/README.md) for info about how
 to add adapt the user facing content to achieve your UX dreams.

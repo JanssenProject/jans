@@ -51,36 +51,37 @@ This interface is used to interact with the memory log storage. It provides meth
 
 Tags are used to filter logs. It can be `log_kind` and `log_level` values from log entry data.
 
-You can obtain the `request_id` from the result structure of the `authorize_unsigned` or `authorize_multi_issuer` method call.
+You can obtain the `request_id` from the result structure of the `authorize` or `authorize_multi_issuer` method call.
 
 ```rust
 /// Log Storage
 /// interface for getting log entries from the storage
 pub trait LogStorage {
     /// Return logs and remove them from the storage
-    fn pop_logs(&self) -> Vec<serde_json::Value>;
+    fn pop_logs(&self) -> Vec<LogJson>;
 
     /// Get specific log entry
-    fn get_log_by_id(&self, id: &str) -> Option<serde_json::Value>;
+    fn get_log_by_id(&self, id: &str) -> Option<LogJson>;
 
     /// Returns a list of all log ids
     fn get_log_ids(&self) -> Vec<String>;
 
     /// Get logs by tag, like `log_kind` or `log level`.
     /// Tag can be `log_kind`, `log_level`.
-    fn get_logs_by_tag(&self, tag: &str) -> Vec<serde_json::Value>;
+    fn get_logs_by_tag(&self, tag: &str) -> Vec<LogJson>;
 
     /// Get logs by request_id.
     /// Return log entries that match the given request_id.
-    fn get_logs_by_request_id(&self, request_id: &str) -> Vec<serde_json::Value>;
+    fn get_logs_by_request_id(&self, request_id: &str) -> Vec<LogJson>;
 
     /// Get log by request_id and tag, like composite key `request_id` + `log_kind`.
     /// Tag can be `log_kind`, `log_level`.
     /// Return log entries that match the given request_id and tag.
-    fn get_logs_by_request_id_and_tag(&self, request_id: &str, tag: &str)
-    -> Vec<serde_json::Value>;
+    fn get_logs_by_request_id_and_tag(&self, request_id: &str, tag: &str) -> Vec<LogJson>;
 }
 ```
+
+`LogJson` is the JSON text of one log entry. Read it with `as_str()` or `into_string()`, or parse it with `to_value()`.
 
 ## Jans Lock Server
 
@@ -119,10 +120,9 @@ The JSON in this document is formatted for readability but is not prettified in 
 
 ### Decision Log
 
-#### `authorize_unsigned` example
+#### `authorize` example
 
-In the unsigned flow, `principal` contains the Cedar entity type names of each principal. The `tokens` field is omitted since no JWTs are involved.
-
+For `authorize`, `principal` contains the Cedar entity type names of each principal. Cedarling omits the `tokens` field because the method does not use JWTs.
 ```json
 {
     "id": "019394db-f52b-7b06-88b8-a288670a32c1",
@@ -202,7 +202,9 @@ In the multi-issuer flow, `principal` is empty (no principal entities are create
 * `pdp_id`: unique identifier for the Cedarling
 * `policystore_id`: What policystore this Cedarling instance is using
 * `policystore_version`: What version of the policystore the Cedarling is using
-* `principal`: List of principal entity type names used in the authorization request (e.g. `["Jans::User"]` for unsigned; empty `[]` for multi-issuer)
+* `bundle_hash`: SHA-256 digest of the `.cjar` policy archive used to evaluate the decision, formatted as `sha256:<64 lowercase hex digits>`. Omitted when the policy store was loaded without an archive.
+* `custom_policies`: The [custom policies](./cedarling-authz.md#custom-policies-per-request) passed with the request, as `{ "set_id": "...", "hash": "sha256:<64 lowercase hex digits>" }`. The hash is the SHA-256 of the policy text, which identifies the version of the set. `bundle_hash` does not cover these policies. Omitted when the request had none.
+* `principal`: List of principal entity type names used in the authorization request (for example `["Jans::User"]` for `authorize`; empty `[]` for multi-issuer)
 * `diagnostics`: Summary of policies that contributed to the decision and any evaluation errors
 * `lock_client_id`: If this Cedarling has registered with a Lock Server, what is the client_id it received (omitted if not registered)
 * `action`: From the request
@@ -220,7 +222,7 @@ Whenever a request ends with a `DENY` and Cedar diagnostics contain errors, Ceda
 
 The result of the authorization is quite extensive because we log all `cedar-policy` entity information for forensic analysis. We cannot truncate the data, as it may contain critical information.
 
-Below is an example from `authorize_unsigned` with a single User principal:
+Below is an example from `authorize` with a single User principal:
 
 ```json
 {

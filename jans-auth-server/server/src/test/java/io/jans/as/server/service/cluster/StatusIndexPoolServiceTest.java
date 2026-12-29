@@ -251,8 +251,12 @@ public class StatusIndexPoolServiceTest {
     public void updateWithLock_shouldNotWriteExpiration() throws Exception {
         when(appConfiguration.getStatusListBitSize()).thenReturn(2);
         StatusIndexPool loaded = pool(0, new Date(System.currentTimeMillis() + HOUR));
+        StatusList legacy = new StatusList(2);
+        legacy.set(3, TokenStatus.INVALID.getValue());
+        loaded.setData(legacy.getLst());
         StatusIndexPool reloaded = pool(0, new Date(System.currentTimeMillis() + 24 * HOUR));
         reloaded.setLockKey(LOCK_KEY);
+        when(entryManager.getPersistenceType(loaded.getDn())).thenReturn("sql");
         when(entryManager.find(StatusIndexPool.class, loaded.getDn())).thenReturn(loaded, reloaded);
 
         StatusIndexPool result = service.updateWithLock(loaded.getDn(), Collections.singletonList(5), TokenStatus.INVALID);
@@ -261,7 +265,10 @@ public class StatusIndexPoolServiceTest {
         ArgumentCaptor<Object> captor = ArgumentCaptor.forClass(Object.class);
         verify(entryManager).merge(captor.capture());
         assertTrue(captor.getValue() instanceof StatusIndexPoolData);
-        StatusList statusList = StatusList.fromEncoded(((StatusIndexPoolData) captor.getValue()).getData(), 2);
+        StatusIndexPoolData data = (StatusIndexPoolData) captor.getValue();
+        assertNull(data.getData());
+        StatusList statusList = StatusList.fromCompressed(data.getBinaryData(), 2);
+        assertEquals(statusList.get(3), TokenStatus.INVALID.getValue());
         assertEquals(statusList.get(5), TokenStatus.INVALID.getValue());
     }
 

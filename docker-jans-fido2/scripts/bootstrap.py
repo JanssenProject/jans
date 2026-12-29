@@ -219,10 +219,11 @@ class PersistenceSetup:
 
     @cached_property
     def ldif_files(self) -> list[str]:
-        return [
-            "/app/templates/jans-fido2/fido2.ldif",
-            "/app/templates/jans-fido2/docuemts.ldif",
-        ]
+        documents = "/app/templates/jans-fido2/documents.ldif"
+        # templates from a JANS_SOURCE_VERSION older than the rename ship the misspelled name
+        if not os.path.isfile(documents):
+            documents = "/app/templates/jans-fido2/docuemts.ldif"
+        return ["/app/templates/jans-fido2/fido2.ldif", documents]
 
     def import_ldif_files(self) -> None:
         for file_ in self.ldif_files:

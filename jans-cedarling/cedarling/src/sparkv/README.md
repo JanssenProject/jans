@@ -7,37 +7,28 @@ It is a fork of [sparkv](https://github.com/uzyn/sparkv)
 
 ## Features
 
-1. Flexible expiration duration (a.k.a. time-to-live or TTL) per entry instead of database-wide common TTL.
-    1. This is similar to that of DNS where each entries of the same domain can have its own unique TTL.
+1. Expiry per entry instead of a store-wide TTL; the caller builds it with `ExpiresAt::after`.
 2. Automatically clears expired entries by default.
-3. String-based key-value store.
-4. Fast data entry enforcements, including ensuring entry size, database size and max TTL.
-5. SparKV is intentionally not an LRU cache.
-6. Configurable.
+3. String keys, generic values, and index keys to find or remove a group of entries.
+4. Limits on the number of entries and the longest TTL, and an optional item-size limit for value
+   types that implement `ItemSize`.
+5. SparKV is intentionally not an LRU cache; when full it can evict the entry that expires first.
 
 ## Usage
 
-Add SparKV crate to your Cargo dependencies:
+SparKV is internal to Cedarling; the memory logger, the token cache and the context data store use it.
 
-Quick start
+```rust,ignore
+use crate::sparkv::{Config, ExpiresAt, HashMapSparKV};
 
-```rust
-use sparkv::SparKV;
-
-let mut sparkv = SparKV::new();
-sparkv.set("your-key", "your-value"); // write
-let value = sparkv.get("your-key").unwrap(); // read
-
-// Write with unique TTL
-sparkv.set_with_ttl("diff-ttl", "your-value", chrono::Duration::seconds(60));
+let mut store = HashMapSparKV::<String>::new(Config::default());
+let expires_at = ExpiresAt::after(Utc::now(), Duration::seconds(60))?;
+store.set("key", "value".to_string(), expires_at, vec!["tag".to_string()])?;
+let value = store.get("key");
+let removed = store.remove_by_index("tag");
 ```
 
-See `config.rs` for more configuration options.
-
-## TODO
-
-1. Documentations
-1. Support generic data types
+See `config.rs` for the configuration options.
 
 ## License
 

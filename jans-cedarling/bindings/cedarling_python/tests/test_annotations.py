@@ -46,7 +46,7 @@ def authorize_and_get_reason(instance):
         resource=RESOURCE,
     )
 
-    result = instance.authorize_unsigned(request)
+    result = instance.authorize(request)
     assert result.is_allowed()
 
     reason = list(result.response.diagnostics.reason)

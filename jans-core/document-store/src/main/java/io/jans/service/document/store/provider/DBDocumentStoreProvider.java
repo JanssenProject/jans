@@ -1,6 +1,7 @@
 package io.jans.service.document.store.provider;
 
 import java.io.ByteArrayInputStream;
+import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
@@ -8,7 +9,6 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.List;
 
-import org.apache.commons.codec.binary.Base64InputStream;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -96,20 +96,26 @@ public class DBDocumentStoreProvider extends DocumentStoreProvider<Document> {
 
 	@Override
 	public String saveDocument(String path, String description, String documentContent, Charset charset, String module) {
+		return persistDocument(path, description, documentContent, null, module);
+	}
+
+	private String persistDocument(String path, String description, String text, byte[] binary, String module) {
 		log.debug("Save document: '{}'", path);
 		Document oxDocument = new Document();
-		oxDocument.setDocument(documentContent);
-		
 		setFileNameAndPath(oxDocument, path);
 		try {
-				oxDocument.setInum(documentService.generateInumForNewDocument());
-				String dn = "inum=" + oxDocument.getInum() + ",ou=document,o=jans";
-				oxDocument.setDn(dn);
-				oxDocument.setDescription(description);
-				oxDocument.setEnabled(true);
-				oxDocument.setService(module);
-				documentService.addDocument(oxDocument);
-				return path;
+			oxDocument.setInum(documentService.generateInumForNewDocument());
+			oxDocument.setDn(documentService.getDnForDocument(oxDocument.getInum()));
+			oxDocument.setDescription(description);
+			oxDocument.setEnabled(true);
+			oxDocument.setService(module);
+			if (binary != null) {
+				documentService.setBinaryContent(oxDocument, binary);
+			} else {
+				oxDocument.setDocument(text);
+			}
+			documentService.addDocument(oxDocument);
+			return path;
 		} catch (Exception ex) {
 			log.error("Failed to write document to file '{}'", path, ex);
 			throw new WriteDocumentException(ex);
@@ -118,24 +124,10 @@ public class DBDocumentStoreProvider extends DocumentStoreProvider<Document> {
 
 	@Override
 	public String saveDocumentStream(String path, String description, InputStream documentStream, String module) {
-
-		Document oxDocument = new Document();
-		setFileNameAndPath(oxDocument, path);
-
 		try {
-			String documentContent = new String(documentStream.readAllBytes(), StandardCharsets.UTF_8);
-			oxDocument.setDocument(documentContent);
-			String inum = documentService.generateInumForNewDocument();
-			oxDocument.setInum(inum);
-			String dn = "inum=" + oxDocument.getInum() + ",ou=document,o=jans";
-			oxDocument.setDn(dn);
-			oxDocument.setDescription(description);
-			oxDocument.setEnabled(true);
-			oxDocument.setService(module);
-			documentService.addDocument(oxDocument);
-			return path;
-		} catch (Exception e) {
-			log.error("Failed to write document from stream to file '{}'", path, e);
+			return persistDocument(path, description, new String(documentStream.readAllBytes(), StandardCharsets.UTF_8), null, module);
+		} catch (IOException e) {
+			log.error("Failed to read document stream for '{}'", path, e);
 			throw new WriteDocumentException(e);
 		}
 	}
@@ -143,7 +135,12 @@ public class DBDocumentStoreProvider extends DocumentStoreProvider<Document> {
 	@Override
 	public String saveBinaryDocumentStream(String path, String description, InputStream documentStream,
 			String module) {
-		return saveDocumentStream(path, description, new Base64InputStream(documentStream, true), module);
+		try {
+			return persistDocument(path, description, null, documentStream.readAllBytes(), module);
+		} catch (IOException e) {
+			log.error("Failed to read binary document stream for '{}'", path, e);
+			throw new WriteDocumentException(e);
+		}
 	}
 
 	@Override
@@ -153,7 +150,7 @@ public class DBDocumentStoreProvider extends DocumentStoreProvider<Document> {
 		try {
 			oxDocument = documentService.getDocumentByDisplayName(name);
 			if (oxDocument != null) {
-				return oxDocument.getDocument();
+				return oxDocument.getDocumentRepresentation();
 			}
 		} catch (Exception e) {
 			log.error("Failed to read document as stream from file '{}'", name, e);
@@ -176,7 +173,14 @@ public class DBDocumentStoreProvider extends DocumentStoreProvider<Document> {
 
 	@Override
 	public InputStream readBinaryDocumentAsStream(String path) {
-		return new Base64InputStream(readDocumentAsStream(path), false);
+		try {
+			Document document = documentService.getDocumentByDisplayName(path);
+			byte[] content = document == null ? null : document.readBinaryContent();
+			return content == null ? null : new ByteArrayInputStream(content);
+		} catch (Exception e) {
+			log.error("Failed to read binary document '{}'", path, e);
+			throw new DocumentException(e);
+		}
 	}
 
 	@Override
@@ -252,7 +256,7 @@ public class DBDocumentStoreProvider extends DocumentStoreProvider<Document> {
 		try {
 			oxDocument = documentService.getDocumentByDisplayName(filePath);
 			if (oxDocument != null) {
-				return oxDocument.getDocument();
+				return oxDocument.getDocumentRepresentation();
 			}
 		} catch (Exception e) {
 			log.error("Failed to location of document as stream from file path'{}'", filePath, e);

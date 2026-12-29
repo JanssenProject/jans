@@ -5,6 +5,7 @@ import com.nimbusds.oauth2.sdk.http.HTTPResponse;
 
 import io.jans.util.Pair;
 
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.ws.rs.core.*;
 import jakarta.ws.rs.core.Response.Status.Family;
 import java.io.IOException;
@@ -18,7 +19,7 @@ import org.slf4j.LoggerFactory;
 import static com.nimbusds.oauth2.sdk.http.HTTPRequest.Method.*;
 
 class WebResponse {
-    
+
     private int status;
     private String body;
     private String contentType;
@@ -96,10 +97,11 @@ public class MiniBrowser {
 
     }
         
-    public Pair<Outcome, JSONObject> move(String phantomSid, String relativeUrl, String jsonPayload) {
+    public Pair<Outcome, JSONObject> move(String phantomSid, String relativeUrl, String jsonPayload,
+            HttpServletRequest outerRequest) {
         
         try {
-            return moveImpl(phantomSid, relativeUrl, jsonPayload);
+            return moveImpl(phantomSid, relativeUrl, jsonPayload, makeHeadersList(outerRequest));
         } catch (Exception e) {
             String error = e.getMessage();
             logger.error(error, e);
@@ -110,14 +112,14 @@ public class MiniBrowser {
         
     }
         
-    private Pair<Outcome, JSONObject> moveImpl(String phantomSid, String relativeUrl, String jsonPayload)
-            throws Exception {
+    private Pair<Outcome, JSONObject> moveImpl(String phantomSid, String relativeUrl, String jsonPayload,
+            List<Pair<String, String[]>> headers) throws Exception {
 
         String error = null;
         String url = normalize(relativeUrl);        
         logger.info("Moving forward from {}", url);
 
-        HTTPResponse response = sendRequest(phantomSid, new URL(url), jsonPayload);
+        HTTPResponse response = sendRequest(phantomSid, new URL(url), jsonPayload, headers);
         WebResponse wr = WebResponse.from(response);
         int status = wr.getStatus();
         
@@ -128,7 +130,7 @@ public class MiniBrowser {
                 wr = null;
                 logger.info("Redirecting to {}", location);
 
-                response = sendRequest(phantomSid, new URL(normalize(location)), null);
+                response = sendRequest(phantomSid, new URL(normalize(location)), null, headers);
                 wr = WebResponse.from(response);
                 
                 if (MediaType.APPLICATION_JSON.equals(wr.getContentType()) && wr.getStatus() == 200) {
@@ -179,7 +181,8 @@ public class MiniBrowser {
 
     }
     
-    private HTTPResponse sendRequest(String phantomSid, URL url, String jsonPayload) throws IOException {
+    private HTTPResponse sendRequest(String phantomSid, URL url, String jsonPayload,
+                List<Pair<String, String[]>> headers) throws IOException {
 
         boolean noPayload = jsonPayload == null;
         HTTPRequest request = new HTTPRequest(noPayload ? GET : POST, url);
@@ -188,7 +191,10 @@ public class MiniBrowser {
         //Ideally, redirects should be followed, but cookies are lost between requests :(
         request.setFollowRedirects(false);
         //... and without following redirects, the content-type has to be passed at every request :(
-        
+
+        //Copy headers from the outer request, see #16139
+        headers.forEach(h -> request.setHeader(h.getFirst(), h.getSecond()));
+            
         //the presence of this header signals the engine not to read the incoming data as application/x-www-form-urlencoded
         //and also to use the json version of engine's error pages
         request.setHeader(HttpHeaders.CONTENT_TYPE, MediaType.APPLICATION_JSON);
@@ -205,6 +211,30 @@ public class MiniBrowser {
     private String normalize(String relativeUrl) {        
         String url = relativeUrl.startsWith(rootUrl) ? "" : rootUrl;
         return url + relativeUrl;
+    }
+    
+    private static List<Pair<String, String[]>> makeHeadersList(HttpServletRequest hsr) { 
+        
+        List<Pair<String, String[]>> headers = new ArrayList<>();
+        
+        for (Enumeration<String> e = hsr.getHeaderNames(); e.hasMoreElements();) {
+            String name = e.nextElement();
+            List<String> values = new ArrayList<>();
+            
+            Optional.ofNullable(hsr.getHeaders(name)).map(Enumeration::asIterator)
+                .ifPresent(it -> it.forEachRemaining(values::add));
+                
+            if (!values.isEmpty()) {
+                headers.add(new Pair<>(name, values.toArray(new String[0])));
+            }
+        }
+
+        //REMOTE_ADDR could be of use
+        Optional.ofNullable(hsr.getRemoteAddr()).map(addr -> new String[]{ addr })
+                .ifPresent(v -> headers.add(new Pair<>("X-Remote-Addr", v)));
+        
+        return headers;
+        
     }
         
 }

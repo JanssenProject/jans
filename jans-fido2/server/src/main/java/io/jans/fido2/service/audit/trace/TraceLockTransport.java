@@ -11,6 +11,7 @@ import java.time.Instant;
 import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.Optional;
+import java.util.List;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.DoubleSupplier;
@@ -64,13 +65,14 @@ public class TraceLockTransport {
 	private static final String ERROR_MEMBER = "error";
 	private static final String RETRYABLE_MEMBER = "retryable";
 	private static final String RETRY_AFTER_HEADER = "Retry-After";
+	static final int HTTP_UNAUTHORIZED = 401;
 
 	private static final ObjectMapper MAPPER = new ObjectMapper();
 
 	public enum Outcome {
 		/** Lock answered 2xx. */
 		ACCEPTED,
-		/** Lock answered a terminal rejection (not retryable, for example 401, 403, 409). */
+		/** Lock answered a terminal rejection (not retryable, for example 400, 403, 409). */
 		REJECTED,
 		/** Retries ran out, or Retry-After asked for longer than the cap. The record is still the caller's to keep. */
 		EXHAUSTED,
@@ -165,8 +167,8 @@ public class TraceLockTransport {
 	/**
 	 * @param recordJson one complete signed TRACE record, as the JSON text that was signed plus its signature
 	 */
-	public Outcome deliver(String recordJson) {
-		Snapshot snapshot = takeSnapshot();
+	public Outcome deliver(String recordJson, List<String> signedUnderIdentity) {
+		Snapshot snapshot = takeSnapshot(signedUnderIdentity);
 		if (snapshot == null) {
 			return Outcome.NOT_CONFIGURED;
 		}
@@ -194,12 +196,21 @@ public class TraceLockTransport {
 		configGeneration.incrementAndGet();
 	}
 
-	/** @return the snapshot to deliver under, or {@code null} with the reason logged if the endpoint is unusable. */
-	private Snapshot takeSnapshot() {
+	/**
+	 * @param signedUnderIdentity the delivery identity the record was signed under. The snapshot is taken from the
+	 *        live configuration and must match it, so a reload between signing and sending cannot redirect the record.
+	 * @return the snapshot to deliver under, or {@code null} with the reason logged if the endpoint is unusable or changed.
+	 */
+	private Snapshot takeSnapshot(List<String> signedUnderIdentity) {
 		long generation = configGeneration.get();
 		Fido2Configuration fido2Configuration = appConfiguration.getFido2Configuration();
 		if (fido2Configuration == null) {
 			log.error("Fido2 configuration is not loaded, TRACE record not sent");
+			return null;
+		}
+		String issuer = appConfiguration.getIssuer();
+		if (!signedUnderIdentity.equals(TraceEmitter.deliveryIdentity(fido2Configuration, issuer))) {
+			log.error("TRACE record not sent: the delivery settings changed after it was signed");
 			return null;
 		}
 		String endpoint = fido2Configuration.getFido2TraceEndpoint();
@@ -213,7 +224,7 @@ public class TraceLockTransport {
 			log.error("fido2TraceEndpoint is not usable, TRACE record not sent", e);
 			return null;
 		}
-		return new Snapshot(generation, endpoint, appConfiguration.getIssuer(),
+		return new Snapshot(generation, endpoint, issuer,
 				fido2Configuration.getLockAuditClientId(), fido2Configuration.getLockAuditClientPassword());
 	}
 
@@ -242,6 +253,10 @@ public class TraceLockTransport {
 		if (isAccepted(result.status)) {
 			log.debug("TRACE record accepted by Lock, status: {}, attempt: {}", result.status, attempt);
 			return Attempt.done(Outcome.ACCEPTED);
+		}
+		if (result.status == HTTP_UNAUTHORIZED) {
+			// The token was rejected, most often because it expired or was revoked. Drop it so the next attempt uses a new one.
+			lockAuditTokenService.invalidateTraceAccessToken();
 		}
 		if (!isRetryable(result.status, result.body)) {
 			log.warn("Lock rejected TRACE record, status: {}", result.status);
@@ -287,10 +302,10 @@ public class TraceLockTransport {
 
 	/**
 	 * A {@code retryable} member in the Problem Details body wins when present (PRB-005). Without one,
-	 * 429 and 5xx are transient and other statuses are terminal.
+	 * 401 (retried with a new token), 429 and 5xx are transient and other statuses are terminal.
 	 */
 	static boolean isRetryable(int status, String body) {
-		return declaredRetryable(body).orElseGet(() -> status == 429 || status >= 500);
+		return declaredRetryable(body).orElseGet(() -> status == HTTP_UNAUTHORIZED || status == 429 || status >= 500);
 	}
 
 	/**
@@ -359,7 +374,8 @@ public class TraceLockTransport {
 		}
 	}
 
-	private PostResult httpPost(String endpoint, String accessToken, String recordJson) {
+	/** Package-visible so the HTTP behaviour can be tested against a real server. */
+	PostResult httpPost(String endpoint, String accessToken, String recordJson) {
 		Client client = ClientBuilder.newBuilder()
 				.connectTimeout(CONNECT_TIMEOUT_SECONDS, TimeUnit.SECONDS)
 				.readTimeout(READ_TIMEOUT_SECONDS, TimeUnit.SECONDS)

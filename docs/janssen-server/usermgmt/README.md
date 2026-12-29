@@ -27,7 +27,7 @@ During the Janssen Server installation, you can choose any of the supported RDBM
 
 ### Get PostgreSQL DB Information
 
-Let's get the PostgreSQL databse information from the Janssen Server properties which is located in `/opt/jans/jans-setup/setup.properties.last`. Run the following command:
+Let's get the PostgreSQL database information from the Janssen Server properties which is located in `/opt/jans/jans-setup/setup.properties.last`. Run the following command:
 
 ```bash title="Command"
 cat /opt/jans/jans-setup/setup.properties.last | grep 'rdbm_'
@@ -50,7 +50,7 @@ static_rdbm_dir=/opt/jans/jans-setup/static/rdbm
 
 ### Create SSH Tunnel
 
-You can create a SSH tunnel with the Janssen Server's database using the following command:
+You can create an SSH tunnel with the Janssen Server's database using the following command:
 
 ```
 ssh -fNL 5432:localhost:5432 [user]@[janssen-server-host]

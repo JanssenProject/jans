@@ -199,14 +199,15 @@ mod tests {
     use crate::http::{HttpClient, HttpClientConfig};
     use crate::lock::transport::rest::RestTransport;
     use crate::lock::transport::test_utils::{malformed_log_item, sample_log_item};
+    use crate::log::test_support::PopLogValues;
     use crate::log::{LogLevel, LogStrategy, Logger};
-    use crate::{LogConfig, LogStorage, LogTypeConfig, MemoryLogConfig};
+    use crate::{LogConfig, LogTtl, LogTypeConfig, MemoryLogConfig};
 
     fn memory_log() -> Logger {
         Arc::new(LogStrategy::new(
             &LogConfig {
                 log_type: LogTypeConfig::Memory(MemoryLogConfig {
-                    log_ttl: 60,
+                    log_ttl: LogTtl::from_secs(60),
                     max_item_size: None,
                     max_items: None,
                 }),
@@ -252,7 +253,7 @@ mod tests {
         worker.flush(None).await;
 
         bulk.assert_async().await;
-        let logs = log.pop_logs();
+        let logs = log.pop_log_values();
         let warnings = messages(&logs, "WARN");
         assert_eq!(
             warnings.len(),
@@ -302,7 +303,7 @@ mod tests {
             worker.flush(None).await;
 
             bulk.assert_async().await;
-            let logs = log.pop_logs();
+            let logs = log.pop_log_values();
             let errors = messages(&logs, "ERROR");
             assert!(
                 errors.len() == 1
@@ -333,7 +334,7 @@ mod tests {
         worker.flush(None).await;
 
         bulk.assert_async().await;
-        assert_exhausted(&log.pop_logs());
+        assert_exhausted(&log.pop_log_values());
     }
 
     /// Lock refuses a client for a few seconds after registering it.
@@ -360,7 +361,7 @@ mod tests {
 
         refused.assert_async().await;
         accepted.assert_async().await;
-        let logs = log.pop_logs();
+        let logs = log.pop_log_values();
         assert!(
             messages(&logs, "ERROR")
                 .iter()
@@ -379,7 +380,7 @@ mod tests {
 
         worker.flush(None).await;
 
-        let logs = log.pop_logs();
+        let logs = log.pop_log_values();
         assert_exhausted(&logs);
         assert!(
             messages(&logs, "ERROR")

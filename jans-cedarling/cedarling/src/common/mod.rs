@@ -16,6 +16,12 @@ pub(crate) mod issuer_utils;
 pub(crate) mod policy_store;
 pub(crate) mod retry;
 
+/// Longest TTL in seconds the in-memory stores use: 10 years.
+///
+/// It stands for "no expiry", and is far enough below `chrono` limits that
+/// `now + ttl` cannot overflow.
+pub(crate) const MAX_TTL_SECS: i64 = 315_360_000;
+
 // Implement the trait for all iterators over Result<T, E>
 impl<T, E, I> PartitionResult<T, E> for I where I: Iterator<Item = Result<T, E>> {}
 

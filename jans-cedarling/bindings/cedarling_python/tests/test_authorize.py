@@ -3,7 +3,7 @@
 #
 # Copyright (c) 2024, Gluu, Inc.
 
-"""Tests for authorization API (authorize_unsigned; legacy authorize/Request removed)."""
+"""Tests for authorization API (`authorize` with caller-supplied entities)."""
 
 from cedarling_python import Cedarling, EntityData, RequestUnsigned, authorize_errors
 from config import load_bootstrap_config, TEST_FILES_PATH
@@ -38,7 +38,7 @@ def test_authorize_errors_package_qualified_import():
 
 
 def test_authorize_unsigned_ok():
-    """Test authorize_unsigned with a minimal single-principal request."""
+    """Test authorize with a minimal single-principal request."""
     instance = Cedarling(load_bootstrap_config(POLICY_STORE_LOCATION))
 
     request = RequestUnsigned(
@@ -54,5 +54,5 @@ def test_authorize_unsigned_ok():
         resource=RESOURCE,
     )
 
-    authorize_result = instance.authorize_unsigned(request)
+    authorize_result = instance.authorize(request)
     assert authorize_result.is_allowed()

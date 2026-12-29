@@ -104,7 +104,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     // Validate that the authorization request executes correctly before profiling
     let validation_result = cedarling
-        .authorize_unsigned(request.clone())
+        .authorize(request.clone())
         .await
         .expect("authorization should succeed");
     assert!(
@@ -120,7 +120,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .unwrap();
 
     for _ in 0..1000 {
-        let _ = cedarling.authorize_unsigned(request.clone()).await;
+        let _ = cedarling.authorize(request.clone()).await;
     }
 
     if let Ok(report) = guard.report().build() {
@@ -195,6 +195,7 @@ fn prepare_unsigned_request() -> RequestUnsigned {
         context: json!({}),
         resource,
         options: AuthorizeOptions::default(),
+        custom_policies: None,
     }
 }
 

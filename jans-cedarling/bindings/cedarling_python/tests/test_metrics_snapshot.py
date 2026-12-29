@@ -70,7 +70,7 @@ def test_drain_metrics_collects_and_resets():
         context={},
         resource=RESOURCE,
     )
-    result = instance.authorize_unsigned(request)
+    result = instance.authorize(request)
     assert result.is_allowed()
 
     snapshot_after = instance.drain_metrics()

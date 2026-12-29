@@ -2,7 +2,7 @@ module github.com/JanssenProject/jans/jans-cedarling/bindings/cedarling_go
 
 go 1.21
 
-toolchain go1.26.10
+toolchain go1.26.12
 
 require (
 	github.com/goccy/go-json v0.10.6

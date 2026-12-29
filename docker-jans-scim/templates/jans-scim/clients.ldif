@@ -16,6 +16,7 @@ jansScope: inum=1200.99AD30,ou=scopes,o=jans
 jansScope: inum=1200.D5527D,ou=scopes,o=jans
 jansScope: inum=1200.83383D,ou=scopes,o=jans
 jansScope: inum=1200.0D9EB4,ou=scopes,o=jans
+jansScope: inum=1200.5C3E1B,ou=scopes,o=jans
 jansSubjectTyp: pairwise
 jansTknEndpointAuthMethod: client_secret_basic
 objectClass: top

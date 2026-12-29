@@ -15,6 +15,7 @@ from cedarling_python import authorize_errors
 from config import load_bootstrap_config, TEST_FILES_PATH
 from os.path import join
 import pytest
+import warnings
 
 
 POLICY_STORE_LOCATION = join(TEST_FILES_PATH, "policy-store_no_trusted_issuers.yaml")
@@ -55,7 +56,7 @@ def test_batch_unsigned_single_item_allow():
         items=[_item("only")],
         principal=_principal(True),
     )
-    response = instance.authorize_unsigned_batch(request)
+    response = instance.authorize_batch(request)
 
     assert len(response.results) == 1
     assert response.results[0].is_ok()
@@ -71,7 +72,7 @@ def test_batch_unsigned_n5_ordered_all_allow():
         items=[_item(f"res-{i}") for i in range(5)],
         principal=_principal(True),
     )
-    response = instance.authorize_unsigned_batch(request)
+    response = instance.authorize_batch(request)
 
     assert len(response.results) == 5
     for i, result in enumerate(response.results):
@@ -87,7 +88,7 @@ def test_batch_unsigned_deny_propagates_per_item():
         items=[_item("a"), _item("b")],
         principal=_principal(False),
     )
-    response = instance.authorize_unsigned_batch(request)
+    response = instance.authorize_batch(request)
 
     assert len(response.results) == 2
     for result in response.results:
@@ -111,7 +112,7 @@ def test_batch_unsigned_no_principal_residual_denies_that_item_only():
         items=[public_item, private_item],
         principal=None,
     )
-    response = instance.authorize_unsigned_batch(request)
+    response = instance.authorize_batch(request)
 
     assert len(response.results) == 2
     assert response.results[0].is_ok()
@@ -128,7 +129,7 @@ def test_batch_unsigned_empty_items_rejected():
 
     request = BatchAuthorizeUnsignedRequest(items=[], principal=_principal(True))
     with pytest.raises(authorize_errors.BatchValidationError):
-        instance.authorize_unsigned_batch(request)
+        instance.authorize_batch(request)
 
 
 def test_batch_unsigned_context_defaults_when_omitted():
@@ -140,7 +141,7 @@ def test_batch_unsigned_context_defaults_when_omitted():
         action='Jans::Action::"UpdateForTestPrincipals"',
     )  # context omitted → None → default {}
     request = BatchAuthorizeUnsignedRequest(items=[item], principal=_principal(True))
-    response = instance.authorize_unsigned_batch(request)
+    response = instance.authorize_batch(request)
 
     assert len(response.results) == 1
     assert response.results[0].is_ok()
@@ -161,7 +162,7 @@ def test_batch_unsigned_bad_action_surfaces_error_only_at_that_item():
         items=[_item("ok-0"), bad, _item("ok-2")],
         principal=_principal(True),
     )
-    response = instance.authorize_unsigned_batch(request)
+    response = instance.authorize_batch(request)
 
     assert len(response.results) == 3
     assert response.results[0].is_ok()
@@ -173,3 +174,40 @@ def test_batch_unsigned_bad_action_surfaces_error_only_at_that_item():
     assert err.item_index == 1
     assert response.results[2].is_ok()
     assert response.results[2].unwrap().is_allowed(), "item 2 allowed"
+
+
+def test_authorize_batch_single_item_allow():
+    """`authorize_batch` allows the item and emits no warning."""
+    instance = Cedarling(load_bootstrap_config(POLICY_STORE_LOCATION))
+
+    request = BatchAuthorizeUnsignedRequest(
+        items=[_item("only")],
+        principal=_principal(True),
+    )
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", DeprecationWarning)
+        response = instance.authorize_batch(request)
+
+    assert len(response.results) == 1, "batch should return one result"
+    assert response.results[0].unwrap().is_allowed(), "single item should allow"
+
+
+def test_authorize_unsigned_batch_is_deprecated():
+    """`authorize_unsigned_batch` warns and gives the same per-item decisions as `authorize_batch`."""
+    instance = Cedarling(load_bootstrap_config(POLICY_STORE_LOCATION))
+
+    for is_ok in (True, False):
+        request = BatchAuthorizeUnsignedRequest(
+            items=[_item("a"), _item("b")],
+            principal=_principal(is_ok),
+        )
+        with pytest.warns(DeprecationWarning, match="use authorize_batch"):
+            old = instance.authorize_unsigned_batch(request)
+        new = instance.authorize_batch(request)
+
+        old_decisions = [r.unwrap().is_allowed() for r in old.results]
+        new_decisions = [r.unwrap().is_allowed() for r in new.results]
+        assert old_decisions == [is_ok, is_ok], f"deprecated batch should decide {is_ok}"
+        assert old_decisions == new_decisions, (
+            f"deprecated and new batch calls should agree for is_ok={is_ok}"
+        )

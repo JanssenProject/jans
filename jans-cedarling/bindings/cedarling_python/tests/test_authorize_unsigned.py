@@ -3,10 +3,12 @@
 #
 # Copyright (c) 2024, Gluu, Inc.
 
-"""Tests for authorize_unsigned covering the single-principal and no-principal
+"""Tests for authorize covering the single-principal and no-principal
 (partial-evaluation) paths."""
 
 from cedarling_python import Cedarling, EntityData, RequestUnsigned
+import pytest
+import warnings
 from config import load_bootstrap_config, TEST_FILES_PATH
 from os.path import join
 
@@ -44,7 +46,7 @@ def test_authorize_unsigned_single_principal_allow():
         resource=RESOURCE,
     )
 
-    result = instance.authorize_unsigned(request)
+    result = instance.authorize(request)
     assert result.is_allowed()
 
 
@@ -60,7 +62,7 @@ def test_authorize_unsigned_no_principal_public_action_allow():
         principal=None,
     )
 
-    result = instance.authorize_unsigned(request)
+    result = instance.authorize(request)
     assert result.is_allowed()
 
 
@@ -76,7 +78,48 @@ def test_authorize_unsigned_no_principal_principal_dependent_deny():
         principal=None,
     )
 
-    result = instance.authorize_unsigned(request)
+    result = instance.authorize(request)
     assert not result.is_allowed()
     reasons = result.response.diagnostics.reason
     assert "5" in reasons
+
+
+def _request_with_is_ok(is_ok: bool) -> RequestUnsigned:
+    return RequestUnsigned(
+        principal=EntityData.from_dict({
+            "cedar_entity_mapping": {
+                "entity_type": "Jans::TestPrincipal1",
+                "id": "1",
+            },
+            "is_ok": is_ok,
+        }),
+        action='Jans::Action::"UpdateForTestPrincipals"',
+        context={},
+        resource=RESOURCE,
+    )
+
+
+def test_authorize_single_principal_allow():
+    """`authorize` allows a principal satisfying the `is_ok` guard and emits no warning."""
+    instance = Cedarling(load_bootstrap_config(POLICY_STORE_LOCATION))
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", DeprecationWarning)
+        result = instance.authorize(_request_with_is_ok(True))
+
+    assert result.is_allowed(), "authorize should allow a principal with is_ok"
+
+
+def test_authorize_unsigned_is_deprecated():
+    """`authorize_unsigned` warns and gives the same decision as `authorize`."""
+    instance = Cedarling(load_bootstrap_config(POLICY_STORE_LOCATION))
+
+    for is_ok in (True, False):
+        with pytest.warns(DeprecationWarning, match="removed in 2.10.0: use authorize"):
+            old = instance.authorize_unsigned(_request_with_is_ok(is_ok))
+        new = instance.authorize(_request_with_is_ok(is_ok))
+
+        assert old.is_allowed() == is_ok, f"deprecated call should decide {is_ok}"
+        assert old.is_allowed() == new.is_allowed(), (
+            f"deprecated and new calls should agree for is_ok={is_ok}"
+        )

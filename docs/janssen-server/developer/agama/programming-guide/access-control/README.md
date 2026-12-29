@@ -44,7 +44,7 @@ When iterations is 3
     ...
 ```
 
-is used to determine if three wrong attempts to lookup the username occurred. In such case, the flow just finishes with failure, otherwise a value like the below is returned to the caller:
+is used to determine if three wrong attempts to look up the username occurred. In such case, the flow just finishes with failure, otherwise a value like the below is returned to the caller:
 
 ```
 { success: true, data: { userId: "...", givenName: "...",  phone: "..." } }
@@ -93,7 +93,7 @@ If the user passes the SMS challenge, the flow finishes with `userData.userId` w
 { success: true, data: { userId: userData.userId } }
 ```
 
-This is a common way to end flows that succeed in the context of authentication flows. Here, a reference to the user that should be authenticated is [passed](../../../../../agama/language-reference.md#flow-finish). If this flow is tested in Janssen Server, access would be granted as long as the `userId` is known by the server. For example, if `jsmith` is an existing, active user in Jans, then he would be successfully authenticated.
+This is a common way to end flows that succeed in the context of authentication flows. Here, a reference to the user that should be authenticated is [passed](../../../../../agama/language-reference.md#flow-finish). If this flow is tested in Janssen Server, access would be granted as long as the `userId` is known by the server. For example, if `jsmith` is an existing, active user in Janssen Server, then he would be successfully authenticated.
 
 ## Abuse and control
 

@@ -6,7 +6,7 @@
 from io.jans.as.common.model.common import User
 from io.jans.as.server.service import AuthenticationService
 from io.jans.as.common.service.common import UserService
-from io.jans.as.server.service.net import HttpService
+from io.jans.as.server.service.net import HttpService2
 from io.jans.as.server.security import Identity
 from io.jans.as.server.util import ServerUtil
 from io.jans.orm import PersistenceEntryManager
@@ -176,8 +176,8 @@ class PersonAuthentication(PersonAuthenticationType):
     def getToken(self, requestParameters):
         print "GitHub: Get Access Token"
         oidcCode = ServerUtil.getFirstValue(requestParameters, "code")
-        httpService = CdiUtil.bean(HttpService)
-        httpclient = httpService.getHttpsClient()
+        HttpService2 = CdiUtil.bean(HttpService2)
+        httpclient = HttpService2.getHttpsClient()
         tokenRequestData = urllib.urlencode({
             "code" : oidcCode,
             "grant_type" : "authorization_code",
@@ -188,7 +188,7 @@ class PersonAuthentication(PersonAuthenticationType):
 
         tokenRequestHeaders = { "Content-type" : "application/x-www-form-urlencoded", "Accept" : "application/json" }
 
-        resultResponse = httpService.executePost(httpclient, self.token_uri, None, tokenRequestHeaders, tokenRequestData)
+        resultResponse = HttpService2.executePost(httpclient, self.token_uri, None, tokenRequestHeaders, tokenRequestData)
         httpResponse = resultResponse.getHttpResponse()
         httpResponseStatusCode = httpResponse.getStatusLine().getStatusCode()
         print "OIDC: token response status code: %s" % httpResponseStatusCode
@@ -196,8 +196,8 @@ class PersonAuthentication(PersonAuthenticationType):
             print "OIDC: Failed to get token, status code %s" % httpResponseStatusCode
             return None
 
-        responseBytes = httpService.getResponseContent(httpResponse)
-        responseString = httpService.convertEntityToString(responseBytes)
+        responseBytes = HttpService2.getResponseContent(httpResponse)
+        responseString = HttpService2.convertEntityToString(responseBytes)
         tokenResponse = json.loads(responseString)
 
         return tokenResponse
@@ -229,11 +229,11 @@ class PersonAuthentication(PersonAuthenticationType):
     def getUserInfo(self, accessToken):
         try:
             print "GitHub: Get Userinfo"
-            httpService = CdiUtil.bean(HttpService)
-            httpclient = httpService.getHttpsClient()
+            HttpService2 = CdiUtil.bean(HttpService2)
+            httpclient = HttpService2.getHttpsClient()
             tokenRequestHeaders = { "Authorization" : "Bearer %s" % accessToken, "Accept" : "application/json" }
 
-            resultResponse = httpService.executeGet(httpclient, self.userinfo_uri, tokenRequestHeaders)
+            resultResponse = HttpService2.executeGet(httpclient, self.userinfo_uri, tokenRequestHeaders)
             httpResponse = resultResponse.getHttpResponse()
             httpResponseStatusCode = httpResponse.getStatusLine().getStatusCode()
             print "GitHub: userinfo response status code: %s" % httpResponseStatusCode
@@ -241,8 +241,8 @@ class PersonAuthentication(PersonAuthenticationType):
                 print "GitHub: Failed to get userinfo, status code %s" % httpResponseStatusCode
                 return None
 
-            responseBytes = httpService.getResponseContent(httpResponse)
-            responseString = httpService.convertEntityToString(responseBytes)
+            responseBytes = HttpService2.getResponseContent(httpResponse)
+            responseString = HttpService2.convertEntityToString(responseBytes)
             userinfoResponse = json.loads(responseString)
 
             print userinfoResponse

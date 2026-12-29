@@ -34,7 +34,7 @@ Two Terraform authorization demos are available. Use this table to decide which 
 | **Signature validation** | None — `CEDARLING_JWT_SIG_VALIDATION: "disabled"` | Cryptographic — Cedarling fetches GitHub's JWKS and verifies every token |
 | **Trusted issuer config** | Not required — no `trusted-issuers/` directory needed | Required — `policy-store/trusted-issuers/github-actions.json` must declare the issuer endpoint |
 | **Principal model** | `Infra::User` with asserted `role` attribute | `CI::GitHubWorkflow` with verified JWT claims (`repository`, `ref`, `environment`) |
-| **Cedarling built-in** | `authorize_unsigned` | `authorize_multi_issuer` |
+| **Cedarling built-in** | `authorize` | `authorize_multi_issuer` |
 | **Secret management** | Requires `TF_USER_ID` / `TF_USER_ROLES` set by the operator | No secrets — GitHub issues the OIDC token automatically |
 | **Production approval gate** | Role-based policy only | `environment` JWT claim proves GitHub Environment approval by a human reviewer |
 | **Best suited for** | Local development, human operators, simple setups | CI/CD pipelines (GitHub Actions), automated deployments requiring cryptographic identity |
@@ -67,7 +67,7 @@ sequenceDiagram
     Eng->>Wrapper: terraform apply
     Wrapper->>OPA: POST /v1/data/infra/terraform
     OPA->>Rego: evaluate infra.terraform
-    Rego->>Cedarling: cedarling.opa.authorize_unsigned(input)
+    Rego->>Cedarling: cedarling.opa.authorize(input)
     Cedarling->>Cedar: check principal / action / resource
     Cedar-->>Cedarling: decision + matching policy IDs
     Cedarling-->>Rego: { decision, reasons, errors }
@@ -169,7 +169,7 @@ package infra.terraform
 
 default allow := false
 
-result := cedarling.opa.authorize_unsigned(input)
+result := cedarling.opa.authorize(input)
 
 allow if {
     result.decision == true
@@ -183,7 +183,7 @@ decision := result.decision
 reasons := result.reasons
 ```
 
-The `cedarling.opa.authorize_unsigned` built-in is the right choice here because Terraform operations are service-initiated — the operator's identity is known by the calling system and asserted directly, rather than arriving via a JWT from an IDP.
+The `cedarling.opa.authorize` built-in is the right choice here because Terraform operations are service-initiated — the operator's identity is known by the calling system and asserted directly, rather than arriving via a JWT from an IDP.
 
 ## OPA Configuration
 
@@ -214,7 +214,7 @@ The `cedarling.opa.authorize_unsigned` built-in is the right choice here because
 The JWT-based demo ([`terraform-authz-jwt.md`](./terraform-authz-jwt.md)) requires a `policy-store/trusted-issuers/` directory so Cedarling can fetch and validate the signing keys for the incoming OIDC token. This unsigned demo does not need that directory because:
 
 - `CEDARLING_JWT_SIG_VALIDATION: "disabled"` — no signature is checked.
-- Identity is asserted directly in the `authorize_unsigned` payload (via the `principal` object in the OPA `input`) rather than carried inside a signed JWT.
+- Identity is asserted directly in the `authorize` payload (via the `principal` object in the OPA `input`) rather than carried inside a signed JWT.
 
 The policy-store directory for this demo therefore contains only `metadata.json`, `schema.cedarschema`, and `policies/`. If you later switch to signed tokens, add a `trusted-issuers/` subdirectory with one JSON file per issuer — see the [trusted issuer file format](./terraform-authz-jwt.md#trusted-issuer-file-format) in the JWT guide for the exact schema and field reference.
 
@@ -223,7 +223,7 @@ The policy-store directory for this demo therefore contains only `metadata.json`
 `tf_authz.sh` is a drop-in shim around the `terraform` binary. It:
 
 1. Maps the Terraform sub-command (`plan` / `apply` / `destroy`) to the corresponding Cedar action.
-2. Builds the `authorize_unsigned` payload from environment variables.
+2. Builds the `authorize` payload from environment variables.
 3. POSTs to OPA and inspects the `allow` field.
 4. Either calls `terraform` or exits with a denial message.
 
@@ -375,7 +375,7 @@ For a more secure CI/CD integration that eliminates service-account secrets enti
 
 ### Using JWT tokens instead
 
-If your operators authenticate via an OIDC provider, switch from `cedarling.opa.authorize_unsigned` to `cedarling.opa.authorize_multi_issuer` and pass the access token in the payload. Update the Rego to match:
+If your operators authenticate via an OIDC provider, switch from `cedarling.opa.authorize` to `cedarling.opa.authorize_multi_issuer` and pass the access token in the payload. Update the Rego to match:
 
 ```rego
 result := cedarling.opa.authorize_multi_issuer(input)

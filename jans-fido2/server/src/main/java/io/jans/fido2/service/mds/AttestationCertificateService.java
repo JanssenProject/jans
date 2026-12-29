@@ -176,6 +176,7 @@ public class AttestationCertificateService {
 		Fido2Configuration fido2Configuration = appConfiguration.getFido2Configuration();
 		JsonNode metadataForAuthenticator;
 		if (fido2Configuration.isEnterpriseAttestation()) {
+			AttestationMdsStatus.record(AttestationMdsStatus.DISABLED);
 			metadataForAuthenticator = localMdsService.getAuthenticatorsMetadata(aaguid);
 			if (metadataForAuthenticator == null) {
 				metadataForAuthenticator = dataMapperService.createObjectNode();
@@ -188,14 +189,17 @@ public class AttestationCertificateService {
 					JsonNode metadata = mdsService.fetchMetadata(authData.getAaguid());
 					commonVerifiers.verifyThatMetadataIsValid(metadata);
 					metadataForAuthenticator = metadata;
+					AttestationMdsStatus.record(AttestationMdsStatus.VERIFIED);
 				}
 				else
 				{
 					metadataForAuthenticator = dataMapperService.createObjectNode();
 					log.debug("disableMetadataService has been configured as true");
+					AttestationMdsStatus.record(AttestationMdsStatus.DISABLED);
 				}
 			} catch (Fido2RuntimeException ex) {
 				log.warn("Failed to get metadata from Fido2 meta-data server: {}", ex.getMessage(), ex);
+				AttestationMdsStatus.recordFailure(ex);
 				if (isAttestationEnforced(origin)) {
 					// CONF-22: in enforced mode a metadata-fetch/lookup failure must reject, not silently
 					// fall back to empty metadata (which would let attestation succeed unverified).
@@ -227,6 +231,7 @@ public class AttestationCertificateService {
 		Fido2Configuration fido2Configuration = appConfiguration.getFido2Configuration();
 		JsonNode metadataForAuthenticator;
 		if (fido2Configuration.isEnterpriseAttestation()) {
+			AttestationMdsStatus.record(AttestationMdsStatus.DISABLED);
 			metadataForAuthenticator = localMdsService.getAuthenticatorsMetadata(attestationCertificateKeyIdentifiers);
 			if (metadataForAuthenticator == null) {
 				metadataForAuthenticator = dataMapperService.createObjectNode();
@@ -239,12 +244,15 @@ public class AttestationCertificateService {
 					JsonNode metadata = mdsService.fetchMetadata(attestationCertificateKeyIdentifiers.getBytes());
 					commonVerifiers.verifyThatMetadataIsValid(metadata);
 					metadataForAuthenticator = metadata;
+					AttestationMdsStatus.record(AttestationMdsStatus.VERIFIED);
 				} else {
 					metadataForAuthenticator = dataMapperService.createObjectNode();
 					log.debug("disableMetadataService has been configured as true");
+					AttestationMdsStatus.record(AttestationMdsStatus.DISABLED);
 				}
 			} catch (Fido2RuntimeException ex) {
 				log.warn("Failed to get metadata from Fido2 meta-data server: {}", ex.getMessage(), ex);
+				AttestationMdsStatus.recordFailure(ex);
 				if (isAttestationEnforced(origin)) {
 					// CONF-22: in enforced mode a metadata-fetch/lookup failure must reject, not silently
 					// fall back to empty metadata (which would let attestation succeed unverified).

@@ -32,12 +32,9 @@ func TestAppConfigGet(t *testing.T) {
 
 	ctx := context.Background()
 
-	cfg, err := client.GetAppConfiguration(ctx)
-	if err != nil {
+	if _, err := client.GetAppConfiguration(ctx); err != nil {
 		t.Fatal(err)
 	}
-
-	fmt.Printf("cfg: %+v", cfg)
 }
 
 func TestPatchAuthConfig(t *testing.T) {

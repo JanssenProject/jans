@@ -197,12 +197,12 @@ sequenceDiagram
     participant Metering
 
     User->>Browser: click
-    Note over Browser: local authorize_unsigned<br/>reports_used from page load<br/>Deny: forbid_generate_report_quota_exhausted<br/>every denial reads server input
+    Note over Browser: local authorize<br/>reports_used from page load<br/>Deny: forbid_generate_report_quota_exhausted<br/>every denial reads server input
     Browser-->>User: pending
     Browser->>API: POST /reports
     API->>Metering: read counter
     Metering-->>API: fresh counter
-    Note over API: authorize_unsigned (authoritative)
+    Note over API: authorize (authoritative)
     API-->>Browser: 201, or 403
     Browser-->>User: result
 ```
@@ -303,7 +303,7 @@ const guardedActions = {
 async function authorizeOnly(name, target) {
   const { action, resource, context } = guardedActions[name];
 
-  const result = await cedarling.authorizeUnsigned(
+  const result = await cedarling.authorize(
     JSON.stringify({
       principal,
       action,
@@ -387,7 +387,7 @@ is the most provisional case there is, which is why `localOutcome` checks it bef
 ```rust
 // The API builds the context from what it owns, not from what the client sent.
 let request = report_request(&user, &workspace, metering.reports_used(&workspace)?);
-let result = cedarling.authorize_unsigned(request).await?;
+let result = cedarling.authorize(request).await?;
 
 // A policy that errored was skipped, so an Allow here can hide a forbid that never ran.
 if result.response.diagnostics().errors().next().is_some() {

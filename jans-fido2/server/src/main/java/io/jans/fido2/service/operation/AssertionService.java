@@ -493,7 +493,7 @@ public class AssertionService {
 		// Fido2RegistrationData to minimize DB updates
 		registrationData.setCounter(registrationEntry.getCounter());
 
-		verifyAuthenticatorAssertion(response, registrationData, authenticationData, registrationEntry);
+		verifyAuthenticatorAssertion(response, registrationEntry, authenticationData);
 
 		// Store original response
 		authenticationData.setAssertionResponse(CommonUtilService.toJsonNode(assertionResult).toString());
@@ -546,7 +546,7 @@ public class AssertionService {
 
 		lockAuditEventCollector.collect(buildAuthenticationAuditEvent(registrationData.getUsername(),
 				authenticationEntity.getRpId(), keyId, clientOrigin, authenticatorType, null));
-				TraceCeremonyHook.emit(traceEmitter, log, TraceRecordBuilder.CeremonyType.ASSERTION, null, authenticationEntity);
+				TraceCeremonyHook.emit(traceEmitter, log, TraceRecordBuilder.CeremonyType.ASSERTION, null, authenticationEntity, registrationData);
 
 		return assertionResultResponse;
 
@@ -574,7 +574,7 @@ public class AssertionService {
 			String rpId = authenticationEntity != null ? authenticationEntity.getRpId() : null;
 			Exception auditFailure = persistedAsAuthenticated ? null : e;
 			lockAuditEventCollector.collect(buildAuthenticationAuditEvent(username, rpId, keyId, clientOrigin, authenticatorType, auditFailure));
-			TraceCeremonyHook.emit(traceEmitter, log, TraceRecordBuilder.CeremonyType.ASSERTION, auditFailure, authenticationEntity);
+			TraceCeremonyHook.emit(traceEmitter, log, TraceRecordBuilder.CeremonyType.ASSERTION, auditFailure, authenticationEntity, registrationData);
 
 			// Re-throw the original exception
 			throw e;
@@ -879,12 +879,12 @@ public class AssertionService {
 	/**
 	 * Verify authenticator assertion response with proper error handling
 	 */
-	private void verifyAuthenticatorAssertion(Response response, Fido2RegistrationData registrationData, 
-											  Fido2AuthenticationData authenticationData, Fido2RegistrationEntry registrationEntry) {
+	private void verifyAuthenticatorAssertion(Response response, Fido2RegistrationEntry registrationEntry,
+											  Fido2AuthenticationData authenticationData) {
 		try {
-			assertionVerifier.verifyAuthenticatorAssertionResponse(response, registrationData, authenticationData);
+			assertionVerifier.verifyAuthenticatorAssertionResponse(response, registrationEntry, authenticationData);
 		} catch (Fido2CompromisedDevice ex) {
-			registrationData.setStatus(Fido2RegistrationStatus.compromised);
+			registrationEntry.getRegistrationData().setStatus(Fido2RegistrationStatus.compromised);
 			registrationPersistenceService.update(registrationEntry);
 			throw ex;
 		}

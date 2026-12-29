@@ -11,7 +11,7 @@ tags:
 The Jans-Auth server implements the OpenID Connect [Dynamic Client Registration](https://openid.net/specs/openid-connect-registration-1_0.html) specification. This allows developers to register a client with the Authorization Server (AS) without any intervention from the administrator. By default, all clients are given the same default scopes and attributes. Through the use of an interception script, this behavior can be modified. These scripts can be used to analyze the registration request and apply customizations to the registered client. For example, a client can be given specific scopes by analyzing the [Software Statement](https://www.rfc-editor.org/rfc/rfc7591.html#section-2.3) that is sent with the registration request.
 
 ## Behavior
-By default, Jans server has no dynamic client registration scripts enabled, and all clients are given the same attributes. When a script is added and enabled, the script will run and return a `boolean` after applying logic to the registration request. If `true`, the client is registered and client credentials are returned. Generally, the script is global for all registration requests, and only one script is enabled at a time.
+By default, Janssen Server has no dynamic client registration scripts enabled, and all clients are given the same attributes. When a script is added and enabled, the script will run and return a `boolean` after applying logic to the registration request. If `true`, the client is registered and client credentials are returned. Generally, the script is global for all registration requests, and only one script is enabled at a time.
 
 ### Registration flow
 ```mermaid
@@ -31,7 +31,7 @@ The client registration script implements the [ClientRegistrationType](https://g
 ### Inherited Methods
 | Method header | Method description |
 |:-----|:------|
-| `def init(self, customScript, configurationAttributes)` | This method is only called once during the script initialization. It can be used for global script initialization, initiate objects etc |
+| `def init(self, customScript, configurationAttributes)` | This method is only called once during the script initialization. It can be used for global script initialization, initiate objects etc. |
 | `def destroy(self, configurationAttributes)` | This method is called once to destroy events. It can be used to free resource and objects created in the `init()` method |
 | `def getApiVersion(self, configurationAttributes, customScript)` | The getApiVersion method allows API changes in order to do transparent migration from an old script to a new API. Only include the customScript variable if the value for getApiVersion is greater than 10 |
 
@@ -198,6 +198,67 @@ public class ClientRegistration implements ClientRegistrationType {
 }
 
 ```
+
+## Use Case: Idempotent registration
+
+A client that retries a registration request after a timeout can create duplicate clients. The sample script
+[IdempotentRegistration.py](../../script-catalog/client_registration/idempotency/IdempotentRegistration.py) does not
+create a second client for a repeated request. It returns the existing client instead.
+
+The script reads the key from the `Idempotency-Key` header, or from the `idempotency_key` request parameter if the header is absent.
+
+In `createClient` the script persists a marker entry (`jansCache` entity) with a DN derived from the SHA-256 hash of the key.
+The persistence layer rejects a duplicate DN atomically, so the check is safe when several Jans nodes run in parallel.
+No in-process lock is used.
+
+The script needs SQL persistence for the `ou=cache` branch. Couchbase and Spanner insert by upsert, which overwrites
+an existing marker, and LDAP does not report a duplicate DN as `DuplicateEntryException`. On other backends the script
+logs an error and does not load.
+
+| Marker state | Response to a request with the same key |
+|:-----|:------|
+| in progress, same request | `409 registration_in_progress` |
+| completed, same request, client exists | `201` with the current representation of the existing client |
+| completed, same request, client was deleted | marker is replaced and a new client is registered |
+| any state, different request body or different `Authorization` header | `422 idempotency_key_reused` |
+
+To return the existing client, `createClient` calls `context.createWebApplicationException(201, body)` and returns `false`.
+The server then throws that `WebApplicationException` and sends its response. The body is built by `RegisterJsonService`,
+so it contains the current client data, including `client_id`, `client_secret`, `registration_access_token` and `registration_client_uri`.
+`modifyPostResponse` is not applied to this replayed response.
+
+Each claim stores a random claim token in the marker and in the request. `modifyPostResponse` changes the marker to
+`completed` after the client is persisted, but only if the marker still holds the token of this request. A marker that
+another request claimed after expiry is not changed.
+
+`modifyPostResponse` runs only for the default (highest level) enabled client registration script, so enable this
+script as the default one.
+
+Configuration properties:
+
+| Property | Default | Description |
+|:-----|:------|:------|
+| `header_name` | `Idempotency-Key` | The request header that carries the key |
+| `require_key` | `false` | If `true`, a request without a key gets `400 invalid_request` |
+| `in_progress_ttl` | `120` | Seconds an in-progress marker blocks retries. It also bounds the block after a failed registration |
+| `completed_ttl` | `86400` | Seconds a completed marker blocks duplicates |
+
+Limits:
+
+- A marker expires after its TTL. A request with the same key after expiry registers a new client.
+- If persisting the client fails after the marker is claimed, retries get `409` until `in_progress_ttl` passes.
+- If the server stops after the client is persisted but before the marker is completed, the client exists but the marker
+  does not name it. Retries get `409` until `in_progress_ttl` passes and then register another client.
+- An expired marker is read again just before it is replaced, but the read and the removal are separate calls. Two
+  retries on different nodes can still both replace it in that short interval. Set `in_progress_ttl` well above the
+  longest registration time.
+- The replayed response contains the client secret and registration access token. Anyone who knows the idempotency key
+  and sends the same request body and `Authorization` header gets them. The marker keeps a SHA-256 digest of the
+  `Authorization` header, so with an initial access token only the same caller gets the replay. Use a random,
+  unguessable key (for example a UUID v4), and serve the endpoint over TLS only.
+- The replayed response shows the current client data. If the client was changed through the registration `PUT` after the first request, the changes appear in the replay.
+
+A sample request is in [sample-request.sh](../../script-catalog/client_registration/idempotency/sample-request.sh).
 
 ### Sample Scripts
 

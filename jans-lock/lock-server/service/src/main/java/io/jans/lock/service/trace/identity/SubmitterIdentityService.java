@@ -68,7 +68,7 @@ public class SubmitterIdentityService {
 					client.isFromJwt() ? REASON_NO_CLIENT_CLAIM : REASON_NO_CLIENT_ID);
 		}
 
-		SubmitterIdentity identity = new SubmitterIdentity(client.getClientId(), client.isFromJwt());
+		SubmitterIdentity identity = new SubmitterIdentity(client.getClientId(), client.isFromJwt(), client.getScopes());
 		log.debug("Resolved TRACE submitter client_id={}", identity.getClientId());
 		return identity;
 	}

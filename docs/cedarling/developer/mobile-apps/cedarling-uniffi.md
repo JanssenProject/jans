@@ -1,6 +1,6 @@
 # UniFFI binding for Cedarling
 
-[UniFFI](https://mozilla.github.io/uniffi-rs/latest/) (Universal Foreign Function Interface) is a tool developed by Mozilla to simplify cross-language bindings, primarily between Rust and other languages like Kotlin, Swift, and Python. It allows Rust libraries to be used in these languages without manually writing complex foreign function interface (FFI) bindings. For eg. developing iOS applications typically involves languages like Swift or Objective-C. However, with the advent of UniFFI, it’s now possible to use rust code iOS apps.
+[UniFFI](https://mozilla.github.io/uniffi-rs/latest/) (Universal Foreign Function Interface) is a tool developed by Mozilla to simplify cross-language bindings, primarily between Rust and other languages like Kotlin, Swift, and Python. It allows Rust libraries to be used in these languages without manually writing complex foreign function interface (FFI) bindings. For example, developing iOS applications typically involves languages like Swift or Objective-C. However, with the advent of UniFFI, it’s now possible to use rust code iOS apps.
 
 Speaking about Cedarling, it interacts with outside world mainly using 3 interfaces `init`, `authz` and `log`. The UniFFI binding for Cedarling wraps the init, authz and log interfaces of Cedarling and uses the [Procedural Macros](https://mozilla.github.io/uniffi-rs/latest/proc_macro/index.html) to expose them to other languages. It also exposes the required Structs and Enums used as parameters and return-types in these interfaces.
 
@@ -75,13 +75,13 @@ Speaking about Cedarling, it interacts with outside world mainly using 3 interfa
   val cedarling = Cedarling.loadFromJsonWithArchiveBytes(configJson, cjarBytes)
   ```
 
-- **Cedarling::authorizeUnsigned**
+- **Cedarling::authorize**
 
-   Handles unsigned authorization requests with a directly provided (optional) principal.
+   Handles authorization requests with an optional principal that the app supplies directly.
     
    ```declarative
    #[uniffi::method]
-        pub fn authorize_unsigned(
+        pub fn authorize(
             &self,
             principal: Option<Arc<EntityData>>,
             action: String,
@@ -93,16 +93,16 @@ Speaking about Cedarling, it interacts with outside world mainly using 3 interfa
    **Usage in Swift:**
 
    ```declarative
-   let result = try cedarling.authorizeUnsigned(principal: principalEntity, action: "Jans::Action::\"Update\"", resource: resourceEntity, context: "{}")
+   let result = try cedarling.authorize(principal: principalEntity, action: "Jans::Action::\"Update\"", resource: resourceEntity, context: "{}")
    ```
 
   **Usage in Kotlin:**
 
   ```declarative
-  val authResult: AuthorizeResult = cedarling.authorizeUnsigned(principalEntity, "Jans::Action::\"Update\"", resourceEntity, "{}")
+  val authResult: AuthorizeResult = cedarling.authorize(principalEntity, "Jans::Action::\"Update\"", resourceEntity, "{}")
   ```
 
-  Pass `null` for `principal` in Kotlin or `nil` in Swift when omitting the asserted principal (partial evaluation).
+  Pass `null` for `principal` in Kotlin or `nil` in Swift when omitting the principal (partial evaluation).
 
 - **Cedarling::pop_logs**
 
@@ -110,13 +110,13 @@ Speaking about Cedarling, it interacts with outside world mainly using 3 interfa
     
    ```declarative
    #[uniffi::method]
-   pub fn pop_logs(&self) -> Result<Vec<String>, LogError> 
+   pub fn pop_logs(&self) -> Vec<String> 
    ```
 
    **Usage in Swift:**
 
    ```declarative
-   let logs = try cedarling.popLogs()
+   let logs = cedarling.popLogs()
    ```
 
   **Usage in Kotlin:**
@@ -176,13 +176,13 @@ Speaking about Cedarling, it interacts with outside world mainly using 3 interfa
 
    ```declarative
    #[uniffi::method]
-   pub fn get_logs_by_tag(&self, tag: &str) -> Result<Vec<String>, LogError> {
+   pub fn get_logs_by_tag(&self, tag: &str) -> Vec<String> {
    ```
 
    **Usage in Swift:**
 
    ```declarative
-   let logs = try cedarling.getLogsByTag(tag: "DEBUG")
+   let logs = cedarling.getLogsByTag(tag: "DEBUG")
    ```
 
   **Usage in Kotlin:**
@@ -198,13 +198,13 @@ Speaking about Cedarling, it interacts with outside world mainly using 3 interfa
 
    ```declarative
    #[uniffi::method]
-   pub fn get_logs_by_request_id(&self, request_id: &str) -> Result<Vec<String>, LogError>
+   pub fn get_logs_by_request_id(&self, request_id: &str) -> Vec<String>
    ```
 
    **Usage in Swift:**
 
    ```declarative
-   let logs = try cedarling.getLogsByRequestId(request_id: "12434-32323-43434")
+   let logs = cedarling.getLogsByRequestId(request_id: "12434-32323-43434")
    ```
 
   **Usage in Kotlin:**
@@ -224,13 +224,13 @@ Speaking about Cedarling, it interacts with outside world mainly using 3 interfa
         &self,
         request_id: &str,
         tag: &str,
-    ) -> Result<Vec<String>, LogError>
+    ) -> Vec<String>
    ```
 
    **Usage in Swift:**
 
    ```declarative
-   let logs = try cedarling.getLogsByRequestIdAndTag(request_id: "12434-32323-43434", tag: "Decision")
+   let logs = cedarling.getLogsByRequestIdAndTag(request_id: "12434-32323-43434", tag: "Decision")
    ```
 
   **Usage in Kotlin:**

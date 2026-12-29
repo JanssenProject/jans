@@ -23,14 +23,6 @@ components:
       required:
       - name
       type: object
-    CedarEntityMapping:
-      additionalProperties: true
-      properties:
-        cedar_entity_mapping:
-          $ref: '#/components/schemas/EntityMapping'
-      required:
-      - cedar_entity_mapping
-      type: object
     Decision:
       properties:
         context:
@@ -42,6 +34,7 @@ components:
       - decision
       type: object
     EntityMapping:
+      additionalProperties: false
       properties:
         entity_type:
           type: string
@@ -109,24 +102,47 @@ components:
         id:
           type: string
         properties:
-          $ref: '#/components/schemas/CedarEntityMapping'
+          anyOf:
+          - $ref: '#/components/schemas/ResourceProperties'
+          - nullable: true
+            type: object
+          default: null
         type:
           type: string
       required:
       - id
       - type
       type: object
+    ResourceProperties:
+      additionalProperties: true
+      properties:
+        cedar_entity_mapping:
+          $ref: '#/components/schemas/EntityMapping'
+      type: object
     Subject:
       properties:
         id:
           type: string
         properties:
-          $ref: '#/components/schemas/TokenList'
+          anyOf:
+          - $ref: '#/components/schemas/SubjectProperties'
+          - nullable: true
+            type: object
+          default: null
         type:
           type: string
       required:
       - id
       - type
+      type: object
+    SubjectProperties:
+      additionalProperties: true
+      properties:
+        tokens:
+          items:
+            $ref: '#/components/schemas/Token'
+          maxItems: 50
+          type: array
       type: object
     Token:
       properties:
@@ -138,19 +154,11 @@ components:
       - mapping
       - payload
       type: object
-    TokenList:
-      properties:
-        tokens:
-          items:
-            $ref: '#/components/schemas/Token'
-          maxItems: 50
-          type: array
-      required:
-      - tokens
-      type: object
     WellKnown:
       properties:
-        access_evaluation_v1_endpoint:
+        access_evaluation_endpoint:
+          type: string
+        policy_decision_point:
           type: string
       type: object
 info:
@@ -172,7 +180,7 @@ paths:
       summary: Returns authzen configuration endpoint
       tags:
       - Evaluate
-  /cedarling/evaluation:
+  /access/v1/evaluation:
     post:
       requestBody:
         content:

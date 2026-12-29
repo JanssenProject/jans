@@ -3,7 +3,7 @@
 //
 // Copyright (c) 2024, Gluu, Inc.
 
-use crate::{AuthorizationConfig, JwtConfig};
+use crate::{AuthorizationConfig, JwtConfig, LogTtl};
 pub(crate) use crate::{
     BootstrapConfig, Cedarling, DataStoreConfig, LogConfig, LogTypeConfig, PolicyStoreConfig,
     PolicyStoreSource,
@@ -15,7 +15,7 @@ pub(crate) fn get_config(policy_source: PolicyStoreSource) -> BootstrapConfig {
         application_name: "test_app".to_string(),
         log_config: LogConfig {
             log_type: LogTypeConfig::Memory(crate::MemoryLogConfig {
-                log_ttl: 60,
+                log_ttl: LogTtl::from_secs(60),
                 max_items: None,
                 max_item_size: None,
             }),

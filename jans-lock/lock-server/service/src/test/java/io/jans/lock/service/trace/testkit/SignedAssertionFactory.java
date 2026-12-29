@@ -51,6 +51,21 @@ public final class SignedAssertionFactory {
 	/** The design §7 {@code RUNTIME_EFFECT} example. */
 	public static final String FIXTURE_RUNTIME_EFFECT = "runtime_effect_valid.json";
 
+	/** An {@code AUTHENTICATION_EVENT} with the session pair and no execution pair. */
+	public static final String FIXTURE_AUTHENTICATION_EVENT = "authentication_event_valid.json";
+
+	/** An {@code EXECUTION_STARTED} with the execution pair and the session pair. */
+	public static final String FIXTURE_EXECUTION_STARTED = "execution_started_valid.json";
+
+	/**
+	 * A {@code FIDO_CEREMONY} in the jans-fido2 form: the session pair, no execution pair, no subject and
+	 * {@code producer_instance_id} equal to the producer id. Only the two required event members.
+	 */
+	public static final String FIXTURE_FIDO_CEREMONY = "fido_ceremony_valid.json";
+
+	/** {@link #FIXTURE_FIDO_CEREMONY} with every optional event member jans-fido2 may write. */
+	public static final String FIXTURE_FIDO_CEREMONY_FULL = "fido_ceremony_full_valid.json";
+
 	private static final String FIXTURE_ROOT = "/trace/assertions/";
 
 	private static final ObjectMapper MAPPER = new ObjectMapper();
@@ -95,6 +110,18 @@ public final class SignedAssertionFactory {
 
 	public static SignedAssertionFactory runtimeEffect() {
 		return fromFixture(FIXTURE_RUNTIME_EFFECT);
+	}
+
+	public static SignedAssertionFactory authenticationEvent() {
+		return fromFixture(FIXTURE_AUTHENTICATION_EVENT);
+	}
+
+	public static SignedAssertionFactory executionStarted() {
+		return fromFixture(FIXTURE_EXECUTION_STARTED);
+	}
+
+	public static SignedAssertionFactory fidoCeremony() {
+		return fromFixture(FIXTURE_FIDO_CEREMONY);
 	}
 
 	// -- field overrides ----------------------------------------------------------------------------
@@ -150,6 +177,41 @@ public final class SignedAssertionFactory {
 
 	public SignedAssertionFactory executionAuthority(String executionAuthority) {
 		return withField(executionAuthority, "trace", "execution_authority");
+	}
+
+	public SignedAssertionFactory sessionId(String sessionId) {
+		return withField(sessionId, "trace", "session_id");
+	}
+
+	public SignedAssertionFactory sessionIssuer(String sessionIssuer) {
+		return withField(sessionIssuer, "trace", "session_issuer");
+	}
+
+	/**
+	 * Removes {@code trace.trace_execution_id} and {@code trace.execution_authority}.
+	 */
+	public SignedAssertionFactory withoutExecutionPair() {
+		withoutField("trace", "trace_execution_id");
+		return withoutField("trace", "execution_authority");
+	}
+
+	/**
+	 * Removes {@code trace.session_id} and {@code trace.session_issuer}.
+	 */
+	public SignedAssertionFactory withoutSessionPair() {
+		withoutField("trace", "session_id");
+		return withoutField("trace", "session_issuer");
+	}
+
+	/** Appends an entry to {@code parent_record_ids}, creating the array if absent. */
+	public SignedAssertionFactory withParent(String producerId, String recordId, String relationshipType) {
+		JsonNode existing = root.get("parent_record_ids");
+		com.fasterxml.jackson.databind.node.ArrayNode parents = existing != null && existing.isArray()
+				? (com.fasterxml.jackson.databind.node.ArrayNode) existing
+				: root.putArray("parent_record_ids");
+		parents.addObject().put("producer_id", producerId).put("record_id", recordId).put("relationship_type",
+				relationshipType);
+		return this;
 	}
 
 	public SignedAssertionFactory producerInstanceId(String producerInstanceId) {

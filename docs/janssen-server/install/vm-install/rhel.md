@@ -172,7 +172,7 @@ If you have selected Casa during installation you can access Casa using url``` h
 
 To enable communication with Janssen Server over TLS (https) in a production
 environment, Janssen Server needs details about CA certificate. Update the
-HTTPS cofiguration file `https_jans.conf` as shown below:
+HTTPS configuration file `https_jans.conf` as shown below:
 
 !!! Note
     Want to use `Let's Encrypt` to get a certificate? Follow [this guide](../../../contribute/developer-faq.md#how-to-get-certificate-from-lets-encrypt).
@@ -203,7 +203,7 @@ Uninstall process involves two steps and removes all the Janssen Server componen
 !!! Note
 For removal of the attached persistence store, please refer to [this note](../install-faq.md#does-the-janssen-server-uninstall-process-remove-the-data-store-as-well).
 
-1. Delete files installed by Janssen
+1. Delete files installed by Janssen Server
 1. Remove and purge the `jans` package
 
 - Use the command below to uninstall the Janssen Server

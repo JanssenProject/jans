@@ -4,8 +4,9 @@
 // Copyright (c) 2024, Gluu, Inc.
 
 use super::{BootstrapConfigLoadingError, BootstrapConfigRaw};
+use crate::common::MAX_TTL_SECS;
 use crate::log::LogLevel;
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use std::time::Duration;
 use url::Url;
 
@@ -39,8 +40,8 @@ pub enum LogTypeConfig {
 #[derive(Debug, Copy, Clone, PartialEq, Serialize, Deserialize)]
 pub struct MemoryLogConfig {
     /// `CEDARLING_LOG_TTL` in [bootstrap properties](https://github.com/JanssenProject/jans/wiki/Cedarling-Nativity-Plan#bootstrap-properties) documentation.
-    /// The maximum time to live (in seconds) of the log entries.
-    pub log_ttl: u64,
+    /// The time to live of the log entries.
+    pub log_ttl: LogTtl,
 
     /// `CEDARLING_LOG_MAX_ITEMS` in [bootstrap properties](https://github.com/JanssenProject/jans/wiki/Cedarling-Nativity-Plan#bootstrap-properties) documentation.
     /// The maximum number of log entries to keep in memory.
@@ -49,6 +50,39 @@ pub struct MemoryLogConfig {
     /// `CEDARLING_LOG_MAX_ITEM_SIZE` in [bootstrap properties](https://github.com/JanssenProject/jans/wiki/Cedarling-Nativity-Plan#bootstrap-properties) documentation.
     /// The maximum size of a log entry in bytes.
     pub max_item_size: Option<usize>,
+}
+
+/// Time to live of memory log entries, at least 1 second.
+///
+/// Values above 10 years are capped to 10 years: that is "forever" for logs,
+/// and keeps the expiry time of an entry from overflowing.
+#[derive(Debug, Copy, Clone, PartialEq, Eq)]
+pub struct LogTtl(chrono::Duration);
+
+impl LogTtl {
+    /// Creates a TTL of `secs` seconds. `0` is raised to 1 second, and values
+    /// above 10 years are capped to 10 years.
+    #[must_use]
+    pub fn from_secs(secs: u64) -> Self {
+        let secs = i64::try_from(secs).map_or(MAX_TTL_SECS, |secs| secs.clamp(1, MAX_TTL_SECS));
+        Self(chrono::Duration::seconds(secs))
+    }
+
+    pub(crate) fn as_duration(self) -> chrono::Duration {
+        self.0
+    }
+}
+
+impl Serialize for LogTtl {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.serialize_i64(self.0.num_seconds())
+    }
+}
+
+impl<'de> Deserialize<'de> for LogTtl {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        u64::deserialize(deserializer).map(Self::from_secs)
+    }
 }
 
 /// Mode for stdout logging.
@@ -182,4 +216,63 @@ pub struct MemoryLogConfigRaw {
     pub max_item_size: Option<usize>,
     /// Max items
     pub max_items: Option<usize>,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use test_utils::assert_eq;
+
+    #[test]
+    fn log_ttl_is_kept_between_one_second_and_ten_years() {
+        let ten_years = chrono::Duration::seconds(MAX_TTL_SECS);
+        let max_secs = u64::try_from(MAX_TTL_SECS).expect("MAX_TTL_SECS is positive");
+
+        assert_eq!(
+            LogTtl::from_secs(u64::MAX).as_duration(),
+            ten_years,
+            "u64::MAX should be capped to 10 years"
+        );
+        assert_eq!(
+            LogTtl::from_secs(max_secs + 1).as_duration(),
+            ten_years,
+            "a TTL just above 10 years should be capped to 10 years"
+        );
+        assert_eq!(
+            LogTtl::from_secs(max_secs).as_duration(),
+            ten_years,
+            "a TTL of exactly 10 years should be kept"
+        );
+        assert_eq!(
+            LogTtl::from_secs(1).as_duration(),
+            chrono::Duration::seconds(1),
+            "a TTL of 1 second should be kept"
+        );
+        assert_eq!(
+            LogTtl::from_secs(0).as_duration(),
+            chrono::Duration::seconds(1),
+            "a TTL of 0 should be raised to 1 second"
+        );
+    }
+
+    #[test]
+    fn log_ttl_serializes_as_seconds() {
+        assert_eq!(
+            serde_json::to_value(LogTtl::from_secs(86_400)).expect("LogTtl should serialize"),
+            serde_json::json!(86_400),
+            "LogTtl should serialize as a number of seconds"
+        );
+        assert_eq!(
+            serde_json::from_value::<LogTtl>(serde_json::json!(u64::MAX))
+                .expect("u64::MAX should deserialize"),
+            LogTtl::from_secs(u64::MAX),
+            "a deserialized TTL should be capped like LogTtl::from_secs"
+        );
+        assert_eq!(
+            serde_json::from_value::<LogTtl>(serde_json::json!(0))
+                .expect("a TTL of 0 should deserialize"),
+            LogTtl::from_secs(1),
+            "a deserialized TTL of 0 should be raised to 1 second"
+        );
+    }
 }

@@ -88,7 +88,7 @@ At least one programming language should be supported by an engine. This feature
 
 ### Routines lookup
 
-Engines should define a clear mechanism to lookup the specific routine to be invoked when using the `Call` directive.
+Engines should define a clear mechanism to look up the specific routine to be invoked when using the `Call` directive.
 
 Actually, the syntax of `Call` fits well into an object-oriented style. The table bellow illustrates this fact:
 
@@ -111,4 +111,4 @@ The same analysis has to be done in the other direction: from the target languag
 
 ### Other considerations
 
-Engine implementers may consider to offer the ability for developers to supply routines without the need of engine restarts. This aims for an agile development experience.
+Engine implementers may consider offering the ability for developers to supply routines without the need of engine restarts. This aims for an agile development experience.

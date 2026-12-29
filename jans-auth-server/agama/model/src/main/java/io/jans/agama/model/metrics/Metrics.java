@@ -10,7 +10,7 @@ This is how an instance of this class looks like when serialized to json:
 {
   "f": { "007": "co.acme.flow", "666": "io.jans.dummyAuth", ... },  <-- flow qualified names indexed by hash of name 
   "p": { "0012": "/dir/template.ftl", "9876": "/path/to/form.ftl" },  <-- paths to templates indexed by hash
-  "e": { "1234": { "Number format exception: blah": 2 }, "4321": { "Fatal NPE": 1 } }, <-- relevant message errors and their frequencies indexed by hash of message
+  "e": { "1234": "Number format exception: blah", "4321": "Fatal NPE" }, <-- relevant message errors indexed by hash of message
   "d": {
     "007": { ... }, <-- flow name hash coupled with the serialization of a FlowMetrics object
     "666": { ... }    

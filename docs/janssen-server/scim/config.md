@@ -63,7 +63,7 @@ You can modify the configuration in place by editing the fields of your interest
 
 ## SCIM Operations Guide using CLI, TUI and API
 
-SCIM operations support mutiple options. Please check out this [documentation](../config-guide/scim-config/user-config.md) for guidelines of scim operations.
+SCIM operations support multiple options. Please check out this [documentation](../config-guide/scim-config/user-config.md) for guidelines of scim operations.
 
 ## When will changes take effect?
 

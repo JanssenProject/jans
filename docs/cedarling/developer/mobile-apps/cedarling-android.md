@@ -25,7 +25,7 @@ Cedarling UniFFI binding exposes its `init`, `authz` and `log` interfaces to dif
     ```
     Use `make android BUILD_TYPE=release` or `make android BUILD_TYPE=debug` to build in `release` or `debug` mode. If `BUILD_TYPE` is not specified, the `release` profile is used by default.
   
-3. We have included a sample Android app using Cedarling UniFFI binding for making authorisation decisions. Open the `./bindings/cedarling_uniffi/androidApp` project on Android Studio.
+3. We have included a sample Android app using Cedarling UniFFI binding for making authorization decisions. Open the `./bindings/cedarling_uniffi/androidApp` project on Android Studio.
 
 4. Press ctrl key twice on Android Studio to open Run Anything dialog.
 

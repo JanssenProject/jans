@@ -3,7 +3,31 @@
 //
 // Copyright (c) 2024, Gluu, Inc.
 
+use chrono::Duration;
+
 use super::*;
+
+impl ItemSize for String {
+    fn item_size(&self) -> usize {
+        self.len()
+    }
+}
+
+fn expiry_in(ttl: Duration) -> ExpiresAt {
+    ExpiresAt::after(Utc::now(), ttl).expect("a positive TTL")
+}
+
+/// Far enough ahead that no test outlives it.
+fn later() -> ExpiresAt {
+    expiry_in(Duration::minutes(5))
+}
+
+impl<M: Map<T>, T> SparKV<M, T> {
+    /// For tests outside sparkv that check the expiry a user stored.
+    pub(crate) fn expiry_of(&self, key: &str) -> Option<ExpiresAt> {
+        Some(self.get_item(key)?.expired_at)
+    }
+}
 
 macro_rules! sparkv_tests {
     ($sparkv_type:ty) => {
@@ -15,10 +39,6 @@ macro_rules! sparkv_tests {
                 "default max_items should be 10_000"
             );
             assert_eq!(
-                config.max_item_size, 500_000,
-                "default max_item_size should be 500_000"
-            );
-            assert_eq!(
                 config.max_ttl,
                 Duration::seconds(60 * 60),
                 "default max_ttl should be 1 hour"
@@ -28,7 +48,7 @@ macro_rules! sparkv_tests {
         #[test]
         fn test_sparkv_new_with_config() {
             let config: Config = Config::new();
-            let sparkv = <$sparkv_type>::with_config(config);
+            let sparkv = <$sparkv_type>::new(config);
             assert_eq!(
                 sparkv.config, config,
                 "sparkv should use the provided config"
@@ -37,11 +57,11 @@ macro_rules! sparkv_tests {
 
         #[test]
         fn test_len_is_empty() {
-            let mut sparkv = <$sparkv_type>::new();
+            let mut sparkv = <$sparkv_type>::default();
             assert_eq!(sparkv.len(), 0, "new sparkv should have length 0");
             assert!(sparkv.is_empty(), "new sparkv should be empty");
 
-            _ = sparkv.set("keyA", "value".to_string(), &[]);
+            _ = sparkv.set("keyA", "value".to_string(), later(), Vec::new());
             assert_eq!(sparkv.len(), 1, "after insert, length should be 1");
             assert!(
                 !sparkv.is_empty(),
@@ -51,8 +71,8 @@ macro_rules! sparkv_tests {
 
         #[test]
         fn test_set_get() {
-            let mut sparkv = <$sparkv_type>::new();
-            _ = sparkv.set("keyA", "value".into(), &[]);
+            let mut sparkv = <$sparkv_type>::default();
+            _ = sparkv.set("keyA", "value".into(), later(), Vec::new());
             assert_eq!(
                 sparkv.get("keyA"),
                 Some(&String::from("value")),
@@ -61,7 +81,7 @@ macro_rules! sparkv_tests {
             assert_eq!(sparkv.expiries.len(), 1, "should have one expiry entry");
 
             // Overwrite the value
-            _ = sparkv.set("keyA", "value2".into(), &[]);
+            _ = sparkv.set("keyA", "value2".into(), later(), Vec::new());
             assert_eq!(
                 sparkv.get("keyA"),
                 Some(&String::from("value2")),
@@ -69,8 +89,8 @@ macro_rules! sparkv_tests {
             );
             assert_eq!(
                 sparkv.expiries.len(),
-                2,
-                "overwriting adds a new expiry entry"
+                1,
+                "an overwrite should replace the key's expiry"
             );
 
             assert!(
@@ -81,8 +101,8 @@ macro_rules! sparkv_tests {
 
         #[test]
         fn test_get_item() {
-            let mut sparkv = <$sparkv_type>::new();
-            let item = KvEntry::new("keyARaw", "value99".to_string(), Duration::seconds(1));
+            let mut sparkv = <$sparkv_type>::default();
+            let item = KvEntry::new("keyARaw", "value99".to_string(), later(), Vec::new());
             sparkv.data.insert(item.key.clone(), item);
             let get_result = sparkv.get_item("keyARaw");
             let unwrapped = get_result.unwrap();
@@ -106,10 +126,15 @@ macro_rules! sparkv_tests {
 
         #[test]
         fn test_get_item_return_none_if_expired() {
-            let mut sparkv = <$sparkv_type>::new();
+            let mut sparkv = <$sparkv_type>::default();
             // Use milliseconds instead of microseconds for more reliable timing
             let val = "value".to_string();
-            _ = sparkv.set_with_ttl("key", val, Duration::milliseconds(10), &[]);
+            _ = sparkv.set(
+                "key",
+                val,
+                expiry_in(Duration::milliseconds(10)),
+                Vec::new(),
+            );
             assert_eq!(
                 sparkv.get("key"),
                 Some(&String::from("value")),
@@ -126,8 +151,8 @@ macro_rules! sparkv_tests {
             let mut config: Config = Config::new();
             config.max_items = 2;
 
-            let mut sparkv = <$sparkv_type>::with_config(config);
-            let mut set_result = sparkv.set("keyA", "value".to_string(), &[]);
+            let mut sparkv = <$sparkv_type>::new(config);
+            let mut set_result = sparkv.set("keyA", "value".to_string(), later(), Vec::new());
             set_result.expect("first insert should succeed within capacity");
             assert_eq!(
                 sparkv.get("keyA"),
@@ -135,10 +160,10 @@ macro_rules! sparkv_tests {
                 "first value should be stored"
             );
 
-            set_result = sparkv.set("keyB", "value2".to_string(), &[]);
+            set_result = sparkv.set("keyB", "value2".to_string(), later(), Vec::new());
             set_result.expect("second insert should succeed within capacity");
 
-            set_result = sparkv.set("keyC", "value3".to_string(), &[]);
+            set_result = sparkv.set("keyC", "value3".to_string(), later(), Vec::new());
             assert_eq!(
                 set_result.unwrap_err(),
                 Error::CapacityExceeded,
@@ -150,7 +175,7 @@ macro_rules! sparkv_tests {
             );
 
             // Overwrite existing key should not err
-            set_result = sparkv.set("keyB", "newValue1234".to_string(), &[]);
+            set_result = sparkv.set("keyB", "newValue1234".to_string(), later(), Vec::new());
             set_result.expect("overwriting existing key should succeed even at capacity");
             assert_eq!(
                 sparkv.get("keyB"),
@@ -160,50 +185,43 @@ macro_rules! sparkv_tests {
         }
 
         #[test]
-        fn memsize_item_capacity_exceeded() {
-            let value: String = "jay".into();
-
-            let mut config: Config = Config::new();
-            config.max_item_size = std::mem::size_of_val(&value) / 2;
-            let mut sparkv = <$sparkv_type>::with_config(config);
-
-            let error = sparkv.set("blue", value, &[]);
-            assert_eq!(
-                error,
-                Err(Error::ItemSizeExceeded),
-                "item exceeding max_item_size should error"
-            );
-        }
-
-        #[test]
-        fn custom_item_capacity_exceeded() {
-            let mut config: Config = Config::new();
-            config.max_item_size = 20;
-            let mut sparkv =
-                <$sparkv_type>::with_config_and_sizer(config, Some(|s: &String| s.len()));
+        fn max_item_size_refuses_only_values_over_it() {
+            let max = NonZeroUsize::new(20).expect("20 is not zero");
+            let mut sparkv = <$sparkv_type>::with_max_item_size(Config::new(), max);
 
             assert_eq!(
                 Ok(()),
-                sparkv.set("short", "value".to_string(), &[]),
-                "short value should succeed"
+                sparkv.set("exact", "x".repeat(20), later(), Vec::new()),
+                "a value of exactly max_item_size should be stored"
             );
             assert_eq!(
                 Err(Error::ItemSizeExceeded),
                 sparkv.set(
                     "long",
                     "This is a value that exceeds 20 characters".to_string(),
-                    &[]
+                    later(),
+                    Vec::new()
                 ),
                 "long value exceeding max_item_size should fail"
             );
         }
 
         #[test]
-        fn test_set_with_ttl() {
-            let mut sparkv = <$sparkv_type>::new();
-            _ = sparkv.set("longest", "value".into(), &[]);
-            _ = sparkv.set_with_ttl("longer", "value".into(), Duration::seconds(2), &[]);
-            _ = sparkv.set_with_ttl("shorter", "value".into(), Duration::seconds(1), &[]);
+        fn test_set_with_expiry() {
+            let mut sparkv = <$sparkv_type>::default();
+            _ = sparkv.set("longest", "value".into(), later(), Vec::new());
+            _ = sparkv.set(
+                "longer",
+                "value".into(),
+                expiry_in(Duration::seconds(2)),
+                Vec::new(),
+            );
+            _ = sparkv.set(
+                "shorter",
+                "value".into(),
+                expiry_in(Duration::seconds(1)),
+                Vec::new(),
+            );
 
             assert_eq!(
                 sparkv.get("longer"),
@@ -223,7 +241,7 @@ macro_rules! sparkv_tests {
             assert!(
                 sparkv.get_item("longest").unwrap().expired_at
                     > sparkv.get_item("longer").unwrap().expired_at,
-                "default-TTL item should have later expiry than shorter TTL item"
+                "a 5-minute item should have later expiry than shorter TTL item"
             );
         }
 
@@ -231,38 +249,41 @@ macro_rules! sparkv_tests {
         fn test_ensure_max_ttl() {
             let mut config: Config = Config::new();
             config.max_ttl = Duration::seconds(3600);
-            config.default_ttl = Duration::seconds(5000);
-            let mut sparkv = <$sparkv_type>::with_config(config);
+            let mut sparkv = <$sparkv_type>::new(config);
 
-            let set_result_long_def =
-                sparkv.set("default is longer than max", "should fail".to_string(), &[]);
-            assert_eq!(
-                set_result_long_def.unwrap_err(),
-                Error::TTLTooLong,
-                "default TTL longer than max_ttl should fail"
+            let set_result_ok = sparkv.set(
+                "shorter",
+                "ok".into(),
+                expiry_in(Duration::seconds(3599)),
+                Vec::new(),
             );
-
-            let set_result_ok =
-                sparkv.set_with_ttl("shorter", "ok".into(), Duration::seconds(3599), &[]);
             set_result_ok.expect("TTL within max should succeed");
 
-            let set_result_ok_2 =
-                sparkv.set_with_ttl("exact", "ok".into(), Duration::seconds(3600), &[]);
+            let set_result_ok_2 = sparkv.set(
+                "exact",
+                "ok".into(),
+                expiry_in(Duration::seconds(3600)),
+                Vec::new(),
+            );
             set_result_ok_2.expect("TTL equal to max should succeed");
 
-            let set_result_not_ok =
-                sparkv.set_with_ttl("not", "not ok".into(), Duration::seconds(33601), &[]);
+            let set_result_not_ok = sparkv.set(
+                "not",
+                "not ok".into(),
+                expiry_in(Duration::seconds(3600) + Duration::nanoseconds(1)),
+                Vec::new(),
+            );
             assert_eq!(
                 set_result_not_ok.unwrap_err(),
-                Error::TTLTooLong,
-                "TTL exceeding max should fail"
+                Error::TtlTooLong,
+                "a TTL one tick over max should fail"
             );
         }
 
         #[test]
         fn test_delete() {
-            let mut sparkv = <$sparkv_type>::new();
-            _ = sparkv.set("keyA", "value".to_string(), &[]);
+            let mut sparkv = <$sparkv_type>::default();
+            _ = sparkv.set("keyA", "value".to_string(), later(), Vec::new());
             assert_eq!(
                 sparkv.get("keyA"),
                 Some(&String::from("value")),
@@ -270,7 +291,7 @@ macro_rules! sparkv_tests {
             );
             assert_eq!(sparkv.expiries.len(), 1, "should have one expiry entry");
 
-            let deleted_value = sparkv.pop("keyA");
+            let deleted_value = sparkv.remove("keyA");
             assert_eq!(
                 deleted_value,
                 Some(String::from("value")),
@@ -280,17 +301,36 @@ macro_rules! sparkv_tests {
                 sparkv.get("keyA").is_none(),
                 "keyA should be gone after pop"
             );
-            assert_eq!(sparkv.expiries.len(), 1, "pop does not remove expiry entry");
+            assert_eq!(
+                sparkv.expiries.len(),
+                0,
+                "pop should remove the key's expiry"
+            );
         }
 
         #[test]
         fn test_clear_expired() {
             let mut config: Config = Config::new();
             config.auto_clear_expired = false;
-            let mut sparkv = <$sparkv_type>::with_config(config);
-            _ = sparkv.set_with_ttl("not-yet-expired", "v".into(), Duration::seconds(90), &[]);
-            _ = sparkv.set_with_ttl("expiring", "value".into(), Duration::milliseconds(10), &[]);
-            _ = sparkv.set_with_ttl("not-expired", "value".into(), Duration::seconds(60), &[]);
+            let mut sparkv = <$sparkv_type>::new(config);
+            _ = sparkv.set(
+                "not-yet-expired",
+                "v".into(),
+                expiry_in(Duration::seconds(90)),
+                Vec::new(),
+            );
+            _ = sparkv.set(
+                "expiring",
+                "value".into(),
+                expiry_in(Duration::milliseconds(10)),
+                Vec::new(),
+            );
+            _ = sparkv.set(
+                "not-expired",
+                "value".into(),
+                expiry_in(Duration::seconds(60)),
+                Vec::new(),
+            );
             std::thread::sleep(std::time::Duration::from_millis(20));
             assert_eq!(
                 sparkv.len(),
@@ -320,15 +360,30 @@ macro_rules! sparkv_tests {
         fn test_clear_expired_with_overwritten_key() {
             let mut config: Config = Config::new();
             config.auto_clear_expired = false;
-            let mut sparkv = <$sparkv_type>::with_config(config);
-            _ = sparkv.set_with_ttl("no-longer", "value".into(), Duration::milliseconds(10), &[]);
-            _ = sparkv.set_with_ttl("no-longer", "v".into(), Duration::seconds(90), &[]);
-            _ = sparkv.set_with_ttl("not-expired", "value".into(), Duration::seconds(60), &[]);
+            let mut sparkv = <$sparkv_type>::new(config);
+            _ = sparkv.set(
+                "no-longer",
+                "value".into(),
+                expiry_in(Duration::milliseconds(10)),
+                Vec::new(),
+            );
+            _ = sparkv.set(
+                "no-longer",
+                "v".into(),
+                expiry_in(Duration::seconds(90)),
+                Vec::new(),
+            );
+            _ = sparkv.set(
+                "not-expired",
+                "value".into(),
+                expiry_in(Duration::seconds(60)),
+                Vec::new(),
+            );
             std::thread::sleep(std::time::Duration::from_millis(20));
             assert_eq!(
                 sparkv.expiries.len(),
-                3,
-                "overwriting key does not remove old expiry"
+                2,
+                "overwriting a key should replace its old expiry"
             );
             assert_eq!(sparkv.len(), 2, "should have 2 unique keys");
 
@@ -340,7 +395,7 @@ macro_rules! sparkv_tests {
             assert_eq!(
                 sparkv.expiries.len(),
                 2,
-                "stale expiry entry should be removed"
+                "both live keys should keep their expiry"
             );
             assert_eq!(sparkv.len(), 2, "items should not be deleted");
         }
@@ -349,12 +404,12 @@ macro_rules! sparkv_tests {
         fn test_capacity_disabled() {
             let mut config: Config = Config::new();
             config.max_items = 0; // disabled
-            let mut sparkv = <$sparkv_type>::with_config(config);
+            let mut sparkv = <$sparkv_type>::new(config);
 
             // Should be able to add unlimited items
             for i in 0..1000 {
                 sparkv
-                    .set(&format!("key{i}"), format!("value{i}"), &[])
+                    .set(&format!("key{i}"), format!("value{i}"), later(), Vec::new())
                     .unwrap();
             }
             assert_eq!(
@@ -365,38 +420,53 @@ macro_rules! sparkv_tests {
         }
 
         #[test]
-        fn test_item_size_disabled() {
-            let mut config: Config = Config::new();
-            config.max_item_size = 0; // disabled
-            let mut sparkv = <$sparkv_type>::with_config(config);
+        fn new_has_no_item_size_limit() {
+            let mut sparkv = <$sparkv_type>::new(Config::new());
 
-            // Should be able to add any size
-            sparkv.set("huge", "a".repeat(1_000_000), &[]).unwrap();
-            assert_eq!(
-                sparkv.len(),
-                1,
-                "should be able to add oversized item when item size limit is disabled"
-            );
+            sparkv
+                .set("huge", "a".repeat(1_000_000), later(), Vec::new())
+                .expect("a store built with `new` should take a value of any size");
+            assert_eq!(sparkv.len(), 1, "the huge value should be stored");
         }
 
         #[test]
         fn test_clear_expired_with_auto_clear_expired_enabled() {
             let mut config: Config = Config::new();
             config.auto_clear_expired = true; // explicitly setting it to true
-            let mut sparkv = <$sparkv_type>::with_config(config);
-            _ = sparkv.set_with_ttl("no-longer", "value".into(), Duration::milliseconds(10), &[]);
-            _ = sparkv.set_with_ttl("no-longer", "v".into(), Duration::seconds(90), &[]);
+            let mut sparkv = <$sparkv_type>::new(config);
+            _ = sparkv.set(
+                "no-longer",
+                "value".into(),
+                expiry_in(Duration::milliseconds(10)),
+                Vec::new(),
+            );
+            _ = sparkv.set(
+                "no-longer",
+                "v".into(),
+                expiry_in(Duration::seconds(90)),
+                Vec::new(),
+            );
             std::thread::sleep(std::time::Duration::from_millis(20));
-            _ = sparkv.set_with_ttl("not-expired", "value".into(), Duration::seconds(60), &[]);
+            _ = sparkv.set(
+                "not-expired",
+                "value".into(),
+                expiry_in(Duration::seconds(60)),
+                Vec::new(),
+            );
             assert_eq!(
                 sparkv.expiries.len(),
                 2,
-                "auto clear should remove expired expiry entry"
+                "the overwrite should have replaced the expiring entry"
             );
             assert_eq!(sparkv.len(), 2, "should have 2 items after auto clear");
 
             // auto clear 2
-            _ = sparkv.set_with_ttl("new-", "value".into(), Duration::seconds(60), &[]);
+            _ = sparkv.set(
+                "new-",
+                "value".into(),
+                expiry_in(Duration::seconds(60)),
+                Vec::new(),
+            );
             assert_eq!(
                 sparkv.expiries.len(),
                 3,
@@ -407,13 +477,23 @@ macro_rules! sparkv_tests {
 
         #[test]
         fn iterator() {
-            let mut sparkv = <$sparkv_type>::new();
-            sparkv.set("this", "town".into(), &[]).unwrap();
-            sparkv.set("woo", "oooo".into(), &[]).unwrap();
-            sparkv.set("is", "coming".into(), &[]).unwrap();
-            sparkv.set("like", "a".into(), &[]).unwrap();
-            sparkv.set("ghost", "town".into(), &[]).unwrap();
-            sparkv.set("oh", "yeah".into(), &[]).unwrap();
+            let mut sparkv = <$sparkv_type>::default();
+            sparkv
+                .set("this", "town".into(), later(), Vec::new())
+                .unwrap();
+            sparkv
+                .set("woo", "oooo".into(), later(), Vec::new())
+                .unwrap();
+            sparkv
+                .set("is", "coming".into(), later(), Vec::new())
+                .unwrap();
+            sparkv.set("like", "a".into(), later(), Vec::new()).unwrap();
+            sparkv
+                .set("ghost", "town".into(), later(), Vec::new())
+                .unwrap();
+            sparkv
+                .set("oh", "yeah".into(), later(), Vec::new())
+                .unwrap();
 
             let iter = sparkv.iter();
             assert!(!sparkv.is_empty(), "sparkv should be not empty");
@@ -423,12 +503,13 @@ macro_rules! sparkv_tests {
                 "ghost value should be correct"
             );
 
-            let mut pairs: Vec<_> = iter.collect();
-            pairs.sort_by(|(k1, _), (k2, _)| k1.cmp(k2));
-            let (keys, values): (Vec<_>, Vec<_>) = pairs.into_iter().unzip();
+            let mut entries: Vec<_> = iter.collect();
+            entries.sort_by(|a, b| a.key.cmp(&b.key));
+            let keys: Vec<&str> = entries.iter().map(|entry| entry.key.as_ref()).collect();
+            let values: Vec<&str> = entries.iter().map(|entry| entry.value.as_ref()).collect();
             assert_eq!(
                 keys,
-                vec!["ghost", "is", "like", "oh", "this", "woo"],
+                ["ghost", "is", "like", "oh", "this", "woo"],
                 "iterator should return sorted keys"
             );
             assert_eq!(
@@ -440,23 +521,34 @@ macro_rules! sparkv_tests {
 
         #[test]
         fn drain() {
-            let mut sparkv = <$sparkv_type>::new();
-            sparkv.set("this", "town".into(), &[]).unwrap();
-            sparkv.set("woo", "oooo".into(), &[]).unwrap();
-            sparkv.set("is", "coming".into(), &[]).unwrap();
-            sparkv.set("like", "a".into(), &[]).unwrap();
-            sparkv.set("ghost", "town".into(), &[]).unwrap();
-            sparkv.set("oh", "yeah".into(), &[]).unwrap();
+            let mut sparkv = <$sparkv_type>::default();
+            sparkv
+                .set("this", "town".into(), later(), Vec::new())
+                .unwrap();
+            sparkv
+                .set("woo", "oooo".into(), later(), Vec::new())
+                .unwrap();
+            sparkv
+                .set("is", "coming".into(), later(), Vec::new())
+                .unwrap();
+            sparkv.set("like", "a".into(), later(), Vec::new()).unwrap();
+            sparkv
+                .set("ghost", "town".into(), later(), Vec::new())
+                .unwrap();
+            sparkv
+                .set("oh", "yeah".into(), later(), Vec::new())
+                .unwrap();
 
             let iter = sparkv.drain();
             assert!(sparkv.is_empty(), "sparkv should be empty");
 
-            let mut pairs: Vec<_> = iter.collect();
-            pairs.sort_by(|(k1, _), (k2, _)| k1.cmp(k2));
-            let (keys, values): (Vec<_>, Vec<_>) = pairs.into_iter().unzip();
+            let mut entries: Vec<_> = iter.collect();
+            entries.sort_by(|a, b| a.key.cmp(&b.key));
+            let keys: Vec<&str> = entries.iter().map(|entry| entry.key.as_ref()).collect();
+            let values: Vec<&str> = entries.iter().map(|entry| entry.value.as_ref()).collect();
             assert_eq!(
                 keys,
-                vec!["ghost", "is", "like", "oh", "this", "woo"],
+                ["ghost", "is", "like", "oh", "this", "woo"],
                 "drain should return sorted keys"
             );
             assert_eq!(
@@ -467,42 +559,60 @@ macro_rules! sparkv_tests {
         }
 
         #[test]
-        fn test_get_oldest_key_by_expiration() {
-            let mut sparkv = <$sparkv_type>::new();
+        fn earliest_expiry_is_first_in_the_expiry_set() {
+            let mut sparkv = <$sparkv_type>::default();
 
             // Add items with different TTLs
             sparkv
-                .set_with_ttl("short", "short_value".into(), Duration::seconds(1), &[])
+                .set(
+                    "short",
+                    "short_value".into(),
+                    expiry_in(Duration::seconds(1)),
+                    Vec::new(),
+                )
                 .unwrap();
             sparkv
-                .set_with_ttl("medium", "medium_value".into(), Duration::seconds(5), &[])
+                .set(
+                    "medium",
+                    "medium_value".into(),
+                    expiry_in(Duration::seconds(5)),
+                    Vec::new(),
+                )
                 .unwrap();
             sparkv
-                .set_with_ttl("long", "long_value".into(), Duration::seconds(10), &[])
+                .set(
+                    "long",
+                    "long_value".into(),
+                    expiry_in(Duration::seconds(10)),
+                    Vec::new(),
+                )
                 .unwrap();
 
-            // The oldest (earliest to expire) should be "short"
-            let oldest = sparkv.get_oldest_key_by_expiration();
-            assert!(oldest.is_some(), "should find oldest key by expiration");
             assert_eq!(
-                oldest.unwrap().key,
-                "short",
-                "shortest TTL key should be the oldest"
+                sparkv.expiries.first().map(|first| first.key.as_str()),
+                Some("short"),
+                "the shortest TTL should expire first"
             );
         }
 
         #[test]
         fn test_get_keys() {
-            let mut sparkv = <$sparkv_type>::new();
+            let mut sparkv = <$sparkv_type>::default();
             assert_eq!(
                 sparkv.get_keys(),
                 Vec::<String>::new(),
                 "empty sparkv should return empty keys"
             );
 
-            sparkv.set("key1", "value1".into(), &[]).unwrap();
-            sparkv.set("key2", "value2".into(), &[]).unwrap();
-            sparkv.set("key3", "value3".into(), &[]).unwrap();
+            sparkv
+                .set("key1", "value1".into(), later(), Vec::new())
+                .unwrap();
+            sparkv
+                .set("key2", "value2".into(), later(), Vec::new())
+                .unwrap();
+            sparkv
+                .set("key3", "value3".into(), later(), Vec::new())
+                .unwrap();
 
             let mut keys = sparkv.get_keys();
             keys.sort();
@@ -515,96 +625,43 @@ macro_rules! sparkv_tests {
         }
 
         #[test]
-        fn test_contains_key() {
-            let mut sparkv = <$sparkv_type>::new();
-
-            assert!(
-                !sparkv.contains_key("key1"),
-                "empty sparkv should not contain key1"
-            );
-
-            sparkv.set("key1", "value1".into(), &[]).unwrap();
-            assert!(
-                sparkv.contains_key("key1"),
-                "sparkv should contain key1 after insert"
-            );
-            assert!(
-                !sparkv.contains_key("key2"),
-                "sparkv should not contain uninserted key2"
-            );
-
-            sparkv.set("key2", "value2".into(), &[]).unwrap();
-            assert!(
-                sparkv.contains_key("key2"),
-                "sparkv should contain key2 after insert"
-            );
-
-            sparkv.pop("key1");
-            assert!(
-                !sparkv.contains_key("key1"),
-                "sparkv should not contain key1 after pop"
-            );
-            assert!(
-                sparkv.contains_key("key2"),
-                "sparkv should still contain key2"
-            );
-        }
-
-        #[test]
-        fn test_add_additional_index() {
-            let mut sparkv = <$sparkv_type>::new();
-
-            // Add item with initial index
-            sparkv
-                .set("key1", "value1".into(), &["index1".to_string()])
-                .unwrap();
-
-            // Add additional index
-            sparkv.add_additional_index("key1", "index2");
-
-            // Get by both indexes
-            let index1_results: Vec<_> = sparkv.get_by_index_key("index1").collect();
-            let index2_results: Vec<_> = sparkv.get_by_index_key("index2").collect();
-
-            assert_eq!(
-                index1_results,
-                vec![&"value1".to_string()],
-                "index1 should return value1"
-            );
-            assert_eq!(
-                index2_results,
-                vec![&"value1".to_string()],
-                "index2 should also return value1"
-            );
-
-            // Try to add index for non-existent key
-            sparkv.add_additional_index("non_existent", "index3");
-            let index3_results: Vec<_> = sparkv.get_by_index_key("index3").collect();
-            assert_eq!(
-                index3_results,
-                Vec::<&String>::new(),
-                "non-existent key should add no index entries"
-            );
-        }
-
-        #[test]
         fn test_get_by_index_key() {
-            let mut sparkv = <$sparkv_type>::new();
+            let mut sparkv = <$sparkv_type>::default();
 
             // Add items with same index
             sparkv
-                .set("key1", "value1".into(), &["common_index".to_string()])
+                .set(
+                    "key1",
+                    "value1".into(),
+                    later(),
+                    vec!["common_index".to_string()],
+                )
                 .unwrap();
             sparkv
-                .set("key2", "value2".into(), &["common_index".to_string()])
+                .set(
+                    "key2",
+                    "value2".into(),
+                    later(),
+                    vec!["common_index".to_string()],
+                )
                 .unwrap();
             sparkv
-                .set("key3", "value3".into(), &["common_index".to_string()])
+                .set(
+                    "key3",
+                    "value3".into(),
+                    later(),
+                    vec!["common_index".to_string()],
+                )
                 .unwrap();
 
             // Add item with different index
             sparkv
-                .set("key4", "value4".into(), &["other_index".to_string()])
+                .set(
+                    "key4",
+                    "value4".into(),
+                    later(),
+                    vec!["other_index".to_string()],
+                )
                 .unwrap();
 
             // Get by common index
@@ -646,20 +703,40 @@ macro_rules! sparkv_tests {
 
         #[test]
         fn test_remove_by_index() {
-            let mut sparkv = <$sparkv_type>::new();
+            let mut sparkv = <$sparkv_type>::default();
 
             // Add items with same index
             sparkv
-                .set("key1", "value1".into(), &["index_to_remove".to_string()])
+                .set(
+                    "key1",
+                    "value1".into(),
+                    later(),
+                    vec!["index_to_remove".to_string()],
+                )
                 .unwrap();
             sparkv
-                .set("key2", "value2".into(), &["index_to_remove".to_string()])
+                .set(
+                    "key2",
+                    "value2".into(),
+                    later(),
+                    vec!["index_to_remove".to_string()],
+                )
                 .unwrap();
             sparkv
-                .set("key3", "value3".into(), &["other_index".to_string()])
+                .set(
+                    "key3",
+                    "value3".into(),
+                    later(),
+                    vec!["other_index".to_string()],
+                )
                 .unwrap();
             sparkv
-                .set("key4", "value4".into(), &["index_to_remove".to_string()])
+                .set(
+                    "key4",
+                    "value4".into(),
+                    later(),
+                    vec!["index_to_remove".to_string()],
+                )
                 .unwrap();
 
             assert_eq!(sparkv.len(), 4, "should have 4 items before removal");
@@ -671,7 +748,7 @@ macro_rules! sparkv_tests {
 
             // Verify remaining item
             assert!(
-                sparkv.contains_key("key3"),
+                sparkv.get("key3").is_some(),
                 "key3 with different index should remain"
             );
             assert_eq!(
@@ -687,18 +764,92 @@ macro_rules! sparkv_tests {
         }
 
         #[test]
+        fn overwrite_replaces_the_index_keys() {
+            let mut sparkv = <$sparkv_type>::default();
+            sparkv
+                .set("k", "v1".into(), later(), vec!["tag_a".into()])
+                .expect("the first write should be stored");
+            sparkv
+                .set("k", "v2".into(), later(), vec!["tag_b".into()])
+                .expect("the overwrite should be stored");
+
+            assert!(
+                sparkv.get_by_index_key("tag_a").next().is_none(),
+                "the old index key should no longer find the entry"
+            );
+            assert_eq!(
+                sparkv.get_by_index_key("tag_b").collect::<Vec<_>>(),
+                [&"v2".to_string()],
+                "the new index key should find the new value"
+            );
+        }
+
+        #[test]
+        fn overwrite_with_the_same_index_key_keeps_it() {
+            let mut sparkv = <$sparkv_type>::default();
+            sparkv
+                .set("k", "v1".into(), later(), vec!["tag".into()])
+                .expect("the first write should be stored");
+            sparkv
+                .set("k", "v2".into(), later(), vec!["tag".into()])
+                .expect("the overwrite should be stored");
+
+            assert_eq!(
+                sparkv.get_by_index_key("tag").collect::<Vec<_>>(),
+                [&"v2".to_string()],
+                "an index key in both writes should still find the entry"
+            );
+            assert_eq!(
+                sparkv.remove_by_index("tag"),
+                1,
+                "the overwritten key should be removed once"
+            );
+            assert!(
+                sparkv.is_empty(),
+                "nothing should be left after the removal"
+            );
+        }
+
+        #[test]
+        fn primary_key_is_not_an_index_key() {
+            let mut sparkv = <$sparkv_type>::default();
+            sparkv
+                .set("tag", "primary".into(), later(), Vec::new())
+                .expect("the entry keyed `tag` should be stored");
+            sparkv
+                .set("other", "indexed".into(), later(), vec!["tag".into()])
+                .expect("the entry indexed under `tag` should be stored");
+
+            assert_eq!(
+                sparkv.get_by_index_key("tag").collect::<Vec<_>>(),
+                [&"indexed".to_string()],
+                "an index lookup should not find an entry by its primary key"
+            );
+            assert_eq!(
+                sparkv.remove_by_index("tag"),
+                1,
+                "only the entry indexed under `tag` should be removed"
+            );
+            assert_eq!(
+                sparkv.get("tag"),
+                Some(&"primary".to_string()),
+                "the entry keyed `tag` should stay"
+            );
+        }
+
+        #[test]
         fn test_clear() {
-            let mut sparkv = <$sparkv_type>::new();
+            let mut sparkv = <$sparkv_type>::default();
 
             // Add items
             sparkv
-                .set("key1", "value1".into(), &["index1".to_string()])
+                .set("key1", "value1".into(), later(), vec!["index1".to_string()])
                 .unwrap();
             sparkv
-                .set("key2", "value2".into(), &["index2".to_string()])
+                .set("key2", "value2".into(), later(), vec!["index2".to_string()])
                 .unwrap();
             sparkv
-                .set("key3", "value3".into(), &["index3".to_string()])
+                .set("key3", "value3".into(), later(), vec!["index3".to_string()])
                 .unwrap();
 
             assert_eq!(sparkv.len(), 3, "should have 3 items before clear");
@@ -733,15 +884,11 @@ macro_rules! sparkv_tests {
                 sparkv.config.max_items, 10_000,
                 "default config should have 10_000 max_items"
             );
-            assert_eq!(
-                sparkv.config.max_item_size, 500_000,
-                "default config should have 500_000 max_item_size"
-            );
         }
 
         #[test]
         fn test_set_with_index_keys() {
-            let mut sparkv = <$sparkv_type>::new();
+            let mut sparkv = <$sparkv_type>::default();
 
             // Set with multiple index keys
             let index_keys = vec![
@@ -749,7 +896,9 @@ macro_rules! sparkv_tests {
                 "index2".to_string(),
                 "index3".to_string(),
             ];
-            sparkv.set("key1", "value1".into(), &index_keys).unwrap();
+            sparkv
+                .set("key1", "value1".into(), later(), index_keys)
+                .unwrap();
 
             // Verify all indexes work
             let index1_results: Vec<_> = sparkv.get_by_index_key("index1").collect();
@@ -779,55 +928,280 @@ macro_rules! sparkv_tests {
             config.max_items = 2;
             config.earliest_expiration_eviction = true;
 
-            let mut sparkv = <$sparkv_type>::with_config(config);
+            let mut sparkv = <$sparkv_type>::new(config);
 
             // Add first item with short TTL
             sparkv
-                .set_with_ttl("short", "short_value".into(), Duration::seconds(1), &[])
+                .set(
+                    "short",
+                    "short_value".into(),
+                    expiry_in(Duration::seconds(1)),
+                    Vec::new(),
+                )
                 .unwrap();
 
             // Add second item with longer TTL
             sparkv
-                .set_with_ttl("long", "long_value".into(), Duration::seconds(10), &[])
+                .set(
+                    "long",
+                    "long_value".into(),
+                    expiry_in(Duration::seconds(10)),
+                    Vec::new(),
+                )
                 .unwrap();
 
             assert_eq!(sparkv.len(), 2, "should have 2 items before eviction");
 
             // Try to add third item - should trigger eviction of earliest expiring item
             sparkv
-                .set_with_ttl("new", "new_value".into(), Duration::seconds(5), &[])
+                .set(
+                    "new",
+                    "new_value".into(),
+                    expiry_in(Duration::seconds(5)),
+                    Vec::new(),
+                )
                 .unwrap();
 
             // "short" should be evicted, "long" and "new" should remain
             assert_eq!(sparkv.len(), 2, "should still have 2 items after eviction");
             assert!(
-                !sparkv.contains_key("short"),
+                sparkv.get("short").is_none(),
                 "shortest TTL item should be evicted"
             );
-            assert!(sparkv.contains_key("long"), "long TTL item should remain");
-            assert!(sparkv.contains_key("new"), "new item should exist");
+            assert!(sparkv.get("long").is_some(), "long TTL item should remain");
+            assert!(sparkv.get("new").is_some(), "new item should exist");
         }
 
         #[test]
         fn test_auto_clear_with_expired_entry() {
             let mut config: Config = Config::new();
             config.auto_clear_expired = true;
-            let mut sparkv = <$sparkv_type>::with_config(config);
+            let mut sparkv = <$sparkv_type>::new(config);
 
             sparkv
-                .set_with_ttl("expired", "v".into(), Duration::milliseconds(10), &[])
+                .set(
+                    "expired",
+                    "v".into(),
+                    expiry_in(Duration::milliseconds(10)),
+                    Vec::new(),
+                )
                 .unwrap();
 
             std::thread::sleep(std::time::Duration::from_millis(20));
 
             // This should clear the expired entry without panicking/recursing
-            sparkv.set("other", "x".into(), &[]).unwrap();
+            sparkv
+                .set("other", "x".into(), later(), Vec::new())
+                .unwrap();
 
             assert!(
-                !sparkv.contains_key("expired"),
+                sparkv.get("expired").is_none(),
                 "expired entry should be auto-cleared"
             );
-            assert!(sparkv.contains_key("other"), "newly set entry should exist");
+            assert!(
+                sparkv.get("other").is_some(),
+                "newly set entry should exist"
+            );
+            assert_eq!(
+                sparkv.len(),
+                1,
+                "the expired entry should be purged from storage, not only hidden"
+            );
+        }
+
+        #[test]
+        fn one_expiry_per_stored_key() {
+            let mut sparkv = <$sparkv_type>::default();
+            for _ in 0..100 {
+                sparkv
+                    .set("same", "v".into(), later(), Vec::new())
+                    .expect("an overwrite should be stored");
+            }
+            for i in 0..100 {
+                let key = format!("gone{i}");
+                sparkv
+                    .set(&key, "v".into(), later(), Vec::new())
+                    .expect("the entry should be stored");
+                sparkv.remove(&key).expect("the entry should be removed");
+            }
+
+            assert_eq!(sparkv.len(), 1, "only the overwritten key should remain");
+            assert_eq!(
+                sparkv.expiries.len(),
+                1,
+                "overwrites and removals should leave no stale expiry"
+            );
+        }
+
+        #[test]
+        fn expired_write_is_refused_before_eviction() {
+            let config = Config {
+                max_items: 1,
+                earliest_expiration_eviction: true,
+                ..Config::new()
+            };
+            let mut sparkv = <$sparkv_type>::new(config);
+            sparkv
+                .set("live", "v".into(), later(), Vec::new())
+                .expect("the live entry should be stored");
+            let already_past =
+                ExpiresAt::after(Utc::now() - Duration::seconds(2), Duration::seconds(1))
+                    .expect("a positive TTL");
+
+            assert_eq!(
+                sparkv.set("dead", "v".into(), already_past, Vec::new()),
+                Err(Error::Expired),
+                "an expiry already past should be refused"
+            );
+            assert!(
+                sparkv.get("live").is_some(),
+                "the refused write should not evict a live entry"
+            );
+        }
+
+        #[test]
+        fn max_ttl_checks_the_requested_ttl_not_the_clock() {
+            let config = Config {
+                max_ttl: Duration::minutes(5),
+                ..Config::new()
+            };
+            let mut sparkv = <$sparkv_type>::new(config);
+            // Built from a reading 1 s ahead of `set`'s, as after the clock steps back.
+            let built_at = Utc::now() + Duration::seconds(1);
+            let at_max = ExpiresAt::after(built_at, config.max_ttl).expect("a positive TTL");
+            let over_max = ExpiresAt::after(Utc::now(), config.max_ttl + Duration::seconds(1))
+                .expect("a positive TTL");
+
+            sparkv
+                .set("at_max", "v".into(), at_max, Vec::new())
+                .expect("a TTL of exactly max_ttl should be stored");
+            assert_eq!(
+                sparkv.set("over_max", "v".into(), over_max, Vec::new()),
+                Err(Error::TtlTooLong),
+                "a TTL over max_ttl should be refused"
+            );
+        }
+
+        #[test]
+        fn overwrite_with_the_same_expiry_keeps_it() {
+            let mut sparkv = <$sparkv_type>::default();
+            let expired_at = later();
+            for value in ["v1", "v2"] {
+                sparkv
+                    .set("key", value.into(), expired_at, Vec::new())
+                    .expect("the write should be stored");
+            }
+
+            assert_eq!(
+                sparkv.expiries.first().map(|first| first.key.as_str()),
+                Some("key"),
+                "the overwrite should keep the key's expiry"
+            );
+        }
+
+        #[test]
+        fn get_mut_changes_the_value_and_keeps_the_entry() {
+            let mut sparkv = <$sparkv_type>::default();
+            let expired_at = later();
+            sparkv
+                .set("key", "old".into(), expired_at, vec!["tag".to_string()])
+                .expect("the entry should be stored");
+
+            *sparkv.get_mut("key").expect("a live entry can be changed") = "new".into();
+
+            let item = sparkv
+                .get_item("key")
+                .expect("the entry should still be live");
+            assert_eq!(item.value, "new", "the value should change in place");
+            assert_eq!(item.expired_at, expired_at, "the expiry should stay");
+            assert_eq!(
+                sparkv.get_by_index_key("tag").collect::<Vec<_>>(),
+                vec!["new"],
+                "the index key should still find the entry"
+            );
+            assert_eq!(
+                sparkv.get_mut("missing"),
+                None,
+                "a missing key has no value"
+            );
+        }
+
+        #[test]
+        fn expired_entry_is_not_read() {
+            let mut config: Config = Config::new();
+            config.auto_clear_expired = false;
+            let mut sparkv = <$sparkv_type>::new(config);
+            let tag = vec!["tag".to_string()];
+            sparkv
+                .set(
+                    "expired",
+                    "old".into(),
+                    expiry_in(Duration::milliseconds(10)),
+                    tag.clone(),
+                )
+                .expect("the expiring entry should be stored");
+            sparkv
+                .set("live", "new".into(), later(), tag)
+                .expect("the live entry should be stored");
+            std::thread::sleep(std::time::Duration::from_millis(20));
+
+            assert_eq!(sparkv.get("expired"), None, "get should skip it");
+            assert_eq!(sparkv.get_mut("expired"), None, "get_mut should skip it");
+            assert!(
+                sparkv.get_item("expired").is_none(),
+                "get_item should skip it"
+            );
+            assert_eq!(
+                sparkv.get_keys(),
+                vec!["live".to_string()],
+                "get_keys should skip it"
+            );
+            assert_eq!(
+                sparkv.iter().map(|entry| entry.key).collect::<Vec<_>>(),
+                vec!["live"],
+                "iter should skip it"
+            );
+            assert_eq!(
+                sparkv.get_by_index_key("tag").collect::<Vec<_>>(),
+                vec!["new"],
+                "get_by_index_key should skip it"
+            );
+            assert_eq!(
+                sparkv.len(),
+                2,
+                "len should count an expired entry until it is purged"
+            );
+            assert_eq!(
+                sparkv.drain().map(|entry| entry.key).collect::<Vec<_>>(),
+                vec!["live".to_string()],
+                "drain should skip it"
+            );
+        }
+
+        #[test]
+        fn overwriting_an_unpurged_expired_key_needs_no_capacity() {
+            let mut config: Config = Config::new();
+            config.max_items = 1;
+            config.auto_clear_expired = false;
+            let mut sparkv = <$sparkv_type>::new(config);
+            sparkv
+                .set(
+                    "key",
+                    "old".into(),
+                    expiry_in(Duration::milliseconds(10)),
+                    Vec::new(),
+                )
+                .expect("the first entry should be stored");
+            std::thread::sleep(std::time::Duration::from_millis(20));
+
+            sparkv
+                .set("key", "new".into(), later(), Vec::new())
+                .expect("an overwrite should not count against capacity");
+            assert_eq!(
+                sparkv.get("key"),
+                Some(&"new".to_string()),
+                "the new value is read"
+            );
         }
     };
 }
