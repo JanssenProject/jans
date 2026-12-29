@@ -38329,13 +38329,15 @@ One producer instance can own several chains at once: register each `producer_ch
 | `PRE_REGISTERED` (default) | A chain exists only after an administrator registers it. A record on an unregistered chain is rejected with `400 chain_not_registered`. |
 | `FIRST_OBSERVED` | A genesis record (`sequence_number` 1 with `prev_record_hash` set to the all-zero sentinel) on an unregistered chain registers the chain. Registration happens after the key, event-kind scope and signature checks succeeded, and before the record is stored. `registered_by` is the submitting client. Chains registered through the admin API keep working as before. |
 
+The mode applies to the whole Lock Server, across all evidence domains. With `FIRST_OBSERVED`, every allowed producer with a registered key can open chains without an administrator.
+
 In `FIRST_OBSERVED` mode:
 
 - A record that fails any admission check (schema, forwarding, key, key validity, event-kind scope, signature) never registers a chain.
 - Any other record on an unregistered chain is still rejected with `400 chain_not_registered`. This includes a producer that restarted mid-chain, or records that arrive out of order before the genesis record. Lock does not register a chain from a non-genesis record.
 - A genesis position without the sentinel, or the sentinel at a non-genesis position, is still `400 invalid_genesis`.
 - If two genesis records for one chain arrive at the same time, both are accepted: one registers the chain and the other finds it registered.
-- Changing the mode affects only later submissions. Lock does not change existing chain registrations.
+- Changing the mode affects only later submissions. Lock does not change existing chain registrations. After a switch back to `PRE_REGISTERED`, chains opened in `FIRST_OBSERVED` mode continue to accept records.
 
 The chain list shows how each chain came to exist in `genesis_kind`: `pre_registered_genesis` for chains registered through the admin API (and for chains stored before this field existed), or `first_observed_genesis` for chains opened by a genesis record. A `first_observed_genesis` chain only says that the first genesis record Lock saw for that chain opened it. It says nothing about earlier producer history, and Lock does not claim to hold a complete history of the chain.
 
@@ -69710,6 +69712,8 @@ If a requirement is not met or a TRACE property is invalid, Cedarling does not s
 
 Cedarling starts a new producer chain at every start, and Lock Server registers it from its first record only in `FIRST_OBSERVED` mode. Cedarling also registers a new client through DCR at every start, so the default evidence domain and producer list are simpler than a per-client `clientDomainBindings` entry.
 
+The Lock Server setting `chainRegistrationMode` controls who can open a producer chain: an administrator, or the producer with its first record. It affects every producer on that Lock Server, not one Cedarling instance. Read [Chain registration modes](../../janssen-server/lock/trace.md#chain-registration-modes) before you change it.
+
 To see why Lock Server refused a record, set `errorReasonEnabled: true` in Lock Server and restart it. Cedarling then logs the `reason` with the error.
 
 ## How records are sent
@@ -72465,6 +72469,8 @@ also implement `[Symbol.dispose]()` for runtimes with explicit resource
 management.
 
 ## Lock Server and TRACE in the browser
+
+The [runnable JavaScript TRACE examples](https://github.com/JanssenProject/jans/tree/main/jans-cedarling/bindings/cedarling_wasm/js/examples#trace) cover Node.js, browser bundlers, and a local Cloudflare Worker. They use temporary keys and a mock of Lock Server that runs in memory. Their README explains how to connect to a deployed Lock Server.
 
 In a browser, Cedarling reaches Lock Server and the Auth Server through the
 page's `fetch`, so the browser's rules apply to every request. Node.js and edge
