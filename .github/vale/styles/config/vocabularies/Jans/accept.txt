@@ -1,4 +1,5 @@
 OAuth 2.1
+[Aa]uthorize
 [Ff]or example
 [Ff]or instance
 [Ii]mplement
