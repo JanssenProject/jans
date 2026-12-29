@@ -20,7 +20,12 @@ let wasmReady: Promise<unknown> | null = null;
 let seenLogIds = new Set<string>();
 let traceCounters: Record<string, number> = {};
 
-const ensureWasm = () => (wasmReady ??= initWasm());
+
+const ensureWasm = () =>
+  (wasmReady ??= initWasm().catch((err) => {
+    wasmReady = null;
+    throw err;
+  }));
 
 const loadSavedConfig = (): Promise<CedarlingConfig | undefined> =>
   new Promise((resolve) =>

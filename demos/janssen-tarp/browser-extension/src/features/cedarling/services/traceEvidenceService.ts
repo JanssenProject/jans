@@ -198,6 +198,13 @@ const redactRequestTokens = (request: Record<string, unknown>): Record<string, u
   };
 };
 
+// Same ownership rule as removeOrphans in configDataCleanup.ts.
+const isConfigSaved = async (configId: string | undefined): Promise<boolean> => {
+  const { cedarlingConfig } = await localGet<Record<string, unknown>[]>(['cedarlingConfig']);
+  const configs = Array.isArray(cedarlingConfig) ? cedarlingConfig : [];
+  return configId === undefined ? configs.length > 0 : configs.some((config) => config?.id === configId);
+};
+
 const recordTraceEvidence = async (evidence: NewEvidence): Promise<void> => {
   const now = Date.now();
   const entry: TraceEvidence = {
@@ -211,6 +218,7 @@ const recordTraceEvidence = async (evidence: NewEvidence): Promise<void> => {
     fetch: { status: 'scheduled', fetchAfter: new Date(now + FETCH_DELAY_MINUTES * 60_000).toISOString() },
   };
   await withEvidenceLock(async () => {
+    if (!(await isConfigSaved(entry.configId))) return;
     await scheduleFetch(entry.id, Date.parse(entry.fetch.fetchAfter));
     await putEvidence(entry);
   });

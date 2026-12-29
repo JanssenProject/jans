@@ -87,7 +87,6 @@ export default function MultiIssuerAuthzForm({ data }: CedarlingMultiIssuerAuthz
       release = cedarling.release;
       instance = cedarling.instance;
       const { request, trace } = await withTraceOptions(cedarling.config, reqObj);
-      console.log(request)
       const result: MultiIssuerAuthorizeResult = await instance.authorizeMultiIssuer(JSON.stringify(request));
       setAuthzResult(result.jsonString());
       const status = collectTraceStatus(instance, cedarling.config, result.request_id, trace);
