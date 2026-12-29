@@ -10,6 +10,7 @@ use pyo3::prelude::*;
 use super::authorize_options::{self, AuthorizeOptions};
 use super::batch_item::BatchItem;
 use super::entity_data::EntityData;
+use crate::custom_policies::CustomPolicies;
 
 /// BatchAuthorizeUnsignedRequest
 /// =============================
@@ -23,6 +24,7 @@ use super::entity_data::EntityData;
 /// :param principal: Optional `EntityData` shared across every item.
 /// :param items: List of `BatchItem` objects, evaluated in input order.
 /// :param options: Optional `AuthorizeOptions`, e.g. a TRACE context.
+/// :param custom_policies: Optional `CustomPolicies` added to the store's for this request.
 ///
 /// Example
 /// -------
@@ -44,21 +46,26 @@ pub(crate) struct BatchAuthorizeUnsignedRequest {
     /// so mutating `req.options.trace` is discarded; assign new options instead.
     #[pyo3(get, set)]
     pub options: Option<AuthorizeOptions>,
+    /// Policies added to the store's for this request only.
+    #[pyo3(get, set)]
+    pub(crate) custom_policies: Option<CustomPolicies>,
 }
 
 #[pymethods]
 impl BatchAuthorizeUnsignedRequest {
     #[new]
-    #[pyo3(signature = (items, principal=None, options=None))]
+    #[pyo3(signature = (items, principal=None, options=None, custom_policies=None))]
     fn new(
         items: Vec<BatchItem>,
         principal: Option<EntityData>,
         options: Option<AuthorizeOptions>,
+        custom_policies: Option<CustomPolicies>,
     ) -> Self {
         Self {
             principal,
             items,
             options,
+            custom_policies,
         }
     }
 
@@ -80,7 +87,7 @@ impl BatchAuthorizeUnsignedRequest {
             principal: self.principal.clone().map(Into::into),
             items,
             options: authorize_options::to_cedarling(self.options.as_ref()),
-            custom_policies: None,
+            custom_policies: self.custom_policies.clone().map(Into::into),
         })
     }
 }

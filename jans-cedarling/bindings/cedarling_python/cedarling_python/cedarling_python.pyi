@@ -599,6 +599,7 @@ class RequestUnsigned:
     resource: EntityData
     context: Dict[str, Any]
     options: Optional[AuthorizeOptions]
+    custom_policies: Optional[CustomPolicies]
 
     def __init__(
         self,
@@ -607,6 +608,7 @@ class RequestUnsigned:
         context: Dict[str, Any],
         principal: Optional[EntityData] = None,
         options: Optional[AuthorizeOptions] = None,
+        custom_policies: Optional[CustomPolicies] = None,
     ) -> None: ...
 
 @final
@@ -633,6 +635,39 @@ class AuthorizeOptions:
     trace: Optional[TraceContext]
 
     def __init__(self, trace: Optional[TraceContext] = None) -> None: ...
+
+@final
+class CustomPolicies:
+    """Policies of one tenant or agent, compiled once and added to the store's
+    for the requests that carry them."""
+
+    @property
+    def set_id(self) -> str: ...
+    @staticmethod
+    def compile(set_id: str, policy_text: str) -> CustomPolicies:
+        """
+        Compile Cedar policy text. This parses the whole text, so call it at startup
+        or when a tenant's text changes, not per request.
+
+        Raises:
+            CompileCustomPoliciesError: A subclass in ``custom_policies_errors``
+                names the reason.
+        """
+        ...
+
+    def annotations_map(self, policy_ids: List[str]) -> Dict[str, str]:
+        """Like ``Cedarling.annotations_map``, for the policies of this set."""
+        ...
+
+    def annotation_values(self, policy_ids: List[str], key: str) -> List[str]:
+        """Like ``Cedarling.annotation_values``, for the policies of this set."""
+        ...
+
+    def annotations_by_policy(self, policy_ids: List[str]) -> Dict[str, Dict[str, str]]:
+        """Like ``Cedarling.annotations_by_policy``, for the policies of this set."""
+        ...
+
+    def __repr__(self) -> str: ...
 
 @final
 class CedarEntityMapping:
@@ -705,6 +740,7 @@ class AuthorizeMultiIssuerRequest:
     resource: EntityData
     context: Dict[str, Any]
     options: Optional[AuthorizeOptions]
+    custom_policies: Optional[CustomPolicies]
 
     def __init__(
         self,
@@ -713,6 +749,7 @@ class AuthorizeMultiIssuerRequest:
         resource: EntityData,
         context: Dict[str, Any] | None = None,
         options: Optional[AuthorizeOptions] = None,
+        custom_policies: Optional[CustomPolicies] = None,
     ) -> None: ...
 
 @final
@@ -762,12 +799,14 @@ class BatchAuthorizeUnsignedRequest:
     principal: Optional[EntityData]
     items: List[BatchItem]
     options: Optional[AuthorizeOptions]
+    custom_policies: Optional[CustomPolicies]
 
     def __init__(
         self,
         items: List[BatchItem],
         principal: Optional[EntityData] = None,
         options: Optional[AuthorizeOptions] = None,
+        custom_policies: Optional[CustomPolicies] = None,
     ) -> None: ...
 
 @final
@@ -777,12 +816,14 @@ class BatchAuthorizeMultiIssuerRequest:
     tokens: List[TokenInput]
     items: List[BatchItem]
     options: Optional[AuthorizeOptions]
+    custom_policies: Optional[CustomPolicies]
 
     def __init__(
         self,
         tokens: List[TokenInput],
         items: List[BatchItem],
         options: Optional[AuthorizeOptions] = None,
+        custom_policies: Optional[CustomPolicies] = None,
     ) -> None: ...
 
 @final
