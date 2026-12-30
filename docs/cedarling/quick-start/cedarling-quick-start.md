@@ -71,6 +71,8 @@ For better understanding of the TBAC flow, see the diagram below.
     - Allow registered clients to request the `role` scope
     - Have a user with the `role` claim set to the value `Teacher` and
       return this claim in the userinfo token
+    - Enable the `basic` authentication script. Janssen Server installs it
+      disabled.
 
 ### Step-1: Create Cedar Policy and Schema
 
@@ -222,6 +224,8 @@ Since we are implementing TBAC, we have to authenticate the user first to get th
           }
         ]
         ```
+
+        Tarp fills `mapping` with a placeholder value. The Cedarling drops a token whose `mapping` matches no token type of a trusted issuer and lists it in `dropped_tokens` of the response. If every token is dropped, the request fails with an error.
       - Action: `Jans::Action::"Write"`
       - Resource:
         ```json title="Resource"
