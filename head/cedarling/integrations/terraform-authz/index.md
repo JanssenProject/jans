@@ -25,7 +25,7 @@ Two Terraform authorization demos are available. Use this table to decide which 
 | **Signature validation** | None — `CEDARLING_JWT_SIG_VALIDATION: "disabled"` | Cryptographic — Cedarling fetches GitHub's JWKS and verifies every token |
 | **Trusted issuer config** | Not required — no `trusted-issuers/` directory needed | Required — `policy-store/trusted-issuers/github-actions.json` must declare the issuer endpoint |
 | **Principal model** | `Infra::User` with asserted `role` attribute | `CI::GitHubWorkflow` with verified JWT claims (`repository`, `ref`, `environment`) |
-| **Cedarling built-in** | `authorize` | `authorize_multi_issuer` |
+| **Cedarling built-in** | `authorize` | `authorize_with_tokens` |
 | **Secret management** | Requires `TF_USER_ID` / `TF_USER_ROLES` set by the operator | No secrets — GitHub issues the OIDC token automatically |
 | **Production approval gate** | Role-based policy only | `environment` JWT claim proves GitHub Environment approval by a human reviewer |
 | **Best suited for** | Local development, human operators, simple setups | CI/CD pipelines (GitHub Actions), automated deployments requiring cryptographic identity |
@@ -366,10 +366,10 @@ For a more secure CI/CD integration that eliminates service-account secrets enti
 
 ### Using JWT tokens instead
 
-If your operators authenticate via an OIDC provider, switch from `cedarling.opa.authorize` to `cedarling.opa.authorize_multi_issuer` and pass the access token in the payload. Update the Rego to match:
+If your operators authenticate via an OIDC provider, switch from `cedarling.opa.authorize` to `cedarling.opa.authorize_with_tokens` and pass the access token in the payload. Update the Rego to match:
 
 ```rego
-result := cedarling.opa.authorize_multi_issuer(input)
+result := cedarling.opa.authorize_with_tokens(input)
 ```
 
 See the [JWT-based Terraform authorization guide](./terraform-authz-jwt.md) for a complete working example with GitHub Actions OIDC, Cedar schemas, and a wrapper script. For the full list of bootstrap properties see the [Cedarling-OPA plugin reference](./cedarling-opa.md).

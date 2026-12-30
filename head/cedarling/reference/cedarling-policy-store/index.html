@@ -4001,7 +4001,7 @@ Once loaded, both follow the same rules.</p>
 <span class="p">}</span>
 </code></pre></div>
 <h2 id="multi-issuer-token-entities">Multi-Issuer Token Entities<a class="headerlink" href="#multi-issuer-token-entities" title="Permanent link">#</a></h2>
-<p>When using the <code>authorize_multi_issuer</code> method, Cedarling creates token entities dynamically without requiring predefined User/Workload principals. This section describes how these token entities are structured and made available in policies.</p>
+<p>When using the <code>authorize_with_tokens</code> method, Cedarling creates token entities dynamically without requiring predefined User/Workload principals. This section describes how these token entities are structured and made available in policies.</p>
 <blockquote>
 <p><strong>⚠️ SCHEMA REQUIREMENT</strong>: Multi-issuer authorization requires specific Cedar schema modifications. Your schema <strong>must</strong> include the multi-issuer token structure or authorization will fail with schema validation errors. See <a href="#schema-requirements-for-multi-issuer">Schema Requirements</a> below.</p>
 </blockquote>
@@ -4351,7 +4351,7 @@ trusted IDPs and to publish a policy store to a GitHub repository.</p>
 <p>There are no mandatory entity types — your schema depends on which authorization interface you use:</p>
 <ul>
 <li><strong><code>authorize</code></strong>: Define any principal, resource, and action types your application needs. Entity types and attributes are entirely up to you.</li>
-<li><strong><code>authorize_multi_issuer</code></strong>: Token entities require specific attributes and <code>tags Set&lt;String&gt;</code> declaration. See <a href="#schema-requirements-for-multi-issuer">Schema Requirements for Multi-Issuer</a>.</li>
+<li><strong><code>authorize_with_tokens</code></strong>: Token entities require specific attributes and <code>tags Set&lt;String&gt;</code> declaration. See <a href="#schema-requirements-for-multi-issuer">Schema Requirements for Multi-Issuer</a>.</li>
 </ul>
 <p>Here is an example of a minimal schema for <code>authorize</code>:</p>
 <div class="highlight"><pre><span></span><code>// Jans namespace: shared infrastructure types used across namespaces.
@@ -4382,7 +4382,7 @@ namespace MyApp {
   };
 };
 </code></pre></div>
-<p>For <code>authorize_multi_issuer</code>, add token entities with the required structure. See the <a href="#multi-issuer-token-entities">Multi-Issuer Token Entities</a> section for a complete example.</p>
+<p>For <code>authorize_with_tokens</code>, add token entities with the required structure. See the <a href="#multi-issuer-token-entities">Multi-Issuer Token Entities</a> section for a complete example.</p>
 <h2 id="note-on-test-fixtures">Note on test fixtures<a class="headerlink" href="#note-on-test-fixtures" title="Permanent link">#</a></h2>
 <p>You will notice that test fixtures in the Cedarling code base are quite often in yaml rather than in json.</p>
 <p>yaml is intended for <strong>Cedarling internal use only</strong>.</p>
@@ -4457,7 +4457,7 @@ namespace MyApp {
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    December 16, 2026
+    December 30, 2026
   </span>
 
     

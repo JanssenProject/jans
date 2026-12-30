@@ -139,9 +139,9 @@ TRACE also uses two Lock properties: `CEDARLING_LOCK_LOG_CHANNEL_CAPACITY` is th
 - **`CEDARLING_TRACE_BULK_MAX_RECORDS`** : Maximum number of records in one request. Greater than 0. Default is `100`, the Lock Server default. Keep it at most the Lock Server `traceConfiguration.maxBulkRecords`.
 - **`CEDARLING_TRACE_BULK_MAX_BYTES`** : Maximum size of one request in bytes. At least `262146`, so the largest record Lock Server accepts by default fits. Default is `4194304` (4 MiB), the Lock Server default. Keep it at most the Lock Server `traceConfiguration.maxBulkRequestBytes`.
 
-## authorize_multi_issuer method properties
+## authorize_with_tokens method properties
 
-These properties are relevant only when using `authorize_multi_issuer` with signed JWT tokens from trusted identity providers. 
+These properties are relevant only when using `authorize_with_tokens` with signed JWT tokens from trusted identity providers. 
 Also called Token-based Access Control (TBAC).
 
 **JWT and cryptographic behavior:**

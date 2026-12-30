@@ -1038,7 +1038,18 @@
     </span>
   </a>
   
-    <nav class="md-nav" aria-label="Which authorization method should I use?">
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#multi-issuer-authorization-authorize_with_tokens" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Multi-issuer authorization (authorize_with_tokens)
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Multi-issuer authorization (authorize_with_tokens)">
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
@@ -1901,7 +1912,18 @@
     </span>
   </a>
   
-    <nav class="md-nav" aria-label="Which authorization method should I use?">
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#multi-issuer-authorization-authorize_with_tokens" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Multi-issuer authorization (authorize_with_tokens)
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Multi-issuer authorization (authorize_with_tokens)">
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
@@ -2388,15 +2410,15 @@ grain access controls needed to implement the business rules of their applicatio
 to define schema and policies is to use the <a href="https://cloud.gluu.org/agama-lab">AgamaLab</a> Policy
 Designer. This is a free developer tool hosted by <a href="https://gluu.org">Gluu</a>.</p>
 <p>An authorization request contains the action, the resource, the context (optional for
-<code>authorize_multi_issuer</code>), and the identity data in one of two forms:</p>
+<code>authorize_with_tokens</code>), and the identity data in one of two forms:</p>
 <ul>
 <li>With <code>authorize</code>, the app supplies the principal as entity data, or omits it. See
   <a href="#authorization-authorize">Authorization</a>.</li>
-<li>With <code>authorize_multi_issuer</code>, the app passes tokens and no principal. The Cedarling
+<li>With <code>authorize_with_tokens</code>, the app passes tokens and no principal. The Cedarling
   validates each token and turns it into a Cedar entity under <code>context.tokens</code>, named after its
   trusted issuer and token type (for example <code>context.tokens.bar_access_token</code>). Policies read
   the caller's identity from these token entities. See
-  <a href="#multi-issuer-authorization-authorize_multi_issuer">Multi-issuer authorization</a>.</li>
+  <a href="#multi-issuer-authorization-authorize_with_tokens">Multi-issuer authorization</a>.</li>
 </ul>
 <p>The resource becomes a Cedar entity too. Policies then compare principal attributes or token
 claims with resource attributes. The diagram shows the token form: the access token lists the
@@ -2413,7 +2435,7 @@ other conditions are ABAC.</p>
 <thead>
 <tr>
 <th></th>
-<th><code>authorize_multi_issuer</code></th>
+<th><code>authorize_with_tokens</code></th>
 <th><code>authorize</code></th>
 </tr>
 </thead>
@@ -2443,14 +2465,10 @@ other conditions are ABAC.</p>
 <td>By default, Cedarling verifies token authenticity itself</td>
 <td>Cedarling relies on the principal identity supplied by the calling app</td>
 </tr>
-<tr>
-<td>## Multi-issuer authorization (authorize_multi_issuer)</td>
-<td></td>
-<td></td>
-</tr>
 </tbody>
 </table>
-<p>The <code>authorize_multi_issuer</code> method makes authorization decisions using tokens from one or more issuers. It supports JWTs and custom non-JWT tokens.</p>
+<h2 id="multi-issuer-authorization-authorize_with_tokens">Multi-issuer authorization (authorize_with_tokens)<a class="headerlink" href="#multi-issuer-authorization-authorize_with_tokens" title="Permanent link">#</a></h2>
+<p>The <code>authorize_with_tokens</code> method makes authorization decisions using tokens from one or more issuers. It supports JWTs and custom non-JWT tokens.</p>
 <p>This method does <strong>not</strong> use a principal entity. Policies read identity data from token claims placed in the context. Each validated token becomes a Cedar entity accessible via <code>context.tokens.{issuer_name}_{token_type}</code>.</p>
 <p>The OIDC <a href="https://openid.net/specs/openid-connect-core-1_0.html#IDToken"><code>id_token</code></a> JWT
 represents a Person authentication event. The
@@ -2610,7 +2628,7 @@ When authorization returns a result, Cedarling reports these tokens as <code>inv
 <span class="p">};</span>
 
 <span class="c1">// Execute authorization, the request is passed as a JSON string</span>
-<span class="kd">let</span><span class="w"> </span><span class="nx">result</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">await</span><span class="w"> </span><span class="nx">cedarling</span><span class="p">.</span><span class="nx">authorizeMultiIssuer</span><span class="p">(</span><span class="nb">JSON</span><span class="p">.</span><span class="nx">stringify</span><span class="p">(</span><span class="nx">request</span><span class="p">));</span>
+<span class="kd">let</span><span class="w"> </span><span class="nx">result</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">await</span><span class="w"> </span><span class="nx">cedarling</span><span class="p">.</span><span class="nx">authorizeWithTokens</span><span class="p">(</span><span class="nb">JSON</span><span class="p">.</span><span class="nx">stringify</span><span class="p">(</span><span class="nx">request</span><span class="p">));</span>
 
 <span class="c1">// Check result — single decision (no per-principal breakdown)</span>
 <span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">result</span><span class="p">.</span><span class="nx">decision</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
@@ -2803,7 +2821,7 @@ Cedarling does not automatically construct other principal entities. The resourc
 not automatically added to the context.
 If Cedarling cannot populate a required entity reference, context construction fails with <code>MissingEntityId</code>.
 Cedarling omits optional entity references when no matching entity exists.</p>
-<p><strong>For <code>authorize_multi_issuer</code>:</strong></p>
+<p><strong>For <code>authorize_with_tokens</code>:</strong></p>
 <p>All validated token entities are placed under the <code>context.tokens</code> namespace. Each token is accessible via <code>context.tokens.{issuer_name}_{token_type}</code>. Additionally:</p>
 <ul>
 <li><code>context.tokens.total_token_count</code> — the number of validated tokens</li>
@@ -2915,7 +2933,7 @@ namespace MyApp {
 <li><strong><code>MyApp</code></strong> — your application's business entities (<code>User</code>, <code>Issue</code>), principals, resources, and actions</li>
 </ul>
 <p>Cross-namespace references use fully qualified names (e.g., <code>Jans::Url</code>, <code>Acme::TrustedIssuer</code>, <code>Acme::Access_Token</code>). You can use as many namespaces as makes sense for your domain.</p>
-<p>With this schema, Cedarling populates <code>context.user</code> when using <code>authorize</code> for the <code>Update</code> action and <code>context.tokens</code> when using <code>authorize_multi_issuer</code> for the <code>View</code> action.</p>
+<p>With this schema, Cedarling populates <code>context.user</code> when using <code>authorize</code> for the <code>Update</code> action and <code>context.tokens</code> when using <code>authorize_with_tokens</code> for the <code>View</code> action.</p>
 <p>For both actions, the request context contains the <code>time</code> attribute:</p>
 <div class="highlight"><pre><span></span><code><span class="kd">let</span><span class="w"> </span><span class="nx">context</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span>
 <span class="w">  </span><span class="nx">time</span><span class="o">:</span><span class="w"> </span><span class="mf">1719266610</span><span class="p">,</span>
@@ -3005,7 +3023,7 @@ must handle both outcomes without granting access.</p>
 <li>If partial evaluation cannot determine a concrete decision, Cedarling returns <code>Decision::Deny</code>. Both unresolved <code>permit</code> and
   <code>forbid</code> policies can prevent a concrete decision. Cedarling includes the residual policy IDs in the response diagnostics.</li>
 </ul>
-<p>This is useful for evaluating purely context- or resource-driven policies (for example, token-based decisions handed off by an upstream layer) without forcing the caller to synthesize a placeholder principal. The same partial-evaluation path is used internally by <code>authorize_multi_issuer</code>.</p>
+<p>This is useful for evaluating purely context- or resource-driven policies, such as token-based decisions handed off by an upstream layer, without forcing the caller to synthesize a placeholder principal. <code>authorize_with_tokens</code> uses the same partial-evaluation path internally.</p>
 <p>Example without a principal:</p>
 <div class="highlight"><pre><span></span><code><span class="kd">let</span><span class="w"> </span><span class="nx">input</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span>
 <span class="w">  </span><span class="c1">// principal is omitted</span>
@@ -3040,7 +3058,7 @@ must handle both outcomes without granting access.</p>
 </code></pre></div>
 <p>The corresponding schema action must declare a placeholder principal entity type in its <code>appliesTo</code> (Cedar rejects an empty <code>principal: []</code> list at schema parse time), and policies must not constrain the principal. See the <a href=".././cedarling-multi-issuer/#cedar-schema-for-multi-issuer-actions">multi-issuer schema notes</a> for details — the same rules apply.</p>
 <h2 id="batch-authorization">Batch Authorization<a class="headerlink" href="#batch-authorization" title="Permanent link">#</a></h2>
-<p>Both authorization methods have a batch variant: <code>authorize_batch</code> and <code>authorize_multi_issuer_batch</code>. Each runs one setup phase (principal build, or JWT + status-list validation) and then evaluates N <code>{resource, action, context}</code> items against that shared snapshot.</p>
+<p>Both authorization methods have a batch variant: <code>authorize_batch</code> and <code>authorize_with_tokens_batch</code>. Each runs one setup phase (principal build, or JWT + status-list validation) and then evaluates N <code>{resource, action, context}</code> items against that shared snapshot.</p>
 <p>Use a batch when a caller needs to authorize a related set of requests as a unit — for example, deciding which N rows in a query result the current principal may see. Compared to N separate calls, the batch amortizes token validation and entity construction across every item.</p>
 <p>Both batch variants capture pushed context data once and use the same snapshot for every item.</p>
 <h3 id="request-shape">Request Shape<a class="headerlink" href="#request-shape" title="Permanent link">#</a></h3>
@@ -3149,7 +3167,7 @@ with <code>InvalidItemContext</code>, which identifies the invalid item's index.
 <span class="w">  </span><span class="p">}</span>
 <span class="p">});</span>
 </code></pre></div>
-<p>Multi-issuer batch takes <code>tokens</code> in place of <code>principal</code>. See <a href="#multi-issuer-authorization-authorize_multi_issuer">Multi-issuer authorization</a> for the token contract.</p>
+<p>Multi-issuer batch takes <code>tokens</code> in place of <code>principal</code>. See <a href="#multi-issuer-authorization-authorize_with_tokens">Multi-issuer authorization</a> for the token contract.</p>
 <h2 id="authorize-options-and-trace-context">Authorize options and TRACE context<a class="headerlink" href="#authorize-options-and-trace-context" title="Permanent link">#</a></h2>
 <p>Every request type (<code>RequestUnsigned</code>, <code>AuthorizeMultiIssuerRequest</code>, <code>BatchAuthorizeUnsignedRequest</code>, <code>BatchAuthorizeMultiIssuerRequest</code>) has an optional <code>options</code> field. Options carry per-call metadata that is not a Cedar input: they never take part in policy evaluation, so the decision is the same with or without them. In a batch request, <code>options</code> applies to the whole call, not to individual items.</p>
 <p>The only option today is <code>trace</code>, the TRACE execution context of the call. With TRACE enabled (see <a href=".././cedarling-trace/">Cedarling TRACE</a>), Cedarling signs a TRACE record for each decision of a call that carries this context and sends it to Lock Server.</p>

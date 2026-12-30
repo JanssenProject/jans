@@ -72,8 +72,8 @@ In summary, for a token to be validated by Cedarling, two conditions must be met
 2. Its `iss` (Issuer) claim must equal the expected `iss` of that entry: the `configuration` URL without `/.well-known/openid-configuration`, **path included**, or the explicit `iss` of the static form. The discovery document must declare the same issuer.
 
   ```js
-  // Example authorizeMultiIssuer call
-  const result = await cedarling.authorizeMultiIssuer(
+  // Example authorizeWithTokens call
+  const result = await cedarling.authorizeWithTokens(
     JSON.stringify({
       tokens: [
         { mapping: "Jans::Access_token", payload: "<access_token>" }, // will be validated
@@ -210,7 +210,7 @@ The `uri` in a token's `status` claim must be that same URL, character for chara
 
 ## JWT Validation Flow Diagram
 
-JWTs (JSON Web Tokens) contain authorization information that the Cedarling uses to construct token entities in the `authorize_multi_issuer` flow. The Cedarling runs these checks on each JWT:
+JWTs (JSON Web Tokens) contain authorization information that the Cedarling uses to construct token entities in the `authorize_with_tokens` flow. The Cedarling runs these checks on each JWT:
 
 - **Claims**, such as `exp`: always checked.
 - **Signature**: checked against the issuer's JWKS when `CEDARLING_JWT_SIG_VALIDATION` is enabled. When it is disabled, the JWT is decoded without verification.

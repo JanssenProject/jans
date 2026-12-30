@@ -145,7 +145,7 @@ try {
     };
     for (const tokens of [demo.tokens, demo.tokens.slice(0, 1)]) {
       const request = { tokens, ...item };
-      const result = await cedarling.authorizeMultiIssuer(JSON.stringify(request));
+      const result = await cedarling.authorizeWithTokens(JSON.stringify(request));
       try {
         console.log(tokens.length, "token(s):", result.decision ? "allow" : "deny");
       } finally {
@@ -301,7 +301,7 @@ the whole call. In the signed example, pass the tokens once for the batch.
 
 ```js
 // In signed.mjs, after defining item:
-const batch = await cedarling.authorizeMultiIssuerBatch(JSON.stringify({
+const batch = await cedarling.authorizeWithTokensBatch(JSON.stringify({
   tokens: demo.tokens,
   items: [item, { ...item, resource: { ...item.resource, org_id: "other" } }],
 }));

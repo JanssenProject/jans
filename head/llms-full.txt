@@ -59740,7 +59740,7 @@ At a high level, developers interact with the Cedarling using five core interfac
 
 * **Initialization** (`init`) - Loads the policy store and retrieves configuration settings.
 * **Authorization** (`authorize`) - Evaluates policies with a principal that the app passes.
-* **Multi-Issuer Authorization** (`authorize_multi_issuer`) - Evaluates policies based on JWT tokens from one or more issuers.
+* **Multi-Issuer Authorization** (`authorize_with_tokens`) - Evaluates policies based on JWT tokens from one or more issuers.
 * **Context Data API** (`data`) - Pushes external data into the evaluation context, making it available in Cedar policies through the `context.data` namespace.
 * **Logging** (`log`) - Retrieves decision and system logs for auditing. 
 
@@ -59751,7 +59751,7 @@ will fetch the most recent issuer public keys and metadata.
 
 Use the `authorize` method when the app asserts the principal identity directly. It answers the question: "Is this action, on this resource, with this context, allowed for this principal?" Cedarling returns an allow or deny decision. For a deny decision, Cedarling returns diagnostics that explain the decision.
 
-The `authorize_multi_issuer` method supports JWT-based authorization. Apps provide one or more JWTs. Cedarling validates each token and converts valid tokens to Cedar entities. Cedarling then evaluates policies based on the token entities. Policies can reference individual tokens using predictable naming conventions like `context.tokens.acme_access_token` or `context.tokens.google_id_token`.
+The `authorize_with_tokens` method supports JWT-based authorization. Apps provide one or more JWTs. Cedarling validates each token and converts valid tokens to Cedar entities. Cedarling then evaluates policies based on the token entities. Policies can reference individual tokens using predictable naming conventions like `context.tokens.acme_access_token` or `context.tokens.google_id_token`.
 
 The `data` interface enables developers to push external data into the Cedarling's evaluation context. This data is automatically injected under the `context.data` namespace during policy evaluation, allowing policies to make decisions based on dynamically pushed data. Data can be stored with optional TTL (Time To Live) for automatic expiration. See the Cedarling [interfaces](./reference/cedarling-interfaces.md#context-data-api) documentation for more information.
 
@@ -59788,7 +59788,7 @@ The following diagram is a high-level picture of the Cedarling components:
 
 ## Authorization with and without tokens
 
-The `authorize` and `authorize_multi_issuer` methods differ in where the identity data comes
+The `authorize` and `authorize_with_tokens` methods differ in where the identity data comes
 from and who vouches for it.
 
 ### Authorization (`authorize`)
@@ -59803,11 +59803,11 @@ app that supplied the data. Use `authorize` when:
 
 ### Token-based access control (TBAC)
 
-With `authorize_multi_issuer`, the app passes one or more JWTs from trusted issuers
+With `authorize_with_tokens`, the app passes one or more JWTs from trusted issuers
 such as identity providers, hardware platforms, and federations. By default, the Cedarling
 verifies each token itself. The identity data is then signed evidence from the issuers
 instead of the app's assertion. The app still supplies the action, resource, and context, and
-is responsible for them. Use `authorize_multi_issuer` for federation, API gateways
+is responsible for them. Use `authorize_with_tokens` for federation, API gateways
 that accept tokens from more than one identity provider, and decisions that depend on capabilities
 asserted by different issuers.
 
@@ -59816,7 +59816,7 @@ contents of the token (for example `exp` and `nbf`). Cedarling also checks wheth
 revoked using the
 [OAuth 2.0 Status List](https://www.ietf.org/archive/id/draft-ietf-oauth-status-list-19.html)
 specification. The signature and status checks are on by default. To turn them off, use
-[`CEDARLING_JWT_SIG_VALIDATION` and `CEDARLING_JWT_STATUS_VALIDATION`](./reference/cedarling-properties.md#authorize_multi_issuer-method-properties).
+[`CEDARLING_JWT_SIG_VALIDATION` and `CEDARLING_JWT_STATUS_VALIDATION`](./reference/cedarling-properties.md#authorize_with_tokens-method-properties).
 Claims mapping turns data from the JWT payload into Cedar entity attributes that policies can
 read.
 
@@ -60351,13 +60351,27 @@ Check authorization for a request where the app directly supplies an optional pr
 pub async fn authorize(&self, request: RequestUnsigned) -> Result<AuthorizeResult, AuthorizeError>
 ```
 
-#### `authorize_multi_issuer()`
+#### `authorize_with_tokens()`
 
-Perform token-based authorization using multi-issuer tokens.
+Process a request using tokens from one or more issuers. Token processing follows the configured JWT validation and custom token processor settings.
 
 ```rust
-pub async fn authorize_multi_issuer(&self, request: AuthorizeMultiIssuerRequest) -> Result<MultiIssuerAuthorizeResult, AuthorizeError>
+pub async fn authorize_with_tokens(&self, request: AuthorizeMultiIssuerRequest) -> Result<MultiIssuerAuthorizeResult, AuthorizeError>
 ```
+
+#### `authorize_with_tokens_batch()`
+
+Process a shared token set once and check each item in input order. Batch-level failures return `AuthorizeError`. Per-item results distinguish Cedar decisions from `BatchItemError` failures.
+
+```rust
+pub async fn authorize_with_tokens_batch(&self, request: BatchAuthorizeMultiIssuerRequest) -> Result<BatchAuthorizeResponse<Result<MultiIssuerAuthorizeResult, BatchItemError>>, AuthorizeError>
+```
+
+The blocking client exposes both methods with the same request and response types.
+
+#### `authorize_multi_issuer()`
+
+`authorize_multi_issuer()` and `authorize_multi_issuer_batch()` delegate to `authorize_with_tokens()` and `authorize_with_tokens_batch()`. Version 2.8.0 deprecates the aliases for removal in 2.10.0. Replace the method calls without changing request or response types.
 
 #### `pop_logs()`
 
@@ -61001,7 +61015,7 @@ sequenceDiagram
     participant Client
     participant OPA
     participant Rego
-    participant Builtin as cedarling.opa.authorize_multi_issuer
+    participant Builtin as cedarling.opa.authorize_with_tokens
     participant Plugin as Cedarling Binding (Go)
     participant Cedarling
     participant Cedar
@@ -61009,7 +61023,7 @@ sequenceDiagram
     Client->>OPA: Query (input)
     OPA->>Rego: Evaluate rego policy
 
-    Rego->>Builtin: cedarling.opa.authorize_multi_issuer(input)
+    Rego->>Builtin: cedarling.opa.authorize_with_tokens(input)
 
     Builtin->>Plugin: Invoke Go built-in
     Plugin->>Cedarling: Build + send request
@@ -61038,7 +61052,7 @@ sequenceDiagram
 
 The plugin provides two new Rego functions:
 
-- `cedarling.opa.authorize_multi_issuer(input)`: Calls the [multi-issuer authorization](../reference/cedarling-authz.md#multi-issuer-authorization-authorize_multi_issuer) interface.
+- `cedarling.opa.authorize_with_tokens(input)`: Calls the [multi-issuer authorization](../reference/cedarling-authz.md#multi-issuer-authorization-authorize_with_tokens) interface.
     ```json title="OPA Query Payload"
     {
       "input": {
@@ -61119,7 +61133,7 @@ package cedarling_opa
 
 default allow := false
 
-result := cedarling.opa.authorize_multi_issuer(input)
+result := cedarling.opa.authorize_with_tokens(input)
 
 allow if {
         result.decision == true
@@ -61339,7 +61353,7 @@ package cedarling_opa
 
 default allow := false
 
-result := cedarling.opa.authorize_multi_issuer(input)
+result := cedarling.opa.authorize_with_tokens(input)
 
 allow if {
         result.decision == true
@@ -61424,8 +61438,8 @@ And we get a response:
 
 The following examples show end-to-end uses of the Cedarling-OPA plugin with realistic authorization models:
 
-- [Gating Terraform with Cedarling-OPA](./terraform-authz.md) — role-based control over `terraform plan / apply / destroy` across dev, staging, and production workspaces, enforced by a shell wrapper before any cloud change is made.
-- [Terraform Authorization with GitHub Actions OIDC JWTs](./terraform-authz-jwt.md) — CI/CD-first variant using `authorize_multi_issuer`; Cedarling validates GitHub OIDC tokens and evaluates Cedar policies that check JWT claims (`repository`, `ref`, `environment`) to gate Terraform operations with no service-account secrets.
+- [Gating Terraform with Cedarling-OPA](./terraform-authz.md): role-based control over `terraform plan / apply / destroy` across dev, staging, and production workspaces. A shell wrapper checks each command before Terraform makes any cloud change.
+- [Terraform Authorization with GitHub Actions OIDC JWTs](./terraform-authz-jwt.md): CI/CD-first variant using `authorize_with_tokens`. Cedarling validates GitHub OIDC tokens and evaluates Cedar policies that check JWT claims (`repository`, `ref`, `environment`). The policies allow or deny Terraform operations with no service-account secrets.
 
 ## Docker
 A Dockerfile is provided to allow building a docker image embedded with the bootstrap configuration and Rego files. To build and run this image:
@@ -61691,7 +61705,7 @@ sequenceDiagram
     GH->>Wrapper: terraform apply (TF_JWT=<jwt>)
     Wrapper->>OPA: POST /v1/data/infra/terraform_jwt
     OPA->>Rego: evaluate infra.terraform_jwt
-    Rego->>Cedarling: cedarling.opa.authorize_multi_issuer(input)
+    Rego->>Cedarling: cedarling.opa.authorize_with_tokens(input)
     Cedarling->>JWKS: Fetch public keys (cached)
     JWKS-->>Cedarling: JWK set
     Cedarling->>Cedarling: Verify JWT signature + expiry
@@ -61830,14 +61844,14 @@ No `permit` for `Destroy` means all CI destroy attempts are implicitly denied.
 
 ## OPA Rego Policy
 
-The Rego adapter calls `cedarling.opa.authorize_multi_issuer` instead of `authorize`:
+The Rego adapter calls `cedarling.opa.authorize_with_tokens` instead of `authorize`:
 
 ```rego
 package infra.terraform_jwt
 
 default allow := false
 
-result := cedarling.opa.authorize_multi_issuer(input)
+result := cedarling.opa.authorize_with_tokens(input)
 
 allow if {
     result.decision == true
@@ -62050,8 +62064,8 @@ See [`github-actions-example-composite.yml`](https://github.com/JanssenProject/j
 
 The composite action runs two steps internally:
 
-1. **Fetch GitHub OIDC token** — calls `ACTIONS_ID_TOKEN_REQUEST_URL` (automatically set by GitHub when `id-token: write` is present), extracts the signed JWT, and immediately masks it in the log.
-2. **Authorize and run Terraform** — maps the sub-command to a Cedar action (`Plan`, `Apply`, or `Destroy`), builds the `authorize_multi_issuer` OPA payload, queries the Cedarling-OPA server, and either runs `terraform <command>` (ALLOWED) or fails the step with the denial reason (DENIED). Non-auth commands (`init`, `fmt`, `validate`) are forwarded to Terraform directly without an OPA call.
+1. **Fetch GitHub OIDC token**: calls `ACTIONS_ID_TOKEN_REQUEST_URL`, which GitHub sets automatically when `id-token: write` is present. The step then extracts the signed JWT and masks it in the log.
+2. **Authorize and run Terraform**: maps the sub-command to a Cedar action (`Plan`, `Apply`, or `Destroy`), builds the `authorize_with_tokens` OPA payload, queries the Cedarling-OPA server, and either runs `terraform <command>` (ALLOWED) or fails the step with the denial reason (DENIED). The action forwards non-auth commands (`init`, `fmt`, `validate`) directly to Terraform without an OPA call.
 
 ## Running the Demo Locally
 
@@ -62068,7 +62082,7 @@ See the [demo README](https://github.com/JanssenProject/jans/tree/main/jans-ceda
 | **Identity source** | Environment variables (self-asserted) | GitHub OIDC token (cryptographically signed) |
 | **Signature validation** | None — `CEDARLING_JWT_SIG_VALIDATION: "disabled"` | Enabled — Cedarling fetches GitHub's JWKS and verifies every token |
 | **Trusted issuer config** | Not required — no `trusted-issuers/` directory needed | Required — `policy-store/trusted-issuers/github-actions.json` declares the issuer |
-| **Cedarling built-in** | `authorize` | `authorize_multi_issuer` |
+| **Cedarling built-in** | `authorize` | `authorize_with_tokens` |
 | **OPA endpoint** | `/v1/data/infra/terraform` | `/v1/data/infra/terraform_jwt` |
 | **Cedar namespace** | `Infra` | `CI` |
 | **Principal entity** | `Infra::User` (role-based) | `CI::GitHubWorkflow` (claim-based) |
@@ -62090,7 +62104,7 @@ This page is the starting point for gating Terraform operations with Cedar polic
 | **Signature validation** | None — `CEDARLING_JWT_SIG_VALIDATION: "disabled"` | Cryptographic — Cedarling fetches GitHub's JWKS and verifies every token |
 | **Trusted issuer config** | Not required — no `trusted-issuers/` directory needed | Required — `policy-store/trusted-issuers/github-actions.json` must declare the issuer endpoint |
 | **Principal model** | `Infra::User` with asserted `role` attribute | `CI::GitHubWorkflow` with verified JWT claims (`repository`, `ref`, `environment`) |
-| **Cedarling built-in** | `authorize` | `authorize_multi_issuer` |
+| **Cedarling built-in** | `authorize` | `authorize_with_tokens` |
 | **Secret management** | Requires `TF_USER_ID` / `TF_USER_ROLES` set by the operator | No secrets — GitHub issues the OIDC token automatically |
 | **Production approval gate** | Role-based policy only | `environment` JWT claim proves GitHub Environment approval by a human reviewer |
 | **Best suited for** | Local development, human operators, simple setups | CI/CD pipelines (GitHub Actions), automated deployments requiring cryptographic identity |
@@ -62134,8 +62148,8 @@ Both demos are built on the same foundation:
 
 ## Next steps
 
-- **[Unsigned Terraform authorization guide](./terraform-authz.md)** — role-based access control for human operators using `authorize`.
-- **[JWT Terraform authorization guide](./terraform-authz-jwt.md)** — cryptographic identity for CI/CD pipelines using `authorize_multi_issuer` with GitHub Actions OIDC tokens.
+- **[Unsigned Terraform authorization guide](./terraform-authz.md)**: role-based access control for human operators using `authorize`.
+- **[JWT Terraform authorization guide](./terraform-authz-jwt.md)**: cryptographic identity for CI/CD pipelines using `authorize_with_tokens` with GitHub Actions OIDC tokens.
 
 # Gating Terraform with Cedarling-OPA
 
@@ -62164,7 +62178,7 @@ Two Terraform authorization demos are available. Use this table to decide which 
 | **Signature validation** | None — `CEDARLING_JWT_SIG_VALIDATION: "disabled"` | Cryptographic — Cedarling fetches GitHub's JWKS and verifies every token |
 | **Trusted issuer config** | Not required — no `trusted-issuers/` directory needed | Required — `policy-store/trusted-issuers/github-actions.json` must declare the issuer endpoint |
 | **Principal model** | `Infra::User` with asserted `role` attribute | `CI::GitHubWorkflow` with verified JWT claims (`repository`, `ref`, `environment`) |
-| **Cedarling built-in** | `authorize` | `authorize_multi_issuer` |
+| **Cedarling built-in** | `authorize` | `authorize_with_tokens` |
 | **Secret management** | Requires `TF_USER_ID` / `TF_USER_ROLES` set by the operator | No secrets — GitHub issues the OIDC token automatically |
 | **Production approval gate** | Role-based policy only | `environment` JWT claim proves GitHub Environment approval by a human reviewer |
 | **Best suited for** | Local development, human operators, simple setups | CI/CD pipelines (GitHub Actions), automated deployments requiring cryptographic identity |
@@ -62505,10 +62519,10 @@ For a more secure CI/CD integration that eliminates service-account secrets enti
 
 ### Using JWT tokens instead
 
-If your operators authenticate via an OIDC provider, switch from `cedarling.opa.authorize` to `cedarling.opa.authorize_multi_issuer` and pass the access token in the payload. Update the Rego to match:
+If your operators authenticate via an OIDC provider, switch from `cedarling.opa.authorize` to `cedarling.opa.authorize_with_tokens` and pass the access token in the payload. Update the Rego to match:
 
 ```rego
-result := cedarling.opa.authorize_multi_issuer(input)
+result := cedarling.opa.authorize_with_tokens(input)
 ```
 
 See the [JWT-based Terraform authorization guide](./terraform-authz-jwt.md) for a complete working example with GitHub Actions OIDC, Cedar schemas, and a wrapper script. For the full list of bootstrap properties see the [Cedarling-OPA plugin reference](./cedarling-opa.md).
@@ -63620,7 +63634,7 @@ application handles them the same way. The `@id` still tells them apart in the d
 ### The Lookup Is Independent of the Authorization Method
 
 Every pattern here is written against `authorize`, but nothing in the mechanism depends on
-it. `authorize_multi_issuer` reports the determining policies the same way, and the same three
+it. `authorize_with_tokens` reports the determining policies the same way, and the same three
 lookup methods resolve their annotations. Only the principal and context construction differ.
 
 ### Only the Principal and the Resource Are Entities
@@ -64043,7 +64057,7 @@ threshold to $5,000 is a one-line policy diff that ships without touching the ap
 
 This quick start guide shows how to test authorization of a user action using the Cedarling. We cover two authorization approaches:
 
-1. **[RBAC using signed tokens (TBAC)](#implement-rbac-using-signed-tokens-tbac)**: uses `authorize_multi_issuer`. The Cedarling validates JWTs from trusted identity providers.
+1. **[RBAC using signed tokens (TBAC)](#implement-rbac-using-signed-tokens-tbac)**: uses `authorize_with_tokens`. The Cedarling validates JWTs from trusted identity providers.
 2. **[RBAC using `authorize`](#implement-rbac-using-authorize)**: uses `authorize`. The app supplies the principal, for example from its own login, or for a workload or service without a token.
 
 Not sure which to choose? See the [decision guide](../reference/cedarling-authz.md#which-authorization-method-should-i-use).
@@ -64621,15 +64635,15 @@ to define schema and policies is to use the [AgamaLab](https://cloud.gluu.org/ag
 Designer. This is a free developer tool hosted by [Gluu](https://gluu.org).
 
 An authorization request contains the action, the resource, the context (optional for
-`authorize_multi_issuer`), and the identity data in one of two forms:
+`authorize_with_tokens`), and the identity data in one of two forms:
 
 * With `authorize`, the app supplies the principal as entity data, or omits it. See
   [Authorization](#authorization-authorize).
-* With `authorize_multi_issuer`, the app passes tokens and no principal. The Cedarling
+* With `authorize_with_tokens`, the app passes tokens and no principal. The Cedarling
   validates each token and turns it into a Cedar entity under `context.tokens`, named after its
   trusted issuer and token type (for example `context.tokens.bar_access_token`). Policies read
   the caller's identity from these token entities. See
-  [Multi-issuer authorization](#multi-issuer-authorization-authorize_multi_issuer).
+  [Multi-issuer authorization](#multi-issuer-authorization-authorize_with_tokens).
 
 The resource becomes a Cedar entity too. Policies then compare principal attributes or token
 claims with resource attributes. The diagram shows the token form: the access token lists the
@@ -64647,16 +64661,17 @@ other conditions are ABAC.
 
 Cedarling provides two authorization methods. Choose the one that fits your deployment:
 
-| | `authorize_multi_issuer` | `authorize` |
+| | `authorize_with_tokens` | `authorize` |
 |---|---|---|
 | **When to use** | Your app provides JWTs or custom non-JWT tokens for authorization | Your app has already established the principal's identity and provides entity data directly |
 | **JWT validation** | Yes — signature and status validation; `exp`/`nbf` are checked when present and required when listed in `required_claims` | No — accepts raw entity data as-is |
 | **Principal source** | No explicit principal. Validated tokens become entities in `context.tokens`. | Supplied by the app, or omitted for partial evaluation |
 | **Typical scenarios** | Apps with OIDC/OAuth 2.0 IDPs, federation, API gateways | Workloads and agents whose identity the host system already established, service-to-service with upstream verification, custom auth flows |
 | **Trust** | By default, Cedarling verifies token authenticity itself | Cedarling relies on the principal identity supplied by the calling app |
-## Multi-issuer authorization (authorize_multi_issuer)
 
-The `authorize_multi_issuer` method makes authorization decisions using tokens from one or more issuers. It supports JWTs and custom non-JWT tokens.
+## Multi-issuer authorization (authorize_with_tokens)
+
+The `authorize_with_tokens` method makes authorization decisions using tokens from one or more issuers. It supports JWTs and custom non-JWT tokens.
 
 This method does **not** use a principal entity. Policies read identity data from token claims placed in the context. Each validated token becomes a Cedar entity accessible via `context.tokens.{issuer_name}_{token_type}`.
 
@@ -64764,7 +64779,7 @@ let request = {
 };
 
 // Execute authorization, the request is passed as a JSON string
-let result = await cedarling.authorizeMultiIssuer(JSON.stringify(request));
+let result = await cedarling.authorizeWithTokens(JSON.stringify(request));
 
 // Check result — single decision (no per-principal breakdown)
 if (result.decision) {
@@ -64966,7 +64981,7 @@ not automatically added to the context.
 If Cedarling cannot populate a required entity reference, context construction fails with `MissingEntityId`.
 Cedarling omits optional entity references when no matching entity exists.
 
-**For `authorize_multi_issuer`:**
+**For `authorize_with_tokens`:**
 
 All validated token entities are placed under the `context.tokens` namespace. Each token is accessible via `context.tokens.{issuer_name}_{token_type}`. Additionally:
 
@@ -65088,7 +65103,7 @@ This example uses three namespaces to illustrate how they can be organized:
 
 Cross-namespace references use fully qualified names (e.g., `Jans::Url`, `Acme::TrustedIssuer`, `Acme::Access_Token`). You can use as many namespaces as makes sense for your domain.
 
-With this schema, Cedarling populates `context.user` when using `authorize` for the `Update` action and `context.tokens` when using `authorize_multi_issuer` for the `View` action.
+With this schema, Cedarling populates `context.user` when using `authorize` for the `Update` action and `context.tokens` when using `authorize_with_tokens` for the `View` action.
 
 For both actions, the request context contains the `time` attribute:
 
@@ -65196,7 +65211,7 @@ The `principal` field is optional. When omitted, Cedarling uses Cedar's partial 
 - If partial evaluation cannot determine a concrete decision, Cedarling returns `Decision::Deny`. Both unresolved `permit` and
   `forbid` policies can prevent a concrete decision. Cedarling includes the residual policy IDs in the response diagnostics.
 
-This is useful for evaluating purely context- or resource-driven policies (for example, token-based decisions handed off by an upstream layer) without forcing the caller to synthesize a placeholder principal. The same partial-evaluation path is used internally by `authorize_multi_issuer`.
+This is useful for evaluating purely context- or resource-driven policies, such as token-based decisions handed off by an upstream layer, without forcing the caller to synthesize a placeholder principal. `authorize_with_tokens` uses the same partial-evaluation path internally.
 
 Example without a principal:
 
@@ -65240,7 +65255,7 @@ The corresponding schema action must declare a placeholder principal entity type
 
 ## Batch Authorization
 
-Both authorization methods have a batch variant: `authorize_batch` and `authorize_multi_issuer_batch`. Each runs one setup phase (principal build, or JWT + status-list validation) and then evaluates N `{resource, action, context}` items against that shared snapshot.
+Both authorization methods have a batch variant: `authorize_batch` and `authorize_with_tokens_batch`. Each runs one setup phase (principal build, or JWT + status-list validation) and then evaluates N `{resource, action, context}` items against that shared snapshot.
 
 Use a batch when a caller needs to authorize a related set of requests as a unit — for example, deciding which N rows in a query result the current principal may see. Compared to N separate calls, the batch amortizes token validation and entity construction across every item.
 
@@ -65332,7 +65347,7 @@ response.results.forEach((r, i) => {
 });
 ```
 
-Multi-issuer batch takes `tokens` in place of `principal`. See [Multi-issuer authorization](#multi-issuer-authorization-authorize_multi_issuer) for the token contract.
+Multi-issuer batch takes `tokens` in place of `principal`. See [Multi-issuer authorization](#multi-issuer-authorization-authorize_with_tokens) for the token contract.
 
 ## Authorize options and TRACE context
 
@@ -65566,7 +65581,7 @@ See the [Interfaces](./cedarling-interfaces.md#annotation-lookup) reference for 
 
 Cedarling creates Cedar entities automatically based on the authorization interface used. The two interfaces build different sets of entities:
 
-| Entity Type | `authorize` | `authorize_multi_issuer` |
+| Entity Type | `authorize` | `authorize_with_tokens` |
 | --- | --- | --- |
 | [Trusted Issuer](#trusted-issuer) | Created at startup | Created at startup |
 | [Principal (User, Workload, etc.)](#principal-entities) | Built from `EntityData` (optional) | Not created |
@@ -65728,7 +65743,7 @@ Cedarling builds:
 
 ## Token Entities
 
-Token entities are created only in the `authorize_multi_issuer` interface. Cedarling builds one entity per JWT token provided in the request.
+Token entities are created only in the `authorize_with_tokens` interface. Cedarling builds one entity per JWT token provided in the request.
 
 - *Type Name:* The token's `mapping`, which must equal an entity type declared in the policy store's [`trusted-issuers.json`](./cedarling-policy-store.md#trusted-issuersjson).
 - *Entity ID:* Extracted from the `jti` (JWT ID) claim by default, configurable via the entry's `token_id`.
@@ -65737,7 +65752,7 @@ Token entities are created only in the `authorize_multi_issuer` interface. Cedar
 
 ### Example: Multi-Issuer Token Entity
 
-Given the following `authorize_multi_issuer` request:
+Given the following `authorize_with_tokens` request:
 
 ```json
 {
@@ -65915,7 +65930,7 @@ These methods are called to create an authorization request, run authorization, 
 
     Authorizes the provided `RequestUnsigned` object, with the principal supplied by the app. The principal is optional. See [Optional principal and partial evaluation](./cedarling-authz.md#optional-principal-and-partial-evaluation) for details. A trusted issuer is not required for this call.
 
-    The old method names are deprecated since 2.8.0 and removed in 2.10.0:
+    Version 2.8.0 deprecates the old method names, and version 2.10.0 removes them:
 
     | Binding | Old name | New name |
     |---------|----------|----------|
@@ -65927,9 +65942,23 @@ These methods are called to create an authorization request, run authorization, 
     | C | `cedarling_authorize_unsigned`, `cedarling_authorize_unsigned_batch` | `cedarling_authorize`, `cedarling_authorize_batch` |
     | OPA | `cedarling.opa.authorize_unsigned` | `cedarling.opa.authorize` |
 
-- `authorize_multi_issuer(request)`
+- `authorize_with_tokens(request)`
 
-    Runs multi-issuer authorization against the provided `AuthorizeMultiIssuerRequest` object. Validates multiple JWT tokens from different issuers and evaluates policies based on token entities.
+    Runs token-based authorization against an `AuthorizeMultiIssuerRequest`. Tokens can come from one or more issuers. Cedarling processes them according to the configured JWT validation and custom token processor settings, then evaluates policies against the resulting token entities. In Rust, both asynchronous and blocking clients expose this method.
+
+- `authorize_with_tokens_batch(request)`
+
+    Processes one shared token set from a `BatchAuthorizeMultiIssuerRequest` and evaluates its items in input order. Returns a batch response with a shared `batch_id`. See [Batch authorization](./cedarling-authz.md#batch-authorization) for validation and per-item errors.
+
+    Version 2.8.0 deprecates the old method names, and version 2.10.0 removes them. Request and response types keep their names:
+
+    | Binding | Old name | New name |
+    |---------|----------|----------|
+    | Rust, Python | `authorize_multi_issuer`, `authorize_multi_issuer_batch` | `authorize_with_tokens`, `authorize_with_tokens_batch` |
+    | Kotlin, Swift, Java adapter, JavaScript (WASM) | `authorizeMultiIssuer`, `authorizeMultiIssuerBatch` | `authorizeWithTokens`, `authorizeWithTokensBatch` |
+    | Go | `AuthorizeMultiIssuer`, `AuthorizeMultiIssuerBatch` | `AuthorizeWithTokens`, `AuthorizeWithTokensBatch` |
+    | C | `cedarling_authorize_multi_issuer`, `cedarling_authorize_multi_issuer_batch` | `cedarling_authorize_with_tokens`, `cedarling_authorize_with_tokens_batch` |
+    | OPA | `cedarling.opa.authorize_multi_issuer` | `cedarling.opa.authorize_with_tokens` |
 
 ### Policy Introspection
 
@@ -66086,7 +66115,7 @@ The following methods are called on the result obtained from the authorization c
 
     Returns the Cedar `Decision` enum (`Allow` or `Deny`) based on the `decision` field.
 
-#### MultiIssuerAuthorizeResult (for `authorize_multi_issuer`)
+#### MultiIssuerAuthorizeResult (for `authorize_with_tokens`)
 
 - `decision`
 
@@ -66447,8 +66476,8 @@ In summary, for a token to be validated by Cedarling, two conditions must be met
 2. Its `iss` (Issuer) claim must equal the expected `iss` of that entry: the `configuration` URL without `/.well-known/openid-configuration`, **path included**, or the explicit `iss` of the static form. The discovery document must declare the same issuer.
 
   ```js
-  // Example authorizeMultiIssuer call
-  const result = await cedarling.authorizeMultiIssuer(
+  // Example authorizeWithTokens call
+  const result = await cedarling.authorizeWithTokens(
     JSON.stringify({
       tokens: [
         { mapping: "Jans::Access_token", payload: "<access_token>" }, // will be validated
@@ -66585,7 +66614,7 @@ The `uri` in a token's `status` claim must be that same URL, character for chara
 
 ## JWT Validation Flow Diagram
 
-JWTs (JSON Web Tokens) contain authorization information that the Cedarling uses to construct token entities in the `authorize_multi_issuer` flow. The Cedarling runs these checks on each JWT:
+JWTs (JSON Web Tokens) contain authorization information that the Cedarling uses to construct token entities in the `authorize_with_tokens` flow. The Cedarling runs these checks on each JWT:
 
 - **Claims**, such as `exp`: always checked.
 - **Signature**: checked against the issuer's JWKS when `CEDARLING_JWT_SIG_VALIDATION` is enabled. When it is disabled, the JWT is decoded without verification.
@@ -66769,7 +66798,7 @@ This interface is used to interact with the memory log storage. It provides meth
 
 Tags are used to filter logs. It can be `log_kind` and `log_level` values from log entry data.
 
-You can obtain the `request_id` from the result structure of the `authorize` or `authorize_multi_issuer` method call.
+You can obtain the `request_id` from the result structure of the `authorize` or `authorize_with_tokens` method call.
 
 ```rust
 /// Log Storage
@@ -66869,7 +66898,7 @@ For `authorize`, `principal` contains the Cedar entity type names of each princi
 }
 ```
 
-#### `authorize_multi_issuer` example
+#### `authorize_with_tokens` example
 
 In the multi-issuer flow, `principal` is empty (no principal entities are created). The `tokens` field contains claim information for each token used in the decision. When a supplied token is not used in the decision, including one that validated but could not be turned into a Cedar entity, it is reported only in the `dropped_tokens` field (shown below; omitted when no token was dropped).
 
@@ -67038,9 +67067,9 @@ This guide provides a comprehensive overview of Cedarling's multi-issuer authori
 
 ## Overview
 
-Multi-issuer authorization (`authorize_multi_issuer`) enables applications to make authorization decisions based on multiple JWT tokens from different identity providers in a single request. Unlike traditional authorization that creates User and Workload principals, multi-issuer authorization evaluates policies based purely on token entities themselves.
+Multi-issuer authorization (`authorize_with_tokens`) enables applications to make authorization decisions based on multiple JWT tokens from different identity providers in a single request. Unlike traditional authorization that creates User and Workload principals, multi-issuer authorization evaluates policies based purely on token entities themselves.
 
-A batch variant, `authorize_multi_issuer_batch`, validates the token set once and evaluates N `{resource, action, context}` items against that shared snapshot. Same token contract as documented on this page (validation, entity creation, `context.tokens` naming, failure handling); the batching mechanics — request/response shape, `batch_id` correlation, and the batch-level vs per-item failure split — are covered in [Batch Authorization](./cedarling-authz.md#batch-authorization).
+A batch variant, `authorize_with_tokens_batch`, validates the token set once and evaluates N `{resource, action, context}` items against that shared snapshot. Same token contract as documented on this page (validation, entity creation, `context.tokens` naming, failure handling); the batching mechanics — request/response shape, `batch_id` correlation, and the batch-level vs per-item failure split — are covered in [Batch Authorization](./cedarling-authz.md#batch-authorization).
 
 ### Key Benefits
 
@@ -67213,7 +67242,7 @@ request = AuthorizeMultiIssuerRequest(
     context={"ip_address": "192.168.1.100"}
 )
 
-result = cedarling.authorize_multi_issuer(request)
+result = cedarling.authorize_with_tokens(request)
 ```
 
 **Policy**:
@@ -67284,7 +67313,7 @@ let request = {
 };
 
 // WASM binding: the request is passed as a JSON string
-let result = await cedarling.authorizeMultiIssuer(JSON.stringify(request));
+let result = await cedarling.authorizeWithTokens(JSON.stringify(request));
 ```
 
 **Policy**:
@@ -67351,7 +67380,7 @@ request := cedarling_go.AuthorizeMultiIssuerRequest{
     },
 }
 
-result, err := instance.AuthorizeMultiIssuer(request)
+result, err := instance.AuthorizeWithTokens(request)
 ```
 
 **Policy**:
@@ -67476,7 +67505,7 @@ let tokens = [
 ];
 
 // WASM binding: the request is passed as a JSON string
-let result = await cedarling.authorizeMultiIssuer(JSON.stringify({
+let result = await cedarling.authorizeWithTokens(JSON.stringify({
   tokens: tokens,
   action: 'Security::Action::"AccessClassified"',
   resource: {
@@ -67751,7 +67780,7 @@ If you're using the default `cedarling_core.cedarschema` from Agama Lab, it has 
 
 ### Cedar Schema for Multi-Issuer Actions
 
-Multi-issuer authorization runs Cedar's partial evaluator with **no principal** — `authorize_multi_issuer` does not accept one, and none is constructed internally. Actions used in multi-issuer requests must declare this in their `appliesTo`, and policies referencing those actions must leave the principal unconstrained.
+Multi-issuer authorization runs Cedar's partial evaluator with **no principal** — `authorize_with_tokens` does not accept one, and none is constructed internally. Actions used in multi-issuer requests must declare this in their `appliesTo`, and policies referencing those actions must leave the principal unconstrained.
 
 #### Declaring the action
 
@@ -67767,7 +67796,7 @@ action "ReadArtifact" appliesTo {
 };
 ```
 
-No instance of `Any` is ever constructed at runtime. `authorize_multi_issuer` invokes the action with `principal: None` and Cedar's partial evaluator runs against the policies. The placeholder entity type exists only so the schema parses.
+No instance of `Any` is ever constructed at runtime. `authorize_with_tokens` invokes the action with `principal: None` and Cedar's partial evaluator runs against the policies. The placeholder entity type exists only so the schema parses.
 
 #### Writing the policy
 
@@ -67992,7 +68021,7 @@ tokens = [
 
 # Authorization continues with valid tokens
 # Invalid tokens are logged but don't block processing
-result = cedarling.authorize_multi_issuer(request)
+result = cedarling.authorize_with_tokens(request)
 ```
 
 However, if every token is invalid, Cedarling will raise an error. **It is important that users always handle errors gracefully.**
@@ -68054,7 +68083,7 @@ shape as the JSON form:
 | Go | `result.DroppedTokens[i].Reason.Kind` |
 
 ```python
-result = cedarling.authorize_multi_issuer(request)
+result = cedarling.authorize_with_tokens(request)
 
 for dropped in result.dropped_tokens():
     print(f"token #{dropped.index} ({dropped.mapping}) dropped: "
@@ -68148,7 +68177,7 @@ Begin without Cedar schemas for rapid development:
 Monitor token validation and policy evaluation:
 
 ```python
-result = cedarling.authorize_multi_issuer(request)
+result = cedarling.authorize_with_tokens(request)
 
 # Retrieve logs for debugging
 logs = cedarling.get_logs_by_request_id(result.request_id)
@@ -68182,13 +68211,13 @@ Test policies with various token combinations:
 
 ```python
 # Test with all tokens
-all_tokens_result = cedarling.authorize_multi_issuer(all_tokens_request)
+all_tokens_result = cedarling.authorize_with_tokens(all_tokens_request)
 
 # Test with subset of tokens
-partial_tokens_result = cedarling.authorize_multi_issuer(partial_tokens_request)
+partial_tokens_result = cedarling.authorize_with_tokens(partial_tokens_request)
 
 # Test with invalid tokens mixed in
-mixed_tokens_result = cedarling.authorize_multi_issuer(mixed_tokens_request)
+mixed_tokens_result = cedarling.authorize_with_tokens(mixed_tokens_request)
 ```
 
 ## See Also
@@ -69204,7 +69233,7 @@ Here is a non-normative example of the legacy single-file structure (supported i
 
 ## Multi-Issuer Token Entities
 
-When using the `authorize_multi_issuer` method, Cedarling creates token entities dynamically without requiring predefined User/Workload principals. This section describes how these token entities are structured and made available in policies.
+When using the `authorize_with_tokens` method, Cedarling creates token entities dynamically without requiring predefined User/Workload principals. This section describes how these token entities are structured and made available in policies.
 
 > **⚠️ SCHEMA REQUIREMENT**: Multi-issuer authorization requires specific Cedar schema modifications. Your schema **must** include the multi-issuer token structure or authorization will fail with schema validation errors. See [Schema Requirements](#schema-requirements-for-multi-issuer) below.
 
@@ -69605,7 +69634,7 @@ trusted IDPs and to publish a policy store to a GitHub repository.
 There are no mandatory entity types — your schema depends on which authorization interface you use:
 
 - **`authorize`**: Define any principal, resource, and action types your application needs. Entity types and attributes are entirely up to you.
-- **`authorize_multi_issuer`**: Token entities require specific attributes and `tags Set<String>` declaration. See [Schema Requirements for Multi-Issuer](#schema-requirements-for-multi-issuer).
+- **`authorize_with_tokens`**: Token entities require specific attributes and `tags Set<String>` declaration. See [Schema Requirements for Multi-Issuer](#schema-requirements-for-multi-issuer).
 
 Here is an example of a minimal schema for `authorize`:
 
@@ -69639,7 +69668,7 @@ namespace MyApp {
 };
 ```
 
-For `authorize_multi_issuer`, add token entities with the required structure. See the [Multi-Issuer Token Entities](#multi-issuer-token-entities) section for a complete example.
+For `authorize_with_tokens`, add token entities with the required structure. See the [Multi-Issuer Token Entities](#multi-issuer-token-entities) section for a complete example.
 
 ## Note on test fixtures
 
@@ -69790,9 +69819,9 @@ TRACE also uses two Lock properties: `CEDARLING_LOCK_LOG_CHANNEL_CAPACITY` is th
 - **`CEDARLING_TRACE_BULK_MAX_RECORDS`** : Maximum number of records in one request. Greater than 0. Default is `100`, the Lock Server default. Keep it at most the Lock Server `traceConfiguration.maxBulkRecords`.
 - **`CEDARLING_TRACE_BULK_MAX_BYTES`** : Maximum size of one request in bytes. At least `262146`, so the largest record Lock Server accepts by default fits. Default is `4194304` (4 MiB), the Lock Server default. Keep it at most the Lock Server `traceConfiguration.maxBulkRequestBytes`.
 
-## authorize_multi_issuer method properties
+## authorize_with_tokens method properties
 
-These properties are relevant only when using `authorize_multi_issuer` with signed JWT tokens from trusted identity providers. 
+These properties are relevant only when using `authorize_with_tokens` with signed JWT tokens from trusted identity providers. 
 Also called Token-based Access Control (TBAC).
 
 **JWT and cryptographic behavior:**
@@ -69925,7 +69954,7 @@ A record identifies only the policy store. If a request had [custom policies](./
 
 ## Tokens in a record
 
-A record lists the tokens an `authorize_multi_issuer` decision used, by issuer, token type and `jti`, or a fingerprint of the token when it has no `jti`. A token reported in [`dropped_tokens`](./cedarling-logs.md) is not listed. A decision that used more than 32 tokens gets no record (`not_emitted_over_limit`).
+A record lists the tokens an `authorize_with_tokens` decision used, by issuer, token type and `jti`, or a fingerprint of the token when it has no `jti`. A token reported in [`dropped_tokens`](./cedarling-logs.md) is not listed. A decision that used more than 32 tokens gets no record (`not_emitted_over_limit`).
 
 - A JWT is listed with its `iss`. Lock Server accepts only an `https` issuer, or `http` with host `localhost`, so a decision that uses a JWT with another issuer gets no record (`not_emitted_invalid_field`).
 - A token from a [custom token processor](./cedarling-multi-issuer.md#custom-non-jwt-token-processing) is listed with the issuer `urn:jans:cedarling:custom-issuer:<issuer_id>`, where `<issuer_id>` is the lowercased [`issuer`](./cedarling-policy-store.md#trusted-issuersjson) of its token type in the policy store.
@@ -70708,7 +70737,7 @@ Cedarling provides two authorization methods. Both return a decision for an acti
 
 ### Token-based authorization (multi-issuer)
 
-Use `cedarling_authorize_multi_issuer` with JWTs. Cedarling maps token data to Cedar entities based on the token types declared in the policy store's [`trusted-issuers.json`](../reference/cedarling-policy-store.md#trusted-issuersjson).
+Use `cedarling_authorize_with_tokens` with JWTs. Cedarling maps token data to Cedar entities based on the token types declared in the policy store's [`trusted-issuers.json`](../reference/cedarling-policy-store.md#trusted-issuersjson).
 
 **1. Define the request JSON:**
 
@@ -70731,7 +70760,7 @@ const char* request = "{"
 
 ```c
 CedarlingResult auth_result;
-int ret = cedarling_authorize_multi_issuer(instance_id, request, &auth_result);
+int ret = cedarling_authorize_with_tokens(instance_id, request, &auth_result);
 
 if (ret == 0) {
     printf("Authorization result: %s\n", (char*)auth_result.data);
@@ -70825,7 +70854,7 @@ if (ret == 0) {
 cedarling_free_result(&batch_result);
 ```
 
-For multi-issuer, the request body is `{ "tokens": [...], "items": [...] }` and the call is `cedarling_authorize_multi_issuer_batch`. Same response shape and lifecycle (`cedarling_free_result` when done). See [Batch Authorization](../reference/cedarling-authz.md#batch-authorization) for the request / response shape, failure model, and `BatchItemError` variant list.
+For multi-issuer, the request body is `{ "tokens": [...], "items": [...] }` and the call is `cedarling_authorize_with_tokens_batch`. Same response shape and lifecycle (`cedarling_free_result` when done). See [Batch Authorization](../reference/cedarling-authz.md#batch-authorization) for the request / response shape, failure model, and `BatchItemError` variant list.
 
 ## Context Data API
 
@@ -71286,7 +71315,7 @@ Cedarling provides two authorization methods. Not sure which to use? See the [qu
 
 **Multi-Issuer Authorization (Token-based)**
 
-- Uses `authorize_multi_issuer` to process JWT tokens from multiple issuers.
+- Uses `authorize_with_tokens` to process JWT tokens from multiple issuers.
 - Token data is mapped to Cedar entities based on the token types declared in the policy store's [`trusted-issuers.json`](../reference/cedarling-policy-store.md#trusted-issuersjson).
 - Authorization decisions are made based on context values derived from token payloads.
 - Use when you have JWT tokens from trusted identity providers.
@@ -71715,7 +71744,7 @@ Cedarling provides two authorization methods. Both return an allow or deny decis
 
 #### Token-based authorization (multi-issuer)
 
-Use `AuthorizeMultiIssuer` with JWTs. Cedarling maps token data to Cedar entities based on the token types declared in the policy store's [`trusted-issuers.json`](../reference/cedarling-policy-store.md#trusted-issuersjson). Cedarling does not build a principal entity. Policies read each token from `context.tokens.{issuer}_{token_type}`.
+Use `AuthorizeWithTokens` with JWTs. Cedarling maps token data to Cedar entities based on the token types declared in the policy store's [`trusted-issuers.json`](../reference/cedarling-policy-store.md#trusted-issuersjson). Cedarling does not build a principal entity. Policies read each token from `context.tokens.{issuer}_{token_type}`.
 
 **1. Create tokens with explicit type mappings:**
 
@@ -71759,7 +71788,7 @@ request := cedarling_go.AuthorizeMultiIssuerRequest{
 **4. Authorize:**
 
 ```go
-result, err := instance.AuthorizeMultiIssuer(request)
+result, err := instance.AuthorizeWithTokens(request)
 if err != nil {
     fmt.Printf("Authorization failed: %v\n", err)
     return
@@ -71888,7 +71917,7 @@ for i, r := range response.Results {
 }
 ```
 
-For multi-issuer, use `cedarling_go.BatchAuthorizeMultiIssuerRequest{ Tokens: tokens, Items: items }` and call `AuthorizeMultiIssuerBatch`; each `Results[i]` is a `BatchItemMultiIssuerResult` with the same `IsOk()` / `Ok` / `Err` shape. `BatchItem.Context` is optional and serializes as `{}` when omitted. See [Batch Authorization](../reference/cedarling-authz.md#batch-authorization) for the request / response shape, failure model, and `BatchItemError` variant list.
+For multi-issuer, use `cedarling_go.BatchAuthorizeMultiIssuerRequest{ Tokens: tokens, Items: items }` and call `AuthorizeWithTokensBatch`; each `Results[i]` is a `BatchItemMultiIssuerResult` with the same `IsOk()` / `Ok` / `Err` shape. `BatchItem.Context` is optional and serializes as `{}` when omitted. See [Batch Authorization](../reference/cedarling-authz.md#batch-authorization) for the request / response shape, failure model, and `BatchItemError` variant list.
 
 ### Logging
 
@@ -71962,7 +71991,7 @@ Then add the following repository and dependency to your project's pom.xml:
 </dependency>
 ```
 
-> Replace `{version}` with the [latest stable Jans release version](https://github.com/JanssenProject/jans/releases), e.g 2.2.0.
+> Replace `{version}` with the [latest stable Jans release version](https://github.com/JanssenProject/jans/releases), e.g 2.8.0.
 
 ### Building from Source
 
@@ -72056,7 +72085,7 @@ Cedarling provides two authorization methods. Both return a decision for an acti
 
 #### Token-based authorization (multi-issuer)
 
-For token-based authorization, use `authorizeMultiIssuer` which processes JWT tokens and maps them to Cedar entities based on the token types declared in your policy store's [`trusted-issuers.json`](../reference/cedarling-policy-store.md#trusted-issuersjson).
+For token-based authorization, use `authorizeWithTokens` which processes JWT tokens and maps them to Cedar entities based on the token types declared in your policy store's [`trusted-issuers.json`](../reference/cedarling-policy-store.md#trusted-issuersjson).
 
 **1. Prepare tokens**
 
@@ -72107,7 +72136,7 @@ JSONObject context = new JSONObject(contextString);
 
 ```java
 
-MultiIssuerAuthorizeResult result = adapter.authorizeMultiIssuer(tokens, action, resource, context);
+MultiIssuerAuthorizeResult result = adapter.authorizeWithTokens(tokens, action, resource, context);
 
 if(result.getDecision()) {
     System.out.println("Access granted");
@@ -72203,7 +72232,7 @@ for (int i = 0; i < response.getResults().size(); i++) {
 }
 ```
 
-For multi-issuer, call `adapter.authorizeMultiIssuerBatch(tokens, items)` — either `List<TokenInput>` or a `Map<String, String>` of mapping → JWT is accepted. Each `getResults().get(i)` is a `BatchItemMultiIssuerOutcome`; the same `CedarlingAdapter.isOk / unwrap / getError` helpers are overloaded for it. Pass `null` for `context` on `batchItemFromJson` to default to `{}`. See [Batch Authorization](../reference/cedarling-authz.md#batch-authorization) for the request / response shape, failure model, and `BatchItemError` variant list.
+For multi-issuer, call `adapter.authorizeWithTokensBatch(tokens, items)` — either `List<TokenInput>` or a `Map<String, String>` of mapping → JWT is accepted. Each `getResults().get(i)` is a `BatchItemMultiIssuerOutcome`; the same `CedarlingAdapter.isOk / unwrap / getError` helpers are overloaded for it. Pass `null` for `context` on `batchItemFromJson` to default to `{}`. See [Batch Authorization](../reference/cedarling-authz.md#batch-authorization) for the request / response shape, failure model, and `BatchItemError` variant list.
 
 ### Logging
 
@@ -72375,7 +72404,7 @@ try {
     };
     for (const tokens of [demo.tokens, demo.tokens.slice(0, 1)]) {
       const request = { tokens, ...item };
-      const result = await cedarling.authorizeMultiIssuer(JSON.stringify(request));
+      const result = await cedarling.authorizeWithTokens(JSON.stringify(request));
       try {
         console.log(tokens.length, "token(s):", result.decision ? "allow" : "deny");
       } finally {
@@ -72531,7 +72560,7 @@ the whole call. In the signed example, pass the tokens once for the batch.
 
 ```js
 // In signed.mjs, after defining item:
-const batch = await cedarling.authorizeMultiIssuerBatch(JSON.stringify({
+const batch = await cedarling.authorizeWithTokensBatch(JSON.stringify({
   tokens: demo.tokens,
   items: [item, { ...item, resource: { ...item.resource, org_id: "other" } }],
 }));
@@ -72778,11 +72807,11 @@ repositories {
 
 dependencies {
     implementation(kotlin("stdlib"))
-    implementation("io.jans:cedarling-java:2.2.0")
+    implementation("io.jans:cedarling-java:{version}")
 }
 ```
 
-> Replace `2.2.0` with the [latest stable Jans release](https://github.com/JanssenProject/jans/releases).
+> Replace `{version}` with the [latest stable Jans release version](https://github.com/JanssenProject/jans/releases), e.g 2.8.0.
 
 After editing `build.gradle.kts`, click **Load Gradle Changes** in IntelliJ (or press the 🐘 elephant icon) to sync.
 
@@ -72884,7 +72913,7 @@ Cedarling provides two authorization methods. Both return a decision for an acti
 
 #### Token-based authorization (multi-issuer)
 
-For token-based authorization, use `authorizeMultiIssuer` which processes JWT tokens and maps them to Cedar entities based on the token types declared in your policy store's [`trusted-issuers.json`](../reference/cedarling-policy-store.md#trusted-issuersjson).
+For token-based authorization, use `authorizeWithTokens` which processes JWT tokens and maps them to Cedar entities based on the token types declared in your policy store's [`trusted-issuers.json`](../reference/cedarling-policy-store.md#trusted-issuersjson).
 
 **1. Prepare tokens**
 
@@ -72934,7 +72963,7 @@ val context = JSONObject("{}")
 **5. Authorize**
 
 ```kotlin
-val result = adapter.authorizeMultiIssuer(tokens, action, resource, context)
+val result = adapter.authorizeWithTokens(tokens, action, resource, context)
 
 if (result.decision) {
     println("Access granted")
@@ -73035,7 +73064,7 @@ response.results.forEachIndexed { i, r ->
 }
 ```
 
-For multi-issuer, call `adapter.authorizeMultiIssuerBatch(tokens, items)` (accepts either `List<TokenInput>` or a `Map<String, String>` of mapping → JWT); each `results[i]` is a `BatchItemMultiIssuerOutcome`. Pass `null` for `context` on `batchItemFromJson` to default to `{}`. See [Batch Authorization](../reference/cedarling-authz.md#batch-authorization) for the request / response shape, failure model, and `BatchItemError` variant list.
+For multi-issuer, call `adapter.authorizeWithTokensBatch(tokens, items)` (accepts either `List<TokenInput>` or a `Map<String, String>` of mapping → JWT); each `results[i]` is a `BatchItemMultiIssuerOutcome`. Pass `null` for `context` on `batchItemFromJson` to default to `{}`. See [Batch Authorization](../reference/cedarling-authz.md#batch-authorization) for the request / response shape, failure model, and `BatchItemError` variant list.
 
 ---
 
@@ -73195,7 +73224,7 @@ Cedarling provides two authorization methods. Both return a decision for an acti
 
 #### Token-based authorization (multi-issuer)
 
-For token-based authorization, use `authorize_multi_issuer`. It validates JWTs from one or more issuers and maps them to Cedar entities based on the token types declared in your policy store's [`trusted-issuers.json`](../reference/cedarling-policy-store.md#trusted-issuersjson). Cedarling does not build a principal entity. Policies read each token from `context.tokens.{issuer}_{token_type}`.
+For token-based authorization, use `authorize_with_tokens`. It validates JWTs from one or more issuers and maps them to Cedar entities based on the token types declared in your policy store's [`trusted-issuers.json`](../reference/cedarling-policy-store.md#trusted-issuersjson). Cedarling does not build a principal entity. Policies read each token from `context.tokens.{issuer}_{token_type}`.
 
 **1. Prepare tokens**
 
@@ -73253,7 +73282,7 @@ request = AuthorizeMultiIssuerRequest(
     resource=resource,
     context=context
 )
-result = cedarling.authorize_multi_issuer(request)
+result = cedarling.authorize_with_tokens(request)
 
 if result.is_allowed():
     print("Access allowed")
@@ -73344,7 +73373,7 @@ result = cedarling.authorize(request)
 
 **Key differences between authorization methods**:
 
-| Feature         | `authorize`                                     | `authorize_multi_issuer`                   |
+| Feature         | `authorize`                                     | `authorize_with_tokens`                   |
 | --------------- | ----------------------------------------------- | ------------------------------------------ |
 | Identity data   | Principal entity supplied by the app            | Validated tokens in `context.tokens`       |
 | Token sources   | No tokens required                              | One or more trusted issuers                |
@@ -73377,7 +73406,7 @@ for i, r in enumerate(response.results):
         print(f"item {i}: build error: {err.category} at index {err.item_index}")
 ```
 
-For multi-issuer, swap `BatchAuthorizeUnsignedRequest(items=items, principal=principal)` for `BatchAuthorizeMultiIssuerRequest(tokens=tokens, items=items)` and call `authorize_multi_issuer_batch`. `context` is optional on `BatchItem` and defaults to `{}`. See [Batch Authorization](../reference/cedarling-authz.md#batch-authorization) for the request / response shape, failure model, and `BatchItemError` variant list.
+For multi-issuer, swap `BatchAuthorizeUnsignedRequest(items=items, principal=principal)` for `BatchAuthorizeMultiIssuerRequest(tokens=tokens, items=items)` and call `authorize_with_tokens_batch`. `context` is optional on `BatchItem` and defaults to `{}`. See [Batch Authorization](../reference/cedarling-authz.md#batch-authorization) for the request / response shape, failure model, and `BatchItemError` variant list.
 
 ### Logging
 
@@ -73399,7 +73428,7 @@ logs: dict = cedarling.get_log_by_id(request_id)
 - [Cedarling TBAC quickstart](../quick-start/cedarling-quick-start.md#implement-rbac-using-signed-tokens-tbac)
 - [Cedarling `authorize` quickstart](../quick-start/cedarling-quick-start.md#implement-rbac-using-authorize)
 - [Cedarling Sidecar Tutorial](../sidecar/cedarling-sidecar-tutorial.md)
-- [Multi-Issuer Authorization Details](../reference/cedarling-authz.md#multi-issuer-authorization-authorize_multi_issuer)
+- [Multi-Issuer Authorization Details](../reference/cedarling-authz.md#multi-issuer-authorization-authorize_with_tokens)
 
 # Getting Started with Cedarling in a Rust app
 
@@ -73522,7 +73551,9 @@ Cedarling provides two authorization methods. Both return a decision for an acti
 
 #### Token-based authorization (multi-issuer)
 
-For token-based authorization, use `authorize_multi_issuer` which processes JWT tokens and maps them to Cedar entities.
+Use `authorize_with_tokens` for tokens from one or more issuers. Cedarling processes tokens according to its JWT validation and custom token processor settings, then evaluates policies against the resulting Cedar entities.
+
+The asynchronous and blocking clients expose this method. Version 2.8.0 deprecates `authorize_multi_issuer` and `authorize_multi_issuer_batch` for removal in 2.10.0. Request and response types keep their existing names.
 
 **1. Prepare tokens**
 
@@ -73582,7 +73613,7 @@ let request = AuthorizeMultiIssuerRequest {
     custom_policies: None,
 };
 
-let result = cedarling.authorize_multi_issuer(request).await?;
+let result = cedarling.authorize_with_tokens(request).await?;
 
 match result.decision {
     true => println!("Access granted"),
@@ -73728,7 +73759,7 @@ for (i, r) in response.results.iter().enumerate() {
 }
 ```
 
-For multi-issuer, swap `BatchAuthorizeUnsignedRequest::new(Some(principal), items)` for `BatchAuthorizeMultiIssuerRequest::new(tokens, items)` and call `authorize_multi_issuer_batch`. See [Batch Authorization](../reference/cedarling-authz.md#batch-authorization) for the request / response shape, failure model, and `BatchItemError` variant list.
+For token-based batches, construct `BatchAuthorizeMultiIssuerRequest::new(tokens, items)` and call `authorize_with_tokens_batch`. See [Batch authorization](../reference/cedarling-authz.md#batch-authorization) for request and response fields, failure handling, and `BatchItemError` variants.
 
 #### Custom policies
 
@@ -73902,7 +73933,7 @@ Cedarling provides two authorization methods. Both return a decision for an acti
 
 #### Token-based authorization (multi-issuer)
 
-For token-based authorization, use `authorizeMultiIssuer` which processes JWT tokens and maps them to Cedar entities based on the token types declared in your policy store's [`trusted-issuers.json`](../reference/cedarling-policy-store.md#trusted-issuersjson).
+For token-based authorization, use `authorizeWithTokens` which processes JWT tokens and maps them to Cedar entities based on the token types declared in your policy store's [`trusted-issuers.json`](../reference/cedarling-policy-store.md#trusted-issuersjson).
 
 **1. Prepare tokens**
 
@@ -73951,7 +73982,7 @@ let context = "{}"
 
 ```swift
 do {
-    let result = try adapter.authorizeMultiIssuer(
+    let result = try adapter.authorizeWithTokens(
         tokens: tokens,
         action: action,
         resource: resource,
@@ -75953,7 +75984,7 @@ This document serves as a high-level overview of Cedarling's current internals a
 For feature-specific plans, refer to the [Cedarling Nativity Plan](https://github.com/JanssenProject/jans/wiki/Cedarling-Nativity-Plan).
 
 
-Powered by the Cedar Rust engine, the Cedarling validates JWTs and maps the JSON payload claims to Cedar entities, enabling authorization via the `Cedarling::authorize_multi_issuer` method. It also offers `Cedarling::authorize`, which accepts pre-constructed Cedar entities.
+Powered by the Cedar Rust engine, the Cedarling validates JWTs and maps the JSON payload claims to Cedar entities, enabling authorization via the `Cedarling::authorize_with_tokens` method. It also offers `Cedarling::authorize`, which accepts pre-constructed Cedar entities.
 
 The Cedarling performs other tasks associated with a Policy Decision Point, or "PDP", like logging, policy store management, workload identity registration, and communication with enterprise IT infrastructure. In order to perform these services, the Cedarling runs an in-memory KV store with built-in record expiration.
 
@@ -75990,7 +76021,7 @@ The Cedarling performs other tasks associated with a Policy Decision Point, or "
 
 Typical JWT-based flow:
 
-1. Call `Cedarling::authorize_multi_issuer`
+1. Call `Cedarling::authorize_with_tokens`
 2. Validate JWT via `JwtService`
 3. Build entities using `EntityBuilder`.
 4. Evaluate entities against policies in `authz`.

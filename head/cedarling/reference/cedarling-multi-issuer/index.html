@@ -2823,8 +2823,8 @@
 <h1 id="multi-issuer-authorization-guide">Multi-Issuer Authorization Guide<a class="headerlink" href="#multi-issuer-authorization-guide" title="Permanent link">#</a></h1>
 <p>This guide provides a comprehensive overview of Cedarling's multi-issuer authorization feature, including concepts, implementation patterns, and real-world use cases.</p>
 <h2 id="overview">Overview<a class="headerlink" href="#overview" title="Permanent link">#</a></h2>
-<p>Multi-issuer authorization (<code>authorize_multi_issuer</code>) enables applications to make authorization decisions based on multiple JWT tokens from different identity providers in a single request. Unlike traditional authorization that creates User and Workload principals, multi-issuer authorization evaluates policies based purely on token entities themselves.</p>
-<p>A batch variant, <code>authorize_multi_issuer_batch</code>, validates the token set once and evaluates N <code>{resource, action, context}</code> items against that shared snapshot. Same token contract as documented on this page (validation, entity creation, <code>context.tokens</code> naming, failure handling); the batching mechanics — request/response shape, <code>batch_id</code> correlation, and the batch-level vs per-item failure split — are covered in <a href=".././cedarling-authz/#batch-authorization">Batch Authorization</a>.</p>
+<p>Multi-issuer authorization (<code>authorize_with_tokens</code>) enables applications to make authorization decisions based on multiple JWT tokens from different identity providers in a single request. Unlike traditional authorization that creates User and Workload principals, multi-issuer authorization evaluates policies based purely on token entities themselves.</p>
+<p>A batch variant, <code>authorize_with_tokens_batch</code>, validates the token set once and evaluates N <code>{resource, action, context}</code> items against that shared snapshot. Same token contract as documented on this page (validation, entity creation, <code>context.tokens</code> naming, failure handling); the batching mechanics — request/response shape, <code>batch_id</code> correlation, and the batch-level vs per-item failure split — are covered in <a href=".././cedarling-authz/#batch-authorization">Batch Authorization</a>.</p>
 <h3 id="key-benefits">Key Benefits<a class="headerlink" href="#key-benefits" title="Permanent link">#</a></h3>
 <ul>
 <li><strong>Federation Support</strong>: Native support for tokens from multiple identity providers</li>
@@ -2995,7 +2995,7 @@ configuration. Keys are computed once when the store loads and must be unique.</
     <span class="n">context</span><span class="o">=</span><span class="p">{</span><span class="s2">&quot;ip_address&quot;</span><span class="p">:</span> <span class="s2">&quot;192.168.1.100&quot;</span><span class="p">}</span>
 <span class="p">)</span>
 
-<span class="n">result</span> <span class="o">=</span> <span class="n">cedarling</span><span class="o">.</span><span class="n">authorize_multi_issuer</span><span class="p">(</span><span class="n">request</span><span class="p">)</span>
+<span class="n">result</span> <span class="o">=</span> <span class="n">cedarling</span><span class="o">.</span><span class="n">authorize_with_tokens</span><span class="p">(</span><span class="n">request</span><span class="p">)</span>
 </code></pre></div>
 <p><strong>Policy</strong>:</p>
 <div class="highlight"><pre><span></span><code>// Allow sharing if user has valid tokens from both IDPs
@@ -3058,7 +3058,7 @@ permit(
 <span class="p">};</span>
 
 <span class="c1">// WASM binding: the request is passed as a JSON string</span>
-<span class="kd">let</span><span class="w"> </span><span class="nx">result</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">await</span><span class="w"> </span><span class="nx">cedarling</span><span class="p">.</span><span class="nx">authorizeMultiIssuer</span><span class="p">(</span><span class="nb">JSON</span><span class="p">.</span><span class="nx">stringify</span><span class="p">(</span><span class="nx">request</span><span class="p">));</span>
+<span class="kd">let</span><span class="w"> </span><span class="nx">result</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">await</span><span class="w"> </span><span class="nx">cedarling</span><span class="p">.</span><span class="nx">authorizeWithTokens</span><span class="p">(</span><span class="nb">JSON</span><span class="p">.</span><span class="nx">stringify</span><span class="p">(</span><span class="nx">request</span><span class="p">));</span>
 </code></pre></div>
 <p><strong>Policy</strong>:</p>
 <div class="highlight"><pre><span></span><code>// Require tokens from all three services for payment processing
@@ -3117,7 +3117,7 @@ permit(
 <span class="w">    </span><span class="p">},</span>
 <span class="p">}</span>
 
-<span class="nx">result</span><span class="p">,</span><span class="w"> </span><span class="nx">err</span><span class="w"> </span><span class="o">:=</span><span class="w"> </span><span class="nx">instance</span><span class="p">.</span><span class="nx">AuthorizeMultiIssuer</span><span class="p">(</span><span class="nx">request</span><span class="p">)</span>
+<span class="nx">result</span><span class="p">,</span><span class="w"> </span><span class="nx">err</span><span class="w"> </span><span class="o">:=</span><span class="w"> </span><span class="nx">instance</span><span class="p">.</span><span class="nx">AuthorizeWithTokens</span><span class="p">(</span><span class="nx">request</span><span class="p">)</span>
 </code></pre></div>
 <p><strong>Policy</strong>:</p>
 <div class="highlight"><pre><span></span><code>permit(
@@ -3226,7 +3226,7 @@ permit(
 <span class="p">];</span>
 
 <span class="c1">// WASM binding: the request is passed as a JSON string</span>
-<span class="kd">let</span><span class="w"> </span><span class="nx">result</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">await</span><span class="w"> </span><span class="nx">cedarling</span><span class="p">.</span><span class="nx">authorizeMultiIssuer</span><span class="p">(</span><span class="nb">JSON</span><span class="p">.</span><span class="nx">stringify</span><span class="p">({</span>
+<span class="kd">let</span><span class="w"> </span><span class="nx">result</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">await</span><span class="w"> </span><span class="nx">cedarling</span><span class="p">.</span><span class="nx">authorizeWithTokens</span><span class="p">(</span><span class="nb">JSON</span><span class="p">.</span><span class="nx">stringify</span><span class="p">({</span>
 <span class="w">  </span><span class="nx">tokens</span><span class="o">:</span><span class="w"> </span><span class="nx">tokens</span><span class="p">,</span>
 <span class="w">  </span><span class="nx">action</span><span class="o">:</span><span class="w"> </span><span class="s1">&#39;Security::Action::&quot;AccessClassified&quot;&#39;</span><span class="p">,</span>
 <span class="w">  </span><span class="nx">resource</span><span class="o">:</span><span class="w"> </span><span class="p">{</span>
@@ -3522,7 +3522,7 @@ type TokensContext = {
 <h4 id="updating-core-schema">Updating Core Schema<a class="headerlink" href="#updating-core-schema" title="Permanent link">#</a></h4>
 <p>If you're using the default <code>cedarling_core.cedarschema</code> from Agama Lab, it has been updated to support multi-issuer authorization. If you have a custom schema, make sure to apply these changes.</p>
 <h3 id="cedar-schema-for-multi-issuer-actions">Cedar Schema for Multi-Issuer Actions<a class="headerlink" href="#cedar-schema-for-multi-issuer-actions" title="Permanent link">#</a></h3>
-<p>Multi-issuer authorization runs Cedar's partial evaluator with <strong>no principal</strong> — <code>authorize_multi_issuer</code> does not accept one, and none is constructed internally. Actions used in multi-issuer requests must declare this in their <code>appliesTo</code>, and policies referencing those actions must leave the principal unconstrained.</p>
+<p>Multi-issuer authorization runs Cedar's partial evaluator with <strong>no principal</strong> — <code>authorize_with_tokens</code> does not accept one, and none is constructed internally. Actions used in multi-issuer requests must declare this in their <code>appliesTo</code>, and policies referencing those actions must leave the principal unconstrained.</p>
 <h4 id="declaring-the-action">Declaring the action<a class="headerlink" href="#declaring-the-action" title="Permanent link">#</a></h4>
 <p>Cedar's schema validator rejects an empty <code>principal</code> list (<code>for action '...', 'principal' is '[]', which is invalid</code>). To declare an action that runs without a principal, declare a placeholder entity type purely to satisfy the schema and reference it in <code>appliesTo</code>:</p>
 <div class="highlight"><pre><span></span><code>entity Any;
@@ -3533,7 +3533,7 @@ action &quot;ReadArtifact&quot; appliesTo {
   context: Context
 };
 </code></pre></div>
-<p>No instance of <code>Any</code> is ever constructed at runtime. <code>authorize_multi_issuer</code> invokes the action with <code>principal: None</code> and Cedar's partial evaluator runs against the policies. The placeholder entity type exists only so the schema parses.</p>
+<p>No instance of <code>Any</code> is ever constructed at runtime. <code>authorize_with_tokens</code> invokes the action with <code>principal: None</code> and Cedar's partial evaluator runs against the policies. The placeholder entity type exists only so the schema parses.</p>
 <h4 id="writing-the-policy">Writing the policy<a class="headerlink" href="#writing-the-policy" title="Permanent link">#</a></h4>
 <p>Policies for multi-issuer actions must use the unconstrained <code>permit(principal, ...)</code> head — do not add <code>principal == ...</code> or <code>principal is ...</code>, because no principal exists at evaluation time:</p>
 <div class="highlight"><pre><span></span><code>permit(
@@ -3730,7 +3730,7 @@ type TokensContext = {
 
 <span class="c1"># Authorization continues with valid tokens</span>
 <span class="c1"># Invalid tokens are logged but don&#39;t block processing</span>
-<span class="n">result</span> <span class="o">=</span> <span class="n">cedarling</span><span class="o">.</span><span class="n">authorize_multi_issuer</span><span class="p">(</span><span class="n">request</span><span class="p">)</span>
+<span class="n">result</span> <span class="o">=</span> <span class="n">cedarling</span><span class="o">.</span><span class="n">authorize_with_tokens</span><span class="p">(</span><span class="n">request</span><span class="p">)</span>
 </code></pre></div>
 <p>However, if every token is invalid, Cedarling will raise an error. <strong>It is important that users always handle errors gracefully.</strong></p>
 <h3 id="token-failures-and-forbid-policies">Token failures and <code>forbid</code> policies<a class="headerlink" href="#token-failures-and-forbid-policies" title="Permanent link">#</a></h3>
@@ -3798,7 +3798,7 @@ shape as the JSON form:</p>
 </tr>
 </tbody>
 </table>
-<div class="highlight"><pre><span></span><code><span class="n">result</span> <span class="o">=</span> <span class="n">cedarling</span><span class="o">.</span><span class="n">authorize_multi_issuer</span><span class="p">(</span><span class="n">request</span><span class="p">)</span>
+<div class="highlight"><pre><span></span><code><span class="n">result</span> <span class="o">=</span> <span class="n">cedarling</span><span class="o">.</span><span class="n">authorize_with_tokens</span><span class="p">(</span><span class="n">request</span><span class="p">)</span>
 
 <span class="k">for</span> <span class="n">dropped</span> <span class="ow">in</span> <span class="n">result</span><span class="o">.</span><span class="n">dropped_tokens</span><span class="p">():</span>
     <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;token #</span><span class="si">{</span><span class="n">dropped</span><span class="o">.</span><span class="n">index</span><span class="si">}</span><span class="s2"> (</span><span class="si">{</span><span class="n">dropped</span><span class="o">.</span><span class="n">mapping</span><span class="si">}</span><span class="s2">) dropped: &quot;</span>
@@ -3903,7 +3903,7 @@ one.</p>
 </ul>
 <h3 id="3-implement-comprehensive-logging">3. Implement Comprehensive Logging<a class="headerlink" href="#3-implement-comprehensive-logging" title="Permanent link">#</a></h3>
 <p>Monitor token validation and policy evaluation:</p>
-<div class="highlight"><pre><span></span><code><span class="n">result</span> <span class="o">=</span> <span class="n">cedarling</span><span class="o">.</span><span class="n">authorize_multi_issuer</span><span class="p">(</span><span class="n">request</span><span class="p">)</span>
+<div class="highlight"><pre><span></span><code><span class="n">result</span> <span class="o">=</span> <span class="n">cedarling</span><span class="o">.</span><span class="n">authorize_with_tokens</span><span class="p">(</span><span class="n">request</span><span class="p">)</span>
 
 <span class="c1"># Retrieve logs for debugging</span>
 <span class="n">logs</span> <span class="o">=</span> <span class="n">cedarling</span><span class="o">.</span><span class="n">get_logs_by_request_id</span><span class="p">(</span><span class="n">result</span><span class="o">.</span><span class="n">request_id</span><span class="p">)</span>
@@ -3929,13 +3929,13 @@ permit(
 <h3 id="5-test-with-multiple-issuer-combinations">5. Test with Multiple Issuer Combinations<a class="headerlink" href="#5-test-with-multiple-issuer-combinations" title="Permanent link">#</a></h3>
 <p>Test policies with various token combinations:</p>
 <div class="highlight"><pre><span></span><code><span class="c1"># Test with all tokens</span>
-<span class="n">all_tokens_result</span> <span class="o">=</span> <span class="n">cedarling</span><span class="o">.</span><span class="n">authorize_multi_issuer</span><span class="p">(</span><span class="n">all_tokens_request</span><span class="p">)</span>
+<span class="n">all_tokens_result</span> <span class="o">=</span> <span class="n">cedarling</span><span class="o">.</span><span class="n">authorize_with_tokens</span><span class="p">(</span><span class="n">all_tokens_request</span><span class="p">)</span>
 
 <span class="c1"># Test with subset of tokens</span>
-<span class="n">partial_tokens_result</span> <span class="o">=</span> <span class="n">cedarling</span><span class="o">.</span><span class="n">authorize_multi_issuer</span><span class="p">(</span><span class="n">partial_tokens_request</span><span class="p">)</span>
+<span class="n">partial_tokens_result</span> <span class="o">=</span> <span class="n">cedarling</span><span class="o">.</span><span class="n">authorize_with_tokens</span><span class="p">(</span><span class="n">partial_tokens_request</span><span class="p">)</span>
 
 <span class="c1"># Test with invalid tokens mixed in</span>
-<span class="n">mixed_tokens_result</span> <span class="o">=</span> <span class="n">cedarling</span><span class="o">.</span><span class="n">authorize_multi_issuer</span><span class="p">(</span><span class="n">mixed_tokens_request</span><span class="p">)</span>
+<span class="n">mixed_tokens_result</span> <span class="o">=</span> <span class="n">cedarling</span><span class="o">.</span><span class="n">authorize_with_tokens</span><span class="p">(</span><span class="n">mixed_tokens_request</span><span class="p">)</span>
 </code></pre></div>
 <h2 id="see-also">See Also<a class="headerlink" href="#see-also" title="Permanent link">#</a></h2>
 <ul>
@@ -4023,7 +4023,7 @@ permit(
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    December 25, 2026
+    December 30, 2026
   </span>
 
     

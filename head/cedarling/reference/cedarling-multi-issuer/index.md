@@ -4,9 +4,9 @@ This guide provides a comprehensive overview of Cedarling's multi-issuer authori
 
 ## Overview
 
-Multi-issuer authorization (`authorize_multi_issuer`) enables applications to make authorization decisions based on multiple JWT tokens from different identity providers in a single request. Unlike traditional authorization that creates User and Workload principals, multi-issuer authorization evaluates policies based purely on token entities themselves.
+Multi-issuer authorization (`authorize_with_tokens`) enables applications to make authorization decisions based on multiple JWT tokens from different identity providers in a single request. Unlike traditional authorization that creates User and Workload principals, multi-issuer authorization evaluates policies based purely on token entities themselves.
 
-A batch variant, `authorize_multi_issuer_batch`, validates the token set once and evaluates N `{resource, action, context}` items against that shared snapshot. Same token contract as documented on this page (validation, entity creation, `context.tokens` naming, failure handling); the batching mechanics — request/response shape, `batch_id` correlation, and the batch-level vs per-item failure split — are covered in [Batch Authorization](./cedarling-authz.md#batch-authorization).
+A batch variant, `authorize_with_tokens_batch`, validates the token set once and evaluates N `{resource, action, context}` items against that shared snapshot. Same token contract as documented on this page (validation, entity creation, `context.tokens` naming, failure handling); the batching mechanics — request/response shape, `batch_id` correlation, and the batch-level vs per-item failure split — are covered in [Batch Authorization](./cedarling-authz.md#batch-authorization).
 
 ### Key Benefits
 
@@ -179,7 +179,7 @@ request = AuthorizeMultiIssuerRequest(
     context={"ip_address": "192.168.1.100"}
 )
 
-result = cedarling.authorize_multi_issuer(request)
+result = cedarling.authorize_with_tokens(request)
 ```
 
 **Policy**:
@@ -250,7 +250,7 @@ let request = {
 };
 
 // WASM binding: the request is passed as a JSON string
-let result = await cedarling.authorizeMultiIssuer(JSON.stringify(request));
+let result = await cedarling.authorizeWithTokens(JSON.stringify(request));
 ```
 
 **Policy**:
@@ -317,7 +317,7 @@ request := cedarling_go.AuthorizeMultiIssuerRequest{
     },
 }
 
-result, err := instance.AuthorizeMultiIssuer(request)
+result, err := instance.AuthorizeWithTokens(request)
 ```
 
 **Policy**:
@@ -442,7 +442,7 @@ let tokens = [
 ];
 
 // WASM binding: the request is passed as a JSON string
-let result = await cedarling.authorizeMultiIssuer(JSON.stringify({
+let result = await cedarling.authorizeWithTokens(JSON.stringify({
   tokens: tokens,
   action: 'Security::Action::"AccessClassified"',
   resource: {
@@ -717,7 +717,7 @@ If you're using the default `cedarling_core.cedarschema` from Agama Lab, it has 
 
 ### Cedar Schema for Multi-Issuer Actions
 
-Multi-issuer authorization runs Cedar's partial evaluator with **no principal** — `authorize_multi_issuer` does not accept one, and none is constructed internally. Actions used in multi-issuer requests must declare this in their `appliesTo`, and policies referencing those actions must leave the principal unconstrained.
+Multi-issuer authorization runs Cedar's partial evaluator with **no principal** — `authorize_with_tokens` does not accept one, and none is constructed internally. Actions used in multi-issuer requests must declare this in their `appliesTo`, and policies referencing those actions must leave the principal unconstrained.
 
 #### Declaring the action
 
@@ -733,7 +733,7 @@ action "ReadArtifact" appliesTo {
 };
 ```
 
-No instance of `Any` is ever constructed at runtime. `authorize_multi_issuer` invokes the action with `principal: None` and Cedar's partial evaluator runs against the policies. The placeholder entity type exists only so the schema parses.
+No instance of `Any` is ever constructed at runtime. `authorize_with_tokens` invokes the action with `principal: None` and Cedar's partial evaluator runs against the policies. The placeholder entity type exists only so the schema parses.
 
 #### Writing the policy
 
@@ -958,7 +958,7 @@ tokens = [
 
 # Authorization continues with valid tokens
 # Invalid tokens are logged but don't block processing
-result = cedarling.authorize_multi_issuer(request)
+result = cedarling.authorize_with_tokens(request)
 ```
 
 However, if every token is invalid, Cedarling will raise an error. **It is important that users always handle errors gracefully.**
@@ -1020,7 +1020,7 @@ shape as the JSON form:
 | Go | `result.DroppedTokens[i].Reason.Kind` |
 
 ```python
-result = cedarling.authorize_multi_issuer(request)
+result = cedarling.authorize_with_tokens(request)
 
 for dropped in result.dropped_tokens():
     print(f"token #{dropped.index} ({dropped.mapping}) dropped: "
@@ -1114,7 +1114,7 @@ Begin without Cedar schemas for rapid development:
 Monitor token validation and policy evaluation:
 
 ```python
-result = cedarling.authorize_multi_issuer(request)
+result = cedarling.authorize_with_tokens(request)
 
 # Retrieve logs for debugging
 logs = cedarling.get_logs_by_request_id(result.request_id)
@@ -1148,13 +1148,13 @@ Test policies with various token combinations:
 
 ```python
 # Test with all tokens
-all_tokens_result = cedarling.authorize_multi_issuer(all_tokens_request)
+all_tokens_result = cedarling.authorize_with_tokens(all_tokens_request)
 
 # Test with subset of tokens
-partial_tokens_result = cedarling.authorize_multi_issuer(partial_tokens_request)
+partial_tokens_result = cedarling.authorize_with_tokens(partial_tokens_request)
 
 # Test with invalid tokens mixed in
-mixed_tokens_result = cedarling.authorize_multi_issuer(mixed_tokens_request)
+mixed_tokens_result = cedarling.authorize_with_tokens(mixed_tokens_request)
 ```
 
 ## See Also

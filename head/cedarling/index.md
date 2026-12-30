@@ -59,7 +59,7 @@ At a high level, developers interact with the Cedarling using five core interfac
 
 * **Initialization** (`init`) - Loads the policy store and retrieves configuration settings.
 * **Authorization** (`authorize`) - Evaluates policies with a principal that the app passes.
-* **Multi-Issuer Authorization** (`authorize_multi_issuer`) - Evaluates policies based on JWT tokens from one or more issuers.
+* **Multi-Issuer Authorization** (`authorize_with_tokens`) - Evaluates policies based on JWT tokens from one or more issuers.
 * **Context Data API** (`data`) - Pushes external data into the evaluation context, making it available in Cedar policies through the `context.data` namespace.
 * **Logging** (`log`) - Retrieves decision and system logs for auditing. 
 
@@ -70,7 +70,7 @@ will fetch the most recent issuer public keys and metadata.
 
 Use the `authorize` method when the app asserts the principal identity directly. It answers the question: "Is this action, on this resource, with this context, allowed for this principal?" Cedarling returns an allow or deny decision. For a deny decision, Cedarling returns diagnostics that explain the decision.
 
-The `authorize_multi_issuer` method supports JWT-based authorization. Apps provide one or more JWTs. Cedarling validates each token and converts valid tokens to Cedar entities. Cedarling then evaluates policies based on the token entities. Policies can reference individual tokens using predictable naming conventions like `context.tokens.acme_access_token` or `context.tokens.google_id_token`.
+The `authorize_with_tokens` method supports JWT-based authorization. Apps provide one or more JWTs. Cedarling validates each token and converts valid tokens to Cedar entities. Cedarling then evaluates policies based on the token entities. Policies can reference individual tokens using predictable naming conventions like `context.tokens.acme_access_token` or `context.tokens.google_id_token`.
 
 The `data` interface enables developers to push external data into the Cedarling's evaluation context. This data is automatically injected under the `context.data` namespace during policy evaluation, allowing policies to make decisions based on dynamically pushed data. Data can be stored with optional TTL (Time To Live) for automatic expiration. See the Cedarling [interfaces](./reference/cedarling-interfaces.md#context-data-api) documentation for more information.
 
@@ -107,7 +107,7 @@ The following diagram is a high-level picture of the Cedarling components:
 
 ## Authorization with and without tokens
 
-The `authorize` and `authorize_multi_issuer` methods differ in where the identity data comes
+The `authorize` and `authorize_with_tokens` methods differ in where the identity data comes
 from and who vouches for it.
 
 ### Authorization (`authorize`)
@@ -122,11 +122,11 @@ app that supplied the data. Use `authorize` when:
 
 ### Token-based access control (TBAC)
 
-With `authorize_multi_issuer`, the app passes one or more JWTs from trusted issuers
+With `authorize_with_tokens`, the app passes one or more JWTs from trusted issuers
 such as identity providers, hardware platforms, and federations. By default, the Cedarling
 verifies each token itself. The identity data is then signed evidence from the issuers
 instead of the app's assertion. The app still supplies the action, resource, and context, and
-is responsible for them. Use `authorize_multi_issuer` for federation, API gateways
+is responsible for them. Use `authorize_with_tokens` for federation, API gateways
 that accept tokens from more than one identity provider, and decisions that depend on capabilities
 asserted by different issuers.
 
@@ -135,7 +135,7 @@ contents of the token (for example `exp` and `nbf`). Cedarling also checks wheth
 revoked using the
 [OAuth 2.0 Status List](https://www.ietf.org/archive/id/draft-ietf-oauth-status-list-19.html)
 specification. The signature and status checks are on by default. To turn them off, use
-[`CEDARLING_JWT_SIG_VALIDATION` and `CEDARLING_JWT_STATUS_VALIDATION`](./reference/cedarling-properties.md#authorize_multi_issuer-method-properties).
+[`CEDARLING_JWT_SIG_VALIDATION` and `CEDARLING_JWT_STATUS_VALIDATION`](./reference/cedarling-properties.md#authorize_with_tokens-method-properties).
 Claims mapping turns data from the JWT payload into Cedar entity attributes that policies can
 read.
 

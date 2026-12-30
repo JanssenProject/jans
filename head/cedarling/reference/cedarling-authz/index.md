@@ -15,15 +15,15 @@ to define schema and policies is to use the [AgamaLab](https://cloud.gluu.org/ag
 Designer. This is a free developer tool hosted by [Gluu](https://gluu.org).
 
 An authorization request contains the action, the resource, the context (optional for
-`authorize_multi_issuer`), and the identity data in one of two forms:
+`authorize_with_tokens`), and the identity data in one of two forms:
 
 * With `authorize`, the app supplies the principal as entity data, or omits it. See
   [Authorization](#authorization-authorize).
-* With `authorize_multi_issuer`, the app passes tokens and no principal. The Cedarling
+* With `authorize_with_tokens`, the app passes tokens and no principal. The Cedarling
   validates each token and turns it into a Cedar entity under `context.tokens`, named after its
   trusted issuer and token type (for example `context.tokens.bar_access_token`). Policies read
   the caller's identity from these token entities. See
-  [Multi-issuer authorization](#multi-issuer-authorization-authorize_multi_issuer).
+  [Multi-issuer authorization](#multi-issuer-authorization-authorize_with_tokens).
 
 The resource becomes a Cedar entity too. Policies then compare principal attributes or token
 claims with resource attributes. The diagram shows the token form: the access token lists the
@@ -41,16 +41,17 @@ other conditions are ABAC.
 
 Cedarling provides two authorization methods. Choose the one that fits your deployment:
 
-| | `authorize_multi_issuer` | `authorize` |
+| | `authorize_with_tokens` | `authorize` |
 |---|---|---|
 | **When to use** | Your app provides JWTs or custom non-JWT tokens for authorization | Your app has already established the principal's identity and provides entity data directly |
 | **JWT validation** | Yes — signature and status validation; `exp`/`nbf` are checked when present and required when listed in `required_claims` | No — accepts raw entity data as-is |
 | **Principal source** | No explicit principal. Validated tokens become entities in `context.tokens`. | Supplied by the app, or omitted for partial evaluation |
 | **Typical scenarios** | Apps with OIDC/OAuth 2.0 IDPs, federation, API gateways | Workloads and agents whose identity the host system already established, service-to-service with upstream verification, custom auth flows |
 | **Trust** | By default, Cedarling verifies token authenticity itself | Cedarling relies on the principal identity supplied by the calling app |
-## Multi-issuer authorization (authorize_multi_issuer)
 
-The `authorize_multi_issuer` method makes authorization decisions using tokens from one or more issuers. It supports JWTs and custom non-JWT tokens.
+## Multi-issuer authorization (authorize_with_tokens)
+
+The `authorize_with_tokens` method makes authorization decisions using tokens from one or more issuers. It supports JWTs and custom non-JWT tokens.
 
 This method does **not** use a principal entity. Policies read identity data from token claims placed in the context. Each validated token becomes a Cedar entity accessible via `context.tokens.{issuer_name}_{token_type}`.
 
@@ -158,7 +159,7 @@ let request = {
 };
 
 // Execute authorization, the request is passed as a JSON string
-let result = await cedarling.authorizeMultiIssuer(JSON.stringify(request));
+let result = await cedarling.authorizeWithTokens(JSON.stringify(request));
 
 // Check result — single decision (no per-principal breakdown)
 if (result.decision) {
@@ -360,7 +361,7 @@ not automatically added to the context.
 If Cedarling cannot populate a required entity reference, context construction fails with `MissingEntityId`.
 Cedarling omits optional entity references when no matching entity exists.
 
-**For `authorize_multi_issuer`:**
+**For `authorize_with_tokens`:**
 
 All validated token entities are placed under the `context.tokens` namespace. Each token is accessible via `context.tokens.{issuer_name}_{token_type}`. Additionally:
 
@@ -482,7 +483,7 @@ This example uses three namespaces to illustrate how they can be organized:
 
 Cross-namespace references use fully qualified names (e.g., `Jans::Url`, `Acme::TrustedIssuer`, `Acme::Access_Token`). You can use as many namespaces as makes sense for your domain.
 
-With this schema, Cedarling populates `context.user` when using `authorize` for the `Update` action and `context.tokens` when using `authorize_multi_issuer` for the `View` action.
+With this schema, Cedarling populates `context.user` when using `authorize` for the `Update` action and `context.tokens` when using `authorize_with_tokens` for the `View` action.
 
 For both actions, the request context contains the `time` attribute:
 
@@ -590,7 +591,7 @@ The `principal` field is optional. When omitted, Cedarling uses Cedar's partial 
 - If partial evaluation cannot determine a concrete decision, Cedarling returns `Decision::Deny`. Both unresolved `permit` and
   `forbid` policies can prevent a concrete decision. Cedarling includes the residual policy IDs in the response diagnostics.
 
-This is useful for evaluating purely context- or resource-driven policies (for example, token-based decisions handed off by an upstream layer) without forcing the caller to synthesize a placeholder principal. The same partial-evaluation path is used internally by `authorize_multi_issuer`.
+This is useful for evaluating purely context- or resource-driven policies, such as token-based decisions handed off by an upstream layer, without forcing the caller to synthesize a placeholder principal. `authorize_with_tokens` uses the same partial-evaluation path internally.
 
 Example without a principal:
 
@@ -634,7 +635,7 @@ The corresponding schema action must declare a placeholder principal entity type
 
 ## Batch Authorization
 
-Both authorization methods have a batch variant: `authorize_batch` and `authorize_multi_issuer_batch`. Each runs one setup phase (principal build, or JWT + status-list validation) and then evaluates N `{resource, action, context}` items against that shared snapshot.
+Both authorization methods have a batch variant: `authorize_batch` and `authorize_with_tokens_batch`. Each runs one setup phase (principal build, or JWT + status-list validation) and then evaluates N `{resource, action, context}` items against that shared snapshot.
 
 Use a batch when a caller needs to authorize a related set of requests as a unit — for example, deciding which N rows in a query result the current principal may see. Compared to N separate calls, the batch amortizes token validation and entity construction across every item.
 
@@ -726,7 +727,7 @@ response.results.forEach((r, i) => {
 });
 ```
 
-Multi-issuer batch takes `tokens` in place of `principal`. See [Multi-issuer authorization](#multi-issuer-authorization-authorize_multi_issuer) for the token contract.
+Multi-issuer batch takes `tokens` in place of `principal`. See [Multi-issuer authorization](#multi-issuer-authorization-authorize_with_tokens) for the token contract.
 
 ## Authorize options and TRACE context
 

@@ -65,7 +65,7 @@ These methods are called to create an authorization request, run authorization, 
 
     Authorizes the provided `RequestUnsigned` object, with the principal supplied by the app. The principal is optional. See [Optional principal and partial evaluation](./cedarling-authz.md#optional-principal-and-partial-evaluation) for details. A trusted issuer is not required for this call.
 
-    The old method names are deprecated since 2.8.0 and removed in 2.10.0:
+    Version 2.8.0 deprecates the old method names, and version 2.10.0 removes them:
 
     | Binding | Old name | New name |
     |---------|----------|----------|
@@ -77,9 +77,23 @@ These methods are called to create an authorization request, run authorization, 
     | C | `cedarling_authorize_unsigned`, `cedarling_authorize_unsigned_batch` | `cedarling_authorize`, `cedarling_authorize_batch` |
     | OPA | `cedarling.opa.authorize_unsigned` | `cedarling.opa.authorize` |
 
-- `authorize_multi_issuer(request)`
+- `authorize_with_tokens(request)`
 
-    Runs multi-issuer authorization against the provided `AuthorizeMultiIssuerRequest` object. Validates multiple JWT tokens from different issuers and evaluates policies based on token entities.
+    Runs token-based authorization against an `AuthorizeMultiIssuerRequest`. Tokens can come from one or more issuers. Cedarling processes them according to the configured JWT validation and custom token processor settings, then evaluates policies against the resulting token entities. In Rust, both asynchronous and blocking clients expose this method.
+
+- `authorize_with_tokens_batch(request)`
+
+    Processes one shared token set from a `BatchAuthorizeMultiIssuerRequest` and evaluates its items in input order. Returns a batch response with a shared `batch_id`. See [Batch authorization](./cedarling-authz.md#batch-authorization) for validation and per-item errors.
+
+    Version 2.8.0 deprecates the old method names, and version 2.10.0 removes them. Request and response types keep their names:
+
+    | Binding | Old name | New name |
+    |---------|----------|----------|
+    | Rust, Python | `authorize_multi_issuer`, `authorize_multi_issuer_batch` | `authorize_with_tokens`, `authorize_with_tokens_batch` |
+    | Kotlin, Swift, Java adapter, JavaScript (WASM) | `authorizeMultiIssuer`, `authorizeMultiIssuerBatch` | `authorizeWithTokens`, `authorizeWithTokensBatch` |
+    | Go | `AuthorizeMultiIssuer`, `AuthorizeMultiIssuerBatch` | `AuthorizeWithTokens`, `AuthorizeWithTokensBatch` |
+    | C | `cedarling_authorize_multi_issuer`, `cedarling_authorize_multi_issuer_batch` | `cedarling_authorize_with_tokens`, `cedarling_authorize_with_tokens_batch` |
+    | OPA | `cedarling.opa.authorize_multi_issuer` | `cedarling.opa.authorize_with_tokens` |
 
 ### Policy Introspection
 
@@ -236,7 +250,7 @@ The following methods are called on the result obtained from the authorization c
 
     Returns the Cedar `Decision` enum (`Allow` or `Deny`) based on the `decision` field.
 
-#### MultiIssuerAuthorizeResult (for `authorize_multi_issuer`)
+#### MultiIssuerAuthorizeResult (for `authorize_with_tokens`)
 
 - `decision`
 

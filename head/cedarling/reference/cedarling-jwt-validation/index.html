@@ -2110,8 +2110,8 @@
 <li>The token must be provided under a <code>mapping</code> equal to an entity type declared in <code>trusted-issuers.json</code>.</li>
 <li>Its <code>iss</code> (Issuer) claim must equal the expected <code>iss</code> of that entry: the <code>configuration</code> URL without <code>/.well-known/openid-configuration</code>, <strong>path included</strong>, or the explicit <code>iss</code> of the static form. The discovery document must declare the same issuer.</li>
 </ol>
-<div class="highlight"><pre><span></span><code><span class="c1">// Example authorizeMultiIssuer call</span>
-<span class="kd">const</span><span class="w"> </span><span class="nx">result</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">await</span><span class="w"> </span><span class="nx">cedarling</span><span class="p">.</span><span class="nx">authorizeMultiIssuer</span><span class="p">(</span>
+<div class="highlight"><pre><span></span><code><span class="c1">// Example authorizeWithTokens call</span>
+<span class="kd">const</span><span class="w"> </span><span class="nx">result</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">await</span><span class="w"> </span><span class="nx">cedarling</span><span class="p">.</span><span class="nx">authorizeWithTokens</span><span class="p">(</span>
 <span class="w">  </span><span class="nb">JSON</span><span class="p">.</span><span class="nx">stringify</span><span class="p">({</span>
 <span class="w">    </span><span class="nx">tokens</span><span class="o">:</span><span class="w"> </span><span class="p">[</span>
 <span class="w">      </span><span class="p">{</span><span class="w"> </span><span class="nx">mapping</span><span class="o">:</span><span class="w"> </span><span class="s2">&quot;Jans::Access_token&quot;</span><span class="p">,</span><span class="w"> </span><span class="nx">payload</span><span class="o">:</span><span class="w"> </span><span class="s2">&quot;&lt;access_token&gt;&quot;</span><span class="w"> </span><span class="p">},</span><span class="w"> </span><span class="c1">// will be validated</span>
@@ -2268,7 +2268,7 @@ namespace Acme {
 </ul>
 <p>The <code>uri</code> in a token's <code>status</code> claim must be that same URL, character for character. Otherwise Cedarling rejects the token and logs both URLs.</p>
 <h2 id="jwt-validation-flow-diagram">JWT Validation Flow Diagram<a class="headerlink" href="#jwt-validation-flow-diagram" title="Permanent link">#</a></h2>
-<p>JWTs (JSON Web Tokens) contain authorization information that the Cedarling uses to construct token entities in the <code>authorize_multi_issuer</code> flow. The Cedarling runs these checks on each JWT:</p>
+<p>JWTs (JSON Web Tokens) contain authorization information that the Cedarling uses to construct token entities in the <code>authorize_with_tokens</code> flow. The Cedarling runs these checks on each JWT:</p>
 <ul>
 <li><strong>Claims</strong>, such as <code>exp</code>: always checked.</li>
 <li><strong>Signature</strong>: checked against the issuer's JWKS when <code>CEDARLING_JWT_SIG_VALIDATION</code> is enabled. When it is disabled, the JWT is decoded without verification.</li>
@@ -2358,7 +2358,7 @@ namespace Acme {
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    December 25, 2026
+    December 30, 2026
   </span>
 
     
