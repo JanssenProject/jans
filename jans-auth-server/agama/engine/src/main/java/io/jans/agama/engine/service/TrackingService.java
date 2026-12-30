@@ -31,7 +31,7 @@ public class TrackingService {
     private static final String DN_TEMPLATE = "inum=%s," + BASE_DN;
     
     private SecureRandom rand = new SecureRandom();
-    
+
     @Inject
     private Logger logger;
 
@@ -42,7 +42,7 @@ public class TrackingService {
     private FlowService fs;
     
 	@Inject
-	private PersistenceEntryManager em; 
+	private PersistenceEntryManager em;
 
     private volatile Collector collector;
     
@@ -52,7 +52,7 @@ public class TrackingService {
 
         HashedString hfqn = mkHashedStringWT(fqn, hash);
         if (hfqn == null || lines == null) return;
-
+    
         int len = lines.length;
         if (len == 0) return;
 
