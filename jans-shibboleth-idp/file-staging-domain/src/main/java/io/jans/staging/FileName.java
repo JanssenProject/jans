@@ -22,10 +22,11 @@ public final class FileName {
 
     public static Result<FileName> of(String value) {
 
-        if (value == null || value.isBlank()) {
+        if (value == null || value.trim().isBlank()) {
 
             return Result.failure(RequiredValueMissing.of(FileName.class));
         }
+
         return Result.success(new FileName(value.trim()));
     }
 
