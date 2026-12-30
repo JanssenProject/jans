@@ -106,14 +106,14 @@ int main() {
     printf("   Using token: Dolphin::Userinfo_token with role=[admin, user]\n");
     
     CedarlingResult auth_result;
-    result = cedarling_authorize_multi_issuer(instance_id, REQUEST_JSON, &auth_result);
+    result = cedarling_authorize_with_tokens(instance_id, REQUEST_JSON, &auth_result);
 
     if (result != 0) {
         printf("   Authorization failed (return=%d, error_code=%d)\n", result,
                (int)auth_result.error_code);
         printf("   %s\n",
                auth_result.error_message ? auth_result.error_message : "(no message)");
-        print_error("cedarling_authorize_multi_issuer");
+        print_error("cedarling_authorize_with_tokens");
         cedarling_free_result(&auth_result);
         cedarling_drop(instance_id);
         return 1;

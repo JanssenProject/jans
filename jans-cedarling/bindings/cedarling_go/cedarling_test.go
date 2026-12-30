@@ -391,7 +391,7 @@ func TestSingleTokenAuthorization(t *testing.T) {
 		Resource: getTestResource(),
 	}
 
-	result, err := instance.AuthorizeMultiIssuer(request)
+	result, err := instance.AuthorizeWithTokens(request)
 	if err != nil {
 		t.Fatalf("Failed to authorize multi-issuer request: %v", err)
 	}
@@ -426,7 +426,7 @@ func TestMultipleTokensFromDifferentIssuers(t *testing.T) {
 		Resource: getTestResource(),
 	}
 
-	result, err := instance.AuthorizeMultiIssuer(request)
+	result, err := instance.AuthorizeWithTokens(request)
 	if err != nil {
 		t.Fatalf("Failed to authorize multi-issuer request: %v", err)
 	}
@@ -455,7 +455,7 @@ func TestValidationEmptyTokenArray(t *testing.T) {
 		Resource: getTestResource(),
 	}
 
-	_, err = instance.AuthorizeMultiIssuer(request)
+	_, err = instance.AuthorizeWithTokens(request)
 	if err == nil {
 		t.Fatal("Should fail with empty token array")
 	}
@@ -484,7 +484,7 @@ func TestValidationGracefulDegradationInvalidToken(t *testing.T) {
 	}
 
 	// Graceful degradation: invalid tokens are ignored, valid tokens are processed
-	result, err := instance.AuthorizeMultiIssuer(request)
+	result, err := instance.AuthorizeWithTokens(request)
 	if err != nil {
 		t.Fatalf("Should succeed gracefully when some tokens are invalid: %v", err)
 	}

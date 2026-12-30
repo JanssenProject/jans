@@ -274,14 +274,14 @@ pub unsafe extern "C" fn cedarling_authorize_unsigned(
     unsafe { cedarling_authorize(instance_id, request_json, result) }
 }
 
-/// Authorize a multi-issuer request (JSON body).
+/// Authorize a request using tokens from one or more issuers (JSON body).
 ///
 /// # Safety
 ///
 /// - `request_json` must be a valid NUL-terminated UTF-8 C string.
 /// - `result` must point to writable [`CedarlingResult`] storage; release with [`cedarling_free_result`].
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn cedarling_authorize_multi_issuer(
+pub unsafe extern "C" fn cedarling_authorize_with_tokens(
     instance_id: u64,
     request_json: *const c_char,
     result: *mut CedarlingResult,
@@ -314,6 +314,24 @@ pub unsafe extern "C" fn cedarling_authorize_multi_issuer(
         unsafe { *result = auth_result };
         unsafe { (*result).error_code as c_int }
     })
+}
+
+/// Old name of [`cedarling_authorize_with_tokens`].
+///
+/// # Safety
+///
+/// Same as [`cedarling_authorize_with_tokens`].
+#[deprecated(
+    since = "2.8.0",
+    note = "Deprecated since 2.8.0, removed in 2.10.0: use cedarling_authorize_with_tokens"
+)]
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn cedarling_authorize_multi_issuer(
+    instance_id: u64,
+    request_json: *const c_char,
+    result: *mut CedarlingResult,
+) -> c_int {
+    unsafe { cedarling_authorize_with_tokens(instance_id, request_json, result) }
 }
 
 /// Authorize a batch of requests with entity data supplied by the caller (JSON body).
@@ -384,7 +402,7 @@ pub unsafe extern "C" fn cedarling_authorize_unsigned_batch(
     unsafe { cedarling_authorize_batch(instance_id, request_json, result) }
 }
 
-/// Authorize a batch of multi-issuer requests (JSON body).
+/// Authorize a batch against a shared token set from one or more issuers (JSON body).
 ///
 /// The request body is a JSON object of the shape `{ "tokens": [...],
 /// "items": [...] }`. Response semantics mirror
@@ -397,7 +415,7 @@ pub unsafe extern "C" fn cedarling_authorize_unsigned_batch(
 /// - `request_json` must be a valid NUL-terminated UTF-8 C string.
 /// - `result` must point to writable [`CedarlingResult`] storage; release with [`cedarling_free_result`].
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn cedarling_authorize_multi_issuer_batch(
+pub unsafe extern "C" fn cedarling_authorize_with_tokens_batch(
     instance_id: u64,
     request_json: *const c_char,
     result: *mut CedarlingResult,
@@ -430,6 +448,24 @@ pub unsafe extern "C" fn cedarling_authorize_multi_issuer_batch(
         unsafe { *result = auth_result };
         unsafe { (*result).error_code as c_int }
     })
+}
+
+/// Old name of [`cedarling_authorize_with_tokens_batch`].
+///
+/// # Safety
+///
+/// Same as [`cedarling_authorize_with_tokens_batch`].
+#[deprecated(
+    since = "2.8.0",
+    note = "Deprecated since 2.8.0, removed in 2.10.0: use cedarling_authorize_with_tokens_batch"
+)]
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn cedarling_authorize_multi_issuer_batch(
+    instance_id: u64,
+    request_json: *const c_char,
+    result: *mut CedarlingResult,
+) -> c_int {
+    unsafe { cedarling_authorize_with_tokens_batch(instance_id, request_json, result) }
 }
 
 // Context Data API functions

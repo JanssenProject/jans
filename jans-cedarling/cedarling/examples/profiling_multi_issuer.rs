@@ -37,7 +37,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     // Validate that the authorization request executes correctly before profiling
     let validation_result = cedarling
-        .authorize_multi_issuer(request.clone())
+        .authorize_with_tokens(request.clone())
         .await
         .expect("authorization validation should succeed");
     assert!(
@@ -175,7 +175,7 @@ fn prepare_cedarling_request_for_multi_issuer_jwt_validation(
 
 #[cfg(not(any(target_arch = "wasm32", target_os = "windows")))]
 async fn call_authorize_multi_issuer(cedarling: &Cedarling, request: &AuthorizeMultiIssuerRequest) {
-    let _result = cedarling.authorize_multi_issuer(request.clone()).await;
+    let _result = cedarling.authorize_with_tokens(request.clone()).await;
 }
 
 /// just define a main function to satisfy the compiler.

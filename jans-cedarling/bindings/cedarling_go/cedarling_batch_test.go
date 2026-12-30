@@ -148,7 +148,7 @@ func TestAuthorizeMultiIssuerBatchOrdered(t *testing.T) {
 		Items:  []BatchItem{makeItem(), makeItem(), makeItem()},
 	}
 
-	response, err := instance.AuthorizeMultiIssuerBatch(request)
+	response, err := instance.AuthorizeWithTokensBatch(request)
 	if err != nil {
 		t.Fatalf("Batch authorization failed: %v", err)
 	}
@@ -179,7 +179,7 @@ func TestAuthorizeMultiIssuerBatchEmptyTokensRejected(t *testing.T) {
 	}
 	defer instance.ShutDown()
 
-	_, err = instance.AuthorizeMultiIssuerBatch(BatchAuthorizeMultiIssuerRequest{
+	_, err = instance.AuthorizeWithTokensBatch(BatchAuthorizeMultiIssuerRequest{
 		Tokens: []TokenInput{},
 		Items: []BatchItem{
 			{Resource: getTestResource(), Action: "Jans::Action::\"Update\""},
@@ -201,7 +201,7 @@ func TestAuthorizeMultiIssuerBatchEmptyItemsRejected(t *testing.T) {
 	}
 	defer instance.ShutDown()
 
-	_, err = instance.AuthorizeMultiIssuerBatch(BatchAuthorizeMultiIssuerRequest{
+	_, err = instance.AuthorizeWithTokensBatch(BatchAuthorizeMultiIssuerRequest{
 		Tokens: []TokenInput{{Mapping: "Jans::Access_Token", Payload: accessToken}},
 		Items:  []BatchItem{},
 	})

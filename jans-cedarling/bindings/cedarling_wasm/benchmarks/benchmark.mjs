@@ -124,7 +124,7 @@ function pickInvoker(cedarling, scenario, request) {
         (await cedarling.authorize(request)).decision;
     case "multi_issuer":
       return async () =>
-        (await cedarling.authorizeMultiIssuer(request)).decision;
+        (await cedarling.authorizeWithTokens(request)).decision;
     case "unsigned_batch":
       return async () =>
         batchAllAllow(
@@ -133,7 +133,7 @@ function pickInvoker(cedarling, scenario, request) {
     case "multi_issuer_batch":
       return async () =>
         batchAllAllow(
-          (await cedarling.authorizeMultiIssuerBatch(request)).results,
+          (await cedarling.authorizeWithTokensBatch(request)).results,
         );
     default:
       throw new Error(`unknown scenario kind: ${scenario.kind}`);

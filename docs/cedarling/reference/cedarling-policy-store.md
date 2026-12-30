@@ -1012,7 +1012,7 @@ Here is a non-normative example of the legacy single-file structure (supported i
 
 ## Multi-Issuer Token Entities
 
-When using the `authorize_multi_issuer` method, Cedarling creates token entities dynamically without requiring predefined User/Workload principals. This section describes how these token entities are structured and made available in policies.
+When using the `authorize_with_tokens` method, Cedarling creates token entities dynamically without requiring predefined User/Workload principals. This section describes how these token entities are structured and made available in policies.
 
 > **⚠️ SCHEMA REQUIREMENT**: Multi-issuer authorization requires specific Cedar schema modifications. Your schema **must** include the multi-issuer token structure or authorization will fail with schema validation errors. See [Schema Requirements](#schema-requirements-for-multi-issuer) below.
 
@@ -1413,7 +1413,7 @@ trusted IDPs and to publish a policy store to a GitHub repository.
 There are no mandatory entity types — your schema depends on which authorization interface you use:
 
 - **`authorize`**: Define any principal, resource, and action types your application needs. Entity types and attributes are entirely up to you.
-- **`authorize_multi_issuer`**: Token entities require specific attributes and `tags Set<String>` declaration. See [Schema Requirements for Multi-Issuer](#schema-requirements-for-multi-issuer).
+- **`authorize_with_tokens`**: Token entities require specific attributes and `tags Set<String>` declaration. See [Schema Requirements for Multi-Issuer](#schema-requirements-for-multi-issuer).
 
 Here is an example of a minimal schema for `authorize`:
 
@@ -1447,7 +1447,7 @@ namespace MyApp {
 };
 ```
 
-For `authorize_multi_issuer`, add token entities with the required structure. See the [Multi-Issuer Token Entities](#multi-issuer-token-entities) section for a complete example.
+For `authorize_with_tokens`, add token entities with the required structure. See the [Multi-Issuer Token Entities](#multi-issuer-token-entities) section for a complete example.
 
 ## Note on test fixtures
 

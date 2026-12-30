@@ -112,7 +112,7 @@ struct ContentView: View {
             let contextStr = Helper.dictionaryToString(context)
             let contextJson = JsonValue(contextStr)
             
-            let result: MultiIssuerAuthorizeResult = try instance.authorizeMultiIssuer(tokens:  tokenInputs,
+            let result: MultiIssuerAuthorizeResult = try instance.authorizeWithTokens(tokens:  tokenInputs,
                                                            action: action,
                                                            resource: resourceEntity,
                                                            context: contextJson)

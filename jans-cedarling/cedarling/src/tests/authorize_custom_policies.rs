@@ -302,11 +302,11 @@ async fn multi_issuer_requests_use_custom_policies() {
         } = food(id);
         let request = AuthorizeMultiIssuerRequest::new(tokens.clone(), resource, action);
         let store_only = cedarling
-            .authorize_multi_issuer(request.clone())
+            .authorize_with_tokens(request.clone())
             .await
             .expect("request should be evaluated");
         let combined = cedarling
-            .authorize_multi_issuer(request.with_custom_policies(custom.clone()))
+            .authorize_with_tokens(request.with_custom_policies(custom.clone()))
             .await
             .expect("request should be evaluated");
 
@@ -326,7 +326,7 @@ async fn multi_issuer_requests_use_custom_policies() {
     )
     .with_custom_policies(custom);
     let response = cedarling
-        .authorize_multi_issuer_batch(batch)
+        .authorize_with_tokens_batch(batch)
         .await
         .expect("batch should be processed");
     let reasons: Vec<BTreeSet<String>> = response
@@ -412,10 +412,10 @@ async fn decision_log_names_the_custom_policies() {
         let mut request = AuthorizeMultiIssuerRequest::new(dolphin_tokens(), resource, action);
         request.custom_policies.clone_from(&custom);
         multi_issuer
-            .authorize_multi_issuer(request)
+            .authorize_with_tokens(request)
             .await
             .expect("request should be evaluated");
-        assert_logged(&multi_issuer, 1, expected, "authorize_multi_issuer");
+        assert_logged(&multi_issuer, 1, expected, "authorize_with_tokens");
 
         let mut batch = BatchAuthorizeMultiIssuerRequest::new(
             dolphin_tokens(),
@@ -423,10 +423,10 @@ async fn decision_log_names_the_custom_policies() {
         );
         batch.custom_policies = custom;
         multi_issuer
-            .authorize_multi_issuer_batch(batch)
+            .authorize_with_tokens_batch(batch)
             .await
             .expect("batch should be processed");
-        assert_logged(&multi_issuer, 2, expected, "authorize_multi_issuer_batch");
+        assert_logged(&multi_issuer, 2, expected, "authorize_with_tokens_batch");
     }
 }
 
@@ -488,7 +488,7 @@ async fn metrics_count_a_custom_set_under_one_key() {
         resource, action, ..
     } = food("Other");
     multi_issuer
-        .authorize_multi_issuer(
+        .authorize_with_tokens(
             AuthorizeMultiIssuerRequest::new(dolphin_tokens(), resource, action)
                 .with_custom_policies(custom.clone()),
         )
@@ -497,11 +497,11 @@ async fn metrics_count_a_custom_set_under_one_key() {
     assert_counted(
         &multi_issuer,
         HashMap::from([("tenant/*", 1)]),
-        "authorize_multi_issuer",
+        "authorize_with_tokens",
     );
 
     multi_issuer
-        .authorize_multi_issuer_batch(
+        .authorize_with_tokens_batch(
             BatchAuthorizeMultiIssuerRequest::new(
                 dolphin_tokens(),
                 vec![food("Other"), food("Other")],
@@ -513,7 +513,7 @@ async fn metrics_count_a_custom_set_under_one_key() {
     assert_counted(
         &multi_issuer,
         HashMap::from([("tenant/*", 2)]),
-        "authorize_multi_issuer_batch",
+        "authorize_with_tokens_batch",
     );
 }
 

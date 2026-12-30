@@ -6,7 +6,7 @@
 //! Sends TRACE records for real decisions to a running Lock Server.
 //!
 //! Half of `DECISIONS` go through `authorize_batch` and the rest through
-//! `authorize_multi_issuer_batch`, all under one `TRACE_EXECUTION_ID`, so the records can be
+//! `authorize_with_tokens_batch`, all under one `TRACE_EXECUTION_ID`, so the records can be
 //! read back from Lock's execution view. The Cedarling log goes to stdout at DEBUG: it names
 //! the producer chain and the `content_digest` of every record Lock accepted.
 //!
@@ -76,7 +76,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         )
         .await?;
     let multi_issuer_batch = cedarling
-        .authorize_multi_issuer_batch(
+        .authorize_with_tokens_batch(
             BatchAuthorizeMultiIssuerRequest::new(vec![userinfo_token()], items(multi_issuer))
                 .with_options(options),
         )

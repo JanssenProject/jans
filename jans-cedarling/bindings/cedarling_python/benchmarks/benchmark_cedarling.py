@@ -80,7 +80,7 @@ def _build_bench_fn(cedarling: Cedarling, scenario: dict) -> Callable[[], Any]:
             context=context,
             resource=resource,
         )
-        return lambda: cedarling.authorize_multi_issuer(request).is_allowed()
+        return lambda: cedarling.authorize_with_tokens(request).is_allowed()
 
     if kind == "unsigned_batch":
         principal_dict = scenario.get("principal")
@@ -97,7 +97,7 @@ def _build_bench_fn(cedarling: Cedarling, scenario: dict) -> Callable[[], Any]:
         items = _build_batch_items(scenario, action, context)
         request = BatchAuthorizeMultiIssuerRequest(tokens=tokens, items=items)
         return lambda: _all_allow(
-            cedarling.authorize_multi_issuer_batch(request).results
+            cedarling.authorize_with_tokens_batch(request).results
         )
 
     raise ValueError(f"unknown scenario kind: {kind}")

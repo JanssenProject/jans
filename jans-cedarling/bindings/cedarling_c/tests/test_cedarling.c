@@ -958,7 +958,7 @@ void test_authorize_multi_issuer_batch(void) {
         "{\"tokens\": [], \"items\": [{\"resource\": {\"cedar_entity_mapping\": {\"entity_type\": \"Jans::Issue\", \"id\": \"a\"}}, \"action\": \"Jans::Action::\\\"Update\\\"\", \"context\": {}}]}";
 
     CedarlingResult auth_result;
-    ret = cedarling_authorize_multi_issuer_batch(instance_id, empty_tokens, &auth_result);
+    ret = cedarling_authorize_with_tokens_batch(instance_id, empty_tokens, &auth_result);
     TEST_ASSERT(ret != 0, "Empty tokens batch is rejected");
     TEST_ASSERT(auth_result.error_message != NULL, "Empty tokens error has message");
     if (auth_result.error_message != NULL) {
@@ -968,10 +968,10 @@ void test_authorize_multi_issuer_batch(void) {
     cedarling_free_result(&auth_result);
 
     // NULL guards. First call writes to auth_result; free before reuse.
-    ret = cedarling_authorize_multi_issuer_batch(instance_id, NULL, &auth_result);
+    ret = cedarling_authorize_with_tokens_batch(instance_id, NULL, &auth_result);
     TEST_ASSERT(ret != 0, "Reject NULL batch JSON");
     cedarling_free_result(&auth_result);
-    ret = cedarling_authorize_multi_issuer_batch(instance_id, empty_tokens, NULL);
+    ret = cedarling_authorize_with_tokens_batch(instance_id, empty_tokens, NULL);
     TEST_ASSERT(ret != 0, "Reject NULL result pointer");
 
     cedarling_drop(instance_id);

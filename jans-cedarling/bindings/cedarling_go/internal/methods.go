@@ -56,8 +56,8 @@ func CallAuthorize(instance_id uint, request_json string) Result {
 	return result
 }
 
-func CallAuthorizeMultiIssuer(instance_id uint, request_json string) Result {
-	result := G2R.authorize_multi_issuer(&instance_id, &request_json)
+func CallAuthorizeWithTokens(instance_id uint, request_json string) Result {
+	result := G2R.authorize_with_tokens(&instance_id, &request_json)
 	return result
 }
 
@@ -65,8 +65,8 @@ func CallAuthorizeBatch(instance_id uint, request_json string) Result {
 	return G2R.authorize_batch(&instance_id, &request_json)
 }
 
-func CallAuthorizeMultiIssuerBatch(instance_id uint, request_json string) Result {
-	return G2R.authorize_multi_issuer_batch(&instance_id, &request_json)
+func CallAuthorizeWithTokensBatch(instance_id uint, request_json string) Result {
+	return G2R.authorize_with_tokens_batch(&instance_id, &request_json)
 }
 
 func CallPopLogs(instance_id uint) []string {

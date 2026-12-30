@@ -231,7 +231,7 @@ async fn test_multi_issuer_without_schema_single_token() {
     );
 
     let result = cedarling
-        .authorize_multi_issuer(request)
+        .authorize_with_tokens(request)
         .await
         .expect("multi-issuer request should succeed without schema");
 

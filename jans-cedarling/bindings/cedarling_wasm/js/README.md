@@ -156,7 +156,7 @@ result containing `decision` and `request_id`.
 
 #### Token-Based Authorization (Multi-Issuer)
 
-Use `authorizeMultiIssuer()` to evaluate tokens from one or more issuers. Your
+Use `authorizeWithTokens()` to evaluate tokens from one or more issuers. Your
 policy store must define the token mappings, trusted issuers, resource schema,
 action, and context used below. Configure token validation for those issuers;
 the initialization example retains Cedarling's validation defaults.
@@ -209,7 +209,7 @@ the initialization example retains Cedarling's validation defaults.
 
    ```ts
    try {
-     const result = await cedarling.authorizeMultiIssuer(JSON.stringify(request));
+     const result = await cedarling.authorizeWithTokens(JSON.stringify(request));
      console.log(result.decision ? "Allowed" : "Denied", result.request_id);
    } catch (error) {
      console.error("Authorization failed", error);
@@ -315,7 +315,7 @@ For the token-based walkthrough, use this call instead:
 ```ts
 let batch;
 try {
-  batch = await cedarling.authorizeMultiIssuerBatch(
+  batch = await cedarling.authorizeWithTokensBatch(
     JSON.stringify({ tokens, items }),
   );
 } catch (error) {

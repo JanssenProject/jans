@@ -86,7 +86,7 @@ func TestAuthorizeBatchWithTraceOptions(t *testing.T) {
 	}
 	defer multiIssuer.ShutDown()
 
-	multiResponse, err := multiIssuer.AuthorizeMultiIssuerBatch(BatchAuthorizeMultiIssuerRequest{
+	multiResponse, err := multiIssuer.AuthorizeWithTokensBatch(BatchAuthorizeMultiIssuerRequest{
 		Tokens:  []TokenInput{{Mapping: "Jans::Access_Token", Payload: accessToken}},
 		Items:   []BatchItem{{Resource: getTestResource(), Action: "Jans::Action::\"Update\""}},
 		Options: traceOptions(),
@@ -99,7 +99,7 @@ func TestAuthorizeBatchWithTraceOptions(t *testing.T) {
 		t.Errorf("multi-issuer batch item with options should allow: %+v", multiResponse.Results)
 	}
 
-	single, err := multiIssuer.AuthorizeMultiIssuer(AuthorizeMultiIssuerRequest{
+	single, err := multiIssuer.AuthorizeWithTokens(AuthorizeMultiIssuerRequest{
 		Tokens:   []TokenInput{{Mapping: "Jans::Access_Token", Payload: accessToken}},
 		Resource: getTestResource(),
 		Action:   "Jans::Action::\"Update\"",

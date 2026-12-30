@@ -103,12 +103,14 @@ func (c *Cedarling) AuthorizeUnsigned(request RequestUnsigned) (AuthorizeResult,
 	return c.Authorize(request)
 }
 
-func (c *Cedarling) AuthorizeMultiIssuer(request AuthorizeMultiIssuerRequest) (MultiIssuerAuthorizeResult, error) {
+// AuthorizeWithTokens evaluates a request using tokens from one or more
+// issuers.
+func (c *Cedarling) AuthorizeWithTokens(request AuthorizeMultiIssuerRequest) (MultiIssuerAuthorizeResult, error) {
 	request_json, err := json.Marshal(request)
 	if err != nil {
 		return MultiIssuerAuthorizeResult{}, err
 	}
-	result := internal.CallAuthorizeMultiIssuer(c.instance_id, unsafeString(request_json))
+	result := internal.CallAuthorizeWithTokens(c.instance_id, unsafeString(request_json))
 	err = result.Error()
 	if err != nil {
 		return MultiIssuerAuthorizeResult{}, err
@@ -119,6 +121,13 @@ func (c *Cedarling) AuthorizeMultiIssuer(request AuthorizeMultiIssuerRequest) (M
 		return MultiIssuerAuthorizeResult{}, err
 	}
 	return authorize_result, nil
+}
+
+// AuthorizeMultiIssuer is the old name of [Cedarling.AuthorizeWithTokens].
+//
+// Deprecated: since 2.8.0, removed in 2.10.0: use [Cedarling.AuthorizeWithTokens].
+func (c *Cedarling) AuthorizeMultiIssuer(request AuthorizeMultiIssuerRequest) (MultiIssuerAuthorizeResult, error) {
+	return c.AuthorizeWithTokens(request)
 }
 
 // AuthorizeBatch runs a batch of authorize requests with caller-supplied
@@ -150,17 +159,17 @@ func (c *Cedarling) AuthorizeUnsignedBatch(request BatchAuthorizeUnsignedRequest
 	return c.AuthorizeBatch(request)
 }
 
-// AuthorizeMultiIssuerBatch runs a batch of multi-issuer authorize requests
-// against one shared token set. Tokens are validated and token/issuer entities
+// AuthorizeWithTokensBatch runs a batch of authorize requests against a shared
+// token set from one or more issuers. Tokens are validated and token/issuer entities
 // built once, then each item is evaluated in input order. Batch-level failures
 // (validation, JWT verification, status-list refresh) return an error;
 // per-item failures are returned as BatchItemError entries that callers must inspect.
-func (c *Cedarling) AuthorizeMultiIssuerBatch(request BatchAuthorizeMultiIssuerRequest) (BatchAuthorizeMultiIssuerResponse, error) {
+func (c *Cedarling) AuthorizeWithTokensBatch(request BatchAuthorizeMultiIssuerRequest) (BatchAuthorizeMultiIssuerResponse, error) {
 	request_json, err := json.Marshal(request)
 	if err != nil {
 		return BatchAuthorizeMultiIssuerResponse{}, err
 	}
-	result := internal.CallAuthorizeMultiIssuerBatch(c.instance_id, unsafeString(request_json))
+	result := internal.CallAuthorizeWithTokensBatch(c.instance_id, unsafeString(request_json))
 	if err = result.Error(); err != nil {
 		return BatchAuthorizeMultiIssuerResponse{}, err
 	}
@@ -169,6 +178,13 @@ func (c *Cedarling) AuthorizeMultiIssuerBatch(request BatchAuthorizeMultiIssuerR
 		return BatchAuthorizeMultiIssuerResponse{}, err
 	}
 	return response, nil
+}
+
+// AuthorizeMultiIssuerBatch is the old name of [Cedarling.AuthorizeWithTokensBatch].
+//
+// Deprecated: since 2.8.0, removed in 2.10.0: use [Cedarling.AuthorizeWithTokensBatch].
+func (c *Cedarling) AuthorizeMultiIssuerBatch(request BatchAuthorizeMultiIssuerRequest) (BatchAuthorizeMultiIssuerResponse, error) {
+	return c.AuthorizeWithTokensBatch(request)
 }
 
 func (c *Cedarling) PopLogs() []string {

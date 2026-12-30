@@ -97,7 +97,7 @@ public class MultiIssuerAuthzTest {
     @Test
     public void testAuthorizeSuccess() throws Exception {
         MultiIssuerAuthorizeResult result =
-                adapter.authorizeMultiIssuer(createValidTokens(), action, resource, emptyContext());
+                adapter.authorizeWithTokens(createValidTokens(), action, resource, emptyContext());
 
         assertNotNull(result, "Authorization result should not be null");
         assertNotNull(result.getRequestId(), "Request ID should not be null");
@@ -107,7 +107,7 @@ public class MultiIssuerAuthzTest {
     @Test
     public void testAuthorizeSuccessReportsNoDroppedTokens() throws Exception {
         MultiIssuerAuthorizeResult result =
-                adapter.authorizeMultiIssuer(createValidTokens(), action, resource, emptyContext());
+                adapter.authorizeWithTokens(createValidTokens(), action, resource, emptyContext());
 
         assertTrue(result.getDroppedTokens().isEmpty(),
                 "A decision that used every token must report no dropped tokens");
@@ -123,7 +123,7 @@ public class MultiIssuerAuthzTest {
         tokens.add(new TokenInput("Nope::Token", "not-a-valid-jwt"));
 
         MultiIssuerAuthorizeResult result =
-                adapter.authorizeMultiIssuer(tokens, action, resource, emptyContext());
+                adapter.authorizeWithTokens(tokens, action, resource, emptyContext());
 
         assertTrue(result.getDecision(), "Valid tokens must still decide the request");
         assertEquals(result.getDroppedTokens().size(), 1, "Exactly the stray token must be dropped");
@@ -148,7 +148,7 @@ public class MultiIssuerAuthzTest {
         tokens.put(USERINFO_TOKEN_KEY, "invalid.token");
 
         MultiIssuerAuthorizeResult result =
-                adapter.authorizeMultiIssuer(tokens, action, resource, emptyContext());
+                adapter.authorizeWithTokens(tokens, action, resource, emptyContext());
     }
 
     @Test(expectedExceptions = uniffi.cedarling_uniffi.AuthorizeException.class)
@@ -156,7 +156,7 @@ public class MultiIssuerAuthzTest {
         Map<String, String> tokens = new HashMap<>();
         tokens.put(ID_TOKEN_KEY, "dummy");
 
-        adapter.authorizeMultiIssuer(tokens, action, resource, emptyContext());
+        adapter.authorizeWithTokens(tokens, action, resource, emptyContext());
     }
 
     // ---------------------------

@@ -258,7 +258,7 @@ async fn batch_multi_issuer_matches_sequence_of_single() {
     let mut sequence = Vec::with_capacity(items.len());
     for item in &items {
         let r = cedarling
-            .authorize_multi_issuer(AuthorizeMultiIssuerRequest::new_with_fields(
+            .authorize_with_tokens(AuthorizeMultiIssuerRequest::new_with_fields(
                 tokens.clone(),
                 item.resource.clone(),
                 item.action.clone(),
@@ -270,7 +270,7 @@ async fn batch_multi_issuer_matches_sequence_of_single() {
     }
 
     let batch = cedarling
-        .authorize_multi_issuer_batch(BatchAuthorizeMultiIssuerRequest::new(tokens, items.clone()))
+        .authorize_with_tokens_batch(BatchAuthorizeMultiIssuerRequest::new(tokens, items.clone()))
         .await
         .expect("multi-issuer batch should succeed");
 

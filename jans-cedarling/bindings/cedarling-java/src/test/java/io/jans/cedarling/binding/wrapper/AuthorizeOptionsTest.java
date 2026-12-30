@@ -118,19 +118,19 @@ public class AuthorizeOptionsTest {
         List<BatchItem> items = List.of(adapter.batchItemFromJson(resource, action, null));
 
         boolean plain = CedarlingAdapter.unwrap(
-                adapter.authorizeMultiIssuerBatch(tokens, items).getResults().get(0))
+                adapter.authorizeWithTokensBatch(tokens, items).getResults().get(0))
                 .getDecision();
         assertTrue(plain, "baseline multi-issuer batch item should allow");
 
         BatchAuthorizeMultiIssuerResponse traced =
-                adapter.authorizeMultiIssuerBatch(tokens, items, traceOptions());
+                adapter.authorizeWithTokensBatch(tokens, items, traceOptions());
         assertEquals(traced.getResults().size(), 1, "one item gives one result");
         assertEquals(
                 CedarlingAdapter.unwrap(traced.getResults().get(0)).getDecision(),
                 plain,
                 "options must not change the multi-issuer batch decision");
         assertEquals(
-                adapter.authorizeMultiIssuer(tokens, action, resource, null, traceOptions())
+                adapter.authorizeWithTokens(tokens, action, resource, null, traceOptions())
                         .getDecision(),
                 plain,
                 "options must not change the multi-issuer decision");

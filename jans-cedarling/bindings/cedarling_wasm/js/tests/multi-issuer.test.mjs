@@ -6,7 +6,7 @@ import {
 } from "./fixtures/multi-issuer.mjs";
 
 async function assertDecision(cedarling, tokens, orgId, expected) {
-  const result = await cedarling.authorizeMultiIssuer(
+  const result = await cedarling.authorizeWithTokens(
     multiIssuerRequest(tokens, orgId),
   );
   try {
@@ -42,7 +42,7 @@ export const multiIssuerCases = {
   "empty tokens reject": async (cedarling) => {
     let rejection;
     try {
-      const result = await cedarling.authorizeMultiIssuer(
+      const result = await cedarling.authorizeWithTokens(
         multiIssuerRequest([]),
       );
       result.free();
@@ -67,8 +67,8 @@ export async function runMultiIssuerTest(initFromArchiveBytes, name, archive) {
   const tokens = await testTokens();
   const cedarling = await initFromArchiveBytes(multiIssuerConfig, archive);
   try {
-    if (typeof cedarling.authorizeMultiIssuer !== "function") {
-      throw new Error("Installed client omitted authorizeMultiIssuer");
+    if (typeof cedarling.authorizeWithTokens !== "function") {
+      throw new Error("Installed client omitted authorizeWithTokens");
     }
     await scenario(cedarling, tokens);
   } finally {

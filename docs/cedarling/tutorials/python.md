@@ -131,7 +131,7 @@ Cedarling provides two authorization methods. Both return a decision for an acti
 
 #### Token-based authorization (multi-issuer)
 
-For token-based authorization, use `authorize_multi_issuer`. It validates JWTs from one or more issuers and maps them to Cedar entities based on the token types declared in your policy store's [`trusted-issuers.json`](../reference/cedarling-policy-store.md#trusted-issuersjson). Cedarling does not build a principal entity. Policies read each token from `context.tokens.{issuer}_{token_type}`.
+For token-based authorization, use `authorize_with_tokens`. It validates JWTs from one or more issuers and maps them to Cedar entities based on the token types declared in your policy store's [`trusted-issuers.json`](../reference/cedarling-policy-store.md#trusted-issuersjson). Cedarling does not build a principal entity. Policies read each token from `context.tokens.{issuer}_{token_type}`.
 
 **1. Prepare tokens**
 
@@ -189,7 +189,7 @@ request = AuthorizeMultiIssuerRequest(
     resource=resource,
     context=context
 )
-result = cedarling.authorize_multi_issuer(request)
+result = cedarling.authorize_with_tokens(request)
 
 if result.is_allowed():
     print("Access allowed")
@@ -280,7 +280,7 @@ result = cedarling.authorize(request)
 
 **Key differences between authorization methods**:
 
-| Feature         | `authorize`                                     | `authorize_multi_issuer`                   |
+| Feature         | `authorize`                                     | `authorize_with_tokens`                   |
 | --------------- | ----------------------------------------------- | ------------------------------------------ |
 | Identity data   | Principal entity supplied by the app            | Validated tokens in `context.tokens`       |
 | Token sources   | No tokens required                              | One or more trusted issuers                |
@@ -313,7 +313,7 @@ for i, r in enumerate(response.results):
         print(f"item {i}: build error: {err.category} at index {err.item_index}")
 ```
 
-For multi-issuer, swap `BatchAuthorizeUnsignedRequest(items=items, principal=principal)` for `BatchAuthorizeMultiIssuerRequest(tokens=tokens, items=items)` and call `authorize_multi_issuer_batch`. `context` is optional on `BatchItem` and defaults to `{}`. See [Batch Authorization](../reference/cedarling-authz.md#batch-authorization) for the request / response shape, failure model, and `BatchItemError` variant list.
+For multi-issuer, swap `BatchAuthorizeUnsignedRequest(items=items, principal=principal)` for `BatchAuthorizeMultiIssuerRequest(tokens=tokens, items=items)` and call `authorize_with_tokens_batch`. `context` is optional on `BatchItem` and defaults to `{}`. See [Batch Authorization](../reference/cedarling-authz.md#batch-authorization) for the request / response shape, failure model, and `BatchItemError` variant list.
 
 ### Logging
 
@@ -335,4 +335,4 @@ logs: dict = cedarling.get_log_by_id(request_id)
 - [Cedarling TBAC quickstart](../quick-start/cedarling-quick-start.md#implement-rbac-using-signed-tokens-tbac)
 - [Cedarling `authorize` quickstart](../quick-start/cedarling-quick-start.md#implement-rbac-using-authorize)
 - [Cedarling Sidecar Tutorial](../sidecar/cedarling-sidecar-tutorial.md)
-- [Multi-Issuer Authorization Details](../reference/cedarling-authz.md#multi-issuer-authorization-authorize_multi_issuer)
+- [Multi-Issuer Authorization Details](../reference/cedarling-authz.md#multi-issuer-authorization-authorize_with_tokens)

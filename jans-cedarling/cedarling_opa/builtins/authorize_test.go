@@ -46,3 +46,20 @@ func TestAuthorizeBuiltinsShareImplementation(t *testing.T) {
 		t.Errorf("errors should name the missing plugin, got %#v", current["errors"])
 	}
 }
+
+// TestAuthorizeWithTokensBuiltinIsRegistered checks that
+// cedarling.opa.authorize_with_tokens is registered: with no plugin started, it
+// returns a "plugin not initialized" result.
+func TestAuthorizeWithTokensBuiltinIsRegistered(t *testing.T) {
+	Register()
+
+	result := evalBuiltin(t, "cedarling.opa.authorize_with_tokens({})")
+
+	if result["decision"] != false {
+		t.Errorf("decision should be false without a plugin, got %#v", result["decision"])
+	}
+	errs, ok := result["errors"].([]any)
+	if !ok || len(errs) != 1 || !strings.Contains(errs[0].(string), "Authorize_with_tokens failed: Cedarling plugin not initialized") {
+		t.Errorf("errors should name the call and the missing plugin, got %#v", result["errors"])
+	}
+}

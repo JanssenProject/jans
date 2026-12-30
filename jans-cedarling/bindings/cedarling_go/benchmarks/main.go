@@ -220,7 +220,7 @@ func buildBenchFn(instance *cedarling.Cedarling, s scenario) (func() (bool, erro
 			Context:  ctx,
 		}
 		return func() (bool, error) {
-			r, err := instance.AuthorizeMultiIssuer(req)
+			r, err := instance.AuthorizeWithTokens(req)
 			if err != nil {
 				return false, err
 			}
@@ -270,7 +270,7 @@ func buildBenchFn(instance *cedarling.Cedarling, s scenario) (func() (bool, erro
 			Items:  items,
 		}
 		return func() (bool, error) {
-			r, err := instance.AuthorizeMultiIssuerBatch(req)
+			r, err := instance.AuthorizeWithTokensBatch(req)
 			if err != nil {
 				return false, err
 			}

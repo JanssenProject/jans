@@ -494,7 +494,7 @@ edgeInitWasm(new Uint8Array());
 void wasmUrl;
 declare const cedarling: Cedarling;
 void cedarling.authorizeBatch;
-void cedarling.authorizeMultiIssuerBatch;
+void cedarling.authorizeWithTokensBatch;
 void cedarling.annotationsMap;
 void cedarling.annotationValues;
 void cedarling.annotationsByPolicy;

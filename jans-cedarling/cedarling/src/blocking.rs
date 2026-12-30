@@ -96,23 +96,35 @@ impl Cedarling {
         self.authorize_batch(request)
     }
 
-    /// Authorize multi-issuer request.
-    /// makes authorization decision based on multiple JWT tokens from different issuers
+    /// Authorize a request using tokens from one or more issuers. See
+    /// [`crate::Cedarling::authorize_with_tokens`] for token processing semantics.
     #[allow(clippy::needless_pass_by_value)] // to respect the ownership of the request in the async version
-    pub fn authorize_multi_issuer(
+    pub fn authorize_with_tokens(
         &self,
         request: crate::authz::request::AuthorizeMultiIssuerRequest,
     ) -> Result<MultiIssuerAuthorizeResult, AuthorizeError> {
         // Route through the async client so the registered custom token processor
         // is picked up; drive it to completion on the owned runtime.
         self.runtime
-            .block_on(self.instance.authorize_multi_issuer(request))
+            .block_on(self.instance.authorize_with_tokens(request))
     }
 
-    /// Authorize a batch of multi-issuer requests. See
-    /// [`crate::Cedarling::authorize_multi_issuer_batch`] for full semantics.
+    /// Old name of [`Cedarling::authorize_with_tokens`].
+    #[deprecated(
+        since = "2.8.0",
+        note = "Deprecated since 2.8.0, removed in 2.10.0: use `authorize_with_tokens`"
+    )]
+    pub fn authorize_multi_issuer(
+        &self,
+        request: crate::authz::request::AuthorizeMultiIssuerRequest,
+    ) -> Result<MultiIssuerAuthorizeResult, AuthorizeError> {
+        self.authorize_with_tokens(request)
+    }
+
+    /// Authorize a batch using tokens from one or more issuers. See
+    /// [`crate::Cedarling::authorize_with_tokens_batch`] for batch semantics.
     #[allow(clippy::needless_pass_by_value)]
-    pub fn authorize_multi_issuer_batch(
+    pub fn authorize_with_tokens_batch(
         &self,
         request: BatchAuthorizeMultiIssuerRequest,
     ) -> Result<
@@ -120,7 +132,22 @@ impl Cedarling {
         AuthorizeError,
     > {
         self.runtime
-            .block_on(self.instance.authorize_multi_issuer_batch(request))
+            .block_on(self.instance.authorize_with_tokens_batch(request))
+    }
+
+    /// Old name of [`Cedarling::authorize_with_tokens_batch`].
+    #[deprecated(
+        since = "2.8.0",
+        note = "Deprecated since 2.8.0, removed in 2.10.0: use `authorize_with_tokens_batch`"
+    )]
+    pub fn authorize_multi_issuer_batch(
+        &self,
+        request: BatchAuthorizeMultiIssuerRequest,
+    ) -> Result<
+        BatchAuthorizeResponse<Result<MultiIssuerAuthorizeResult, BatchItemError>>,
+        AuthorizeError,
+    > {
+        self.authorize_with_tokens_batch(request)
     }
 
     /// Returns metadata for all policies whose scope constraints are compatible
@@ -186,7 +213,7 @@ impl Cedarling {
     ///
     /// A processor's `process` runs inside this client's `block_on`, so it must not
     /// re-enter **any** blocking Cedarling method that itself calls `block_on`
-    /// (`authorize_multi_issuer`, `authorize_multi_issuer_batch`,
+    /// (`authorize_with_tokens`, `authorize_with_tokens_batch`, their deprecated aliases,
     /// `get_matching_policies_multi_issuer`, `shut_down`) including via a different
     /// [`Cedarling`] clone, since `Clone` shares the runtime. Doing so panics with
     /// "Cannot start a runtime from within a runtime". A processor should be

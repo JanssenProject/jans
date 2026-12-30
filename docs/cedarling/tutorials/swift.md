@@ -142,7 +142,7 @@ Cedarling provides two authorization methods. Both return a decision for an acti
 
 #### Token-based authorization (multi-issuer)
 
-For token-based authorization, use `authorizeMultiIssuer` which processes JWT tokens and maps them to Cedar entities based on the token types declared in your policy store's [`trusted-issuers.json`](../reference/cedarling-policy-store.md#trusted-issuersjson).
+For token-based authorization, use `authorizeWithTokens` which processes JWT tokens and maps them to Cedar entities based on the token types declared in your policy store's [`trusted-issuers.json`](../reference/cedarling-policy-store.md#trusted-issuersjson).
 
 **1. Prepare tokens**
 
@@ -191,7 +191,7 @@ let context = "{}"
 
 ```swift
 do {
-    let result = try adapter.authorizeMultiIssuer(
+    let result = try adapter.authorizeWithTokens(
         tokens: tokens,
         action: action,
         resource: resource,

@@ -249,7 +249,7 @@ impl From<core::BatchAuthorizeResponse<Result<core::AuthorizeResult, core::Batch
     }
 }
 
-/// Result of `Cedarling.authorize_multi_issuer_batch`. Same shape as
+/// Result of `Cedarling.authorize_with_tokens_batch`. Same shape as
 /// [`BatchAuthorizeUnsignedResponse`] with multi-issuer results.
 #[derive(Debug, uniffi::Record)]
 pub struct BatchAuthorizeMultiIssuerResponse {

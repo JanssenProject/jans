@@ -56,8 +56,15 @@ pub trait G2RCall {
     fn drop_instance(instance_id: usize);
 
     fn authorize(instance_id: usize, request_json: String) -> Result;
-    fn authorize_multi_issuer(instance_id: usize, request_json: String) -> Result;
+    fn authorize_with_tokens(instance_id: usize, request_json: String) -> Result;
     fn authorize_batch(instance_id: usize, request_json: String) -> Result;
+    fn authorize_with_tokens_batch(instance_id: usize, request_json: String) -> Result;
+
+    // Old names of `authorize_with_tokens*`, removed in 2.10.0. The Go package no longer
+    // calls them, but the names are C symbols: cedarling_opa pins an older cedarling_go
+    // module that needs them and links the library built from this tree. Update that pin
+    // before removing them.
+    fn authorize_multi_issuer(instance_id: usize, request_json: String) -> Result;
     fn authorize_multi_issuer_batch(instance_id: usize, request_json: String) -> Result;
 
     fn pop_logs(instance_id: usize) -> Vec<String>;

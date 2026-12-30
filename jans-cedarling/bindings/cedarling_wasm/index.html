@@ -74,7 +74,7 @@
             };
             
             try {
-                let multiResult = await instance.authorizeMultiIssuer(JSON.stringify(multiIssuerRequest));
+                let multiResult = await instance.authorizeWithTokens(JSON.stringify(multiIssuerRequest));
                 console.log("Multi-issuer authorization result:", multiResult);
             } catch (error) {
                 console.log("Multi-issuer authorization failed (expected with test data):", error);

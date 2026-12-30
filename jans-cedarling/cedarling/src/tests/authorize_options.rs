@@ -164,11 +164,11 @@ async fn options_do_not_change_decision() {
             )
         };
         let plain = cedarling
-            .authorize_multi_issuer(request())
+            .authorize_with_tokens(request())
             .await
             .expect("plain multi-issuer request should be authorized");
         let traced = cedarling
-            .authorize_multi_issuer(request().with_options(trace_options()))
+            .authorize_with_tokens(request().with_options(trace_options()))
             .await
             .expect("multi-issuer request with options should be authorized");
         assert_eq!(
@@ -179,14 +179,14 @@ async fn options_do_not_change_decision() {
 
     let items = || vec![dolphin_item("ApprovedDolphinFoods"), dolphin_item("Other")];
     let plain = cedarling
-        .authorize_multi_issuer_batch(BatchAuthorizeMultiIssuerRequest::new(
+        .authorize_with_tokens_batch(BatchAuthorizeMultiIssuerRequest::new(
             vec![dolphin_token()],
             items(),
         ))
         .await
         .expect("plain multi-issuer batch should be processed");
     let traced = cedarling
-        .authorize_multi_issuer_batch(
+        .authorize_with_tokens_batch(
             BatchAuthorizeMultiIssuerRequest::new(vec![dolphin_token()], items())
                 .with_options(trace_options()),
         )

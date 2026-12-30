@@ -181,10 +181,10 @@ impl cedarling_interface::G2RCall for cedarling_interface::G2RCallImpl {
         execute_in_runtime!(instance.authorize(request))
     }
 
-    fn authorize_multi_issuer(instance_id: usize, request_json: String) -> Result {
+    fn authorize_with_tokens(instance_id: usize, request_json: String) -> Result {
         let request = from_json_str!(request_json);
         let instance = get_instance!(instance_id);
-        execute_in_runtime!(instance.authorize_multi_issuer(request))
+        execute_in_runtime!(instance.authorize_with_tokens(request))
     }
 
     fn authorize_batch(instance_id: usize, request_json: String) -> Result {
@@ -193,10 +193,18 @@ impl cedarling_interface::G2RCall for cedarling_interface::G2RCallImpl {
         execute_in_runtime!(instance.authorize_batch(request))
     }
 
-    fn authorize_multi_issuer_batch(instance_id: usize, request_json: String) -> Result {
+    fn authorize_with_tokens_batch(instance_id: usize, request_json: String) -> Result {
         let request = from_json_str!(request_json);
         let instance = get_instance!(instance_id);
-        execute_in_runtime!(instance.authorize_multi_issuer_batch(request))
+        execute_in_runtime!(instance.authorize_with_tokens_batch(request))
+    }
+
+    fn authorize_multi_issuer(instance_id: usize, request_json: String) -> Result {
+        Self::authorize_with_tokens(instance_id, request_json)
+    }
+
+    fn authorize_multi_issuer_batch(instance_id: usize, request_json: String) -> Result {
+        Self::authorize_with_tokens_batch(instance_id, request_json)
     }
 
     fn pop_logs(instance_id: usize) -> Vec<String> {

@@ -39,7 +39,7 @@
 //!
 //! ## Usage
 //!
-//! Token validation is used when evaluating requests via [`authorize_multi_issuer`](crate::Authz::authorize_multi_issuer).
+//! Token validation runs for requests through [`authorize_with_tokens`](crate::Cedarling::authorize_with_tokens).
 //! Only tokens that:
 //! - match a trusted issuer defined in the [`policy store`], and
 //! - have a matching token name,

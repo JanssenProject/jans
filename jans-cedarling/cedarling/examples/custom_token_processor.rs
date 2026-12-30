@@ -171,7 +171,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     // A valid admin key -> Allow.
     let allow = cedarling
-        .authorize_multi_issuer(AuthorizeMultiIssuerRequest::new_with_fields(
+        .authorize_with_tokens(AuthorizeMultiIssuerRequest::new_with_fields(
             vec![TokenInput::new(
                 "Custom::ApiKey".to_string(),
                 "secret-admin-key".to_string(),
@@ -186,7 +186,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     // An unknown key: the processor rejects it, so the token is dropped. It is the
     // only token, so the request fails with no valid tokens left.
     let rejected = cedarling
-        .authorize_multi_issuer(AuthorizeMultiIssuerRequest::new_with_fields(
+        .authorize_with_tokens(AuthorizeMultiIssuerRequest::new_with_fields(
             vec![TokenInput::new(
                 "Custom::ApiKey".to_string(),
                 "not-a-real-key".to_string(),
