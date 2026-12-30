@@ -11,11 +11,14 @@ use wasm_bindgen_futures::js_sys::{self, Reflect};
 
 #[wasm_bindgen(typescript_custom_section)]
 const COMPILE_ERROR_TYPE: &str = r#"
-/** The error `CustomPolicies.compile` throws. `code` specifies the problem. */
+/**
+ * The error `CustomPolicies.compile` throws. `code` specifies the problem.
+ * `NotInitialized` means that Cedarling is not initialized yet.
+ */
 export type CompileCustomPoliciesError = Error &
   (
     | { code: "InvalidSetId"; set_id: string }
-    | { code: "Parse" | "NoPolicies" }
+    | { code: "Parse" | "NoPolicies" | "NotInitialized" }
     | {
         code: "TemplateNotSupported" | "InvalidPolicyId" | "DuplicatePolicyId";
         id: string;

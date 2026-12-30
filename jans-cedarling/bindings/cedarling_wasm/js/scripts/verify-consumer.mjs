@@ -674,6 +674,15 @@ for (const [label, entry] of [["ESM", esm], ["CommonJS", cjs]]) {
   ) {
     throw new Error(label + " omitted a generated export");
   }
+  let compileError;
+  try {
+    entry.CustomPolicies.compile("tenant-1", "permit(principal, action, resource);");
+  } catch (error) {
+    compileError = error;
+  }
+  if (compileError?.code !== "NotInitialized") {
+    throw new Error(label + " compiled policies before initialization: " + compileError);
+  }
   await entry.default();
   const cedarling = await entry.init({
     CEDARLING_APPLICATION_NAME: "installed-" + label.toLowerCase(),

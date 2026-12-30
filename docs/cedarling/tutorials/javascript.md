@@ -322,8 +322,9 @@ batch.free();
 To add policies to one request (say, the rules of one tenant), compile them once and pass the handle as the second argument. You can reuse a handle across requests.
 
 ```js
-import { CustomPolicies } from "@janssenproject/cedarling_wasm";
+import { CustomPolicies, init } from "@janssenproject/cedarling_wasm";
 
+const cedarling = await init(config); // before compile
 const policies = CustomPolicies.compile("tenant-42", policyText);
 const result = await cedarling.authorize(JSON.stringify(request), policies);
 
@@ -335,7 +336,7 @@ The `authorize`, `authorizeBatch`, `authorizeMultiIssuer` and `authorizeMultiIss
 
 Compile after `init()`, and again when a tenant's text changes, not per request: compiling blocks the event loop. If compiling fails, do not continue without the tenant's policies: a `forbid` in them would not apply.
 
-`compile` throws an `Error` with a `code`: `InvalidSetId`, `Parse`, `NoPolicies`, `TemplateNotSupported`, `InvalidPolicyId` or `DuplicatePolicyId`. The rejected id is in `set_id` for `InvalidSetId`, and in `id` for the last two and `TemplateNotSupported`.
+`compile` throws an `Error` with a `code`: `NotInitialized` if you call it before `init()` finishes, `InvalidSetId`, `Parse`, `NoPolicies`, `TemplateNotSupported`, `InvalidPolicyId` or `DuplicatePolicyId`. The rejected id is in `set_id` for `InvalidSetId`, and in `id` for the last two and `TemplateNotSupported`. The `/manual` entry point throws a `TypeError` instead of `NotInitialized`.
 
 The annotation methods of `Cedarling` do not return the annotations of custom policies. The handle has methods of the same name for them.
 

@@ -1,4 +1,5 @@
 import {
+  CustomPolicies,
   init as generatedInit,
   initFromArchiveBytes as generatedInitFromArchiveBytes,
   initSync as generatedInitSync,
@@ -15,20 +16,43 @@ type InitializeInput = (
   input: InitInput | Promise<InitInput>,
 ) => Promise<InitOutput>;
 
+// `compile` is synchronous, so it cannot load the WASM module as `init` does.
+function requireLoadedModule(isLoaded: () => boolean): typeof CustomPolicies {
+  const compile = CustomPolicies.compile;
+  CustomPolicies.compile = (setId, policyText) => {
+    if (!isLoaded()) {
+      const error = new Error(
+        "Cedarling is not initialized: await init() or initWasm() before CustomPolicies.compile()",
+      );
+      error.name = "CompileCustomPoliciesError";
+      throw Object.assign(error, { code: "NotInitialized" });
+    }
+    return compile(setId, policyText);
+  };
+  return CustomPolicies;
+}
+
 export function createRuntime(
   loadModule: () => Promise<WebAssembly.Module>,
   initializeInput?: InitializeInput,
 ) {
   let initialized: Promise<InitOutput> | undefined;
+  let loaded = false;
 
   function initialize(
     operation: () => Promise<InitOutput>,
   ): Promise<InitOutput> {
     if (initialized === undefined) {
-      const attempt = operation().catch((error: unknown) => {
-        if (initialized === attempt) initialized = undefined;
-        throw error;
-      });
+      const attempt = operation().then(
+        (output) => {
+          loaded = true;
+          return output;
+        },
+        (error: unknown) => {
+          if (initialized === attempt) initialized = undefined;
+          throw error;
+        },
+      );
       initialized = attempt;
     }
     return initialized;
@@ -58,10 +82,12 @@ export function createRuntime(
   ): InitOutput {
     const output = generatedInitSync(input);
     initialized = Promise.resolve(output);
+    loaded = true;
     return output;
   }
 
   return Object.freeze({
+    CustomPolicies: requireLoadedModule(() => loaded),
     initWasm,
     initSync,
     async init(

@@ -1,6 +1,4 @@
-import initializeGeneratedWasm, {
-  CustomPolicies as GeneratedCustomPolicies,
-} from "cedarling:generated-glue";
+import initializeGeneratedWasm from "cedarling:generated-glue";
 import wasmBytes from "cedarling:wasm-bytes";
 
 import { createRuntime } from "./runtime.js";
@@ -27,7 +25,7 @@ export const initFromArchiveBytes: typeof import("@generated/cedarling_wasm.js")
   cedarling.initFromArchiveBytes;
 // A type alias too: the constant hides the type from `export type *`.
 export const CustomPolicies: typeof import("@generated/cedarling_wasm.js").CustomPolicies =
-  GeneratedCustomPolicies;
+  cedarling.CustomPolicies;
 export type CustomPolicies =
   import("@generated/cedarling_wasm.js").CustomPolicies;
 export { initWasm as default };
