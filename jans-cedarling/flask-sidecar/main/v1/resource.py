@@ -38,7 +38,7 @@ REQUEST_ID_HEADER = "X-Request-ID"
 blp = BlueprintApi("Evaluate", __name__, description="AuthZen evaluation endpoint")
 
 
-@blp.after_request
+@blp.after_app_request
 def return_request_id(response):
     """Return the request identifier of the caller, on error responses as well."""
     request_id = request.headers.get(REQUEST_ID_HEADER)

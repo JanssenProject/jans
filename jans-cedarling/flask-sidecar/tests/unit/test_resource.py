@@ -214,3 +214,14 @@ class TestResource:
         assert "X-Request-ID" not in response.headers, (
             "Response should not have a request ID of its own"
         )
+
+    @pytest.mark.parametrize(
+        "path, status",
+        [("/access/v1/evaluation", 405), ("/access/v1/unknown", 404)],
+    )
+    def test_request_id_is_returned_with_a_routing_error(self, client, path, status):
+        response = client.get(path, headers={"X-Request-ID": "bfe9eb29"})
+        assert response.status_code == status, f"Response status should be {status}"
+        assert response.headers.getlist("X-Request-ID") == ["bfe9eb29"], (
+            "Response should carry the request ID once"
+        )
