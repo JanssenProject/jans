@@ -334,9 +334,9 @@ policies.free();
 
 The `authorize`, `authorizeBatch`, `authorizeMultiIssuer` and `authorizeMultiIssuerBatch` methods accept the handle. They reject the request if you already freed the handle, or if the argument is not a handle. They ignore a `custom_policies` member in the request JSON, so pass the handle as an argument.
 
-Compile after `init()`, and again when a tenant's text changes, not per request: compiling blocks the event loop. If compiling fails, do not continue without the tenant's policies: a `forbid` in them would not apply.
+Compile after `init()`, `initWasm()`, or `initSync()` loads the WASM module, and again when a tenant's text changes, not per request: compiling blocks the event loop. If compiling fails, do not continue without the tenant's policies: a `forbid` in them would not apply.
 
-`compile` throws an `Error` with a `code`: `NotInitialized` if you call it before `init()` finishes, `InvalidSetId`, `Parse`, `NoPolicies`, `TemplateNotSupported`, `InvalidPolicyId` or `DuplicatePolicyId`. The rejected id is in `set_id` for `InvalidSetId`, and in `id` for the last two and `TemplateNotSupported`. The `/manual` entry point throws a `TypeError` instead of `NotInitialized`.
+`compile` throws an `Error` with a `code`: `NotInitialized` if the WASM module is not loaded yet, `InvalidSetId`, `Parse`, `NoPolicies`, `TemplateNotSupported`, `InvalidPolicyId` or `DuplicatePolicyId`. The rejected id is in `set_id` for `InvalidSetId`, and in `id` for the last two and `TemplateNotSupported`. The `/manual` entry point throws a `TypeError` instead of `NotInitialized`.
 
 The annotation methods of `Cedarling` do not return the annotations of custom policies. The handle has methods of the same name for them.
 
