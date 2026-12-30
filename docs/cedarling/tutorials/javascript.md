@@ -322,9 +322,9 @@ batch.free();
 To add policies to one request (say, the rules of one tenant), compile them once and pass the handle as the second argument. You can reuse a handle across requests.
 
 ```js
-import { CustomPolicies, init } from "@janssenproject/cedarling_wasm";
+import { CustomPolicies } from "@janssenproject/cedarling_wasm";
 
-const cedarling = await init(config); // before compile
+// After init() has created `cedarling`:
 const policies = CustomPolicies.compile("tenant-42", policyText);
 const result = await cedarling.authorize(JSON.stringify(request), policies);
 
