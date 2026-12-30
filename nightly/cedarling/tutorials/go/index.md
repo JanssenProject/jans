@@ -18,11 +18,22 @@ Go bindings for the Jans Cedarling authorization engine, providing policy-based 
 
     And make sure that the Cedarling library files are located in the same directory as your main package.
 
-3. Use `go get` to fetch the Cedarling Go package
+3. Use `go get` to fetch the Cedarling Go package from the same commit as the Cedarling library
 
     ```sh
-    go get github.com/JanssenProject/jans/jans-cedarling/bindings/cedarling_go
+    go get github.com/JanssenProject/jans/jans-cedarling/bindings/cedarling_go@<commit>
     ```
+
+    Replace `<commit>` according to the source of the library:
+
+    - **Release:** the commit SHA shown next to the tag on the
+      [Jans releases page](https://github.com/JanssenProject/jans/releases). Go does not resolve the release tag
+      (for example `@v2.7.1`) for this module.
+    - **Nightly release:** `nightly`.
+    - **Built from source:** the output of `git rev-parse HEAD` in your clone. The commit must be available on GitHub.
+
+    If the package and the library come from different commits, the build can fail with an `undefined reference`
+    error, or the application can fail to start with an `undefined symbol` error. When you upgrade, replace both.
 
 4. Build your Go application
 

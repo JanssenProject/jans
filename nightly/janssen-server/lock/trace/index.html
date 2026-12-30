@@ -3771,13 +3771,14 @@
 </tr>
 </tbody>
 </table>
+<p>The mode applies to the whole Lock Server, across all evidence domains. With <code>FIRST_OBSERVED</code>, every allowed producer with a registered key can open chains without an administrator.</p>
 <p>In <code>FIRST_OBSERVED</code> mode:</p>
 <ul>
 <li>A record that fails any admission check (schema, forwarding, key, key validity, event-kind scope, signature) never registers a chain.</li>
 <li>Any other record on an unregistered chain is still rejected with <code>400 chain_not_registered</code>. This includes a producer that restarted mid-chain, or records that arrive out of order before the genesis record. Lock does not register a chain from a non-genesis record.</li>
 <li>A genesis position without the sentinel, or the sentinel at a non-genesis position, is still <code>400 invalid_genesis</code>.</li>
 <li>If two genesis records for one chain arrive at the same time, both are accepted: one registers the chain and the other finds it registered.</li>
-<li>Changing the mode affects only later submissions. Lock does not change existing chain registrations.</li>
+<li>Changing the mode affects only later submissions. Lock does not change existing chain registrations. After a switch back to <code>PRE_REGISTERED</code>, chains opened in <code>FIRST_OBSERVED</code> mode continue to accept records.</li>
 </ul>
 <p>The chain list shows how each chain came to exist in <code>genesis_kind</code>: <code>pre_registered_genesis</code> for chains registered through the admin API (and for chains stored before this field existed), or <code>first_observed_genesis</code> for chains opened by a genesis record. A <code>first_observed_genesis</code> chain only says that the first genesis record Lock saw for that chain opened it. It says nothing about earlier producer history, and Lock does not claim to hold a complete history of the chain.</p>
 <p><strong>Producer deployment patterns.</strong> Keys identify trusted producers, chains identify independently sequenced record streams, and versions describe software. They are different identifiers. How a producer holds its key and chain state varies:</p>
@@ -6077,7 +6078,7 @@ curl<span class="w"> </span>-s<span class="w"> </span>-G<span class="w"> </span>
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    December 24, 2026
+    December 29, 2026
   </span>
 
     

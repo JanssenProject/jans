@@ -1681,9 +1681,7 @@
 
 <h1 id="cedarling-sidecar-tutorial">Cedarling Sidecar Tutorial<a class="headerlink" href="#cedarling-sidecar-tutorial" title="Permanent link">#</a></h1>
 <h2 id="introduction">Introduction<a class="headerlink" href="#introduction" title="Permanent link">#</a></h2>
-<p>The goal of this tutorial is to show how to use the Cedarling Sidecar. To demonstrate this,
-we'll build a very simple Python Flask API Gateway that calls the Cedarling sidecar Authzen
-REST endpoint to authorize access based on the content of a JWT access token.</p>
+<p>This document shows how to build a Python Flask API Gateway that calls the Cedarling sidecar Authzen REST endpoint to authorize access based on the content of a JWT access token. It uses the multi-issuer evaluation pathway.</p>
 <h3 id="sequence-diagram">Sequence diagram<a class="headerlink" href="#sequence-diagram" title="Permanent link">#</a></h3>
 <pre class="mermaid"><code>sequenceDiagram
 title API Gateway
@@ -1745,15 +1743,23 @@ end
 <li><code>Python 3.11</code> and <code>uv</code> if you are not using Docker</li>
 </ul>
 <h2 id="policy-store-setup-agama-lab">Policy Store Setup (Agama Lab)<a class="headerlink" href="#policy-store-setup-agama-lab" title="Permanent link">#</a></h2>
-<p>To begin using Cedarling, you need to set up a policy store. We'll use this <a href="https://cloud.gluu.org/agama-lab/login">Agama Lab</a> for this purpose.</p>
+<p>To begin using Cedarling, you need to set up a policy store. Steps below use the <a href="https://cloud.gluu.org/agama-lab/login">Agama Lab</a> for this purpose.</p>
 <ol>
-<li>Sign in to <a href="https://cloud.gluu.org/agama-lab/login">Agama Lab</a> using your GitHub account and click on Policy Designer.
-   <img alt="image" src="../../../../assets/cedarling-policy-designer.png" /></li>
-<li>Choose a repository to store your Cedarling policies and schemas. Ensure that the repository has at least one commit on the default branch.
-   <img alt="image" src="../../../../assets/cedarling-select-repo.png" /></li>
-<li>After initialization, create a policy store named <code>gatewayDemo</code>.
-   <img alt="image" src="../../../../assets/cedarling-policy-store-name.png" /></li>
-<li>Open the policy store and navigate to <code>Schema</code></li>
+<li>
+<p>Sign in to <a href="https://cloud.gluu.org/agama-lab/login">Agama Lab</a> using your GitHub account and click <strong>Policy Designer</strong>. See <a href="https://help.gluu.org/kb/article/127/policy-designer---dashboard">Policy Designer Dashboard</a> for more details.</p>
+<p><img alt="image" src="../../../../assets/cedarling-policy-designer.png" /></p>
+</li>
+<li>
+<p>Choose a repository to store your Cedarling policies and schemas. Ensure that the repository has at least one commit on its default branch.</p>
+<p><img alt="image" src="../../../../assets/cedarling-select-repo.png" /></p>
+</li>
+<li>
+<p>After initialization, create a policy store named <code>gatewayDemo</code>. See <a href="https://help.gluu.org/kb/article/127/policy-designer---dashboard">Policy Store Management</a> for more details.</p>
+<p><img alt="image" src="../../../../assets/cedarling-policy-store-name.png" /></p>
+</li>
+<li>
+<p>Open the policy store and navigate to <strong>Schema</strong>.</p>
+</li>
 <li>
 <p>Under <code>Common Types</code>, find <code>TokensContext</code>. Open it and add the following:</p>
 <ul>
@@ -1764,10 +1770,10 @@ end
 </ul>
 </li>
 <li>
-<p>Save your schema changes</p>
+<p>Save your schema changes. See <a href="https://help.gluu.org/kb/article/128/policy-designer---schema-management">Schema Management</a> for more details.</p>
 </li>
-<li>Navigate to Policies.</li>
-<li>Click <code>Add Policy</code></li>
+<li>Navigate to <strong>Policies</strong>.</li>
+<li>Click <code>Add Policy</code>.</li>
 <li>
 <p>Paste the following Cedar policy:</p>
 <p><code>bash
@@ -1784,22 +1790,23 @@ when {
 };</code></p>
 </li>
 <li>
-<p>Name it <code>add_one</code> and click <code>Save</code>. Agama Lab will validate your policy.</p>
+<p>Name the policy <code>add_one</code> and click <code>Save</code>. Agama Lab will validate your policy. See <a href="https://help.gluu.org/kb/article/129/policy-designer---policy-management">Policy Management</a> for more details.</p>
 </li>
 <li>
-<p>Next, click on <code>Trusted Issuers</code> and add the following issuer:</p>
+<p>Navigate to <code>Trusted Issuers</code> and add the following issuer:</p>
 <ul>
 <li>Name: <code>Jans</code></li>
 <li>Description: <code>Jans</code></li>
 <li>OpenID Configuration Endpoint: <code>https://account.gluu.org/.well-known/openid-configuration</code></li>
 <li>Base Schema: <code>Jans</code></li>
-<li>Save your changes</li>
 </ul>
+<p>Save your changes.</p>
+<p>See <a href="https://help.gluu.org/kb/article/130/policy-designer---trusted-issuer-management">Trusted Issuer Management</a> for more details.</p>
 </li>
 <li>
-<p>Click on <code>Release</code>, choose <code>pre-release</code> and give it a version number.</p>
+<p>Click <strong>Release</strong>, select <strong>Pre-release</strong>, and specify a version number.</p>
 </li>
-<li>Navigate to the releases section of your GitHub repository, find your pre-release and copy the URL to the CJAR asset. </li>
+<li>Navigate to the <strong>Releases</strong> section of your GitHub repository, locate your pre-release, and copy the URL of the CJAR asset. See <a href="https://help.gluu.org/kb/article/132/policy-designer---releases">Releases</a> for more details.</li>
 </ol>
 <h2 id="deploy-cedarling-sidecar">Deploy Cedarling Sidecar<a class="headerlink" href="#deploy-cedarling-sidecar" title="Permanent link">#</a></h2>
 <h3 id="docker-instructions">Docker Instructions<a class="headerlink" href="#docker-instructions" title="Permanent link">#</a></h3>
@@ -1815,6 +1822,7 @@ when {
 <span class="w">  </span>-e<span class="w"> </span><span class="nv">APP_MODE</span><span class="o">=</span><span class="s1">&#39;development&#39;</span><span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>-e<span class="w"> </span><span class="nv">CEDARLING_BOOTSTRAP_CONFIG_FILE</span><span class="o">=</span>/bootstrap.json<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>-e<span class="w"> </span><span class="nv">SIDECAR_DEBUG_RESPONSE</span><span class="o">=</span>True<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>-e<span class="w"> </span><span class="nv">SIDECAR_EVALUATION_MODE</span><span class="o">=</span>MULTI_ISSUER<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--mount<span class="w"> </span><span class="nv">type</span><span class="o">=</span>bind,src<span class="o">=</span>&lt;/absolute/path/to/bootstrap.json&gt;,dst<span class="o">=</span>/bootstrap.json<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>-p<span class="w"> </span><span class="m">5000</span>:5000<span class="se">\</span>
 <span class="w">  </span>ghcr.io/janssenproject/jans/cedarling-flask-sidecar:0.0.0-nightly
@@ -1844,6 +1852,7 @@ it is your Docker container ID.</p>
 <div class="highlight"><pre><span></span><code>APP_MODE=development
 CEDARLING_BOOTSTRAP_CONFIG_FILE=../secrets/bootstrap.json
 SIDECAR_DEBUG_RESPONSE=False
+SIDECAR_EVALUATION_MODE=MULTI_ISSUER
 </code></pre></div>
 <ul>
 <li>
@@ -2123,7 +2132,7 @@ when {
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    December 15, 2026
+    December 29, 2026
   </span>
 
     

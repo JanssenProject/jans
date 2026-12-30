@@ -278,7 +278,7 @@ result = cedarling.authorize(request)
 | Identity data   | Principal entity supplied by the app            | Validated tokens in `context.tokens`       |
 | Token sources   | No tokens required                              | One or more trusted issuers                |
 | Result type     | `AuthorizeResult`                               | `MultiIssuerAuthorizeResult`               |
-| Decision access | `result.is_allowed()`, `result.response`        | `result.is_allowed()`, `result.response()` |
+| Decision access | `result.is_allowed()`, `result.response()`      | `result.is_allowed()`, `result.response()` |
 | Use case        | Users the app authenticates, and workloads or services without tokens | Federation, OIDC, multi-org access |
 
 #### Batch Authorization

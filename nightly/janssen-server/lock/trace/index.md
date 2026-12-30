@@ -252,13 +252,15 @@ One producer instance can own several chains at once: register each `producer_ch
 | `PRE_REGISTERED` (default) | A chain exists only after an administrator registers it. A record on an unregistered chain is rejected with `400 chain_not_registered`. |
 | `FIRST_OBSERVED` | A genesis record (`sequence_number` 1 with `prev_record_hash` set to the all-zero sentinel) on an unregistered chain registers the chain. Registration happens after the key, event-kind scope and signature checks succeeded, and before the record is stored. `registered_by` is the submitting client. Chains registered through the admin API keep working as before. |
 
+The mode applies to the whole Lock Server, across all evidence domains. With `FIRST_OBSERVED`, every allowed producer with a registered key can open chains without an administrator.
+
 In `FIRST_OBSERVED` mode:
 
 - A record that fails any admission check (schema, forwarding, key, key validity, event-kind scope, signature) never registers a chain.
 - Any other record on an unregistered chain is still rejected with `400 chain_not_registered`. This includes a producer that restarted mid-chain, or records that arrive out of order before the genesis record. Lock does not register a chain from a non-genesis record.
 - A genesis position without the sentinel, or the sentinel at a non-genesis position, is still `400 invalid_genesis`.
 - If two genesis records for one chain arrive at the same time, both are accepted: one registers the chain and the other finds it registered.
-- Changing the mode affects only later submissions. Lock does not change existing chain registrations.
+- Changing the mode affects only later submissions. Lock does not change existing chain registrations. After a switch back to `PRE_REGISTERED`, chains opened in `FIRST_OBSERVED` mode continue to accept records.
 
 The chain list shows how each chain came to exist in `genesis_kind`: `pre_registered_genesis` for chains registered through the admin API (and for chains stored before this field existed), or `first_observed_genesis` for chains opened by a genesis record. A `first_observed_genesis` chain only says that the first genesis record Lock saw for that chain opened it. It says nothing about earlier producer history, and Lock does not claim to hold a complete history of the chain.
 

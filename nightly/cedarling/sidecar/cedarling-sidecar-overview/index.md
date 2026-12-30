@@ -18,6 +18,7 @@ The sidecar is a containerized Flask project that uses the `cedarling_python` bi
       -e APP_MODE='development' \
       -e CEDARLING_BOOTSTRAP_CONFIG_FILE=/bootstrap.json \
       -e SIDECAR_DEBUG_RESPONSE=False \
+      -e SIDECAR_EVALUATION_MODE=MULTI_ISSUER \
       --mount type=bind,src=</absolute/path/to/bootstrap.json>,dst=/bootstrap.json \
       -p 5000:5000\
       ghcr.io/janssenproject/jans/cedarling-flask-sidecar:0.0.0-nightly
@@ -27,13 +28,16 @@ The sidecar is a containerized Flask project that uses the `cedarling_python` bi
     - `SIDECAR_DEBUG_RESPONSE` will cause the sidecar to return extra diagnostic information for each query if set to `True`. This may be useful to check which policies are being used to reach a decision.
     - `SIDECAR_TRACE_WORKLOAD_ID` (optional) sets the TRACE `workload_id` used when a request has no `Audit-Workload-ID` header. See [TRACE correlation](#trace-correlation).
     - `GUNICORN_GRACEFUL_TIMEOUT` (optional, default `8`) is how many seconds Gunicorn waits on shutdown for in-flight requests and then the TRACE flush. It must cover the longest request plus the flush and stay below the platform stop grace period (Docker and Cloud Run 10 seconds, Kubernetes `terminationGracePeriodSeconds` 30 seconds by default).
+    - `SIDECAR_EVALUATION_MODE` (optional, default MULTI_ISSUER) sets the evaluation pathway used by cedarling internally. `MULTI_ISSUER` uses [multi-issuer authorization](../reference/cedarling-multi-issuer.md), while `AUTHORIZE` uses [authorize](../reference/cedarling-authz.md#authorization-authorize)
     - Take note of the output of the command. This is the container ID of the sidecar.
     - The sidecar runs in the background on port 5000. OpenAPI documentation is available at `http://0.0.0.0:5000/swagger-ui`
     - To stop the sidecar, run `docker container stop <container ID>`
 
 ## Usage
 
-The sidecar has one endpoint: `/access/v1/evaluation`.
+The sidecar has one endpoint for policy evaluation: `/access/v1/evaluation`.
+
+### Multi-issuer authorization
 
 Example request to the evaluation endpoint:
 
@@ -101,7 +105,7 @@ Example request to the evaluation endpoint:
 }
 ```
 
-Cedarling requires OpenID tokens from one or more trusted issuers to perform authorization, as described [Cedarling authorization reference](../reference/cedarling-authz.md). These values are sent in the subject field's properties. A more detailed example of creating an AuthZen request can be seen in the [gateway example](./cedarling-sidecar-tutorial.md#setup-test-gateway).
+For multi-issuer authorization, Cedarling requires OpenID tokens from one or more trusted issuers to perform authorization, as described in the [Cedarling authorization reference](../reference/cedarling-authz.md). The caller sends these values in the subject field's properties. A more detailed example of creating an AuthZen request is available in the [gateway example](./cedarling-sidecar-tutorial.md#setup-test-gateway).
 
 Upon creating the principal, action, resource, and context entities, Cedarling will evaluate these entities against the policies defined in the policy store. Then it will return a true/false decision. If the decision is false, the sidecar will analyze Cedarling diagnostics and provide additional information for the admin.
 
@@ -128,6 +132,43 @@ Example of `false` case:
 ```
 
 In this example the evaluation was `DENY`, so the decision was false. Additional information is returned in the `context` field.
+
+
+### Regular authorization
+
+Start the sidecar with `SIDECAR_EVALUATION_MODE=AUTHORIZE`. In the default `MULTI_ISSUER` mode the request below returns `"decision": false`, because it has no tokens.
+
+The app that calls the sidecar supplies the principal in `subject` and must verify it before sending the request, because the sidecar does not authenticate the subject.
+
+Example request to the evaluation endpoint:
+
+```json
+{
+  "subject": {
+    "type": "Jans::TestPrincipal",
+    "id": "p1",
+    "properties": {
+      "is_ok": true
+    }
+  },
+  "action": {
+    "name": "Jans::Action::\"Write\""
+  },
+  "resource": {
+    "type": "Jans::Issue",
+    "id": "i1",
+    "properties": {
+      "country": "US",
+      "org_id": "some_long_id"
+    }
+  },
+  "context": {}
+}
+```
+
+The subject `type` and `id` set the entity type and ID of the principal. To use different values, send `cedar_entity_mapping` with `entity_type` and `id` in the subject `properties`. All other `properties` become attributes of the principal.
+
+The sidecar rejects a request that has `tokens` in the subject `properties` with status code `400`. The response format is the same as for multi-issuer authorization.
 
 ### TRACE correlation
 
