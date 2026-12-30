@@ -1392,8 +1392,15 @@ async fn test_multi_issuer_authorize_validation_empty_token_array() {
         .expect("Multi-issuer request should serialize to JSON");
 
     // This should fail due to empty tokens
-    let result = instance.authorize_with_tokens(&request_str).await;
-    assert!(result.is_err(), "Should fail with empty token array");
+    let err = instance
+        .authorize_with_tokens(&request_str)
+        .await
+        .expect_err("empty token array must be rejected");
+    let msg = format!("{err:?}");
+    assert!(
+        msg.contains("Empty token array"),
+        "error should report the empty token array, got: {msg}"
+    );
 }
 
 /// Test Data API - push and get operations

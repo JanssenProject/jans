@@ -1106,8 +1106,19 @@ async fn test_validation_empty_token_array() {
         None,
     );
 
-    let result = cedarling.authorize_with_tokens(request).await;
-    assert!(result.is_err(), "Should fail with empty token array");
+    let error = cedarling
+        .authorize_with_tokens(request)
+        .await
+        .expect_err("empty token array must be rejected");
+    assert!(
+        matches!(
+            error,
+            crate::AuthorizeError::MultiIssuerValidation(
+                crate::authz::MultiIssuerValidationError::EmptyTokenArray
+            )
+        ),
+        "empty token array must report EmptyTokenArray, got: {error:?}"
+    );
 }
 
 /// Test validation - Non-deterministic tokens (multiple tokens of same type from same issuer)
