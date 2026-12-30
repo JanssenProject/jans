@@ -445,7 +445,7 @@ CustomPolicies
 
 A Python wrapper for the Rust `cedarling::CustomPolicies` struct.
 Policies of one tenant or agent, compiled once and added to the store's for
-the requests that carry them. A handle is not tied to a `Cedarling` instance.
+the requests you pass them with. A handle is not tied to a `Cedarling` instance.
 
 Attributes
 ----------  
@@ -823,7 +823,7 @@ Raised when the set id is empty or has characters other than alphanumerics, `_`,
 ---
 
 # custom_policies_errors.NoPolicies
-Raised when the text holds no policy
+Raised when the text is empty or has only comments
 ---
 
 # custom_policies_errors.ParseError
@@ -831,7 +831,7 @@ Raised when the text is not valid Cedar, or an expression in it is nested too de
 ---
 
 # custom_policies_errors.TemplateNotSupported
-Raised when the text holds a policy template. Its id is in `id`.
+Raised when the text has a policy template. Its id is in `id`.
 ---
 
 # data_errors_ctx.DataErrorCtx

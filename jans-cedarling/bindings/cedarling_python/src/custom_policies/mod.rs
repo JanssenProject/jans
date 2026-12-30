@@ -16,7 +16,7 @@ mod errors;
 ///
 /// A Python wrapper for the Rust `cedarling::CustomPolicies` struct.
 /// Policies of one tenant or agent, compiled once and added to the store's for
-/// the requests that carry them. A handle is not tied to a `Cedarling` instance.
+/// the requests you pass them with. A handle is not tied to a `Cedarling` instance.
 ///
 /// Attributes
 /// ----------

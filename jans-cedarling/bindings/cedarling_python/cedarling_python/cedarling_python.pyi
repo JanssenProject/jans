@@ -639,7 +639,7 @@ class AuthorizeOptions:
 @final
 class CustomPolicies:
     """Policies of one tenant or agent, compiled once and added to the store's
-    for the requests that carry them."""
+    for the requests you pass them with."""
 
     @property
     def set_id(self) -> str: ...

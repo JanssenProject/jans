@@ -31,14 +31,14 @@ create_exception!(
     custom_policies_errors,
     NoPolicies,
     CompileCustomPoliciesError,
-    "Raised when the text holds no policy"
+    "Raised when the text is empty or has only comments"
 );
 
 create_exception!(
     custom_policies_errors,
     TemplateNotSupported,
     CompileCustomPoliciesError,
-    "Raised when the text holds a policy template. Its id is in `id`."
+    "Raised when the text has a policy template. Its id is in `id`."
 );
 
 create_exception!(
