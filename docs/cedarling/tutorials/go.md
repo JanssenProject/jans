@@ -370,6 +370,33 @@ for i, r := range response.Results {
 
 For multi-issuer, use `cedarling_go.BatchAuthorizeMultiIssuerRequest{ Tokens: tokens, Items: items }` and call `AuthorizeMultiIssuerBatch`; each `Results[i]` is a `BatchItemMultiIssuerResult` with the same `IsOk()` / `Ok` / `Err` shape. `BatchItem.Context` is optional and serializes as `{}` when omitted. See [Batch Authorization](../reference/cedarling-authz.md#batch-authorization) for the request / response shape, failure model, and `BatchItemError` variant list.
 
+#### Custom policies
+
+To add policies to one request (say, the rules of one tenant), compile them once and set `CustomPolicies` on the request. The unsigned and multi-issuer requests and their batch forms have the field. A handle works with every instance.
+
+```go
+policies, err := cedarling_go.CompileCustomPolicies("tenant-42", policyText)
+if err != nil {
+    return fmt.Errorf("tenant-42 has invalid policies: %w", err)
+}
+
+// Keep the handle and reuse it across requests and goroutines.
+result, err := instance.Authorize(cedarling_go.RequestUnsigned{
+    Principal:      principal,
+    Action:         action,
+    Resource:       resource,
+    CustomPolicies: policies,
+})
+```
+
+Compile at startup and when a tenant's text changes, not per request. Other goroutines run while a set compiles. If compiling fails, do not continue without the tenant's policies: a `forbid` in them would not apply.
+
+The error is a `*CompileCustomPoliciesError`. Get it with `errors.As`. Its `Kind` specifies the problem, such as `CustomPoliciesParse`, and `SetID` or `PolicyID` has the rejected id.
+
+The garbage collector frees a handle that nothing uses. To free one earlier, call `Close()`. A request with a closed handle fails with an error.
+
+See [Custom policies per request](../reference/cedarling-authz.md#custom-policies-per-request) for the rules.
+
 ### Logging
 
 Retrieve logs stored in memory:

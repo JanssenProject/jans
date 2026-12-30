@@ -17,7 +17,7 @@ after_includes = """
 """
 
 [export]
-include=["CedarlingErrorCode","CedarlingStringArray","CedarlingResult","CedarlingInstanceResult"]
+include=["CedarlingErrorCode","CedarlingStringArray","CedarlingResult","CedarlingInstanceResult","CedarlingCustomPoliciesResult"]
 exclude=[]
 
 [fn]

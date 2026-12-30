@@ -22,7 +22,8 @@ Attributes
 :param resource: Resource data (wrapped `EntityData` object)  
 :param action: The action to be authorized  
 :param context: Optional Python dictionary with additional context  
-:param options: Optional `AuthorizeOptions`, e.g. a TRACE context.
+:param options: Optional `AuthorizeOptions`, e.g. a TRACE context.  
+:param custom_policies: Optional `CustomPolicies` added to the store's for this request.
 
 Example
 -------
@@ -106,7 +107,8 @@ Attributes
 ----------  
 :param tokens: List of `TokenInput` shared across every item.  
 :param items: List of `BatchItem` objects, evaluated in input order.  
-:param options: Optional `AuthorizeOptions`, e.g. a TRACE context.
+:param options: Optional `AuthorizeOptions`, e.g. a TRACE context.  
+:param custom_policies: Optional `CustomPolicies` added to the store's for this request.
 
 Example
 -------
@@ -137,7 +139,8 @@ Attributes
 ----------  
 :param principal: Optional `EntityData` shared across every item.  
 :param items: List of `BatchItem` objects, evaluated in input order.  
-:param options: Optional `AuthorizeOptions`, e.g. a TRACE context.
+:param options: Optional `AuthorizeOptions`, e.g. a TRACE context.  
+:param custom_policies: Optional `CustomPolicies` added to the store's for this request.
 
 Example
 -------
@@ -437,6 +440,27 @@ Methods
     :returns: The store ID, or None when the store carries no ID.
 ---
 
+CustomPolicies
+==============
+
+A Python wrapper for the Rust `cedarling::CustomPolicies` struct.
+Policies of one tenant or agent, compiled once and added to the store's for
+the requests you pass them with. A handle is not tied to a `Cedarling` instance.
+
+Attributes
+----------  
+:param set_id: The tenant or agent id the set was compiled for (read-only).
+
+Example
+-------
+```python
+policies = CustomPolicies.compile("tenant-42", policy_text)
+request = RequestUnsigned(
+    action=action, resource=resource, context={}, custom_policies=policies
+)
+```
+---
+
 DataEntry
 =========
 
@@ -665,7 +689,8 @@ Attributes
 :param action: The action to be authorized.  
 :param resource: Resource data (wrapped `ResourceData` object).  
 :param context: Python dictionary with additional context.  
-:param options: Optional `AuthorizeOptions`, e.g. a TRACE context.
+:param options: Optional `AuthorizeOptions`, e.g. a TRACE context.  
+:param custom_policies: Optional `CustomPolicies` added to the store's for this request.
 
 Example
 -------
@@ -779,6 +804,34 @@ Error encountered while validating the request
 
 # authorize_errors.ValidateEntitiesError
 Error encountered while validating the entities to the schema
+---
+
+# custom_policies_errors.CompileCustomPoliciesError
+Base exception for custom policies that do not compile
+---
+
+# custom_policies_errors.DuplicatePolicyId
+Raised when two policies have the same id. The repeated id is in `id`.
+---
+
+# custom_policies_errors.InvalidPolicyId
+Raised when a policy id is empty or has characters other than alphanumerics, `_`, `-` or `:`. The rejected id is in `id`.
+---
+
+# custom_policies_errors.InvalidSetId
+Raised when the set id is empty or has characters other than alphanumerics, `_`, `-` or `:`. The rejected id is in `set_id`.
+---
+
+# custom_policies_errors.NoPolicies
+Raised when the text is empty or has only comments
+---
+
+# custom_policies_errors.ParseError
+Raised when the text is not valid Cedar, or an expression in it is nested too deeply
+---
+
+# custom_policies_errors.TemplateNotSupported
+Raised when the text has a policy template. Its id is in `id`.
 ---
 
 # data_errors_ctx.DataErrorCtx

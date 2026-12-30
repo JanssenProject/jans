@@ -37,6 +37,8 @@ async function loadRuntime(generated) {
                 "const generated = globalThis.__cedarlingGenerated;",
                 "export default (...args) => generated.initWasm(...args);",
                 "export const init = (...args) => generated.init(...args);",
+                "export const CustomPolicies = generated.CustomPolicies ??",
+                "  class { static compile() {} };",
                 "export const initFromArchiveBytes = (...args) =>",
                 "  generated.initFromArchiveBytes(...args);",
                 "export const initSync = (...args) => generated.initSync(...args);",
@@ -285,4 +287,60 @@ test("a failed automatic initialization can retry", async (t) => {
   await assert.rejects(runtime.init({}), failure);
   await runtime.init({});
   assert.equal(loads, 2);
+});
+
+test("compile before initialization reports NotInitialized", async (t) => {
+  const compiled = [];
+  class CustomPolicies {
+    static compile(...args) {
+      compiled.push(args);
+      return new CustomPolicies();
+    }
+  }
+  const runtimeModule = await loadRuntime({
+    CustomPolicies,
+    initSync() {
+      return { memory: {} };
+    },
+  });
+  t.after(() => runtimeModule.dispose());
+
+  let finishLoading;
+  const runtime = runtimeModule.createRuntime(
+    () => new Promise((resolve) => (finishLoading = resolve)),
+  );
+  const notInitialized = {
+    name: "CompileCustomPoliciesError",
+    code: "NotInitialized",
+  };
+  const compile = () => runtime.CustomPolicies.compile("tenant-1", "text");
+
+  assert.throws(
+    compile,
+    notInitialized,
+    "compile should fail before the WASM module starts loading",
+  );
+  const loading = runtime.initWasm();
+  assert.throws(
+    compile,
+    notInitialized,
+    "compile should fail while the WASM module is loading",
+  );
+  assert.deepEqual(
+    compiled,
+    [],
+    "the generated compile should not run before the module is loaded",
+  );
+
+  finishLoading({});
+  await loading;
+  assert.ok(
+    compile() instanceof runtime.CustomPolicies,
+    "compile should return a handle once the module is loaded",
+  );
+  assert.deepEqual(
+    compiled,
+    [["tenant-1", "text"]],
+    "the generated compile should run once with both arguments",
+  );
 });

@@ -23,12 +23,14 @@ mod authorize;
 mod cedarling;
 mod config;
 mod context_data_api;
+mod custom_policies;
 
 #[pymodule]
 fn cedarling_python(m: &Bound<'_, PyModule>) -> PyResult<()> {
     config::register_entities(m)?;
     authorize::register_entities(m)?;
     context_data_api::register_entities(m)?;
+    custom_policies::register_entities(m)?;
 
     m.add_class::<cedarling::Cedarling>()?;
     m.add_class::<cedarling::MetricsSnapshot>()?;

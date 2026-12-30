@@ -9,6 +9,7 @@ use crate::Cedarling;
 use crate::CedarlingError;
 use crate::MetricsError;
 use crate::TokenInput;
+use crate::{CompileCustomPoliciesError, CustomPolicies};
 use crate::{EntityData, JsonValue};
 use serde_json::json;
 use std::sync::Arc;
@@ -64,6 +65,7 @@ fn test_authorize_unsigned_success() {
             JsonValue {
                 value: "{}".to_string(),
             },
+            None,
             None,
         )
         .expect("Should be executed successfully.");
@@ -554,7 +556,7 @@ fn test_authorize_unsigned_batch_ordered_mixed_decisions() {
     let items = vec![ok_item, bad_item, batch_item("ok-2")];
 
     let response = cedarling
-        .authorize_batch(Some(batch_principal(true)), items, None)
+        .authorize_batch(Some(batch_principal(true)), items, None, None)
         .expect("batch call should succeed");
 
     assert_eq!(response.results.len(), 3, "N=3 items → N=3 results");
@@ -597,7 +599,7 @@ fn test_authorize_unsigned_batch_empty_items_rejected() {
     let cedarling = create_test_cedarling();
 
     let err = cedarling
-        .authorize_batch(Some(batch_principal(true)), Vec::new(), None)
+        .authorize_batch(Some(batch_principal(true)), Vec::new(), None, None)
         .expect_err("empty items must be rejected");
     let msg = format!("{err:?}");
     assert!(
@@ -616,7 +618,7 @@ fn test_authorize_unsigned_batch_context_defaults_when_none() {
     };
 
     let response = cedarling
-        .authorize_batch(Some(batch_principal(true)), vec![item], None)
+        .authorize_batch(Some(batch_principal(true)), vec![item], None, None)
         .expect("batch call should succeed");
 
     assert_eq!(
@@ -690,7 +692,7 @@ fn test_authorize_multi_issuer_batch_ordered_results() {
         .collect();
 
     let response = cedarling
-        .authorize_multi_issuer_batch(vec![multi_issuer_access_token()], items, None)
+        .authorize_multi_issuer_batch(vec![multi_issuer_access_token()], items, None, None)
         .expect("batch call should succeed at the UniFFI boundary");
 
     assert_eq!(
@@ -709,7 +711,7 @@ fn test_authorize_multi_issuer_batch_empty_tokens_rejected() {
     let cedarling = create_test_cedarling();
 
     let err = cedarling
-        .authorize_multi_issuer_batch(Vec::new(), vec![multi_issuer_item("x")], None)
+        .authorize_multi_issuer_batch(Vec::new(), vec![multi_issuer_item("x")], None, None)
         .expect_err("empty tokens must be rejected");
     let msg = format!("{err:?}");
     assert!(
@@ -723,7 +725,7 @@ fn test_authorize_multi_issuer_batch_empty_items_rejected() {
     let cedarling = create_test_cedarling();
 
     let err = cedarling
-        .authorize_multi_issuer_batch(vec![multi_issuer_access_token()], Vec::new(), None)
+        .authorize_multi_issuer_batch(vec![multi_issuer_access_token()], Vec::new(), None, None)
         .expect_err("empty items must be rejected");
     let msg = format!("{err:?}");
     assert!(
@@ -742,7 +744,7 @@ fn test_authorize_multi_issuer_batch_context_none_defaults() {
     };
 
     let response = cedarling
-        .authorize_multi_issuer_batch(vec![multi_issuer_access_token()], vec![item], None)
+        .authorize_multi_issuer_batch(vec![multi_issuer_access_token()], vec![item], None, None)
         .expect("None context should default to {} and marshal cleanly");
 
     assert_eq!(
@@ -774,7 +776,7 @@ fn test_authorize_multi_issuer_batch_bad_action_surfaces_error_at_that_item() {
     ];
 
     let response = cedarling
-        .authorize_multi_issuer_batch(vec![multi_issuer_access_token()], items, None)
+        .authorize_multi_issuer_batch(vec![multi_issuer_access_token()], items, None, None)
         .expect("batch call should succeed at the UniFFI boundary");
 
     assert_eq!(
@@ -866,6 +868,7 @@ fn test_drain_metrics_local_mode_snapshot_and_reset() {
             JsonValue {
                 value: "{}".to_string(),
             },
+            None,
             None,
         )
         .expect("authz should be executed successfully");
@@ -1013,6 +1016,7 @@ fn test_authorize_success() {
             batch_resource("some_id"),
             empty_context(),
             None,
+            None,
         )
         .expect("authorize should be executed successfully");
 
@@ -1041,6 +1045,7 @@ fn test_deprecated_authorize_unsigned_matches_authorize() {
                 batch_resource("some_id"),
                 empty_context(),
                 None,
+                None,
             )
             .expect("new call should be executed successfully");
 
@@ -1067,7 +1072,7 @@ fn test_authorize_batch_ordered_mixed_decisions() {
     let items = vec![batch_item("ok-0"), bad_item, batch_item("ok-2")];
 
     let response = cedarling
-        .authorize_batch(Some(batch_principal(true)), items, None)
+        .authorize_batch(Some(batch_principal(true)), items, None, None)
         .expect("batch call should succeed");
 
     let outcomes: Vec<_> = response
@@ -1094,7 +1099,7 @@ fn test_deprecated_authorize_unsigned_batch_matches_authorize_batch() {
             .authorize_unsigned_batch(Some(batch_principal(is_ok)), items(), None)
             .expect("deprecated batch should succeed");
         let new = cedarling
-            .authorize_batch(Some(batch_principal(is_ok)), items(), None)
+            .authorize_batch(Some(batch_principal(is_ok)), items(), None, None)
             .expect("new batch should succeed");
 
         let decisions = |results: &[BatchItemUnsignedOutcome]| {
@@ -1114,4 +1119,202 @@ fn test_deprecated_authorize_unsigned_batch_matches_authorize_batch() {
             "deprecated and new batch calls should agree for is_ok={is_ok}"
         );
     }
+}
+
+const PERMIT_ALL: &str = r#"@id("allow") permit(principal, action, resource);"#;
+const FORBID_ALL: &str = r#"@id("deny") forbid(principal, action, resource);"#;
+
+fn compile_policies(policy_text: &str) -> Arc<CustomPolicies> {
+    Arc::new(CustomPolicies::compile("tenant-1", policy_text).expect("policies should compile"))
+}
+
+fn cedarling_with_store(path: &str) -> Cedarling {
+    let raw = std::fs::read_to_string("../../bindings/cedarling_uniffi/test_files/bootstrap.json")
+        .expect("bootstrap.json should be readable");
+    let mut config: serde_json::Value =
+        serde_json::from_str(&raw).expect("bootstrap.json should be valid JSON");
+    config["CEDARLING_POLICY_STORE_LOCAL_FN"] = json!(path);
+    Cedarling::load_from_json(config.to_string()).expect("Cedarling should load")
+}
+
+/// The store permits the access token only when `is_ok`.
+fn org_token(is_ok: bool) -> TokenInput {
+    TokenInput {
+        mapping: "Jans::Access_Token".to_string(),
+        payload: generate_token_using_claims(json!({
+            "iss": "https://test.jans.org",
+            "jti": "test-jti",
+            "org_id": if is_ok { "org-1" } else { "org-2" },
+            "exp": 9_999_999_999_i64,
+            "iat": 1_724_832_259,
+        })),
+    }
+}
+
+fn org_resource() -> Arc<EntityData> {
+    let resource = json!({
+        "cedar_entity_mapping": { "entity_type": "Jans::Issue", "id": "a" },
+        "org_id": "org-1",
+        "country": "US",
+    });
+    Arc::new(EntityData::from_json(resource.to_string()).expect("resource should parse"))
+}
+
+/// The decisions of `authorize`, `authorize_batch`, `authorize_multi_issuer` and
+/// `authorize_multi_issuer_batch`, in this order.
+fn decide(is_ok: bool, custom_policies: Option<&Arc<CustomPolicies>>) -> [bool; 4] {
+    let unsigned = create_test_cedarling();
+    // The store of the other tests has a schema that multi-issuer requests do not match.
+    let multi = cedarling_with_store("../../test_files/policy-store-multi-issuer-test.yaml");
+    let single = unsigned
+        .authorize(
+            Some(batch_principal(is_ok)),
+            r#"Jans::Action::"UpdateTestPrincipal""#.to_string(),
+            batch_resource("a"),
+            empty_context(),
+            None,
+            custom_policies.cloned(),
+        )
+        .expect("authorize should succeed");
+    let batch = unsigned
+        .authorize_batch(
+            Some(batch_principal(is_ok)),
+            vec![batch_item("a")],
+            None,
+            custom_policies.cloned(),
+        )
+        .expect("batch should succeed");
+    let multi_issuer = multi
+        .authorize_multi_issuer(
+            vec![org_token(is_ok)],
+            r#"Jans::Action::"Update""#.to_string(),
+            org_resource(),
+            None,
+            None,
+            custom_policies.cloned(),
+        )
+        .expect("multi-issuer authorize should succeed");
+    let multi_issuer_batch = multi
+        .authorize_multi_issuer_batch(
+            vec![org_token(is_ok)],
+            vec![BatchItem {
+                resource: org_resource(),
+                action: r#"Jans::Action::"Update""#.to_string(),
+                context: None,
+            }],
+            None,
+            custom_policies.cloned(),
+        )
+        .expect("multi-issuer batch should succeed");
+
+    [
+        single.decision,
+        match batch.results.as_slice() {
+            [BatchItemUnsignedOutcome::Success { result }] => result.decision,
+            other => panic!("the batch should have one evaluated item, got: {other:?}"),
+        },
+        multi_issuer.decision,
+        match multi_issuer_batch.results.as_slice() {
+            [BatchItemMultiIssuerOutcome::Success { result }] => result.decision,
+            other => panic!("the batch should have one evaluated item, got: {other:?}"),
+        },
+    ]
+}
+
+#[test]
+fn test_custom_policies_decide_on_every_authorize_method() {
+    let permit = compile_policies(PERMIT_ALL);
+    let forbid = compile_policies(FORBID_ALL);
+
+    for is_ok in [true, false] {
+        assert_eq!(
+            decide(is_ok, None),
+            [is_ok; 4],
+            "the store alone should decide {is_ok}"
+        );
+    }
+    assert_eq!(
+        decide(false, Some(&permit)),
+        [true; 4],
+        "the custom permit should allow with every method"
+    );
+    assert_eq!(
+        decide(true, Some(&forbid)),
+        [false; 4],
+        "the custom forbid should deny with every method"
+    );
+}
+
+#[test]
+fn test_store_forbid_wins_over_a_custom_permit() {
+    let cedarling = cedarling_with_store("../../test_files/policy-store_forbid.yaml");
+    let permit = compile_policies(PERMIT_ALL);
+
+    for is_ok in [true, false] {
+        let result = cedarling
+            .authorize(
+                Some(batch_principal(is_ok)),
+                r#"Jans::Action::"UpdateForTestPrincipals""#.to_string(),
+                org_resource(),
+                empty_context(),
+                None,
+                Some(permit.clone()),
+            )
+            .expect("authorize should succeed");
+        assert_eq!(
+            result.decision, is_ok,
+            "the store should forbid only when is_ok is false"
+        );
+    }
+}
+
+#[test]
+fn test_custom_policies_compile_errors() {
+    let compile_error = |set_id: &str, policy_text: &str| {
+        CustomPolicies::compile(set_id, policy_text).expect_err("the policies should be rejected")
+    };
+
+    assert!(
+        matches!(
+            compile_error("bad id", PERMIT_ALL),
+            CompileCustomPoliciesError::InvalidSetId { set_id } if set_id == "bad id"
+        ),
+        "the set id should be reported"
+    );
+    assert!(
+        matches!(
+            compile_error("t", "permit(;"),
+            CompileCustomPoliciesError::Parse { error_msg }
+                if error_msg.contains("unexpected token")
+        ),
+        "the message should say what is wrong with the text"
+    );
+    assert!(
+        matches!(
+            compile_error("t", "// nothing"),
+            CompileCustomPoliciesError::NoPolicies
+        ),
+        "a text without policies should be rejected"
+    );
+    assert!(
+        matches!(
+            compile_error("t", r#"@id("x") permit(principal == ?principal, action, resource);"#),
+            CompileCustomPoliciesError::TemplateNotSupported { id } if id == "x"
+        ),
+        "the template's id should be reported"
+    );
+    assert!(
+        matches!(
+            compile_error("t", r#"@id("a b") permit(principal, action, resource);"#),
+            CompileCustomPoliciesError::InvalidPolicyId { id } if id == "a b"
+        ),
+        "the invalid policy id should be reported"
+    );
+    assert!(
+        matches!(
+            compile_error("t", &format!("{PERMIT_ALL}{PERMIT_ALL}")),
+            CompileCustomPoliciesError::DuplicatePolicyId { id } if id == "allow"
+        ),
+        "the repeated policy id should be reported"
+    );
 }

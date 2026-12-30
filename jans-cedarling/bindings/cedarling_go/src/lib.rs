@@ -15,7 +15,8 @@ use cedarling::{
 };
 
 mod cedarling_interface;
-use cedarling_interface::{Result, ResultInstance};
+mod custom_policies;
+use cedarling_interface::{Result, ResultCustomPolicies, ResultInstance};
 
 /// Wire shape of [`base::MetricsSnapshot`] for the Go binding.
 ///
@@ -77,6 +78,17 @@ macro_rules! get_instance_or_return {
         match BINDINGS_RUNTIME.get_instance($instance_id) {
             Some(instance) => instance,
             None => return Default::default(),
+        }
+    };
+}
+
+/// Get compiled custom policies by id
+/// If they do not exist, return an error
+macro_rules! get_custom_policies {
+    ($custom_policies_id:expr) => {
+        match custom_policies::get($custom_policies_id) {
+            Ok(policies) => policies,
+            Err(e) => return Result::error(e),
         }
     };
 }
@@ -360,5 +372,57 @@ impl cedarling_interface::G2RCall for cedarling_interface::G2RCallImpl {
     fn failed_trusted_issuer_ids(instance_id: usize) -> Vec<String> {
         let instance = get_instance_or_return!(instance_id);
         instance.failed_trusted_issuer_ids().into_iter().collect()
+    }
+
+    fn compile_custom_policies(set_id: String, policy_text: String) -> ResultCustomPolicies {
+        custom_policies::compile(&set_id, &policy_text)
+    }
+
+    fn free_custom_policies(custom_policies_id: usize) {
+        custom_policies::free(custom_policies_id);
+    }
+
+    fn authorize_with_custom_policies(
+        instance_id: usize,
+        custom_policies_id: usize,
+        request_json: String,
+    ) -> Result {
+        let mut request: base::RequestUnsigned = from_json_str!(request_json);
+        request.custom_policies = Some(get_custom_policies!(custom_policies_id));
+        let instance = get_instance!(instance_id);
+        execute_in_runtime!(instance.authorize(request))
+    }
+
+    fn authorize_multi_issuer_with_custom_policies(
+        instance_id: usize,
+        custom_policies_id: usize,
+        request_json: String,
+    ) -> Result {
+        let mut request: base::AuthorizeMultiIssuerRequest = from_json_str!(request_json);
+        request.custom_policies = Some(get_custom_policies!(custom_policies_id));
+        let instance = get_instance!(instance_id);
+        execute_in_runtime!(instance.authorize_multi_issuer(request))
+    }
+
+    fn authorize_batch_with_custom_policies(
+        instance_id: usize,
+        custom_policies_id: usize,
+        request_json: String,
+    ) -> Result {
+        let mut request: base::BatchAuthorizeUnsignedRequest = from_json_str!(request_json);
+        request.custom_policies = Some(get_custom_policies!(custom_policies_id));
+        let instance = get_instance!(instance_id);
+        execute_in_runtime!(instance.authorize_batch(request))
+    }
+
+    fn authorize_multi_issuer_batch_with_custom_policies(
+        instance_id: usize,
+        custom_policies_id: usize,
+        request_json: String,
+    ) -> Result {
+        let mut request: base::BatchAuthorizeMultiIssuerRequest = from_json_str!(request_json);
+        request.custom_policies = Some(get_custom_policies!(custom_policies_id));
+        let instance = get_instance!(instance_id);
+        execute_in_runtime!(instance.authorize_multi_issuer_batch(request))
     }
 }

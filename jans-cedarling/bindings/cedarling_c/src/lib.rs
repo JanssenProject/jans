@@ -9,6 +9,7 @@ use std::os::raw::{c_char, c_int};
 use std::ptr;
 
 mod c_interface;
+mod custom_policies;
 mod types;
 
 use c_interface::{
@@ -21,8 +22,8 @@ use c_interface::{
     loaded_trusted_issuers_count, policy_store_id, pop_logs, shutdown_instance, total_issuers,
 };
 use types::{
-    CedarlingErrorCode, CedarlingInstanceResult, CedarlingResult, CedarlingStringArray,
-    c_string_to_string, clear_last_error, get_last_error, set_last_error,
+    CedarlingCustomPoliciesResult, CedarlingErrorCode, CedarlingInstanceResult, CedarlingResult,
+    CedarlingStringArray, c_string_to_string, clear_last_error, get_last_error, set_last_error,
 };
 
 /// Prevent Rust panics from crossing the C ABI (undefined behavior for the C caller).
@@ -58,6 +59,16 @@ impl PanicResult for CedarlingInstanceResult {
         CedarlingInstanceResult::error(
             CedarlingErrorCode::Internal,
             "internal panic caught at FFI boundary",
+        )
+    }
+}
+
+impl PanicResult for CedarlingCustomPoliciesResult {
+    fn panic_result() -> Self {
+        CedarlingCustomPoliciesResult::error(
+            CedarlingErrorCode::Internal,
+            "internal panic caught at FFI boundary",
+            None,
         )
     }
 }
@@ -213,18 +224,15 @@ pub unsafe extern "C" fn cedarling_new_with_env(
 pub unsafe extern "C" fn cedarling_drop(instance_id: u64) -> c_int {
     ffi_guard_int!({ drop_instance(instance_id) as c_int })
 }
-/// Authorize a request from JSON whose principal (optional), action, resource
-/// and context the caller supplies as entity data.
+/// Shared body of the authorize functions: checks the pointers and fills `result`.
 ///
 /// # Safety
 ///
-/// - `request_json` must be a valid NUL-terminated UTF-8 C string.
-/// - `result` must point to writable [`CedarlingResult`] storage; release with [`cedarling_free_result`].
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn cedarling_authorize(
-    instance_id: u64,
+/// Same as [`cedarling_authorize`].
+unsafe fn authorize_request(
     request_json: *const c_char,
     result: *mut CedarlingResult,
+    authorize: impl FnOnce(&str) -> CedarlingResult,
 ) -> c_int {
     ffi_guard_out!(result, {
         clear_last_error();
@@ -250,10 +258,30 @@ pub unsafe extern "C" fn cedarling_authorize(
             },
         };
 
-        let auth_result = authorize_unsigned(instance_id, &request_str);
+        let auth_result = authorize(&request_str);
         unsafe { *result = auth_result };
         unsafe { (*result).error_code as c_int }
     })
+}
+
+/// Authorize a request from JSON whose principal (optional), action, resource
+/// and context the caller supplies as entity data.
+///
+/// # Safety
+///
+/// - `request_json` must be a valid NUL-terminated UTF-8 C string.
+/// - `result` must point to writable [`CedarlingResult`] storage; release with [`cedarling_free_result`].
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn cedarling_authorize(
+    instance_id: u64,
+    request_json: *const c_char,
+    result: *mut CedarlingResult,
+) -> c_int {
+    unsafe {
+        authorize_request(request_json, result, |request| {
+            authorize_unsigned(instance_id, None, request)
+        })
+    }
 }
 
 /// Old name of [`cedarling_authorize`].
@@ -286,34 +314,11 @@ pub unsafe extern "C" fn cedarling_authorize_multi_issuer(
     request_json: *const c_char,
     result: *mut CedarlingResult,
 ) -> c_int {
-    ffi_guard_out!(result, {
-        clear_last_error();
-        if result.is_null() {
-            set_last_error("null result pointer");
-            return CedarlingErrorCode::InvalidArgument as c_int;
-        }
-        if request_json.is_null() {
-            unsafe {
-                *result = CedarlingResult::error(
-                    CedarlingErrorCode::InvalidArgument,
-                    "null request_json pointer",
-                );
-            }
-            return CedarlingErrorCode::InvalidArgument as c_int;
-        }
-
-        let request_str = match c_string_to_string(request_json) {
-            Ok(s) => s,
-            Err(code) => unsafe {
-                *result = CedarlingResult::error(code, "Invalid request JSON string");
-                return code as c_int;
-            },
-        };
-
-        let auth_result = authorize_multi_issuer(instance_id, &request_str);
-        unsafe { *result = auth_result };
-        unsafe { (*result).error_code as c_int }
-    })
+    unsafe {
+        authorize_request(request_json, result, |request| {
+            authorize_multi_issuer(instance_id, None, request)
+        })
+    }
 }
 
 /// Authorize a batch of requests with entity data supplied by the caller (JSON body).
@@ -336,34 +341,11 @@ pub unsafe extern "C" fn cedarling_authorize_batch(
     request_json: *const c_char,
     result: *mut CedarlingResult,
 ) -> c_int {
-    ffi_guard_out!(result, {
-        clear_last_error();
-        if result.is_null() {
-            set_last_error("null result pointer");
-            return CedarlingErrorCode::InvalidArgument as c_int;
-        }
-        if request_json.is_null() {
-            unsafe {
-                *result = CedarlingResult::error(
-                    CedarlingErrorCode::InvalidArgument,
-                    "null request_json pointer",
-                );
-            }
-            return CedarlingErrorCode::InvalidArgument as c_int;
-        }
-
-        let request_str = match c_string_to_string(request_json) {
-            Ok(s) => s,
-            Err(code) => unsafe {
-                *result = CedarlingResult::error(code, "Invalid request JSON string");
-                return code as c_int;
-            },
-        };
-
-        let auth_result = authorize_unsigned_batch(instance_id, &request_str);
-        unsafe { *result = auth_result };
-        unsafe { (*result).error_code as c_int }
-    })
+    unsafe {
+        authorize_request(request_json, result, |request| {
+            authorize_unsigned_batch(instance_id, None, request)
+        })
+    }
 }
 
 /// Old name of [`cedarling_authorize_batch`].
@@ -402,34 +384,143 @@ pub unsafe extern "C" fn cedarling_authorize_multi_issuer_batch(
     request_json: *const c_char,
     result: *mut CedarlingResult,
 ) -> c_int {
+    unsafe {
+        authorize_request(request_json, result, |request| {
+            authorize_multi_issuer_batch(instance_id, None, request)
+        })
+    }
+}
+
+/// Compile Cedar policy text into custom policies: policies that decide together with the
+/// policy store, for the requests that are sent with their id.
+///
+/// Parses the whole text, so call it at startup or when the text changes, not per request.
+/// The compiled policies are not tied to an instance. Free them with
+/// [`cedarling_custom_policies_free`].
+///
+/// # Safety
+///
+/// - `set_id` and `policy_text` must be valid NUL-terminated UTF-8 C strings.
+/// - `result` must point to writable [`CedarlingCustomPoliciesResult`] storage; release with
+///   [`cedarling_free_custom_policies_result`].
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn cedarling_custom_policies_compile(
+    set_id: *const c_char,
+    policy_text: *const c_char,
+    result: *mut CedarlingCustomPoliciesResult,
+) -> c_int {
     ffi_guard_out!(result, {
         clear_last_error();
         if result.is_null() {
             set_last_error("null result pointer");
             return CedarlingErrorCode::InvalidArgument as c_int;
         }
-        if request_json.is_null() {
-            unsafe {
-                *result = CedarlingResult::error(
-                    CedarlingErrorCode::InvalidArgument,
-                    "null request_json pointer",
-                );
-            }
-            return CedarlingErrorCode::InvalidArgument as c_int;
-        }
-
-        let request_str = match c_string_to_string(request_json) {
-            Ok(s) => s,
-            Err(code) => unsafe {
-                *result = CedarlingResult::error(code, "Invalid request JSON string");
-                return code as c_int;
+        let compiled = match (c_string_to_string(set_id), c_string_to_string(policy_text)) {
+            (Ok(set_id), Ok(policy_text)) => custom_policies::compile(&set_id, &policy_text),
+            (Err(code), _) => {
+                CedarlingCustomPoliciesResult::error(code, "Null or invalid set_id string", None)
             },
+            (_, Err(code)) => CedarlingCustomPoliciesResult::error(
+                code,
+                "Null or invalid policy_text string",
+                None,
+            ),
         };
-
-        let auth_result = authorize_multi_issuer_batch(instance_id, &request_str);
-        unsafe { *result = auth_result };
-        unsafe { (*result).error_code as c_int }
+        let code = compiled.error_code as c_int;
+        unsafe { result.write(compiled) };
+        code
     })
+}
+
+/// Free compiled custom policies. Calls already running with them are not affected; later
+/// calls with this id fail with `CustomPoliciesNotFound`.
+///
+/// # Safety
+///
+/// No raw pointers are passed. Unknown ids return an error.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn cedarling_custom_policies_free(custom_policies_id: u64) -> c_int {
+    ffi_guard_int!({ custom_policies::free(custom_policies_id) as c_int })
+}
+
+/// Same as [`cedarling_authorize`], with custom policies. An unknown or freed
+/// `custom_policies_id` fails the call, and a `custom_policies` member in the JSON is ignored.
+///
+/// # Safety
+///
+/// Same as [`cedarling_authorize`].
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn cedarling_authorize_with_custom_policies(
+    instance_id: u64,
+    custom_policies_id: u64,
+    request_json: *const c_char,
+    result: *mut CedarlingResult,
+) -> c_int {
+    unsafe {
+        authorize_request(request_json, result, |request| {
+            authorize_unsigned(instance_id, Some(custom_policies_id), request)
+        })
+    }
+}
+
+/// Same as [`cedarling_authorize_multi_issuer`], with custom policies. An unknown or freed
+/// `custom_policies_id` fails the call, and a `custom_policies` member in the JSON is ignored.
+///
+/// # Safety
+///
+/// Same as [`cedarling_authorize_multi_issuer`].
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn cedarling_authorize_multi_issuer_with_custom_policies(
+    instance_id: u64,
+    custom_policies_id: u64,
+    request_json: *const c_char,
+    result: *mut CedarlingResult,
+) -> c_int {
+    unsafe {
+        authorize_request(request_json, result, |request| {
+            authorize_multi_issuer(instance_id, Some(custom_policies_id), request)
+        })
+    }
+}
+
+/// Same as [`cedarling_authorize_batch`], with custom policies. An unknown or freed
+/// `custom_policies_id` fails the call, and a `custom_policies` member in the JSON is ignored.
+///
+/// # Safety
+///
+/// Same as [`cedarling_authorize_batch`].
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn cedarling_authorize_batch_with_custom_policies(
+    instance_id: u64,
+    custom_policies_id: u64,
+    request_json: *const c_char,
+    result: *mut CedarlingResult,
+) -> c_int {
+    unsafe {
+        authorize_request(request_json, result, |request| {
+            authorize_unsigned_batch(instance_id, Some(custom_policies_id), request)
+        })
+    }
+}
+
+/// Same as [`cedarling_authorize_multi_issuer_batch`], with custom policies. An unknown or freed
+/// `custom_policies_id` fails the call, and a `custom_policies` member in the JSON is ignored.
+///
+/// # Safety
+///
+/// Same as [`cedarling_authorize_multi_issuer_batch`].
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn cedarling_authorize_multi_issuer_batch_with_custom_policies(
+    instance_id: u64,
+    custom_policies_id: u64,
+    request_json: *const c_char,
+    result: *mut CedarlingResult,
+) -> c_int {
+    unsafe {
+        authorize_request(request_json, result, |request| {
+            authorize_multi_issuer_batch(instance_id, Some(custom_policies_id), request)
+        })
+    }
 }
 
 // Context Data API functions
@@ -1342,6 +1433,35 @@ pub unsafe extern "C" fn cedarling_free_instance_result(result: *mut CedarlingIn
     });
 }
 
+/// Release `rejected_id` and `error_message` inside a [`CedarlingCustomPoliciesResult`] filled
+/// by this library. The compiled policies stay: free them with [`cedarling_custom_policies_free`].
+///
+/// # Safety
+///
+/// - `result` may be null (no-op).
+/// - If non-null, its pointer fields must be null or produced by this library; do not double-free.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn cedarling_free_custom_policies_result(
+    result: *mut CedarlingCustomPoliciesResult,
+) {
+    ffi_guard_void!({
+        if result.is_null() {
+            return;
+        }
+
+        unsafe {
+            let result_ref = &mut *result;
+            for field in [&mut result_ref.rejected_id, &mut result_ref.error_message] {
+                if !field.is_null() {
+                    drop(std::ffi::CString::from_raw(*field));
+                    *field = ptr::null_mut();
+                }
+            }
+            result_ref.custom_policies_id = 0;
+        }
+    });
+}
+
 /// Returns a thread-local auxiliary error string for failures that are **not** already described in
 /// an out-parameter (for example [`CedarlingResult`] / [`CedarlingInstanceResult`] carry their own
 /// `error_message`).
@@ -1373,7 +1493,8 @@ pub extern "C" fn cedarling_version() -> *const c_char {
     })
 }
 
-/// Shut down and remove **all** Cedarling instances held by the library, then clear this thread's
+/// Shut down and remove **all** Cedarling instances held by the library, free all compiled custom
+/// policies, then clear this thread's
 /// auxiliary last-error string ([`cedarling_get_last_error`]).
 ///
 /// Safe to call from any thread; repeated calls are effectively idempotent after the first full

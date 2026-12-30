@@ -48,6 +48,40 @@ impl ResultInstance {
     }
 }
 
+/// Result of compiling custom policies: an id, or the error with its kind.
+#[derive(rust2go::R2G, Clone)]
+pub struct ResultCustomPolicies {
+    pub custom_policies_id: usize,
+    pub error_kind: String,
+    /// The rejected set id, empty for errors about something else
+    pub set_id: String,
+    /// The rejected policy id, empty for errors about something else
+    pub policy_id: String,
+    pub error: String,
+}
+
+impl ResultCustomPolicies {
+    pub fn compiled(custom_policies_id: usize) -> Self {
+        ResultCustomPolicies {
+            custom_policies_id,
+            error_kind: String::new(),
+            set_id: String::new(),
+            policy_id: String::new(),
+            error: String::new(),
+        }
+    }
+
+    pub fn error(error_kind: &str, error: String) -> Self {
+        ResultCustomPolicies {
+            custom_policies_id: 0,
+            error_kind: error_kind.to_string(),
+            set_id: String::new(),
+            policy_id: String::new(),
+            error,
+        }
+    }
+}
+
 // implementation to this trait should work like RPC call
 #[rust2go::g2r]
 pub trait G2RCall {
@@ -85,4 +119,32 @@ pub trait G2RCall {
     fn loaded_trusted_issuers_count(instance_id: usize) -> usize;
     fn loaded_trusted_issuer_ids(instance_id: usize) -> Vec<String>;
     fn failed_trusted_issuer_ids(instance_id: usize) -> Vec<String>;
+
+    // Compiling can take seconds. Without `cgo_call` the Go scheduler does not know that the
+    // thread is busy, and the next garbage collection stops all goroutines until it returns.
+    #[cgo_call]
+    fn compile_custom_policies(set_id: String, policy_text: String) -> ResultCustomPolicies;
+    fn free_custom_policies(custom_policies_id: usize);
+
+    // Separate functions, not a new argument: an older Go package may link this library.
+    fn authorize_with_custom_policies(
+        instance_id: usize,
+        custom_policies_id: usize,
+        request_json: String,
+    ) -> Result;
+    fn authorize_multi_issuer_with_custom_policies(
+        instance_id: usize,
+        custom_policies_id: usize,
+        request_json: String,
+    ) -> Result;
+    fn authorize_batch_with_custom_policies(
+        instance_id: usize,
+        custom_policies_id: usize,
+        request_json: String,
+    ) -> Result;
+    fn authorize_multi_issuer_batch_with_custom_policies(
+        instance_id: usize,
+        custom_policies_id: usize,
+        request_json: String,
+    ) -> Result;
 }

@@ -296,6 +296,31 @@ for (int i = 0; i < response.getResults().size(); i++) {
 
 For multi-issuer, call `adapter.authorizeMultiIssuerBatch(tokens, items)` — either `List<TokenInput>` or a `Map<String, String>` of mapping → JWT is accepted. Each `getResults().get(i)` is a `BatchItemMultiIssuerOutcome`; the same `CedarlingAdapter.isOk / unwrap / getError` helpers are overloaded for it. Pass `null` for `context` on `batchItemFromJson` to default to `{}`. See [Batch Authorization](../reference/cedarling-authz.md#batch-authorization) for the request / response shape, failure model, and `BatchItemError` variant list.
 
+#### Custom policies
+
+To add policies to one request (say, the rules of one tenant), compile them once and pass the handle as the last argument. Every `authorize*` method of the adapter has an overload for it after `options`, except the deprecated `authorizeUnsigned*` names.
+
+```java
+// Keep the handle and reuse it across requests.
+CustomPolicies policies;
+try {
+    policies = CustomPolicies.Companion.compile("tenant-42", policyText);
+} catch (CompileCustomPoliciesException.Parse e) {
+    throw new IllegalStateException("tenant-42 has invalid policies: " + e.getErrorMsg(), e);
+}
+
+AuthorizeResult result =
+    adapter.authorizeEntity(principal, action, resource, context, null, policies);
+```
+
+Compile at startup and when a tenant's text changes, not per request. If compiling fails, do not continue without the tenant's policies: a `forbid` in them would not apply.
+
+Each kind of error has its own subclass of `CompileCustomPoliciesException`. `InvalidSetId` has the rejected id in `getSetId()`. `TemplateNotSupported`, `InvalidPolicyId` and `DuplicatePolicyId` have the policy id in `getId()`.
+
+Do not call `close()` while a request on any thread uses the handle. You can also leave it to the garbage collector. The adapter throws `IllegalStateException` for a handle that is already closed. The generated `Cedarling` class does not check this, and a closed handle can crash the JVM.
+
+See [Custom policies per request](../reference/cedarling-authz.md#custom-policies-per-request) for the rules.
+
 ### Logging
 
 The logs could be retrieved using the `pop_logs` function.

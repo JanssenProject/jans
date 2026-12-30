@@ -307,6 +307,33 @@ For multi-issuer, call `adapter.authorizeMultiIssuerBatch(tokens, items)` (accep
 
 ---
 
+#### Custom policies
+
+To add policies to one request (say, the rules of one tenant), compile them once and pass the handle as the last argument. Every `authorize*` method of the adapter has an overload for it after `options`, except the deprecated `authorizeUnsigned*` names.
+
+```kotlin
+// Keep the handle and reuse it across requests.
+val policies = try {
+    CustomPolicies.compile("tenant-42", policyText)
+} catch (e: CompileCustomPoliciesException.Parse) {
+    throw IllegalStateException("tenant-42 has invalid policies: ${e.errorMsg}", e)
+}
+
+val result = adapter.authorizeEntity(principal, action, resource, context, null, policies)
+```
+
+Compile at startup and when a tenant's text changes, not per request. If compiling fails, do not continue without the tenant's policies: a `forbid` in them would not apply.
+
+Each kind of error has its own subclass of `CompileCustomPoliciesException`. `InvalidSetId` has the rejected id in `setId`. `TemplateNotSupported`, `InvalidPolicyId` and `DuplicatePolicyId` have the policy id in `id`.
+
+If you call the generated `Cedarling` class directly, pass `customPolicies = policies` to `authorize`, `authorizeBatch`, `authorizeMultiIssuer` or `authorizeMultiIssuerBatch`.
+
+Do not call `close()` while a request on any thread uses the handle. You can also leave it to the garbage collector. The adapter throws `IllegalStateException` for a handle that is already closed. The generated `Cedarling` class does not check this, and a closed handle can crash the process.
+
+See [Custom policies per request](../reference/cedarling-authz.md#custom-policies-per-request) for the rules.
+
+---
+
 ### Logging
 
 Retrieve logs using the `popLogs` function and related helpers.

@@ -8,6 +8,7 @@
 use super::authorize_options::{self, AuthorizeOptions};
 use super::entity_data::EntityData;
 use super::token_input::TokenInput;
+use crate::custom_policies::CustomPolicies;
 use pyo3::exceptions::PyRuntimeError;
 use pyo3::prelude::*;
 use pyo3::types::PyDict;
@@ -27,6 +28,7 @@ use std::sync::OnceLock;
 /// :param action: The action to be authorized
 /// :param context: Optional Python dictionary with additional context
 /// :param options: Optional `AuthorizeOptions`, e.g. a TRACE context.
+/// :param custom_policies: Optional `CustomPolicies` added to the store's for this request.
 ///
 /// Example
 /// -------
@@ -63,6 +65,9 @@ pub struct AuthorizeMultiIssuerRequest {
     /// so mutating `req.options.trace` is discarded; assign new options instead.
     #[pyo3(get, set)]
     pub options: Option<AuthorizeOptions>,
+    /// Policies added to the store's for this request only.
+    #[pyo3(get, set)]
+    pub(crate) custom_policies: Option<CustomPolicies>,
     /// Sticky cache of `tokens` converted to `cedarling::TokenInput`.
     cached_tokens: OnceLock<Vec<cedarling::TokenInput>>,
 }
@@ -70,13 +75,14 @@ pub struct AuthorizeMultiIssuerRequest {
 #[pymethods]
 impl AuthorizeMultiIssuerRequest {
     #[new]
-    #[pyo3(signature = (tokens, resource, action, context=None, options=None))]
+    #[pyo3(signature = (tokens, resource, action, context=None, options=None, custom_policies=None))]
     fn new(
         tokens: Vec<TokenInput>,
         resource: EntityData,
         action: String,
         context: Option<Py<PyDict>>,
         options: Option<AuthorizeOptions>,
+        custom_policies: Option<CustomPolicies>,
     ) -> Self {
         Self {
             tokens,
@@ -84,6 +90,7 @@ impl AuthorizeMultiIssuerRequest {
             action,
             context,
             options,
+            custom_policies,
             cached_tokens: OnceLock::new(),
         }
     }
@@ -120,7 +127,7 @@ impl AuthorizeMultiIssuerRequest {
             action: self.action.clone(),
             context,
             options: authorize_options::to_cedarling(self.options.as_ref()),
-            custom_policies: None,
+            custom_policies: self.custom_policies.clone().map(Into::into),
         })
     }
 }

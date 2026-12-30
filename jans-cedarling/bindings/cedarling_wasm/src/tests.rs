@@ -330,7 +330,7 @@ async fn test_trace_signs_with_inline_key_in_browser() {
                 "workload_id": "browser-test"
             }},
         });
-        if let Err(err) = cedarling.authorize(&request.to_string()).await {
+        if let Err(err) = cedarling.authorize(&request.to_string(), None).await {
             panic!("decision {index} must succeed: {err:?}");
         }
     }
@@ -550,7 +550,7 @@ async fn test_run_cedarling() {
         serde_json::to_string(&request).expect("RequestUnsigned should serialize to JSON");
 
     let result = instance
-        .authorize(&request_str)
+        .authorize(&request_str, None)
         .await
         .expect("authorize request should be executed");
 
@@ -619,7 +619,7 @@ async fn test_authorize_unsigned_js_shaped_payload() {
     );
 
     let result = instance
-        .authorize(&request_str)
+        .authorize(&request_str, None)
         .await
         .expect("authorize should accept a JSON.stringify'd JS object");
 
@@ -696,7 +696,7 @@ async fn test_memory_log_interface() {
         serde_json::to_string(&request).expect("RequestUnsigned should serialize to JSON");
 
     let _result = instance
-        .authorize(&request_str)
+        .authorize(&request_str, None)
         .await
         .expect("authorize request should be executed");
 
@@ -782,7 +782,10 @@ async fn test_authorize_unsigned_single_principal_allow() {
     };
 
     let result = instance
-        .authorize(&serde_json::to_string(&request).expect("request should serialize to JSON"))
+        .authorize(
+            &serde_json::to_string(&request).expect("request should serialize to JSON"),
+            None,
+        )
         .await
         .expect("authorize should be executed successfully");
 
@@ -836,7 +839,10 @@ async fn test_annotations_of_determining_policies() {
     };
 
     let result = instance
-        .authorize(&serde_json::to_string(&request).expect("request should serialize to JSON"))
+        .authorize(
+            &serde_json::to_string(&request).expect("request should serialize to JSON"),
+            None,
+        )
         .await
         .expect("authorize should be executed successfully");
     assert!(result.decision, "decision should be Allow");
@@ -914,7 +920,10 @@ async fn test_authorize_unsigned_no_principal_public_action_allow() {
     };
 
     let result = instance
-        .authorize(&serde_json::to_string(&request).expect("request should serialize to JSON"))
+        .authorize(
+            &serde_json::to_string(&request).expect("request should serialize to JSON"),
+            None,
+        )
         .await
         .expect("authorize should be executed successfully");
 
@@ -956,7 +965,10 @@ async fn test_authorize_unsigned_no_principal_principal_dependent_deny() {
     };
 
     let result = instance
-        .authorize(&serde_json::to_string(&request).expect("request should serialize to JSON"))
+        .authorize(
+            &serde_json::to_string(&request).expect("request should serialize to JSON"),
+            None,
+        )
         .await
         .expect("authorize should be executed successfully");
 
@@ -1033,7 +1045,7 @@ async fn test_multi_issuer_authorize_single_token() {
         .expect("Multi-issuer request should serialize to JSON");
 
     let result = instance
-        .authorize_multi_issuer(&request_str)
+        .authorize_multi_issuer(&request_str, None)
         .await
         .expect("authorize_multi_issuer request should be executed");
 
@@ -1154,7 +1166,7 @@ async fn test_multi_issuer_authorize_multiple_tokens() {
         .expect("Multi-issuer request should serialize to JSON");
 
     let result = instance
-        .authorize_multi_issuer(&request_str)
+        .authorize_multi_issuer(&request_str, None)
         .await
         .expect("authorize_multi_issuer request should be executed");
 
@@ -1233,7 +1245,7 @@ async fn test_multi_issuer_authorize_validation_graceful_degradation_invalid_tok
 
     // Graceful degradation: invalid tokens are ignored, valid tokens are processed
     let result = instance
-        .authorize_multi_issuer(&request_str)
+        .authorize_multi_issuer(&request_str, None)
         .await
         .expect("Should succeed gracefully when some tokens are invalid");
 
@@ -1304,7 +1316,7 @@ async fn test_multi_issuer_dropped_tokens_expose_core_values() {
     let request_str = serde_json::to_string(&multi_issuer_request)
         .expect("Multi-issuer request should serialize to JSON");
     let result = instance
-        .authorize_multi_issuer(&request_str)
+        .authorize_multi_issuer(&request_str, None)
         .await
         .expect("Should succeed gracefully when some tokens are invalid");
 
@@ -1392,7 +1404,7 @@ async fn test_multi_issuer_authorize_validation_empty_token_array() {
         .expect("Multi-issuer request should serialize to JSON");
 
     // This should fail due to empty tokens
-    let result = instance.authorize_multi_issuer(&request_str).await;
+    let result = instance.authorize_multi_issuer(&request_str, None).await;
     assert!(result.is_err(), "Should fail with empty token array");
 }
 
@@ -1883,7 +1895,7 @@ async fn test_authorize_unsigned_batch_allow_ordered() {
         serde_json::to_string(&batch_request).expect("batch request should serialize to JSON");
 
     let response = instance
-        .authorize_batch(&js_request)
+        .authorize_batch(&js_request, None)
         .await
         .expect("authorize_batch should succeed");
 
@@ -1940,7 +1952,7 @@ async fn test_authorize_unsigned_batch_empty_items_rejected() {
     let js_request =
         serde_json::to_string(&batch_request).expect("batch request should serialize to JSON");
     let err = instance
-        .authorize_batch(&js_request)
+        .authorize_batch(&js_request, None)
         .await
         .expect_err("empty items must be rejected at validate-time");
     let msg = format!("{err:?}");
@@ -2030,7 +2042,7 @@ async fn test_authorize_multi_issuer_batch_ordered() {
         serde_json::to_string(&batch_request).expect("batch request should serialize to JSON");
 
     let response = instance
-        .authorize_multi_issuer_batch(&js_request)
+        .authorize_multi_issuer_batch(&js_request, None)
         .await
         .expect("authorize_multi_issuer_batch should succeed");
 
@@ -2155,7 +2167,7 @@ async fn test_drain_metrics_local_mode_snapshot_and_reset() {
     let request_str =
         serde_json::to_string(&request).expect("RequestUnsigned should serialize to JSON");
     let result = instance
-        .authorize(&request_str)
+        .authorize(&request_str, None)
         .await
         .expect("authorize request should be executed");
     assert!(result.decision, "decision should be allowed");
@@ -2304,11 +2316,11 @@ async fn authorize_unsigned_accepts_options_field() {
 
     for is_ok in [true, false] {
         let plain = instance
-            .authorize(&unsigned_request_json(is_ok, None))
+            .authorize(&unsigned_request_json(is_ok, None), None)
             .await
             .expect("request without options should be authorized");
         let traced = instance
-            .authorize(&unsigned_request_json(is_ok, Some(options.clone())))
+            .authorize(&unsigned_request_json(is_ok, Some(options.clone())), None)
             .await
             .expect("request with options should be authorized");
         assert_eq!(
@@ -2333,7 +2345,7 @@ async fn invalid_trace_context_in_json_is_error() {
     }});
 
     let err = instance
-        .authorize(&unsigned_request_json(true, Some(options)))
+        .authorize(&unsigned_request_json(true, Some(options)), None)
         .await
         .expect_err("trace context without workload_id should be rejected");
     assert!(
@@ -2398,7 +2410,7 @@ async fn test_authorize_single_principal_allow() {
     let instance = no_issuers_instance().await;
 
     let result = instance
-        .authorize(&request_json_with_is_ok(true))
+        .authorize(&request_json_with_is_ok(true), None)
         .await
         .expect("authorize should be executed successfully");
 
@@ -2417,7 +2429,7 @@ async fn test_deprecated_authorize_unsigned_matches_authorize() {
             .await
             .expect("deprecated call should be executed successfully");
         let new = instance
-            .authorize(&request)
+            .authorize(&request, None)
             .await
             .expect("new call should be executed successfully");
 
@@ -2438,7 +2450,7 @@ async fn test_authorize_batch_allow() {
     let instance = no_issuers_instance().await;
 
     let response = instance
-        .authorize_batch(&batch_json_with_is_ok(true))
+        .authorize_batch(&batch_json_with_is_ok(true), None)
         .await
         .expect("authorize_batch should succeed");
 
@@ -2462,7 +2474,7 @@ async fn test_deprecated_authorize_unsigned_batch_matches_authorize_batch() {
             .await
             .expect("deprecated batch should succeed");
         let new = instance
-            .authorize_batch(&request)
+            .authorize_batch(&request, None)
             .await
             .expect("new batch should succeed");
 
@@ -2475,6 +2487,301 @@ async fn test_deprecated_authorize_unsigned_batch_matches_authorize_batch() {
             batch_decisions(&old),
             batch_decisions(&new),
             "deprecated and new batch calls should agree for is_ok={is_ok}"
+        );
+    }
+}
+
+const PERMIT_ALL: &str = r#"@id("allow") @tier("gold") permit(principal, action, resource);"#;
+const FORBID_ALL: &str = r#"@id("deny") forbid(principal, action, resource);"#;
+
+/// The handle as JS code holds it, so tests cross the same boundary.
+fn js_policies(policy_text: &str) -> JsValue {
+    CustomPolicies::compile("tenant-1", policy_text)
+        .expect("policies should compile")
+        .into()
+}
+
+#[expect(
+    clippy::unnecessary_wraps,
+    reason = "matches the argument of the authorize methods"
+)]
+fn as_argument(handle: &JsValue) -> Option<CustomPoliciesRef> {
+    Some(handle.clone().unchecked_into())
+}
+
+fn js_property(value: &JsValue, name: &str) -> JsValue {
+    Reflect::get(value, &name.into()).expect("value should be an object")
+}
+
+#[wasm_bindgen_test]
+async fn test_custom_policies_handle_is_reusable() {
+    let instance = no_issuers_instance().await;
+    let permit = js_policies(PERMIT_ALL);
+
+    let alone = instance
+        .authorize(&request_json_with_is_ok(false), None)
+        .await
+        .expect("authorize should succeed");
+    assert!(!alone.decision, "the store alone should deny");
+
+    for _ in 0..2 {
+        let result = instance
+            .authorize(&request_json_with_is_ok(false), as_argument(&permit))
+            .await
+            .expect("authorize should succeed");
+        assert!(result.decision, "the permit should allow each request");
+        assert_eq!(
+            result.response.diagnostics().reason(),
+            ["tenant-1/allow"],
+            "the custom policy should be the reason"
+        );
+    }
+    let batch = instance
+        .authorize_batch(&batch_json_with_is_ok(false), as_argument(&permit))
+        .await
+        .expect("batch should succeed");
+    assert_eq!(
+        batch_decisions(&batch),
+        [true, true],
+        "the permit should allow every item"
+    );
+}
+
+#[wasm_bindgen_test]
+async fn test_store_forbid_wins_over_a_custom_permit() {
+    let mut config = NO_ISSUERS_BOOTSTRAP_CONFIG.clone();
+    config["CEDARLING_POLICY_STORE_LOCAL"] =
+        json!(include_str!("../../../test_files/policy-store_forbid.yaml"));
+    let config = serde_wasm_bindgen::to_value(&config).expect("config should convert to JsValue");
+    let instance = init(
+        Object::from_entries(&config)
+            .expect("config should convert to an object")
+            .into(),
+    )
+    .await
+    .expect("Cedarling should load");
+    let permit = js_policies(PERMIT_ALL);
+
+    for is_ok in [true, false] {
+        let result = instance
+            .authorize(&request_json_with_is_ok(is_ok), as_argument(&permit))
+            .await
+            .expect("authorize should succeed");
+        assert_eq!(
+            result.decision, is_ok,
+            "the store should forbid only when is_ok is false"
+        );
+    }
+}
+
+#[wasm_bindgen_test]
+async fn test_custom_forbid_denies_on_every_authorize_method() {
+    let unsigned = no_issuers_instance().await;
+    let config = serde_wasm_bindgen::to_value(&*MULTI_ISSUER_BOOTSTRAP_CONFIG)
+        .expect("config should convert to JsValue");
+    let multi_issuer = init(
+        Object::from_entries(&config)
+            .expect("config should convert to an object")
+            .into(),
+    )
+    .await
+    .expect("Cedarling should load");
+    let forbid = js_policies(FORBID_ALL);
+
+    let token = || {
+        TokenInput::new(
+            "Jans::Access_Token".to_string(),
+            generate_token_using_claims(json!({
+                "iss": "https://test.jans.org",
+                "jti": "test-jti",
+                "org_id": "some_long_id",
+                "exp": 2_000_000_000,
+                "iat": 1_724_832_259,
+            })),
+        )
+    };
+    let action = "Jans::Action::\"Update\"";
+    let multi_request = json!({
+        "tokens": [token()],
+        "action": action,
+        "resource": test_issue("a"),
+    })
+    .to_string();
+    let multi_batch_request = serde_json::to_string(&BatchAuthorizeMultiIssuerRequest::new(
+        vec![token()],
+        vec![BatchItem {
+            resource: test_issue("a"),
+            action: action.to_string(),
+            context: json!({}),
+        }],
+    ))
+    .expect("batch request should serialize to JSON");
+
+    for allowed in [true, false] {
+        let policies = || (!allowed).then(|| forbid.clone().unchecked_into());
+        let single = unsigned
+            .authorize(&request_json_with_is_ok(true), policies())
+            .await
+            .expect("authorize should succeed");
+        let batch = unsigned
+            .authorize_batch(&batch_json_with_is_ok(true), policies())
+            .await
+            .expect("batch should succeed");
+        let multi = multi_issuer
+            .authorize_multi_issuer(&multi_request, policies())
+            .await
+            .expect("multi-issuer authorize should succeed");
+        let multi_batch = multi_issuer
+            .authorize_multi_issuer_batch(&multi_batch_request, policies())
+            .await
+            .expect("multi-issuer batch should succeed");
+        let multi_batch_decisions: Vec<bool> = multi_batch
+            .results()
+            .iter()
+            .map(|r| r.unwrap().expect("batch item should be Ok").decision)
+            .collect();
+
+        assert_eq!(single.decision, allowed, "authorize");
+        assert_eq!(batch_decisions(&batch), [allowed; 2], "authorizeBatch");
+        assert_eq!(multi.decision, allowed, "authorizeMultiIssuer");
+        assert_eq!(
+            multi_batch_decisions,
+            [allowed],
+            "authorizeMultiIssuerBatch"
+        );
+    }
+}
+
+/// Dropping an unusable handle would drop its `forbid`, so the call must fail.
+#[wasm_bindgen_test]
+async fn test_unusable_custom_policies_reject_the_request() {
+    let instance = no_issuers_instance().await;
+    let request = request_json_with_is_ok(true);
+
+    let freed = js_policies(FORBID_ALL);
+    js_property(&freed, "free")
+        .unchecked_into::<js_sys::Function>()
+        .call0(&freed)
+        .expect("free should succeed");
+    let fake = js_sys::eval("({ clone() { return {}; } })").expect("fake should evaluate");
+
+    for (label, handle) in [
+        ("freed handle", freed),
+        ("plain object", Object::new().into()),
+        ("object with a clone method", fake),
+        ("policy text", FORBID_ALL.into()),
+        ("false", JsValue::FALSE),
+    ] {
+        let err = instance
+            .authorize(&request, as_argument(&handle))
+            .await
+            .err()
+            .unwrap_or_else(|| panic!("{label} should reject the request"));
+        assert!(
+            err.to_string().contains("not a CustomPolicies handle"),
+            "{label} should be named as the problem, got: {err}"
+        );
+    }
+}
+
+#[wasm_bindgen_test]
+fn test_custom_policies_annotations() {
+    let policies =
+        CustomPolicies::compile("tenant-1", PERMIT_ALL).expect("policies should compile");
+    let ids = || vec!["tenant-1/allow".to_string(), "5".to_string()];
+
+    assert_eq!(policies.set_id(), "tenant-1", "set_id should be readable");
+    assert_eq!(
+        policies.annotation_values(ids(), "tier"),
+        ["gold"],
+        "one policy has a tier"
+    );
+    let merged = policies
+        .annotations_map(ids())
+        .expect("annotations should convert");
+    assert_eq!(
+        js_property(&merged, "tier"),
+        "gold",
+        "the map should hold the annotation"
+    );
+    let by_policy = policies
+        .annotations_by_policy(ids())
+        .expect("annotations should convert");
+    assert_eq!(
+        Object::keys(&Object::from(by_policy)).to_vec(),
+        ["tenant-1/allow"],
+        "ids of the store should be skipped"
+    );
+}
+
+#[wasm_bindgen_test]
+fn test_custom_policies_compile_errors_carry_code_and_id() {
+    struct Case<'a> {
+        set_id: &'a str,
+        text: &'a str,
+        code: &'a str,
+        rejected_set_id: Option<&'a str>,
+        rejected_id: Option<&'a str>,
+        message: &'a str,
+    }
+    let case = |text, code, message| Case {
+        set_id: "t",
+        text,
+        code,
+        rejected_set_id: None,
+        rejected_id: None,
+        message,
+    };
+    let twice = format!("{PERMIT_ALL}{PERMIT_ALL}");
+    let cases = [
+        Case {
+            set_id: "bad id",
+            rejected_set_id: Some("bad id"),
+            ..case(PERMIT_ALL, "InvalidSetId", "bad id")
+        },
+        case("permit(;", "Parse", "unexpected token"),
+        case("// nothing", "NoPolicies", "no custom policies"),
+        Case {
+            rejected_id: Some("x"),
+            ..case(
+                r#"@id("x") permit(principal == ?principal, action, resource);"#,
+                "TemplateNotSupported",
+                "template",
+            )
+        },
+        Case {
+            rejected_id: Some("a b"),
+            ..case(
+                r#"@id("a b") permit(principal, action, resource);"#,
+                "InvalidPolicyId",
+                "a b",
+            )
+        },
+        Case {
+            rejected_id: Some("allow"),
+            ..case(&twice, "DuplicatePolicyId", "more than once")
+        },
+    ];
+
+    for case in cases {
+        let code = case.code;
+        let err = CustomPolicies::compile(case.set_id, case.text)
+            .err()
+            .unwrap_or_else(|| panic!("{code} should be reported"));
+        let property = |name| js_property(&err, name).as_string();
+
+        assert!(err.is_instance_of::<js_sys::Error>(), "{code}: JS Error");
+        assert_eq!(property("code").as_deref(), Some(code), "{code}: code");
+        assert_eq!(
+            property("set_id").as_deref(),
+            case.rejected_set_id,
+            "{code}: set_id"
+        );
+        assert_eq!(property("id").as_deref(), case.rejected_id, "{code}: id");
+        let message = property("message").unwrap_or_default();
+        assert!(
+            message.contains(case.message),
+            "{code}: message, got: {message}"
         );
     }
 }

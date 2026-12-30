@@ -10,6 +10,7 @@ use pyo3::prelude::*;
 use super::authorize_options::{self, AuthorizeOptions};
 use super::batch_item::BatchItem;
 use super::token_input::TokenInput;
+use crate::custom_policies::CustomPolicies;
 
 /// BatchAuthorizeMultiIssuerRequest
 /// ================================
@@ -23,6 +24,7 @@ use super::token_input::TokenInput;
 /// :param tokens: List of `TokenInput` shared across every item.
 /// :param items: List of `BatchItem` objects, evaluated in input order.
 /// :param options: Optional `AuthorizeOptions`, e.g. a TRACE context.
+/// :param custom_policies: Optional `CustomPolicies` added to the store's for this request.
 ///
 /// Example
 /// -------
@@ -46,21 +48,26 @@ pub(crate) struct BatchAuthorizeMultiIssuerRequest {
     /// so mutating `req.options.trace` is discarded; assign new options instead.
     #[pyo3(get, set)]
     pub options: Option<AuthorizeOptions>,
+    /// Policies added to the store's for this request only.
+    #[pyo3(get, set)]
+    pub(crate) custom_policies: Option<CustomPolicies>,
 }
 
 #[pymethods]
 impl BatchAuthorizeMultiIssuerRequest {
     #[new]
-    #[pyo3(signature = (tokens, items, options=None))]
+    #[pyo3(signature = (tokens, items, options=None, custom_policies=None))]
     fn new(
         tokens: Vec<TokenInput>,
         items: Vec<BatchItem>,
         options: Option<AuthorizeOptions>,
+        custom_policies: Option<CustomPolicies>,
     ) -> Self {
         Self {
             tokens,
             items,
             options,
+            custom_policies,
         }
     }
 
@@ -96,7 +103,7 @@ impl BatchAuthorizeMultiIssuerRequest {
             tokens,
             items,
             options: authorize_options::to_cedarling(self.options.as_ref()),
-            custom_policies: None,
+            custom_policies: self.custom_policies.clone().map(Into::into),
         })
     }
 }

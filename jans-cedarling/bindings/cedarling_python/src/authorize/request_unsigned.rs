@@ -7,6 +7,7 @@
 
 use super::authorize_options::{self, AuthorizeOptions};
 use super::entity_data::EntityData;
+use crate::custom_policies::CustomPolicies;
 use pyo3::exceptions::PyRuntimeError;
 use pyo3::prelude::*;
 use pyo3::types::PyDict;
@@ -27,6 +28,7 @@ use serde_pyobject::from_pyobject;
 /// :param resource: Resource data (wrapped `ResourceData` object).
 /// :param context: Python dictionary with additional context.
 /// :param options: Optional `AuthorizeOptions`, e.g. a TRACE context.
+/// :param custom_policies: Optional `CustomPolicies` added to the store's for this request.
 ///
 /// Example
 /// -------
@@ -52,18 +54,22 @@ pub struct RequestUnsigned {
     /// so mutating `req.options.trace` is discarded; assign new options instead.
     #[pyo3(get, set)]
     pub options: Option<AuthorizeOptions>,
+    /// Policies added to the store's for this request only.
+    #[pyo3(get, set)]
+    pub(crate) custom_policies: Option<CustomPolicies>,
 }
 
 #[pymethods]
 impl RequestUnsigned {
     #[new]
-    #[pyo3(signature = (action, resource, context, principal=None, options=None))]
+    #[pyo3(signature = (action, resource, context, principal=None, options=None, custom_policies=None))]
     fn new(
         action: String,
         resource: EntityData,
         context: Py<PyDict>,
         principal: Option<EntityData>,
         options: Option<AuthorizeOptions>,
+        custom_policies: Option<CustomPolicies>,
     ) -> Self {
         Self {
             principal,
@@ -71,6 +77,7 @@ impl RequestUnsigned {
             resource,
             context,
             options,
+            custom_policies,
         }
     }
 }
@@ -92,7 +99,7 @@ impl RequestUnsigned {
             resource: self.resource.clone().into(),
             context,
             options: authorize_options::to_cedarling(self.options.as_ref()),
-            custom_policies: None,
+            custom_policies: self.custom_policies.clone().map(Into::into),
         })
     }
 }

@@ -26,6 +26,10 @@ use std::time::Duration;
 use wasm_bindgen::prelude::*;
 use wasm_bindgen_futures::js_sys::{self, Array, Map, Object, Reflect};
 
+mod custom_policies;
+use custom_policies::custom_policies_to_core;
+pub use custom_policies::{CustomPolicies, CustomPoliciesRef};
+
 #[cfg(test)]
 mod tests;
 
@@ -342,6 +346,8 @@ impl Cedarling {
     /// # Arguments
     ///
     /// * `request` - JSON string representation of [`RequestUnsigned`].
+    /// * `custom_policies` - Policies that decide together with the store's. Free the
+    ///   handle after the call settles. A `custom_policies` member in `request` is ignored.
     ///
     /// # Example
     ///
@@ -349,9 +355,14 @@ impl Cedarling {
     /// const result = await cedarling.authorize(JSON.stringify(request));
     /// ```
     #[wasm_bindgen(js_name = authorize)]
-    pub async fn authorize(&self, request: &str) -> Result<AuthorizeResult, Error> {
-        let cedar_request: RequestUnsigned = serde_json::from_str(request)
+    pub async fn authorize(
+        &self,
+        request: &str,
+        custom_policies: Option<CustomPoliciesRef>,
+    ) -> Result<AuthorizeResult, Error> {
+        let mut cedar_request: RequestUnsigned = serde_json::from_str(request)
             .map_err(|e| Error::new(format!("invalid request JSON: {e}")))?;
+        cedar_request.custom_policies = custom_policies_to_core(custom_policies)?;
         let result = self
             .instance
             .authorize(cedar_request)
@@ -365,7 +376,7 @@ impl Cedarling {
     /// @deprecated Deprecated since 2.8.0, removed in 2.10.0: use authorize
     #[wasm_bindgen(js_name = authorizeUnsigned)]
     pub async fn authorize_unsigned(&self, request: &str) -> Result<AuthorizeResult, Error> {
-        self.authorize(request).await
+        self.authorize(request, None).await
     }
 
     /// Authorize multi-issuer request.
@@ -374,6 +385,8 @@ impl Cedarling {
     /// # Arguments
     ///
     /// * `request` - JSON string representation of [`AuthorizeMultiIssuerRequest`].
+    /// * `custom_policies` - Policies that decide together with the store's. Free the
+    ///   handle after the call settles. A `custom_policies` member in `request` is ignored.
     ///
     /// # Example
     ///
@@ -384,9 +397,11 @@ impl Cedarling {
     pub async fn authorize_multi_issuer(
         &self,
         request: &str,
+        custom_policies: Option<CustomPoliciesRef>,
     ) -> Result<MultiIssuerAuthorizeResult, Error> {
-        let cedar_request: AuthorizeMultiIssuerRequest = serde_json::from_str(request)
+        let mut cedar_request: AuthorizeMultiIssuerRequest = serde_json::from_str(request)
             .map_err(|e| Error::new(format!("invalid request JSON: {e}")))?;
+        cedar_request.custom_policies = custom_policies_to_core(custom_policies)?;
         let result = self
             .instance
             .authorize_multi_issuer(cedar_request)
@@ -408,6 +423,8 @@ impl Cedarling {
     /// # Arguments
     ///
     /// * `request` - JSON string representation of [`BatchAuthorizeUnsignedRequest`].
+    /// * `custom_policies` - Policies that decide together with the store's. Free the
+    ///   handle after the call settles. A `custom_policies` member in `request` is ignored.
     ///
     /// # Example
     ///
@@ -418,9 +435,11 @@ impl Cedarling {
     pub async fn authorize_batch(
         &self,
         request: &str,
+        custom_policies: Option<CustomPoliciesRef>,
     ) -> Result<BatchAuthorizeUnsignedResponse, Error> {
-        let cedar_request: BatchAuthorizeUnsignedRequest = serde_json::from_str(request)
+        let mut cedar_request: BatchAuthorizeUnsignedRequest = serde_json::from_str(request)
             .map_err(|e| Error::new(format!("invalid request JSON: {e}")))?;
+        cedar_request.custom_policies = custom_policies_to_core(custom_policies)?;
         let response = self
             .instance
             .authorize_batch(cedar_request)
@@ -437,7 +456,7 @@ impl Cedarling {
         &self,
         request: &str,
     ) -> Result<BatchAuthorizeUnsignedResponse, Error> {
-        self.authorize_batch(request).await
+        self.authorize_batch(request, None).await
     }
 
     /// Authorize a batch of multi-issuer requests against one shared token set.
@@ -452,6 +471,8 @@ impl Cedarling {
     /// # Arguments
     ///
     /// * `request` - JSON string representation of [`BatchAuthorizeMultiIssuerRequest`].
+    /// * `custom_policies` - Policies that decide together with the store's. Free the
+    ///   handle after the call settles. A `custom_policies` member in `request` is ignored.
     ///
     /// # Example
     ///
@@ -462,9 +483,11 @@ impl Cedarling {
     pub async fn authorize_multi_issuer_batch(
         &self,
         request: &str,
+        custom_policies: Option<CustomPoliciesRef>,
     ) -> Result<BatchAuthorizeMultiIssuerResponse, Error> {
-        let cedar_request: BatchAuthorizeMultiIssuerRequest = serde_json::from_str(request)
+        let mut cedar_request: BatchAuthorizeMultiIssuerRequest = serde_json::from_str(request)
             .map_err(|e| Error::new(format!("invalid request JSON: {e}")))?;
+        cedar_request.custom_policies = custom_policies_to_core(custom_policies)?;
         let response = self
             .instance
             .authorize_multi_issuer_batch(cedar_request)

@@ -14,6 +14,9 @@ use cedarling::{
     MetricsSnapshot as CoreMetricsSnapshot, PolicyStoreSource, TrustedIssuerLoadingInfo,
 };
 use std::sync::Arc;
+mod custom_policies;
+use custom_policies::custom_policies_to_core;
+pub use custom_policies::{CompileCustomPoliciesError, CustomPolicies};
 /// Result types returned by authorization calls.
 pub mod result;
 use result::{
@@ -486,7 +489,7 @@ impl Cedarling {
 
     /// Authorize a request whose principal (optional), action, resource and
     /// context the caller supplies as entity data.
-    #[uniffi::method(default(options = None))]
+    #[uniffi::method(default(options = None, custom_policies = None))]
     pub fn authorize(
         &self,
         principal: Option<Arc<EntityData>>,
@@ -494,6 +497,7 @@ impl Cedarling {
         resource: Arc<EntityData>,
         context: JsonValue,
         options: Option<AuthorizeOptions>,
+        custom_policies: Option<Arc<CustomPolicies>>,
     ) -> Result<AuthorizeResult, AuthorizeError> {
         let core_principal: Option<core::EntityData> = principal.map(|p| p.inner.clone());
 
@@ -507,7 +511,7 @@ impl Cedarling {
                 .try_into()
                 .map_err(|_| AuthorizeError::InvalidContext)?,
             options: options_to_core(options),
-            custom_policies: None,
+            custom_policies: custom_policies_to_core(custom_policies),
         };
 
         let result = self.inner.authorize(core_request).map_err(|e| {
@@ -530,11 +534,11 @@ impl Cedarling {
         context: JsonValue,
         options: Option<AuthorizeOptions>,
     ) -> Result<AuthorizeResult, AuthorizeError> {
-        self.authorize(principal, action, resource, context, options)
+        self.authorize(principal, action, resource, context, options, None)
     }
 
     // Handles multi-issuer authorization request
-    #[uniffi::method(default(options = None))]
+    #[uniffi::method(default(options = None, custom_policies = None))]
     pub fn authorize_multi_issuer(
         &self,
         tokens: Vec<TokenInput>,
@@ -542,6 +546,7 @@ impl Cedarling {
         resource: Arc<EntityData>,
         context: Option<JsonValue>,
         options: Option<AuthorizeOptions>,
+        custom_policies: Option<Arc<CustomPolicies>>,
     ) -> Result<MultiIssuerAuthorizeResult, AuthorizeError> {
         let core_tokens: Vec<core::TokenInput> = tokens
             .into_iter()
@@ -565,7 +570,7 @@ impl Cedarling {
             action,
             context: core_context,
             options: options_to_core(options),
-            custom_policies: None,
+            custom_policies: custom_policies_to_core(custom_policies),
         };
 
         let result = self
@@ -585,12 +590,13 @@ impl Cedarling {
     /// [`BatchAuthorizeUnsignedResponse`] with `batch_id` and per-item results.
     /// Batch-level failures reject the whole call; per-item failures are returned
     /// as `BatchItemError` entries that callers must inspect without affecting other items.
-    #[uniffi::method(default(options = None))]
+    #[uniffi::method(default(options = None, custom_policies = None))]
     pub fn authorize_batch(
         &self,
         principal: Option<Arc<EntityData>>,
         items: Vec<BatchItem>,
         options: Option<AuthorizeOptions>,
+        custom_policies: Option<Arc<CustomPolicies>>,
     ) -> Result<BatchAuthorizeUnsignedResponse, AuthorizeError> {
         let core_items = items
             .into_iter()
@@ -600,7 +606,7 @@ impl Cedarling {
             principal: principal.map(|p| p.inner.clone()),
             items: core_items,
             options: options_to_core(options),
-            custom_policies: None,
+            custom_policies: custom_policies_to_core(custom_policies),
         };
         let response = self.inner.authorize_batch(core_request).map_err(|e| {
             AuthorizeError::AuthorizationFailed {
@@ -621,7 +627,7 @@ impl Cedarling {
         items: Vec<BatchItem>,
         options: Option<AuthorizeOptions>,
     ) -> Result<BatchAuthorizeUnsignedResponse, AuthorizeError> {
-        self.authorize_batch(principal, items, options)
+        self.authorize_batch(principal, items, options, None)
     }
 
     /// Authorize a batch of multi-issuer requests against one shared token set.
@@ -630,12 +636,13 @@ impl Cedarling {
     /// item is evaluated in input order. Batch-level failures (validation,
     /// JWT verification, status-list refresh) reject the whole call; per-item
     /// failures are returned as `BatchItemError` entries that callers must inspect.
-    #[uniffi::method(default(options = None))]
+    #[uniffi::method(default(options = None, custom_policies = None))]
     pub fn authorize_multi_issuer_batch(
         &self,
         tokens: Vec<TokenInput>,
         items: Vec<BatchItem>,
         options: Option<AuthorizeOptions>,
+        custom_policies: Option<Arc<CustomPolicies>>,
     ) -> Result<BatchAuthorizeMultiIssuerResponse, AuthorizeError> {
         let core_tokens: Vec<core::TokenInput> = tokens
             .into_iter()
@@ -652,7 +659,7 @@ impl Cedarling {
             tokens: core_tokens,
             items: core_items,
             options: options_to_core(options),
-            custom_policies: None,
+            custom_policies: custom_policies_to_core(custom_policies),
         };
         let response = self
             .inner

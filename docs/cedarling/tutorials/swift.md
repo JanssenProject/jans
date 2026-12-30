@@ -288,6 +288,32 @@ do {
 
 ---
 
+#### Custom policies
+
+To add policies to one request (say, the rules of one tenant), compile them once and pass the handle in `customPolicies`. The `authorize`, `authorizeBatch`, `authorizeMultiIssuer` and `authorizeMultiIssuerBatch` methods of `Cedarling` accept it.
+
+```swift
+// Keep the handle and reuse it across requests.
+let policies = try CustomPolicies.compile(setId: "tenant-42", policyText: policyText)
+
+let cedarling = try Cedarling.loadFromJson(config: bootstrapJson)
+let result = try cedarling.authorize(
+    principal: EntityData.fromJson(jsonString: principalJson),
+    action: action,
+    resource: EntityData.fromJson(jsonString: resource),
+    context: JsonValue(value: "{}"),
+    customPolicies: policies
+)
+```
+
+Compile at startup and when a tenant's text changes, not per request. If compiling fails, do not continue without the tenant's policies: a `forbid` in them would not apply.
+
+Compiling throws a `CompileCustomPoliciesError`. Each kind of error is a case of the enum, such as `.Parse(errorMsg:)` or `.DuplicatePolicyId(id:)`.
+
+See [Custom policies per request](../reference/cedarling-authz.md#custom-policies-per-request) for the rules.
+
+---
+
 ### Logging
 
 Retrieve logs using the `popLogs` function and related helpers.

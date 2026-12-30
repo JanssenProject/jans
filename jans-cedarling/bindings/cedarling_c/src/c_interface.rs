@@ -9,10 +9,12 @@ use std::sync::{LazyLock, Mutex};
 use std::time::Duration;
 
 use cedarling::{
-    BootstrapConfig, BootstrapConfigRaw, DataApi, DataError, LogJson, LogStorage,
-    TrustedIssuerLoadingInfo, blocking,
+    AuthorizeMultiIssuerRequest, BatchAuthorizeMultiIssuerRequest, BatchAuthorizeUnsignedRequest,
+    BootstrapConfig, BootstrapConfigRaw, CustomPolicies, DataApi, DataError, LogJson, LogStorage,
+    RequestUnsigned, TrustedIssuerLoadingInfo, blocking,
 };
 
+use crate::custom_policies;
 use crate::types::{
     CedarlingErrorCode, CedarlingInstanceResult, CedarlingResult, CedarlingStringArray,
     clear_last_error, set_last_error,
@@ -38,9 +40,11 @@ static CEDARLING_RUNTIME: LazyLock<CedarlingRuntime> = LazyLock::new(|| Cedarlin
     instances: Mutex::new(HashMap::new()),
 });
 
-fn get_instance_id() -> u64 {
-    static INSTANCE_ID: AtomicU64 = AtomicU64::new(1);
-    INSTANCE_ID.fetch_add(1, Ordering::Relaxed)
+/// Instances and custom policies share the counter, so swapping the two ids in a
+/// call is an unknown id, never another live object.
+pub(crate) fn next_id() -> u64 {
+    static NEXT_ID: AtomicU64 = AtomicU64::new(1);
+    NEXT_ID.fetch_add(1, Ordering::Relaxed)
 }
 
 /// Registry for blocking Cedarling instances, keyed by unique instance ID.
@@ -53,7 +57,7 @@ pub(crate) type InstanceRegistryLockError = (CedarlingErrorCode, String);
 
 impl CedarlingRuntime {
     fn add_instance(&self, instance: blocking::Cedarling) -> Result<u64, String> {
-        let instance_id = get_instance_id();
+        let instance_id = next_id();
         match self.instances.lock() {
             Ok(mut guard) => {
                 guard.insert(instance_id, instance);
@@ -130,10 +134,14 @@ pub fn initialize_runtime() -> CedarlingErrorCode {
     CedarlingErrorCode::Success
 }
 
-/// Shutdown and remove all runtime instances.
+/// Shutdown and remove all runtime instances, and free all custom policies.
 pub fn cleanup_runtime() -> CedarlingErrorCode {
     clear_last_error();
-    runtime_ref().shutdown_and_clear_all_instances()
+    let freed = custom_policies::free_all();
+    match runtime_ref().shutdown_and_clear_all_instances() {
+        CedarlingErrorCode::Success => freed,
+        code => code,
+    }
 }
 
 /// Create a new cedarling instance
@@ -226,11 +234,18 @@ pub fn drop_instance(instance_id: u64) -> CedarlingErrorCode {
 /// each failure boundary. `err_prefix` labels the "call failed" message so
 /// callers can distinguish "Authorization failed: …" from "Batch authorization
 /// failed: …" in error strings.
+///
+/// An id that does not resolve is an error, so a `forbid` in the set is never dropped.
 fn authorize_json<Req, Resp>(
     instance_id: u64,
+    custom_policies_id: Option<u64>,
     request_json: &str,
     err_prefix: &str,
-    call: impl FnOnce(&cedarling::blocking::Cedarling, Req) -> Result<Resp, cedarling::AuthorizeError>,
+    call: impl FnOnce(
+        &blocking::Cedarling,
+        Req,
+        Option<CustomPolicies>,
+    ) -> Result<Resp, cedarling::AuthorizeError>,
 ) -> CedarlingResult
 where
     Req: serde::de::DeserializeOwned,
@@ -251,6 +266,11 @@ where
         },
     };
 
+    let custom_policies = match custom_policies_id.map(custom_policies::get).transpose() {
+        Ok(policies) => policies,
+        Err(err) => return CedarlingResult::error(err.code(), err.message()),
+    };
+
     let request: Req = match serde_json::from_str(request_json) {
         Ok(r) => r,
         Err(e) => {
@@ -261,7 +281,7 @@ where
         },
     };
 
-    match call(&instance, request) {
+    match call(&instance, request, custom_policies) {
         Ok(response) => match serde_json::to_string(&response) {
             Ok(json) => CedarlingResult::success(json),
             Err(e) => CedarlingResult::error(
@@ -277,31 +297,75 @@ where
 }
 
 /// Authorize a request with entity data supplied by the caller
-pub fn authorize_unsigned(instance_id: u64, request_json: &str) -> CedarlingResult {
-    authorize_json(instance_id, request_json, "Authorization", |i, r| {
-        i.authorize(r)
-    })
+pub fn authorize_unsigned(
+    instance_id: u64,
+    custom_policies_id: Option<u64>,
+    request_json: &str,
+) -> CedarlingResult {
+    authorize_json(
+        instance_id,
+        custom_policies_id,
+        request_json,
+        "Authorization",
+        |cedarling, mut request: RequestUnsigned, custom_policies| {
+            request.custom_policies = custom_policies;
+            cedarling.authorize(request)
+        },
+    )
 }
 
 /// Authorize a multi-issuer request
-pub fn authorize_multi_issuer(instance_id: u64, request_json: &str) -> CedarlingResult {
-    authorize_json(instance_id, request_json, "Authorization", |i, r| {
-        i.authorize_multi_issuer(r)
-    })
+pub fn authorize_multi_issuer(
+    instance_id: u64,
+    custom_policies_id: Option<u64>,
+    request_json: &str,
+) -> CedarlingResult {
+    authorize_json(
+        instance_id,
+        custom_policies_id,
+        request_json,
+        "Authorization",
+        |cedarling, mut request: AuthorizeMultiIssuerRequest, custom_policies| {
+            request.custom_policies = custom_policies;
+            cedarling.authorize_multi_issuer(request)
+        },
+    )
 }
 
 /// Authorize a batch of requests with entity data supplied by the caller
-pub fn authorize_unsigned_batch(instance_id: u64, request_json: &str) -> CedarlingResult {
-    authorize_json(instance_id, request_json, "Batch authorization", |i, r| {
-        i.authorize_batch(r)
-    })
+pub fn authorize_unsigned_batch(
+    instance_id: u64,
+    custom_policies_id: Option<u64>,
+    request_json: &str,
+) -> CedarlingResult {
+    authorize_json(
+        instance_id,
+        custom_policies_id,
+        request_json,
+        "Batch authorization",
+        |cedarling, mut request: BatchAuthorizeUnsignedRequest, custom_policies| {
+            request.custom_policies = custom_policies;
+            cedarling.authorize_batch(request)
+        },
+    )
 }
 
 /// Authorize a batch of multi-issuer requests
-pub fn authorize_multi_issuer_batch(instance_id: u64, request_json: &str) -> CedarlingResult {
-    authorize_json(instance_id, request_json, "Batch authorization", |i, r| {
-        i.authorize_multi_issuer_batch(r)
-    })
+pub fn authorize_multi_issuer_batch(
+    instance_id: u64,
+    custom_policies_id: Option<u64>,
+    request_json: &str,
+) -> CedarlingResult {
+    authorize_json(
+        instance_id,
+        custom_policies_id,
+        request_json,
+        "Batch authorization",
+        |cedarling, mut request: BatchAuthorizeMultiIssuerRequest, custom_policies| {
+            request.custom_policies = custom_policies;
+            cedarling.authorize_multi_issuer_batch(request)
+        },
+    )
 }
 
 // Context Data API functions

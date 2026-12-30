@@ -315,6 +315,32 @@ for i, r in enumerate(response.results):
 
 For multi-issuer, swap `BatchAuthorizeUnsignedRequest(items=items, principal=principal)` for `BatchAuthorizeMultiIssuerRequest(tokens=tokens, items=items)` and call `authorize_multi_issuer_batch`. `context` is optional on `BatchItem` and defaults to `{}`. See [Batch Authorization](../reference/cedarling-authz.md#batch-authorization) for the request / response shape, failure model, and `BatchItemError` variant list.
 
+#### Custom policies
+
+To add policies to one request (say, the rules of one tenant), compile them once and pass the handle in `custom_policies`. All four request classes accept it, and you can reuse a handle across requests.
+
+```py
+from cedarling_python import CustomPolicies, RequestUnsigned
+from cedarling_python.custom_policies_errors import CompileCustomPoliciesError
+
+try:
+    policies = CustomPolicies.compile("tenant-42", policy_text)
+except CompileCustomPoliciesError as err:
+    print(f"tenant-42 has invalid policies: {err}")
+    raise
+
+request = RequestUnsigned(
+    principal=principal, action=action, resource=resource, context={}, custom_policies=policies
+)
+result = cedarling.authorize(request)
+```
+
+Compile at startup and when a tenant's text changes, not per request. Other Python threads run while a set compiles. If compiling fails, do not continue without the tenant's policies: a `forbid` in them would not apply.
+
+Each kind of error has its own subclass of `CompileCustomPoliciesError`. `InvalidSetId` has the rejected id in `set_id`. `TemplateNotSupported`, `InvalidPolicyId` and `DuplicatePolicyId` have the policy id in `id`.
+
+See [Custom policies per request](../reference/cedarling-authz.md#custom-policies-per-request) for the rules.
+
 ### Logging
 
 The logs could be retrieved using the `pop_logs` function.

@@ -92,7 +92,7 @@ async function verifyEdgeConsumer(consumer, installedRoot) {
   const edgeOutputDirectory = join(consumer, "edge-output");
   await writeFile(
     entry,
-    `export { default, init, initSync, initWasm, initFromArchiveBytes } from "${sdkName}/edge";\n`,
+    `export { default, init, initSync, initWasm, initFromArchiveBytes, CustomPolicies } from "${sdkName}/edge";\n`,
   );
   const result = await build({
     entryPoints: [entry],
@@ -151,7 +151,7 @@ async function verifyBrowserConsumer(consumer, archive) {
   await writeFile(
     entry,
     `
-import initWasm, { init, initFromArchiveBytes } from "${sdkName}";
+import initWasm, { init, initFromArchiveBytes, CustomPolicies } from "${sdkName}";
 import { runMultiIssuerTest } from "./multi-issuer.test.mjs";
 import multiIssuerArchive from "./multi-issuer-archive.mjs";
 import { runTraceTest } from "./trace.test.mjs";
@@ -179,7 +179,7 @@ try {
     throw new Error("Browser consumer lost generated resource methods");
   }
   result.free();
-  globalThis.runMultiIssuerTest = (name) => runMultiIssuerTest(initFromArchiveBytes, name, multiIssuerArchive);
+  globalThis.runMultiIssuerTest = (name) => runMultiIssuerTest({ initFromArchiveBytes, CustomPolicies }, name, multiIssuerArchive);
   globalThis.runTraceTest = (name) => runTraceTest(initFromArchiveBytes, name, traceArchive);
   globalThis.cedarlingTestResult = { ok: true };
 } catch (error) {
@@ -223,7 +223,7 @@ async function verifyManualBrowserConsumer(consumer, archive) {
   await writeFile(
     entry,
     `
-import initWasm, { init, initFromArchiveBytes } from "${sdkName}/manual";
+import initWasm, { init, initFromArchiveBytes, CustomPolicies } from "${sdkName}/manual";
 import { runMultiIssuerTest } from "./multi-issuer.test.mjs";
 import multiIssuerArchive from "./multi-issuer-archive.mjs";
 import { runTraceTest } from "./trace.test.mjs";
@@ -261,7 +261,7 @@ try {
   }));
   if (!result.decision) throw new Error("Manual browser consumer did not authorize");
   result.free();
-  globalThis.runMultiIssuerTest = (name) => runMultiIssuerTest(initFromArchiveBytes, name, multiIssuerArchive);
+  globalThis.runMultiIssuerTest = (name) => runMultiIssuerTest({ initFromArchiveBytes, CustomPolicies }, name, multiIssuerArchive);
   globalThis.runTraceTest = (name) => runTraceTest(initFromArchiveBytes, name, traceArchive);
   globalThis.cedarlingTestResult = { ok: true };
 } catch (error) {
@@ -466,10 +466,11 @@ try {
     mkdir(commonJsTypes, { recursive: true }),
   ]);
   const esmTypeConsumer = `
-import initWasm, { init, initSync, initWasm as namedInitWasm, initFromArchiveBytes } from "${sdkName}";
+import initWasm, { init, initSync, initWasm as namedInitWasm, initFromArchiveBytes, CustomPolicies } from "${sdkName}";
 import type {
   AuthorizeResult,
   Cedarling,
+  CompileCustomPoliciesError,
   DataEntry,
   DataStoreStats,
   InitInput,
@@ -477,7 +478,7 @@ import type {
   MultiIssuerAuthorizeResult,
 } from "${sdkName}";
 import generatedInitWasm, { Cedarling as GeneratedCedarling, init as generatedInit } from "${sdkName}/manual";
-import { initWasm as edgeInitWasm } from "${sdkName}/edge";
+import { initWasm as edgeInitWasm, CustomPolicies as EdgeCustomPolicies } from "${sdkName}/edge";
 import wasmUrl from "${sdkName}/wasm";
 void initWasm;
 void init;
@@ -493,6 +494,19 @@ edgeInitWasm();
 edgeInitWasm(new Uint8Array());
 void wasmUrl;
 declare const cedarling: Cedarling;
+const policies: CustomPolicies = CustomPolicies.compile("tenant-1", "");
+const edgePolicies: EdgeCustomPolicies = EdgeCustomPolicies.compile("tenant-1", "");
+void edgePolicies;
+void cedarling.authorize("{}", policies);
+void cedarling.authorize("{}", null);
+void cedarling.authorizeBatch("{}", policies);
+void cedarling.authorizeMultiIssuer("{}", policies);
+void cedarling.authorizeMultiIssuerBatch("{}", policies);
+// @ts-expect-error Policy text has to be compiled first.
+void cedarling.authorize("{}", "permit(principal, action, resource);");
+declare const compileError: CompileCustomPoliciesError;
+if (compileError.code === "InvalidSetId") void compileError.set_id.length;
+if (compileError.code === "DuplicatePolicyId") void compileError.id.length;
 void cedarling.authorizeBatch;
 void cedarling.authorizeMultiIssuerBatch;
 void cedarling.annotationsMap;
@@ -564,6 +578,8 @@ void cedarling.init;
 void cedarling.initSync;
 void cedarling.initWasm;
 void cedarling.initFromArchiveBytes;
+const policies: cedarling.CustomPolicies = cedarling.CustomPolicies.compile("tenant-1", "");
+void policies.set_id;
 declare const client: Cedarling;
 declare const result: AuthorizeResult;
 declare const multiIssuerResult: MultiIssuerAuthorizeResult;
@@ -653,9 +669,19 @@ for (const [label, entry] of [["ESM", esm], ["CommonJS", cjs]]) {
     typeof entry.init !== "function" ||
     typeof entry.initSync !== "function" ||
     typeof entry.initWasm !== "function" ||
-    typeof entry.initFromArchiveBytes !== "function"
+    typeof entry.initFromArchiveBytes !== "function" ||
+    typeof entry.CustomPolicies !== "function"
   ) {
-    throw new Error(label + " omitted a generated initialization export");
+    throw new Error(label + " omitted a generated export");
+  }
+  let compileError;
+  try {
+    entry.CustomPolicies.compile("tenant-1", "permit(principal, action, resource);");
+  } catch (error) {
+    compileError = error;
+  }
+  if (compileError?.code !== "NotInitialized") {
+    throw new Error(label + " compiled policies before initialization: " + compileError);
   }
   await entry.default();
   const cedarling = await entry.init({
@@ -684,7 +710,7 @@ for (const [label, entry] of [["ESM", esm], ["CommonJS", cjs]]) {
     await test(label + " TRACE: " + name, () => runTraceTest(entry.initFromArchiveBytes, name, traceArchive));
   }
   for (const name of Object.keys(multiIssuerCases)) {
-    await test(label + " multi-issuer: " + name, () => runMultiIssuerTest(entry.initFromArchiveBytes, name, multiIssuerArchive));
+    await test(label + " multi-issuer: " + name, () => runMultiIssuerTest(entry, name, multiIssuerArchive));
   }
 }
 `,

@@ -18,6 +18,14 @@ typedef struct StringRef {
   uintptr_t len;
 } StringRef;
 
+typedef struct ResultCustomPoliciesRef {
+  uintptr_t custom_policies_id;
+  struct StringRef error_kind;
+  struct StringRef set_id;
+  struct StringRef policy_id;
+  struct StringRef error;
+} ResultCustomPoliciesRef;
+
 typedef struct ResultInstanceRef {
   uintptr_t instance_id;
   struct StringRef error;
@@ -83,6 +91,17 @@ const void c_G2RCall_loaded_trusted_issuer_ids(const void*, const void*);
 const void c_G2RCall_loaded_trusted_issuer_ids_drop(void*);
 const void c_G2RCall_failed_trusted_issuer_ids(const void*, const void*);
 const void c_G2RCall_failed_trusted_issuer_ids_drop(void*);
+const void c_G2RCall_compile_custom_policies(const void*, const void*);
+const void c_G2RCall_compile_custom_policies_drop(void*);
+const void c_G2RCall_free_custom_policies(const void*);
+const void c_G2RCall_authorize_with_custom_policies(const void*, const void*);
+const void c_G2RCall_authorize_with_custom_policies_drop(void*);
+const void c_G2RCall_authorize_multi_issuer_with_custom_policies(const void*, const void*);
+const void c_G2RCall_authorize_multi_issuer_with_custom_policies_drop(void*);
+const void c_G2RCall_authorize_batch_with_custom_policies(const void*, const void*);
+const void c_G2RCall_authorize_batch_with_custom_policies_drop(void*);
+const void c_G2RCall_authorize_multi_issuer_batch_with_custom_policies(const void*, const void*);
+const void c_G2RCall_authorize_multi_issuer_batch_with_custom_policies_drop(void*);
 */
 import "C"
 import (
@@ -90,6 +109,7 @@ import (
 	"unsafe"
 
 	"github.com/ihciah/rust2go/asmcall"
+	"github.com/ihciah/rust2go/cgocall"
 )
 
 func newString(s_ref C.StringRef) string {
@@ -297,6 +317,47 @@ func refResultInstance(p *ResultInstance, buffer *[]byte) C.ResultInstanceRef {
 	return C.ResultInstanceRef{
 		instance_id: refC_uintptr_t(&p.instance_id, buffer),
 		error:       refString(&p.error, buffer),
+	}
+}
+
+type ResultCustomPolicies struct {
+	custom_policies_id uint
+	error_kind         string
+	set_id             string
+	policy_id          string
+	error              string
+}
+
+func newResultCustomPolicies(p C.ResultCustomPoliciesRef) ResultCustomPolicies {
+	return ResultCustomPolicies{
+		custom_policies_id: newC_uintptr_t(p.custom_policies_id),
+		error_kind:         newString(p.error_kind),
+		set_id:             newString(p.set_id),
+		policy_id:          newString(p.policy_id),
+		error:              newString(p.error),
+	}
+}
+func ownResultCustomPolicies(p C.ResultCustomPoliciesRef) ResultCustomPolicies {
+	return ResultCustomPolicies{
+		custom_policies_id: newC_uintptr_t(p.custom_policies_id),
+		error_kind:         ownString(p.error_kind),
+		set_id:             ownString(p.set_id),
+		policy_id:          ownString(p.policy_id),
+		error:              ownString(p.error),
+	}
+}
+func cntResultCustomPolicies(s *ResultCustomPolicies, cnt *uint) [0]C.ResultCustomPoliciesRef {
+	_ = s
+	_ = cnt
+	return [0]C.ResultCustomPoliciesRef{}
+}
+func refResultCustomPolicies(p *ResultCustomPolicies, buffer *[]byte) C.ResultCustomPoliciesRef {
+	return C.ResultCustomPoliciesRef{
+		custom_policies_id: refC_uintptr_t(&p.custom_policies_id, buffer),
+		error_kind:         refString(&p.error_kind, buffer),
+		set_id:             refString(&p.set_id, buffer),
+		policy_id:          refString(&p.policy_id, buffer),
+		error:              refString(&p.error, buffer),
 	}
 }
 
@@ -764,5 +825,120 @@ func (G2RCallImpl) failed_trusted_issuer_ids(instance_id *uint) []string {
 	runtime.KeepAlive(instance_id)
 	val := new_list_mapper(ownString)(*(*C.ListRef)(_internal_slot[0]))
 	asmcall.CallFuncG0P1(unsafe.Pointer(C.c_G2RCall_failed_trusted_issuer_ids_drop), unsafe.Pointer(_internal_slot[1]))
+	return val
+}
+func (G2RCallImpl) compile_custom_policies(set_id *string, policy_text *string) ResultCustomPolicies {
+	_internal_slot := [2]unsafe.Pointer{}
+	_internal_params := [2]unsafe.Pointer{}
+	set_id_ref, set_id_buffer := cvt_ref(cntString, refString)(set_id)
+	_internal_params[0] = unsafe.Pointer(&set_id_ref)
+	policy_text_ref, policy_text_buffer := cvt_ref(cntString, refString)(policy_text)
+	_internal_params[1] = unsafe.Pointer(&policy_text_ref)
+	cgocall.CallFuncG0P2(unsafe.Pointer(C.c_G2RCall_compile_custom_policies), unsafe.Pointer(&_internal_slot), unsafe.Pointer(&_internal_params))
+	runtime.KeepAlive(_internal_slot)
+	runtime.KeepAlive(_internal_params)
+	runtime.KeepAlive(set_id_buffer)
+	runtime.KeepAlive(policy_text_buffer)
+	runtime.KeepAlive(set_id)
+	runtime.KeepAlive(policy_text)
+	val := ownResultCustomPolicies(*(*C.ResultCustomPoliciesRef)(_internal_slot[0]))
+	cgocall.CallFuncG0P1(unsafe.Pointer(C.c_G2RCall_compile_custom_policies_drop), unsafe.Pointer(_internal_slot[1]))
+	return val
+}
+func (G2RCallImpl) free_custom_policies(custom_policies_id *uint) {
+	_internal_params := [1]unsafe.Pointer{}
+	custom_policies_id_ref, custom_policies_id_buffer := cvt_ref(cntC_uintptr_t, refC_uintptr_t)(custom_policies_id)
+	_internal_params[0] = unsafe.Pointer(&custom_policies_id_ref)
+	asmcall.CallFuncG0P1(unsafe.Pointer(C.c_G2RCall_free_custom_policies), unsafe.Pointer(&_internal_params))
+	runtime.KeepAlive(_internal_params)
+	runtime.KeepAlive(custom_policies_id_buffer)
+	runtime.KeepAlive(custom_policies_id)
+}
+func (G2RCallImpl) authorize_with_custom_policies(instance_id *uint, custom_policies_id *uint, request_json *string) Result {
+	_internal_slot := [2]unsafe.Pointer{}
+	_internal_params := [3]unsafe.Pointer{}
+	instance_id_ref, instance_id_buffer := cvt_ref(cntC_uintptr_t, refC_uintptr_t)(instance_id)
+	_internal_params[0] = unsafe.Pointer(&instance_id_ref)
+	custom_policies_id_ref, custom_policies_id_buffer := cvt_ref(cntC_uintptr_t, refC_uintptr_t)(custom_policies_id)
+	_internal_params[1] = unsafe.Pointer(&custom_policies_id_ref)
+	request_json_ref, request_json_buffer := cvt_ref(cntString, refString)(request_json)
+	_internal_params[2] = unsafe.Pointer(&request_json_ref)
+	asmcall.CallFuncG0P2(unsafe.Pointer(C.c_G2RCall_authorize_with_custom_policies), unsafe.Pointer(&_internal_slot), unsafe.Pointer(&_internal_params))
+	runtime.KeepAlive(_internal_slot)
+	runtime.KeepAlive(_internal_params)
+	runtime.KeepAlive(instance_id_buffer)
+	runtime.KeepAlive(custom_policies_id_buffer)
+	runtime.KeepAlive(request_json_buffer)
+	runtime.KeepAlive(instance_id)
+	runtime.KeepAlive(custom_policies_id)
+	runtime.KeepAlive(request_json)
+	val := ownResult(*(*C.ResultRef)(_internal_slot[0]))
+	asmcall.CallFuncG0P1(unsafe.Pointer(C.c_G2RCall_authorize_with_custom_policies_drop), unsafe.Pointer(_internal_slot[1]))
+	return val
+}
+func (G2RCallImpl) authorize_multi_issuer_with_custom_policies(instance_id *uint, custom_policies_id *uint, request_json *string) Result {
+	_internal_slot := [2]unsafe.Pointer{}
+	_internal_params := [3]unsafe.Pointer{}
+	instance_id_ref, instance_id_buffer := cvt_ref(cntC_uintptr_t, refC_uintptr_t)(instance_id)
+	_internal_params[0] = unsafe.Pointer(&instance_id_ref)
+	custom_policies_id_ref, custom_policies_id_buffer := cvt_ref(cntC_uintptr_t, refC_uintptr_t)(custom_policies_id)
+	_internal_params[1] = unsafe.Pointer(&custom_policies_id_ref)
+	request_json_ref, request_json_buffer := cvt_ref(cntString, refString)(request_json)
+	_internal_params[2] = unsafe.Pointer(&request_json_ref)
+	asmcall.CallFuncG0P2(unsafe.Pointer(C.c_G2RCall_authorize_multi_issuer_with_custom_policies), unsafe.Pointer(&_internal_slot), unsafe.Pointer(&_internal_params))
+	runtime.KeepAlive(_internal_slot)
+	runtime.KeepAlive(_internal_params)
+	runtime.KeepAlive(instance_id_buffer)
+	runtime.KeepAlive(custom_policies_id_buffer)
+	runtime.KeepAlive(request_json_buffer)
+	runtime.KeepAlive(instance_id)
+	runtime.KeepAlive(custom_policies_id)
+	runtime.KeepAlive(request_json)
+	val := ownResult(*(*C.ResultRef)(_internal_slot[0]))
+	asmcall.CallFuncG0P1(unsafe.Pointer(C.c_G2RCall_authorize_multi_issuer_with_custom_policies_drop), unsafe.Pointer(_internal_slot[1]))
+	return val
+}
+func (G2RCallImpl) authorize_batch_with_custom_policies(instance_id *uint, custom_policies_id *uint, request_json *string) Result {
+	_internal_slot := [2]unsafe.Pointer{}
+	_internal_params := [3]unsafe.Pointer{}
+	instance_id_ref, instance_id_buffer := cvt_ref(cntC_uintptr_t, refC_uintptr_t)(instance_id)
+	_internal_params[0] = unsafe.Pointer(&instance_id_ref)
+	custom_policies_id_ref, custom_policies_id_buffer := cvt_ref(cntC_uintptr_t, refC_uintptr_t)(custom_policies_id)
+	_internal_params[1] = unsafe.Pointer(&custom_policies_id_ref)
+	request_json_ref, request_json_buffer := cvt_ref(cntString, refString)(request_json)
+	_internal_params[2] = unsafe.Pointer(&request_json_ref)
+	asmcall.CallFuncG0P2(unsafe.Pointer(C.c_G2RCall_authorize_batch_with_custom_policies), unsafe.Pointer(&_internal_slot), unsafe.Pointer(&_internal_params))
+	runtime.KeepAlive(_internal_slot)
+	runtime.KeepAlive(_internal_params)
+	runtime.KeepAlive(instance_id_buffer)
+	runtime.KeepAlive(custom_policies_id_buffer)
+	runtime.KeepAlive(request_json_buffer)
+	runtime.KeepAlive(instance_id)
+	runtime.KeepAlive(custom_policies_id)
+	runtime.KeepAlive(request_json)
+	val := ownResult(*(*C.ResultRef)(_internal_slot[0]))
+	asmcall.CallFuncG0P1(unsafe.Pointer(C.c_G2RCall_authorize_batch_with_custom_policies_drop), unsafe.Pointer(_internal_slot[1]))
+	return val
+}
+func (G2RCallImpl) authorize_multi_issuer_batch_with_custom_policies(instance_id *uint, custom_policies_id *uint, request_json *string) Result {
+	_internal_slot := [2]unsafe.Pointer{}
+	_internal_params := [3]unsafe.Pointer{}
+	instance_id_ref, instance_id_buffer := cvt_ref(cntC_uintptr_t, refC_uintptr_t)(instance_id)
+	_internal_params[0] = unsafe.Pointer(&instance_id_ref)
+	custom_policies_id_ref, custom_policies_id_buffer := cvt_ref(cntC_uintptr_t, refC_uintptr_t)(custom_policies_id)
+	_internal_params[1] = unsafe.Pointer(&custom_policies_id_ref)
+	request_json_ref, request_json_buffer := cvt_ref(cntString, refString)(request_json)
+	_internal_params[2] = unsafe.Pointer(&request_json_ref)
+	asmcall.CallFuncG0P2(unsafe.Pointer(C.c_G2RCall_authorize_multi_issuer_batch_with_custom_policies), unsafe.Pointer(&_internal_slot), unsafe.Pointer(&_internal_params))
+	runtime.KeepAlive(_internal_slot)
+	runtime.KeepAlive(_internal_params)
+	runtime.KeepAlive(instance_id_buffer)
+	runtime.KeepAlive(custom_policies_id_buffer)
+	runtime.KeepAlive(request_json_buffer)
+	runtime.KeepAlive(instance_id)
+	runtime.KeepAlive(custom_policies_id)
+	runtime.KeepAlive(request_json)
+	val := ownResult(*(*C.ResultRef)(_internal_slot[0]))
+	asmcall.CallFuncG0P1(unsafe.Pointer(C.c_G2RCall_authorize_multi_issuer_batch_with_custom_policies_drop), unsafe.Pointer(_internal_slot[1]))
 	return val
 }

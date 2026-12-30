@@ -277,6 +277,37 @@ cedarling_free_result(&batch_result);
 
 For multi-issuer, the request body is `{ "tokens": [...], "items": [...] }` and the call is `cedarling_authorize_multi_issuer_batch`. Same response shape and lifecycle (`cedarling_free_result` when done). See [Batch Authorization](../reference/cedarling-authz.md#batch-authorization) for the request / response shape, failure model, and `BatchItemError` variant list.
 
+### Custom policies
+
+To add policies to one request (say, the rules of one tenant), compile them once and pass their id with each request. The id works with every instance.
+
+```c
+CedarlingCustomPoliciesResult compiled;
+int ret = cedarling_custom_policies_compile("tenant-42", policy_text, &compiled);
+if (ret != 0) {
+    fprintf(stderr, "tenant-42 has invalid policies: %s\n", compiled.error_message);
+    cedarling_free_custom_policies_result(&compiled);
+    return 1;
+}
+uint64_t policies_id = compiled.custom_policies_id;
+cedarling_free_custom_policies_result(&compiled);
+
+CedarlingResult auth_result;
+ret = cedarling_authorize_with_custom_policies(instance_id, policies_id, request, &auth_result);
+cedarling_free_result(&auth_result);
+
+// When the tenant's text changes or the tenant leaves:
+cedarling_custom_policies_free(policies_id);
+```
+
+These variants of the request functions take the id: `cedarling_authorize_with_custom_policies`, `cedarling_authorize_batch_with_custom_policies`, `cedarling_authorize_multi_issuer_with_custom_policies` and `cedarling_authorize_multi_issuer_batch_with_custom_policies`. An unknown or freed id fails the call with `CUSTOM_POLICIES_NOT_FOUND`. These functions ignore a `custom_policies` member in the request JSON, so pass the id as an argument.
+
+Compile at startup and when a tenant's text changes, not per request. If compiling fails, do not continue without the tenant's policies: a `forbid` in them would not apply. Each kind of error has its own [code](#error-codes), and `rejected_id` holds the set id or policy id the error is about, or `NULL`.
+
+Compiled policies stay in memory until you free them or call `cedarling_cleanup()`. You can free them while other threads run requests with them.
+
+See [Custom policies per request](../reference/cedarling-authz.md#custom-policies-per-request) for the rules.
+
 ## Context Data API
 
 The Context Data API allows you to push external data into the Cedarling evaluation context, making it available in Cedar policies through the `context.data` namespace.
@@ -453,6 +484,13 @@ Values match the `CedarlingErrorCode` enum in `cedarling_c.h` (names are `SCREAM
 | 5 | ConfigurationError | Configuration error |
 | 6 | Internal | Internal error |
 | 7 | KeyNotFound | Requested key or id does not exist (e.g. unknown log id) |
+| 8 | CustomPoliciesNotFound | No compiled custom policies with this id, or already freed |
+| 9 | CustomPoliciesInvalidSetId | Invalid set id |
+| 10 | CustomPoliciesParseError | The text is not valid Cedar, or an expression is too deeply nested |
+| 11 | CustomPoliciesNoPolicies | The text doesn't contain a policy |
+| 12 | CustomPoliciesTemplateNotSupported | The text contains a policy template |
+| 13 | CustomPoliciesInvalidPolicyId | Invalid policy id |
+| 14 | CustomPoliciesDuplicatePolicyId | A policy id is not unique in the text |
 
 ## Memory Management
 
@@ -467,6 +505,9 @@ cedarling_free_result(&result);
 
 // Owned CedarlingInstanceResult
 cedarling_free_instance_result(&instance_result);
+
+// Owned CedarlingCustomPoliciesResult (the compiled policies stay)
+cedarling_free_custom_policies_result(&compiled);
 
 // Owned CedarlingStringArray
 cedarling_free_string_array(&array);

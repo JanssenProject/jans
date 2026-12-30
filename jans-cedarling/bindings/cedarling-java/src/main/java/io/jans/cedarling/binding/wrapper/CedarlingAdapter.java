@@ -60,6 +60,13 @@ public class CedarlingAdapter implements AutoCloseable {
         return tokenInputs;
     }
 
+    /** UniFFI does not check arguments: a closed handle would be read after it is freed. */
+    private static void requireOpen(CustomPolicies customPolicies) {
+        if (customPolicies != null && customPolicies.getUniffiIsDestroyed()) {
+            throw new IllegalStateException("customPolicies must not be closed");
+        }
+    }
+
     // ── authorize_multi_issuer ──────────────────────────────────────────
 
     /**
@@ -98,8 +105,27 @@ public class CedarlingAdapter implements AutoCloseable {
             JSONObject context,
             AuthorizeOptions options) throws AuthorizeException, EntityException {
 
+        return authorizeMultiIssuer(tokens, action, resource, context, options, null);
+    }
+
+    /**
+     * Same as {@link #authorizeMultiIssuer(Map, String, JSONObject, JSONObject, AuthorizeOptions)}, with
+     * policies for this request only.
+     *
+     * @param customPolicies compiled policies that decide together with the policy
+     *     store (may be null)
+     */
+    public MultiIssuerAuthorizeResult authorizeMultiIssuer(
+            Map<String, String> tokens,
+            String action,
+            JSONObject resource,
+            JSONObject context,
+            AuthorizeOptions options,
+            CustomPolicies customPolicies) throws AuthorizeException, EntityException {
+
         List<TokenInput> tokenInputs = toTokenInputs(tokens);
-        return authorizeMultiIssuer(tokenInputs, action, resource, context, options);
+        return authorizeMultiIssuer(
+                tokenInputs, action, resource, context, options, customPolicies);
     }
 
     /**
@@ -128,13 +154,32 @@ public class CedarlingAdapter implements AutoCloseable {
             JSONObject resource,
             JSONObject context,
             AuthorizeOptions options) throws AuthorizeException, EntityException {
+        return authorizeMultiIssuer(tokens, action, resource, context, options, null);
+    }
+
+    /**
+     * Same as {@link #authorizeMultiIssuer(List, String, JSONObject, JSONObject, AuthorizeOptions)}, with
+     * policies for this request only.
+     *
+     * @param customPolicies compiled policies that decide together with the policy
+     *     store (may be null)
+     */
+    public MultiIssuerAuthorizeResult authorizeMultiIssuer(
+            List<TokenInput> tokens,
+            String action,
+            JSONObject resource,
+            JSONObject context,
+            AuthorizeOptions options,
+            CustomPolicies customPolicies) throws AuthorizeException, EntityException {
 
         if (resource == null) {
             throw new IllegalArgumentException("resource must not be null");
         }
         EntityData resourceObj = EntityData.Companion.fromJson(resource.toString());
         JsonValue contextJson = context != null ? new JsonValue(context.toString()) : null;
-        return cedarling.authorizeMultiIssuer(tokens, action, resourceObj, contextJson, options);
+        requireOpen(customPolicies);
+        return cedarling.authorizeMultiIssuer(
+                tokens, action, resourceObj, contextJson, options, customPolicies);
     }
 
     // ── authorize ───────────────────────────────────────────────────────
@@ -175,10 +220,28 @@ public class CedarlingAdapter implements AutoCloseable {
             JSONObject resource,
             JSONObject context,
             AuthorizeOptions options) throws AuthorizeException, EntityException {
+        return authorize(principalJson, action, resource, context, options, null);
+    }
+
+    /**
+     * Same as {@link #authorize(String, String, JSONObject, JSONObject, AuthorizeOptions)}, with
+     * policies for this request only.
+     *
+     * @param customPolicies compiled policies that decide together with the policy
+     *     store (may be null)
+     */
+    public AuthorizeResult authorize(
+            String principalJson,
+            String action,
+            JSONObject resource,
+            JSONObject context,
+            AuthorizeOptions options,
+            CustomPolicies customPolicies) throws AuthorizeException, EntityException {
 
         EntityData principal =
                 principalJson != null ? EntityData.Companion.fromJson(principalJson) : null;
-        return authorizeEntity(principal, action, resource, context, options);
+        return authorizeEntity(
+                principal, action, resource, context, options, customPolicies);
     }
 
     /**
@@ -217,16 +280,32 @@ public class CedarlingAdapter implements AutoCloseable {
             JSONObject resource,
             JSONObject context,
             AuthorizeOptions options) throws AuthorizeException, EntityException {
+        return authorizeEntity(principal, action, resource, context, options, null);
+    }
+
+    /**
+     * Same as {@link #authorizeEntity(EntityData, String, JSONObject, JSONObject, AuthorizeOptions)}, with
+     * policies for this request only.
+     *
+     * @param customPolicies compiled policies that decide together with the policy
+     *     store (may be null)
+     */
+    public AuthorizeResult authorizeEntity(
+            EntityData principal,
+            String action,
+            JSONObject resource,
+            JSONObject context,
+            AuthorizeOptions options,
+            CustomPolicies customPolicies) throws AuthorizeException, EntityException {
 
         if (resource == null) {
             throw new IllegalArgumentException("resource must not be null");
         }
         EntityData resourceObj = EntityData.Companion.fromJson(resource.toString());
         String contextStr = context != null ? context.toString() : "{}";
-        // Stays on the UniFFI authorizeUnsigned until the nightly Kotlin bindings,
-        // which CI compiles this module against, carry authorize.
-        return cedarling.authorizeUnsigned(
-                principal, action, resourceObj, new JsonValue(contextStr), options);
+        requireOpen(customPolicies);
+        return cedarling.authorize(
+                principal, action, resourceObj, new JsonValue(contextStr), options, customPolicies);
     }
 
     /**
@@ -328,12 +407,26 @@ public class CedarlingAdapter implements AutoCloseable {
             EntityData principal,
             List<BatchItem> items,
             AuthorizeOptions options) throws AuthorizeException {
+        return authorizeBatchEntity(principal, items, options, null);
+    }
+
+    /**
+     * Same as {@link #authorizeBatchEntity(EntityData, List, AuthorizeOptions)}, with
+     * policies for this batch only.
+     *
+     * @param customPolicies compiled policies that decide together with the policy
+     *     store (may be null)
+     */
+    public BatchAuthorizeUnsignedResponse authorizeBatchEntity(
+            EntityData principal,
+            List<BatchItem> items,
+            AuthorizeOptions options,
+            CustomPolicies customPolicies) throws AuthorizeException {
         if (items == null) {
             throw new IllegalArgumentException("items must not be null");
         }
-        // Stays on the UniFFI authorizeUnsignedBatch until the nightly Kotlin
-        // bindings, which CI compiles this module against, carry authorizeBatch.
-        return cedarling.authorizeUnsignedBatch(principal, items, options);
+        requireOpen(customPolicies);
+        return cedarling.authorizeBatch(principal, items, options, customPolicies);
     }
 
     /**
@@ -362,9 +455,24 @@ public class CedarlingAdapter implements AutoCloseable {
             String principalJson,
             List<BatchItem> items,
             AuthorizeOptions options) throws AuthorizeException, EntityException {
+        return authorizeBatch(principalJson, items, options, null);
+    }
+
+    /**
+     * Same as {@link #authorizeBatch(String, List, AuthorizeOptions)}, with
+     * policies for this batch only.
+     *
+     * @param customPolicies compiled policies that decide together with the policy
+     *     store (may be null)
+     */
+    public BatchAuthorizeUnsignedResponse authorizeBatch(
+            String principalJson,
+            List<BatchItem> items,
+            AuthorizeOptions options,
+            CustomPolicies customPolicies) throws AuthorizeException, EntityException {
         EntityData principal =
                 principalJson != null ? EntityData.Companion.fromJson(principalJson) : null;
-        return authorizeBatchEntity(principal, items, options);
+        return authorizeBatchEntity(principal, items, options, customPolicies);
     }
 
     /**
@@ -453,13 +561,29 @@ public class CedarlingAdapter implements AutoCloseable {
             List<TokenInput> tokens,
             List<BatchItem> items,
             AuthorizeOptions options) throws AuthorizeException {
+        return authorizeMultiIssuerBatch(tokens, items, options, null);
+    }
+
+    /**
+     * Same as {@link #authorizeMultiIssuerBatch(List, List, AuthorizeOptions)}, with
+     * policies for this batch only.
+     *
+     * @param customPolicies compiled policies that decide together with the policy
+     *     store (may be null)
+     */
+    public BatchAuthorizeMultiIssuerResponse authorizeMultiIssuerBatch(
+            List<TokenInput> tokens,
+            List<BatchItem> items,
+            AuthorizeOptions options,
+            CustomPolicies customPolicies) throws AuthorizeException {
         if (tokens == null) {
             throw new IllegalArgumentException("tokens must not be null");
         }
         if (items == null) {
             throw new IllegalArgumentException("items must not be null");
         }
-        return cedarling.authorizeMultiIssuerBatch(tokens, items, options);
+        requireOpen(customPolicies);
+        return cedarling.authorizeMultiIssuerBatch(tokens, items, options, customPolicies);
     }
 
     /**
@@ -487,8 +611,23 @@ public class CedarlingAdapter implements AutoCloseable {
             Map<String, String> tokens,
             List<BatchItem> items,
             AuthorizeOptions options) throws AuthorizeException {
+        return authorizeMultiIssuerBatch(tokens, items, options, null);
+    }
+
+    /**
+     * Same as {@link #authorizeMultiIssuerBatch(Map, List, AuthorizeOptions)}, with
+     * policies for this batch only.
+     *
+     * @param customPolicies compiled policies that decide together with the policy
+     *     store (may be null)
+     */
+    public BatchAuthorizeMultiIssuerResponse authorizeMultiIssuerBatch(
+            Map<String, String> tokens,
+            List<BatchItem> items,
+            AuthorizeOptions options,
+            CustomPolicies customPolicies) throws AuthorizeException {
         List<TokenInput> tokenInputs = toTokenInputs(tokens);
-        return authorizeMultiIssuerBatch(tokenInputs, items, options);
+        return authorizeMultiIssuerBatch(tokenInputs, items, options, customPolicies);
     }
 
     /**
