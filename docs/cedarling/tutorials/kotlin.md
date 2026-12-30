@@ -46,11 +46,11 @@ repositories {
 
 dependencies {
     implementation(kotlin("stdlib"))
-    implementation("io.jans:cedarling-java:2.2.0")
+    implementation("io.jans:cedarling-java:{version}")
 }
 ```
 
-> Replace `2.2.0` with the [latest stable Jans release](https://github.com/JanssenProject/jans/releases).
+> Replace `{version}` with the [latest stable Jans release version](https://github.com/JanssenProject/jans/releases), e.g 2.8.0.
 
 After editing `build.gradle.kts`, click **Load Gradle Changes** in IntelliJ (or press the 🐘 elephant icon) to sync.
 

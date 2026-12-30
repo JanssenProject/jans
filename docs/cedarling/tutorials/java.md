@@ -53,7 +53,7 @@ Then add the following repository and dependency to your project's pom.xml:
 </dependency>
 ```
 
-> Replace `{version}` with the [latest stable Jans release version](https://github.com/JanssenProject/jans/releases), e.g 2.2.0.
+> Replace `{version}` with the [latest stable Jans release version](https://github.com/JanssenProject/jans/releases), e.g 2.8.0.
 
 ### Building from Source
 

@@ -74,7 +74,7 @@ These methods are called to create an authorization request, run authorization, 
 
     Authorizes the provided `RequestUnsigned` object, with the principal supplied by the app. The principal is optional. See [Optional principal and partial evaluation](./cedarling-authz.md#optional-principal-and-partial-evaluation) for details. A trusted issuer is not required for this call.
 
-    The old method names are deprecated since 2.8.0 and removed in 2.10.0:
+    Version 2.8.0 deprecates the old method names, and version 2.10.0 removes them:
 
     | Binding | Old name | New name |
     |---------|----------|----------|
@@ -94,7 +94,7 @@ These methods are called to create an authorization request, run authorization, 
 
     Processes one shared token set from a `BatchAuthorizeMultiIssuerRequest` and evaluates its items in input order. Returns a batch response with a shared `batch_id`. See [Batch authorization](./cedarling-authz.md#batch-authorization) for validation and per-item errors.
 
-    The old method names are deprecated since 2.8.0 and removed in 2.10.0. Request and response types keep their names:
+    Version 2.8.0 deprecates the old method names, and version 2.10.0 removes them. Request and response types keep their names:
 
     | Binding | Old name | New name |
     |---------|----------|----------|

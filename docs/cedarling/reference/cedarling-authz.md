@@ -57,6 +57,7 @@ Cedarling provides two authorization methods. Choose the one that fits your depl
 | **Principal source** | No explicit principal. Validated tokens become entities in `context.tokens`. | Supplied by the app, or omitted for partial evaluation |
 | **Typical scenarios** | Apps with OIDC/OAuth 2.0 IDPs, federation, API gateways | Workloads and agents whose identity the host system already established, service-to-service with upstream verification, custom auth flows |
 | **Trust** | By default, Cedarling verifies token authenticity itself | Cedarling relies on the principal identity supplied by the calling app |
+
 ## Multi-issuer authorization (authorize_with_tokens)
 
 The `authorize_with_tokens` method makes authorization decisions using tokens from one or more issuers. It supports JWTs and custom non-JWT tokens.
