@@ -21,7 +21,7 @@ public final class ContentHash {
 
     public static Result<ContentHash> of(String value) {
 
-        if (value == null || value.isBlank()) {
+        if (value == null || value.trim().isBlank()) {
 
             return Result.failure(RequiredValueMissing.of(ContentHash.class));
         }
