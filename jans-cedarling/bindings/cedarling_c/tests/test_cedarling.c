@@ -1042,6 +1042,234 @@ void test_authorize_unsigned_with_options(void) {
     cedarling_drop(instance_id);
 }
 
+#define PERMIT_ALL "@id(\"allow\") permit(principal, action, resource);"
+#define FORBID_ALL "@id(\"deny\") forbid(principal, action, resource);"
+
+typedef int (*authorize_fn)(uint64_t, const char*, CedarlingResult*);
+typedef int (*authorize_with_fn)(uint64_t, uint64_t, const char*, CedarlingResult*);
+
+// 1 for allow, 0 for deny, minus the error code when the call failed.
+static int take_decision(int ret, CedarlingResult* result) {
+    int decision = -ret;
+    if (ret == 0 && result->data != NULL) {
+        decision = strstr(result->data, "\"decision\":true") != NULL ? 1 : 0;
+    }
+    cedarling_free_result(result);
+    return decision;
+}
+
+static int decide(authorize_fn authorize, uint64_t instance_id, const char* request) {
+    CedarlingResult result;
+    int ret = authorize(instance_id, request, &result);
+    return take_decision(ret, &result);
+}
+
+static int decide_with(authorize_with_fn authorize, uint64_t instance_id,
+                       uint64_t custom_policies_id, const char* request) {
+    CedarlingResult result;
+    int ret = authorize(instance_id, custom_policies_id, request, &result);
+    return take_decision(ret, &result);
+}
+
+static uint64_t compile_policies(const char* text) {
+    CedarlingCustomPoliciesResult result;
+    int ret = cedarling_custom_policies_compile("tenant-1", text, &result);
+    uint64_t id = result.custom_policies_id;
+    TEST_ASSERT(ret == SUCCESS && id != 0 && result.rejected_id == NULL &&
+                    result.error_message == NULL,
+                "Policies compile to an id without error fields");
+    cedarling_free_custom_policies_result(&result);
+    return id;
+}
+
+static uint64_t new_instance(const char* config) {
+    CedarlingInstanceResult result;
+    int ret = cedarling_new(config, &result);
+    uint64_t id = result.instance_id;
+    TEST_ASSERT(ret == 0 && id != 0, "Create instance for custom policies test");
+    cedarling_free_instance_result(&result);
+    return id;
+}
+
+#define ISSUE \
+    "{\"cedar_entity_mapping\":{\"entity_type\":\"Jans::Issue\",\"id\":\"a\"}," \
+    "\"org_id\":\"some_long_id\",\"country\":\"US\"}"
+
+#define UNSIGNED_BATCH(IS_OK) \
+    "{\"principal\":{\"cedar_entity_mapping\":{\"entity_type\":\"Jans::TestPrincipal1\"," \
+    "\"id\":\"1\"},\"is_ok\":" IS_OK "},\"items\":[{\"resource\":" ISSUE "," \
+    "\"action\":\"Jans::Action::\\\"UpdateForTestPrincipals\\\"\",\"context\":{}}]}"
+
+// Test-only token: signature validation is disabled in this config.
+#define TOKENS \
+    "\"tokens\":[{\"mapping\":\"Jans::Access_Token\",\"payload\":\"" \
+    "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJib0c4ZGZjNU1LVG4zN283Z3NkQ2V5cUw4THBXUXRnb080MW0xS1p3ZHEwIiwiY29kZSI6ImJmMTkzNGY2LTM5MDUtNDIwYS04Mjk5LTZiMmUzZmZkZGQ2ZSIsImlzcyI6Imh0dHBzOi8vdGVzdC5qYW5zLm9yZyIsInRva2VuX3R5cGUiOiJCZWFyZXIiLCJjbGllbnRfaWQiOiI1YjQ0ODdjNC04ZGIxLTQwOWQtYTY1My1mOTA3YjgwOTQwMzkiLCJhdWQiOiI1YjQ0ODdjNC04ZGIxLTQwOWQtYTY1My1mOTA3YjgwOTQwMzkiLCJhY3IiOiJiYXNpYyIsIng1dCNTMjU2IjoiIiwic2NvcGUiOlsib3BlbmlkIiwicHJvZmlsZSJdLCJvcmdfaWQiOiJzb21lX2xvbmdfaWQiLCJhdXRoX3RpbWUiOjE3MjQ4MzA3NDYsImV4cCI6NDA3MDkwODgwMCwiaWF0IjoxNzI0ODMyMjU5LCJqdGkiOiJseFRtQ1ZSRlR4T2pKZ3ZFRXBvek1RIiwibmFtZSI6IkRlZmF1bHQgQWRtaW4gVXNlciIsInN0YXR1cyI6eyJzdGF0dXNfbGlzdCI6eyJpZHgiOjIwMSwidXJpIjoiaHR0cHM6Ly90ZXN0LmphbnMub3JnL2phbnMtYXV0aC9yZXN0djEvc3RhdHVzX2xpc3QifX19.7n4vE60lisFLnEFhVwYMOPh5loyLLtPc07sCvaFI-Ik" /* gitleaks:allow */ \
+    "\"}]"
+
+#define MULTI_ISSUER_CONFIG \
+    "{\"CEDARLING_APPLICATION_NAME\":\"TestApp\"," \
+    "\"CEDARLING_JWT_SIG_VALIDATION\":\"disabled\"," \
+    "\"CEDARLING_JWT_STATUS_VALIDATION\":\"disabled\"," \
+    "\"CEDARLING_LOG_TYPE\":\"off\"," \
+    "\"CEDARLING_POLICY_STORE_LOCAL_FN\":" \
+    "\"../../../test_files/policy-store-multi-issuer-test.yaml\"}"
+
+#define UPDATE "\"Jans::Action::\\\"Update\\\"\""
+
+void test_custom_policies_decide_on_every_method(void) {
+    printf("\nTest: Custom Policies on Every Authorize Function\n");
+    printf("==================================================\n");
+
+    uint64_t unsigned_id = new_instance(TEST_CONFIG);
+    uint64_t multi_id = new_instance(MULTI_ISSUER_CONFIG);
+    uint64_t permit = compile_policies(PERMIT_ALL);
+    uint64_t forbid = compile_policies(FORBID_ALL);
+
+    const char* denied = UNSIGNED_REQUEST("false", "");
+    TEST_ASSERT(decide(cedarling_authorize, unsigned_id, denied) == 0,
+                "The store alone denies");
+    for (int i = 0; i < 2; i++) {
+        TEST_ASSERT(decide_with(cedarling_authorize_with_custom_policies, unsigned_id, permit,
+                                denied) == 1,
+                    "The custom permit allows each request");
+    }
+    TEST_ASSERT(decide_with(cedarling_authorize_batch_with_custom_policies, unsigned_id, permit,
+                            UNSIGNED_BATCH("false")) == 1,
+                "The same handle allows a batch");
+
+    const struct {
+        const char* name;
+        uint64_t instance_id;
+        authorize_fn plain;
+        authorize_with_fn with_policies;
+        const char* request;
+    } cases[] = {
+        {"authorize", unsigned_id, cedarling_authorize,
+         cedarling_authorize_with_custom_policies, UNSIGNED_REQUEST("true", "")},
+        {"authorize_batch", unsigned_id, cedarling_authorize_batch,
+         cedarling_authorize_batch_with_custom_policies, UNSIGNED_BATCH("true")},
+        {"authorize_multi_issuer", multi_id, cedarling_authorize_multi_issuer,
+         cedarling_authorize_multi_issuer_with_custom_policies,
+         "{" TOKENS ",\"action\":" UPDATE ",\"resource\":" ISSUE "}"},
+        {"authorize_multi_issuer_batch", multi_id, cedarling_authorize_multi_issuer_batch,
+         cedarling_authorize_multi_issuer_batch_with_custom_policies,
+         "{" TOKENS ",\"items\":[{\"action\":" UPDATE ",\"resource\":" ISSUE "}]}"},
+    };
+    for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
+        printf(" %s\n", cases[i].name);
+        TEST_ASSERT(decide(cases[i].plain, cases[i].instance_id, cases[i].request) == 1,
+                    "The store alone allows");
+        TEST_ASSERT(decide_with(cases[i].with_policies, cases[i].instance_id, forbid,
+                                cases[i].request) == 0,
+                    "The custom forbid denies");
+    }
+
+    cedarling_custom_policies_free(permit);
+    cedarling_custom_policies_free(forbid);
+    cedarling_drop(unsigned_id);
+    cedarling_drop(multi_id);
+}
+
+void test_custom_policies_unknown_id(void) {
+    printf("\nTest: Unknown Custom Policies Id\n");
+    printf("=================================\n");
+
+    uint64_t instance_id = new_instance(TEST_CONFIG);
+    uint64_t forbid = compile_policies(FORBID_ALL);
+    const char* allowed = UNSIGNED_REQUEST("true", "");
+    authorize_with_fn authorize = cedarling_authorize_with_custom_policies;
+
+    TEST_ASSERT(decide_with(authorize, instance_id, 0, allowed) == -CUSTOM_POLICIES_NOT_FOUND,
+                "Id 0 fails the request");
+    int shared_id = 0;
+    for (int i = 0; i < 100; i++) {
+        CedarlingCustomPoliciesResult compiled;
+        cedarling_custom_policies_compile("t", FORBID_ALL, &compiled);
+        shared_id |= compiled.custom_policies_id == instance_id;
+        cedarling_custom_policies_free(compiled.custom_policies_id);
+        cedarling_free_custom_policies_result(&compiled);
+    }
+    TEST_ASSERT(!shared_id, "Policies never get the id of an instance");
+    TEST_ASSERT(decide_with(authorize, forbid, instance_id, allowed) == -INSTANCE_NOT_FOUND,
+                "Swapped ids fail the request");
+
+    TEST_ASSERT(cedarling_custom_policies_free(forbid) == SUCCESS, "Free the policies");
+    TEST_ASSERT(decide_with(authorize, instance_id, forbid, allowed) ==
+                    -CUSTOM_POLICIES_NOT_FOUND,
+                "A freed id fails the request");
+    TEST_ASSERT(cedarling_custom_policies_free(forbid) == CUSTOM_POLICIES_NOT_FOUND,
+                "A second free reports an unknown id");
+    char* error = cedarling_get_last_error();
+    TEST_ASSERT(error != NULL, "A failed free sets the last error");
+    cedarling_free_string(error);
+
+    CedarlingResult result;
+    int ret = authorize(instance_id, forbid, NULL, &result);
+    TEST_ASSERT(ret == INVALID_ARGUMENT, "Reject NULL request JSON");
+    cedarling_free_result(&result);
+
+    cedarling_drop(instance_id);
+}
+
+void test_custom_policies_compile_errors(void) {
+    printf("\nTest: Custom Policies Compile Errors\n");
+    printf("=====================================\n");
+
+    const struct {
+        const char* set_id;
+        const char* text;
+        int code;
+        const char* rejected_id;
+        const char* message;
+    } cases[] = {
+        {"bad id", PERMIT_ALL, CUSTOM_POLICIES_INVALID_SET_ID, "bad id", "set id"},
+        {"t", "permit(;", CUSTOM_POLICIES_PARSE_ERROR, NULL, "unexpected token"},
+        {"t", "// nothing", CUSTOM_POLICIES_NO_POLICIES, NULL, "no custom policies"},
+        {"t", "@id(\"x\") permit(principal == ?principal, action, resource);",
+         CUSTOM_POLICIES_TEMPLATE_NOT_SUPPORTED, "x", "template"},
+        {"t", "@id(\"a b\") permit(principal, action, resource);",
+         CUSTOM_POLICIES_INVALID_POLICY_ID, "a b", "policy id"},
+        {"t", "@id(\"a\\0b\") permit(principal, action, resource);",
+         CUSTOM_POLICIES_INVALID_POLICY_ID, NULL, "policy id"},
+        {"t", PERMIT_ALL PERMIT_ALL, CUSTOM_POLICIES_DUPLICATE_POLICY_ID, "allow",
+         "more than once"},
+        {NULL, PERMIT_ALL, INVALID_ARGUMENT, NULL, "set_id"},
+        {"t", NULL, INVALID_ARGUMENT, NULL, "policy_text"},
+    };
+    for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
+        CedarlingCustomPoliciesResult result;
+        int ret = cedarling_custom_policies_compile(cases[i].set_id, cases[i].text, &result);
+        printf(" %s\n", result.error_message ? result.error_message : "(no message)");
+        TEST_ASSERT(ret == cases[i].code && (int)result.error_code == cases[i].code &&
+                        result.custom_policies_id == 0,
+                    "The error has its own code and no id");
+        TEST_ASSERT(cases[i].rejected_id == NULL
+                        ? result.rejected_id == NULL
+                        : result.rejected_id != NULL &&
+                              strcmp(result.rejected_id, cases[i].rejected_id) == 0,
+                    "The rejected id is reported");
+        TEST_ASSERT(result.error_message != NULL &&
+                        strstr(result.error_message, cases[i].message) != NULL,
+                    "The message describes the problem");
+        cedarling_free_custom_policies_result(&result);
+        TEST_ASSERT(result.rejected_id == NULL && result.error_message == NULL,
+                    "Free clears the result");
+    }
+    TEST_ASSERT(cedarling_custom_policies_compile("t", PERMIT_ALL, NULL) == INVALID_ARGUMENT,
+                "Reject NULL result pointer");
+    cedarling_free_custom_policies_result(NULL);
+}
+
+void test_cleanup_frees_custom_policies(void) {
+    printf("\nTest: Cleanup Frees Custom Policies\n");
+    printf("====================================\n");
+
+    uint64_t permit = compile_policies(PERMIT_ALL);
+    cedarling_cleanup();
+    TEST_ASSERT(cedarling_custom_policies_free(permit) == CUSTOM_POLICIES_NOT_FOUND,
+                "Cleanup frees compiled policies");
+}
+
  int main() {
      printf("Starting Cedarling C Binding Tests\n");
      printf("==================================\n");
@@ -1077,6 +1305,14 @@ void test_authorize_unsigned_with_options(void) {
      test_error_handling();
 
      test_instance_lifecycle();
+
+    test_custom_policies_decide_on_every_method();
+
+    test_custom_policies_unknown_id();
+
+    test_custom_policies_compile_errors();
+
+    test_cleanup_frees_custom_policies();
  
      // Final cleanup
      cedarling_cleanup();

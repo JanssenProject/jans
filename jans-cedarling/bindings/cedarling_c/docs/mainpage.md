@@ -47,8 +47,10 @@ basic_example.c for complete values.
 
 Strings and results allocated by the library belong to the caller and must be
 released with the matching function: `cedarling_free_string`,
-`cedarling_free_result`, `cedarling_free_instance_result` or
-`cedarling_free_string_array`. The exception is `cedarling_version()`, which
+`cedarling_free_result`, `cedarling_free_instance_result`,
+`cedarling_free_custom_policies_result` or `cedarling_free_string_array`.
+Policies compiled with `cedarling_custom_policies_compile` live until
+`cedarling_custom_policies_free` or `cedarling_cleanup`. The exception is `cedarling_version()`, which
 returns a static string that must not be freed.
 
 ## Errors

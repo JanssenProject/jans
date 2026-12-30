@@ -699,7 +699,7 @@ A multi-tenant host can pass extra policies with a request, without adding them 
 - otherwise any satisfied `permit`, from either, gives Allow;
 - otherwise Deny.
 
-The Rust API and the [Python](../tutorials/python.md#custom-policies), [Java](../tutorials/java.md#custom-policies), [Kotlin](../tutorials/kotlin.md#custom-policies), [Swift](../tutorials/swift.md#custom-policies) and [JavaScript](../tutorials/javascript.md#custom-policies) bindings accept custom policies, unlike the other language bindings. In Rust, every request type has an optional `custom_policies` field and a `with_custom_policies` builder. A batch applies one set to all its items. The field is not part of the JSON form of a request.
+The Rust API and the [Python](../tutorials/python.md#custom-policies), [Java](../tutorials/java.md#custom-policies), [Kotlin](../tutorials/kotlin.md#custom-policies), [Swift](../tutorials/swift.md#custom-policies), [JavaScript](../tutorials/javascript.md#custom-policies) and [C](../tutorials/c.md#custom-policies) bindings accept custom policies, unlike the other language bindings. In Rust, every request type has an optional `custom_policies` field and a `with_custom_policies` builder. A batch applies one set to all its items. The field is not part of the JSON form of a request.
 
 ```rust
 let policies = CustomPolicies::compile(

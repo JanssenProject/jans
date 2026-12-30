@@ -27,6 +27,20 @@ pub enum CedarlingErrorCode {
     Internal = 6,
     /// Requested key or id does not exist (e.g. unknown log id)
     KeyNotFound = 7,
+    /// No compiled custom policies with this id: never compiled, or already freed
+    CustomPoliciesNotFound = 8,
+    /// The custom policy set id is empty or has characters other than alphanumerics, `_`, `-` or `:`
+    CustomPoliciesInvalidSetId = 9,
+    /// The custom policy text is not valid Cedar, or an expression in it is nested too deeply
+    CustomPoliciesParseError = 10,
+    /// The custom policy text holds no policy
+    CustomPoliciesNoPolicies = 11,
+    /// The custom policy text holds a policy template
+    CustomPoliciesTemplateNotSupported = 12,
+    /// A custom policy id is empty or has characters other than alphanumerics, `_`, `-` or `:`
+    CustomPoliciesInvalidPolicyId = 13,
+    /// Two custom policies have the same id
+    CustomPoliciesDuplicatePolicyId = 14,
 }
 
 /// Result structure for operations that return data
@@ -56,6 +70,20 @@ pub struct CedarlingInstanceResult {
     pub error_code: CedarlingErrorCode,
     /// Instance ID (0 if error)
     pub instance_id: u64,
+    /// Human-readable detail on failure (null on success). Prefer `error_code` for control flow.
+    pub error_message: *mut c_char,
+}
+
+/// Structure for the result of compiling custom policies
+#[repr(C)]
+pub struct CedarlingCustomPoliciesResult {
+    /// Error code (`Success` = 0). Check this first to detect failure.
+    pub error_code: CedarlingErrorCode,
+    /// Id of the compiled policies (0 if error, which no function accepts)
+    pub custom_policies_id: u64,
+    /// The set id or policy id the error is about. Null on success, when the error is
+    /// about no single id, or when the id has an interior NUL byte.
+    pub rejected_id: *mut c_char,
     /// Human-readable detail on failure (null on success). Prefer `error_code` for control flow.
     pub error_message: *mut c_char,
 }
@@ -108,6 +136,32 @@ impl CedarlingInstanceResult {
         Self {
             error_code: code,
             instance_id: 0,
+            error_message: error_message_to_c_ptr(message),
+        }
+    }
+}
+
+impl CedarlingCustomPoliciesResult {
+    pub(crate) fn success(custom_policies_id: u64) -> Self {
+        Self {
+            error_code: CedarlingErrorCode::Success,
+            custom_policies_id,
+            rejected_id: ptr::null_mut(),
+            error_message: ptr::null_mut(),
+        }
+    }
+
+    pub(crate) fn error(
+        code: CedarlingErrorCode,
+        message: &str,
+        rejected_id: Option<&str>,
+    ) -> Self {
+        Self {
+            error_code: code,
+            custom_policies_id: 0,
+            rejected_id: rejected_id
+                .and_then(|id| CString::new(id).ok())
+                .map_or(ptr::null_mut(), CString::into_raw),
             error_message: error_message_to_c_ptr(message),
         }
     }

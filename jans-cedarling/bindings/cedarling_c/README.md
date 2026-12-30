@@ -164,6 +164,31 @@ if (ret == 0) {
 cedarling_free_result(&auth_result);
 ```
 
+### Custom Policies
+
+Compile extra policies once and send them with the requests of one tenant. They decide together with the policy store:
+
+```c
+CedarlingCustomPoliciesResult compiled;
+int ret = cedarling_custom_policies_compile("tenant-42", policy_text, &compiled);
+if (ret != 0) {
+    fprintf(stderr, "tenant-42 has invalid policies: %s\n", compiled.error_message);
+    cedarling_free_custom_policies_result(&compiled);
+    return 1;
+}
+uint64_t policies_id = compiled.custom_policies_id;
+cedarling_free_custom_policies_result(&compiled);
+
+CedarlingResult auth_result;
+ret = cedarling_authorize_with_custom_policies(instance_id, policies_id, request, &auth_result);
+cedarling_free_result(&auth_result);
+
+// When the tenant's text changes or the tenant leaves:
+cedarling_custom_policies_free(policies_id);
+```
+
+See the [C tutorial](https://docs.jans.io/nightly/cedarling/tutorials/c/#custom-policies) for the error codes and the variants for batch and multi-issuer requests.
+
 ### Context Data API
 
 The Context Data API allows you to push external data into the Cedarling evaluation context, making it available in Cedar policies through the `context.data` namespace.
@@ -363,7 +388,7 @@ cedarling_clear_last_error();
 | `cedarling_new_with_env(config, result)` | Create instance with environment variable support |
 | `cedarling_drop(instance_id)` | Drop an instance |
 | `cedarling_shutdown(instance_id)` | Shutdown an instance |
-| `cedarling_cleanup()` | Shut down all instances and clear this thread’s last error |
+| `cedarling_cleanup()` | Shut down all instances, free all custom policies and clear this thread’s last error |
 | `cedarling_version()` | Get library version |
 
 ### Authorization
@@ -372,6 +397,15 @@ cedarling_clear_last_error();
 |----------|-------------|
 | `cedarling_authorize(instance_id, request, result)` | Authorize with custom principals |
 | `cedarling_authorize_multi_issuer(instance_id, request, result)` | Authorize with JWT tokens |
+| `cedarling_authorize*_with_custom_policies(instance_id, custom_policies_id, request, result)` | The same calls, and their batch forms, with custom policies |
+
+### Custom Policies
+
+| Function | Description |
+|----------|-------------|
+| `cedarling_custom_policies_compile(set_id, policy_text, result)` | Compile Cedar policy text to an id |
+| `cedarling_custom_policies_free(custom_policies_id)` | Free compiled policies |
+| `cedarling_free_custom_policies_result(result)` | Free the strings of a compile result |
 
 ### Trusted Issuer Loading Info
 
