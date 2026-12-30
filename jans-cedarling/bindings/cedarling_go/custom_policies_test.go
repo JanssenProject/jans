@@ -184,24 +184,39 @@ func TestCompileCustomPoliciesErrors(t *testing.T) {
 	}
 }
 
+// Several handles, some still in use, as in a host with many tenants.
 func TestForgottenCustomPoliciesAreFreed(t *testing.T) {
 	instance := unsignedInstance(t)
-	forgotten := func() uint {
+	var forgotten []uint
+	var inUse []*CustomPolicies
+	for i := 0; i < 20; i++ {
 		policies, err := CompileCustomPolicies("tenant-1", permitAll)
 		if err != nil {
 			t.Fatalf("policies should compile: %v", err)
 		}
-		return policies.id
-	}()
-
-	for deadline := time.Now().Add(10 * time.Second); time.Now().Before(deadline); {
-		runtime.GC()
-		if _, err := instance.Authorize(unsignedRequest(true, &CustomPolicies{id: forgotten})); err != nil {
-			return
-		}
-		time.Sleep(time.Millisecond)
+		forgotten = append(forgotten, policies.id)
+		inUse = append(inUse, compilePolicies(t, permitAll))
 	}
-	t.Error("garbage collection should free the policies")
+
+	live := len(forgotten)
+	for deadline := time.Now().Add(10 * time.Second); live > 0 && time.Now().Before(deadline); {
+		runtime.GC()
+		time.Sleep(time.Millisecond)
+		live = 0
+		for _, id := range forgotten {
+			if _, err := instance.Authorize(unsignedRequest(true, &CustomPolicies{id: id})); err == nil {
+				live++
+			}
+		}
+	}
+	if live > 0 {
+		t.Errorf("garbage collection should free the policies, %d of %d are left", live, len(forgotten))
+	}
+	for _, policies := range inUse {
+		if _, err := instance.Authorize(unsignedRequest(true, policies)); err != nil {
+			t.Fatalf("policies in use should not be freed: %v", err)
+		}
+	}
 }
 
 func TestCustomPoliciesAreNotInTheJSON(t *testing.T) {

@@ -13,6 +13,8 @@ import (
 // goroutines. A closed handle, or one that was not compiled, fails the request.
 type CustomPolicies struct {
 	id uint
+	// Go packs objects under 16 bytes together, and a neighbor would keep the finalizer from running.
+	_ [16]byte
 }
 
 // CompileCustomPoliciesErrorKind says why custom policies did not compile.
