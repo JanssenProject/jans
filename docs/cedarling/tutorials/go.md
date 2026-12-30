@@ -382,7 +382,7 @@ if err != nil {
 
 // Keep the handle and reuse it across requests and goroutines.
 result, err := instance.Authorize(cedarling_go.RequestUnsigned{
-    Principal:      &principal,
+    Principal:      principal,
     Action:         action,
     Resource:       resource,
     CustomPolicies: policies,
