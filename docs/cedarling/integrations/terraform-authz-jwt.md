@@ -429,8 +429,8 @@ See [`github-actions-example-composite.yml`](https://github.com/JanssenProject/j
 
 The composite action runs two steps internally:
 
-1. **Fetch GitHub OIDC token** — calls `ACTIONS_ID_TOKEN_REQUEST_URL` (automatically set by GitHub when `id-token: write` is present), extracts the signed JWT, and immediately masks it in the log.
-2. **Authorize and run Terraform** — maps the sub-command to a Cedar action (`Plan`, `Apply`, or `Destroy`), builds the `authorize_with_tokens` OPA payload, queries the Cedarling-OPA server, and either runs `terraform <command>` (ALLOWED) or fails the step with the denial reason (DENIED). Non-auth commands (`init`, `fmt`, `validate`) are forwarded to Terraform directly without an OPA call.
+1. **Fetch GitHub OIDC token**: calls `ACTIONS_ID_TOKEN_REQUEST_URL`, which GitHub sets automatically when `id-token: write` is present. The step then extracts the signed JWT and masks it in the log.
+2. **Authorize and run Terraform**: maps the sub-command to a Cedar action (`Plan`, `Apply`, or `Destroy`), builds the `authorize_with_tokens` OPA payload, queries the Cedarling-OPA server, and either runs `terraform <command>` (ALLOWED) or fails the step with the denial reason (DENIED). The action forwards non-auth commands (`init`, `fmt`, `validate`) directly to Terraform without an OPA call.
 
 ## Running the Demo Locally
 

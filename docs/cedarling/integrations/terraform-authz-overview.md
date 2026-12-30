@@ -63,5 +63,5 @@ Both demos are built on the same foundation:
 
 ## Next steps
 
-- **[Unsigned Terraform authorization guide](./terraform-authz.md)** — role-based access control for human operators using `authorize`.
-- **[JWT Terraform authorization guide](./terraform-authz-jwt.md)** — cryptographic identity for CI/CD pipelines using `authorize_with_tokens` with GitHub Actions OIDC tokens.
+- **[Unsigned Terraform authorization guide](./terraform-authz.md)**: role-based access control for human operators using `authorize`.
+- **[JWT Terraform authorization guide](./terraform-authz-jwt.md)**: cryptographic identity for CI/CD pipelines using `authorize_with_tokens` with GitHub Actions OIDC tokens.

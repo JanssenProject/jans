@@ -440,8 +440,8 @@ And we get a response:
 
 The following examples show end-to-end uses of the Cedarling-OPA plugin with realistic authorization models:
 
-- [Gating Terraform with Cedarling-OPA](./terraform-authz.md) — role-based control over `terraform plan / apply / destroy` across dev, staging, and production workspaces, enforced by a shell wrapper before any cloud change is made.
-- [Terraform Authorization with GitHub Actions OIDC JWTs](./terraform-authz-jwt.md) — CI/CD-first variant using `authorize_with_tokens`; Cedarling validates GitHub OIDC tokens and evaluates Cedar policies that check JWT claims (`repository`, `ref`, `environment`) to gate Terraform operations with no service-account secrets.
+- [Gating Terraform with Cedarling-OPA](./terraform-authz.md): role-based control over `terraform plan / apply / destroy` across dev, staging, and production workspaces. A shell wrapper checks each command before Terraform makes any cloud change.
+- [Terraform Authorization with GitHub Actions OIDC JWTs](./terraform-authz-jwt.md): CI/CD-first variant using `authorize_with_tokens`. Cedarling validates GitHub OIDC tokens and evaluates Cedar policies that check JWT claims (`repository`, `ref`, `environment`). The policies allow or deny Terraform operations with no service-account secrets.
 
 ## Docker
 A Dockerfile is provided to allow building a docker image embedded with the bootstrap configuration and Rego files. To build and run this image:

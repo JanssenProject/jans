@@ -600,7 +600,7 @@ The `principal` field is optional. When omitted, Cedarling uses Cedar's partial 
 - If partial evaluation cannot determine a concrete decision, Cedarling returns `Decision::Deny`. Both unresolved `permit` and
   `forbid` policies can prevent a concrete decision. Cedarling includes the residual policy IDs in the response diagnostics.
 
-This is useful for evaluating purely context- or resource-driven policies (for example, token-based decisions handed off by an upstream layer) without forcing the caller to synthesize a placeholder principal. The same partial-evaluation path is used internally by `authorize_with_tokens`.
+This is useful for evaluating purely context- or resource-driven policies, such as token-based decisions handed off by an upstream layer, without forcing the caller to synthesize a placeholder principal. `authorize_with_tokens` uses the same partial-evaluation path internally.
 
 Example without a principal:
 
