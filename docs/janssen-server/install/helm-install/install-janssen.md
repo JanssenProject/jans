@@ -38,6 +38,7 @@ config:
     cnSqlDbUser: root  # Use a dedicated user in production
     cnSqlDbTimezone: UTC
     cnSqldbUserPassword: Test1234#  # Change for production!
+  adminPassword: Test1234#
 ```
 
 !!! warning "Security"
