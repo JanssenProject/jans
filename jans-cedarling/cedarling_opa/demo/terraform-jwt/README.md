@@ -27,7 +27,7 @@ terraform-jwt/
 │   ├── metadata.json                  Policy store metadata
 │   ├── schema.cedarschema             Cedar entity schema (CI namespace)
 │   ├── trusted-issuers/
-│   │   └── github-actions.json        Trusted issuer config for authorize_with_tokens
+│   │   └── github-actions.json        Trusted issuer config for authorize_multi_issuer
 │   └── policies/
 │       ├── ci-permit-plan.cedar                      Plan from trusted repo (any branch)
 │       ├── ci-permit-apply-main-non-prod.cedar        Apply from main to non-prod
@@ -45,7 +45,7 @@ terraform-jwt/
 └── example.tf                         Minimal Terraform config (no cloud credentials needed)
 ```
 
-> **Trusted issuers for `authorize_with_tokens`** are read from `policy-store/trusted-issuers/`, not from the OPA config file. The `github-actions.json` file there defines the issuer name, OIDC discovery endpoint, and token-to-entity mapping. The OPA config files (`opa-config.json`, `opa-config-demo.json`) only control Cedarling startup behaviour (log level, sig validation, policy store path).
+> **Trusted issuers for `authorize_multi_issuer`** are read from `policy-store/trusted-issuers/`, not from the OPA config file. The `github-actions.json` file there defines the issuer name, OIDC discovery endpoint, and token-to-entity mapping. The OPA config files (`opa-config.json`, `opa-config-demo.json`) only control Cedarling startup behaviour (log level, sig validation, policy store path).
 
 ## How It Works
 
@@ -68,7 +68,7 @@ GitHub Actions runner
   │   }
   │       │
   │       ▼
-  │   OPA → Rego → cedarling.opa.authorize_with_tokens(input)
+  │   OPA → Rego → cedarling.opa.authorize_multi_issuer(input)
   │                    │
   │                    ├─ Validate JWT signature (GitHub JWKS)
   │                    ├─ Map claims → CI::GitHubWorkflow entity
@@ -89,10 +89,6 @@ No build step required — pull the pre-built image and start the server in one 
 cd jans-cedarling/cedarling_opa/demo/terraform-jwt
 docker compose up
 ```
-
-To pin a specific release instead of the nightly image, edit the `image:` line in
-`docker-compose.yml`. The demo policy calls the `cedarling.opa.authorize_with_tokens` builtin,
-so pin a release from 2.8.0 on. Older images only have `cedarling.opa.authorize_multi_issuer`.
 
 OPA starts at `http://localhost:8181` with JWT signature validation **disabled** (`opa-config-demo.json`), so any JWT with the correct claims is accepted without needing real GitHub Actions credentials.
 

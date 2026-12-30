@@ -4,7 +4,7 @@ package infra.terraform_jwt
 default allow := false
 
 # Delegate the authorization decision to Cedarling via the multi-issuer interface.
-# The input must conform to the authorize_with_tokens request schema:
+# The input must conform to the authorize_multi_issuer request schema:
 #   - tokens:   array of { mapping, payload } objects carrying the verified JWT(s)
 #   - action:   one of CI::Action::"Plan" | "Apply" | "Destroy"
 #   - resource: the target TerraformWorkspace entity
@@ -13,7 +13,11 @@ default allow := false
 # Cedarling validates the JWT signature against the trusted issuer's JWKS,
 # maps the verified claims to a CI::GitHubWorkflow entity (as specified by
 # the "mapping" field in the token object), and evaluates the Cedar policies.
-result := cedarling.opa.authorize_with_tokens(input)
+#
+# This is the deprecated name of cedarling.opa.authorize_with_tokens. The demo runs a
+# published image, and images before 2.8.0 do not have the new name. Switch to it once
+# the published nightly image has it, and before 2.10.0, which removes the old one.
+result := cedarling.opa.authorize_multi_issuer(input)
 
 # allow is true only when Cedarling returns a positive decision.
 allow if {

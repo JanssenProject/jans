@@ -59,7 +59,7 @@ runs:
 
     # ── Step 2: Authorize via Cedarling-OPA and run Terraform ─────────────────
     # Maps the Terraform sub-command to a Cedar action, builds the
-    # authorize_with_tokens payload, queries OPA, and either runs Terraform
+    # authorize_multi_issuer payload, queries OPA, and either runs Terraform
     # (ALLOWED) or fails the step (DENIED).
     - name: Authorize and run Terraform
       shell: bash
@@ -167,7 +167,7 @@ runs:
         JWT_REF=$(echo "${JWT_PAYLOAD}"  | jq -r '.ref         // "unknown"')
         JWT_ENV=$(echo "${JWT_PAYLOAD}"  | jq -r '.environment // "(none)"')
 
-        # ── Build the authorize_with_tokens payload ───────────────────────────
+        # ── Build the authorize_multi_issuer payload ───────────────────────────
         CURRENT_TIME=$(date +%s)
         PAYLOAD=$(jq -n \
           --arg jwt       "${TF_JWT}" \
