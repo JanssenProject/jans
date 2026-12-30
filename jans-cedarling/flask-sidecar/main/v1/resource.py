@@ -49,7 +49,7 @@ def return_request_id(response):
 
 @blp.route("/access/v1/evaluation")
 class Evaluation(MethodView):
-    @blp.arguments(EvaluationRequestSchema, location="json")
+    @blp.arguments(EvaluationRequestSchema, location="json", error_status_code=400)
     @blp.response(200, DecisionSchema)
     def post(self, payload):
         """

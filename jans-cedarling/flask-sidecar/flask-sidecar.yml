@@ -1,17 +1,17 @@
 components:
   responses:
+    BAD_REQUEST:
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+      description: Bad Request
     DEFAULT_ERROR:
       content:
         application/json:
           schema:
             $ref: '#/components/schemas/Error'
       description: Default error response
-    UNPROCESSABLE_ENTITY:
-      content:
-        application/json:
-          schema:
-            $ref: '#/components/schemas/Error'
-      description: Unprocessable Entity
   schemas:
     Action:
       properties:
@@ -197,8 +197,8 @@ paths:
               schema:
                 $ref: '#/components/schemas/Decision'
           description: OK
-        '422':
-          $ref: '#/components/responses/UNPROCESSABLE_ENTITY'
+        '400':
+          $ref: '#/components/responses/BAD_REQUEST'
         default:
           $ref: '#/components/responses/DEFAULT_ERROR'
       summary: Evaluates whether a subject is authorized to perform a specific action
