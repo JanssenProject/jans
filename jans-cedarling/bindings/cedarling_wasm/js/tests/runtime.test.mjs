@@ -315,13 +315,32 @@ test("compile before initialization reports NotInitialized", async (t) => {
   };
   const compile = () => runtime.CustomPolicies.compile("tenant-1", "text");
 
-  assert.throws(compile, notInitialized);
+  assert.throws(
+    compile,
+    notInitialized,
+    "compile should fail before the WASM module starts loading",
+  );
   const loading = runtime.initWasm();
-  assert.throws(compile, notInitialized);
-  assert.deepEqual(compiled, []);
+  assert.throws(
+    compile,
+    notInitialized,
+    "compile should fail while the WASM module is loading",
+  );
+  assert.deepEqual(
+    compiled,
+    [],
+    "the generated compile should not run before the module is loaded",
+  );
 
   finishLoading({});
   await loading;
-  assert.ok(compile() instanceof runtime.CustomPolicies);
-  assert.deepEqual(compiled, [["tenant-1", "text"]]);
+  assert.ok(
+    compile() instanceof runtime.CustomPolicies,
+    "compile should return a handle once the module is loaded",
+  );
+  assert.deepEqual(
+    compiled,
+    [["tenant-1", "text"]],
+    "the generated compile should run once with both arguments",
+  );
 });
