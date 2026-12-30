@@ -21,7 +21,7 @@ public final class Token {
 
     public static Result<Token> of(String value) {
 
-        if (value == null || value.isBlank()) {
+        if (value == null || value.trim().isBlank()) {
 
             return Result.failure(RequiredValueMissing.of(Token.class));
         }
