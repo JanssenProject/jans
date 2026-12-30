@@ -593,6 +593,12 @@ public class OrmTraceStore implements TraceStore {
 		}
 		List<Filter> filters = new ArrayList<>();
 		filters.add(Filter.createEqualityFilter(ATTR_DOMAIN_ID, domainId));
+		if (query.getProducerId() != null) {
+			filters.add(Filter.createEqualityFilter(ATTR_PRODUCER_ID, query.getProducerId()));
+		}
+		if (query.getEventKind() != null) {
+			filters.add(Filter.createEqualityFilter(ATTR_EVENT_KIND, query.getEventKind()));
+		}
 		if (query.getPolicyStoreId() != null) {
 			filters.add(Filter.createEqualityFilter(ATTR_POLICY_STORE_ID, query.getPolicyStoreId()));
 		}
@@ -631,7 +637,7 @@ public class OrmTraceStore implements TraceStore {
 			// The final sequence may straddle a batch (collated domains can share a sequence).
 			// Read that entire group with a unique ID cursor rather than dropping ties.
 			for (TraceRecordEntry entity : entries) {
-				if (entity.getReceiptSeq() < boundary && domainId.equals(entity.getDomainId())) {
+				if (entity.getReceiptSeq() < boundary && matchesRecord(domainId, query, entity)) {
 					if (skip > 0) {
 						skip--;
 					} else {
@@ -659,7 +665,7 @@ public class OrmTraceStore implements TraceStore {
 					break;
 				}
 				for (TraceRecordEntry entity : ties) {
-					if (domainId.equals(entity.getDomainId())) {
+					if (matchesRecord(domainId, query, entity)) {
 						if (skip > 0) {
 							skip--;
 						} else {
@@ -678,6 +684,12 @@ public class OrmTraceStore implements TraceStore {
 			lower = boundary + 1;
 		}
 		return result;
+	}
+
+	private static boolean matchesRecord(String domainId, PolicyRecordQuery query, TraceRecordEntry entity) {
+		// Recheck identifiers before paging because database collations can ignore case.
+		return domainId.equals(entity.getDomainId()) && entity.getRemovedAtMs() == null
+				&& query.matchesSource(entity.getProducerId(), entity.getEventKind());
 	}
 
 	private List<TraceRecordEntry> policyBatch(Filter filter, String sortBy, SortOrder order, int limit) {

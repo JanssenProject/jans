@@ -1116,10 +1116,10 @@ paths:
     get:
       tags:
       - Lock - Audit Trace
-      summary: Search TRACE records by policy store release
-      description: Requires a nonblank policy_store_id or bundle_hash. Optionally
-        filter by policy_store_version and receipt time range. Results are ordered
-        by receipt sequence.
+      summary: Search TRACE records
+      description: "Supply at least one nonblank producer_id, policy_store_id, or\
+        \ bundle_hash. Lock combines all filters with AND within the caller's evidence\
+        \ domain before pagination. Results follow receipt sequence order."
       operationId: searchRecords
       parameters:
       - name: Authorization
@@ -1140,6 +1140,16 @@ paths:
       - name: bundle_hash
         in: query
         description: trace.policy.bundle_hash to match
+        schema:
+          type: string
+      - name: producer_id
+        in: query
+        description: Registered producer ID to match
+        schema:
+          type: string
+      - name: event_kind
+        in: query
+        description: "Event kind to match, such as AUTHORIZATION_DECISION"
         schema:
           type: string
       - name: received_from
@@ -2163,8 +2173,8 @@ components:
           type: string
           description: "Fixed: records are ordered by receipt_sequence"
           example: receipt_sequence
-      description: "TRACE records matching a policy store release search, ordered\
-        \ by receipt sequence"
+      description: "TRACE records matching the search filters, ordered by receipt\
+        \ sequence"
   securitySchemes:
     oauth2:
       type: oauth2

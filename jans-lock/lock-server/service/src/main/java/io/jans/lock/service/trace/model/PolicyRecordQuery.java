@@ -7,7 +7,7 @@
 package io.jans.lock.service.trace.model;
 
 /**
- * Filter for a policy store release search. Every member is optional; a {@code null} member does
+ * Filters for TRACE record searches. A {@code null} member does
  * not restrict the result. The receipt-time bounds are inclusive epoch milliseconds.
  */
 public final class PolicyRecordQuery {
@@ -18,12 +18,23 @@ public final class PolicyRecordQuery {
 
 	private final String bundleHash;
 
+	private final String producerId;
+
+	private final String eventKind;
+
 	private final Long receivedFromMs;
 
 	private final Long receivedToMs;
 
 	public PolicyRecordQuery(String policyStoreId, String policyStoreVersion, String bundleHash, Long receivedFromMs,
 			Long receivedToMs) {
+		this(policyStoreId, policyStoreVersion, bundleHash, null, null, receivedFromMs, receivedToMs);
+	}
+
+	public PolicyRecordQuery(String policyStoreId, String policyStoreVersion, String bundleHash, String producerId,
+			String eventKind, Long receivedFromMs, Long receivedToMs) {
+		this.producerId = producerId;
+		this.eventKind = eventKind;
 		this.policyStoreId = policyStoreId;
 		this.policyStoreVersion = policyStoreVersion;
 		this.bundleHash = bundleHash;
@@ -43,6 +54,18 @@ public final class PolicyRecordQuery {
 		return bundleHash;
 	}
 
+	public String getProducerId() {
+		return producerId;
+	}
+
+	public String getEventKind() {
+		return eventKind;
+	}
+
+	public boolean matchesSource(String producer, String kind) {
+		return (producerId == null || producerId.equals(producer)) && (eventKind == null || eventKind.equals(kind));
+	}
+
 	public Long getReceivedFromMs() {
 		return receivedFromMs;
 	}
@@ -53,7 +76,10 @@ public final class PolicyRecordQuery {
 
 	public boolean matches(StoredTraceRecord stored) {
 		PolicyRef policy = stored.getPolicy();
-		if (policy == null) {
+		if (stored.isRemoved() || !matchesSource(stored.getIdentity().getProducerId(), stored.getEventKind())) {
+			return false;
+		}
+		if (policy == null && (policyStoreId != null || policyStoreVersion != null || bundleHash != null)) {
 			return false;
 		}
 		long receivedAtMs = stored.getReceipt().getReceivedAtMs();
@@ -67,7 +93,8 @@ public final class PolicyRecordQuery {
 	@Override
 	public String toString() {
 		return "PolicyRecordQuery [policyStoreId=" + policyStoreId + ", policyStoreVersion=" + policyStoreVersion
-				+ ", bundleHash=" + bundleHash + ", receivedFromMs=" + receivedFromMs + ", receivedToMs="
+				+ ", bundleHash=" + bundleHash + ", producerId=" + producerId + ", eventKind=" + eventKind
+				+ ", receivedFromMs=" + receivedFromMs + ", receivedToMs="
 				+ receivedToMs + "]";
 	}
 

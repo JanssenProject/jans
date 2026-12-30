@@ -158,7 +158,7 @@ class TraceHumanIdentityRestrictionRestTest extends BaseLockServiceTest {
 	}
 
 	private List<TraceRecordResponse> search() {
-		Response response = impl.searchRecords("store-1", null, null, null, null, 0, 100);
+		Response response = impl.searchRecords("store-1", null, null, null, null, null, null, 0, 100);
 		return ((TraceRecordSearchResponse) response.getEntity()).getRecords();
 	}
 

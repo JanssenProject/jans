@@ -254,38 +254,40 @@ class GrpcTraceServiceImplTest {
 	void testSearchRecords_DefaultsStartAndCountLikeRest() throws Exception {
 		TraceRecordSearchResponse dto = new TraceRecordSearchResponse();
 		dto.setRecords(List.of(record("r1"), record("r2")));
-		when(rest.searchRecords(any(), any(), any(), any(), any(), eq(0), eq(100))).thenReturn(Response.ok(dto).build());
+		when(rest.searchRecords(any(), any(), any(), any(), any(), any(), any(), eq(0), eq(100))).thenReturn(Response.ok(dto).build());
 
 		RecordingObserver<RecordSearchResult> observer = new RecordingObserver<>();
 		service.searchRecords(SearchRecordsRequest.newBuilder().setPolicyStoreId("store-1").setBundleHash("").build(), observer);
 
-		verify(rest).searchRecords("store-1", null, null, null, null, 0, 100);
+		verify(rest).searchRecords("store-1", null, null, null, null, null, null, 0, 100);
 		assertEquals(2, observer.values.get(0).getRecordsCount());
 	}
 
 	@Test
 	void testSearchRecords_PassesExplicitValues() {
-		when(rest.searchRecords(any(), any(), any(), any(), any(), eq(20), eq(5)))
+		when(rest.searchRecords(any(), any(), any(), any(), any(), any(), any(), eq(20), eq(5)))
 				.thenReturn(Response.ok(new TraceRecordSearchResponse()).build());
 
 		RecordingObserver<RecordSearchResult> observer = new RecordingObserver<>();
 		service.searchRecords(SearchRecordsRequest.newBuilder().setPolicyStoreId("s").setPolicyStoreVersion("1")
+				.setProducerId("app1").setEventKind("AUTHORIZATION_DECISION")
 				.setBundleHash("h").setReceivedFrom("2026-01-01T00:00:00Z").setReceivedTo("2026-02-01T00:00:00Z")
 				.setStart(20).setCount(5).build(), observer);
 
-		verify(rest).searchRecords("s", "1", "h", "2026-01-01T00:00:00Z", "2026-02-01T00:00:00Z", 20, 5);
+		verify(rest).searchRecords("s", "1", "h", "app1", "AUTHORIZATION_DECISION",
+				"2026-01-01T00:00:00Z", "2026-02-01T00:00:00Z", 20, 5);
 		assertTrue(observer.completed);
 	}
 
 	@Test
 	void testSearchRecords_ExplicitZeroCountIsNotReplacedByDefault() {
-		when(rest.searchRecords(any(), any(), any(), any(), any(), eq(0), eq(0)))
+		when(rest.searchRecords(any(), any(), any(), any(), any(), any(), any(), eq(0), eq(0)))
 				.thenReturn(Response.ok(new TraceRecordSearchResponse()).build());
 
 		service.searchRecords(SearchRecordsRequest.newBuilder().setPolicyStoreId("s").setCount(0).build(),
 				new RecordingObserver<>());
 
-		verify(rest).searchRecords("s", null, null, null, null, 0, 0);
+		verify(rest).searchRecords("s", null, null, null, null, null, null, 0, 0);
 	}
 
 	@Test

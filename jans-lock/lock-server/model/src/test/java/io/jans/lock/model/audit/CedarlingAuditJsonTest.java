@@ -10,6 +10,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.Map;
 
 import org.junit.jupiter.api.Test;
@@ -37,6 +38,27 @@ class CedarlingAuditJsonTest {
 		assertEquals(Map.of(), entry.getErrorCounters());
 		assertEquals(Map.of("requests", 5L), entry.getOperationalStats());
 		assertRoundTrip(json, entry);
+	}
+
+	@Test
+	@SuppressWarnings("unchecked")
+	void storedTelemetryCountersSerializeInSearchResults() throws Exception {
+		// The ORM reads each @JsonObject attribute using the raw setter parameter class.
+		String json = "{\"policy1\":137,\"large\":3000000000,\"zero\":0}";
+		TelemetryEntry entry = new TelemetryEntry();
+		entry.setPolicyStats(mapper.readValue(json, Map.class));
+		entry.setErrorCounters(mapper.readValue(json, Map.class));
+		entry.setOperationalStats(mapper.readValue(json, Map.class));
+
+		String response = mapper.writeValueAsString(List.of(entry, new TelemetryEntry()));
+		JsonNode result = mapper.readTree(response).get(0);
+		for (String field : List.of("policyStats", "errorCounters", "operationalStats")) {
+			assertEquals(mapper.readTree(json), result.get(field));
+		}
+		Map<String, Long> expected = Map.of("policy1", 137L, "large", 3000000000L, "zero", 0L);
+		assertEquals(expected, entry.getPolicyStats());
+		assertEquals(expected, entry.getErrorCounters());
+		assertEquals(expected, entry.getOperationalStats());
 	}
 
 	@Test

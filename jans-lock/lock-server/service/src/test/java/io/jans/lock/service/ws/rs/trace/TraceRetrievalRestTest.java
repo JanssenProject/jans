@@ -473,7 +473,7 @@ class TraceRetrievalRestTest extends BaseLockServiceTest {
 		boundToDomain("domain-a");
 
 		TraceRecordSearchResponse dto = (TraceRecordSearchResponse) impl
-				.searchRecords("store-1", null, null, null, null, 0, 100).getEntity();
+				.searchRecords("store-1", null, null, null, null, null, null, 0, 100).getEntity();
 
 		assertEquals(1, dto.getRecords().size());
 		assertEquals("record-2", dto.getRecords().get(0).getRecordId());
@@ -618,6 +618,37 @@ class TraceRetrievalRestTest extends BaseLockServiceTest {
 				.policy(storeId, version, bundleHash).policyMismatch(HASH_B.equals(bundleHash)).build());
 	}
 
+	private void insertEvent(String domain, String producer, String kind, long seq, long receivedAt) throws Exception {
+		traceStore.insertRecord(StoredTraceRecordFactory.builder().domainId(domain).producerId(producer)
+				.eventKind(kind).recordId("record-" + seq).receiptSequence(seq).receivedAtMs(receivedAt)
+				.contentDigest("sha256:" + String.format("%064d", seq)).build());
+	}
+
+	@Test
+	void testSearchRecords_ByProducerAndKind_WithoutPolicy() throws Exception {
+		String kind = "AUTHORIZATION_DECISION";
+		insertEvent("domain-a", "app1", kind, 6, 2000L);
+		insertEvent("domain-a", "app1", kind, 1, 999L);
+		insertEvent("domain-a", "app2", kind, 2, 1500L);
+		insertEvent("domain-a", "app1", "CAPABILITY_INVOKED", 3, 1500L);
+		insertEvent("domain-b", "app1", kind, 4, 1500L);
+		insertEvent("domain-a", "app1", kind, 5, 1000L);
+		insertEvent("domain-a", "app1", kind, 7, 2001L);
+		boundToDomain("domain-a");
+
+		String from = "1970-01-01T00:00:01Z";
+		String to = "1970-01-01T00:00:02Z";
+		TraceRecordSearchResponse dto = (TraceRecordSearchResponse) impl
+				.searchRecords(null, null, null, "app1", kind, from, to, 0, 100).getEntity();
+		assertEquals(List.of("record-5", "record-6"), dto.getRecords().stream()
+				.map(TraceRecordResponse::getRecordId).collect(java.util.stream.Collectors.toList()));
+
+		TraceRecordSearchResponse page = (TraceRecordSearchResponse) impl
+				.searchRecords(null, null, null, "app1", kind, from, to, 1, 1).getEntity();
+		assertEquals(1, page.getRecords().size());
+		assertEquals("record-6", page.getRecords().get(0).getRecordId());
+	}
+
 	@Test
 	void testSearchRecords_ByStoreAndVersion_ReturnsMatchesInReceiptOrder() throws Exception {
 		insertPolicyRecord("domain-a", "record-2", 2, 2000L, "store-1", "1.0.0", HASH_A);
@@ -628,7 +659,7 @@ class TraceRetrievalRestTest extends BaseLockServiceTest {
 				.receiptSequence(5).contentDigest("sha256:" + "5".repeat(64)).build());
 		boundToDomain("domain-a");
 
-		Response response = impl.searchRecords("store-1", "1.0.0", null, null, null, 0, 100);
+		Response response = impl.searchRecords("store-1", "1.0.0", null, null, null, null, null, 0, 100);
 
 		assertEquals(200, response.getStatus());
 		TraceRecordSearchResponse dto = (TraceRecordSearchResponse) response.getEntity();
@@ -647,7 +678,7 @@ class TraceRetrievalRestTest extends BaseLockServiceTest {
 		boundToDomain("domain-a");
 
 		TraceRecordSearchResponse dto = (TraceRecordSearchResponse) impl
-				.searchRecords(null, null, HASH_B, null, null, 0, 100).getEntity();
+				.searchRecords(null, null, HASH_B, null, null, null, null, 0, 100).getEntity();
 
 		assertEquals(1, dto.getRecords().size());
 		assertEquals("record-3", dto.getRecords().get(0).getRecordId());
@@ -661,7 +692,7 @@ class TraceRetrievalRestTest extends BaseLockServiceTest {
 		boundToDomain("domain-a");
 
 		TraceRecordSearchResponse dto = (TraceRecordSearchResponse) impl
-				.searchRecords(" store-1 ", null, null, null, null, 0, 100).getEntity();
+				.searchRecords(" store-1 ", null, null, null, null, null, null, 0, 100).getEntity();
 
 		assertEquals(List.of("record-1"),
 				dto.getRecords().stream().map(TraceRecordResponse::getRecordId).collect(java.util.stream.Collectors.toList()));
@@ -676,7 +707,7 @@ class TraceRetrievalRestTest extends BaseLockServiceTest {
 		boundToDomain("domain-a");
 
 		TraceRecordSearchResponse dto = (TraceRecordSearchResponse) impl
-				.searchRecords("store-1", null, null, null, null, 0, 100).getEntity();
+				.searchRecords("store-1", null, null, null, null, null, null, 0, 100).getEntity();
 
 		assertEquals(List.of("COMMITTED", "PENDING"), dto.getRecords().stream()
 				.map(r -> r.getIngestion().getReceiptState()).collect(java.util.stream.Collectors.toList()));
@@ -690,7 +721,7 @@ class TraceRetrievalRestTest extends BaseLockServiceTest {
 		insertPolicyRecord("domain-a", "record-3", 3, 3000L, "store-1", "1.0.0", HASH_A);
 		boundToDomain("domain-a");
 
-		TraceRecordSearchResponse dto = (TraceRecordSearchResponse) impl.searchRecords("store-1", null, null,
+		TraceRecordSearchResponse dto = (TraceRecordSearchResponse) impl.searchRecords("store-1", null, null, null, null,
 				"1970-01-01T00:00:02.000Z", "1970-01-01T00:00:03Z", 0, 100).getEntity();
 
 		assertEquals(List.of("record-2", "record-3"),
@@ -705,7 +736,7 @@ class TraceRetrievalRestTest extends BaseLockServiceTest {
 		boundToDomain("domain-a");
 
 		TraceRecordSearchResponse dto = (TraceRecordSearchResponse) impl
-				.searchRecords("store-1", null, null, null, null, 1, 1).getEntity();
+				.searchRecords("store-1", null, null, null, null, null, null, 1, 1).getEntity();
 
 		assertEquals(1, dto.getRecords().size());
 		assertEquals("record-2", dto.getRecords().get(0).getRecordId());
@@ -717,17 +748,17 @@ class TraceRetrievalRestTest extends BaseLockServiceTest {
 		boundToDomain("domain-b");
 
 		TraceRecordSearchResponse dto = (TraceRecordSearchResponse) impl
-				.searchRecords("store-1", null, null, null, null, 0, 100).getEntity();
+				.searchRecords("store-1", null, null, null, null, null, null, 0, 100).getEntity();
 
 		assertTrue(dto.getRecords().isEmpty());
 	}
 
 	@Test
-	void testSearchRecords_NoStoreIdOrBundleHash_Returns400() {
+	void testSearchRecords_NoProducerStoreOrHash_Returns400() {
 		boundToDomain("domain-a");
 
 		WebApplicationException ex = assertThrows(WebApplicationException.class,
-				() -> impl.searchRecords(null, "1.0.0", " ", null, null, 0, 100));
+				() -> impl.searchRecords(null, "1.0.0", " ", " ", "AUTHORIZATION_DECISION", null, null, 0, 100));
 		assertEquals(400, ex.getResponse().getStatus());
 	}
 
@@ -736,12 +767,12 @@ class TraceRetrievalRestTest extends BaseLockServiceTest {
 		boundToDomain("domain-a");
 
 		assertEquals(400, assertThrows(WebApplicationException.class,
-				() -> impl.searchRecords("store-1", null, null, "yesterday", null, 0, 100)).getResponse().getStatus());
+				() -> impl.searchRecords("store-1", null, null, null, null, "yesterday", null, 0, 100)).getResponse().getStatus());
 		assertEquals(400, assertThrows(WebApplicationException.class,
-				() -> impl.searchRecords("store-1", null, null, "2026-01-02T00:00:00Z", "2026-01-01T00:00:00Z", 0,
+				() -> impl.searchRecords("store-1", null, null, null, null, "2026-01-02T00:00:00Z", "2026-01-01T00:00:00Z", 0,
 						100)).getResponse().getStatus());
 		assertEquals(400, assertThrows(WebApplicationException.class,
-				() -> impl.searchRecords("store-1", null, null, null, null, 0, 1001)).getResponse().getStatus());
+				() -> impl.searchRecords("store-1", null, null, null, null, null, null, 0, 1001)).getResponse().getStatus());
 	}
 
 }

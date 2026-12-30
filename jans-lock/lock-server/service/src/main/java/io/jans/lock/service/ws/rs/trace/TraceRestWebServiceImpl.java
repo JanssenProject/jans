@@ -109,7 +109,7 @@ import jakarta.ws.rs.core.SecurityContext;
 /**
  * REST implementation for {@code POST /audit/trace} (design §11.1) and for
  * {@code GET /audit/trace/records/{record_id}} / {@code GET /audit/trace/executions/{trace_execution_id}}
- * (design §11.2, §11.3) and the policy store release search {@code GET /audit/trace/records}: resolve the submitting client and its evidence domain,
+ * (design §11.2, §11.3) and the record search {@code GET /audit/trace/records}: resolve the submitting client and its evidence domain,
  * hand the raw body to {@link TraceIngestionService} for
  * verification/correlation/receipt-allocation/storage or read via {@link TraceRetrievalService},
  * and map the outcome to the §11.1/§11.2/§11.3 response shapes. Every
@@ -151,9 +151,9 @@ public class TraceRestWebServiceImpl extends BaseResource implements TraceRestWe
 
 	private static final int MAX_EXECUTION_ID_LENGTH = 255;
 
-	private static final int MAX_POLICY_FIELD_LENGTH = 255;
+	private static final int MAX_SEARCH_FIELD_LENGTH = 255;
 
-	private static final String REASON_MISSING_POLICY_FILTER = "missing:policy_store_id";
+	private static final String REASON_MISSING_SEARCH_FILTER = "missing:producer_id_or_policy_store_id_or_bundle_hash";
 
 	private static final int MIN_COUNT = 1;
 
@@ -300,7 +300,7 @@ public class TraceRestWebServiceImpl extends BaseResource implements TraceRestWe
 
 	@Override
 	public Response searchRecords(String policyStoreId, String policyStoreVersion, String bundleHash,
-			String receivedFrom, String receivedTo, int start, int count) {
+			String producerId, String eventKind, String receivedFrom, String receivedTo, int start, int count) {
 		AuditLogEntry auditLogEntry = newAuditLogEntry(AuditActionType.TRACE_RECORD_READ);
 
 		Response response = null;
@@ -315,12 +315,16 @@ public class TraceRestWebServiceImpl extends BaseResource implements TraceRestWe
 			String storeId = blankToNull(policyStoreId);
 			String version = blankToNull(policyStoreVersion);
 			String hash = blankToNull(bundleHash);
-			if (storeId == null && hash == null) {
-				throw new TraceValidationException(TraceErrorResponseType.INVALID_REQUEST, REASON_MISSING_POLICY_FILTER);
+			String producer = blankToNull(producerId);
+			String kind = blankToNull(eventKind);
+			if (producer == null && storeId == null && hash == null) {
+				throw new TraceValidationException(TraceErrorResponseType.INVALID_REQUEST, REASON_MISSING_SEARCH_FILTER);
 			}
-			requireMaxLength(storeId, MAX_POLICY_FIELD_LENGTH, "policy_store_id");
-			requireMaxLength(version, MAX_POLICY_FIELD_LENGTH, "policy_store_version");
-			requireMaxLength(hash, MAX_POLICY_FIELD_LENGTH, "bundle_hash");
+			requireMaxLength(producer, MAX_SEARCH_FIELD_LENGTH, "producer_id");
+			requireMaxLength(kind, MAX_SEARCH_FIELD_LENGTH, "event_kind");
+			requireMaxLength(storeId, MAX_SEARCH_FIELD_LENGTH, "policy_store_id");
+			requireMaxLength(version, MAX_SEARCH_FIELD_LENGTH, "policy_store_version");
+			requireMaxLength(hash, MAX_SEARCH_FIELD_LENGTH, "bundle_hash");
 			Long fromMs = parseTimestamp(receivedFrom, "received_from");
 			Long toMs = parseTimestamp(receivedTo, "received_to");
 			if (fromMs != null && toMs != null && fromMs > toMs) {
@@ -330,7 +334,7 @@ public class TraceRestWebServiceImpl extends BaseResource implements TraceRestWe
 			SubmitterIdentity identity = submitterIdentityService.resolve(currentRequest());
 			TraceRequestContext context = evidenceDomainResolver.resolve(identity);
 			List<StoredTraceRecord> records = retrievalService.findRecordsByPolicy(context.getEvidenceDomainId(),
-					new PolicyRecordQuery(storeId, version, hash, fromMs, toMs), start, count);
+					new PolicyRecordQuery(storeId, version, hash, producer, kind, fromMs, toMs), start, count);
 
 			TraceRecordSearchResponse dto = new TraceRecordSearchResponse();
 			dto.setRecords(toRecordResponses(records, mustRestrictHumanIdentity(identity)));

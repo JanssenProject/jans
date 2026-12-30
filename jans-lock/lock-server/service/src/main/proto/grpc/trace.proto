@@ -80,6 +80,8 @@ message SearchRecordsRequest {
   optional int32 start = 6;
   // Paging size 1-1000, default 100
   optional int32 count = 7;
+  optional string producer_id = 8;
+  optional string event_kind = 9;
 }
 
 message GetExecutionRequest {
