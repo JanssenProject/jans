@@ -183,3 +183,34 @@ class TestResource:
             input_port.trace_headers["Audit-Execution-Authority"]
             == "spiffe://example.org/agent"
         )
+
+    def test_request_id_is_returned(self, client, mock_execute, mock_json_input):
+        mock_execute.return_value = Decision(True, {})
+        response = client.post(
+            "/access/v1/evaluation",
+            json=mock_json_input,
+            headers={"X-Request-ID": "bfe9eb29"},
+        )
+        assert response.status_code == 200, "Valid request should return 200"
+        assert response.headers.getlist("X-Request-ID") == ["bfe9eb29"], (
+            "Response should carry the request ID once"
+        )
+
+    def test_request_id_is_returned_with_an_error(self, client):
+        response = client.post(
+            "/access/v1/evaluation", json={}, headers={"X-Request-ID": "bfe9eb29"}
+        )
+        assert response.status_code >= 400, "Invalid payload should return an error"
+        assert response.headers.getlist("X-Request-ID") == ["bfe9eb29"], (
+            "Response should carry the request ID once"
+        )
+
+    def test_no_request_id_without_one_in_the_request(
+        self, client, mock_execute, mock_json_input
+    ):
+        mock_execute.return_value = Decision(True, {})
+        response = client.post("/access/v1/evaluation", json=mock_json_input)
+        assert response.status_code == 200, "Valid request should return 200"
+        assert "X-Request-ID" not in response.headers, (
+            "Response should not have a request ID of its own"
+        )
