@@ -54,7 +54,7 @@ RUN wget -nv https://repo1.maven.org/maven2/org/python/jython-installer/${JYTHON
 
 ENV CN_VERSION=0.0.0-nightly
 ENV CN_RELEASE_TAG=nightly
-ENV CN_BUILD_DATE='2026-10-06T16:25:49Z'
+ENV CN_BUILD_DATE='2026-12-30T03:58:33Z'
 
 # Base URL for the released WAR + plugin jars; overridable (e.g. CI serving locally-built artifacts)
 # so the image build need not depend on the GitHub release being populated.
@@ -92,7 +92,7 @@ RUN mkdir -p /etc/jans/conf \
     /app/templates/jans-config-api \
     /opt/jans/bin
 
-ARG JANS_SOURCE_VERSION=59e764d8e6a6f56ddb3a555d49da7ce74df6e04a
+ARG JANS_SOURCE_VERSION=ef56eca93d06b99be460bd418efc9d0738413aeb
 ENV JANS_SOURCE_VERSION=${JANS_SOURCE_VERSION}
 ARG JANS_SETUP_DIR=jans-linux-setup/jans_setup
 ARG JANS_CONFIG_API_RESOURCES=jans-config-api/server/src/main/resources

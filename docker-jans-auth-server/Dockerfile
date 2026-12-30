@@ -64,7 +64,7 @@ RUN /opt/jython/bin/pip uninstall -y pip setuptools
 
 ENV CN_VERSION=0.0.0-nightly
 ENV CN_RELEASE_TAG=nightly
-ENV CN_BUILD_DATE='2026-10-06T16:25:49Z'
+ENV CN_BUILD_DATE='2026-12-30T03:58:03Z'
 
 # Override CN_RELEASE_DOWNLOAD_URL at build time to install a locally-built WAR (e.g. the AIO
 # integration CI serves the PR-built artifacts) instead of the published release.
@@ -115,7 +115,7 @@ RUN mkdir -p ${JETTY_BASE}/jans-auth/agama/fl \
     /app/static/rdbm \
     /app/schema
 
-ARG JANS_SOURCE_VERSION=61bf9e2c3fd1df16b64c627f833148540b68270c
+ARG JANS_SOURCE_VERSION=ef56eca93d06b99be460bd418efc9d0738413aeb
 ENV JANS_SOURCE_VERSION=${JANS_SOURCE_VERSION}
 ARG JANS_SETUP_DIR=jans-linux-setup/jans_setup
 
