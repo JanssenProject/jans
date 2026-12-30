@@ -197,4 +197,10 @@ public class DeviceAuthorizationService implements Serializable {
             sessionIdService.updateSessionId(sessionId);
         }
     }
+
+    public void removeUserCodeFromSession(SessionId sessionId, String userCode) {
+        if (sessionId != null && sessionId.getSessionAttributes().remove(SESSION_USER_CODE, userCode)) {
+            sessionIdService.updateSessionId(sessionId);
+        }
+    }
 }

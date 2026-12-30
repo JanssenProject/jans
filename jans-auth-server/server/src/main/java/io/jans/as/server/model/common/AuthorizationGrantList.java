@@ -17,6 +17,7 @@ import io.jans.as.server.model.authorize.JwtAuthorizationRequest;
 import io.jans.as.server.service.ClientService;
 import io.jans.as.server.service.GrantService;
 import io.jans.as.server.service.MetricService;
+import io.jans.as.server.service.trace.AuthenticationTraceSupport;
 import io.jans.as.server.util.TokenHashUtil;
 import io.jans.model.metric.MetricType;
 import io.jans.model.token.TokenEntity;
@@ -410,6 +411,7 @@ public class AuthorizationGrantList implements IAuthorizationGrantList {
 
                 result.setAcrValues(authMode);
                 result.setSessionDn(sessionDn);
+                result.setAuthenticationRecordId(tokenEntity.getAttributes().getAttributes().get(AuthenticationTraceSupport.AUTHENTICATION_RECORD_ID));
                 result.setClaims(claims);
 
                 if (tokenEntity.getTokenTypeEnum() != null) {

@@ -14,11 +14,12 @@ See the License for the specific language governing permissions and
 limitations under the License.
 """
 
+from main.base.shared.exceptions import BadRequestException, UnprocessableEntityError
+
 from main.extensions import BlueprintApi
 from main.v1.schema import EvaluationRequestSchema, DecisionSchema, WellKnownSchema
 from flask.views import MethodView
-from flask import request
-from main.extensions import cedarling
+from flask import request, current_app
 from main.infrastructure.services.cedarling_authzen_service import (
     CedarlingAuthzenService,
 )
@@ -27,8 +28,9 @@ from main.domain.usecases.cedarling_authorize_usecase import (
     CedarlingAuthorizeUseCase,
     CedarlingAuthorizeInputPort,
 )
+from flask_smorest import abort
 
-cedarling_service = CedarlingAuthzenService(cedarling)
+cedarling_service = CedarlingAuthzenService()
 usecase = CedarlingAuthorizeUseCase(cedarling_service)
 
 blp = BlueprintApi("Evaluate", __name__, description="AuthZen evaluation endpoint")
@@ -49,15 +51,20 @@ class Evaluation(MethodView):
             if header is not None:
                 trace_header_count += 1
                 trace_headers[name] = header
-        return usecase.execute(
-            CedarlingAuthorizeInputPort(
-                payload["subject"],
-                payload["action"],
-                payload["resource"],
-                payload["context"],
-                trace_headers if trace_header_count > 0 else None,
+        try:
+            response = usecase.execute(
+                CedarlingAuthorizeInputPort(
+                    payload["subject"],
+                    payload["action"],
+                    payload["resource"],
+                    payload["context"],
+                    trace_headers if trace_header_count > 0 else None,
+                ),
+                current_app.config["SIDECAR_EVALUATION_MODE"],
             )
-        )
+            return response
+        except (BadRequestException, UnprocessableEntityError) as error:
+            abort(error.code, message=error.message)
 
 
 @blp.route("/.well-known/authzen-configuration")

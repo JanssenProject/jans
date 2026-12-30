@@ -1,6 +1,5 @@
 import pytest
-from werkzeug.exceptions import HTTPException
-
+from main.base.shared.exceptions import BadRequestException
 from main.domain.entities.authzen import TraceCorrelation
 from main.domain.usecases.cedarling_authorize_usecase import (
     MAX_TRACE_VALUE_LENGTH,
@@ -49,14 +48,14 @@ def test_workload_headers_are_optional():
     ],
 )
 def test_execution_id_and_authority_must_come_together(headers):
-    with pytest.raises(HTTPException) as error:
+    with pytest.raises(BadRequestException) as error:
         trace_correlation_from_headers(headers)
 
     assert error.value.code == 400
 
 
 def test_rejects_values_over_lock_limit():
-    with pytest.raises(HTTPException) as error:
+    with pytest.raises(BadRequestException) as error:
         trace_correlation_from_headers(
             {
                 "Audit-Trace-ID": "x" * (MAX_TRACE_VALUE_LENGTH + 1),

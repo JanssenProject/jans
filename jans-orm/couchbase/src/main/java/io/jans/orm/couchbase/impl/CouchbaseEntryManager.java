@@ -6,6 +6,9 @@
 
 package io.jans.orm.couchbase.impl;
 
+import java.util.Collections;
+import java.util.function.Predicate;
+import java.util.Optional;
 import java.io.Serializable;
 import java.util.ArrayList;
 import java.util.Date;
@@ -154,6 +157,13 @@ public class CouchbaseEntryManager extends BaseEntryManager<CouchbaseOperationSe
                         new AttributeData(OBJECT_CLASS, objectClasses, false), new AttributeData(OBJECT_CLASS, objectClassesFromDb, false)));
             }
         }
+    }
+
+    @Override
+    public <T> Optional<Boolean> removeIf(String dn, Class<T> type, Predicate<T> matches) {
+        String key = toCouchbaseKey(dn).getKey();
+        return Optional.of(getOperationService().deleteIf(key, doc -> matches.test(
+                createEntities(type, Collections.singletonMap(dn, getAttributeDataList(doc))).get(0))));
     }
 
     @Override

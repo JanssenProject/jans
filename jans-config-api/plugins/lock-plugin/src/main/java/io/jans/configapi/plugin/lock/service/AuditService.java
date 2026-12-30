@@ -34,6 +34,7 @@ public class AuditService {
     Logger logger;
     
 
+    private static final String CREATION_DATE = "creationDate";
     public static final String EVENT_TIME = "eventTime";
     public static final String REQUEST_ID = "jansRequestId";
     public static final String POLICY_STORE_ID = "jansPolicyStoreId";
@@ -153,14 +154,16 @@ public class AuditService {
 
         String baseDn = getDnForTelemetryEntry(null);
         
-        Filter eventStartDateFilter = Filter.createGreaterOrEqualFilter(EVENT_TIME, persistenceEntryManager.encodeTime(baseDn, eventStartDate));
-        Filter eventEndDateFilter = Filter.createLessOrEqualFilter(EVENT_TIME, persistenceEntryManager.encodeTime(baseDn, eventEndDate));
-        
-        Filter searchFilter = Filter.createANDFilter(eventStartDateFilter, eventEndDateFilter);
+        Filter searchFilter = telemetryRangeFilter(persistenceEntryManager.encodeTime(baseDn, eventStartDate),
+                persistenceEntryManager.encodeTime(baseDn, eventEndDate));
 
         logger.debug("Search TelemetryEntrys with searchFilter: {}", searchFilter);
-		return persistenceEntryManager.findEntries(baseDn, TelemetryEntry.class, searchFilter,
-                sizeLimit);
+        return persistenceEntryManager.findEntries(baseDn, TelemetryEntry.class, searchFilter, sizeLimit);
+    }
+
+    static Filter telemetryRangeFilter(String start, String end) {
+        return Filter.createANDFilter(Filter.createGreaterOrEqualFilter(CREATION_DATE, start),
+                Filter.createLessOrEqualFilter(CREATION_DATE, end));
     }
 
     public TelemetryEntry getTelemetryEntryByDn(String dn) {

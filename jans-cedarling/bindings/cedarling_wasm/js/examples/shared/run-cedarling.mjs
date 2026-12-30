@@ -8,7 +8,7 @@ const principal = {
   cedar_entity_mapping: { entity_type: "Example::User", id: "alice" },
 };
 
-function unsignedItem(documentId) {
+function documentItem(documentId) {
   return {
     action: 'Example::Action::"Read"',
     resource: {
@@ -124,19 +124,16 @@ export async function runCedarling(
     report("Initialization", "Cedarling initialized", true);
 
     // Generated authorization methods accept their request as JSON text.
-    const authorizeUnsigned = async (label, documentId) =>
+    const authorizeDocument = async (label, documentId) =>
       reportJson(
-        "Unsigned authorization",
+        "Authorization",
         label,
-        cedarling.authorizeUnsigned(
-          JSON.stringify({ principal, ...unsignedItem(documentId) }),
+        cedarling.authorize(
+          JSON.stringify({ principal, ...documentItem(documentId) }),
         ),
       );
-    const unsignedAllow = await authorizeUnsigned(
-      "Allowed document",
-      "document-1",
-    );
-    await authorizeUnsigned("Denied document", "document-2");
+    const allowed = await authorizeDocument("Allowed document", "document-1");
+    await authorizeDocument("Denied document", "document-2");
 
     const tokens = createTestTokens();
     const authorizeMultiIssuer = async (label, selectedTokens, orgId) =>
@@ -155,15 +152,15 @@ export async function runCedarling(
     await authorizeMultiIssuer("Dolphin token only", [tokens[1]], "example");
 
     // Batch wrappers own their item wrappers, so copy each result before free().
-    const unsignedBatch = consumeBatch(
-      await cedarling.authorizeUnsignedBatch(
+    const documentBatch = consumeBatch(
+      await cedarling.authorizeBatch(
         JSON.stringify({
           principal,
-          items: [unsignedItem("document-1"), unsignedItem("document-2")],
+          items: [documentItem("document-1"), documentItem("document-2")],
         }),
       ),
     );
-    reportBatch("Unsigned", unsignedBatch);
+    reportBatch("Authorization", documentBatch);
 
     const multiIssuerBatch = consumeBatch(
       await cedarling.authorizeMultiIssuerBatch(
@@ -175,7 +172,7 @@ export async function runCedarling(
     );
     reportBatch("Multi-issuer", multiIssuerBatch);
 
-    const policyIds = unsignedAllow.response.diagnostics.reason;
+    const policyIds = allowed.response.diagnostics.reason;
     reportAll("Policy annotations", [
       ["Merged annotations", cedarling.annotationsMap(policyIds)],
       [
@@ -229,14 +226,11 @@ export async function runCedarling(
       ["Decision logs", cedarling.getLogsByTag("Decision")],
       [
         "Logs for allowed request",
-        cedarling.getLogsByRequestId(unsignedAllow.request_id),
+        cedarling.getLogsByRequestId(allowed.request_id),
       ],
       [
         "Decision logs for allowed request",
-        cedarling.getLogsByRequestIdAndTag(
-          unsignedAllow.request_id,
-          "Decision",
-        ),
+        cedarling.getLogsByRequestIdAndTag(allowed.request_id, "Decision"),
       ],
     ]);
     // popLogs() returns and removes all retained in-memory log entries.

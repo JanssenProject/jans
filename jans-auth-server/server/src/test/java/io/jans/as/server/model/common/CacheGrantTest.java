@@ -27,9 +27,10 @@ public class CacheGrantTest {
 
     @Test
     @SuppressWarnings("unchecked")
-    public void asCodeGrant_whenRedirectUriIsSet_shouldRestoreRedirectUri() {
+    public void asCodeGrant_restoresRedirectUriAndAuthenticationRecordId() {
         final AuthorizationGrant source = mock(AuthorizationGrant.class);
         when(source.getRedirectUri()).thenReturn(REDIRECT_URI);
+        when(source.getAuthenticationRecordId()).thenReturn("first-record");
         when(source.getAuthorizationCode()).thenReturn(new AuthorizationCode(60));
         final CacheGrant cacheGrant = new CacheGrant(source, new AppConfiguration());
 
@@ -42,6 +43,7 @@ public class CacheGrantTest {
         cacheGrant.asCodeGrant(grantInstance);
 
         verify(codeGrant).setRedirectUri(REDIRECT_URI);
+        verify(codeGrant).setAuthenticationRecordId("first-record");
     }
 
     @Test

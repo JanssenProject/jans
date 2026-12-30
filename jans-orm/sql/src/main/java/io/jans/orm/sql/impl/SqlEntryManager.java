@@ -121,6 +121,21 @@ public class SqlEntryManager extends BaseEntryManager<SqlOperationService> imple
     }
 
     @Override
+    public boolean mergeIfUnexpired(Object entry, String expirationAttribute) {
+        Class<?> type = entry.getClass();
+        checkEntryClass(type, false);
+        String dn = getDNValue(entry, type).toString();
+        String objectClass = getBaseObjectClassForDataOperation(getObjectClasses(entry, type));
+        try {
+            return getOperationService().updateEntryIfUnexpired(toSQLKey(dn).getKey(), objectClass,
+                    buildSqlModifications(objectClass, prepareForceUpdate(entry, dn)),
+                    toInternalAttribute(objectClass, expirationAttribute));
+        } catch (Exception ex) {
+            throw new EntryPersistenceException(String.format(MESSAGE_FAILED_TO_UPDATE_ENTRY, dn), ex);
+        }
+    }
+
+    @Override
     public Void merge(Object entry) {
         Class<?> entryClass = entry.getClass();
         checkEntryClass(entryClass, true);

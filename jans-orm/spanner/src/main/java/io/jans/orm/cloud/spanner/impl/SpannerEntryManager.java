@@ -6,6 +6,9 @@
 
 package io.jans.orm.cloud.spanner.impl;
 
+import java.util.Collections;
+import java.util.function.Predicate;
+import java.util.Optional;
 import java.io.Serializable;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
@@ -161,6 +164,14 @@ public class SpannerEntryManager extends BaseEntryManager<SpannerOperationServic
             	throw new UnsupportedOperationException(String.format("It's not possible to change objectClasses of already persisted entry! Entry is invalid: '%s'", entry));
             }
         }
+    }
+
+    @Override
+    public <T> Optional<Boolean> removeIf(String dn, Class<T> type, Predicate<T> matches) {
+        String key = toSQLKey(dn).getKey();
+        String objectClass = getBaseObjectClass(getTypeObjectClasses(type));
+        return Optional.of(getOperationService().deleteIf(key, objectClass, attributes -> matches.test(
+                createEntities(type, Collections.singletonMap(dn, attributes)).get(0))));
     }
 
     @Override

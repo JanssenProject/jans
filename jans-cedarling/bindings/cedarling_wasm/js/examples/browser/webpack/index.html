@@ -10,8 +10,8 @@
       <header>
         <h1>Cedarling services</h1>
         <p>
-          Run authorization and inspect raw Cedarling results. Validation
-          warnings are expected only for these offline test tokens.
+          Inspect authorization results and logs. The service example uses
+          offline tokens with JWT validation disabled.
         </p>
         <p>
           <a
@@ -25,6 +25,11 @@
           >
         </p>
         <button id="authorize" type="button">Run Cedarling example</button>
+        <button id="trace" type="button">Run TRACE example</button>
+        <p>
+          TRACE uses an in-memory mock Lock Server and temporary test keys. No
+          records are sent to a deployed server.
+        </p>
         <p id="result" aria-live="polite">Ready</p>
       </header>
       <div id="results"></div>
