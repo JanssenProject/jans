@@ -413,6 +413,24 @@ public abstract class TraceStoreContractTest {
 	}
 
 	@Test
+	void testFindRecordsByPolicy_combinesProducerEventAndPolicyBeforePaging() throws Exception {
+		PolicyRef policy = new PolicyRef("store-1", "1.0.0", "sha256:" + "1".repeat(64));
+		store.insertRecord(withPolicy(newRecord("app2", "record-1", "authority", "exec", 1, 1), policy));
+		store.insertRecord(newRecord("app1", "record-2", "authority", "exec", 1, 2));
+		store.insertRecord(withPolicy(newRecord("app1", "record-3", "authority", "exec", 2, 3), policy));
+
+		PolicyRecordQuery producer = new PolicyRecordQuery(null, null, null, "app1", null, null, null);
+		assertEquals(Arrays.asList("record-2", "record-3"),
+				recordIds(store.findRecordsByPolicy(DOMAIN, producer, 0, 10)));
+		PolicyRecordQuery combined = new PolicyRecordQuery("store-1", null, null, "app1",
+				TraceConstants.EVENT_KIND_CAPABILITY_INVOKED, null, null);
+		assertEquals(Arrays.asList("record-3"), recordIds(store.findRecordsByPolicy(DOMAIN, combined, 0, 1)));
+		PolicyRecordQuery otherKind = new PolicyRecordQuery(null, null, null, "app1",
+				TraceConstants.EVENT_KIND_AUTHORIZATION_DECISION, null, null);
+		assertTrue(store.findRecordsByPolicy(DOMAIN, otherKind, 0, 10).isEmpty());
+	}
+
+	@Test
 	void testFindRecordsByPolicy_filtersByReleaseAndReceivedRange() throws Exception {
 		String hash1 = "sha256:" + "1".repeat(64);
 		String hash2 = "sha256:" + "2".repeat(64);
@@ -962,6 +980,9 @@ public abstract class TraceStoreContractTest {
 				new PolicyRecordQuery(RETENTION_POLICY.getPolicyStoreId(), null, null, null, null), 0, 10).isEmpty());
 		assertTrue(store.findRecordsByPolicy(DOMAIN,
 				new PolicyRecordQuery(null, null, RETENTION_POLICY.getBundleHash(), null, null), 0, 10).isEmpty());
+		PolicyRecordQuery producer = new PolicyRecordQuery(null, null, null,
+				live.getIdentity().getProducerId(), null, null, null);
+		assertTrue(store.findRecordsByPolicy(DOMAIN, producer, 0, 10).isEmpty());
 		assertTrue(store.findRecordsByToken(DOMAIN, token).isEmpty());
 	}
 

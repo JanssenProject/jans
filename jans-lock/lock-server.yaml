@@ -1142,9 +1142,9 @@ paths:
       - Lock - Audit Trace
   /api/v1/audit/trace/records:
     get:
-      description: "Records whose trace.policy names the given policy store id, version\
-        \ or bundle hash, optionally within a receipt time range, ordered by receipt\
-        \ sequence"
+      description: "Supply at least one nonblank producer_id, policy_store_id, or\
+        \ bundle_hash. Lock combines all filters with AND within the caller's evidence\
+        \ domain before pagination. Results follow receipt sequence order."
       operationId: searchRecords
       parameters:
       - description: trace.policy.policy_store_id to match
@@ -1160,6 +1160,16 @@ paths:
       - description: trace.policy.bundle_hash to match
         in: query
         name: bundle_hash
+        schema:
+          type: string
+      - description: Registered producer ID to match
+        in: query
+        name: producer_id
+        schema:
+          type: string
+      - description: "Event kind to match, such as AUTHORIZATION_DECISION"
+        in: query
+        name: event_kind
         schema:
           type: string
       - description: "Earliest received_at, RFC 3339, inclusive"
@@ -1231,7 +1241,7 @@ paths:
       security:
       - oauth2:
         - https://jans.io/oauth/lock/trace.readonly
-      summary: Search TRACE records by policy store release
+      summary: Search TRACE records
       tags:
       - Lock - Audit Trace
   /api/v1/audit/trace/records/{record_id}:
@@ -2589,8 +2599,8 @@ components:
           $ref: "#/components/schemas/TraceVerificationResponse"
     TraceRecordSearchResponse:
       type: object
-      description: "TRACE records matching a policy store release search, ordered\
-        \ by receipt sequence"
+      description: "TRACE records matching the search filters, ordered by receipt\
+        \ sequence"
       properties:
         ordering:
           type: string

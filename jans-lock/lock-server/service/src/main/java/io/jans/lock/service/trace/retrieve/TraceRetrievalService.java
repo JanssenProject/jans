@@ -133,7 +133,7 @@ public class TraceRetrievalService {
 	}
 
 	/**
-	 * @return the domain's records naming the queried policy store release, in receipt order; an
+	 * @return the domain's records matching the search filters in receipt order, or an
 	 *         empty list when nothing matches
 	 */
 	public List<StoredTraceRecord> findRecordsByPolicy(String domainId, PolicyRecordQuery query, int start,

@@ -66,7 +66,7 @@ public class TraceResource {
         return proxy("records", recordId, authorization, parameters);
     }
 
-    @Operation(summary = "Search TRACE records by policy store release", description = "Requires a nonblank policy_store_id or bundle_hash. Optionally filter by policy_store_version and receipt time range. Results are ordered by receipt sequence.", tags = {
+    @Operation(summary = "Search TRACE records", description = "Supply at least one nonblank producer_id, policy_store_id, or bundle_hash. Lock combines all filters with AND within the caller's evidence domain before pagination. Results follow receipt sequence order.", tags = {
             "Lock - Audit Trace" }, security = @SecurityRequirement(name = "oauth2", scopes = {
                     Constants.LOCK_TRACE_READ_ACCESS }))
     @ApiResponses(value = {
@@ -84,6 +84,8 @@ public class TraceResource {
             @Parameter(description = "trace.policy.policy_store_id to match") @QueryParam("policy_store_id") String policyStoreId,
             @Parameter(description = "Additional filter on trace.policy.policy_store_version") @QueryParam("policy_store_version") String policyStoreVersion,
             @Parameter(description = "trace.policy.bundle_hash to match") @QueryParam("bundle_hash") String bundleHash,
+            @Parameter(description = "Registered producer ID to match") @QueryParam("producer_id") String producerId,
+            @Parameter(description = "Event kind to match, such as AUTHORIZATION_DECISION") @QueryParam("event_kind") String eventKind,
             @Parameter(description = "Earliest received_at, RFC 3339, inclusive") @QueryParam("received_from") String receivedFrom,
             @Parameter(description = "Latest received_at, RFC 3339, inclusive") @QueryParam("received_to") String receivedTo,
             @Parameter(description = "Paging offset") @QueryParam("start") @DefaultValue("0") int start,
@@ -92,6 +94,8 @@ public class TraceResource {
         parameters.put("policy_store_id", policyStoreId);
         parameters.put("policy_store_version", policyStoreVersion);
         parameters.put("bundle_hash", bundleHash);
+        parameters.put("producer_id", producerId);
+        parameters.put("event_kind", eventKind);
         parameters.put("received_from", receivedFrom);
         parameters.put("received_to", receivedTo);
         parameters.put("start", Integer.toString(start));

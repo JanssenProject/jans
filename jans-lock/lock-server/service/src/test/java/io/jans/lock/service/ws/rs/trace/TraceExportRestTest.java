@@ -452,7 +452,7 @@ class TraceExportRestTest extends BaseLockServiceTest {
 
 		assertError(() -> impl.exportRecords(null, 10), 400, "invalid_request", "trace_disabled");
 		assertError(() -> impl.exportRecords("garbage", 0), 400, "invalid_request", "trace_disabled");
-		assertError(() -> impl.searchRecords("store", null, null, null, null, 0, 10), 400, "invalid_request",
+		assertError(() -> impl.searchRecords("store", null, null, null, null, null, null, 0, 10), 400, "invalid_request",
 				"trace_disabled");
 	}
 

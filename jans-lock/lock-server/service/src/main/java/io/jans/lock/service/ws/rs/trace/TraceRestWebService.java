@@ -110,7 +110,7 @@ public interface TraceRestWebService {
 	Response getRecord(@PathParam("record_id") String recordId,
 			@Parameter(description = "Disambiguate a bare record_id used by more than one producer") @QueryParam("producer_id") String producerId);
 
-	@Operation(summary = "Search TRACE records by policy store release", description = "Records whose trace.policy names the given policy store id, version or bundle hash, optionally within a receipt time range, ordered by receipt sequence", tags = {
+	@Operation(summary = "Search TRACE records", description = "Supply at least one nonblank producer_id, policy_store_id, or bundle_hash. Lock combines all filters with AND within the caller's evidence domain before pagination. Results follow receipt sequence order.", tags = {
 			"Lock - Audit Trace" }, security = @SecurityRequirement(name = "oauth2", scopes = {
 					ApiAccessConstants.LOCK_TRACE_READ_ACCESS }))
 	@ApiResponses(value = {
@@ -128,6 +128,8 @@ public interface TraceRestWebService {
 			@Parameter(description = "trace.policy.policy_store_id to match") @QueryParam("policy_store_id") String policyStoreId,
 			@Parameter(description = "trace.policy.policy_store_version to match") @QueryParam("policy_store_version") String policyStoreVersion,
 			@Parameter(description = "trace.policy.bundle_hash to match") @QueryParam("bundle_hash") String bundleHash,
+			@Parameter(description = "Registered producer ID to match") @QueryParam("producer_id") String producerId,
+			@Parameter(description = "Event kind to match, such as AUTHORIZATION_DECISION") @QueryParam("event_kind") String eventKind,
 			@Parameter(description = "Earliest received_at, RFC 3339, inclusive") @QueryParam("received_from") String receivedFrom,
 			@Parameter(description = "Latest received_at, RFC 3339, inclusive") @QueryParam("received_to") String receivedTo,
 			@Parameter(description = "Paging offset") @QueryParam("start") @DefaultValue("0") int start,

@@ -89,6 +89,8 @@ public class GrpcTraceServiceImpl extends TraceServiceGrpc.TraceServiceImplBase 
                         mapper.optionalString(request.hasPolicyStoreId(), request.getPolicyStoreId()),
                         mapper.optionalString(request.hasPolicyStoreVersion(), request.getPolicyStoreVersion()),
                         mapper.optionalString(request.hasBundleHash(), request.getBundleHash()),
+                        mapper.optionalString(request.hasProducerId(), request.getProducerId()),
+                        mapper.optionalString(request.hasEventKind(), request.getEventKind()),
                         mapper.optionalString(request.hasReceivedFrom(), request.getReceivedFrom()),
                         mapper.optionalString(request.hasReceivedTo(), request.getReceivedTo()),
                         request.hasStart() ? request.getStart() : DEFAULT_START,

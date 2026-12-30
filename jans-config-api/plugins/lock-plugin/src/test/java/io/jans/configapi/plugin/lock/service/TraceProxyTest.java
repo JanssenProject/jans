@@ -110,8 +110,10 @@ public class TraceProxyTest {
         assertEquals(query(proxy), Map.of("producer_id", "producer+id"));
         assertEquals(proxy.authorization, "Bearer caller");
 
-        resource.searchRecords("Bearer caller", "store", "v1", "hash", "start time", "end time", 7, 23).close();
+        resource.searchRecords("Bearer caller", "store", "v1", "hash", "app+1", "AUTHORIZATION_DECISION",
+                "start time", "end time", 7, 23).close();
         assertEquals(query(proxy), Map.of("policy_store_id", "store", "policy_store_version", "v1", "bundle_hash", "hash",
+                "producer_id", "app+1", "event_kind", "AUTHORIZATION_DECISION",
                 "received_from", "start time", "received_to", "end time", "start", "7", "count", "23"));
         resource.getExecution("Bearer caller", "execution/id", "authority", 2, 20).close();
         assertTrue(proxy.uri.getRawPath().endsWith("/executions/execution%2Fid"));

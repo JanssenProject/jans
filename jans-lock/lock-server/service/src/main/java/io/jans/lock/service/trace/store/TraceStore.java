@@ -48,8 +48,7 @@ import io.jans.lock.service.trace.model.TokenRef;
  * <p>A record whose content evidence retention removed ({@link StoredTraceRecord#isRemoved()}) stays a
  * row: every lookup by identity, bare record id, execution, execution authority, chain position and
  * receipt range, and {@link #countRecords}, still returns it. {@link #findRecordsByIndexKey},
- * {@link #findRecordsByPolicy} and {@link #findRecordsByToken} never return it, because the keys they
- * match on were removed with the content.
+ * {@link #findRecordsByPolicy} and {@link #findRecordsByToken} exclude records with removed content.
  *
  * @author Yuriy Movchan
  */
@@ -174,7 +173,7 @@ public interface TraceStore {
 			long toSecExclusive, IndexPosition after, int limit);
 
 	/**
-	 * @return records in the domain whose indexed {@code trace.policy} release matches
+	 * @return records in the domain that match
 	 *         {@code query}, ordered by {@code receiptSequence} ascending, paged by
 	 *         {@code start}/{@code count}
 	 */

@@ -15,9 +15,9 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 import io.swagger.v3.oas.annotations.media.Schema;
 
 /**
- * TRACE records matching a policy store release search, ordered by receipt sequence.
+ * TRACE records matching the search filters, ordered by receipt sequence.
  */
-@Schema(description = "TRACE records matching a policy store release search, ordered by receipt sequence")
+@Schema(description = "TRACE records matching the search filters, ordered by receipt sequence")
 @JsonIgnoreProperties(ignoreUnknown = true)
 public class TraceRecordSearchResponse {
 
