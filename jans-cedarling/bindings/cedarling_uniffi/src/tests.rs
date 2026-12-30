@@ -1128,14 +1128,12 @@ fn compile_policies(policy_text: &str) -> Arc<CustomPolicies> {
     Arc::new(CustomPolicies::compile("tenant-1", policy_text).expect("policies should compile"))
 }
 
-/// The store of the other tests has a schema that multi-issuer requests do not match.
-fn multi_issuer_cedarling() -> Cedarling {
+fn cedarling_with_store(path: &str) -> Cedarling {
     let raw = std::fs::read_to_string("../../bindings/cedarling_uniffi/test_files/bootstrap.json")
         .expect("bootstrap.json should be readable");
     let mut config: serde_json::Value =
         serde_json::from_str(&raw).expect("bootstrap.json should be valid JSON");
-    config["CEDARLING_POLICY_STORE_LOCAL_FN"] =
-        json!("../../test_files/policy-store-multi-issuer-test.yaml");
+    config["CEDARLING_POLICY_STORE_LOCAL_FN"] = json!(path);
     Cedarling::load_from_json(config.to_string()).expect("Cedarling should load")
 }
 
@@ -1166,7 +1164,8 @@ fn org_resource() -> Arc<EntityData> {
 /// `authorize_multi_issuer_batch`, in this order.
 fn decide(is_ok: bool, custom_policies: Option<&Arc<CustomPolicies>>) -> [bool; 4] {
     let unsigned = create_test_cedarling();
-    let multi = multi_issuer_cedarling();
+    // The store of the other tests has a schema that multi-issuer requests do not match.
+    let multi = cedarling_with_store("../../test_files/policy-store-multi-issuer-test.yaml");
     let single = unsigned
         .authorize(
             Some(batch_principal(is_ok)),
@@ -1243,6 +1242,29 @@ fn test_custom_policies_decide_on_every_authorize_method() {
         [false; 4],
         "the custom forbid should deny with every method"
     );
+}
+
+#[test]
+fn test_store_forbid_wins_over_a_custom_permit() {
+    let cedarling = cedarling_with_store("../../test_files/policy-store_forbid.yaml");
+    let permit = compile_policies(PERMIT_ALL);
+
+    for is_ok in [true, false] {
+        let result = cedarling
+            .authorize(
+                Some(batch_principal(is_ok)),
+                r#"Jans::Action::"UpdateForTestPrincipals""#.to_string(),
+                org_resource(),
+                empty_context(),
+                None,
+                Some(permit.clone()),
+            )
+            .expect("authorize should succeed");
+        assert_eq!(
+            result.decision, is_ok,
+            "the store should forbid only when is_ok is false"
+        );
+    }
 }
 
 #[test]

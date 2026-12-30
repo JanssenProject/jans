@@ -1106,13 +1106,13 @@ static uint64_t new_instance(const char* config) {
     "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJib0c4ZGZjNU1LVG4zN283Z3NkQ2V5cUw4THBXUXRnb080MW0xS1p3ZHEwIiwiY29kZSI6ImJmMTkzNGY2LTM5MDUtNDIwYS04Mjk5LTZiMmUzZmZkZGQ2ZSIsImlzcyI6Imh0dHBzOi8vdGVzdC5qYW5zLm9yZyIsInRva2VuX3R5cGUiOiJCZWFyZXIiLCJjbGllbnRfaWQiOiI1YjQ0ODdjNC04ZGIxLTQwOWQtYTY1My1mOTA3YjgwOTQwMzkiLCJhdWQiOiI1YjQ0ODdjNC04ZGIxLTQwOWQtYTY1My1mOTA3YjgwOTQwMzkiLCJhY3IiOiJiYXNpYyIsIng1dCNTMjU2IjoiIiwic2NvcGUiOlsib3BlbmlkIiwicHJvZmlsZSJdLCJvcmdfaWQiOiJzb21lX2xvbmdfaWQiLCJhdXRoX3RpbWUiOjE3MjQ4MzA3NDYsImV4cCI6NDA3MDkwODgwMCwiaWF0IjoxNzI0ODMyMjU5LCJqdGkiOiJseFRtQ1ZSRlR4T2pKZ3ZFRXBvek1RIiwibmFtZSI6IkRlZmF1bHQgQWRtaW4gVXNlciIsInN0YXR1cyI6eyJzdGF0dXNfbGlzdCI6eyJpZHgiOjIwMSwidXJpIjoiaHR0cHM6Ly90ZXN0LmphbnMub3JnL2phbnMtYXV0aC9yZXN0djEvc3RhdHVzX2xpc3QifX19.7n4vE60lisFLnEFhVwYMOPh5loyLLtPc07sCvaFI-Ik" /* gitleaks:allow */ \
     "\"}]"
 
-#define MULTI_ISSUER_CONFIG \
+#define CONFIG_WITH_STORE(FILE) \
     "{\"CEDARLING_APPLICATION_NAME\":\"TestApp\"," \
     "\"CEDARLING_JWT_SIG_VALIDATION\":\"disabled\"," \
     "\"CEDARLING_JWT_STATUS_VALIDATION\":\"disabled\"," \
     "\"CEDARLING_LOG_TYPE\":\"off\"," \
     "\"CEDARLING_POLICY_STORE_LOCAL_FN\":" \
-    "\"../../../test_files/policy-store-multi-issuer-test.yaml\"}"
+    "\"../../../test_files/" FILE "\"}"
 
 #define UPDATE "\"Jans::Action::\\\"Update\\\"\""
 
@@ -1121,7 +1121,7 @@ void test_custom_policies_decide_on_every_method(void) {
     printf("==================================================\n");
 
     uint64_t unsigned_id = new_instance(TEST_CONFIG);
-    uint64_t multi_id = new_instance(MULTI_ISSUER_CONFIG);
+    uint64_t multi_id = new_instance(CONFIG_WITH_STORE("policy-store-multi-issuer-test.yaml"));
     uint64_t permit = compile_policies(PERMIT_ALL);
     uint64_t forbid = compile_policies(FORBID_ALL);
 
@@ -1168,6 +1168,23 @@ void test_custom_policies_decide_on_every_method(void) {
     cedarling_custom_policies_free(forbid);
     cedarling_drop(unsigned_id);
     cedarling_drop(multi_id);
+}
+
+void test_store_forbid_wins_over_a_custom_permit(void) {
+    printf("\nTest: Store Forbid Wins over a Custom Permit\n");
+    printf("=============================================\n");
+
+    uint64_t instance_id = new_instance(CONFIG_WITH_STORE("policy-store_forbid.yaml"));
+    uint64_t permit = compile_policies(PERMIT_ALL);
+    authorize_with_fn authorize = cedarling_authorize_with_custom_policies;
+
+    TEST_ASSERT(decide_with(authorize, instance_id, permit, UNSIGNED_REQUEST("true", "")) == 1,
+                "The custom permit allows what the store does not forbid");
+    TEST_ASSERT(decide_with(authorize, instance_id, permit, UNSIGNED_REQUEST("false", "")) == 0,
+                "The store's forbid wins over the custom permit");
+
+    cedarling_custom_policies_free(permit);
+    cedarling_drop(instance_id);
 }
 
 void test_custom_policies_unknown_id(void) {
@@ -1307,6 +1324,8 @@ void test_cleanup_frees_custom_policies(void) {
      test_instance_lifecycle();
 
     test_custom_policies_decide_on_every_method();
+
+    test_store_forbid_wins_over_a_custom_permit();
 
     test_custom_policies_unknown_id();
 

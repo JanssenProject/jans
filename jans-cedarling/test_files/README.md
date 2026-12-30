@@ -20,6 +20,7 @@ YAML remains supported for test suites. These fixtures are used across unit and 
 1. `policy-store_ok.yaml`: The default "everything is fine" fixture - used in multiple tests.
 1. `policy-store_ok_2.yaml`: Simplified fixture for `authorize_unsigned` tests using `TestPrincipal1/2/3` entities.
 1. `policy-store_no_trusted_issuers.yaml`: Like `policy-store_ok_2.yaml` but without trusted issuers (for unsigned-only tests).
+1. `policy-store_forbid.yaml`: Only a `forbid`, for principals that are not ok. The bindings use it to check that a store `forbid` wins over a custom `permit`.
 1. `policy-store_policy_err_base64.yaml`: contains broken base64 encoded policy.
 1. `policy-store_policy_err_broken_utf8.yaml`: contains broken UTF8 policy base64 string.
 1. `policy-store_policy_err_broken_policy.yaml`: contains broken policy (should be error on compilation policy).

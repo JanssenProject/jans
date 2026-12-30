@@ -46,10 +46,14 @@ public class CustomPoliciesTest {
     }
 
     private CedarlingAdapter load(String basePath) throws Exception {
+        return load(basePath, basePath + "policy-store");
+    }
+
+    private CedarlingAdapter load(String basePath, String store) throws Exception {
         ObjectNode bootstrap =
                 (ObjectNode) mapper.readTree(AppUtils.readFile(basePath + "bootstrap.json"));
         bootstrap.put("CEDARLING_POLICY_STORE_LOCAL_FN",
-                new File(basePath + "policy-store").getCanonicalPath());
+                new File(store).getCanonicalPath());
         CedarlingAdapter loaded = new CedarlingAdapter();
         loaded.loadFromJson(bootstrap.toString());
         return loaded;
@@ -124,6 +128,32 @@ public class CustomPoliciesTest {
         try (CustomPolicies forbid = CustomPolicies.Companion.compile("tenant-1", FORBID)) {
             assertEquals(multiIssuerDecisions(forbid), Collections.nCopies(2, false),
                     "the custom forbid should deny");
+        }
+    }
+
+    @Test
+    public void storeForbidWinsOverACustomPermit() throws Exception {
+        adapter = load(UNSIGNED_PATH, "../../test_files/policy-store_forbid.yaml");
+        JSONObject resource = new JSONObject()
+                .put("cedar_entity_mapping",
+                        Map.of("entity_type", "Jans::Issue", "id", "1"))
+                .put("org_id", "some_long_id")
+                .put("country", "US");
+
+        try (CustomPolicies permit = CustomPolicies.Companion.compile("tenant-1", PERMIT)) {
+            for (boolean isOk : new boolean[] {true, false}) {
+                String principal = new JSONObject()
+                        .put("cedar_entity_mapping",
+                                Map.of("entity_type", "Jans::TestPrincipal1", "id", "1"))
+                        .put("is_ok", isOk)
+                        .toString();
+                assertEquals(
+                        adapter.authorize(principal,
+                                "Jans::Action::\"UpdateForTestPrincipals\"",
+                                resource, null, null, permit).getDecision(),
+                        isOk,
+                        "the store should forbid only when is_ok is false");
+            }
         }
     }
 

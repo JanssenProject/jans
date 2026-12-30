@@ -6,7 +6,6 @@
 """`CustomPolicies` are compiled once and decide together with the store's policies."""
 
 from os.path import join
-from pathlib import Path
 
 import pytest
 
@@ -68,7 +67,7 @@ def test_one_handle_decides_several_requests_and_a_batch():
     for _ in range(2):
         result = instance.authorize(_unsigned(False, permit))
         assert result.is_allowed(), "the custom permit should allow each request"
-        assert set(result.response.diagnostics.reason) == {"tenant-1/allow"}, (
+        assert set(result.response().diagnostics.reason) == {"tenant-1/allow"}, (
             "the custom policy should be the reason"
         )
 
@@ -81,23 +80,13 @@ def test_one_handle_decides_several_requests_and_a_batch():
     assert decisions == [True, True], "the custom permit should allow every batch item"
 
 
-def test_store_forbid_wins_over_a_custom_permit(tmp_path):
-    permit = '''permit(
-                principal,
-                action in [Jans::Action::"OpenPublicIssue"]'''
-    store = Path(UNSIGNED_POLICY_STORE).read_text()
-    assert permit in store, "the store should have the permit to turn into a forbid"
-    path = tmp_path / "store.yaml"
-    path.write_text(store.replace(permit, permit.replace("permit", "forbid")))
-    instance = Cedarling(load_bootstrap_config(str(path)))
+def test_store_forbid_wins_over_a_custom_permit():
+    instance = Cedarling(load_bootstrap_config(join(TEST_FILES_PATH, "policy-store_forbid.yaml")))
+    permit = CustomPolicies.compile("tenant-1", PERMIT)
 
-    request = RequestUnsigned(
-        action='Jans::Action::"OpenPublicIssue"',
-        context={},
-        resource=RESOURCE,
-        custom_policies=CustomPolicies.compile("tenant-1", PERMIT),
-    )
-    assert not instance.authorize(request).is_allowed(), "the store's forbid should win"
+    for is_ok in (True, False):
+        result = instance.authorize(_unsigned(is_ok, permit))
+        assert result.is_allowed() == is_ok, f"the store forbids only is_ok=False, not {is_ok}"
 
 
 def test_custom_forbid_denies_on_every_authorize_method():

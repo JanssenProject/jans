@@ -71,6 +71,29 @@ func TestCustomPoliciesHandleIsReusable(t *testing.T) {
 	}
 }
 
+func TestStoreForbidWinsOverACustomPermit(t *testing.T) {
+	config, err := loadTestConfig(func(conf map[string]any) {
+		conf["CEDARLING_POLICY_STORE_LOCAL_FN"] = "../../test_files/policy-store_forbid.yaml"
+	})
+	if err != nil {
+		t.Fatalf("Failed to load test config: %v", err)
+	}
+	instance, err := NewCedarling(config)
+	if err != nil {
+		t.Fatalf("Failed to create Cedarling instance: %v", err)
+	}
+	defer instance.ShutDown()
+	permit := compilePolicies(t, permitAll)
+
+	for _, isOk := range []bool{true, false} {
+		result, err := instance.Authorize(unsignedRequest(isOk, permit))
+		if err != nil || result.Decision != isOk {
+			t.Errorf("the store should forbid only when is_ok is false, got %v, %v for %v",
+				result.Decision, err, isOk)
+		}
+	}
+}
+
 func TestCustomForbidDeniesOnEveryAuthorizeMethod(t *testing.T) {
 	unsigned := unsignedInstance(t)
 	multiIssuer, err := NewCedarling(getMultiIssuerConfig())

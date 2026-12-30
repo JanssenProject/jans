@@ -2548,6 +2548,33 @@ async fn test_custom_policies_handle_is_reusable() {
 }
 
 #[wasm_bindgen_test]
+async fn test_store_forbid_wins_over_a_custom_permit() {
+    let mut config = NO_ISSUERS_BOOTSTRAP_CONFIG.clone();
+    config["CEDARLING_POLICY_STORE_LOCAL"] =
+        json!(include_str!("../../../test_files/policy-store_forbid.yaml"));
+    let config = serde_wasm_bindgen::to_value(&config).expect("config should convert to JsValue");
+    let instance = init(
+        Object::from_entries(&config)
+            .expect("config should convert to an object")
+            .into(),
+    )
+    .await
+    .expect("Cedarling should load");
+    let permit = js_policies(PERMIT_ALL);
+
+    for is_ok in [true, false] {
+        let result = instance
+            .authorize(&request_json_with_is_ok(is_ok), as_argument(&permit))
+            .await
+            .expect("authorize should succeed");
+        assert_eq!(
+            result.decision, is_ok,
+            "the store should forbid only when is_ok is false"
+        );
+    }
+}
+
+#[wasm_bindgen_test]
 async fn test_custom_forbid_denies_on_every_authorize_method() {
     let unsigned = no_issuers_instance().await;
     let config = serde_wasm_bindgen::to_value(&*MULTI_ISSUER_BOOTSTRAP_CONFIG)
