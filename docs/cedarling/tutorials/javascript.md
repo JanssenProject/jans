@@ -317,6 +317,30 @@ const batch = await cedarling.authorizeMultiIssuerBatch(JSON.stringify({
 batch.free();
 ```
 
+## Custom policies
+
+To add policies to one request (say, the rules of one tenant), compile them once and pass the handle as the second argument. You can reuse a handle across requests.
+
+```js
+import { CustomPolicies } from "@janssenproject/cedarling_wasm";
+
+const policies = CustomPolicies.compile("tenant-42", policyText);
+const result = await cedarling.authorize(JSON.stringify(request), policies);
+
+// When the tenant's text changes, after the calls that use the handle settle:
+policies.free();
+```
+
+The `authorize`, `authorizeBatch`, `authorizeMultiIssuer` and `authorizeMultiIssuerBatch` methods accept the handle. They reject the request if you already freed the handle, or if the argument is not a handle. They ignore a `custom_policies` member in the request JSON, so pass the handle as an argument.
+
+Compile after `init()`, and again when a tenant's text changes, not per request: compiling blocks the event loop. If compiling fails, do not continue without the tenant's policies: a `forbid` in them would not apply.
+
+`compile` throws an `Error` with a `code`: `InvalidSetId`, `Parse`, `NoPolicies`, `TemplateNotSupported`, `InvalidPolicyId` or `DuplicatePolicyId`. The rejected id is in `set_id` for `InvalidSetId`, and in `id` for the last two and `TemplateNotSupported`.
+
+The annotation methods of `Cedarling` do not return the annotations of custom policies. The handle has methods of the same name for them.
+
+See [Custom policies per request](../reference/cedarling-authz.md#custom-policies-per-request) for the rules.
+
 ## Trusted issuer readiness
 
 Run these checks after initialization in `signed.mjs`. If Acme or Dolphin

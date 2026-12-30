@@ -340,6 +340,23 @@ for (const item of batch.results) {
 A valid denial has `is_ok === true` and a false decision. A per-item build error
 has `is_ok === false`. The returned `batch_id` correlates the batch's decision logs.
 
+#### Custom Policies
+
+To add policies to one request (say, the rules of one tenant), compile them once and pass the handle as the second argument. You can reuse a handle across requests.
+
+```ts
+import { CustomPolicies } from "@janssenproject/cedarling_wasm";
+
+const policies = CustomPolicies.compile("tenant-42", policyText);
+const result = await cedarling.authorize(JSON.stringify(request), policies);
+
+// When the tenant's text changes, after the calls that use the handle settle:
+policies.free();
+```
+
+See the [JavaScript tutorial](https://docs.jans.io/nightly/cedarling/tutorials/javascript/#custom-policies)
+for the error codes, and when to compile and free a handle.
+
 ### TRACE decision records
 
 Enable TRACE to queue decision records for signing and delivery to Lock Server. Include `options.trace` in each request that needs a record. Signing, batching, and transport run in Rust. The JavaScript wrapper forwards the configuration and request unchanged.

@@ -5,9 +5,16 @@ import {
   testTokens,
 } from "./fixtures/multi-issuer.mjs";
 
-async function assertDecision(cedarling, tokens, orgId, expected) {
+async function assertDecision(
+  cedarling,
+  tokens,
+  orgId,
+  expected,
+  customPolicies,
+) {
   const result = await cedarling.authorizeMultiIssuer(
     multiIssuerRequest(tokens, orgId),
+    customPolicies,
   );
   try {
     if (
@@ -39,6 +46,20 @@ export const multiIssuerCases = {
     assertDecision(cedarling, [tokens[0]], "example", false),
   "Dolphin token only denies": (cedarling, tokens) =>
     assertDecision(cedarling, [tokens[1]], "example", false),
+  "custom forbid denies until omitted": async (
+    cedarling,
+    tokens,
+    CustomPolicies,
+  ) => {
+    const forbid = CustomPolicies.compile(
+      "tenant-1",
+      "forbid(principal, action, resource);",
+    );
+    await assertDecision(cedarling, tokens, "example", false, forbid);
+    await assertDecision(cedarling, tokens, "example", false, forbid);
+    forbid.free();
+    await assertDecision(cedarling, tokens, "example", true);
+  },
   "empty tokens reject": async (cedarling) => {
     let rejection;
     try {
@@ -60,17 +81,20 @@ export const multiIssuerCases = {
   },
 };
 
-export async function runMultiIssuerTest(initFromArchiveBytes, name, archive) {
+export async function runMultiIssuerTest(entry, name, archive) {
   const scenario = multiIssuerCases[name];
   if (!Object.hasOwn(multiIssuerCases, name))
     throw new Error(`Unknown multi-issuer test: ${name}`);
   const tokens = await testTokens();
-  const cedarling = await initFromArchiveBytes(multiIssuerConfig, archive);
+  const cedarling = await entry.initFromArchiveBytes(
+    multiIssuerConfig,
+    archive,
+  );
   try {
     if (typeof cedarling.authorizeMultiIssuer !== "function") {
       throw new Error("Installed client omitted authorizeMultiIssuer");
     }
-    await scenario(cedarling, tokens);
+    await scenario(cedarling, tokens, entry.CustomPolicies);
   } finally {
     try {
       await cedarling.shutDown();
