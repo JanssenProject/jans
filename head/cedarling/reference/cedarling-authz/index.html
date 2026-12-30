@@ -1064,10 +1064,32 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#request-fields" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Request fields
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#example-usage" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
         Example Usage
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#result" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Result
       </span>
     </span>
   </a>
@@ -1101,6 +1123,17 @@
     <span class="md-ellipsis">
       <span class="md-typeset">
         Error Handling
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#custom-tokens-without-jwts" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Custom tokens without JWTs
       </span>
     </span>
   </a>
@@ -1162,6 +1195,28 @@
   
     <nav class="md-nav" aria-label="Authorization (authorize)">
       <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#result_1" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Result
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#error-handling_1" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Error handling
+      </span>
+    </span>
+  </a>
+  
+</li>
         
           <li class="md-nav__item">
   <a href="#optional-principal-and-partial-evaluation" class="md-nav__link">
@@ -1872,10 +1927,32 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#request-fields" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Request fields
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#example-usage" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
         Example Usage
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#result" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Result
       </span>
     </span>
   </a>
@@ -1909,6 +1986,17 @@
     <span class="md-ellipsis">
       <span class="md-typeset">
         Error Handling
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#custom-tokens-without-jwts" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Custom tokens without JWTs
       </span>
     </span>
   </a>
@@ -1970,6 +2058,28 @@
   
     <nav class="md-nav" aria-label="Authorization (authorize)">
       <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#result_1" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Result
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#error-handling_1" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Error handling
+      </span>
+    </span>
+  </a>
+  
+</li>
         
           <li class="md-nav__item">
   <a href="#optional-principal-and-partial-evaluation" class="md-nav__link">
@@ -2310,8 +2420,8 @@ other conditions are ABAC.</p>
 <tbody>
 <tr>
 <td><strong>When to use</strong></td>
-<td>You have JWT tokens from trusted IDPs and want Cedarling to verify them</td>
-<td>Your app knows the principal: it authenticates callers itself, or the principal is a workload, agent, device, or service without a token</td>
+<td>Your app provides JWTs or custom non-JWT tokens for authorization</td>
+<td>Your app has already established the principal's identity and provides entity data directly</td>
 </tr>
 <tr>
 <td><strong>JWT validation</strong></td>
@@ -2320,8 +2430,8 @@ other conditions are ABAC.</p>
 </tr>
 <tr>
 <td><strong>Principal source</strong></td>
-<td>None — validated tokens become entities in <code>context.tokens</code></td>
-<td>Supplied directly by the application</td>
+<td>No explicit principal. Validated tokens become entities in <code>context.tokens</code>.</td>
+<td>Supplied by the app, or omitted for partial evaluation</td>
 </tr>
 <tr>
 <td><strong>Typical scenarios</strong></td>
@@ -2340,7 +2450,7 @@ other conditions are ABAC.</p>
 </tr>
 </tbody>
 </table>
-<p>The <code>authorize_multi_issuer</code> method makes authorization decisions based on JWTs from more than one issuer in one request.</p>
+<p>The <code>authorize_multi_issuer</code> method makes authorization decisions using tokens from one or more issuers. It supports JWTs and custom non-JWT tokens.</p>
 <p>This method does <strong>not</strong> use a principal entity. Policies read identity data from token claims placed in the context. Each validated token becomes a Cedar entity accessible via <code>context.tokens.{issuer_name}_{token_type}</code>.</p>
 <p>The OIDC <a href="https://openid.net/specs/openid-connect-core-1_0.html#IDToken"><code>id_token</code></a> JWT
 represents a Person authentication event. The
@@ -2386,24 +2496,28 @@ business-specific claims to the access token for policy evaluation.</p>
 <li><strong>Token Input</strong>: Developers provide an array of <code>TokenInput</code> objects, each containing:</li>
 <li><code>mapping</code>: The Cedar entity type (e.g., "Jans::Access_Token", "Acme::DolphinToken")</li>
 <li>
-<p><code>payload</code>: The JWT token string</p>
+<p><code>payload</code>: The JWT token string, or the raw payload of a <a href="#custom-tokens-without-jwts">custom (non-JWT) token</a></p>
 </li>
 <li>
-<p><strong>Token Validation</strong>: Each token is validated using the existing Cedarling JWT validation capabilities:</p>
+<p><strong>Token Validation</strong>: Cedarling selects the processing path based on the token's <code>mapping</code> in the policy store:</p>
 </li>
-<li>Signature verification</li>
-<li>Expiration and time-based validation</li>
-<li>Status list validation (if configured)</li>
+<li>JWTs: Cedarling validates tokens according to the configured <a href=".././cedarling-jwt-validation/">JWT validation</a> requirements.</li>
 <li>
-<p>Only tokens from trusted issuers are processed</p>
+<p>Custom tokens: A registered <code>CustomTokenProcessor</code> validates the payload and returns claims for entity construction.</p>
 </li>
 <li>
-<p><strong>Entity Creation</strong>: Each valid token becomes a Cedar entity with:</p>
-</li>
-<li>Token metadata (type, jti, issuer, exp, validated_at)</li>
-<li>JWT claims stored as entity tags</li>
-<li>
-<p>All claims stored as Sets of strings by default for consistency</p>
+<p><strong>Entity Creation</strong>: Cedarling constructs a Cedar entity for each
+   token that passes processing.</p>
+<ul>
+<li>Cedarling stores metadata for each token in the attributes <code>token_type</code>,
+  <code>jti</code>, <code>iss</code>, <code>exp</code>, and <code>validated_at</code>, where applicable.</li>
+<li>For JWTs, <code>iss</code> references the issuer's <code>TrustedIssuer</code> entity.
+  For custom tokens, <code>iss</code> is the lowercased issuer name as a string.</li>
+<li>Cedarling stores JWT claims other than <code>iss</code>, <code>jti</code>, and <code>exp</code> as
+  entity tags of type <code>Set&lt;String&gt;</code>.</li>
+</ul>
+<p>See <a href=".././cedarling-entities/#token-entities">Token Entities</a>
+for attribute mapping and tag access.</p>
 </li>
 <li>
 <p><strong>Context Building</strong>: Valid tokens are organized into a <code>tokens</code> collection with predictable naming:</p>
@@ -2411,12 +2525,52 @@ business-specific claims to the access token for policy evaluation.</p>
 <li>Field naming: <code>{issuer_name}_{token_type}</code></li>
 <li>Example: <code>context.tokens.acme_access_token</code>, <code>context.tokens.google_id_token</code></li>
 <li>
-<p>Issuer name comes from trusted issuer metadata or JWT iss claim</p>
+<p>The issuer name comes from the policy store entry that declares the mapping,
+      not from the token's <code>iss</code> claim (see <a href="#token-collection-naming-convention">Naming token fields</a>).</p>
 </li>
 <li>
 <p><strong>Policy Evaluation</strong>: Policies evaluate based on token entities in context without requiring a principal</p>
 </li>
 </ol>
+<h3 id="request-fields">Request fields<a class="headerlink" href="#request-fields" title="Permanent link">#</a></h3>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Required</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>tokens</code></td>
+<td>yes</td>
+<td>Array of <code>TokenInput</code> objects (<code>mapping</code>, <code>payload</code>). Must not be empty.</td>
+</tr>
+<tr>
+<td><code>resource</code></td>
+<td>yes</td>
+<td>Resource entity, as <code>cedar_entity_mapping</code> plus attributes.</td>
+</tr>
+<tr>
+<td><code>action</code></td>
+<td>yes</td>
+<td>Cedar action UID, for example <code>Jans::Action::"Read"</code>.</td>
+</tr>
+<tr>
+<td><code>context</code></td>
+<td>no</td>
+<td>Accepts a JSON object or <code>null</code>. Cedarling uses an empty object if the field is omitted or set to <code>null</code>. Other values fail validation.</td>
+</tr>
+<tr>
+<td><code>options</code></td>
+<td>no</td>
+<td>Per-call metadata such as the <a href="#authorize-options-and-trace-context">TRACE context</a>.</td>
+</tr>
+</tbody>
+</table>
+<p>Cedarling drops tokens whose <code>mapping</code> or <code>payload</code> is empty or consists entirely of whitespace.
+When authorization returns a result, Cedarling reports these tokens as <code>invalid_input</code> in <code>dropped_tokens</code>.</p>
 <h3 id="example-usage">Example Usage<a class="headerlink" href="#example-usage" title="Permanent link">#</a></h3>
 <div class="highlight"><pre><span></span><code><span class="kd">const</span><span class="w"> </span><span class="nx">bootstrap_config</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{...};</span>
 <span class="kd">const</span><span class="w"> </span><span class="nx">cedarling</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">await</span><span class="w"> </span><span class="nx">init</span><span class="p">(</span><span class="nx">bootstrap_config</span><span class="p">);</span>
@@ -2465,6 +2619,42 @@ business-specific claims to the access token for policy evaluation.</p>
 <span class="w">  </span><span class="nx">console</span><span class="p">.</span><span class="nx">log</span><span class="p">(</span><span class="s2">&quot;Access denied&quot;</span><span class="p">);</span>
 <span class="p">}</span>
 </code></pre></div>
+<h3 id="result">Result<a class="headerlink" href="#result" title="Permanent link">#</a></h3>
+<p>The multi-issuer authorization result contains:</p>
+<ul>
+<li><code>decision</code>: <code>true</code> for Allow and <code>false</code> for Deny.</li>
+<li><code>request_id</code>: the identifier for retrieving decision logs from the memory logger.</li>
+<li><code>response</code>: the Cedar authorization response.</li>
+<li><code>dropped_tokens</code>: tokens excluded from the authorization decision.</li>
+</ul>
+<p>The following example shows the serialized Rust result:</p>
+<div class="highlight"><pre><span></span><code><span class="p">{</span>
+<span class="w">  </span><span class="nt">&quot;decision&quot;</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;request_id&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;...&quot;</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;response&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="nt">&quot;decision&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;allow&quot;</span><span class="p">,</span>
+<span class="w">    </span><span class="nt">&quot;reason&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="s2">&quot;policy1&quot;</span><span class="p">],</span>
+<span class="w">    </span><span class="nt">&quot;errors&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[]</span>
+<span class="w">  </span><span class="p">},</span>
+<span class="w">  </span><span class="nt">&quot;dropped_tokens&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[</span>
+<span class="w">    </span><span class="p">{</span>
+<span class="w">      </span><span class="nt">&quot;mapping&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;Acme::DolphinToken&quot;</span><span class="p">,</span>
+<span class="w">      </span><span class="nt">&quot;index&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">2</span><span class="p">,</span>
+<span class="w">      </span><span class="nt">&quot;reason&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="nt">&quot;kind&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;jwt_validation_failed&quot;</span><span class="p">,</span>
+<span class="w">        </span><span class="nt">&quot;message&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;JWT validation failed&quot;</span>
+<span class="w">      </span><span class="p">}</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="w">  </span><span class="p">]</span>
+<span class="p">}</span>
+</code></pre></div>
+<p>The <code>index</code> is the zero-based position of the token in the request's
+<code>tokens</code> array. The serialized Rust result omits <code>dropped_tokens</code> when
+Cedarling accepts every token.</p>
+<p>Apps should inspect <code>dropped_tokens</code> regardless of the
+authorization decision.</p>
+<p>See <a href=".././cedarling-multi-issuer/#inspecting-dropped-tokens">Inspecting dropped tokens</a>
+for drop reasons and binding-specific access methods.</p>
 <h3 id="policy-examples">Policy Examples<a class="headerlink" href="#policy-examples" title="Permanent link">#</a></h3>
 <p>Policies for multi-issuer authorization reference tokens directly in the context:</p>
 <div class="highlight"><pre><span></span><code>// Policy checking token from specific issuer with claim
@@ -2567,18 +2757,34 @@ load.</p>
 <div class="highlight"><pre><span></span><code>context.tokens.acme_access_token.hasTag(&quot;scope&quot;)
 </code></pre></div>
 <h3 id="error-handling">Error Handling<a class="headerlink" href="#error-handling" title="Permanent link">#</a></h3>
-<p><strong>Graceful Token Validation Failures</strong>:</p>
+<p><strong>Token validation failures</strong>:</p>
 <ul>
-<li>Invalid tokens are ignored and logged</li>
-<li>Authorization continues with remaining valid tokens</li>
-<li>At least one valid token is required for authorization to proceed</li>
+<li>Tokens that fail validation or entity construction are logged but ignored during further processing. Authorization continues with the remaining token entities.</li>
+<li>If no token passes validation, the call fails with <code>TokenValidationFailed</code>.</li>
+<li>If tokens pass validation but none produce a Cedar entity, the call fails with <code>NoValidTokens</code>.</li>
 </ul>
+<p><strong>Dropped tokens and <code>forbid</code> policies</strong>:</p>
+<p>When Cedarling drops a token, policies that require its presence do not match, while policies that check for its absence can still match.
+So, if you want to make presence of a specific token mandatory for access decision, 
+use a <code>forbid</code> policy to deny the request if that token is absent.</p>
+<p>See <a href=".././cedarling-multi-issuer/#token-failures-and-forbid-policies">Token failures and <code>forbid</code> policies</a>
+for an example.</p>
 <p><strong>Non-Deterministic Token Detection</strong>:</p>
 <ul>
 <li>Only one token per mapping is used: the first accepted one</li>
 <li>Later tokens for the same mapping are dropped as <code>duplicate_token</code> and logged</li>
 <li>This prevents ambiguous policy evaluation</li>
 </ul>
+<h3 id="custom-tokens-without-jwts">Custom tokens without JWTs<a class="headerlink" href="#custom-tokens-without-jwts" title="Permanent link">#</a></h3>
+<p>Multi-issuer authorization supports custom tokens, such as opaque tokens and API
+keys. This feature is available through the native Rust API and blocking client.</p>
+<p>Cedarling routes tokens whose <code>mapping</code> matches a custom issuer configuration
+to a registered <code>CustomTokenProcessor</code>. The processor validates the payload
+and returns claims. Cedarling uses these claims to construct a token entity
+under <code>context.tokens.{issuer}_{token_type}</code>.</p>
+<p>See <a href=".././cedarling-multi-issuer/#custom-non-jwt-token-processing">Custom (Non-JWT) Token Processing</a>
+for issuer configuration, processor registration, timeout configuration, and
+failure handling.</p>
 <h3 id="use-cases">Use Cases<a class="headerlink" href="#use-cases" title="Permanent link">#</a></h3>
 <ol>
 <li><strong>Federation Scenarios</strong>: Applications accepting tokens from multiple identity providers</li>
@@ -2590,12 +2796,13 @@ load.</p>
 <h2 id="automatically-adding-entity-references-to-the-context">Automatically Adding Entity References to the Context<a class="headerlink" href="#automatically-adding-entity-references-to-the-context" title="Permanent link">#</a></h2>
 <p>Cedarling simplifies context creation by automatically including certain entities. This means you don't need to manually pass their references when using them in your policies. The entities that are auto-added depend on which authorization method you use.</p>
 <p><strong>For <code>authorize</code>:</strong></p>
-<p>Entities are added based on the Cedar schema's context requirements for the requested action. If the schema defines that an action's context includes a <code>user</code> field of type <code>User</code>, Cedarling will automatically populate it from the built entities. Typically:</p>
-<ul>
-<li>User Entity</li>
-<li>Workload Entity</li>
-<li>Resource Entity</li>
-</ul>
+<p>Cedarling uses the requested action's context type in the Cedar schema to populate entity references that match the request principal's entity
+type. For example, if the schema declares a <code>user</code> context attribute of type <code>User</code> and the request principal is a <code>User</code>, Cedarling populates
+<code>context.user</code> with a reference to that principal.
+Cedarling does not automatically construct other principal entities. The resource is available through the Cedar <code>resource</code> variable and is
+not automatically added to the context.
+If Cedarling cannot populate a required entity reference, context construction fails with <code>MissingEntityId</code>.
+Cedarling omits optional entity references when no matching entity exists.</p>
 <p><strong>For <code>authorize_multi_issuer</code>:</strong></p>
 <p>All validated token entities are placed under the <code>context.tokens</code> namespace. Each token is accessible via <code>context.tokens.{issuer_name}_{token_type}</code>. Additionally:</p>
 <ul>
@@ -2604,9 +2811,19 @@ load.</p>
 <p><strong>Both methods</strong> also include:</p>
 <ul>
 <li>Any <a href=".././cedarling-policy-store/#default-entities">default entities</a> defined in the policy store</li>
-<li>Any data pushed via the <a href="../../tutorials/cedarling-getting-started/#context-data-api">Context Data API</a> under <code>context.data</code></li>
+<li>Any data pushed via the <a href="../../tutorials/cedarling-getting-started/#context-data-api">Context Data API</a> under <code>context.data</code>. Cedarling adds the <code>data</code> key when pushed data exists. Policies should check <code>context has data</code> before accessing its fields. If the policy store has a schema, declare <code>data</code> as an optional context attribute of each action. Otherwise, request for that action fails after an app pushes data. See <a href=".././cedarling-interfaces/#schema-requirements">Schema Requirements</a>.</li>
 </ul>
 <p><strong>Entity merging automatically resolves conflicts</strong>, ensuring that default entities take precedence over request entities when UIDs match.</p>
+<p><strong>Context merging:</strong> Cedarling merges the request <code>context</code> with automatically generated context entries. Duplicate top-level keys cause a <code>BuildContextError::KeyConflict</code> error. Cedarling does not overwrite existing values.</p>
+<p>The request <code>context</code> must not contain keys that Cedarling adds:</p>
+<ul>
+<li><code>tokens</code> in multi-issuer authorization.</li>
+<li><code>data</code> when pushed context data exists.</li>
+<li>Attributes populated with entity references from the schema in <code>authorize</code>.</li>
+</ul>
+<p><strong>Without a schema:</strong> <code>authorize</code> does not automatically add schema-based entity references to the context.
+Multi-issuer authorization still adds token entity references under <code>context.tokens</code>, including <code>total_token_count</code>.</p>
+<p>Both methods keep the request context and add <code>context.data</code> when pushed data exists.</p>
 <h3 id="example-policy">Example Policy<a class="headerlink" href="#example-policy" title="Permanent link">#</a></h3>
 <p>Below is an example policy schema that illustrates how entities are used:</p>
 <div class="highlight"><pre><span></span><code>// Jans namespace: shared infrastructure types used across namespaces.
@@ -2618,14 +2835,13 @@ namespace Jans {
   };
 }
 
-// Acme namespace: trusted issuer and token entities for the Acme IDP.
-// Token entities use `tags Set&lt;String&gt;` for claim-based access in policies.
+// Acme namespace: trusted issuer and token entities.
 namespace Acme {
   entity TrustedIssuer = {
     issuer_entity_id: Jans::Url
   };
 
-  entity Access_token = {
+  entity Access_Token = {
     aud?: String,
     exp?: Long,
     iat?: Long,
@@ -2636,7 +2852,7 @@ namespace Acme {
     validated_at?: Long
   } tags Set&lt;String&gt;;
 
-  entity id_token = {
+  entity Id_Token = {
     acr?: String,
     aud?: Set&lt;String&gt;,
     exp?: Long,
@@ -2650,22 +2866,13 @@ namespace Acme {
   } tags Set&lt;String&gt;;
 }
 
-// MyApp namespace: your business entities, principals, resources, and actions.
+// MyApp namespace: business entities and actions.
 namespace MyApp {
-  entity Role;
-
-  entity User in [Role] = {
+  entity User = {
     country: String,
     email: String,
     sub: String,
     username: String
-  };
-
-  entity Workload = {
-    client_id: String,
-    iss: Acme::TrustedIssuer,
-    name: String,
-    org_id: String
   };
 
   entity Issue = {
@@ -2673,25 +2880,30 @@ namespace MyApp {
     org_id: String
   };
 
+  // Placeholder principal type for multi-issuer authorization.
+  entity Any;
+
+  // Authorization with `authorize`.
   action &quot;Update&quot; appliesTo {
-    principal: [Role, Workload, User],
+    principal: [User],
     resource: [Issue],
     context: {
-      access_token: Acme::Access_token,
       time: Long,
-      user: User,
-      workload: Workload
+      user: User
     }
   };
 
+  // Multi-issuer authorization.
   action &quot;View&quot; appliesTo {
-    principal: [Role, Workload, User],
+    principal: [Any],
     resource: [Issue],
     context: {
-      access_token: Acme::Access_token,
       time: Long,
-      user: User,
-      workload: Workload
+      tokens: {
+        acme_access_token?: Acme::Access_Token,
+        acme_id_token?: Acme::Id_Token,
+        total_token_count: Long
+      }
     }
   };
 }
@@ -2700,17 +2912,18 @@ namespace MyApp {
 <ul>
 <li><strong><code>Jans</code></strong> — shared infrastructure types (<code>Url</code>) managed by Cedarling</li>
 <li><strong><code>Acme</code></strong> — trusted issuer and token entities for a specific IDP. Token entities use <code>tags Set&lt;String&gt;</code> to enable claim-based access in policies (e.g., <code>hasTag("scope")</code>, <code>getTag("scope")</code>)</li>
-<li><strong><code>MyApp</code></strong> — your application's business entities (<code>User</code>, <code>Role</code>, <code>Issue</code>), principals, resources, and actions</li>
+<li><strong><code>MyApp</code></strong> — your application's business entities (<code>User</code>, <code>Issue</code>), principals, resources, and actions</li>
 </ul>
-<p>Cross-namespace references use fully qualified names (e.g., <code>Jans::Url</code>, <code>Acme::TrustedIssuer</code>, <code>Acme::Access_token</code>). You can use as many namespaces as makes sense for your domain.</p>
-<p>With this schema, you only need to provide the fields that are not automatically included. For instance, to define the <code>time</code> in the context:</p>
+<p>Cross-namespace references use fully qualified names (e.g., <code>Jans::Url</code>, <code>Acme::TrustedIssuer</code>, <code>Acme::Access_Token</code>). You can use as many namespaces as makes sense for your domain.</p>
+<p>With this schema, Cedarling populates <code>context.user</code> when using <code>authorize</code> for the <code>Update</code> action and <code>context.tokens</code> when using <code>authorize_multi_issuer</code> for the <code>View</code> action.</p>
+<p>For both actions, the request context contains the <code>time</code> attribute:</p>
 <div class="highlight"><pre><span></span><code><span class="kd">let</span><span class="w"> </span><span class="nx">context</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span>
 <span class="w">  </span><span class="nx">time</span><span class="o">:</span><span class="w"> </span><span class="mf">1719266610</span><span class="p">,</span>
 <span class="p">};</span>
 </code></pre></div>
 <h2 id="authorization-authorize">Authorization (<code>authorize</code>)<a class="headerlink" href="#authorization-authorize" title="Permanent link">#</a></h2>
 <p>With <code>authorize</code>, the app supplies the principal and resource as entity data and the
-context as a JSON object, and the Cedarling evaluates them without token validation. Use <code>authorize</code> when:</p>
+required context as a JSON object, and the Cedarling evaluates them without token validation. Use <code>authorize</code> when:</p>
 <ul>
 <li>Your application has already verified the principals through other means (for example, a host
   that assigns identities to the workloads or agents it runs)</li>
@@ -2747,20 +2960,50 @@ context as a JSON object, and the Cedarling evaluates them without token validat
 <span class="c1">// the request is passed as a JSON string</span>
 <span class="kd">let</span><span class="w"> </span><span class="nx">result</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">await</span><span class="w"> </span><span class="nx">cedarling</span><span class="p">.</span><span class="nx">authorize</span><span class="p">(</span><span class="nb">JSON</span><span class="p">.</span><span class="nx">stringify</span><span class="p">(</span><span class="nx">input</span><span class="p">));</span>
 </code></pre></div>
-<p>The <code>principal</code> field uses <code>cedar_entity_mapping</code> to define its Cedar entity type and ID. All other fields become entity attributes.</p>
-<p>The result contains a single Cedar response:</p>
+<p>The <code>principal</code> field uses <code>cedar_entity_mapping</code> to define its Cedar entity type and ID. When a schema is available, Cedarling ignores attributes that the schema does not declare. Missing required attributes cause an error.</p>
+<h3 id="result_1">Result<a class="headerlink" href="#result_1" title="Permanent link">#</a></h3>
+<p>The following example shows the serialized Rust authorization result:</p>
 <div class="highlight"><pre><span></span><code><span class="p">{</span>
-<span class="w">  </span><span class="nx">decision</span><span class="o">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span><span class="w">           </span><span class="c1">// Boolean decision (Allow = true, Deny = false)</span>
-<span class="w">  </span><span class="nx">request_id</span><span class="o">:</span><span class="w"> </span><span class="s2">&quot;...&quot;</span><span class="p">,</span><span class="w">        </span><span class="c1">// Tracing ID</span>
-<span class="w">  </span><span class="nx">response</span><span class="o">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="p">...</span><span class="w"> </span><span class="p">}</span><span class="w">         </span><span class="c1">// Cedar Response with decision() and diagnostics()</span>
+<span class="w">  </span><span class="nt">&quot;decision&quot;</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;request_id&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;...&quot;</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;response&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="nt">&quot;decision&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;allow&quot;</span><span class="p">,</span>
+<span class="w">    </span><span class="nt">&quot;reason&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="s2">&quot;policy1&quot;</span><span class="p">],</span>
+<span class="w">    </span><span class="nt">&quot;errors&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[]</span>
+<span class="w">  </span><span class="p">}</span>
 <span class="p">}</span>
 </code></pre></div>
+<ul>
+<li><code>decision</code>: <code>true</code> for Allow and <code>false</code> for Deny.</li>
+<li><code>request_id</code>: the identifier used to retrieve request logs when using
+  the memory logger.</li>
+<li><code>response</code>: the Cedar authorization response. It contains the decision
+  and policy IDs that determined it. It also includes policy evaluation errors.</li>
+</ul>
+<p>See <a href=".././cedarling-interfaces/#authz-result">Authz Result</a> for result
+fields and diagnostic methods.</p>
+<h3 id="error-handling_1">Error handling<a class="headerlink" href="#error-handling_1" title="Permanent link">#</a></h3>
+<p>The call returns an error if Cedarling cannot construct the authorization
+request or if the request fails validation.
+Examples include:</p>
+<ul>
+<li>An invalid Cedar action UID.</li>
+<li>Failure to construct the principal or resource entity.</li>
+<li>Failure to construct the authorization context.</li>
+<li>Entities or requests that fail schema validation.</li>
+</ul>
+<p>In Rust, these failures return an <code>AuthorizeError</code> instead of an
+<code>AuthorizeResult</code>.</p>
+<p>An authorization error differs from a Deny decision. Apps
+must handle both outcomes without granting access.</p>
+<p>For batch authorization errors, see <a href="#failure-model">Failure Model</a>.</p>
 <h3 id="optional-principal-and-partial-evaluation">Optional principal and partial evaluation<a class="headerlink" href="#optional-principal-and-partial-evaluation" title="Permanent link">#</a></h3>
 <p>The <code>principal</code> field is optional. When omitted, Cedarling uses Cedar's partial evaluator to evaluate the request against all policies.</p>
 <ul>
 <li>Policies whose scope and conditions do not depend on the principal can still resolve to <code>Allow</code> even without a principal.</li>
 <li>Policies that do depend on the principal produce <em>residuals</em> — partially-evaluated expressions that cannot decide without the missing principal information.</li>
-<li>If any residual policy could otherwise permit the request, Cedarling <strong>fails closed</strong> and returns <code>Decision::Deny</code>. The IDs of the residual policies are surfaced in <code>diagnostics().reason()</code> so the caller can see which policies were blocked by the missing principal.</li>
+<li>If partial evaluation cannot determine a concrete decision, Cedarling returns <code>Decision::Deny</code>. Both unresolved <code>permit</code> and
+  <code>forbid</code> policies can prevent a concrete decision. Cedarling includes the residual policy IDs in the response diagnostics.</li>
 </ul>
 <p>This is useful for evaluating purely context- or resource-driven policies (for example, token-based decisions handed off by an upstream layer) without forcing the caller to synthesize a placeholder principal. The same partial-evaluation path is used internally by <code>authorize_multi_issuer</code>.</p>
 <p>Example without a principal:</p>
@@ -2799,6 +3042,7 @@ context as a JSON object, and the Cedarling evaluates them without token validat
 <h2 id="batch-authorization">Batch Authorization<a class="headerlink" href="#batch-authorization" title="Permanent link">#</a></h2>
 <p>Both authorization methods have a batch variant: <code>authorize_batch</code> and <code>authorize_multi_issuer_batch</code>. Each runs one setup phase (principal build, or JWT + status-list validation) and then evaluates N <code>{resource, action, context}</code> items against that shared snapshot.</p>
 <p>Use a batch when a caller needs to authorize a related set of requests as a unit — for example, deciding which N rows in a query result the current principal may see. Compared to N separate calls, the batch amortizes token validation and entity construction across every item.</p>
+<p>Both batch variants capture pushed context data once and use the same snapshot for every item.</p>
 <h3 id="request-shape">Request Shape<a class="headerlink" href="#request-shape" title="Permanent link">#</a></h3>
 <p>Both variants share a common <code>BatchItem</code>:</p>
 <div class="highlight"><pre><span></span><code><span class="p">{</span>
@@ -2807,7 +3051,8 @@ context as a JSON object, and the Cedarling evaluates them without token validat
 <span class="w">  </span><span class="nt">&quot;context&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{}</span>
 <span class="p">}</span>
 </code></pre></div>
-<p><code>context</code> is optional and defaults to <code>{}</code>; explicit non-object values are rejected.</p>
+<p><code>context</code> is optional and defaults to <code>{}</code>. If any item contains a <code>context</code> value that is not a JSON object, batch validation fails
+with <code>InvalidItemContext</code>, which identifies the invalid item's index. See <a href="#failure-model">Failure Model</a>.</p>
 <p><code>BatchAuthorizeUnsignedRequest</code>:</p>
 <div class="highlight"><pre><span></span><code><span class="p">{</span><span class="w"> </span><span class="nt">&quot;principal&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="cm">/* EntityData or null */</span><span class="w"> </span><span class="p">},</span><span class="w"> </span><span class="nt">&quot;items&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="w"> </span><span class="cm">/* BatchItem, ... */</span><span class="w"> </span><span class="p">]</span><span class="w"> </span><span class="p">}</span>
 </code></pre></div>
@@ -2824,7 +3069,7 @@ context as a JSON object, and the Cedarling evaluates them without token validat
 <span class="w">  </span><span class="p">]</span>
 <span class="p">}</span>
 </code></pre></div>
-<p>Each slot is <code>Ok(AuthorizeResult)</code> (Cedar reached a decision) or <code>Err(BatchItemError)</code> (item couldn't be built). <code>results[i]</code> corresponds to <code>items[i]</code> — including <code>Err</code> slots. <code>batch_id</code> (UUIDv7) is stamped on every per-item decision-log entry; retrieve them via <code>LogStorage::get_logs_by_request_id(batch_id.to_string())</code>. Each binding wraps the <code>Ok</code>/<code>Err</code> split in an idiomatic shape — see <a href="../../tutorials/">per-binding tutorials</a>.</p>
+<p>Each slot is <code>Ok(AuthorizeResult)</code> (Cedar reached a decision) or <code>Err(BatchItemError)</code> (item couldn't be built). <code>results[i]</code> corresponds to <code>items[i]</code> — including <code>Err</code> slots. Each <code>Ok</code> result has its own <code>request_id</code>, distinct from the shared <code>batch_id</code>. <code>batch_id</code> (UUIDv7) is stamped on every per-item decision-log entry; retrieve them via <code>LogStorage::get_logs_by_request_id(batch_id.to_string())</code>. Each binding wraps the <code>Ok</code>/<code>Err</code> split in an idiomatic shape — see <a href="../../tutorials/">per-binding tutorials</a>.</p>
 <h3 id="batchitemerror-variants"><code>BatchItemError</code> variants<a class="headerlink" href="#batchitemerror-variants" title="Permanent link">#</a></h3>
 <table>
 <thead>
@@ -2875,8 +3120,8 @@ context as a JSON object, and the Cedarling evaluates them without token validat
 </thead>
 <tbody>
 <tr>
-<td><strong>Batch-level</strong> (empty <code>items</code>, empty <code>tokens</code>, JWT / status-list refresh failure, principal parse or build)</td>
-<td>Cedarling returns <code>Err</code> at the call level. Cedarling does not issue a <code>batch_id</code>.</td>
+<td><strong>Batch-level</strong></td>
+<td>Returns an error for the entire call without a batch response. Examples include empty <code>items</code>, empty <code>tokens</code> in a multi-issuer batch, a non-object item <code>context</code>, no valid tokens in a multi-issuer batch, shared setup failures, and shared principal construction failures.</td>
 </tr>
 <tr>
 <td><strong>Per-item</strong> (any preceding variant except <code>principal_build</code>)</td>
@@ -3086,12 +3331,17 @@ unless {
 <li>Supporting policy auditing and review workflows</li>
 <li>Debugging unexpected authorization outcomes by listing candidate policies</li>
 </ul>
-<p>Two methods are available, corresponding to the two authorization methods:</p>
+<p>The policy introspection methods are:</p>
 <ul>
-<li><code>get_matching_policies_unsigned(principal, actions, resources)</code>: for <code>authorize</code>. <code>principal</code> is optional (pass <code>None</code>/<code>null</code>) to list policies that match on action and resource regardless of principal.</li>
-<li><code>get_matching_policies_multi_issuer(tokens, actions, resources)</code>: for multi-issuer authorization</li>
+<li><code>get_matching_policies_unsigned(principal, actions, resources)</code>: for <code>authorize</code>. The <code>principal</code> parameter is optional (pass <code>None</code> or <code>null</code>). Without a principal, policies with a principal constraint do not match.</li>
+<li><code>get_matching_policies_multi_issuer(tokens, actions, resources)</code>: for multi-issuer authorization. Cedarling validates the tokens first and returns an error if none is valid.</li>
 </ul>
-<p>Both return a list of <code>PolicyMetadata</code> objects containing the policy <code>id</code>, <code>annotations</code>, and <code>source</code> code. They search only the policy store, not <a href="#custom-policies-per-request">custom policies</a>.</p>
+<p>Both methods return a list of <code>PolicyMetadata</code> objects containing the
+policy <code>id</code>, <code>effect</code> (permit or forbid), <code>annotations</code>, and <code>source</code> code.
+They search only the policy store, not <a href="#custom-policies-per-request">custom policies</a>.</p>
+<p>Cedarling matches the entity types of the principal and resources without
+considering their IDs or attributes. The Rust and Python APIs provide
+these methods.</p>
 <p><strong>Important:</strong> These methods perform scope-level filtering only (principal type, action, resource type). Policies with <code>when</code>/<code>unless</code> body conditions cannot be pre-evaluated without full context, so the returned set is a superset of truly applicable policies.</p>
 <p>See the <a href=".././cedarling-interfaces/#policy-introspection">Interfaces</a> reference for full API details and examples.</p>
 <h2 id="policy-annotation-lookup">Policy Annotation Lookup<a class="headerlink" href="#policy-annotation-lookup" title="Permanent link">#</a></h2>
@@ -3166,7 +3416,7 @@ unless {
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    December 25, 2026
+    December 30, 2026
   </span>
 
     

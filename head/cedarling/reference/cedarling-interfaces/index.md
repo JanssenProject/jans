@@ -91,7 +91,7 @@ Both methods perform scope-level filtering only (principal/action/resource const
 
     Returns metadata for all policies whose scope constraints are compatible with the given principal, actions, and resources.
 
-  - `principal`: Optional `EntityData` — its `entity_type` is matched against policy principal constraints. Pass `None`/`null` to match policies regardless of principal type.
+  - `principal`: Optional `EntityData` — its `entity_type` is matched against policy principal constraints. Without a principal (`None`/`null`), policies with a principal constraint do not match.
   - `actions`: Array of action strings (e.g., `Jans::Action::"Read"`) — matched against policy action constraints
   - `resources`: Array of `EntityData` objects — their `entity_type` is matched against policy resource constraints
 
@@ -112,6 +112,7 @@ Both methods perform scope-level filtering only (principal/action/resource const
 Each returned `PolicyMetadata` object contains:
 
 - `id`: The policy ID (string)
+- `effect`: The policy effect, permit or forbid
 - `annotations`: Key-value pairs from Cedar policy annotations (`@key("value")`), returned as a map of strings
 - `source`: The Cedar policy source code in human-readable Cedar syntax
 
