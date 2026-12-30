@@ -1048,11 +1048,18 @@ void test_authorize_unsigned_with_options(void) {
 typedef int (*authorize_fn)(uint64_t, const char*, CedarlingResult*);
 typedef int (*authorize_with_fn)(uint64_t, uint64_t, const char*, CedarlingResult*);
 
-// 1 for allow, 0 for deny, minus the error code when the call failed.
+#define NO_SINGLE_DECISION -1000
+
+// 1 for allow, 0 for deny, minus the error code when the call failed. A response with
+// a failed batch item, or without exactly one decision, is NO_SINGLE_DECISION.
 static int take_decision(int ret, CedarlingResult* result) {
-    int decision = -ret;
-    if (ret == 0 && result->data != NULL) {
-        decision = strstr(result->data, "\"decision\":true") != NULL ? 1 : 0;
+    int decision = ret == 0 ? NO_SINGLE_DECISION : -ret;
+    if (ret == 0 && result->data != NULL && strstr(result->data, "\"Err\":") == NULL) {
+        int allowed = count_occurrences(result->data, "\"decision\":true");
+        int denied = count_occurrences(result->data, "\"decision\":false");
+        if (allowed + denied == 1) {
+            decision = allowed;
+        }
     }
     cedarling_free_result(result);
     return decision;
