@@ -142,6 +142,12 @@
       "type": "VARCHAR"
     }
   },
+  "jansJkt": {
+    "mysql": {
+      "size": 64,
+      "type": "VARCHAR"
+    }
+  },
   "jansScr": {
         "mysql": {
       "type": "LONGTEXT"

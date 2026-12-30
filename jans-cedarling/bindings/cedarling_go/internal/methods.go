@@ -51,8 +51,8 @@ func DropInstance(instance_id uint) {
 	G2R.drop_instance(&instance_id)
 }
 
-func CallAuthorizeUnsigned(instance_id uint, request_json string) Result {
-	result := G2R.authorize_unsigned(&instance_id, &request_json)
+func CallAuthorize(instance_id uint, request_json string) Result {
+	result := G2R.authorize(&instance_id, &request_json)
 	return result
 }
 
@@ -61,8 +61,8 @@ func CallAuthorizeMultiIssuer(instance_id uint, request_json string) Result {
 	return result
 }
 
-func CallAuthorizeUnsignedBatch(instance_id uint, request_json string) Result {
-	return G2R.authorize_unsigned_batch(&instance_id, &request_json)
+func CallAuthorizeBatch(instance_id uint, request_json string) Result {
+	return G2R.authorize_batch(&instance_id, &request_json)
 }
 
 func CallAuthorizeMultiIssuerBatch(instance_id uint, request_json string) Result {

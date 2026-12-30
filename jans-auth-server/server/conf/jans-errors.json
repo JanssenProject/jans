@@ -480,5 +480,42 @@
             "description": "The resource owner or OpenID Provider denied the request.",
             "uri": null
         }
+    ],
+    "attestation":[
+        {
+            "id": "invalid_request",
+            "description": "The request is missing a required parameter, includes an invalid parameter value, or is otherwise malformed.",
+            "uri": null
+        },
+        {
+            "id": "invalid_client",
+            "description": "The client_id is unknown.",
+            "uri": null
+        },
+        {
+            "id": "key_not_registered",
+            "description": "The attested key is not a registered key of the client.",
+            "uri": null
+        },
+        {
+            "id": "invalid_challenge",
+            "description": "The challenge is unknown, expired, already used or in progress.",
+            "uri": null
+        },
+        {
+            "id": "unsupported_evidence_format",
+            "description": "The evidence format is not supported.",
+            "uri": null
+        },
+        {
+            "id": "evidence_too_large",
+            "description": "The evidence exceeds the maximum allowed size.",
+            "uri": null
+        },
+        {
+            "id": "verifier_unavailable",
+            "description": "The platform verifier could not be reached. No verdict about the hardware is implied; retry with the same challenge.",
+            "uri": null
+        }
     ]
 }

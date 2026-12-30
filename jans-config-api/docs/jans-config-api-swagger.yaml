@@ -5210,6 +5210,7 @@ paths:
                   - fido2_extension
                   - lock_extension
                   - shib_post_authn_approval
+                  - attestation
               examples:
                 Response json example:
                   description: Response json example
@@ -15693,19 +15694,19 @@ components:
           type: string
         selected:
           type: boolean
-        whitePagesCanView:
-          type: boolean
-        adminCanEdit:
-          type: boolean
-        adminCanView:
-          type: boolean
-        userCanEdit:
-          type: boolean
-        userCanView:
-          type: boolean
         adminCanAccess:
           type: boolean
         userCanAccess:
+          type: boolean
+        whitePagesCanView:
+          type: boolean
+        adminCanView:
+          type: boolean
+        adminCanEdit:
+          type: boolean
+        userCanView:
+          type: boolean
+        userCanEdit:
           type: boolean
         baseDn:
           type: string
@@ -16418,6 +16419,29 @@ components:
           format: int32
         idJagIssueRefreshToken:
           type: boolean
+        idJagMaxAuthAge:
+          type: integer
+          format: int32
+        traceProducerId:
+          type: string
+        traceSigningKey:
+          type: string
+        traceSigningKeyAlias:
+          type: string
+        traceSigningKeyPassword:
+          type: string
+        traceChainGenesis:
+          type: string
+        traceLockDiscoveryUrl:
+          type: string
+        traceClientId:
+          type: string
+        traceClientPassword:
+          type: string
+        traceAuthMethodMapping:
+          type: object
+          additionalProperties:
+            type: string
         returnDeviceSecretFromAuthzEndpoint:
           type: boolean
         dcrForbidExpirationTimeInRequest:
@@ -16610,6 +16634,8 @@ components:
             - client_id_metadata_document
             - identity_assertion_authz_grant
             - spiffe_client_auth
+            - trace_emission
+            - attestation
         httpLoggingEnabled:
           type: boolean
         httpLoggingExcludePaths:
@@ -16691,6 +16717,66 @@ components:
         spiffeBundleReadTimeoutMs:
           type: integer
           format: int32
+        attestationChallengeLifetimeSeconds:
+          type: integer
+          format: int32
+        attestationAssessmentLifetimeSeconds:
+          type: integer
+          format: int32
+        attestationMaxAgeForIssuanceSeconds:
+          type: integer
+          format: int32
+        attestationRequireFreshPerIssuance:
+          type: boolean
+        attestationAcceptWarning:
+          type: boolean
+        attestationEvidenceFormatsSupported:
+          type: array
+          items:
+            type: string
+        attestationMaxEvidenceBytes:
+          type: integer
+          format: int32
+        attestationStoreEvidence:
+          type: boolean
+        attestationStoreVerifierResult:
+          type: boolean
+        attestationEchoVerifierResult:
+          type: boolean
+        attestationScriptName:
+          type: string
+        attestationVerifierProfiles:
+          type: array
+          items:
+            $ref: "#/components/schemas/AttestationVerifierProfile"
+        attestationChallengeMaxRetries:
+          type: integer
+          format: int32
+        attestationProcessingLeaseSeconds:
+          type: integer
+          format: int32
+        attestationRetentionSeconds:
+          type: integer
+          format: int32
+        attestationRejectExperimentalProfiles:
+          type: boolean
+        attestationClockSkewSeconds:
+          type: integer
+          format: int32
+        attestationVerifierMaxResponseSize:
+          type: integer
+          format: int32
+        attestationVerifierCircuitBreakerThreshold:
+          type: integer
+          format: int32
+        attestationVerifierCircuitBreakerOpenSeconds:
+          type: integer
+          format: int32
+        attestationChallengeRepairIntervalSeconds:
+          type: integer
+          format: int32
+        fapi:
+          type: boolean
         allResponseTypesSupported:
           uniqueItems: true
           type: array
@@ -16700,7 +16786,68 @@ components:
             - code
             - token
             - id_token
-        fapi:
+    AttestationVerifierProfile:
+      type: object
+      properties:
+        kind:
+          type: string
+        jwksUri:
+          type: string
+        issuers:
+          type: array
+          items:
+            type: string
+        verifierEndpoints:
+          type: array
+          items:
+            type: string
+        evidenceFormats:
+          type: array
+          items:
+            type: string
+        allowedAlgs:
+          type: array
+          items:
+            type: string
+        evidenceIsResult:
+          type: boolean
+        nonceClaimPath:
+          type: string
+        keyClaimPath:
+          type: string
+        measurementClaimPath:
+          type: string
+        debugClaimPath:
+          type: string
+        platformClaimPath:
+          type: string
+        reportDataClaimPath:
+          type: string
+        akClaimPath:
+          type: string
+        akBindingMethods:
+          type: array
+          items:
+            type: string
+        akCertTrustAnchors:
+          type: array
+          items:
+            type: string
+        akBindingProven:
+          type: boolean
+        akBindingNote:
+          type: string
+        trustAnchor:
+          type: string
+        platform:
+          type: string
+        keyBindingStrength:
+          type: string
+        keyBindingStrengthProvisional:
+          type: boolean
+        maturity:
+          type: string
+        experimental:
           type: boolean
     AuthenticationFilter:
       required:
@@ -17721,15 +17868,6 @@ components:
           type: boolean
           description: Flag to enable/disable timer to dynamically reflect log configuration
             changes. Default value `false`.
-        roleAttributeName:
-          type: string
-          description: DB attribute name for storing user role
-        adminRoleNames:
-          type: array
-          description: Role names corresponding to `admin` role
-          items:
-            type: string
-            description: Role names corresponding to `admin` role
         userRolePermissionValidationEnabled:
           type: boolean
           description: Flag to enable/disable User Role-Permission mapping check while
@@ -17832,12 +17970,6 @@ components:
         externalLoggerConfiguration:
           type: string
           description: The path to the external log4j2 logging configuration.
-        superAdminScopes:
-          type: array
-          description: List of Super Admin oAuth scopes.
-          items:
-            type: string
-            description: List of Super Admin oAuth scopes.
         disableJdkLogger:
           type: boolean
           description: Choose whether to disable JDK loggers.
@@ -18143,6 +18275,7 @@ components:
           - fido2_extension
           - lock_extension
           - shib_post_authn_approval
+          - attestation
         programmingLanguage:
           type: string
           enum:

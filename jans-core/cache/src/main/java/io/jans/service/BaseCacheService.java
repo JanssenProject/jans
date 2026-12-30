@@ -6,6 +6,8 @@
 
 package io.jans.service;
 
+import java.util.function.Predicate;
+import java.util.Optional;
 import io.jans.service.cache.CacheInterface;
 import io.jans.service.cache.CacheProvider;
 import io.jans.service.cache.CacheProviderType;
@@ -88,6 +90,27 @@ public abstract class BaseCacheService implements CacheInterface {
         }
     }
 
+    public boolean isAbsent(String key) {
+        CacheProvider<?> provider = getCacheProvider();
+        if (provider == null) {
+            throw new IllegalStateException("Cache provider is unavailable");
+        }
+        return provider.isAbsent(addKeyPrefix(key, provider));
+    }
+
+    public Optional<Boolean> removeIf(String key, Predicate<Object> matches) {
+        CacheProvider<?> provider = getCacheProvider();
+        if (provider == null) {
+            throw new IllegalStateException("Cache provider is unavailable");
+        }
+        return provider.removeIf(addKeyPrefix(key, provider), matches);
+    }
+
+    public boolean replace(int expirationInSeconds, String key, Object object) {
+        CacheProvider provider = getCacheProvider();
+        return provider != null && provider.replace(expirationInSeconds, addKeyPrefix(key, provider), object);
+    }
+
 	public void put(int expirationInSeconds, String key, Object object) {
     	CacheProvider cacheProvider = getCacheProvider();
     	if (cacheProvider == null) {
@@ -100,6 +123,27 @@ public abstract class BaseCacheService implements CacheInterface {
     	log.trace("Put data, key '{}': '{}'", key, object);
 		cacheProvider.put(expirationInSeconds, key, object);
 	}
+
+    /**
+     * Stores the object only when the key holds no live entry. The check and the write are one atomic operation on
+     * the Redis, memcached and native persistence providers, so concurrent callers on any node see exactly one
+     * success.
+     *
+     * @return true when this call stored the object; false when the key already held an entry or no cache provider
+     * is available
+     */
+    public boolean putIfAbsent(int expirationInSeconds, String key, Object object) {
+        CacheProvider cacheProvider = getCacheProvider();
+        if (cacheProvider == null) {
+            log.error("Cache provider is invalid!");
+            return false;
+        }
+
+        key = addKeyPrefix(key, cacheProvider);
+
+        log.trace("Put data if absent, key '{}': '{}'", key, object);
+        return cacheProvider.putIfAbsent(expirationInSeconds, key, object);
+    }
 
 	public void remove(String key) {
     	CacheProvider cacheProvider = getCacheProvider();

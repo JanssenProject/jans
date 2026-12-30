@@ -29,7 +29,7 @@ func (m *mockCedarling) AuthorizeMultiIssuer(request cedarling_go.AuthorizeMulti
 	return m.authorizeFn(request)
 }
 
-func (m *mockCedarling) AuthorizeUnsigned(request cedarling_go.RequestUnsigned) (cedarling_go.AuthorizeResult, error) {
+func (m *mockCedarling) Authorize(request cedarling_go.RequestUnsigned) (cedarling_go.AuthorizeResult, error) {
 	return m.unsignedAuthorizeFn(request)
 }
 

@@ -11,6 +11,12 @@ import { chromium } from "playwright";
 import { preview } from "vite";
 
 import { runCedarling } from "../shared/run-cedarling.mjs";
+import { runTraceDemo } from "../shared/run-trace.mjs";
+import {
+  assertTraceRecords,
+  runTraceTest,
+  traceCases,
+} from "../../tests/trace.test.mjs";
 
 const execute = promisify(execFile);
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -42,13 +48,13 @@ function assertRecords(records, label) {
   assert.equal(records.length, 34, `${label} must report every service result`);
   const get = (section, item) => valueOf(records, section, item);
   const decisionCases = [
-    ["Unsigned authorization", "Allowed document", true],
-    ["Unsigned authorization", "Denied document", false],
+    ["Authorization", "Allowed document", true],
+    ["Authorization", "Denied document", false],
     ["Multi-issuer authorization", "Matching issuers", true],
     ["Multi-issuer authorization", "Acme token only", false],
     ["Multi-issuer authorization", "Dolphin token only", false],
-    ["Batch authorization", "Unsigned item 1", true],
-    ["Batch authorization", "Unsigned item 2", false],
+    ["Batch authorization", "Authorization item 1", true],
+    ["Batch authorization", "Authorization item 2", false],
     ["Batch authorization", "Multi-issuer item 1", true],
     ["Batch authorization", "Multi-issuer item 2", false],
   ];
@@ -58,8 +64,8 @@ function assertRecords(records, label) {
     const errors = result.response.diagnostics.errors;
     assert.equal(errors.length, 0, `${label}: ${item} errors`);
   }
-  const unsignedAllow = get("Unsigned authorization", "Allowed document");
-  assert.ok(unsignedAllow.request_id, `${label} needs a request ID`);
+  const allowed = get("Authorization", "Allowed document");
+  assert.ok(allowed.request_id, `${label} needs a request ID`);
   const description = "Allows Alice to read document-1";
   const annotations = { "allow-alice": { description } };
   const exactCases = [
@@ -80,7 +86,7 @@ function assertRecords(records, label) {
   for (const [section, item, expected] of exactCases) {
     assert.deepEqual(get(section, item), expected, `${label}: ${item}`);
   }
-  for (const kind of ["Unsigned", "Multi-issuer"]) {
+  for (const kind of ["Authorization", "Multi-issuer"]) {
     const batchId = get("Batch authorization", `${kind} batch ID`);
     assert.equal(typeof batchId, "string", `${label}: ${kind} batch ID type`);
     assert.ok(batchId, `${label}: ${kind} batch ID`);
@@ -160,7 +166,10 @@ async function checkBrowser(browser, directory, label) {
     assert.equal(navigation?.status(), 200, `${label} page must load`);
     try {
       await page.locator("#authorize").click();
-      await page.locator('#result[data-state="success"]').waitFor();
+      await page
+        .locator('#result[data-state="success"]')
+        .filter({ hasText: /^Cedarling example finished$/ })
+        .waitFor();
     } catch (error) {
       throw new Error(
         `${label} failed: ${diagnostics.join("\n") || error.message}`,
@@ -175,6 +184,20 @@ async function checkBrowser(browser, directory, label) {
       })),
     );
     assertRecords(records, label);
+    await page.locator("#trace").click();
+    await page
+      .locator('#result[data-state="success"]')
+      .filter({ hasText: /^TRACE example finished$/ })
+      .waitFor();
+    const traceResults = await page
+      .locator("[data-result]")
+      .evaluateAll((items) =>
+        items.map((item) => ({
+          label: item.dataset.label,
+          value: JSON.parse(item.querySelector("pre").textContent),
+        })),
+      );
+    assertTraceRecords(traceResults);
     assert.deepEqual(diagnostics, [], `${label} produced browser errors`);
   } finally {
     await page.close();
@@ -234,6 +257,12 @@ async function checkWorker() {
     }
     assert.equal(response.status, 200, "Cloudflare Worker must authorize");
     assertRecords(await response.json(), "Cloudflare Worker");
+    const traceResponse = await fetch(`http://127.0.0.1:${port}/trace`, {
+      signal: AbortSignal.timeout(10_000),
+    });
+    assert.equal(traceResponse.status, 200, "Worker TRACE route must complete");
+    const traceResults = await traceResponse.json();
+    assertTraceRecords(traceResults);
   } finally {
     worker.kill("SIGTERM");
     await new Promise((resolveExit) => {
@@ -257,6 +286,25 @@ assertRecords(
   await runCedarling(commonJsPackage.initFromArchiveBytes, archive),
   "Node CommonJS",
 );
+for (const entry of [esmPackage, commonJsPackage]) {
+  for (const scenario of traceCases)
+    await runTraceTest(entry.initFromArchiveBytes, scenario, archive);
+  const traceResults = await runTraceDemo(entry.initFromArchiveBytes, archive);
+  assertTraceRecords(traceResults);
+}
+for (const script of ["node/esm.mjs", "node/commonjs.cjs"]) {
+  const { stdout } = await run(process.execPath, [script, "--trace"]);
+  assert.match(
+    stdout,
+    /^TRACE example using temporary keys and a mock Lock Server\./m,
+    `${script} must explain the TRACE fixture`,
+  );
+  assert.doesNotMatch(
+    stdout,
+    /Offline examples use test tokens/,
+    `${script} must not describe unsigned TRACE requests as token examples`,
+  );
+}
 await run(process.execPath, ["node/esm.mjs"]);
 await run(process.execPath, ["node/commonjs.cjs"]);
 await runScript("build:vite");

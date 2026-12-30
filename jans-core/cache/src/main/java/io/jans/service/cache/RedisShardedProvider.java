@@ -6,6 +6,7 @@
 
 package io.jans.service.cache;
 
+import java.util.function.Predicate;
 import org.apache.commons.lang3.SerializationUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.pool2.impl.GenericObjectPoolConfig;
@@ -15,6 +16,7 @@ import redis.clients.jedis.JedisShardInfo;
 import redis.clients.jedis.Protocol;
 import redis.clients.jedis.ShardedJedis;
 import redis.clients.jedis.ShardedJedisPool;
+import redis.clients.jedis.params.SetParams;
 
 import java.io.Serializable;
 import java.net.URI;
@@ -154,6 +156,22 @@ public class RedisShardedProvider extends AbstractRedisProvider {
     }
 
     @Override
+    public boolean removeIf(String key, Predicate<Object> matches) {
+        try (ShardedJedis shards = pool.getResource()) {
+            redis.clients.jedis.Jedis jedis = shards.getShard(key.getBytes());
+            return deleteUnchanged(key.getBytes(), matches, jedis::get, jedis::eval);
+        }
+    }
+
+    @Override
+    public boolean replace(int expirationInSeconds, String key, Object object) {
+        try (final ShardedJedis jedis = pool.getResource()) {
+            return "OK".equals(jedis.getShard(key.getBytes()).set(key.getBytes(), SerializationUtils.serialize((Serializable) object),
+                    redis.clients.jedis.params.SetParams.setParams().xx().ex(expirationInSeconds)));
+        }
+    }
+
+    @Override
     public void put(int expirationInSeconds, String key, Object object) {
         ShardedJedis jedis = pool.getResource();
         try {
@@ -161,6 +179,15 @@ public class RedisShardedProvider extends AbstractRedisProvider {
             LOG.trace("put - key: " + key + ", status: " + status);
         } finally {
             jedis.close();
+        }
+    }
+
+    @Override
+    public boolean putIfAbsent(int expirationInSeconds, String key, Object object) {
+        try (ShardedJedis jedis = pool.getResource()) {
+            String status = jedis.set(key.getBytes(), SerializationUtils.serialize((Serializable) object), SetParams.setParams().nx().ex(expirationInSeconds));
+            LOG.trace("putIfAbsent - key: " + key + ", status: " + status);
+            return "OK".equals(status);
         }
     }
 

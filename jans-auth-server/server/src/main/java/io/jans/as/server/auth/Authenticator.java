@@ -539,7 +539,7 @@ public class Authenticator {
                         this.authStep, result);
 
                 if (result) {
-                    authenticationService.configureEventUser();
+                    authenticationService.configureEventUserWithAcr(this.authAcr);
 
                     authenticationService.incUserAuthenticationMetricIfNotReported(true);
 
@@ -553,7 +553,7 @@ public class Authenticator {
             boolean authenticated = authenticationService.authenticate(credentials.getUsername(),
                     credentials.getPassword());
             if (authenticated) {
-                authenticationService.configureEventUser();
+                authenticationService.configureEventUserWithAcr(OxConstants.SCRIPT_TYPE_INTERNAL_RESERVED_NAME);
 
                 logger.info(AUTHENTICATION_SUCCESS_FOR_USER, sanitizeUsernameForLog(credentials.getUsername()));
                 return true;

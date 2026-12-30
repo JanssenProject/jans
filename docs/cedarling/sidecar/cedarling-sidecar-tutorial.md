@@ -11,9 +11,7 @@ tags:
 
 ## Introduction
 
-The goal of this tutorial is to show how to use the Cedarling Sidecar. To demonstrate this,
-we'll build a very simple Python Flask API Gateway that calls the Cedarling sidecar Authzen
-REST endpoint to authorize access based on the content of a JWT access token.
+This document shows how to build a Python Flask API Gateway that calls the Cedarling sidecar Authzen REST endpoint to authorize access based on the content of a JWT access token. It uses the multi-issuer evaluation pathway.
 
 ### Sequence diagram
 
@@ -84,15 +82,22 @@ Before you begin, make sure you have the following:
 
 ## Policy Store Setup (Agama Lab)
 
-To begin using Cedarling, you need to set up a policy store. We'll use this [Agama Lab](https://cloud.gluu.org/agama-lab/login) for this purpose.
+To begin using Cedarling, you need to set up a policy store. Steps below use the [Agama Lab](https://cloud.gluu.org/agama-lab/login) for this purpose.
 
-1. Sign in to [Agama Lab](https://cloud.gluu.org/agama-lab/login) using your GitHub account and click on Policy Designer.
-   ![image](../../../assets/cedarling-policy-designer.png)
-2. Choose a repository to store your Cedarling policies and schemas. Ensure that the repository has at least one commit on the default branch.
-   ![image](../../../assets/cedarling-select-repo.png)
-3. After initialization, create a policy store named `gatewayDemo`.
-   ![image](../../../assets/cedarling-policy-store-name.png)
-4. Open the policy store and navigate to `Schema`
+1. Sign in to [Agama Lab](https://cloud.gluu.org/agama-lab/login) using your GitHub account and click **Policy Designer**. See [Policy Designer Dashboard](https://help.gluu.org/kb/article/127/policy-designer---dashboard) for more details.
+
+    ![image](../../../assets/cedarling-policy-designer.png)
+
+2. Choose a repository to store your Cedarling policies and schemas. Ensure that the repository has at least one commit on its default branch.
+ 
+    ![image](../../../assets/cedarling-select-repo.png)
+
+3. After initialization, create a policy store named `gatewayDemo`. See [Policy Store Management](https://help.gluu.org/kb/article/127/policy-designer---dashboard) for more details.
+
+    ![image](../../../assets/cedarling-policy-store-name.png)
+
+4. Open the policy store and navigate to **Schema**.
+ 
 5. Under `Common Types`, find `TokensContext`. Open it and add the following:
 
     - Attribute name: `jans_access_token`
@@ -100,9 +105,9 @@ To begin using Cedarling, you need to set up a policy store. We'll use this [Aga
     - Entity name: `Access_token`
     - Mandatory: No
 
-6. Save your schema changes
-7. Navigate to Policies.
-8. Click `Add Policy`
+6. Save your schema changes. See [Schema Management](https://help.gluu.org/kb/article/128/policy-designer---schema-management) for more details.
+7. Navigate to **Policies**.
+8. Click `Add Policy`.
 9. Paste the following Cedar policy:
 
     ```bash
@@ -119,17 +124,20 @@ To begin using Cedarling, you need to set up a policy store. We'll use this [Aga
     };
    ```
 
-10. Name it `add_one` and click `Save`. Agama Lab will validate your policy.
-11. Next, click on `Trusted Issuers` and add the following issuer:
+10. Name the policy `add_one` and click `Save`. Agama Lab will validate your policy. See [Policy Management](https://help.gluu.org/kb/article/129/policy-designer---policy-management) for more details.
+11. Navigate to `Trusted Issuers` and add the following issuer:
 
     - Name: `Jans`
     - Description: `Jans`
     - OpenID Configuration Endpoint: `https://account.gluu.org/.well-known/openid-configuration`
     - Base Schema: `Jans`
-    - Save your changes
+    
+    Save your changes.
 
-12. Click on `Release`, choose `pre-release` and give it a version number.
-13. Navigate to the releases section of your GitHub repository, find your pre-release and copy the URL to the CJAR asset. 
+    See [Trusted Issuer Management](https://help.gluu.org/kb/article/130/policy-designer---trusted-issuer-management) for more details.
+
+12. Click **Release**, select **Pre-release**, and specify a version number.
+13. Navigate to the **Releases** section of your GitHub repository, locate your pre-release, and copy the URL of the CJAR asset. See [Releases](https://help.gluu.org/kb/article/132/policy-designer---releases) for more details.
 
 ## Deploy Cedarling Sidecar
 
@@ -152,6 +160,7 @@ docker run -d \
   -e APP_MODE='development' \
   -e CEDARLING_BOOTSTRAP_CONFIG_FILE=/bootstrap.json \
   -e SIDECAR_DEBUG_RESPONSE=True \
+  -e SIDECAR_EVALUATION_MODE=MULTI_ISSUER \
   --mount type=bind,src=</absolute/path/to/bootstrap.json>,dst=/bootstrap.json \
   -p 5000:5000\
   ghcr.io/janssenproject/jans/cedarling-flask-sidecar:0.0.0-nightly
@@ -179,6 +188,7 @@ Python 3.11 is required for this approach.
 APP_MODE=development
 CEDARLING_BOOTSTRAP_CONFIG_FILE=../secrets/bootstrap.json
 SIDECAR_DEBUG_RESPONSE=False
+SIDECAR_EVALUATION_MODE=MULTI_ISSUER
 ```
 
 - Run the sidecar: `flask run`

@@ -11,6 +11,7 @@ import java.util.Date;
 import java.util.Map;
 import java.util.Objects;
 
+import com.fasterxml.jackson.annotation.JsonAlias;
 import com.fasterxml.jackson.annotation.JsonFormat;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
@@ -42,6 +43,7 @@ public class TelemetryEntry extends BaseEntry implements Serializable {
 	private String inum;
 
 	@JsonProperty("creationDate")
+	@JsonAlias("creation_date")
 	@JsonFormat(shape = JsonFormat.Shape.STRING, timezone = "UTC")
 	@Schema(description = "Creation date of the entry", example = "2026-07-24T15:33:06.872Z")
 	@AttributeName(name = "creationDate")
@@ -53,6 +55,7 @@ public class TelemetryEntry extends BaseEntry implements Serializable {
 	private String service;
 
 	@JsonProperty("nodeName")
+	@JsonAlias("node_name")
 	@Schema(description = "Node name or identifier", example = "04bbe9ef-a853-417c-a2b8-5328b62936e2")
 	@AttributeName(name = "jansNodeName")
 	private String nodeName;
@@ -63,24 +66,28 @@ public class TelemetryEntry extends BaseEntry implements Serializable {
 	private String status;
 
 	@JsonProperty("policyStats")
+	@JsonAlias("policy_stats")
 	@Schema(description = "Per-policy evaluation counters as key-value pairs")
 	@JsonObject
 	@AttributeName(name = "policyStats")
 	private Map<String, Long> policyStats;
 
 	@JsonProperty("errorCounters")
+	@JsonAlias("error_counters")
 	@Schema(description = "Error counters broken down by error type")
 	@JsonObject
 	@AttributeName(name = "errorCounters")
 	private Map<String, Long> errorCounters;
 
 	@JsonProperty("operationalStats")
+	@JsonAlias("operational_stats")
 	@Schema(description = "Operational statistics (requests, decisions, eval times) as key-value pairs")
 	@JsonObject
 	@AttributeName(name = "operationalStats")
 	private Map<String, Long> operationalStats;
 
 	@JsonProperty("intervalSecs")
+	@JsonAlias("interval_secs")
 	@Schema(description = "Telemetry collection interval in seconds", example = "5")
 	@AttributeName(name = "intervalSecs")
 	private Long intervalSecs;

@@ -352,7 +352,7 @@ impl Cedarling {
     /// Merge the annotations (`@key("value")`) of the given policies into a single dict.
     ///
     /// Intended for resolving the determining policies of an authorization decision:
-    /// pass `list(result.response.diagnostics.reason)`.
+    /// pass `list(result.response().diagnostics.reason)`.
     ///
     /// Lossy: if the same annotation key appears on several policies, one value wins
     /// arbitrarily. Use `annotation_values` / `annotations_by_policy` when duplicates

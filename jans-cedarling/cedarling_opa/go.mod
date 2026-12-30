@@ -5,7 +5,7 @@ go 1.26.0
 toolchain go1.26.12
 
 require (
-	github.com/JanssenProject/jans/jans-cedarling/bindings/cedarling_go v0.0.0-20260416194629-3a7db527e089
+	github.com/JanssenProject/jans/jans-cedarling/bindings/cedarling_go v0.0.0-20261228165728-4b4663b32b3a
 	github.com/open-policy-agent/opa v1.17.1
 )
 
@@ -38,7 +38,7 @@ require (
 	github.com/huandu/go-clone v1.7.3 // indirect
 	github.com/huandu/go-sqlbuilder v1.41.0 // indirect
 	github.com/huandu/xstrings v1.4.0 // indirect
-	github.com/ihciah/rust2go v0.0.0-20260314034108-6f06b0697c1b // indirect
+	github.com/ihciah/rust2go v0.5.0 // indirect
 	github.com/inconshreveable/mousetrap v1.1.0 // indirect
 	github.com/klauspost/compress v1.20.2 // indirect
 	github.com/lestrrat-go/blackmagic v1.0.4 // indirect

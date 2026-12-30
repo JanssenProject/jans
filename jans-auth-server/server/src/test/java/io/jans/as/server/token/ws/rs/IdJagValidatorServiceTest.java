@@ -11,6 +11,7 @@ import io.jans.as.model.error.ErrorResponseFactory;
 import io.jans.as.model.jwt.Jwt;
 import io.jans.as.model.jwt.JwtClaimName;
 import io.jans.as.model.jwt.JwtType;
+import io.jans.as.model.token.TokenErrorResponseType;
 import io.jans.as.server.audit.ApplicationAuditLogger;
 import io.jans.as.server.model.audit.OAuth2AuditLog;
 import io.jans.as.server.model.common.ExecutionContext;
@@ -24,9 +25,11 @@ import org.mockito.Mock;
 import org.mockito.testng.MockitoTestNGListener;
 import org.slf4j.Logger;
 import org.testng.annotations.BeforeMethod;
+import org.testng.annotations.DataProvider;
 import org.testng.annotations.Listeners;
 import org.testng.annotations.Test;
 
+import java.time.Instant;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.Map;
@@ -449,6 +452,50 @@ public class IdJagValidatorServiceTest {
 
         assertNotNull(idJagValidatorService.validateIdJag(jwt, client, executionContext));
         verifyNoInteractions(cacheService);
+    }
+
+    @DataProvider
+    public Object[][] rejectedAuthenticationAges() {
+        return new Object[][] {{null, ""}, {120L, ""}, {-120L, ""}, {120L, ".125"}, {-120L, ".125"}};
+    }
+
+    @Test(dataProvider = "rejectedAuthenticationAges")
+    public void validateIdJag_whenAuthTimeIsMissingOrOutsideWindow_shouldReject(Long ageSeconds, String fractionalSeconds) throws Exception {
+        mockSignatureValid(true);
+        when(appConfiguration.getIdJagMaxAuthAge()).thenReturn(60);
+        Jwt jwt = buildValidIdJag(client.getClientId(), "https://resource.example.com", "https://idp.example.com");
+        jwt.getClaims().setClaim(JwtClaimName.JWT_ID, "jti-auth-age");
+        if (ageSeconds != null) {
+            JSONObject claims = new JSONObject("{\"auth_time\":" + (Instant.now().getEpochSecond() - ageSeconds)
+                    + fractionalSeconds + "}");
+            jwt.getClaims().setClaimFromJsonObject(JwtClaimName.AUTHENTICATION_TIME, claims.get(JwtClaimName.AUTHENTICATION_TIME));
+        }
+
+        WebApplicationException exception = expectThrows(WebApplicationException.class,
+                () -> idJagValidatorService.validateIdJag(jwt, client, executionContext));
+
+        assertEquals(exception.getResponse().getStatus(), 400);
+        verify(errorResponseFactory).errorAsJson(eq(TokenErrorResponseType.INVALID_GRANT), contains("auth_time"));
+        verifyNoInteractions(cacheService, userService);
+    }
+
+    @DataProvider
+    public Object[][] recentAuthenticationTimes() {
+        return new Object[][] { {""}, {".0"}, {".125"} };
+    }
+
+    @Test(dataProvider = "recentAuthenticationTimes")
+    public void validateIdJag_whenAuthTimeIsRecent_shouldAccept(String fractionalSeconds) throws Exception {
+        mockSignatureValid(true);
+        when(appConfiguration.getIdJagMaxAuthAge()).thenReturn(60);
+        Jwt jwt = buildValidIdJag(client.getClientId(), "https://resource.example.com", "https://idp.example.com");
+        JSONObject claims = new JSONObject("{\"auth_time\":" + (Instant.now().getEpochSecond() - 10L)
+                + fractionalSeconds + "}");
+        jwt.getClaims().setClaimFromJsonObject(JwtClaimName.AUTHENTICATION_TIME, claims.get(JwtClaimName.AUTHENTICATION_TIME));
+        User user = new User();
+        when(userService.getUser("alice")).thenReturn(user);
+
+        assertSame(idJagValidatorService.validateIdJag(jwt, client, executionContext), user);
     }
 
     // ---- §4.4.1: authorization_details MUST be parsed as JSON array ----

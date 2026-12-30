@@ -35,6 +35,7 @@ import io.jans.as.server.service.external.ExternalUpdateTokenService;
 import io.jans.as.server.service.external.context.DynamicScopeExternalContext;
 import io.jans.as.server.service.external.context.ExternalUpdateTokenContext;
 import io.jans.as.server.service.token.StatusListService;
+import io.jans.as.server.service.trace.AuthenticationTraceSupport;
 import io.jans.model.JansAttribute;
 import io.jans.model.custom.script.conf.CustomScriptConfiguration;
 import io.jans.model.custom.script.type.auth.PersonAuthenticationType;
@@ -113,7 +114,20 @@ public class IdTokenFactory {
     @Inject
     private ExternalAuthorizationChallengeService externalAuthorizationChallengeService;
 
+    @Inject
+    private AuthenticationTraceSupport authenticationTraceSupport;
+
     void setAmrClaim(JsonWebResponse jwt, String acrValues, Client client, SessionId session) {
+        jwt.getClaims().setClaim(JwtClaimName.AUTHENTICATION_METHOD_REFERENCES, getAmr(acrValues, client, session));
+    }
+
+    /**
+     * Authentication method references for the given acr, as they are put into the id_token amr claim.
+     */
+    /**
+     * Computes the amr values for an acr. The authorization challenge script is asked only when a client is given.
+     */
+    public List<String> getAmr(String acrValues, Client client, SessionId session) {
         List<String> amrList = Lists.newArrayList();
 
         CustomScriptConfiguration script = externalAuthenticationService.getCustomScriptConfigurationByName(acrValues);
@@ -127,7 +141,7 @@ public class IdTokenFactory {
                 Map<String, String> authenticationMethodClaimsOrNull = externalAuthenticator.getAuthenticationMethodClaims(script.getConfigurationAttributes());
                 addToAmrList(amrList, authenticationMethodClaimsOrNull);
             }
-        } else {
+        } else if (client != null) {
             AuthzRequest authzRequest = new AuthzRequest();
             authzRequest.setAcrValues(acrValues);
             authzRequest.setClientId(client.getClientId());
@@ -144,7 +158,7 @@ public class IdTokenFactory {
             addAgamaAmr(amrList, session);
         }
 
-        jwt.getClaims().setClaim(JwtClaimName.AUTHENTICATION_METHOD_REFERENCES, amrList);
+        return amrList;
     }
 
     private void addToAmrList(List<String> amrList, Map<String, String> claims) {
@@ -490,7 +504,9 @@ public class IdTokenFactory {
         fillClaims(jwr, grant, authorizationCode, accessToken, refreshToken, executionContext);
         if (log.isTraceEnabled())
             log.trace("Created claims for id_token, claims: {}", jwr.getClaims().toJsonString());
-        return jwrService.encode(jwr, client, signingKid);
+        final JsonWebResponse encoded = jwrService.encode(jwr, client, signingKid);
+        authenticationTraceSupport.onIdTokenIssued(jwr, grant);
+        return encoded;
     }
 
     private boolean validateRequesteClaim(JansAttribute jansAttribute, String[] clientAllowedClaims, Collection<String> scopes) {
