@@ -126,7 +126,7 @@ Cedarling provides two authorization methods. Both return a decision for an acti
 
 #### Token-based authorization (multi-issuer)
 
-Use `authorize_with_tokens` for tokens from one or more issuers. Cedarling processes tokens according to its JWT validation and custom token processor settings, then evaluates policies against the resulting Cedar entities.
+Use `authorize_with_tokens` for tokens from one or more issuers. Cedarling processes tokens according to its settings for JWT validation and custom token processors, then evaluates policies against the resulting Cedar entities.
 
 The asynchronous and blocking clients expose this method. Version 2.8.0 deprecates `authorize_multi_issuer` and `authorize_multi_issuer_batch` for removal in 2.10.0. Request and response types keep their existing names.
 

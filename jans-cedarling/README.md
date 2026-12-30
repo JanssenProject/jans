@@ -1,14 +1,14 @@
 # Cedarling
 
 The Cedarling is a performant local authorization service that runs the Rust Cedar Engine.
-Cedar policies and schema are loaded at startup from a locally cached "Policy Store".
-For each request, the Cedarling decides whether a principal may perform an action on a resource in a given context.
-The application either supplies the principal itself with `authorize`, or passes JWTs from trusted issuers with `authorize_with_tokens`.
+It loads Cedar policies and schema at startup from a locally cached policy store.
+For each request, the Cedarling checks whether a principal may perform an action on a resource in the request context.
+The app either supplies the principal itself with `authorize`, or passes JWTs from trusted issuers with `authorize_with_tokens`.
 For JWTs, the Cedarling validates each token and maps its claims to Cedar entities.
-A token that fails is dropped, and the decision is made with the remaining tokens.
+The Cedarling drops a token that fails and makes the decision with the remaining tokens.
 If every token fails, the request fails with an error (see [token failures](../docs/cedarling/reference/cedarling-multi-issuer.md#token-failures-and-forbid-policies)).
 "Fit for purpose" policies help developers build a better user experience.
-For example, why display form fields that a user is not authorized to see?
+An app can hide form fields that a user is not authorized to see.
 The Cedarling is a more productive and flexible way to handle authorization.
 
 ## Rust Cedarling

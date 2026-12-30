@@ -1012,7 +1012,7 @@ Here is a non-normative example of the legacy single-file structure (supported i
 
 ## Multi-Issuer Token Entities
 
-When using the `authorize_with_tokens` method, Cedarling creates token entities dynamically without requiring predefined User/Workload principals. This section describes how these token entities are structured and made available in policies.
+When using the `authorize_with_tokens` method, Cedarling creates token entities without requiring predefined User/Workload principals. This section describes the structure of these token entities and how policies access them.
 
 > **⚠️ SCHEMA REQUIREMENT**: Multi-issuer authorization requires specific Cedar schema modifications. Your schema **must** include the multi-issuer token structure or authorization will fail with schema validation errors. See [Schema Requirements](#schema-requirements-for-multi-issuer) below.
 
@@ -1410,9 +1410,9 @@ trusted IDPs and to publish a policy store to a GitHub repository.
 
 ### Minimum Cedar Schema
 
-There are no mandatory entity types — your schema depends on which authorization interface you use:
+The schema has no mandatory entity types. Its content depends on which authorization interface you use:
 
-- **`authorize`**: Define any principal, resource, and action types your application needs. Entity types and attributes are entirely up to you.
+- **`authorize`**: Define any principal, resource, and action types your app needs. Entity types and attributes are entirely up to you.
 - **`authorize_with_tokens`**: Token entities require specific attributes and `tags Set<String>` declaration. See [Schema Requirements for Multi-Issuer](#schema-requirements-for-multi-issuer).
 
 Here is an example of a minimal schema for `authorize`:
