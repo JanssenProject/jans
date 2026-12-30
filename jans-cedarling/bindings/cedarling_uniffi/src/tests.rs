@@ -1209,14 +1209,15 @@ fn decide(is_ok: bool, custom_policies: Option<&Arc<CustomPolicies>>) -> [bool; 
 
     [
         single.decision,
-        batch
-            .results
-            .iter()
-            .all(|outcome| unsigned_outcome_decision(outcome) == Ok(true)),
+        match batch.results.as_slice() {
+            [BatchItemUnsignedOutcome::Success { result }] => result.decision,
+            other => panic!("the batch should have one evaluated item, got: {other:?}"),
+        },
         multi_issuer.decision,
-        multi_issuer_batch.results.iter().all(|outcome| {
-            matches!(outcome, BatchItemMultiIssuerOutcome::Success { result } if result.decision)
-        }),
+        match multi_issuer_batch.results.as_slice() {
+            [BatchItemMultiIssuerOutcome::Success { result }] => result.decision,
+            other => panic!("the batch should have one evaluated item, got: {other:?}"),
+        },
     ]
 }
 
