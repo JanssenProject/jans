@@ -8,6 +8,7 @@ package io.jans.lock.model.audit;
 
 import java.io.Serializable;
 import java.util.Date;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
 
@@ -151,7 +152,7 @@ public class TelemetryEntry extends BaseEntry implements Serializable {
 	}
 
 	public void setPolicyStats(Map<String, Long> policyStats) {
-		this.policyStats = policyStats;
+		this.policyStats = normalizeCounters(policyStats);
 	}
 
 	public Map<String, Long> getErrorCounters() {
@@ -159,7 +160,7 @@ public class TelemetryEntry extends BaseEntry implements Serializable {
 	}
 
 	public void setErrorCounters(Map<String, Long> errorCounters) {
-		this.errorCounters = errorCounters;
+		this.errorCounters = normalizeCounters(errorCounters);
 	}
 
 	public Map<String, Long> getOperationalStats() {
@@ -167,7 +168,19 @@ public class TelemetryEntry extends BaseEntry implements Serializable {
 	}
 
 	public void setOperationalStats(Map<String, Long> operationalStats) {
-		this.operationalStats = operationalStats;
+		this.operationalStats = normalizeCounters(operationalStats);
+	}
+
+	private static Map<String, Long> normalizeCounters(Map<String, ?> counters) {
+		if (counters == null) {
+			return null;
+		}
+
+		// The ORM reads raw maps, so Jackson returns Integer for small counters.
+		Map<String, Long> result = new LinkedHashMap<>();
+		counters.forEach((key, value) -> result.put(key,
+				value instanceof Integer ? Long.valueOf((Integer) value) : (Long) value));
+		return result;
 	}
 
 	public Long getIntervalSecs() {
