@@ -219,6 +219,27 @@ if result.Decision {
 }
 ```
 
+### Custom policies
+
+Compile extra policies once and set them on the requests of one tenant. They decide together with the policy store:
+
+```go
+policies, err := cedarling_go.CompileCustomPolicies("tenant-42", policyText)
+if err != nil {
+    return fmt.Errorf("tenant-42 has invalid policies: %w", err)
+}
+
+// Keep the handle and reuse it across requests and goroutines.
+result, err := instance.Authorize(cedarling_go.RequestUnsigned{
+    Principal:      &principal,
+    Action:         action,
+    Resource:       resource,
+    CustomPolicies: policies,
+})
+```
+
+See the [Go tutorial](https://docs.jans.io/nightly/cedarling/tutorials/go/#custom-policies) for the errors, and when to compile and close a handle.
+
 ### Logging
 
 Retrieve logs stored in memory:

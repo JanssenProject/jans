@@ -51,22 +51,57 @@ func DropInstance(instance_id uint) {
 	G2R.drop_instance(&instance_id)
 }
 
-func CallAuthorize(instance_id uint, request_json string) Result {
-	result := G2R.authorize(&instance_id, &request_json)
-	return result
+// CallAuthorize and the calls below take the id of the custom policies, or nil for none.
+func CallAuthorize(instance_id uint, custom_policies_id *uint, request_json string) Result {
+	if custom_policies_id == nil {
+		return G2R.authorize(&instance_id, &request_json)
+	}
+	return G2R.authorize_with_custom_policies(&instance_id, custom_policies_id, &request_json)
 }
 
-func CallAuthorizeMultiIssuer(instance_id uint, request_json string) Result {
-	result := G2R.authorize_multi_issuer(&instance_id, &request_json)
-	return result
+func CallAuthorizeMultiIssuer(instance_id uint, custom_policies_id *uint, request_json string) Result {
+	if custom_policies_id == nil {
+		return G2R.authorize_multi_issuer(&instance_id, &request_json)
+	}
+	return G2R.authorize_multi_issuer_with_custom_policies(&instance_id, custom_policies_id, &request_json)
 }
 
-func CallAuthorizeBatch(instance_id uint, request_json string) Result {
-	return G2R.authorize_batch(&instance_id, &request_json)
+func CallAuthorizeBatch(instance_id uint, custom_policies_id *uint, request_json string) Result {
+	if custom_policies_id == nil {
+		return G2R.authorize_batch(&instance_id, &request_json)
+	}
+	return G2R.authorize_batch_with_custom_policies(&instance_id, custom_policies_id, &request_json)
 }
 
-func CallAuthorizeMultiIssuerBatch(instance_id uint, request_json string) Result {
-	return G2R.authorize_multi_issuer_batch(&instance_id, &request_json)
+func CallAuthorizeMultiIssuerBatch(instance_id uint, custom_policies_id *uint, request_json string) Result {
+	if custom_policies_id == nil {
+		return G2R.authorize_multi_issuer_batch(&instance_id, &request_json)
+	}
+	return G2R.authorize_multi_issuer_batch_with_custom_policies(&instance_id, custom_policies_id, &request_json)
+}
+
+// CustomPoliciesResult is the id of compiled policies, or the error when ErrorKind is set.
+type CustomPoliciesResult struct {
+	ID        uint
+	ErrorKind string
+	SetID     string
+	PolicyID  string
+	Message   string
+}
+
+func CallCompileCustomPolicies(set_id string, policy_text string) CustomPoliciesResult {
+	result := G2R.compile_custom_policies(&set_id, &policy_text)
+	return CustomPoliciesResult{
+		ID:        result.custom_policies_id,
+		ErrorKind: result.error_kind,
+		SetID:     result.set_id,
+		PolicyID:  result.policy_id,
+		Message:   result.error,
+	}
+}
+
+func CallFreeCustomPolicies(custom_policies_id uint) {
+	G2R.free_custom_policies(&custom_policies_id)
 }
 
 func CallPopLogs(instance_id uint) []string {

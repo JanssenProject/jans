@@ -161,6 +161,8 @@ type RequestUnsigned struct {
 	Context   any
 	// Options is per-call metadata such as a TRACE context; nil means none.
 	Options *AuthorizeOptions
+	// CustomPolicies decide together with the policy store for this request; nil means none.
+	CustomPolicies *CustomPolicies `json:"-"`
 }
 
 func (r RequestUnsigned) MarshalJSON() ([]byte, error) {
@@ -217,6 +219,8 @@ type AuthorizeMultiIssuerRequest struct {
 	Context  any          `json:"context"`
 	// Options is per-call metadata such as a TRACE context; nil means none.
 	Options *AuthorizeOptions `json:"options,omitempty"`
+	// CustomPolicies decide together with the policy store for this request; nil means none.
+	CustomPolicies *CustomPolicies `json:"-"`
 }
 
 func (r AuthorizeMultiIssuerRequest) MarshalJSON() ([]byte, error) {
@@ -301,6 +305,8 @@ type BatchAuthorizeUnsignedRequest struct {
 	Items     []BatchItem `json:"items"`
 	// Options applies to the whole batch, not to individual items.
 	Options *AuthorizeOptions `json:"options,omitempty"`
+	// CustomPolicies decide together with the policy store for this batch; nil means none.
+	CustomPolicies *CustomPolicies `json:"-"`
 }
 
 // BatchAuthorizeMultiIssuerRequest bundles one token set with N BatchItems.
@@ -309,6 +315,8 @@ type BatchAuthorizeMultiIssuerRequest struct {
 	Items  []BatchItem  `json:"items"`
 	// Options applies to the whole batch, not to individual items.
 	Options *AuthorizeOptions `json:"options,omitempty"`
+	// CustomPolicies decide together with the policy store for this batch; nil means none.
+	CustomPolicies *CustomPolicies `json:"-"`
 }
 
 // BatchItemError is the per-item build failure surfaced inside a batch

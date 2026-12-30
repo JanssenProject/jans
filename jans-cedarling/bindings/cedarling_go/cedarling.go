@@ -83,7 +83,8 @@ func (c *Cedarling) Authorize(request RequestUnsigned) (AuthorizeResult, error) 
 	if err != nil {
 		return AuthorizeResult{}, err
 	}
-	result := internal.CallAuthorize(c.instance_id, unsafeString(request_json))
+	result := internal.CallAuthorize(c.instance_id, request.CustomPolicies.idOrNil(), unsafeString(request_json))
+	runtime.KeepAlive(request.CustomPolicies)
 	err = result.Error()
 	if err != nil {
 		return AuthorizeResult{}, err
@@ -108,7 +109,8 @@ func (c *Cedarling) AuthorizeMultiIssuer(request AuthorizeMultiIssuerRequest) (M
 	if err != nil {
 		return MultiIssuerAuthorizeResult{}, err
 	}
-	result := internal.CallAuthorizeMultiIssuer(c.instance_id, unsafeString(request_json))
+	result := internal.CallAuthorizeMultiIssuer(c.instance_id, request.CustomPolicies.idOrNil(), unsafeString(request_json))
+	runtime.KeepAlive(request.CustomPolicies)
 	err = result.Error()
 	if err != nil {
 		return MultiIssuerAuthorizeResult{}, err
@@ -132,7 +134,8 @@ func (c *Cedarling) AuthorizeBatch(request BatchAuthorizeUnsignedRequest) (Batch
 	if err != nil {
 		return BatchAuthorizeUnsignedResponse{}, err
 	}
-	result := internal.CallAuthorizeBatch(c.instance_id, unsafeString(request_json))
+	result := internal.CallAuthorizeBatch(c.instance_id, request.CustomPolicies.idOrNil(), unsafeString(request_json))
+	runtime.KeepAlive(request.CustomPolicies)
 	if err = result.Error(); err != nil {
 		return BatchAuthorizeUnsignedResponse{}, err
 	}
@@ -160,7 +163,8 @@ func (c *Cedarling) AuthorizeMultiIssuerBatch(request BatchAuthorizeMultiIssuerR
 	if err != nil {
 		return BatchAuthorizeMultiIssuerResponse{}, err
 	}
-	result := internal.CallAuthorizeMultiIssuerBatch(c.instance_id, unsafeString(request_json))
+	result := internal.CallAuthorizeMultiIssuerBatch(c.instance_id, request.CustomPolicies.idOrNil(), unsafeString(request_json))
+	runtime.KeepAlive(request.CustomPolicies)
 	if err = result.Error(); err != nil {
 		return BatchAuthorizeMultiIssuerResponse{}, err
 	}
