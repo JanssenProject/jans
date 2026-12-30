@@ -735,10 +735,7 @@ paths:
       tags:
       - Lock - Audit Trace
       summary: Retrieve one TRACE execution
-      description: "All direct records of an execution, ordered by receipt sequence.\
-        \ A record whose content evidence retention removed is listed in the same\
-        \ envelope as a record retrieved by identity, without assertion and assertion_raw\
-        \ and with a retention member"
+      description: "All direct records of an execution, ordered by receipt sequence"
       operationId: getExecution
       parameters:
       - name: Authorization
@@ -836,10 +833,7 @@ paths:
       tags:
       - Lock - Audit Trace
       summary: Retrieve one TRACE record
-      description: "Domain-scoped retrieval of a stored envelope by record identity.\
-        \ A record whose content evidence retention removed is returned with status\
-        \ 200, without assertion and assertion_raw, with a retention member and with\
-        \ its content_digest, verification and ingestion"
+      description: Domain-scoped retrieval of a stored envelope by record identity
       operationId: getRecord
       parameters:
       - name: Authorization
@@ -1691,8 +1685,8 @@ components:
         restrictHumanIdentityForReadonly:
           type: boolean
           description: "When true, a caller whose token has trace.readonly but neither\
-            \ trace.investigate nor trace.admin receives, for a record that names a\
-            \ human_principal or human_sponsor, no assertion text and a pseudonymized\
+            \ trace.investigate nor trace.admin receives, for a record that names\
+            \ a human_principal or human_sponsor, no assertion text and a pseudonymized\
             \ sub in place of the person's sub; false returns the full record to every\
             \ trace.readonly caller; the default is true"
         maxFutureSkewSeconds:
@@ -1830,6 +1824,22 @@ components:
           items:
             $ref: "#/components/schemas/TraceRecordResponse"
       description: "Direct TRACE records of one execution, ordered by receipt sequence"
+    TraceIdentityResponse:
+      type: object
+      properties:
+        issuer:
+          type: string
+          description: Issuer of the identity
+          example: https://idp.example.org
+        sub:
+          type: string
+          description: Subject at the issuer
+          example: 7f3c9a
+        sub_masked:
+          type: boolean
+          description: true when sub is a pseudonym (lowercase hex SHA-256) instead
+            of the subject at the issuer; absent otherwise
+      description: A human identity as an issuer and subject pair
     TraceIngestionResponse:
       type: object
       properties:
@@ -1917,6 +1927,8 @@ components:
           $ref: "#/components/schemas/TraceVerificationResponse"
         ingestion:
           $ref: "#/components/schemas/TraceIngestionResponse"
+        retention:
+          $ref: "#/components/schemas/TraceRetentionResponse"
         restricted:
           type: boolean
           description: true when Lock withheld assertion and assertion_raw because
@@ -1927,8 +1939,6 @@ components:
           $ref: "#/components/schemas/TraceIdentityResponse"
         human_sponsor:
           $ref: "#/components/schemas/TraceIdentityResponse"
-        retention:
-          $ref: "#/components/schemas/TraceRetentionResponse"
       description: A single TRACE record envelope
     TraceRetentionResponse:
       type: object
@@ -2044,12 +2054,12 @@ components:
       properties:
         status:
           type: string
-          description: "Link status: resolved, pending, conflict or removed. removed (always with\
-            \ reason retention) means that evidence retention removed the content needed\
-            \ to follow the link: the content of the target record, or the content of the\
-            \ source record that held the reference to the target, in which case no\
-            \ record reference is returned. A record that never arrived is pending with\
-            \ reason record_not_received"
+          description: "Link status: resolved, pending, conflict or removed. removed\
+            \ (always with reason retention) means that evidence retention removed\
+            \ the content needed to follow the link: the content of the target record,\
+            \ or the content of the source record that held the reference to the target,\
+            \ in which case no record reference is returned. A record that never arrived\
+            \ is pending with reason record_not_received"
           example: resolved
         reason:
           type: string
@@ -2086,22 +2096,6 @@ components:
           description: Link reason
           example: record_not_received
       description: A link of an invocation that is not resolved
-    TraceIdentityResponse:
-      type: object
-      properties:
-        issuer:
-          type: string
-          description: Issuer of the identity
-          example: https://idp.example.org
-        sub:
-          type: string
-          description: Subject at the issuer
-          example: 7f3c9a
-        sub_masked:
-          type: boolean
-          description: true when sub is a pseudonym (lowercase hex SHA-256) instead
-            of the subject at the issuer; absent otherwise
-      description: A human identity as an issuer and subject pair
     TraceInvocationItemResponse:
       type: object
       properties:

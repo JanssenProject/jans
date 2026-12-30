@@ -24,6 +24,8 @@ import java.util.Set;
  */
 public class CacheGrant implements Serializable {
 
+    private static final long serialVersionUID = 685676209837865778L;
+
     private String authorizationCodeString;
     private Date authorizationCodeCreationDate;
     private Date authorizationCodeExpirationDate;
@@ -46,6 +48,7 @@ public class CacheGrant implements Serializable {
 
     private String acrValues;
     private String sessionDn;
+    private String authenticationRecordId;
     private int expiresIn = 1;
     private boolean isAuthorizationChallenge;
 
@@ -80,6 +83,7 @@ public class CacheGrant implements Serializable {
         redirectUri = grant.getRedirectUri();
         claims = grant.getClaims();
         sessionDn = grant.getSessionDn();
+        authenticationRecordId = grant.getAuthenticationRecordId();
         ephemeralSub = grant.getEphemeralSub();
         isAuthorizationChallenge = grant.isAuthorizationChallenge();
     }
@@ -293,6 +297,7 @@ public class CacheGrant implements Serializable {
         grant.setAuthzDetails(AuthzDetails.ofSilently(authzDetails));
         grant.setGrantId(grantId);
         grant.setSessionDn(sessionDn);
+        grant.setAuthenticationRecordId(authenticationRecordId);
         grant.setCodeChallenge(codeChallenge);
         grant.setCodeChallengeMethod(codeChallengeMethod);
         grant.setRedirectUri(redirectUri);

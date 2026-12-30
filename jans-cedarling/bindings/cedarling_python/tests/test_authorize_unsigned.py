@@ -80,7 +80,7 @@ def test_authorize_unsigned_no_principal_principal_dependent_deny():
 
     result = instance.authorize(request)
     assert not result.is_allowed()
-    reasons = result.response.diagnostics.reason
+    reasons = result.response().diagnostics.reason
     assert "5" in reasons
 
 

@@ -106,6 +106,9 @@ public interface SqlOperationService extends PersistenceOperationService {
 
     boolean updateEntry(String key, String objectClass, List<AttributeDataModification> mods) throws UnsupportedOperationException, PersistenceException;
 
+    boolean updateEntryIfUnexpired(String key, String objectClass, List<AttributeDataModification> mods,
+            String expirationAttribute) throws PersistenceException;
+
     boolean updateEntryWithVersion(String key, String objectClass, List<AttributeDataModification> mods, String versionAttributeName,
             Object expectedVersionValue) throws UnsupportedOperationException, PersistenceException;
 

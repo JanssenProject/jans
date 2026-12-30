@@ -13,6 +13,7 @@ import io.jans.as.model.configuration.AppConfiguration;
 import io.jans.as.model.configuration.AuthorizationRequestCustomParameter;
 import io.jans.as.model.util.Util;
 import io.jans.as.server.model.authorize.JwtAuthorizationRequest;
+import io.jans.as.server.service.trace.AuthenticationTraceSupport;
 import io.jans.model.security.Identity;
 import io.jans.util.Pair;
 import io.jans.util.StringHelper;
@@ -103,6 +104,9 @@ public class RequestParameterService {
         final List<String> allAllowed = getAllAllowedParameters();
         final Set<Map.Entry<String, String>> set = requestParameterMap.entrySet();
         for (Map.Entry<String, String> entry : set) {
+            if (AuthenticationTraceSupport.AUTHENTICATION_RECORD_ID.equals(entry.getKey())) {
+                continue;
+            }
             if (allAllowed.contains(entry.getKey())
                     || authorizationRequestCustomAllowedParameters.stream()
                     .filter(o -> StringUtils.isNotBlank(o.getParamName()) && o.getParamName().equals(entry.getKey())).findFirst().isPresent()) {

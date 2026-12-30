@@ -702,6 +702,10 @@ public class AuthenticationService {
     }
 
     public SessionId configureEventUser() {
+        return configureEventUserWithAcr(null);
+    }
+
+    public SessionId configureEventUserWithAcr(String acr) {
         User user = getAuthenticatedUser();
         if (user == null) {
             return null;
@@ -710,7 +714,12 @@ public class AuthenticationService {
         log.debug("ConfigureEventUser: username: '{}', credentials: '{}'", user.getUserId(),
                 System.identityHashCode(credentials));
 
-        SessionId sessionId = sessionIdService.generateAuthenticatedSessionId(getHttpRequest(), user.getDn());
+        Map<String, String> sessionAttributes = new HashMap<>();
+        sessionAttributes.put(io.jans.as.model.config.Constants.PROMPT, "");
+        if (StringUtils.isNotBlank(acr)) {
+            sessionAttributes.put(JwtClaimName.AUTHENTICATION_CONTEXT_CLASS_REFERENCE, acr);
+        }
+        SessionId sessionId = sessionIdService.generateAuthenticatedSessionId(getHttpRequest(), user.getDn(), sessionAttributes);
 
         identity.setSessionId(sessionId);
 

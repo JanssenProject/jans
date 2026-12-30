@@ -6,6 +6,8 @@
 
 package io.jans.orm;
 
+import java.util.function.Predicate;
+import java.util.Optional;
 import java.util.Collection;
 import java.util.Date;
 import java.util.HashSet;
@@ -31,6 +33,7 @@ import jakarta.persistence.metamodel.Metamodel;
 import io.jans.orm.annotation.AttributesList;
 import io.jans.orm.event.DeleteNotifier;
 import io.jans.orm.exception.EntryPersistenceException;
+import io.jans.orm.exception.operation.MissingEntrySearchException;
 import io.jans.orm.exception.MappingException;
 import io.jans.orm.extension.PersistenceExtension;
 import io.jans.orm.model.AttributeData;
@@ -72,6 +75,11 @@ public interface PersistenceEntryManager extends EntityManager {
 	 *         retry; nothing is written
 	 */
 	Void merge(Object entry);
+
+	/** Atomically update a force-update entry only if its stored expiration is still in the future. */
+	default boolean mergeIfUnexpired(Object entry, String expirationAttribute) {
+		throw new UnsupportedOperationException("Conditional expiration update is unsupported");
+	}
 
 	/**
 	 * Conditionally updates {@code entry}, succeeding only if the entry's currently stored
@@ -332,6 +340,34 @@ public interface PersistenceEntryManager extends EntityManager {
             SearchProjection projection, int start, int count) {
         throw new UnsupportedOperationException(String.format(
                 "Server-side DISTINCT is not supported by '%s' persistence backend", getPersistenceType()));
+    }
+
+    /** Confirm absence without treating an unsuccessful read as a missing entry. */
+    default <T> boolean isEntryAbsent(Class<T> type, String dn) {
+        try {
+            return find(type, dn) == null;
+        } catch (EntryPersistenceException e) {
+            if (e.getCause() instanceof MissingEntrySearchException) {
+                return true;
+            }
+            throw e;
+        }
+    }
+
+    /** Atomically test and remove a single entry. The predicate must be safe to retry.
+     * An empty result means the backend does not support conditional removal. */
+    default <T> Optional<Boolean> removeIf(String dn, Class<T> type, Predicate<T> matches) {
+        if (!isTransactionSupported(dn)) {
+            return Optional.empty();
+        }
+        return Optional.of(executeInTransaction(dn, () -> {
+            T current = findForUpdate(type, dn);
+            if (current == null || !matches.test(current)) {
+                return false;
+            }
+            remove(dn, type);
+            return true;
+        }));
     }
 
 	void remove(Object entry);

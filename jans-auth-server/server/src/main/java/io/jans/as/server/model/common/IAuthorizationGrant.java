@@ -107,6 +107,8 @@ public interface IAuthorizationGrant {
 
     Date getAuthenticationTime();
 
+    String getAuthenticationRecordId();
+
     TokenEntity getTokenEntity();
 
     void setTokenEntity(TokenEntity tokenEntity);

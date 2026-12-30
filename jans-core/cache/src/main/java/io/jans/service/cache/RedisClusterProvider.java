@@ -6,6 +6,7 @@
 
 package io.jans.service.cache;
 
+import java.util.function.Predicate;
 import org.apache.commons.lang3.SerializationUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
@@ -13,6 +14,7 @@ import org.slf4j.LoggerFactory;
 import redis.clients.jedis.HostAndPort;
 import redis.clients.jedis.JedisCluster;
 import redis.clients.jedis.JedisPoolConfig;
+import redis.clients.jedis.params.SetParams;
 
 import java.io.IOException;
 import java.io.Serializable;
@@ -107,9 +109,27 @@ public class RedisClusterProvider extends AbstractRedisProvider {
     }
 
     @Override
+    public boolean removeIf(String key, Predicate<Object> matches) {
+        return deleteUnchanged(key.getBytes(), matches, pool::get, pool::eval);
+    }
+
+    @Override
+    public boolean replace(int expirationInSeconds, String key, Object object) {
+        return "OK".equals(pool.set(key.getBytes(), SerializationUtils.serialize((Serializable) object),
+                redis.clients.jedis.params.SetParams.setParams().xx().ex(expirationInSeconds)));
+    }
+
+    @Override
     public void put(int expirationInSeconds, String key, Object object) {
         String status = pool.setex(key.getBytes(), expirationInSeconds, SerializationUtils.serialize((Serializable) object));
         LOG.trace("put - key: " + key + ", status: " + status);
+    }
+
+    @Override
+    public boolean putIfAbsent(int expirationInSeconds, String key, Object object) {
+        String status = pool.set(key.getBytes(), SerializationUtils.serialize((Serializable) object), SetParams.setParams().nx().ex(expirationInSeconds));
+        LOG.trace("putIfAbsent - key: " + key + ", status: " + status);
+        return "OK".equals(status);
     }
 
     @Override

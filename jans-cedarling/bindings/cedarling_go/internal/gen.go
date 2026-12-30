@@ -27,37 +27,62 @@ typedef struct ResultRef {
   struct StringRef value;
   struct StringRef error;
 } ResultRef;
-
-const void c_rust2go_internal_drop(void*);
 const void c_G2RCall_new_instance(const void*, const void*);
+const void c_G2RCall_new_instance_drop(void*);
 const void c_G2RCall_new_with_env_instance(const void*, const void*);
+const void c_G2RCall_new_with_env_instance_drop(void*);
 const void c_G2RCall_drop_instance(const void*);
-const void c_G2RCall_authorize_unsigned(const void*, const void*);
+const void c_G2RCall_authorize(const void*, const void*);
+const void c_G2RCall_authorize_drop(void*);
 const void c_G2RCall_authorize_multi_issuer(const void*, const void*);
-const void c_G2RCall_authorize_unsigned_batch(const void*, const void*);
+const void c_G2RCall_authorize_multi_issuer_drop(void*);
+const void c_G2RCall_authorize_batch(const void*, const void*);
+const void c_G2RCall_authorize_batch_drop(void*);
 const void c_G2RCall_authorize_multi_issuer_batch(const void*, const void*);
+const void c_G2RCall_authorize_multi_issuer_batch_drop(void*);
 const void c_G2RCall_pop_logs(const void*, const void*);
+const void c_G2RCall_pop_logs_drop(void*);
 const void c_G2RCall_get_log_by_id(const void*, const void*);
+const void c_G2RCall_get_log_by_id_drop(void*);
 const void c_G2RCall_get_log_ids(const void*, const void*);
+const void c_G2RCall_get_log_ids_drop(void*);
 const void c_G2RCall_get_logs_by_tag(const void*, const void*);
+const void c_G2RCall_get_logs_by_tag_drop(void*);
 const void c_G2RCall_get_logs_by_request_id(const void*, const void*);
+const void c_G2RCall_get_logs_by_request_id_drop(void*);
 const void c_G2RCall_get_logs_by_request_id_and_tag(const void*, const void*);
+const void c_G2RCall_get_logs_by_request_id_and_tag_drop(void*);
 const void c_G2RCall_shut_down(const void*);
 const void c_G2RCall_push_data_ctx(const void*, const void*);
+const void c_G2RCall_push_data_ctx_drop(void*);
 const void c_G2RCall_get_data_ctx(const void*, const void*);
+const void c_G2RCall_get_data_ctx_drop(void*);
 const void c_G2RCall_get_data_entry_ctx(const void*, const void*);
+const void c_G2RCall_get_data_entry_ctx_drop(void*);
 const void c_G2RCall_remove_data_ctx(const void*, const void*);
+const void c_G2RCall_remove_data_ctx_drop(void*);
 const void c_G2RCall_clear_data_ctx(const void*, const void*);
+const void c_G2RCall_clear_data_ctx_drop(void*);
 const void c_G2RCall_list_data_ctx(const void*, const void*);
+const void c_G2RCall_list_data_ctx_drop(void*);
 const void c_G2RCall_get_stats_ctx(const void*, const void*);
+const void c_G2RCall_get_stats_ctx_drop(void*);
 const void c_G2RCall_drain_metrics(const void*, const void*);
+const void c_G2RCall_drain_metrics_drop(void*);
 const void c_G2RCall_policy_store_id(const void*, const void*);
+const void c_G2RCall_policy_store_id_drop(void*);
 const void c_G2RCall_is_trusted_issuer_loaded_by_name(const void*, const void*);
+const void c_G2RCall_is_trusted_issuer_loaded_by_name_drop(void*);
 const void c_G2RCall_is_trusted_issuer_loaded_by_iss(const void*, const void*);
+const void c_G2RCall_is_trusted_issuer_loaded_by_iss_drop(void*);
 const void c_G2RCall_total_issuers(const void*, const void*);
+const void c_G2RCall_total_issuers_drop(void*);
 const void c_G2RCall_loaded_trusted_issuers_count(const void*, const void*);
+const void c_G2RCall_loaded_trusted_issuers_count_drop(void*);
 const void c_G2RCall_loaded_trusted_issuer_ids(const void*, const void*);
+const void c_G2RCall_loaded_trusted_issuer_ids_drop(void*);
 const void c_G2RCall_failed_trusted_issuer_ids(const void*, const void*);
+const void c_G2RCall_failed_trusted_issuer_ids_drop(void*);
 */
 import "C"
 import (
@@ -286,8 +311,9 @@ func (G2RCallImpl) new_instance(boostrap_config_raw_json *string) ResultInstance
 	runtime.KeepAlive(_internal_slot)
 	runtime.KeepAlive(_internal_params)
 	runtime.KeepAlive(boostrap_config_raw_json_buffer)
+	runtime.KeepAlive(boostrap_config_raw_json)
 	val := ownResultInstance(*(*C.ResultInstanceRef)(_internal_slot[0]))
-	asmcall.CallFuncG0P1(unsafe.Pointer(C.c_rust2go_internal_drop), unsafe.Pointer(_internal_slot[1]))
+	asmcall.CallFuncG0P1(unsafe.Pointer(C.c_G2RCall_new_instance_drop), unsafe.Pointer(_internal_slot[1]))
 	return val
 }
 func (G2RCallImpl) new_with_env_instance(boostrap_config_raw_json *string) ResultInstance {
@@ -299,8 +325,9 @@ func (G2RCallImpl) new_with_env_instance(boostrap_config_raw_json *string) Resul
 	runtime.KeepAlive(_internal_slot)
 	runtime.KeepAlive(_internal_params)
 	runtime.KeepAlive(boostrap_config_raw_json_buffer)
+	runtime.KeepAlive(boostrap_config_raw_json)
 	val := ownResultInstance(*(*C.ResultInstanceRef)(_internal_slot[0]))
-	asmcall.CallFuncG0P1(unsafe.Pointer(C.c_rust2go_internal_drop), unsafe.Pointer(_internal_slot[1]))
+	asmcall.CallFuncG0P1(unsafe.Pointer(C.c_G2RCall_new_with_env_instance_drop), unsafe.Pointer(_internal_slot[1]))
 	return val
 }
 func (G2RCallImpl) drop_instance(instance_id *uint) {
@@ -310,21 +337,24 @@ func (G2RCallImpl) drop_instance(instance_id *uint) {
 	asmcall.CallFuncG0P1(unsafe.Pointer(C.c_G2RCall_drop_instance), unsafe.Pointer(&_internal_params))
 	runtime.KeepAlive(_internal_params)
 	runtime.KeepAlive(instance_id_buffer)
+	runtime.KeepAlive(instance_id)
 }
-func (G2RCallImpl) authorize_unsigned(instance_id *uint, request_json *string) Result {
+func (G2RCallImpl) authorize(instance_id *uint, request_json *string) Result {
 	_internal_slot := [2]unsafe.Pointer{}
 	_internal_params := [2]unsafe.Pointer{}
 	instance_id_ref, instance_id_buffer := cvt_ref(cntC_uintptr_t, refC_uintptr_t)(instance_id)
 	_internal_params[0] = unsafe.Pointer(&instance_id_ref)
 	request_json_ref, request_json_buffer := cvt_ref(cntString, refString)(request_json)
 	_internal_params[1] = unsafe.Pointer(&request_json_ref)
-	asmcall.CallFuncG0P2(unsafe.Pointer(C.c_G2RCall_authorize_unsigned), unsafe.Pointer(&_internal_slot), unsafe.Pointer(&_internal_params))
+	asmcall.CallFuncG0P2(unsafe.Pointer(C.c_G2RCall_authorize), unsafe.Pointer(&_internal_slot), unsafe.Pointer(&_internal_params))
 	runtime.KeepAlive(_internal_slot)
 	runtime.KeepAlive(_internal_params)
 	runtime.KeepAlive(instance_id_buffer)
 	runtime.KeepAlive(request_json_buffer)
+	runtime.KeepAlive(instance_id)
+	runtime.KeepAlive(request_json)
 	val := ownResult(*(*C.ResultRef)(_internal_slot[0]))
-	asmcall.CallFuncG0P1(unsafe.Pointer(C.c_rust2go_internal_drop), unsafe.Pointer(_internal_slot[1]))
+	asmcall.CallFuncG0P1(unsafe.Pointer(C.c_G2RCall_authorize_drop), unsafe.Pointer(_internal_slot[1]))
 	return val
 }
 func (G2RCallImpl) authorize_multi_issuer(instance_id *uint, request_json *string) Result {
@@ -339,24 +369,28 @@ func (G2RCallImpl) authorize_multi_issuer(instance_id *uint, request_json *strin
 	runtime.KeepAlive(_internal_params)
 	runtime.KeepAlive(instance_id_buffer)
 	runtime.KeepAlive(request_json_buffer)
+	runtime.KeepAlive(instance_id)
+	runtime.KeepAlive(request_json)
 	val := ownResult(*(*C.ResultRef)(_internal_slot[0]))
-	asmcall.CallFuncG0P1(unsafe.Pointer(C.c_rust2go_internal_drop), unsafe.Pointer(_internal_slot[1]))
+	asmcall.CallFuncG0P1(unsafe.Pointer(C.c_G2RCall_authorize_multi_issuer_drop), unsafe.Pointer(_internal_slot[1]))
 	return val
 }
-func (G2RCallImpl) authorize_unsigned_batch(instance_id *uint, request_json *string) Result {
+func (G2RCallImpl) authorize_batch(instance_id *uint, request_json *string) Result {
 	_internal_slot := [2]unsafe.Pointer{}
 	_internal_params := [2]unsafe.Pointer{}
 	instance_id_ref, instance_id_buffer := cvt_ref(cntC_uintptr_t, refC_uintptr_t)(instance_id)
 	_internal_params[0] = unsafe.Pointer(&instance_id_ref)
 	request_json_ref, request_json_buffer := cvt_ref(cntString, refString)(request_json)
 	_internal_params[1] = unsafe.Pointer(&request_json_ref)
-	asmcall.CallFuncG0P2(unsafe.Pointer(C.c_G2RCall_authorize_unsigned_batch), unsafe.Pointer(&_internal_slot), unsafe.Pointer(&_internal_params))
+	asmcall.CallFuncG0P2(unsafe.Pointer(C.c_G2RCall_authorize_batch), unsafe.Pointer(&_internal_slot), unsafe.Pointer(&_internal_params))
 	runtime.KeepAlive(_internal_slot)
 	runtime.KeepAlive(_internal_params)
 	runtime.KeepAlive(instance_id_buffer)
 	runtime.KeepAlive(request_json_buffer)
+	runtime.KeepAlive(instance_id)
+	runtime.KeepAlive(request_json)
 	val := ownResult(*(*C.ResultRef)(_internal_slot[0]))
-	asmcall.CallFuncG0P1(unsafe.Pointer(C.c_rust2go_internal_drop), unsafe.Pointer(_internal_slot[1]))
+	asmcall.CallFuncG0P1(unsafe.Pointer(C.c_G2RCall_authorize_batch_drop), unsafe.Pointer(_internal_slot[1]))
 	return val
 }
 func (G2RCallImpl) authorize_multi_issuer_batch(instance_id *uint, request_json *string) Result {
@@ -371,8 +405,10 @@ func (G2RCallImpl) authorize_multi_issuer_batch(instance_id *uint, request_json 
 	runtime.KeepAlive(_internal_params)
 	runtime.KeepAlive(instance_id_buffer)
 	runtime.KeepAlive(request_json_buffer)
+	runtime.KeepAlive(instance_id)
+	runtime.KeepAlive(request_json)
 	val := ownResult(*(*C.ResultRef)(_internal_slot[0]))
-	asmcall.CallFuncG0P1(unsafe.Pointer(C.c_rust2go_internal_drop), unsafe.Pointer(_internal_slot[1]))
+	asmcall.CallFuncG0P1(unsafe.Pointer(C.c_G2RCall_authorize_multi_issuer_batch_drop), unsafe.Pointer(_internal_slot[1]))
 	return val
 }
 func (G2RCallImpl) pop_logs(instance_id *uint) []string {
@@ -384,8 +420,9 @@ func (G2RCallImpl) pop_logs(instance_id *uint) []string {
 	runtime.KeepAlive(_internal_slot)
 	runtime.KeepAlive(_internal_params)
 	runtime.KeepAlive(instance_id_buffer)
+	runtime.KeepAlive(instance_id)
 	val := new_list_mapper(ownString)(*(*C.ListRef)(_internal_slot[0]))
-	asmcall.CallFuncG0P1(unsafe.Pointer(C.c_rust2go_internal_drop), unsafe.Pointer(_internal_slot[1]))
+	asmcall.CallFuncG0P1(unsafe.Pointer(C.c_G2RCall_pop_logs_drop), unsafe.Pointer(_internal_slot[1]))
 	return val
 }
 func (G2RCallImpl) get_log_by_id(instance_id *uint, id *string) string {
@@ -400,8 +437,10 @@ func (G2RCallImpl) get_log_by_id(instance_id *uint, id *string) string {
 	runtime.KeepAlive(_internal_params)
 	runtime.KeepAlive(instance_id_buffer)
 	runtime.KeepAlive(id_buffer)
+	runtime.KeepAlive(instance_id)
+	runtime.KeepAlive(id)
 	val := ownString(*(*C.StringRef)(_internal_slot[0]))
-	asmcall.CallFuncG0P1(unsafe.Pointer(C.c_rust2go_internal_drop), unsafe.Pointer(_internal_slot[1]))
+	asmcall.CallFuncG0P1(unsafe.Pointer(C.c_G2RCall_get_log_by_id_drop), unsafe.Pointer(_internal_slot[1]))
 	return val
 }
 func (G2RCallImpl) get_log_ids(instance_id *uint) []string {
@@ -413,8 +452,9 @@ func (G2RCallImpl) get_log_ids(instance_id *uint) []string {
 	runtime.KeepAlive(_internal_slot)
 	runtime.KeepAlive(_internal_params)
 	runtime.KeepAlive(instance_id_buffer)
+	runtime.KeepAlive(instance_id)
 	val := new_list_mapper(ownString)(*(*C.ListRef)(_internal_slot[0]))
-	asmcall.CallFuncG0P1(unsafe.Pointer(C.c_rust2go_internal_drop), unsafe.Pointer(_internal_slot[1]))
+	asmcall.CallFuncG0P1(unsafe.Pointer(C.c_G2RCall_get_log_ids_drop), unsafe.Pointer(_internal_slot[1]))
 	return val
 }
 func (G2RCallImpl) get_logs_by_tag(instance_id *uint, tag *string) []string {
@@ -429,8 +469,10 @@ func (G2RCallImpl) get_logs_by_tag(instance_id *uint, tag *string) []string {
 	runtime.KeepAlive(_internal_params)
 	runtime.KeepAlive(instance_id_buffer)
 	runtime.KeepAlive(tag_buffer)
+	runtime.KeepAlive(instance_id)
+	runtime.KeepAlive(tag)
 	val := new_list_mapper(ownString)(*(*C.ListRef)(_internal_slot[0]))
-	asmcall.CallFuncG0P1(unsafe.Pointer(C.c_rust2go_internal_drop), unsafe.Pointer(_internal_slot[1]))
+	asmcall.CallFuncG0P1(unsafe.Pointer(C.c_G2RCall_get_logs_by_tag_drop), unsafe.Pointer(_internal_slot[1]))
 	return val
 }
 func (G2RCallImpl) get_logs_by_request_id(instance_id *uint, request_id *string) []string {
@@ -445,8 +487,10 @@ func (G2RCallImpl) get_logs_by_request_id(instance_id *uint, request_id *string)
 	runtime.KeepAlive(_internal_params)
 	runtime.KeepAlive(instance_id_buffer)
 	runtime.KeepAlive(request_id_buffer)
+	runtime.KeepAlive(instance_id)
+	runtime.KeepAlive(request_id)
 	val := new_list_mapper(ownString)(*(*C.ListRef)(_internal_slot[0]))
-	asmcall.CallFuncG0P1(unsafe.Pointer(C.c_rust2go_internal_drop), unsafe.Pointer(_internal_slot[1]))
+	asmcall.CallFuncG0P1(unsafe.Pointer(C.c_G2RCall_get_logs_by_request_id_drop), unsafe.Pointer(_internal_slot[1]))
 	return val
 }
 func (G2RCallImpl) get_logs_by_request_id_and_tag(instance_id *uint, id *string, tag *string) []string {
@@ -464,8 +508,11 @@ func (G2RCallImpl) get_logs_by_request_id_and_tag(instance_id *uint, id *string,
 	runtime.KeepAlive(instance_id_buffer)
 	runtime.KeepAlive(id_buffer)
 	runtime.KeepAlive(tag_buffer)
+	runtime.KeepAlive(instance_id)
+	runtime.KeepAlive(id)
+	runtime.KeepAlive(tag)
 	val := new_list_mapper(ownString)(*(*C.ListRef)(_internal_slot[0]))
-	asmcall.CallFuncG0P1(unsafe.Pointer(C.c_rust2go_internal_drop), unsafe.Pointer(_internal_slot[1]))
+	asmcall.CallFuncG0P1(unsafe.Pointer(C.c_G2RCall_get_logs_by_request_id_and_tag_drop), unsafe.Pointer(_internal_slot[1]))
 	return val
 }
 func (G2RCallImpl) shut_down(instance_id *uint) {
@@ -475,6 +522,7 @@ func (G2RCallImpl) shut_down(instance_id *uint) {
 	asmcall.CallFuncG0P1(unsafe.Pointer(C.c_G2RCall_shut_down), unsafe.Pointer(&_internal_params))
 	runtime.KeepAlive(_internal_params)
 	runtime.KeepAlive(instance_id_buffer)
+	runtime.KeepAlive(instance_id)
 }
 func (G2RCallImpl) push_data_ctx(instance_id *uint, key *string, value_json *string, ttl_nanos *int64) Result {
 	_internal_slot := [2]unsafe.Pointer{}
@@ -494,8 +542,12 @@ func (G2RCallImpl) push_data_ctx(instance_id *uint, key *string, value_json *str
 	runtime.KeepAlive(key_buffer)
 	runtime.KeepAlive(value_json_buffer)
 	runtime.KeepAlive(ttl_nanos_buffer)
+	runtime.KeepAlive(instance_id)
+	runtime.KeepAlive(key)
+	runtime.KeepAlive(value_json)
+	runtime.KeepAlive(ttl_nanos)
 	val := ownResult(*(*C.ResultRef)(_internal_slot[0]))
-	asmcall.CallFuncG0P1(unsafe.Pointer(C.c_rust2go_internal_drop), unsafe.Pointer(_internal_slot[1]))
+	asmcall.CallFuncG0P1(unsafe.Pointer(C.c_G2RCall_push_data_ctx_drop), unsafe.Pointer(_internal_slot[1]))
 	return val
 }
 func (G2RCallImpl) get_data_ctx(instance_id *uint, key *string) Result {
@@ -510,8 +562,10 @@ func (G2RCallImpl) get_data_ctx(instance_id *uint, key *string) Result {
 	runtime.KeepAlive(_internal_params)
 	runtime.KeepAlive(instance_id_buffer)
 	runtime.KeepAlive(key_buffer)
+	runtime.KeepAlive(instance_id)
+	runtime.KeepAlive(key)
 	val := ownResult(*(*C.ResultRef)(_internal_slot[0]))
-	asmcall.CallFuncG0P1(unsafe.Pointer(C.c_rust2go_internal_drop), unsafe.Pointer(_internal_slot[1]))
+	asmcall.CallFuncG0P1(unsafe.Pointer(C.c_G2RCall_get_data_ctx_drop), unsafe.Pointer(_internal_slot[1]))
 	return val
 }
 func (G2RCallImpl) get_data_entry_ctx(instance_id *uint, key *string) Result {
@@ -526,8 +580,10 @@ func (G2RCallImpl) get_data_entry_ctx(instance_id *uint, key *string) Result {
 	runtime.KeepAlive(_internal_params)
 	runtime.KeepAlive(instance_id_buffer)
 	runtime.KeepAlive(key_buffer)
+	runtime.KeepAlive(instance_id)
+	runtime.KeepAlive(key)
 	val := ownResult(*(*C.ResultRef)(_internal_slot[0]))
-	asmcall.CallFuncG0P1(unsafe.Pointer(C.c_rust2go_internal_drop), unsafe.Pointer(_internal_slot[1]))
+	asmcall.CallFuncG0P1(unsafe.Pointer(C.c_G2RCall_get_data_entry_ctx_drop), unsafe.Pointer(_internal_slot[1]))
 	return val
 }
 func (G2RCallImpl) remove_data_ctx(instance_id *uint, key *string) Result {
@@ -542,8 +598,10 @@ func (G2RCallImpl) remove_data_ctx(instance_id *uint, key *string) Result {
 	runtime.KeepAlive(_internal_params)
 	runtime.KeepAlive(instance_id_buffer)
 	runtime.KeepAlive(key_buffer)
+	runtime.KeepAlive(instance_id)
+	runtime.KeepAlive(key)
 	val := ownResult(*(*C.ResultRef)(_internal_slot[0]))
-	asmcall.CallFuncG0P1(unsafe.Pointer(C.c_rust2go_internal_drop), unsafe.Pointer(_internal_slot[1]))
+	asmcall.CallFuncG0P1(unsafe.Pointer(C.c_G2RCall_remove_data_ctx_drop), unsafe.Pointer(_internal_slot[1]))
 	return val
 }
 func (G2RCallImpl) clear_data_ctx(instance_id *uint) Result {
@@ -555,8 +613,9 @@ func (G2RCallImpl) clear_data_ctx(instance_id *uint) Result {
 	runtime.KeepAlive(_internal_slot)
 	runtime.KeepAlive(_internal_params)
 	runtime.KeepAlive(instance_id_buffer)
+	runtime.KeepAlive(instance_id)
 	val := ownResult(*(*C.ResultRef)(_internal_slot[0]))
-	asmcall.CallFuncG0P1(unsafe.Pointer(C.c_rust2go_internal_drop), unsafe.Pointer(_internal_slot[1]))
+	asmcall.CallFuncG0P1(unsafe.Pointer(C.c_G2RCall_clear_data_ctx_drop), unsafe.Pointer(_internal_slot[1]))
 	return val
 }
 func (G2RCallImpl) list_data_ctx(instance_id *uint) Result {
@@ -568,8 +627,9 @@ func (G2RCallImpl) list_data_ctx(instance_id *uint) Result {
 	runtime.KeepAlive(_internal_slot)
 	runtime.KeepAlive(_internal_params)
 	runtime.KeepAlive(instance_id_buffer)
+	runtime.KeepAlive(instance_id)
 	val := ownResult(*(*C.ResultRef)(_internal_slot[0]))
-	asmcall.CallFuncG0P1(unsafe.Pointer(C.c_rust2go_internal_drop), unsafe.Pointer(_internal_slot[1]))
+	asmcall.CallFuncG0P1(unsafe.Pointer(C.c_G2RCall_list_data_ctx_drop), unsafe.Pointer(_internal_slot[1]))
 	return val
 }
 func (G2RCallImpl) get_stats_ctx(instance_id *uint) Result {
@@ -581,8 +641,9 @@ func (G2RCallImpl) get_stats_ctx(instance_id *uint) Result {
 	runtime.KeepAlive(_internal_slot)
 	runtime.KeepAlive(_internal_params)
 	runtime.KeepAlive(instance_id_buffer)
+	runtime.KeepAlive(instance_id)
 	val := ownResult(*(*C.ResultRef)(_internal_slot[0]))
-	asmcall.CallFuncG0P1(unsafe.Pointer(C.c_rust2go_internal_drop), unsafe.Pointer(_internal_slot[1]))
+	asmcall.CallFuncG0P1(unsafe.Pointer(C.c_G2RCall_get_stats_ctx_drop), unsafe.Pointer(_internal_slot[1]))
 	return val
 }
 func (G2RCallImpl) drain_metrics(instance_id *uint) Result {
@@ -594,8 +655,9 @@ func (G2RCallImpl) drain_metrics(instance_id *uint) Result {
 	runtime.KeepAlive(_internal_slot)
 	runtime.KeepAlive(_internal_params)
 	runtime.KeepAlive(instance_id_buffer)
+	runtime.KeepAlive(instance_id)
 	val := ownResult(*(*C.ResultRef)(_internal_slot[0]))
-	asmcall.CallFuncG0P1(unsafe.Pointer(C.c_rust2go_internal_drop), unsafe.Pointer(_internal_slot[1]))
+	asmcall.CallFuncG0P1(unsafe.Pointer(C.c_G2RCall_drain_metrics_drop), unsafe.Pointer(_internal_slot[1]))
 	return val
 }
 func (G2RCallImpl) policy_store_id(instance_id *uint) string {
@@ -607,8 +669,9 @@ func (G2RCallImpl) policy_store_id(instance_id *uint) string {
 	runtime.KeepAlive(_internal_slot)
 	runtime.KeepAlive(_internal_params)
 	runtime.KeepAlive(instance_id_buffer)
+	runtime.KeepAlive(instance_id)
 	val := ownString(*(*C.StringRef)(_internal_slot[0]))
-	asmcall.CallFuncG0P1(unsafe.Pointer(C.c_rust2go_internal_drop), unsafe.Pointer(_internal_slot[1]))
+	asmcall.CallFuncG0P1(unsafe.Pointer(C.c_G2RCall_policy_store_id_drop), unsafe.Pointer(_internal_slot[1]))
 	return val
 }
 func (G2RCallImpl) is_trusted_issuer_loaded_by_name(instance_id *uint, issuer_id *string) bool {
@@ -623,8 +686,10 @@ func (G2RCallImpl) is_trusted_issuer_loaded_by_name(instance_id *uint, issuer_id
 	runtime.KeepAlive(_internal_params)
 	runtime.KeepAlive(instance_id_buffer)
 	runtime.KeepAlive(issuer_id_buffer)
+	runtime.KeepAlive(instance_id)
+	runtime.KeepAlive(issuer_id)
 	val := newC_bool(*(*C.bool)(_internal_slot[0]))
-	asmcall.CallFuncG0P1(unsafe.Pointer(C.c_rust2go_internal_drop), unsafe.Pointer(_internal_slot[1]))
+	asmcall.CallFuncG0P1(unsafe.Pointer(C.c_G2RCall_is_trusted_issuer_loaded_by_name_drop), unsafe.Pointer(_internal_slot[1]))
 	return val
 }
 func (G2RCallImpl) is_trusted_issuer_loaded_by_iss(instance_id *uint, iss_claim *string) bool {
@@ -639,8 +704,10 @@ func (G2RCallImpl) is_trusted_issuer_loaded_by_iss(instance_id *uint, iss_claim 
 	runtime.KeepAlive(_internal_params)
 	runtime.KeepAlive(instance_id_buffer)
 	runtime.KeepAlive(iss_claim_buffer)
+	runtime.KeepAlive(instance_id)
+	runtime.KeepAlive(iss_claim)
 	val := newC_bool(*(*C.bool)(_internal_slot[0]))
-	asmcall.CallFuncG0P1(unsafe.Pointer(C.c_rust2go_internal_drop), unsafe.Pointer(_internal_slot[1]))
+	asmcall.CallFuncG0P1(unsafe.Pointer(C.c_G2RCall_is_trusted_issuer_loaded_by_iss_drop), unsafe.Pointer(_internal_slot[1]))
 	return val
 }
 func (G2RCallImpl) total_issuers(instance_id *uint) uint {
@@ -652,8 +719,9 @@ func (G2RCallImpl) total_issuers(instance_id *uint) uint {
 	runtime.KeepAlive(_internal_slot)
 	runtime.KeepAlive(_internal_params)
 	runtime.KeepAlive(instance_id_buffer)
+	runtime.KeepAlive(instance_id)
 	val := newC_uintptr_t(*(*C.uintptr_t)(_internal_slot[0]))
-	asmcall.CallFuncG0P1(unsafe.Pointer(C.c_rust2go_internal_drop), unsafe.Pointer(_internal_slot[1]))
+	asmcall.CallFuncG0P1(unsafe.Pointer(C.c_G2RCall_total_issuers_drop), unsafe.Pointer(_internal_slot[1]))
 	return val
 }
 func (G2RCallImpl) loaded_trusted_issuers_count(instance_id *uint) uint {
@@ -665,8 +733,9 @@ func (G2RCallImpl) loaded_trusted_issuers_count(instance_id *uint) uint {
 	runtime.KeepAlive(_internal_slot)
 	runtime.KeepAlive(_internal_params)
 	runtime.KeepAlive(instance_id_buffer)
+	runtime.KeepAlive(instance_id)
 	val := newC_uintptr_t(*(*C.uintptr_t)(_internal_slot[0]))
-	asmcall.CallFuncG0P1(unsafe.Pointer(C.c_rust2go_internal_drop), unsafe.Pointer(_internal_slot[1]))
+	asmcall.CallFuncG0P1(unsafe.Pointer(C.c_G2RCall_loaded_trusted_issuers_count_drop), unsafe.Pointer(_internal_slot[1]))
 	return val
 }
 func (G2RCallImpl) loaded_trusted_issuer_ids(instance_id *uint) []string {
@@ -678,8 +747,9 @@ func (G2RCallImpl) loaded_trusted_issuer_ids(instance_id *uint) []string {
 	runtime.KeepAlive(_internal_slot)
 	runtime.KeepAlive(_internal_params)
 	runtime.KeepAlive(instance_id_buffer)
+	runtime.KeepAlive(instance_id)
 	val := new_list_mapper(ownString)(*(*C.ListRef)(_internal_slot[0]))
-	asmcall.CallFuncG0P1(unsafe.Pointer(C.c_rust2go_internal_drop), unsafe.Pointer(_internal_slot[1]))
+	asmcall.CallFuncG0P1(unsafe.Pointer(C.c_G2RCall_loaded_trusted_issuer_ids_drop), unsafe.Pointer(_internal_slot[1]))
 	return val
 }
 func (G2RCallImpl) failed_trusted_issuer_ids(instance_id *uint) []string {
@@ -691,7 +761,8 @@ func (G2RCallImpl) failed_trusted_issuer_ids(instance_id *uint) []string {
 	runtime.KeepAlive(_internal_slot)
 	runtime.KeepAlive(_internal_params)
 	runtime.KeepAlive(instance_id_buffer)
+	runtime.KeepAlive(instance_id)
 	val := new_list_mapper(ownString)(*(*C.ListRef)(_internal_slot[0]))
-	asmcall.CallFuncG0P1(unsafe.Pointer(C.c_rust2go_internal_drop), unsafe.Pointer(_internal_slot[1]))
+	asmcall.CallFuncG0P1(unsafe.Pointer(C.c_G2RCall_failed_trusted_issuer_ids_drop), unsafe.Pointer(_internal_slot[1]))
 	return val
 }

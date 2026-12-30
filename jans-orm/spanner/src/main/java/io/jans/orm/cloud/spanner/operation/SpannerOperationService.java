@@ -6,6 +6,7 @@
 
 package io.jans.orm.cloud.spanner.operation;
 
+import java.util.function.Predicate;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
@@ -58,6 +59,8 @@ public interface SpannerOperationService extends PersistenceOperationService {
     boolean addEntry(String key, String objectClass, Collection<AttributeData> attributes) throws DuplicateEntryException, PersistenceException;
 
     boolean updateEntry(String key, String objectClass, List<AttributeDataModification> mods) throws UnsupportedOperationException, PersistenceException;
+
+    boolean deleteIf(String key, String objectClass, Predicate<List<AttributeData>> matches);
 
     boolean delete(String key, String objectClass) throws EntryNotFoundException;
 	long delete(String key, String objectClass, ConvertedExpression expression, int count) throws DeleteException;

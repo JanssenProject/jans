@@ -1197,17 +1197,29 @@ jobs:
           echo CC="aarch64-linux-gnu-gcc" >> $GITHUB_ENV
           echo ADD_GIT="ls" >> $GITHUB_ENV # no-op
         fi
+    - name: Install Golang
+      uses: actions/setup-go@4a3601121dd01d1626a1e23e37211e3254c1c06c # v6.4.0
+      with:
+        go-version: '1.26'
+        cache: false
+    # The plugin links against the libcedarling_go built from this commit, and the
+    # generated Go bindings must match that library, so take both from one commit.
+    - name: Use the cedarling_go module from the release commit
+      working-directory: ${{ github.workspace }}/jans-cedarling/cedarling-krakend
+      run: go get "github.com/JanssenProject/jans/jans-cedarling/bindings/cedarling_go@$(git rev-parse HEAD)"
+    # A plugin with unresolved symbols links without an error and fails only when
+    # KrakenD loads it, so --no-undefined makes such a build fail here.
     - name: Build plugin for AMD64
       working-directory: ${{ github.workspace }}/jans-cedarling/cedarling-krakend
       run: |
         wget https://github.com/JanssenProject/jans/releases/download/${{ env.VERSION }}/libcedarling_go-${{ env.TAG }}_x86-64.so -O libcedarling_go.so
-        docker run --rm -v "$PWD:/app" -w /app krakend/"${{ matrix.krakend-builder-image }}@${{ matrix.krakend-builder-digest }}" sh -c "${{ env.ADD_GIT }} && go build -buildmode=plugin -o cedarling-krakend-amd64-${{ env.KRAKEND_BUILDER_IMAGE_CLEAN }}-${{ env.TAG }}.so ."
+        docker run --rm -v "$PWD:/app" -w /app krakend/"${{ matrix.krakend-builder-image }}@${{ matrix.krakend-builder-digest }}" sh -c "${{ env.ADD_GIT }} && go build -ldflags=-extldflags=-Wl,--no-undefined -buildmode=plugin -o cedarling-krakend-amd64-${{ env.KRAKEND_BUILDER_IMAGE_CLEAN }}-${{ env.TAG }}.so ."
         rm libcedarling_go.so
     - name: Build plugin for ARM64
       working-directory: ${{ github.workspace }}/jans-cedarling/cedarling-krakend
       run: |
         wget https://github.com/JanssenProject/jans/releases/download/${{ env.VERSION }}/libcedarling_go-${{ env.TAG }}_arm64.so -O libcedarling_go.so
-        docker run --rm -v "$PWD:/app" -w /app -e "CGO_ENABLED=1" -e "CC=${{ env.CC }}" -e "GOARCH=arm64" -e "GOHOSTARCH=amd64" krakend/"${{ matrix.krakend-builder-image }}@${{ matrix.krakend-builder-digest }}" sh -c "${{ env.ADD_GIT }} && go build -ldflags='-extldflags=-fuse-ld=bfd -extld=${{ env.CC }}' -buildmode=plugin -o cedarling-krakend-arm64-${{ env.KRAKEND_BUILDER_IMAGE_CLEAN }}-${{ env.TAG }}.so ."
+        docker run --rm -v "$PWD:/app" -w /app -e "CGO_ENABLED=1" -e "CC=${{ env.CC }}" -e "GOARCH=arm64" -e "GOHOSTARCH=amd64" krakend/"${{ matrix.krakend-builder-image }}@${{ matrix.krakend-builder-digest }}" sh -c "${{ env.ADD_GIT }} && go build -ldflags=\"-extld=${{ env.CC }} '-extldflags=-fuse-ld=bfd -Wl,--no-undefined'\" -buildmode=plugin -o cedarling-krakend-arm64-${{ env.KRAKEND_BUILDER_IMAGE_CLEAN }}-${{ env.TAG }}.so ."
         rm libcedarling_go.so
     - name: Sign and upload Cedarling Krakend plugins
       working-directory: ${{ github.workspace }}/jans-cedarling/cedarling-krakend

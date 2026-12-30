@@ -175,7 +175,7 @@ impl cedarling_interface::G2RCall for cedarling_interface::G2RCallImpl {
         BINDINGS_RUNTIME.drop_instance(instance_id);
     }
 
-    fn authorize_unsigned(instance_id: usize, request_json: String) -> Result {
+    fn authorize(instance_id: usize, request_json: String) -> Result {
         let request = from_json_str!(request_json);
         let instance = get_instance!(instance_id);
         execute_in_runtime!(instance.authorize(request))
@@ -187,7 +187,7 @@ impl cedarling_interface::G2RCall for cedarling_interface::G2RCallImpl {
         execute_in_runtime!(instance.authorize_multi_issuer(request))
     }
 
-    fn authorize_unsigned_batch(instance_id: usize, request_json: String) -> Result {
+    fn authorize_batch(instance_id: usize, request_json: String) -> Result {
         let request = from_json_str!(request_json);
         let instance = get_instance!(instance_id);
         execute_in_runtime!(instance.authorize_batch(request))

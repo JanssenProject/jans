@@ -128,15 +128,28 @@ public class TokenExchangeService {
             return null;
         }
 
-        String newDeviceSecret = HandleTokenFactory.generateDeviceSecret();
+        return storeDeviceSecret(sessionId, deviceSecret);
+    }
 
-        final List<String> deviceSecrets = sessionId.getDeviceSecrets();
-        deviceSecrets.remove(deviceSecret);
-        deviceSecrets.add(newDeviceSecret);
-
-        sessionIdService.updateSessionId(sessionId, false);
-
-        return newDeviceSecret;
+    private String storeDeviceSecret(SessionId sessionId, String previous) {
+        synchronized (sessionId) {
+            String secret = HandleTokenFactory.generateDeviceSecret();
+            List<String> secrets = sessionId.getDeviceSecrets();
+            boolean removed = previous != null && secrets.remove(previous);
+            secrets.add(secret);
+            boolean saved = false;
+            try {
+                saved = sessionIdService.updateSessionId(sessionId, false, true, true);
+                return saved ? secret : null;
+            } finally {
+                if (!saved) {
+                    secrets.remove(secret);
+                    if (removed) {
+                        secrets.add(previous);
+                    }
+                }
+            }
+        }
     }
 
     public JSONObject processTokenExchange(String scope, Function<JsonWebResponse, Void> idTokenPreProcessing, ExecutionContext executionContext) {
@@ -325,12 +338,7 @@ public class TokenExchangeService {
                 return null;
             }
 
-            String newDeviceSecret = HandleTokenFactory.generateDeviceSecret();
-            sessionId.getDeviceSecrets().add(newDeviceSecret);
-
-            sessionIdService.updateSessionId(sessionId, false);
-
-            return newDeviceSecret;
+            return storeDeviceSecret(sessionId, null);
         } catch (Exception e) {
             log.error("Failed to generate device_secret", e);
         }

@@ -98,7 +98,7 @@ def main():
     print(f"Allowed:    {result.is_allowed()}")
     print(f"Request ID: {result.request_id()}")
 
-    resp = result.response
+    resp = result.response()
     print(f"Decision:   {resp.decision.value}")
 
     # Diagnostics: which Cedar policies contributed to this decision
