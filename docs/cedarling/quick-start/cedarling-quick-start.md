@@ -72,7 +72,7 @@ For better understanding of the TBAC flow, see the diagram below.
     - Have a user with the `role` claim set to the value `Teacher` and
       return this claim in the userinfo token
     - Enable the `basic` authentication script. Janssen Server installs it
-      disabled.
+      turned off.
 
 ### Step-1: Create Cedar Policy and Schema
 
@@ -214,7 +214,7 @@ Since we are implementing TBAC, we have to authenticate the user first to get th
 1. If the authentication is successful, Tarp will show you a page with token details.
 1. Move to `Cedarling` tab and select `Cedarling Multi-Issuer Authz Form` tab
 1. Use the details below as an input to this form:
-      - Select `Userinfo Token` and click on `Add selected tokens to mapping`
+      - Select `Userinfo Token` and click `Add selected tokens to mapping`
       - Edit the `mapping` field in the generated dictionary and set it to `Jans::Userinfo_token`. The overall dictionary should be in this format:
         ```json title="Token Mapping"
         [
@@ -225,7 +225,7 @@ Since we are implementing TBAC, we have to authenticate the user first to get th
         ]
         ```
 
-        Tarp fills `mapping` with a placeholder value. The Cedarling drops a token whose `mapping` matches no token type of a trusted issuer and lists it in `dropped_tokens` of the response. If every token is dropped, the request fails with an error.
+        Tarp fills `mapping` with a placeholder value. The Cedarling drops a token whose `mapping` matches no trusted issuer token type and lists it in `dropped_tokens` of the response. If the Cedarling drops every token, the request fails with an error.
       - Action: `Jans::Action::"Write"`
       - Resource:
         ```json title="Resource"
@@ -251,7 +251,7 @@ The top-level `decision: true` confirms successful authorization.
 To test the negative case, we will do the following:
 
 1. Modify the user in the IDP to have the `Student` role instead of `Teacher`
-1. Log out using the `Logout` button in the `User Details` tab of Tarp if you are logged in
+1. If a session is active, click `Logout` in the `User Details` tab of Tarp
 1. In Tarp, under `Authentication` tab, click the lightning icon to begin authentication
 1. Use the following inputs to fill the form:
       - Additional Params: Leave empty
@@ -265,7 +265,7 @@ To test the negative case, we will do the following:
 1. If the authentication is successful, Tarp will show you a page with token details.
 1. Move to the `Cedarling` tab and select `Cedarling Multi-Issuer Authz Form` tab
 1. Use the details below as an input to this form:
-      - Select `Userinfo Token` and click on `Add selected tokens to mapping`
+      - Select `Userinfo Token` and click `Add selected tokens to mapping`
       - Edit the `mapping` field in the generated dictionary and set it to `Jans::Userinfo_token`. The overall dictionary should be in this format:
         ```json title="Token Mapping"
         [
