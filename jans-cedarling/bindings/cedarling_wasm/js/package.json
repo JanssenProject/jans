@@ -98,7 +98,7 @@
     "check": "npm run format:check && npm run lint && npm test && npm run package:verify"
   },
   "devDependencies": {
-    "@playwright/test": "1.62.1",
+    "@playwright/test": "1.66.1",
     "@types/node": "24.13.3",
     "esbuild": "0.28.2",
     "eslint": "10.15.0",
