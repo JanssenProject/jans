@@ -13,7 +13,7 @@
 	</parent>
 
 	<properties>
-		<jackson.version>2.18.8</jackson.version> 
+		<jackson.version>2.18.11</jackson.version> 
 	</properties>
 
 	<dependencies>
