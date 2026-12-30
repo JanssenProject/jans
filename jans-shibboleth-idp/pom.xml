@@ -66,6 +66,7 @@
        <module>shib-kernel</module>
        <module>trust-domain</module>
        <module>trust-adapters</module>
+       <module>file-staging-domain</module>
     </modules>
 
     <repositories>
