@@ -296,10 +296,11 @@ To add policies to one request (say, the rules of one tenant), compile them once
 // Keep the handle and reuse it across requests.
 let policies = try CustomPolicies.compile(setId: "tenant-42", policyText: policyText)
 
+let cedarling = try Cedarling.loadFromJson(config: bootstrapJson)
 let result = try cedarling.authorize(
-    principal: principal,
+    principal: EntityData.fromJson(jsonString: principalJson),
     action: action,
-    resource: resource,
+    resource: EntityData.fromJson(jsonString: resource),
     context: JsonValue(value: "{}"),
     customPolicies: policies
 )
