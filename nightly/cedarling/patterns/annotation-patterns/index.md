@@ -225,7 +225,7 @@ application handles them the same way. The `@id` still tells them apart in the d
 ### The Lookup Is Independent of the Authorization Method
 
 Every pattern here is written against `authorize`, but nothing in the mechanism depends on
-it. `authorize_multi_issuer` reports the determining policies the same way, and the same three
+it. `authorize_with_tokens` reports the determining policies the same way, and the same three
 lookup methods resolve their annotations. Only the principal and context construction differ.
 
 ### Only the Principal and the Resource Are Entities

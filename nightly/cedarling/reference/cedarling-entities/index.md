@@ -2,7 +2,7 @@
 
 Cedarling creates Cedar entities automatically based on the authorization interface used. The two interfaces build different sets of entities:
 
-| Entity Type | `authorize` | `authorize_multi_issuer` |
+| Entity Type | `authorize` | `authorize_with_tokens` |
 | --- | --- | --- |
 | [Trusted Issuer](#trusted-issuer) | Created at startup | Created at startup |
 | [Principal (User, Workload, etc.)](#principal-entities) | Built from `EntityData` (optional) | Not created |
@@ -164,7 +164,7 @@ Cedarling builds:
 
 ## Token Entities
 
-Token entities are created only in the `authorize_multi_issuer` interface. Cedarling builds one entity per JWT token provided in the request.
+Token entities are created only in the `authorize_with_tokens` interface. Cedarling builds one entity per JWT token provided in the request.
 
 - *Type Name:* The token's `mapping`, which must equal an entity type declared in the policy store's [`trusted-issuers.json`](./cedarling-policy-store.md#trusted-issuersjson).
 - *Entity ID:* Extracted from the `jti` (JWT ID) claim by default, configurable via the entry's `token_id`.
@@ -173,7 +173,7 @@ Token entities are created only in the `authorize_multi_issuer` interface. Cedar
 
 ### Example: Multi-Issuer Token Entity
 
-Given the following `authorize_multi_issuer` request:
+Given the following `authorize_with_tokens` request:
 
 ```json
 {

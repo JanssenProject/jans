@@ -39,7 +39,7 @@ This interface is used to interact with the memory log storage. It provides meth
 
 Tags are used to filter logs. It can be `log_kind` and `log_level` values from log entry data.
 
-You can obtain the `request_id` from the result structure of the `authorize` or `authorize_multi_issuer` method call.
+You can obtain the `request_id` from the result structure of the `authorize` or `authorize_with_tokens` method call.
 
 ```rust
 /// Log Storage
@@ -139,7 +139,7 @@ For `authorize`, `principal` contains the Cedar entity type names of each princi
 }
 ```
 
-#### `authorize_multi_issuer` example
+#### `authorize_with_tokens` example
 
 In the multi-issuer flow, `principal` is empty (no principal entities are created). The `tokens` field contains claim information for each token used in the decision. When a supplied token is not used in the decision, including one that validated but could not be turned into a Cedar entity, it is reported only in the `dropped_tokens` field (shown below; omitted when no token was dropped).
 

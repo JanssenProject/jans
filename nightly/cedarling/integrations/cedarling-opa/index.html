@@ -1725,7 +1725,7 @@
     participant Client
     participant OPA
     participant Rego
-    participant Builtin as cedarling.opa.authorize_multi_issuer
+    participant Builtin as cedarling.opa.authorize_with_tokens
     participant Plugin as Cedarling Binding (Go)
     participant Cedarling
     participant Cedar
@@ -1733,7 +1733,7 @@
     Client-&gt;&gt;OPA: Query (input)
     OPA-&gt;&gt;Rego: Evaluate rego policy
 
-    Rego-&gt;&gt;Builtin: cedarling.opa.authorize_multi_issuer(input)
+    Rego-&gt;&gt;Builtin: cedarling.opa.authorize_with_tokens(input)
 
     Builtin-&gt;&gt;Plugin: Invoke Go built-in
     Plugin-&gt;&gt;Cedarling: Build + send request
@@ -1757,7 +1757,7 @@
 <h2 id="rego-functions">Rego functions<a class="headerlink" href="#rego-functions" title="Permanent link">#</a></h2>
 <p>The plugin provides two new Rego functions:</p>
 <ul>
-<li><code>cedarling.opa.authorize_multi_issuer(input)</code>: Calls the <a href="../../reference/cedarling-authz/#multi-issuer-authorization-authorize_multi_issuer">multi-issuer authorization</a> interface.
+<li><code>cedarling.opa.authorize_with_tokens(input)</code>: Calls the <a href="../../reference/cedarling-authz/#multi-issuer-authorization-authorize_with_tokens">multi-issuer authorization</a> interface.
     <div class="highlight"><span class="filename">OPA Query Payload</span><pre><span></span><code><span class="p">{</span>
 <span class="w">  </span><span class="nt">&quot;input&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
 <span class="w">    </span><span class="nt">&quot;tokens&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[</span>
@@ -1834,7 +1834,7 @@ and can be stored in a variable to perform Rego operations on.</li>
 
 <span class="k">default</span><span class="w"> </span><span class="n">allow</span><span class="w"> </span><span class="o">:=</span><span class="w"> </span><span class="k">false</span>
 
-<span class="n">result</span><span class="w"> </span><span class="o">:=</span><span class="w"> </span><span class="n">cedarling</span><span class="p">.</span><span class="n">opa</span><span class="p">.</span><span class="n">authorize_multi_issuer</span><span class="p">(</span><span class="nb">input</span><span class="p">)</span>
+<span class="n">result</span><span class="w"> </span><span class="o">:=</span><span class="w"> </span><span class="n">cedarling</span><span class="p">.</span><span class="n">opa</span><span class="p">.</span><span class="n">authorize_with_tokens</span><span class="p">(</span><span class="nb">input</span><span class="p">)</span>
 
 <span class="n">allow</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="p">{</span>
 <span class="w">        </span><span class="n">result</span><span class="p">.</span><span class="n">decision</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="k">true</span>
@@ -2039,7 +2039,7 @@ OPA will boot with the provided configuration, read the Rego files, and start se
 
 <span class="k">default</span><span class="w"> </span><span class="n">allow</span><span class="w"> </span><span class="o">:=</span><span class="w"> </span><span class="k">false</span>
 
-<span class="n">result</span><span class="w"> </span><span class="o">:=</span><span class="w"> </span><span class="n">cedarling</span><span class="p">.</span><span class="n">opa</span><span class="p">.</span><span class="n">authorize_multi_issuer</span><span class="p">(</span><span class="nb">input</span><span class="p">)</span>
+<span class="n">result</span><span class="w"> </span><span class="o">:=</span><span class="w"> </span><span class="n">cedarling</span><span class="p">.</span><span class="n">opa</span><span class="p">.</span><span class="n">authorize_with_tokens</span><span class="p">(</span><span class="nb">input</span><span class="p">)</span>
 
 <span class="n">allow</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="p">{</span>
 <span class="w">        </span><span class="n">result</span><span class="p">.</span><span class="n">decision</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="k">true</span>
@@ -2116,8 +2116,8 @@ And we get a response:
 <h2 id="use-cases">Use Cases<a class="headerlink" href="#use-cases" title="Permanent link">#</a></h2>
 <p>The following examples show end-to-end uses of the Cedarling-OPA plugin with realistic authorization models:</p>
 <ul>
-<li><a href=".././terraform-authz/">Gating Terraform with Cedarling-OPA</a> — role-based control over <code>terraform plan / apply / destroy</code> across dev, staging, and production workspaces, enforced by a shell wrapper before any cloud change is made.</li>
-<li><a href=".././terraform-authz-jwt/">Terraform Authorization with GitHub Actions OIDC JWTs</a> — CI/CD-first variant using <code>authorize_multi_issuer</code>; Cedarling validates GitHub OIDC tokens and evaluates Cedar policies that check JWT claims (<code>repository</code>, <code>ref</code>, <code>environment</code>) to gate Terraform operations with no service-account secrets.</li>
+<li><a href=".././terraform-authz/">Gating Terraform with Cedarling-OPA</a>: role-based control over <code>terraform plan / apply / destroy</code> across dev, staging, and production workspaces. A shell wrapper checks each command before Terraform makes any cloud change.</li>
+<li><a href=".././terraform-authz-jwt/">Terraform Authorization with GitHub Actions OIDC JWTs</a>: CI/CD-first variant using <code>authorize_with_tokens</code>. Cedarling validates GitHub OIDC tokens and evaluates Cedar policies that check JWT claims (<code>repository</code>, <code>ref</code>, <code>environment</code>). The policies allow or deny Terraform operations with no service-account secrets.</li>
 </ul>
 <h2 id="docker">Docker<a class="headerlink" href="#docker" title="Permanent link">#</a></h2>
 <p>A Dockerfile is provided to allow building a docker image embedded with the bootstrap configuration and Rego files. To build and run this image:</p>
@@ -2180,7 +2180,7 @@ And we get a response:
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    December 25, 2026
+    December 30, 2026
   </span>
 
     
