@@ -164,7 +164,7 @@ Cedarling builds:
 
 ## Token Entities
 
-Token entities are created only in the `authorize_with_tokens` interface. Cedarling builds one entity per JWT token provided in the request.
+Cedarling creates token entities only in the `authorize_with_tokens` interface. It builds one entity per JWT token provided in the request.
 
 - *Type Name:* The token's `mapping`, which must equal an entity type declared in the policy store's [`trusted-issuers.json`](./cedarling-policy-store.md#trusted-issuersjson).
 - *Entity ID:* Extracted from the `jti` (JWT ID) claim by default, configurable via the entry's `token_id`.

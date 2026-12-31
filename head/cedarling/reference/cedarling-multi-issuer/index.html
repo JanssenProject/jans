@@ -2823,8 +2823,8 @@
 <h1 id="multi-issuer-authorization-guide">Multi-Issuer Authorization Guide<a class="headerlink" href="#multi-issuer-authorization-guide" title="Permanent link">#</a></h1>
 <p>This guide provides a comprehensive overview of Cedarling's multi-issuer authorization feature, including concepts, implementation patterns, and real-world use cases.</p>
 <h2 id="overview">Overview<a class="headerlink" href="#overview" title="Permanent link">#</a></h2>
-<p>Multi-issuer authorization (<code>authorize_with_tokens</code>) enables applications to make authorization decisions based on multiple JWT tokens from different identity providers in a single request. Unlike traditional authorization that creates User and Workload principals, multi-issuer authorization evaluates policies based purely on token entities themselves.</p>
-<p>A batch variant, <code>authorize_with_tokens_batch</code>, validates the token set once and evaluates N <code>{resource, action, context}</code> items against that shared snapshot. Same token contract as documented on this page (validation, entity creation, <code>context.tokens</code> naming, failure handling); the batching mechanics — request/response shape, <code>batch_id</code> correlation, and the batch-level vs per-item failure split — are covered in <a href=".././cedarling-authz/#batch-authorization">Batch Authorization</a>.</p>
+<p>Multi-issuer authorization (<code>authorize_with_tokens</code>) enables applications to make authorization decisions based on JWT tokens from different identity providers in one request. Unlike traditional authorization that creates User and Workload principals, multi-issuer authorization evaluates policies based purely on token entities themselves.</p>
+<p>A batch variant, <code>authorize_with_tokens_batch</code>, validates the token set once and evaluates N <code>{resource, action, context}</code> items against that shared snapshot. The token contract is the same as on this page (validation, entity creation, <code>context.tokens</code> naming, failure handling). <a href=".././cedarling-authz/#batch-authorization">Batch Authorization</a> covers the batching mechanics: request and response fields, <code>batch_id</code> correlation, and the split between batch-level and per-item failures.</p>
 <h3 id="key-benefits">Key Benefits<a class="headerlink" href="#key-benefits" title="Permanent link">#</a></h3>
 <ul>
 <li><strong>Federation Support</strong>: Native support for tokens from multiple identity providers</li>
@@ -3522,7 +3522,7 @@ type TokensContext = {
 <h4 id="updating-core-schema">Updating Core Schema<a class="headerlink" href="#updating-core-schema" title="Permanent link">#</a></h4>
 <p>If you're using the default <code>cedarling_core.cedarschema</code> from Agama Lab, it has been updated to support multi-issuer authorization. If you have a custom schema, make sure to apply these changes.</p>
 <h3 id="cedar-schema-for-multi-issuer-actions">Cedar Schema for Multi-Issuer Actions<a class="headerlink" href="#cedar-schema-for-multi-issuer-actions" title="Permanent link">#</a></h3>
-<p>Multi-issuer authorization runs Cedar's partial evaluator with <strong>no principal</strong> — <code>authorize_with_tokens</code> does not accept one, and none is constructed internally. Actions used in multi-issuer requests must declare this in their <code>appliesTo</code>, and policies referencing those actions must leave the principal unconstrained.</p>
+<p>Multi-issuer authorization runs Cedar's partial evaluator with <strong>no principal</strong>: <code>authorize_with_tokens</code> does not accept one, and Cedarling does not construct one internally. Actions used in multi-issuer requests must declare this in their <code>appliesTo</code>, and policies referencing those actions must leave the principal unconstrained.</p>
 <h4 id="declaring-the-action">Declaring the action<a class="headerlink" href="#declaring-the-action" title="Permanent link">#</a></h4>
 <p>Cedar's schema validator rejects an empty <code>principal</code> list (<code>for action '...', 'principal' is '[]', which is invalid</code>). To declare an action that runs without a principal, declare a placeholder entity type purely to satisfy the schema and reference it in <code>appliesTo</code>:</p>
 <div class="highlight"><pre><span></span><code>entity Any;
@@ -3533,7 +3533,7 @@ action &quot;ReadArtifact&quot; appliesTo {
   context: Context
 };
 </code></pre></div>
-<p>No instance of <code>Any</code> is ever constructed at runtime. <code>authorize_with_tokens</code> invokes the action with <code>principal: None</code> and Cedar's partial evaluator runs against the policies. The placeholder entity type exists only so the schema parses.</p>
+<p>Cedarling never constructs an instance of <code>Any</code> at runtime. <code>authorize_with_tokens</code> invokes the action with <code>principal: None</code> and Cedar's partial evaluator runs against the policies. The placeholder entity type exists to make the schema parse.</p>
 <h4 id="writing-the-policy">Writing the policy<a class="headerlink" href="#writing-the-policy" title="Permanent link">#</a></h4>
 <p>Policies for multi-issuer actions must use the unconstrained <code>permit(principal, ...)</code> head — do not add <code>principal == ...</code> or <code>principal is ...</code>, because no principal exists at evaluation time:</p>
 <div class="highlight"><pre><span></span><code>permit(
@@ -4023,7 +4023,7 @@ permit(
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    December 30, 2026
+    December 31, 2026
   </span>
 
     

@@ -60,7 +60,7 @@ At a high level, developers interact with the Cedarling using five core interfac
 * **Initialization** (`init`) - Loads the policy store and retrieves configuration settings.
 * **Authorization** (`authorize`) - Evaluates policies with a principal that the app passes.
 * **Multi-Issuer Authorization** (`authorize_with_tokens`) - Evaluates policies based on JWT tokens from one or more issuers.
-* **Context Data API** (`data`) - Pushes external data into the evaluation context, making it available in Cedar policies through the `context.data` namespace.
+* **Context Data API** (`data`) - Pushes external data into the evaluation context. Cedar policies read it through the `context.data` namespace.
 * **Logging** (`log`) - Retrieves decision and system logs for auditing. 
 
 Developers call the `init` interface on startup of their application, causing the

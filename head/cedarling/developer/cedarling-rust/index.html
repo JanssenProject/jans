@@ -2490,7 +2490,7 @@ The sections below are a narrative overview of the most-used types and methods.<
 <div class="highlight"><pre><span></span><code><span class="k">pub</span><span class="w"> </span><span class="k">async</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="nf">authorize</span><span class="p">(</span><span class="o">&amp;</span><span class="bp">self</span><span class="p">,</span><span class="w"> </span><span class="n">request</span><span class="p">:</span><span class="w"> </span><span class="nc">RequestUnsigned</span><span class="p">)</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nb">Result</span><span class="o">&lt;</span><span class="n">AuthorizeResult</span><span class="p">,</span><span class="w"> </span><span class="n">AuthorizeError</span><span class="o">&gt;</span>
 </code></pre></div>
 <h4 id="authorize_with_tokens"><code>authorize_with_tokens()</code><a class="headerlink" href="#authorize_with_tokens" title="Permanent link">#</a></h4>
-<p>Process a request using tokens from one or more issuers. Token processing follows the configured JWT validation and custom token processor settings.</p>
+<p>Process a request using tokens from one or more issuers. Token processing follows the configured settings for JWT validation and custom token processors.</p>
 <div class="highlight"><pre><span></span><code><span class="k">pub</span><span class="w"> </span><span class="k">async</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="nf">authorize_with_tokens</span><span class="p">(</span><span class="o">&amp;</span><span class="bp">self</span><span class="p">,</span><span class="w"> </span><span class="n">request</span><span class="p">:</span><span class="w"> </span><span class="nc">AuthorizeMultiIssuerRequest</span><span class="p">)</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nb">Result</span><span class="o">&lt;</span><span class="n">MultiIssuerAuthorizeResult</span><span class="p">,</span><span class="w"> </span><span class="n">AuthorizeError</span><span class="o">&gt;</span>
 </code></pre></div>
 <h4 id="authorize_with_tokens_batch"><code>authorize_with_tokens_batch()</code><a class="headerlink" href="#authorize_with_tokens_batch" title="Permanent link">#</a></h4>
@@ -2637,7 +2637,7 @@ cargo<span class="w"> </span>run<span class="w"> </span>--example<span class="w"
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    December 30, 2026
+    December 31, 2026
   </span>
 
     

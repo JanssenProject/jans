@@ -4,9 +4,9 @@ This guide provides a comprehensive overview of Cedarling's multi-issuer authori
 
 ## Overview
 
-Multi-issuer authorization (`authorize_with_tokens`) enables applications to make authorization decisions based on multiple JWT tokens from different identity providers in a single request. Unlike traditional authorization that creates User and Workload principals, multi-issuer authorization evaluates policies based purely on token entities themselves.
+Multi-issuer authorization (`authorize_with_tokens`) enables applications to make authorization decisions based on JWT tokens from different identity providers in one request. Unlike traditional authorization that creates User and Workload principals, multi-issuer authorization evaluates policies based purely on token entities themselves.
 
-A batch variant, `authorize_with_tokens_batch`, validates the token set once and evaluates N `{resource, action, context}` items against that shared snapshot. Same token contract as documented on this page (validation, entity creation, `context.tokens` naming, failure handling); the batching mechanics — request/response shape, `batch_id` correlation, and the batch-level vs per-item failure split — are covered in [Batch Authorization](./cedarling-authz.md#batch-authorization).
+A batch variant, `authorize_with_tokens_batch`, validates the token set once and evaluates N `{resource, action, context}` items against that shared snapshot. The token contract is the same as on this page (validation, entity creation, `context.tokens` naming, failure handling). [Batch Authorization](./cedarling-authz.md#batch-authorization) covers the batching mechanics: request and response fields, `batch_id` correlation, and the split between batch-level and per-item failures.
 
 ### Key Benefits
 
@@ -717,7 +717,7 @@ If you're using the default `cedarling_core.cedarschema` from Agama Lab, it has 
 
 ### Cedar Schema for Multi-Issuer Actions
 
-Multi-issuer authorization runs Cedar's partial evaluator with **no principal** — `authorize_with_tokens` does not accept one, and none is constructed internally. Actions used in multi-issuer requests must declare this in their `appliesTo`, and policies referencing those actions must leave the principal unconstrained.
+Multi-issuer authorization runs Cedar's partial evaluator with **no principal**: `authorize_with_tokens` does not accept one, and Cedarling does not construct one internally. Actions used in multi-issuer requests must declare this in their `appliesTo`, and policies referencing those actions must leave the principal unconstrained.
 
 #### Declaring the action
 
@@ -733,7 +733,7 @@ action "ReadArtifact" appliesTo {
 };
 ```
 
-No instance of `Any` is ever constructed at runtime. `authorize_with_tokens` invokes the action with `principal: None` and Cedar's partial evaluator runs against the policies. The placeholder entity type exists only so the schema parses.
+Cedarling never constructs an instance of `Any` at runtime. `authorize_with_tokens` invokes the action with `principal: None` and Cedar's partial evaluator runs against the policies. The placeholder entity type exists to make the schema parse.
 
 #### Writing the policy
 
