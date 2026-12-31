@@ -64,9 +64,10 @@ public class MetricsTest {
         meme.setAccessible​(true);
         
         //Generate bulk of random calls
-        //7 different flows, 9 runs per flow, between 10 and 15 instructions per run,
-        //70% or more for accuracy of message errors collected
-        ActivityGenerator ag = new ActivityGenerator(7, 9, 10, 15, mxFrequentErrorsTracked, 0.7, false);
+        //7 different flows, 9 runs per flow, between 10 and 15 instructions per run
+
+        ActivityGenerator ag = new ActivityGenerator(7, 9, 10, 15, mxFrequentErrorsTracked,
+                System.currentTimeMillis(), false);
         List<Callable<Void>> tasks = ag.generate(trackingService); 
         
         log.info("Executing tasks");
@@ -77,7 +78,7 @@ public class MetricsTest {
         
         //Collect metrics
         Metrics meth = (Metrics) meme.invoke(trackingService, new Object[0]);
-        assertTrue(ag.matches(meth));
+        ag.verifyMatch(meth);
         
         log.info("Collected metrics match data measured in tasks");
 

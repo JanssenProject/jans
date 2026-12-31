@@ -13,6 +13,8 @@ import java.util.stream.Collectors;
 
 import org.apache.logging.log4j.*;
 
+import static org.testng.Assert.*;
+
 //All String constants should be kept below 128 chars
 //See class io.jans.agama.engine.model.metrics.Collector
 
@@ -77,26 +79,26 @@ public class ActivityGenerator {
     private int minEventsPerFlow;
     private int maxEventsPerFlow;
     private int maxCommonErrors;
-    private double acceptableRatio;
     
     private boolean logFlowMetrics;
     private ObjectMapper mapper;
     private Metrics metrix;
+    private Random randy;
     
-    public ActivityGenerator(int nflows, int replays, int minEventsPerFlow,
-            int maxEventsPerFlow, int maxCommonErrors, double acceptableRatio,
-            boolean logFlowMetrics) {
+    public ActivityGenerator(int nflows, int replays, int minEventsPerFlow, int maxEventsPerFlow,
+            int maxCommonErrors, long seed, boolean logFlowMetrics) {
 
         this.nflows = nflows;
         this.replays = replays;
         this.minEventsPerFlow = minEventsPerFlow;
         this.maxEventsPerFlow = maxEventsPerFlow;
         this.maxCommonErrors = maxCommonErrors;
-        this.acceptableRatio = acceptableRatio;
         this.logFlowMetrics = logFlowMetrics;
         
         mapper = new ObjectMapper();
         metrix = new Metrics();
+        randy = new Random(seed);
+        log.info("Random seed is {}", seed);
 
     }
     
@@ -130,82 +132,70 @@ public class ActivityGenerator {
     }
     
     //Determines if the metrics passed match the metrics computed by the task generation
-    public boolean matches(Metrics m) {
+    public void verifyMatch(Metrics m) {
         
         Map<Integer, FlowMetrics> dataEx = metrix.getData();
         Set<Integer> flows = dataEx.keySet();
 
         Map<Integer, FlowMetrics> data = m.getData();
-        if (!flows.equals(data.keySet())) return false;
+        assertTrue(flows.equals(data.keySet()), "Flow sets do not match");
             
-        for (Integer fl: flows) {            
-            if (!approximateMatch(data.get(fl), dataEx.get(fl))) return false;
-        }
-        return true;
+        flows.forEach(fl -> verifyApproximateMatch(data.get(fl), dataEx.get(fl)));
 
     }
     
-    private boolean approximateMatch(FlowMetrics metrics, FlowMetrics expected) {
+    private void verifyApproximateMatch(FlowMetrics metrics, FlowMetrics expected) {
         
         if (logFlowMetrics) {
             try {
                 log.info("Metrics from TrackingService:\n{}", mapper.writeValueAsString(metrics));
                 log.info("Expected:\n{}", mapper.writeValueAsString(expected));
             } catch (JsonProcessingException e) {
-                log.error(e.getMessage());
-                return false;
+                fail(e.getMessage());
             }
         }
         
-        //Compares scalar measures and arrays using strict equality, and "common errors"
+        //Compares scalar measures and arrays using strict equality, then "common errors"
         //in an approximate manner. Average runtimes are not accounted in this test
-        if (metrics.getCrashed() == expected.getCrashed() && metrics.getTimeout() == expected.getTimeout() &&
-            
-            metrics.getSuccessful() == expected.getSuccessful() && metrics.getFailed() == expected.getFailed() &&
+        assertEquals(metrics.getCrashed(), expected.getCrashed(), "Property mismatch: crashed");
+        assertEquals(metrics.getTimeout(), expected.getTimeout(), "Property mismatch: timeout");
+        assertEquals(metrics.getSuccessful(), expected.getSuccessful(), "Property mismatch: successful");
+        assertEquals(metrics.getFailed(), expected.getFailed(), "Property mismatch: failed");
         
-            metrics.getTemplateViews().equals(expected.getTemplateViews()) &&
-            
-            Arrays.equals(metrics.getLineCounts(), expected.getLineCounts()) &&        
-            
-            Arrays.equals(metrics.getLineErrorCounts(), expected.getLineErrorCounts())) {
+        assertEquals(metrics.getLineCounts(), expected.getLineCounts(), "Array mismatch: lineCounts");            
+        assertEquals(metrics.getLineErrorCounts(), expected.getLineErrorCounts(), "Array mismatch: lineErrorCounts");
         
-            Map<Integer, IntHMap> lce = metrics.getLineCommonErrors();
-            Map<Integer, IntHMap> exLce = expected.getLineCommonErrors();
+        assertEquals(metrics.getTemplateViews(), expected.getTemplateViews(), "Map mismatch: templateViews");
+        verifyApproximateMatch(metrics.getFailedCommonErrors(), expected.getFailedCommonErrors(), maxCommonErrors, true);
+        
+        Map<Integer, IntHMap> lce = metrics.getLineCommonErrors();
+        Map<Integer, IntHMap> exLce = expected.getLineCommonErrors();
             
-            if (lce.size() == exLce.size() && approximateMatch(metrics.getFailedCommonErrors(),
-                    expected.getFailedCommonErrors(), maxCommonErrors)) {
-            
-                for (Integer ln: exLce.keySet()) {
-                    if (!approximateMatch(lce.get(ln), exLce.get(ln), maxCommonErrors))
-                        return false;
-                }
-                return true;
-            }    
-        }            
-        return false;
+        assertEquals(lce.size(), exLce.size(), "Map size mismatch: lineCommonErrors");
+        
+        exLce.keySet().forEach(ln -> verifyApproximateMatch(lce.get(ln), exLce.get(ln), maxCommonErrors, false));
 
     }
     
-    private boolean approximateMatch(IntHMap histogram, IntHMap expected, int maxLen) {
+    private void verifyApproximateMatch(IntHMap histogram, IntHMap expected, int maxLen,
+            boolean acceptEmpty) {
 
-        if (histogram == null) return false;
+        assertNotNull(histogram, "Null histogram");
         
-        if (histogram.isEmpty() && expected.isEmpty()) return true;
+        int size = histogram.size();
+        assertFalse(!acceptEmpty && (size == 0 || expected.isEmpty()), "Unexpected empty map");
+        assertFalse(size > maxLen, "Histogram has more than " + maxLen + " elements");       
 
-        List<Map.Entry<Integer, Integer>> ele = new ArrayList<>(expected.entrySet());
-        //Sort by frequency descending
-        ele.sort((e1, e2) -> Integer.compare(e2.getValue(), e1.getValue()));
-        //Select the keys associated with the higher frequencies
-        Set<Integer> expectedKeys = ele.subList(0, Math.min(ele.size(), maxLen)).stream()
-                .map(Map.Entry::getKey).collect(Collectors.toSet());
+        Set<Integer> keys = new HashSet<>(histogram.keySet());        
+        Set<Integer> expKeys = new HashSet<>(expected.keySet());
+        //keys should be a subset of expKeys, and the associated frequencies in
+        //histogram should be no higher than those found in expected
         
-        Set<Integer> keys = new HashSet<>(histogram.keySet());
-        int size = keys.size();
-        keys.removeAll(expectedKeys);
-
-        //At least minMatches should have been removed from the set
-        int minMatches = (int)(acceptableRatio * expectedKeys.size());        
-        return size - keys.size() >= minMatches;
+        for (Integer el: keys) {
+            Integer exFreq = expected.get(el); 
+            assertNotNull(exFreq, "Element " + el + " not found in expected map");
+            assertFalse(histogram.get(el) > exFreq, "Frequency of element " + el + " higher than expected");            
+        }
 
     }
     
@@ -331,9 +321,9 @@ public class ActivityGenerator {
         }
         
     }
-    
-    private static double rand() {
-        return Math.random();
+
+    private double rand() {
+        return randy.nextDouble();
     }
     
     private static void addOne(IntHMap map, String str) {        
