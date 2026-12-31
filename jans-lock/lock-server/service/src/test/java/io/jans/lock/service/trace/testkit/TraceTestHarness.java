@@ -11,6 +11,7 @@ import java.io.InputStream;
 import java.lang.reflect.Field;
 import java.nio.charset.StandardCharsets;
 import java.security.KeyPair;
+import java.security.PublicKey;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
@@ -275,9 +276,13 @@ public final class TraceTestHarness {
 	/** Registers a key authorized only for {@code authorizedEventKinds}. */
 	public KeyPair registerKey(String domainId, String producerId, String kid, List<String> authorizedEventKinds) {
 		KeyPair keyPair = TraceTestKeys.generateKeyPair();
-		keyRegistry.register(domainId, producerId, kid, TraceTestKeys.toJwk(keyPair.getPublic()),
-				authorizedEventKinds, 0L, null, DEFAULT_REGISTERED_BY, 0L);
+		registerKey(domainId, producerId, kid, keyPair.getPublic(), authorizedEventKinds);
 		return keyPair;
+	}
+
+	public void registerKey(String domainId, String producerId, String kid, PublicKey key, List<String> authorizedEventKinds) {
+		keyRegistry.register(domainId, producerId, kid, TraceTestKeys.toJwk(key),
+				authorizedEventKinds, 0L, null, DEFAULT_REGISTERED_BY, 0L);
 	}
 
 	/** Registers a caller-supplied key pair instead of generating one (e.g. to reuse it across domains). */

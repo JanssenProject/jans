@@ -12,6 +12,7 @@ import io.jans.as.server.model.common.IAuthorizationGrant;
 import io.jans.as.server.model.token.IdTokenFactory;
 import io.jans.as.server.service.ClientService;
 import io.jans.as.server.service.SessionIdService;
+import io.jans.as.server.util.TokenHashUtil;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
@@ -70,6 +71,7 @@ class AuthenticationTraceSupportTest {
         SessionId session = session(USER_DN, SessionIdState.AUTHENTICATED);
         session.getSessionAttributes().put("acr", "basic");
         session.getSessionAttributes().put("client_id", "c1");
+        when(appConfiguration.isTraceEmitTokenExchangeBootstrap()).thenReturn(true);
         Client client = new Client();
         when(hooks.isEnabled()).thenReturn(true);
         when(sessionIdService.getUser(session)).thenReturn(user());
@@ -86,9 +88,30 @@ class AuthenticationTraceSupportTest {
         assertEquals("r1", AuthenticationTraceSupport.getAuthenticationRecordId(session));
         assertEquals("outside-sid", data.getSessionId());
         assertEquals("jdoe", data.getSubject());
+        assertEquals(TokenHashUtil.traceFingerprint("internal-A"), data.getUserFingerprint());
         assertEquals("basic", data.getAcr());
         assertEquals(Arrays.asList("10"), data.getAmr());
         assertEquals(session.getAuthenticationTime(), data.getAuthenticationTime());
+    }
+
+    @Test
+    void unreadableAccountIdentifierKeepsAuthenticationIndependent() {
+        SessionId session = session(USER_DN, SessionIdState.AUTHENTICATED);
+        session.getSessionAttributes().put("acr", "basic");
+        User user = mock(User.class);
+        when(user.getUserId()).thenReturn("jdoe");
+        when(user.getAttribute("inum")).thenThrow(new IllegalStateException("internal-A"));
+        when(sessionIdService.getUser(session)).thenReturn(user);
+        when(appConfiguration.isTraceEmitTokenExchangeBootstrap()).thenReturn(true);
+        when(hooks.isEnabled()).thenReturn(true);
+        when(hooks.prepareAuthentication(anyMap(), any())).thenReturn("r1");
+
+        support.emit(session, support.prepare(session));
+
+        AuthenticationTraceData data = captureAuthentication();
+        assertEquals("jdoe", data.getSubject());
+        assertNull(data.getUserFingerprint());
+        verifyNoInteractions(log);
     }
 
     @Test
@@ -200,8 +223,42 @@ class AuthenticationTraceSupportTest {
         assertEquals("outside-sid", data.getSessionId());
         assertEquals(authTime, data.getAuthenticationTime());
         assertEquals(exp.getTime() / 1000, data.getExpirationTime().getTime() / 1000);
+        assertNull(data.getSubject());
+        verify(grant, never()).getUser();
         assertEquals("first-record", data.getRecordId());
         verifyNoInteractions(sessionIdService);
+    }
+
+    @Test
+    void onIdTokenIssued_usesPublicGrantSubjectEvenWithPairwiseSub() {
+        JsonWebResponse jwr = new JsonWebResponse();
+        jwr.getClaims().setClaim("iss", "https://as.example.org");
+        jwr.getClaims().setClaim("sub", "pairwise");
+        jwr.getClaims().setClaim("sid", "outside-sid");
+        jwr.getClaims().setClaim("jti", "jti-1");
+        IAuthorizationGrant grant = mock(IAuthorizationGrant.class);
+        User original = user();
+        original.setAttribute("publicSub", "public-id");
+        when(grant.getUser()).thenReturn(original);
+        when(grant.getAuthenticationRecordId()).thenReturn("first-record");
+        when(appConfiguration.isTraceEmitTokenExchangeBootstrap()).thenReturn(true);
+        when(appConfiguration.getIssuer()).thenReturn("https://as.example.org");
+        when(appConfiguration.getOpenidSubAttribute()).thenReturn("publicSub");
+
+        support.onIdTokenIssued(jwr, grant);
+
+        IdTokenTraceData data = captureIdToken();
+        assertEquals("public-id", data.getSubject());
+        assertEquals(TokenHashUtil.traceFingerprint("internal-A"), data.getUserFingerprint());
+        verifyNoInteractions(sessionIdService);
+    }
+
+    @Test
+    void onIdTokenIssued_withoutJti_givesNoData() {
+        JsonWebResponse jwr = new JsonWebResponse();
+        jwr.getClaims().setClaim("sid", "outside-sid");
+        support.onIdTokenIssued(jwr, mock(IAuthorizationGrant.class));
+        assertNull(captureIdToken());
     }
 
     @Test
@@ -260,6 +317,7 @@ class AuthenticationTraceSupportTest {
     private static User user() {
         User user = new User();
         user.setUserId("jdoe");
+        user.setAttribute("inum", "internal-A");
         return user;
     }
 

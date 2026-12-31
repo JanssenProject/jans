@@ -8,6 +8,7 @@ package io.jans.as.trace;
 
 import java.io.IOException;
 
+import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -26,6 +27,8 @@ import jakarta.inject.Inject;
 @ApplicationScoped
 public class TraceBindingStore {
 
+    private static final String AUTH_PREFIX = "trace:auth:";
+    static final String BINDING_2_PREFIX = "trace:b2:";
     static final String BINDING_1_PREFIX = "trace:b1:";
 
     private static final Logger log = LoggerFactory.getLogger(TraceBindingStore.class);
@@ -41,6 +44,30 @@ public class TraceBindingStore {
         this.cacheService = cacheService;
     }
 
+    void putAuthentication(String issuer, String recordId, ObjectNode value, int ttl) {
+        cacheService.put(ttl, key(AUTH_PREFIX, issuer, recordId), value.toString());
+    }
+
+    ObjectNode getAuthentication(String issuer, String recordId) {
+        return read(key(AUTH_PREFIX, issuer, recordId));
+    }
+
+    public ObjectNode getBootstrapBinding(String issuer, String jti) {
+        if (StringUtils.isAnyBlank(issuer, jti)) {
+            return null;
+        }
+        ObjectNode binding = getIdTokenBinding(issuer, jti);
+        return isComplete(binding) ? binding : null;
+    }
+
+    static boolean isComplete(ObjectNode binding) {
+        return binding != null && binding.path("auth_time").isIntegralNumber()
+                && binding.path("auth_time").canConvertToLong()
+                && ExecutionStartedEventBuilder.validDigest(binding.path("user_fingerprint").textValue())
+                && StringUtils.isNoneBlank(binding.path("record_id").textValue(), binding.path("session_id").textValue(),
+                        binding.path("producer_id").textValue(), binding.path("subject").textValue());
+    }
+
     /**
      * Binding 1: id_token {@code jti} to the authentication record it was issued from.
      */
@@ -50,6 +77,14 @@ public class TraceBindingStore {
 
     public ObjectNode getIdTokenBinding(String issuer, String idTokenJti) {
         return read(key(BINDING_1_PREFIX, issuer, idTokenJti));
+    }
+
+    public void putIdJagBinding(String issuer, String jti, ObjectNode value, int ttl) {
+        cacheService.put(ttl, key(BINDING_2_PREFIX, issuer, jti), value.toString());
+    }
+
+    public ObjectNode getIdJagBinding(String issuer, String jti) {
+        return read(key(BINDING_2_PREFIX, issuer, jti));
     }
 
     static String key(String prefix, String issuer, String jti) {
@@ -65,7 +100,7 @@ public class TraceBindingStore {
             final JsonNode node = MAPPER.readTree((String) value);
             return node != null && node.isObject() ? (ObjectNode) node : null;
         } catch (IOException e) {
-            log.warn("TRACE binding under {} is not valid JSON", key);
+            log.debug("TRACE binding is not valid JSON");
             return null;
         }
     }

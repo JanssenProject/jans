@@ -24,6 +24,8 @@ import io.jans.as.server.service.ClientService;
 import io.jans.as.server.service.UserService;
 import io.jans.as.server.service.external.ExternalUpdateTokenService;
 import io.jans.as.server.service.external.context.ExternalUpdateTokenContext;
+import io.jans.as.server.service.trace.AuthTraceHooks;
+import io.jans.as.server.service.trace.IdJagAccessTokenTrace;
 import io.jans.as.server.util.ServerUtil;
 import io.jans.util.security.StringEncrypter;
 import jakarta.ejb.Stateless;
@@ -95,11 +97,25 @@ public class JwtGrantService {
     @Inject
     private IdJagValidatorService idJagValidatorService;
 
+    @Inject
+    private AuthTraceHooks traceHooks;
+
     public JSONObject processJwtBearer(String assertion, String scope, HttpServletRequest httpRequest, Client client, Function<JsonWebResponse, Void> idTokenPreProcessing, ExecutionContext executionContext) throws StringEncrypter.EncryptionException, CryptoProviderException {
 
-        log.debug("processJwtBearer - started with client_id: {}, assertion: {}", client.getClientId(), assertion);
+        final String clientId = client.getClientId();
+        log.debug("processJwtBearer - started with client_id: {}", clientId);
 
-        User user = validateAssertion(assertion, client, executionContext);
+        Jwt jwt = Jwt.parseSilently(assertion);
+        if (jwt == null) {
+            final String msg = "'assertion' parameter is not valid JWT.";
+            log.debug(msg);
+            throw new WebApplicationException(response(error(400, TokenErrorResponseType.INVALID_REQUEST, msg), executionContext.getAuditLog()));
+        }
+
+        final boolean isIdJagGrant = idJagValidatorService.isIdJag(jwt);
+        final User user = isIdJagGrant
+                ? idJagValidatorService.validateIdJag(jwt, client, executionContext)
+                : validateAssertion(jwt, client, executionContext);
 
         JwtBearerGrant grant = authorizationGrantList.createJwtBearerGrant(user, client);
         executionContext.setGrant(grant);
@@ -108,58 +124,68 @@ public class JwtGrantService {
         log.trace("Granted scopes: {}", scope);
         AuthzDetails checkedAuthzDetails = authzDetailsService.checkAuthzDetailsAndSave(executionContext.getAuthzDetails(), grant);
 
-        AccessToken accessToken = grant.createAccessToken(executionContext); // create token after scopes are checked
-
-        IdToken idToken = null;
-        if (isTrue(appConfiguration.getOpenidScopeBackwardCompatibility()) && grant.getScopes().contains(OPENID)) {
-            boolean includeIdTokenClaims = Boolean.TRUE.equals(
-                    appConfiguration.getLegacyIdTokenClaims());
-
-            ExternalUpdateTokenContext context = new ExternalUpdateTokenContext(httpRequest, grant, client, appConfiguration, attributeService);
-
-            executionContext.setIncludeIdTokenClaims(includeIdTokenClaims);
-            executionContext.setPreProcessing(idTokenPreProcessing);
-            executionContext.setPostProcessor(externalUpdateTokenService.buildModifyIdTokenProcessor(context));
-
-            idToken = grant.createIdToken(
-                    null, null, null, null, null, executionContext);
-        }
-
-        // Spec: Resource AS SHOULD NOT issue refresh tokens when exchanging an ID-JAG
-        final boolean isIdJagGrant = assertion != null && idJagValidatorService.isIdJag(Jwt.parseSilently(assertion));
-        RefreshToken reToken = (!isIdJagGrant || Boolean.TRUE.equals(appConfiguration.getIdJagIssueRefreshToken()))
-                ? tokenCreatorService.createRefreshToken(executionContext, scope)
-                : null;
-
-        executionContext.getAuditLog().updateOAuth2AuditLog(grant, true);
-
-        JSONObject jsonObj = new JSONObject();
+        final boolean managed = isIdJagGrant
+                && traceHooks.managesIdJagAccessToken(jwt.getClaims().getClaimAsString(JwtClaimName.ISSUER));
+        final boolean prepare = managed && user != null && user != EMPTY_USER;
+        final boolean jwtAccessToken = prepare && client.isAccessTokenAsJwt();
         try {
-            TokenRestWebServiceImpl.fillJsonObject(jsonObj, accessToken, accessToken.getTokenType(), accessToken.getExpiresIn(), reToken, scope, idToken, checkedAuthzDetails);
-            jsonObj.put("issued_token_type", TOKEN_TYPE_ACCESS_TOKEN);
-        } catch (JSONException e) {
-            log.error(e.getMessage(), e);
-        }
+            final Map<String, String> pair = prepare
+                    ? traceHooks.beforeIdJagAccessToken(jwt, assertion, user, clientId) : Map.of();
+            final IdJagAccessTokenTrace trace = managed
+                    ? IdJagAccessTokenTrace.from(pair, clientId, appConfiguration.getIssuer()) : null;
+            final AccessToken accessToken = trace == null
+                    ? grant.createAccessToken(executionContext)
+                    : grant.createAccessToken(executionContext, trace);
+            if (isIdJagGrant && accessToken == null) {
+                throw new IllegalStateException("Access token creation failed");
+            }
+            final String issuedCode = trace != null && trace.isPrepared() ? accessToken.getCode() : null;
 
-        log.debug("processJwtBearer - Built jsonResponse: {}", jsonObj.toString());
-        
-        return jsonObj;
+            IdToken idToken = null;
+            final boolean issueIdToken = isTrue(appConfiguration.getOpenidScopeBackwardCompatibility())
+                    && grant.getScopes().contains(OPENID);
+            if (issueIdToken) {
+                boolean includeIdTokenClaims = Boolean.TRUE.equals(
+                        appConfiguration.getLegacyIdTokenClaims());
+
+                ExternalUpdateTokenContext context = new ExternalUpdateTokenContext(httpRequest, grant, client, appConfiguration, attributeService);
+
+                executionContext.setIncludeIdTokenClaims(includeIdTokenClaims);
+                executionContext.setPreProcessing(idTokenPreProcessing);
+                executionContext.setPostProcessor(externalUpdateTokenService.buildModifyIdTokenProcessor(context));
+
+                idToken = grant.createIdToken(
+                        null, null, null, null, null, executionContext);
+            }
+
+            // Spec: Resource AS SHOULD NOT issue refresh tokens when exchanging an ID-JAG
+            RefreshToken reToken = (!isIdJagGrant || Boolean.TRUE.equals(appConfiguration.getIdJagIssueRefreshToken()))
+                    ? tokenCreatorService.createRefreshToken(executionContext, scope)
+                    : null;
+
+            executionContext.getAuditLog().updateOAuth2AuditLog(grant, true);
+
+            JSONObject jsonObj = new JSONObject();
+            try {
+                TokenRestWebServiceImpl.fillJsonObject(jsonObj, accessToken, accessToken.getTokenType(), accessToken.getExpiresIn(), reToken, scope, idToken, checkedAuthzDetails);
+                jsonObj.put("issued_token_type", TOKEN_TYPE_ACCESS_TOKEN);
+                if (trace != null && StringUtils.isNotBlank(issuedCode) && issuedCode.equals(jsonObj.opt("access_token"))
+                        && jsonObj.has("token_type") && (!issueIdToken || jsonObj.has("id_token"))) {
+                    traceHooks.afterIdJagAccessToken(() -> trace.issued(issuedCode, executionContext.getAccessTokenEntity(), jwtAccessToken));
+                }
+            } catch (JSONException e) {
+                log.error(e.getMessage(), e);
+            }
+
+            return jsonObj;
+        } finally {
+            if (prepare) {
+                traceHooks.clearIdJagAccessToken();
+            }
+        }
     }
 
-    private User validateAssertion(String assertion, Client client, ExecutionContext executionContext) throws CryptoProviderException, StringEncrypter.EncryptionException {
-        log.debug("Assertion: {}", assertion);
-        Jwt jwt = Jwt.parseSilently(assertion);
-        if (jwt == null) {
-            final String msg = "'assertion' parameter is not valid JWT.";
-            log.debug(msg);
-            throw new WebApplicationException(response(error(400, TokenErrorResponseType.INVALID_REQUEST, msg), executionContext.getAuditLog()));
-        }
-
-        // ID-JAG path: delegate entirely to IdJagValidatorService
-        if (idJagValidatorService.isIdJag(jwt)) {
-            return idJagValidatorService.validateIdJag(jwt, client, executionContext);
-        }
-
+    private User validateAssertion(Jwt jwt, Client client, ExecutionContext executionContext) throws CryptoProviderException, StringEncrypter.EncryptionException {
         try {
 
             verifySignature(jwt, client, executionContext);

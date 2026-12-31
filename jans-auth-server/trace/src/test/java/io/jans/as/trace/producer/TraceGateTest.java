@@ -20,6 +20,19 @@ import io.jans.as.model.configuration.AppConfiguration;
 public class TraceGateTest {
 
     @Test
+    public void bootstrapRequiresExplicitOptInAndDoesNotEnableEmission() throws Exception {
+        ObjectMapper mapper = new ObjectMapper();
+        assertFalse(mapper.readValue("{}", AppConfiguration.class).isTraceEmitTokenExchangeBootstrap());
+        AppConfiguration disabled = mapper.readValue(
+                "{\"traceEmitTokenExchangeBootstrap\":false,\"featureFlags\":[\"trace_emission\"]}", AppConfiguration.class);
+        assertFalse(disabled.isTraceEmitTokenExchangeBootstrap());
+        assertTrue(TraceGate.isEnabled(disabled));
+        AppConfiguration enabled = mapper.readValue("{\"traceEmitTokenExchangeBootstrap\":true}", AppConfiguration.class);
+        assertTrue(enabled.isTraceEmitTokenExchangeBootstrap());
+        assertFalse(TraceGate.isEnabled(enabled));
+    }
+
+    @Test
     public void defaultConfigurationIsOff() {
         assertFalse(TraceGate.isEnabled(new AppConfiguration()));
     }

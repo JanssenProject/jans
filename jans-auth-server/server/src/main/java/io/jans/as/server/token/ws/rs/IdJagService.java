@@ -113,6 +113,25 @@ public class IdJagService {
      */
     public String issueIdJag(ExecutionContext executionContext, Jwt subjectJwt, String audience, String scope,
                              String resource, String authorizationDetails) {
+        return issueWithIdentity(executionContext, subjectJwt, audience, scope, resource, authorizationDetails).compact;
+    }
+
+    public static final class IssuedIdJag {
+        final String compact;
+        final String originalJti;
+        final String originalClientId;
+        final String originalUserInum;
+
+        IssuedIdJag(String compact, String originalJti, String originalClientId, String originalUserInum) {
+            this.compact = compact;
+            this.originalJti = originalJti;
+            this.originalClientId = originalClientId;
+            this.originalUserInum = originalUserInum;
+        }
+    }
+
+    public IssuedIdJag issueWithIdentity(ExecutionContext executionContext, Jwt subjectJwt, String audience, String scope,
+                                         String resource, String authorizationDetails) {
         errorResponseFactory.validateFeatureEnabled(FeatureFlagType.IDENTITY_ASSERTION_AUTHZ_GRANT);
 
         final Client client = executionContext.getClient();
@@ -129,10 +148,14 @@ public class IdJagService {
             final Jwt idJag = signer.newJwt();
             idJag.getHeader().setType(JwtType.OAUTH_ID_JAG);
             populateIdJagClaims(idJag, client, subjectJwt, audience, scope, resource, authorizationDetails);
+            // Keep the generated identity outside the script context.
+            final String jti = idJag.getClaims().getClaimAsString(JwtClaimName.JWT_ID);
+            final String clientId = client.getClientId();
+            final String userInum = idJag.getClaims().getClaimAsString(IdJagValidatorService.LOCAL_USER_INUM_CLAIM);
             applyModifyIdJagPayloadScript(idJag, executionContext);
             final Jwt signed = signer.sign();
             log.debug("Issued ID-JAG for client: {}, audience: {}", client.getClientId(), audience);
-            return signed.toString();
+            return new IssuedIdJag(signed.toString(), jti, clientId, userInum);
         } catch (WebApplicationException e) {
             throw e;
         } catch (Exception e) {

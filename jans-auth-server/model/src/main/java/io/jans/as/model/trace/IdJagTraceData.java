@@ -10,11 +10,41 @@ import java.util.Date;
 
 public class IdJagTraceData {
 
+    private String issuer;
+    private String idTokenIssuer;
+    private String digest;
     private String jti;
     private Date expirationTime;
     private String idTokenJti;
     private String sessionId;
     private Date authenticationTime;
+
+    public String getIssuer() {
+        return issuer;
+    }
+
+    public IdJagTraceData setIssuer(String issuer) {
+        this.issuer = issuer;
+        return this;
+    }
+
+    public String getIdTokenIssuer() {
+        return idTokenIssuer;
+    }
+
+    public IdJagTraceData setIdTokenIssuer(String idTokenIssuer) {
+        this.idTokenIssuer = idTokenIssuer;
+        return this;
+    }
+
+    public String getDigest() {
+        return digest;
+    }
+
+    public IdJagTraceData setDigest(String digest) {
+        this.digest = digest;
+        return this;
+    }
 
     public String getJti() {
         return jti;

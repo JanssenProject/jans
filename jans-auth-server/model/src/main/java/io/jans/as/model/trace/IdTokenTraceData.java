@@ -14,6 +14,8 @@ public class IdTokenTraceData {
     private String sessionId;
     private Date authenticationTime;
     private Date expirationTime;
+    private String subject;
+    private String userFingerprint;
     private String recordId;
 
     public String getJti() {
@@ -49,6 +51,26 @@ public class IdTokenTraceData {
 
     public IdTokenTraceData setExpirationTime(Date expirationTime) {
         this.expirationTime = expirationTime;
+        return this;
+    }
+
+    /** Local account evidence for the bootstrap cache only. */
+    public String getUserFingerprint() {
+        return userFingerprint;
+    }
+
+    public IdTokenTraceData setUserFingerprint(String userFingerprint) {
+        this.userFingerprint = userFingerprint;
+        return this;
+    }
+
+    /** Public subject of the grant user, independent of the client-specific token subject. */
+    public String getSubject() {
+        return subject;
+    }
+
+    public IdTokenTraceData setSubject(String subject) {
+        this.subject = subject;
         return this;
     }
 

@@ -21,6 +21,10 @@ public class TokenHashUtil {
         }
     }
 
+    public static String traceFingerprint(String token) {
+        return "sha256:" + DigestUtils.sha256Hex(token);
+    }
+
     public static String hash(String hashedToken) {
         if (StringUtils.isNotBlank(hashedToken) && hashedToken.startsWith(PREFIX)) {
             return hashedToken;

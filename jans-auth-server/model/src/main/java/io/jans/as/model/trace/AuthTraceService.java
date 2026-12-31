@@ -6,6 +6,7 @@
 
 package io.jans.as.model.trace;
 
+import java.util.Collections;
 import java.util.Date;
 import java.util.Map;
 
@@ -56,8 +57,32 @@ public interface AuthTraceService {
      */
     Map<String, String> beforeIdJagAccessToken(String idJagJti);
 
+    /** Whether this producer owns the execution fields for the validated ID-JAG, even on a binding miss. */
+    default boolean managesIdJagAccessToken(String issuer) {
+        return false;
+    }
+
+    /** Prepare only from a validated ID-JAG. Legacy producers cannot verify the digest. */
+    default Map<String, String> beforeIdJagAccessToken(String issuer, String jti, String digest) {
+        return Collections.emptyMap();
+    }
+
+    /** Prepare only for the resolved local account and the authenticated OAuth client. */
+    default Map<String, String> beforeIdJagAccessToken(String issuer, String jti, String digest,
+                                                      String userFingerprint, String clientId) {
+        return Collections.emptyMap();
+    }
+
     /**
      * Queues the bootstrap EXECUTION_STARTED after the access token was issued.
      */
     void afterIdJagAccessToken(ExecutionStartedTraceData data);
+
+    /** Count a skipped bootstrap without passing incomplete token data to legacy producers. */
+    default void onIdJagAccessTokenSkipped(Map<String, String> pair, ExecutionStartedTraceData.SkipReason reason) {
+    }
+
+    /** Discard pending evidence even if emission stopped during issuance. */
+    default void clearIdJagAccessToken() {
+    }
 }

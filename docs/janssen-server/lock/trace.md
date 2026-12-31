@@ -511,6 +511,59 @@ Lock rejects `trace.event.decision`, `decisions`, `invocation`, `invocations` an
 
 **Token references.** A token reference in `bootstrap`, and an entry of `tokens[]`, has an `issuer`, a `token_type` of at most 64 characters, and exactly one of `jti` (at most 256 characters) or `fingerprint`. The `issuer` is an `https` URL, an `http` URL for `localhost`, or a Cedarling custom-issuer URN. Lock rejects a reference that carries both or neither of `jti` and `fingerprint` (`token_ref_identity`). It rejects a string member that looks like a raw JWS or JWE (`raw_token_material`). Lock does not compare `token_type`. The values are producer-defined. Lock indexes the entries of `tokens[]`, and it validates the three bootstrap references without adding them to the token index.
 
+### Execution bootstrap in the authorization server
+
+In Jans Auth, `traceEmitTokenExchangeBootstrap` defaults to `false`.
+Set it to `true` to add `trace_execution_id` and `execution_authority` to eligible access
+tokens and emit one `EXECUTION_STARTED` record for each successful redemption.
+
+1. Deploy compatible Auth code and the optional `jans-auth-trace` plugin on each
+   participating Auth node. Enable the `trace_emission` feature flag and verify delivery
+   of successful `AUTHENTICATION_EVENT` records to Lock. Enable the
+   `identity_assertion_authz_grant` feature flag and configure the OAuth 2.0 client for
+   token exchange and JWT bearer grants. See [Identity Assertion Authorization Grant](../auth-server/endpoints/identity-assertion-authz-grant.md).
+2. Use a fresh login and a local ID token with `sid` and `jti`. In a cluster, share
+   the Auth cache across the nodes that handle login, token exchange and redemption.
+   One node can use its local cache. Auth uses the cache to associate the issued
+   tokens with the original session and public subject until the bindings expire.
+3. Check that the Auth producer's Lock key authorizes both `AUTHENTICATION_EVENT`
+   and `EXECUTION_STARTED` in the producer's evidence domain. Key scope is immutable.
+   For an authentication-only key, register a new public key with a new `kid` and both
+   event kinds. Keep the same producer ID and switch the Auth signing configuration to
+   the new key. The value of `traceSigningKeyAlias` becomes the signed `kid`. Verify
+   authentication delivery with the new key before enabling the setting. See
+   [Registering producer keys and chains](#registering-producer-keys-and-chains).
+4. Enable `traceEmitTokenExchangeBootstrap` on all participating Auth nodes. Start a
+   fresh login after the configuration takes effect. Tokens acquired before enablement
+   may lack the cached authentication data required for bootstrap.
+
+Auth creates the binding from the local ID token during the RFC 8693 exchange and
+emits the record when the client redeems the local ID-JAG using the JWT bearer grant. Exchanges from
+refresh tokens, cross-issuer exchanges, ordinary JWT bearer assertions, and refresh grants
+are outside the bootstrap flow. The flow requires no
+custom scripts. Auth manages both execution fields.
+
+- For a JWT access token, the enforcement point reads both fields from the verified
+  token. In the invocation's token reference, use the issuer and JTI from the token.
+  If the JWT lacks a JTI, use its fingerprint.
+- For an opaque access token, the enforcement point reads the pair from an authorized,
+  active introspection response. For a signed response, verify the signature and read
+  the pair under `token_introspection` after decrypting the response if needed. Use
+  `execution_authority` as the token reference issuer. For either token format, compute
+  a fingerprint as `sha256:` followed by lowercase SHA-256 hex of the exact token bytes.
+  Use `access_token` as the reference type.
+
+Missing or expired bindings can result in successful OAuth 2.0 issuance without either
+execution field. TRACE delivery runs asynchronously. Auth can issue the token before
+Lock receives its record. Use Lock's investigation responses to check both links.
+
+To roll back, set `traceEmitTokenExchangeBootstrap` to `false` on the Auth nodes.
+Authentication evidence continues to use the existing producer. Already issued access
+tokens can expose their execution pair until expiry. Lock retains accepted records
+according to its retention settings.
+
+On an authorized test deployment, run the [execution bootstrap smoke test](https://github.com/JanssenProject/jans/blob/main/jans-lock/lock-server/server/src/test/manual/trace_execution_bootstrap.md).
+
 ### Authenticated-by relationship
 
 The relationship type `authenticated_by` in `parent_record_ids` connects a bootstrap record to the authentication record that preceded it.
