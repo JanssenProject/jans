@@ -7,6 +7,7 @@ from main.domain.usecases.cedarling_authorize_usecase import (
     CedarlingAuthorizeInputPort,
 )
 from main.domain.entities.authzen import Decision
+from main.v1.resource import REQUEST_ID_HEADER
 
 
 class TestResource:
@@ -189,19 +190,19 @@ class TestResource:
         response = client.post(
             "/access/v1/evaluation",
             json=mock_json_input,
-            headers={"X-Request-ID": "bfe9eb29"},
+            headers={REQUEST_ID_HEADER: "bfe9eb29"},
         )
         assert response.status_code == 200, "Valid request should return 200"
-        assert response.headers.getlist("X-Request-ID") == ["bfe9eb29"], (
+        assert response.headers.getlist(REQUEST_ID_HEADER) == ["bfe9eb29"], (
             "Response should carry the request ID once"
         )
 
     def test_request_id_is_returned_with_an_error(self, client):
         response = client.post(
-            "/access/v1/evaluation", json={}, headers={"X-Request-ID": "bfe9eb29"}
+            "/access/v1/evaluation", json={}, headers={REQUEST_ID_HEADER: "bfe9eb29"}
         )
         assert response.status_code >= 400, "Invalid payload should return an error"
-        assert response.headers.getlist("X-Request-ID") == ["bfe9eb29"], (
+        assert response.headers.getlist(REQUEST_ID_HEADER) == ["bfe9eb29"], (
             "Response should carry the request ID once"
         )
 
@@ -211,7 +212,7 @@ class TestResource:
         mock_execute.return_value = Decision(True, {})
         response = client.post("/access/v1/evaluation", json=mock_json_input)
         assert response.status_code == 200, "Valid request should return 200"
-        assert "X-Request-ID" not in response.headers, (
+        assert REQUEST_ID_HEADER not in response.headers, (
             "Response should not have a request ID of its own"
         )
 
@@ -220,8 +221,8 @@ class TestResource:
         [("/access/v1/evaluation", 405), ("/access/v1/unknown", 404)],
     )
     def test_request_id_is_returned_with_a_routing_error(self, client, path, status):
-        response = client.get(path, headers={"X-Request-ID": "bfe9eb29"})
+        response = client.get(path, headers={REQUEST_ID_HEADER: "bfe9eb29"})
         assert response.status_code == status, f"Response status should be {status}"
-        assert response.headers.getlist("X-Request-ID") == ["bfe9eb29"], (
+        assert response.headers.getlist(REQUEST_ID_HEADER) == ["bfe9eb29"], (
             "Response should carry the request ID once"
         )
