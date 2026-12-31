@@ -1,13 +1,18 @@
 package io.jans.as.server.service.trace;
 
+import io.jans.as.common.model.common.User;
+import io.jans.as.model.jwt.Jwt;
+import io.jans.as.model.jwt.JwtClaimName;
 import io.jans.as.model.trace.AuthTraceService;
 import io.jans.as.model.trace.AuthenticationTraceData;
 import io.jans.as.model.trace.ExecutionStartedTraceData;
 import io.jans.as.model.trace.IdJagTraceData;
 import io.jans.as.model.trace.IdTokenTraceData;
+import io.jans.as.server.util.TokenHashUtil;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.inject.Instance;
 import jakarta.inject.Inject;
+import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
 
 import java.util.Collections;
@@ -59,7 +64,7 @@ public class AuthTraceHooks {
         try {
             service.onAuthenticated(data.get());
         } catch (RuntimeException | LinkageError e) {
-            log.error("TRACE producer failed to emit an authentication record", e);
+            log.error("TRACE producer failed to emit an authentication record");
         }
     }
 
@@ -71,7 +76,7 @@ public class AuthTraceHooks {
         try {
             service.onIdTokenIssued(data.get());
         } catch (RuntimeException | LinkageError e) {
-            log.error("TRACE producer failed to bind an id_token", e);
+            log.error("TRACE producer failed to bind an id_token");
         }
     }
 
@@ -81,9 +86,12 @@ public class AuthTraceHooks {
             return;
         }
         try {
-            service.onIdJagIssued(data.get());
+            final IdJagTraceData binding = data.get();
+            if (binding != null) {
+                service.onIdJagIssued(binding);
+            }
         } catch (RuntimeException | LinkageError e) {
-            log.error("TRACE producer failed to bind an ID-JAG", e);
+            log.error("TRACE producer failed to bind an ID-JAG");
         }
     }
 
@@ -96,7 +104,44 @@ public class AuthTraceHooks {
             final Map<String, String> result = service.beforeIdJagAccessToken(idJagJti);
             return result != null ? result : Collections.emptyMap();
         } catch (RuntimeException | LinkageError e) {
-            log.error("TRACE producer failed to prepare an execution", e);
+            log.error("TRACE producer failed to prepare an execution");
+            return Collections.emptyMap();
+        }
+    }
+
+    public boolean managesIdJagAccessToken(String issuer) {
+        final AuthTraceService service = enabledService();
+        try {
+            return service != null && service.managesIdJagAccessToken(issuer);
+        } catch (RuntimeException | LinkageError e) {
+            log.error("TRACE producer failed to report ID-JAG support");
+            return false;
+        }
+    }
+
+    static String userFingerprint(User user) {
+        try {
+            final String inum = user == null ? null : user.getAttribute("inum");
+            return StringUtils.isBlank(inum) ? null : TokenHashUtil.traceFingerprint(inum);
+        } catch (RuntimeException e) {
+            // Missing account evidence disables only bootstrap. The exception may contain user data.
+            return null;
+        }
+    }
+
+    public Map<String, String> beforeIdJagAccessToken(Jwt validated, String compact, User user, String clientId) {
+        final AuthTraceService service = enabledService();
+        if (service == null || validated == null || compact == null) {
+            return Collections.emptyMap();
+        }
+        try {
+            final Map<String, String> pair = service.beforeIdJagAccessToken(
+                    validated.getClaims().getClaimAsString(JwtClaimName.ISSUER),
+                    validated.getClaims().getClaimAsString(JwtClaimName.JWT_ID),
+                    TokenHashUtil.traceFingerprint(compact), userFingerprint(user), clientId);
+            return pair == null ? Collections.emptyMap() : Map.copyOf(pair);
+        } catch (RuntimeException | LinkageError e) {
+            log.error("TRACE producer failed to prepare an ID-JAG execution");
             return Collections.emptyMap();
         }
     }
@@ -107,9 +152,29 @@ public class AuthTraceHooks {
             return;
         }
         try {
-            service.afterIdJagAccessToken(data.get());
+            final ExecutionStartedTraceData issued = data.get();
+            if (issued == null) {
+                return;
+            }
+            if (issued.getSkipReason() != null) {
+                service.onIdJagAccessTokenSkipped(issued.getExecutionAttributes(), issued.getSkipReason());
+            } else {
+                service.afterIdJagAccessToken(issued);
+            }
         } catch (RuntimeException | LinkageError e) {
-            log.error("TRACE producer failed to emit an execution record", e);
+            log.error("TRACE producer failed to emit an execution record");
+        }
+    }
+
+    public void clearIdJagAccessToken() {
+        final AuthTraceService service = service();
+        if (service == null) {
+            return;
+        }
+        try {
+            service.clearIdJagAccessToken();
+        } catch (RuntimeException | LinkageError e) {
+            log.error("TRACE producer failed to clear an execution");
         }
     }
 

@@ -7,6 +7,7 @@
 package io.jans.model.token;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
 
 import java.io.Serializable;
@@ -40,6 +41,18 @@ public class TokenAttributes implements Serializable {
     private String redirectUri;
     @JsonProperty("ephemeralSub")
     private String ephemeralSub;
+    // Outside the script attribute map. Null leaves fields to scripts, empty reserves them without a verified pair.
+    @JsonProperty("traceExecutionId")
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    private String traceExecutionId;
+
+    public String getTraceExecutionId() {
+        return traceExecutionId;
+    }
+
+    public void setTraceExecutionId(String traceExecutionId) {
+        this.traceExecutionId = traceExecutionId;
+    }
 
     public String getEphemeralSub() {
         return ephemeralSub;

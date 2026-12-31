@@ -33,7 +33,9 @@ import io.jans.as.server.service.ScopeService;
 import io.jans.as.server.service.external.ExternalIntrospectionService;
 import io.jans.as.server.service.external.context.ExternalIntrospectionContext;
 import io.jans.as.server.service.token.TokenService;
+import io.jans.as.server.service.trace.IdJagAccessTokenTrace;
 import io.jans.as.server.util.ServerUtil;
+import io.jans.model.token.TokenEntity;
 import io.jans.orm.exception.EntryPersistenceException;
 import io.jans.util.Pair;
 import jakarta.inject.Inject;
@@ -60,6 +62,7 @@ import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 import static io.jans.as.model.util.Util.escapeLog;
 import static org.apache.commons.lang3.BooleanUtils.isTrue;
@@ -229,7 +232,13 @@ public class IntrospectionWebService {
 
             final AuthorizationGrant grantOfIntrospectionToken = authorizationGrantList.getAuthorizationGrantByAccessToken(token);
 
-            fillResponse(token, response, grantOfIntrospectionToken);
+            final AbstractToken target = fillResponse(token, response, grantOfIntrospectionToken);
+            final boolean authorizedActive = authorizationGrant != null && response.isActive();
+            final TokenEntity tokenEntity = authorizedActive && target instanceof AccessToken
+                    ? grantOfIntrospectionToken.getTokenEntity() : null;
+            final boolean managed = IdJagAccessTokenTrace.isManaged(tokenEntity);
+            final Map<String, String> execution = managed
+                    ? IdJagAccessTokenTrace.introspectionAttributes(tokenEntity, response.getIssuer()) : Map.of();
             JSONObject responseAsJsonObject = createResponseAsJsonObject(response, grantOfIntrospectionToken);
 
             ExternalIntrospectionContext context = new ExternalIntrospectionContext(authorizationGrant, httpRequest, httpResponse, appConfiguration, attributeService);
@@ -248,6 +257,12 @@ public class IntrospectionWebService {
             }
 
             responseAsJsonObject = JsonUtil.filterOutNulls(responseAsJsonObject);
+            if (!authorizedActive || !Boolean.TRUE.equals(responseAsJsonObject.opt("active"))
+                    || (managed && execution.isEmpty())) {
+                IdJagAccessTokenTrace.RESERVED_ATTRIBUTES.forEach(responseAsJsonObject::remove);
+            } else {
+                execution.forEach(responseAsJsonObject::put);
+            }
 
             // Response as JWT
             if (introspectionService.isJwtResponse(responseAsJwt, accept)) {

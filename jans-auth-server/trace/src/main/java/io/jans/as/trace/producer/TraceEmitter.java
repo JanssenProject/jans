@@ -79,6 +79,7 @@ public class TraceEmitter {
             }, new ThreadPoolExecutor.AbortPolicy());
 
     private final AtomicLong droppedRecords = new AtomicLong();
+    private final AtomicLong failedDeliveries = new AtomicLong();
     private final AtomicReference<Pipeline> pipelineRef = new AtomicReference<>();
     private final AtomicReference<List<String>> reportedMissing = new AtomicReference<>();
     // Only the delivery worker reads or writes the startup retry state.
@@ -129,12 +130,17 @@ public class TraceEmitter {
      * @return true if the record was queued
      */
     public boolean emit(TraceRecordContent content) {
+        return emitWithProducerId(content) != null;
+    }
+
+    /** Returns the producer from the exact settings queued with the record, or null on rejection. */
+    public String emitWithProducerId(TraceRecordContent content) {
         if (content == null || !TraceGate.isEnabled(appConfiguration)) {
-            return false;
+            return null;
         }
         TraceSettings settings = TraceSettings.of(appConfiguration);
         if (!isConfigured(settings)) {
-            return false;
+            return null;
         }
         Runnable task = () -> deliver(settings, content);
         try {
@@ -143,12 +149,12 @@ public class TraceEmitter {
             } else {
                 executor.execute(task);
             }
-            return true;
+            return settings.getProducerId();
         } catch (RejectedExecutionException e) {
             long dropped = droppedRecords.incrementAndGet();
             LOG.error("TRACE record {} dropped: the delivery queue is full or the emitter is shut down; dropped so far {}",
                     content.getRecordId(), dropped);
-            return false;
+            return null;
         }
     }
 
@@ -157,7 +163,13 @@ public class TraceEmitter {
         return droppedRecords.get();
     }
 
+    /** Counts queued records whose delivery failed, once per task even if the transport retried. */
+    public long failedDeliveries() {
+        return failedDeliveries.get();
+    }
+
     void deliver(TraceSettings queuedUnder, TraceRecordContent content) {
+        boolean delivered = false;
         try {
             if (!TraceGate.isEnabled(appConfiguration)) {
                 LOG.debug("TRACE record {} not sent: emission was disabled before it was signed", content.getRecordId());
@@ -226,6 +238,7 @@ public class TraceEmitter {
             ObjectNode signed = current.chainState.signAndAdvance(unsigned, destination);
             TraceLockTransport.Outcome result = transport.deliver(endpoint, signed.toString(), queuedUnder, this::liveSettings);
             if (result == TraceLockTransport.Outcome.ACCEPTED) {
+                delivered = true;
                 current.chainState.acknowledgeGenesis();
             } else if (current.chainState.getPendingGenesis() != null) {
                 LOG.warn("TRACE genesis {} has been retained for replay after delivery outcome {}",
@@ -235,7 +248,11 @@ public class TraceEmitter {
                         content.getRecordId(), content.getEventKind(), result);
             }
         } catch (RuntimeException e) {
-            LOG.error("Failed to build or sign TRACE record " + content.getRecordId() + ", record not sent", e);
+            LOG.error("TRACE delivery failed for record {} ({})", content.getRecordId(), e.getClass().getSimpleName());
+        } finally {
+            if (!delivered) {
+                failedDeliveries.incrementAndGet();
+            }
         }
     }
 

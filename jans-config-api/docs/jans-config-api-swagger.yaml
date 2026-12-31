@@ -16422,6 +16422,9 @@ components:
         idJagMaxAuthAge:
           type: integer
           format: int32
+        traceEmitTokenExchangeBootstrap:
+          type: boolean
+          default: false
         traceProducerId:
           type: string
         traceSigningKey:

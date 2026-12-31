@@ -15,6 +15,7 @@ public class AuthenticationTraceData {
     private String recordId;
     private String sessionId;
     private String subject;
+    private String userFingerprint;
     private String acr;
     private List<String> amr = new ArrayList<>();
     private Date authenticationTime;
@@ -34,6 +35,16 @@ public class AuthenticationTraceData {
 
     public AuthenticationTraceData setSessionId(String sessionId) {
         this.sessionId = sessionId;
+        return this;
+    }
+
+    /** Local account evidence for the bootstrap cache only. */
+    public String getUserFingerprint() {
+        return userFingerprint;
+    }
+
+    public AuthenticationTraceData setUserFingerprint(String userFingerprint) {
+        this.userFingerprint = userFingerprint;
         return this;
     }
 

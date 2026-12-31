@@ -154,13 +154,16 @@ public class AuthenticationTraceSupport {
                 log.debug("No acr in the authenticated session, no AUTHENTICATION_EVENT");
                 return null;
             }
-            final String subject = subject(sessionIdService.getUser(session));
+            final User user = sessionIdService.getUser(session);
+            final String subject = subject(user);
             if (StringUtils.isBlank(subject)) {
                 log.debug("No subject for the authenticated session, no AUTHENTICATION_EVENT");
                 return null;
             }
             return new AuthenticationTraceData()
                     .setSubject(subject)
+                    .setUserFingerprint(appConfiguration.isTraceEmitTokenExchangeBootstrap()
+                            ? AuthTraceHooks.userFingerprint(user) : null)
                     .setAcr(acr)
                     .setAmr(amr(acr, session))
                     .setAuthenticationTime(session.getAuthenticationTime());
@@ -188,15 +191,21 @@ public class AuthenticationTraceSupport {
         }
         final String recordId = grant.getAuthenticationRecordId();
         if (StringUtils.isBlank(recordId)) {
-            log.debug("No authentication record for id_token {}, binding 1 not stored", jti);
+            log.debug("No authentication record for id_token, binding 1 not stored");
             return null;
         }
-        return new IdTokenTraceData()
+        final IdTokenTraceData data = new IdTokenTraceData()
                 .setJti(jti)
                 .setSessionId(sid)
                 .setAuthenticationTime(grant.getAuthenticationTime())
                 .setRecordId(recordId)
                 .setExpirationTime(jwr.getClaims().getClaimAsDate(JwtClaimName.EXPIRATION_TIME));
+        if (appConfiguration.isTraceEmitTokenExchangeBootstrap()
+                && StringUtils.equals(appConfiguration.getIssuer(), jwr.getClaims().getClaimAsString(JwtClaimName.ISSUER))) {
+            final User user = grant.getUser();
+            data.setSubject(subject(user)).setUserFingerprint(AuthTraceHooks.userFingerprint(user));
+        }
+        return data;
     }
 
     private static String acrOf(Map<String, String> attributes) {

@@ -1,6 +1,11 @@
 package io.jans.as.server.service.trace;
 
+import io.jans.as.common.model.common.User;
+import io.jans.as.model.jwt.Jwt;
 import io.jans.as.model.trace.AuthTraceService;
+import io.jans.as.model.trace.ExecutionStartedTraceData;
+import io.jans.as.server.util.TokenHashUtil;
+import io.jans.as.model.trace.IdJagTraceData;
 import io.jans.as.model.trace.AuthenticationTraceData;
 import jakarta.enterprise.inject.Instance;
 import org.junit.jupiter.api.Test;
@@ -24,9 +29,11 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.doCallRealMethod;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -141,6 +148,119 @@ class AuthTraceHooksTest {
 
         assertSame(values, hooks.beforeIdJagAccessToken("jti"));
         assertTrue(hooks.isEnabled());
+    }
+
+    @Test
+    void idJagCacheFailureDoesNotReachExchange() {
+        enable(true);
+        IdJagTraceData data = new IdJagTraceData();
+        doThrow(new IllegalStateException("cache unavailable")).when(service).onIdJagIssued(data);
+        hooks.onIdJagIssued(() -> null);
+        hooks.onIdJagIssued(() -> data);
+        verify(service).onIdJagIssued(data);
+        verify(service, never()).onIdJagIssued(null);
+    }
+
+    @Test
+    void blankAccountIdentifierCannotBecomeAFingerprint() {
+        User user = new User();
+        user.setAttribute("inum", "  ");
+        assertNull(AuthTraceHooks.userFingerprint(user));
+    }
+
+    @Test
+    void validatedHookSkipsAbsentOrDisabledProducer() {
+        Jwt jwt = new Jwt();
+        assertTrue(hooks.beforeIdJagAccessToken(jwt, "compact", new User(), "client").isEmpty());
+        enable(false);
+        assertTrue(hooks.beforeIdJagAccessToken(jwt, "compact", new User(), "client").isEmpty());
+        verify(service, never()).beforeIdJagAccessToken(any(), any(), any(), any(), any());
+    }
+
+    @Test
+    void legacyOrFailingProducerDoesNotReserveScriptFields() {
+        enable(true);
+        when(service.managesIdJagAccessToken("op")).thenCallRealMethod().thenThrow(new IllegalStateException());
+        assertFalse(hooks.managesIdJagAccessToken("op"));
+        assertFalse(hooks.managesIdJagAccessToken("op"));
+    }
+
+    @Test
+    void validatedHookNeverFallsBackToJtiOnly() {
+        enable(true);
+        Jwt jwt = new Jwt();
+        jwt.getClaims().setClaim("iss", "op");
+        jwt.getClaims().setClaim("jti", "j");
+        User user = new User();
+        user.setAttribute("inum", "internal-A");
+        String digest = TokenHashUtil.traceFingerprint("exact.compact.value");
+        Map<String, String> pair = Map.of("trace_execution_id", "id", "execution_authority", "op");
+        when(service.beforeIdJagAccessToken("op", "j", digest, TokenHashUtil.traceFingerprint("internal-A"), "client")).thenCallRealMethod()
+                .thenReturn(pair).thenThrow(new IllegalStateException("cache unavailable"));
+        assertTrue(hooks.beforeIdJagAccessToken(jwt, "exact.compact.value", user, "client").isEmpty());
+        assertEquals(pair, hooks.beforeIdJagAccessToken(jwt, "exact.compact.value", user, "client"));
+        assertTrue(hooks.beforeIdJagAccessToken(jwt, "exact.compact.value", user, "client").isEmpty());
+        verify(service, never()).beforeIdJagAccessToken(anyString());
+        verify(service, never()).beforeIdJagAccessToken(any(), any(), any());
+    }
+
+    @Test
+    void executionIsLazyAndCleanupRunsEvenWhenDisabled() {
+        enable(false);
+        hooks.afterIdJagAccessToken(() -> { throw new AssertionError("disabled"); });
+        doThrow(new IllegalStateException("unavailable")).when(service).clearIdJagAccessToken();
+        hooks.clearIdJagAccessToken();
+        verify(service).clearIdJagAccessToken();
+        verify(service, never()).afterIdJagAccessToken(any());
+    }
+
+    @Test
+    void legacyProducerNeverReceivesSkippedIssuanceAsAnEvent() {
+        enable(true);
+        Map<String, String> pair = Map.of("trace_execution_id", "id", "execution_authority", "op");
+        ExecutionStartedTraceData.SkipReason reason = ExecutionStartedTraceData.SkipReason.STORED_TOKEN_MISMATCH;
+        doCallRealMethod().when(service).onIdJagAccessTokenSkipped(pair, reason);
+        hooks.afterIdJagAccessToken(() -> ExecutionStartedTraceData.skipped(pair, reason));
+        verify(service).onIdJagAccessTokenSkipped(pair, reason);
+        verify(service, never()).afterIdJagAccessToken(any());
+        verifyNoMoreInteractions(log);
+    }
+
+    @Test
+    void skipFailureDoesNotExposeProducerExceptionOrRetryEmission() {
+        enable(true);
+        Map<String, String> pair = Map.of("trace_execution_id", "id", "execution_authority", "op");
+        ExecutionStartedTraceData.SkipReason reason = ExecutionStartedTraceData.SkipReason.INVALID_TOKEN_CLAIMS;
+        doThrow(new IllegalStateException("private-test-jti")).when(service).onIdJagAccessTokenSkipped(pair, reason);
+        hooks.afterIdJagAccessToken(() -> ExecutionStartedTraceData.skipped(pair, reason));
+        verify(service).onIdJagAccessTokenSkipped(pair, reason);
+        verify(service, never()).afterIdJagAccessToken(any());
+        verify(log).error("TRACE producer failed to emit an execution record");
+        verifyNoMoreInteractions(log);
+    }
+
+    @Test
+    void skipsIncompleteIssuanceAndIsolatesProducerFailure() {
+        enable(true);
+        hooks.afterIdJagAccessToken(() -> null);
+        verify(service, never()).afterIdJagAccessToken(any());
+        ExecutionStartedTraceData data = new ExecutionStartedTraceData();
+        doThrow(new IllegalStateException("unavailable")).when(service).afterIdJagAccessToken(data);
+        hooks.afterIdJagAccessToken(() -> data);
+        verify(service).afterIdJagAccessToken(data);
+    }
+
+    @Test
+    void bindingFailureLogsNeitherExceptionTextNorCredentials() {
+        enable(true);
+        IllegalStateException failure = new IllegalStateException("cache entry containing credentials");
+        hooks.onAuthenticated(() -> { throw failure; });
+        hooks.onIdTokenIssued(() -> { throw failure; });
+        hooks.onIdJagIssued(() -> { throw failure; });
+        verify(log).error("TRACE producer failed to emit an authentication record");
+        verify(log).error("TRACE producer failed to bind an id_token");
+        verify(log).error("TRACE producer failed to bind an ID-JAG");
+        verifyNoMoreInteractions(log);
     }
 
     private void enable(boolean enabled) {

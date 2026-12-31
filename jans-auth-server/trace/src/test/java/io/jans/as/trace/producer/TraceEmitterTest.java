@@ -36,7 +36,7 @@ import io.jans.as.model.configuration.AppConfiguration;
 
 public class TraceEmitterTest {
 
-    private static final String DISCOVERY_URL = "https://lock.example.org/.well-known/govops-trace-configuration";
+    private static final String DISCOVERY_URL = TraceFakes.DISCOVERY_URL;
     private static final String ENDPOINT = "https://lock.example.org/jans-lock/api/v1/audit/trace";
 
     private static final ObjectMapper MAPPER = new ObjectMapper();
@@ -50,17 +50,7 @@ public class TraceEmitterTest {
     @BeforeMethod
     public void setUp() throws Exception {
         dir = Files.createTempDirectory("auth-trace-emitter");
-        conf = new AppConfiguration();
-        conf.setIssuer("https://idp.example.org");
-        conf.setTokenEndpoint("https://idp.example.org/jans-auth/restv1/token");
-        conf.setFeatureFlags(List.of("trace_emission"));
-        conf.setTraceProducerId("jans-auth");
-        conf.setTraceLockDiscoveryUrl(DISCOVERY_URL);
-        conf.setTraceSigningKey(dir.resolve("trace.bcfks").toString());
-        conf.setTraceSigningKeyAlias("auth-trace-1");
-        conf.setTraceSigningKeyPassword("enc-key-password");
-        conf.setTraceClientId("trace-client");
-        conf.setTraceClientPassword("enc-client-secret");
+        conf = TraceFakes.configured(dir);
 
         transport = new TraceFakes.RecordingTransport();
         emitter = new TraceEmitter(conf, new TraceFakes.FakeEncryption(), transport);

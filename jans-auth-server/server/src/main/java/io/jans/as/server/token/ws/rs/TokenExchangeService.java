@@ -4,14 +4,20 @@ import io.jans.as.common.model.common.User;
 import io.jans.as.common.model.registration.Client;
 import io.jans.as.common.model.session.SessionId;
 import io.jans.as.common.service.AttributeService;
+import io.jans.as.model.authorize.AuthorizeResponseParam;
 import io.jans.as.model.authzdetails.AuthzDetails;
 import io.jans.as.model.common.GrantType;
 import io.jans.as.model.common.ScopeConstants;
 import io.jans.as.model.configuration.AppConfiguration;
 import io.jans.as.model.error.ErrorResponseFactory;
+import io.jans.as.model.exception.InvalidJwtException;
 import io.jans.as.model.jwt.Jwt;
+import io.jans.as.model.jwt.JwtClaimName;
+import io.jans.as.model.jwt.JwtClaims;
+import io.jans.as.model.jwt.JwtType;
 import io.jans.as.model.token.JsonWebResponse;
 import io.jans.as.model.token.TokenErrorResponseType;
+import io.jans.as.model.trace.IdJagTraceData;
 import io.jans.as.server.audit.ApplicationAuditLogger;
 import io.jans.as.server.authorize.ws.rs.AuthzDetailsService;
 import io.jans.as.server.model.audit.OAuth2AuditLog;
@@ -22,7 +28,9 @@ import io.jans.as.server.service.external.ExternalIdentityAssertionService;
 import io.jans.as.server.service.external.ExternalTokenExchangeService;
 import io.jans.as.server.service.external.ExternalUpdateTokenService;
 import io.jans.as.server.service.external.context.ExternalUpdateTokenContext;
+import io.jans.as.server.service.trace.AuthTraceHooks;
 import io.jans.as.server.util.ServerUtil;
+import io.jans.as.server.util.TokenHashUtil;
 import io.jans.model.custom.script.type.token.ScriptTokenExchangeControl;
 import io.jans.model.user.SimpleUser;
 import jakarta.ejb.Stateless;
@@ -41,6 +49,7 @@ import org.slf4j.Logger;
 
 import java.util.Date;
 import java.util.List;
+import java.util.Objects;
 import java.util.function.Function;
 
 import static com.google.common.base.Preconditions.checkNotNull;
@@ -97,6 +106,9 @@ public class TokenExchangeService {
 
     @Inject
     private IdJagService idJagService;
+
+    @Inject
+    private AuthTraceHooks traceHooks;
 
     public void rotateDeviceSecretOnRefreshToken(HttpServletRequest httpRequest, AuthorizationGrant refreshGrant, String scope) {
         if (StringUtils.isBlank(scope) || !ArrayUtils.contains(StringUtils.split(scope), ScopeConstants.DEVICE_SSO)) {
@@ -309,8 +321,9 @@ public class TokenExchangeService {
         final Jwt subjectJwt = idJagService.validateSubjectToken(subjectToken, subjectTokenType, executionContext);
 
         // §4.3.3: MUST include granted resource and authorization_details in the issued ID-JAG
-        final String idJagJwt = idJagService.issueIdJag(executionContext, subjectJwt, audience, scope, resource, authzDetailsParam);
-        JSONObject response = idJagService.buildTokenExchangeResponse(idJagJwt);
+        final IdJagService.IssuedIdJag issued = idJagService.issueWithIdentity(executionContext, subjectJwt,
+                audience, scope, resource, authzDetailsParam);
+        JSONObject response = idJagService.buildTokenExchangeResponse(issued.compact);
         final JSONObject responseClone = new JSONObject(response.toString());
         if (externalIdentityAssertionService.externalModifyResponse(response, executionContext)) {
             log.debug("Successfully ran identity-assertion script modifyResponse.");
@@ -318,7 +331,54 @@ public class TokenExchangeService {
             response = responseClone;
             log.trace("Reverted ID-JAG response: identity-assertion script modifyResponse returned false.");
         }
+        if (SUBJECT_TOKEN_TYPE_ID_TOKEN.equalsIgnoreCase(subjectTokenType) && subjectJwt != null
+                && appConfiguration.isTraceEmitTokenExchangeBootstrap()
+                && TOKEN_TYPE_ID_JAG.equals(response.opt("issued_token_type"))
+                && issued.compact.equals(response.opt("access_token"))) {
+            traceHooks.onIdJagIssued(() -> idJagTraceData(subjectJwt.getClaims(), issued));
+        }
         return response;
+    }
+
+    private static String stringClaim(JwtClaims claims, String name) {
+        Object value = claims.getClaim(name);
+        return value instanceof String ? (String) value : null;
+    }
+
+    private IdJagTraceData idJagTraceData(JwtClaims upstream, IdJagService.IssuedIdJag issued) {
+        final String issuer = appConfiguration.getIssuer();
+        final String sub = stringClaim(upstream, JwtClaimName.SUBJECT_IDENTIFIER);
+        final String sid = stringClaim(upstream, AuthorizeResponseParam.SID);
+        final String jti = stringClaim(upstream, JwtClaimName.JWT_ID);
+        final Date authTime = upstream.getClaimAsDate(JwtClaimName.AUTHENTICATION_TIME);
+        if (StringUtils.isAnyBlank(issuer, sub, sid, jti, issued.originalClientId, issued.originalJti)
+                || !issuer.equals(upstream.getClaim(JwtClaimName.ISSUER))
+                || (upstream.hasClaim(JwtClaimName.AUTHENTICATION_TIME) && authTime == null)) {
+            return null;
+        }
+
+        final Jwt signed;
+        try {
+            signed = Jwt.parse(issued.compact);
+        } catch (InvalidJwtException e) {
+            return null;
+        }
+        final JwtClaims claims = signed.getClaims();
+        if (StringUtils.isBlank(signed.getEncodedSignature()) || signed.getHeader().getType() != JwtType.OAUTH_ID_JAG
+                || !issuer.equals(claims.getClaim(JwtClaimName.ISSUER))
+                || !issued.originalJti.equals(claims.getClaim(JwtClaimName.JWT_ID))
+                || !issued.originalClientId.equals(claims.getClaim(JwtClaimName.CLIENT_ID))
+                || !Objects.equals(issued.originalUserInum, claims.getClaim(IdJagValidatorService.LOCAL_USER_INUM_CLAIM))
+                || !sub.equals(claims.getClaim(JwtClaimName.SUBJECT_IDENTIFIER))
+                || (claims.hasClaim(AuthorizeResponseParam.SID) && !sid.equals(claims.getClaim(AuthorizeResponseParam.SID)))
+                || (claims.hasClaim(JwtClaimName.AUTHENTICATION_TIME)
+                    && (authTime == null || !authTime.equals(claims.getClaimAsDate(JwtClaimName.AUTHENTICATION_TIME))))) {
+            return null;
+        }
+        return new IdJagTraceData().setIssuer(issuer).setJti(issued.originalJti)
+                .setIdTokenIssuer(issuer).setIdTokenJti(jti).setSessionId(sid).setAuthenticationTime(authTime)
+                .setExpirationTime(claims.getClaimAsDate(JwtClaimName.EXPIRATION_TIME))
+                .setDigest(TokenHashUtil.traceFingerprint(issued.compact));
     }
 
     public String createNewDeviceSecret(String sessionDn, Client client, String scope) {

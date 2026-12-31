@@ -6,16 +6,35 @@
 
 package io.jans.as.trace.producer;
 
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Supplier;
 
 import io.jans.as.common.service.common.EncryptionService;
+import io.jans.as.model.configuration.AppConfiguration;
 
 /** Test doubles without a mocking library, so the tests run on any JDK. */
 final class TraceFakes {
 
     private TraceFakes() {
+    }
+
+    static final String DISCOVERY_URL = "https://lock.example.org/.well-known/govops-trace-configuration";
+
+    static AppConfiguration configured(Path dir) {
+        AppConfiguration conf = new AppConfiguration();
+        conf.setIssuer("https://idp.example.org");
+        conf.setTokenEndpoint("https://idp.example.org/jans-auth/restv1/token");
+        conf.setFeatureFlags(List.of("trace_emission"));
+        conf.setTraceProducerId("jans-auth");
+        conf.setTraceLockDiscoveryUrl(DISCOVERY_URL);
+        conf.setTraceSigningKey(dir.resolve("trace.bcfks").toString());
+        conf.setTraceSigningKeyAlias("auth-trace-1");
+        conf.setTraceSigningKeyPassword("enc-key-password");
+        conf.setTraceClientId("trace-client");
+        conf.setTraceClientPassword("enc-client-secret");
+        return conf;
     }
 
     static final class FakeEncryption extends EncryptionService {

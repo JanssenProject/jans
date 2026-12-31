@@ -43,6 +43,7 @@ import io.jans.as.server.service.stat.StatService;
 import io.jans.as.server.service.token.StatusListIndexService;
 import io.jans.as.server.service.token.StatusListService;
 import io.jans.as.server.service.trace.AuthenticationTraceSupport;
+import io.jans.as.server.service.trace.IdJagAccessTokenTrace;
 import io.jans.as.server.util.ServerUtil;
 import io.jans.as.server.util.TokenHashUtil;
 import io.jans.model.metric.MetricType;
@@ -287,6 +288,10 @@ public abstract class AuthorizationGrant extends AbstractAuthorizationGrant {
 
     @Override
     public AccessToken createAccessToken(ExecutionContext context) {
+        return createAccessToken(context, null);
+    }
+
+    public AccessToken createAccessToken(ExecutionContext context, IdJagAccessTokenTrace trace) {
         try {
             context.initFromGrantIfNeeded(this);
             context.generateRandomTokenReferenceId();
@@ -324,12 +329,12 @@ public abstract class AuthorizationGrant extends AbstractAuthorizationGrant {
                         .build());
             }
 
-            if (getClient().isAccessTokenAsJwt() && jwtSigner != null) {
-                final String accessTokenCode = jwtSigner.sign().toString();
-                if (log.isTraceEnabled())
-                    log.trace("Created access token JWT: {}", accessTokenCode + ", claims: " + jwtSigner.getJwt().getClaims().toJsonString());
-
-                accessToken.setCode(accessTokenCode);
+            final boolean signJwt = getClient().isAccessTokenAsJwt() && jwtSigner != null;
+            if (signJwt) {
+                if (trace != null) {
+                    trace.applyTo(jwtSigner.getJwt().getClaims());
+                }
+                accessToken.setCode(jwtSigner.sign().toString());
             }
 
             Date accessTokenExpiration = accessToken.getExpirationDate();
@@ -340,14 +345,16 @@ public abstract class AuthorizationGrant extends AbstractAuthorizationGrant {
 
             final TokenEntity tokenEntity = asToken(accessToken);
             tokenEntity.getAttributes().getAttributes().putAll(context.getAttributes());
+            if (trace != null) {
+                trace.applyTo(tokenEntity.getAttributes());
+            }
             context.setAccessTokenEntity(tokenEntity);
 
             persist(tokenEntity);
             statService.reportAccessToken(getGrantType());
             metricService.incCounter(MetricType.TOKEN_ACCESS_TOKEN_COUNT);
 
-            if (log.isTraceEnabled())
-                log.trace("Created plain access token: {}", accessToken.getCode());
+            log.trace("Created access token for grant type {}", getGrantType());
 
             return accessToken;
         } catch (WebApplicationException e) {
