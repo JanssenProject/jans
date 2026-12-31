@@ -8,7 +8,7 @@ Cross-platform authorization benchmarks for the Cedarling bindings,
 regenerated on pushes to `main` that change `jans-cedarling/**`,
 or on a manual `workflow_dispatch` run against `main`.
 
-_Last updated: 2026-11-20 14:41 UTC (commit 2621b67)._
+_Last updated: 2026-12-31 07:34 UTC (commit 1828467)._
 
 ## Provenance
 
@@ -18,7 +18,7 @@ _Last updated: 2026-11-20 14:41 UTC (commit 2621b67)._
   directional rather than exact, especially for closely-matched bindings.
 - Warm-up iterations per scenario: **100**; measured (sample count) per scenario: **1000**.
 - Exact host, OS, and compiler/runtime versions for this run are recorded
-  in the immutable workflow logs: [https://github.com/JanssenProject/jans/actions/runs/44753713081/attempts/1](https://github.com/JanssenProject/jans/actions/runs/44753713081/attempts/1).
+  in the immutable workflow logs: [https://github.com/JanssenProject/jans/actions/runs/52922037258/attempts/1](https://github.com/JanssenProject/jans/actions/runs/52922037258/attempts/1).
 - Scenario definitions and fixtures: `jans-cedarling/bindings/benchmarks/fixtures/scenarios.json`.
 
 ## Cross-Platform Binding Benchmarks
@@ -27,15 +27,15 @@ _Last updated: 2026-11-20 14:41 UTC (commit 2621b67)._
 
 | Scenario | c | go | python | rust | wasm |
 |----------|----------:|----------:|----------:|----------:|----------:|
-| multi_issuer_2_tokens | 169.6 | 210.3 | 90.4 | 139.1 | 183.6 |
-| multi_issuer_3_tokens | 218.8 | 262.0 | 126.6 | 182.6 | 224.7 |
-| multi_issuer_batch_10 | 1,091.8 | 1,235.9 | 635.9 | 946.2 | 961.5 |
-| multi_issuer_batch_25 | 2,661.0 | 2,932.3 | 1,525.7 | 2,272.0 | 2,431.4 |
+| multi_issuer_2_tokens | 76.4 | 82.1 | 168.4 | 73.7 | 313.1 |
+| multi_issuer_3_tokens | 107.2 | 114.0 | 219.2 | 112.1 | 377.9 |
+| multi_issuer_batch_10 | 542.7 | 551.9 | 1,104.0 | 519.5 | 1,687.8 |
+| multi_issuer_batch_25 | 1,274.0 | 1,317.6 | 2,612.9 | 1,266.2 | 4,102.2 |
 | multi_issuer_sig_status | _skipped_ | _skipped_ | _skipped_ | _skipped_ | _skipped_ |
-| unsigned_batch_10 | 207.9 | 319.5 | 113.4 | 162.8 | 223.0 |
-| unsigned_batch_25 | 496.9 | 745.8 | 283.3 | 401.9 | 499.8 |
-| unsigned_deep_json | 120.1 | 158.7 | 66.3 | 98.2 | 128.3 |
-| unsigned_simple | 27.8 | 54.5 | 13.1 | 19.5 | 183.5 |
+| unsigned_batch_10 | 100.5 | 136.4 | 211.3 | 96.4 | 401.4 |
+| unsigned_batch_25 | 249.3 | 326.2 | 510.3 | 238.0 | 883.4 |
+| unsigned_deep_json | 54.9 | 61.0 | 116.8 | 52.5 | 220.8 |
+| unsigned_simple | 12.0 | 17.0 | 26.7 | 11.2 | 115.4 |
 
 > **Note:** `unsigned_batch_*` and `multi_issuer_batch_*` measure the full batch call, not per-item latency.
 
@@ -45,15 +45,15 @@ _Ratios use each binding's full-precision `mean_ns` over Rust's, so they may not
 
 | Scenario | c | go | python | rust | wasm |
 |----------|----------:|----------:|----------:|----------:|----------:|
-| multi_issuer_2_tokens | 1.22x ████████ | 1.51x ██████████ | 0.65x ████ | 1.00x ███████ | 1.32x █████████ |
-| multi_issuer_3_tokens | 1.20x ████████ | 1.44x ██████████ | 0.69x █████ | 1.00x ███████ | 1.23x █████████ |
-| multi_issuer_batch_10 | 1.15x █████████ | 1.31x ██████████ | 0.67x █████ | 1.00x ████████ | 1.02x ████████ |
-| multi_issuer_batch_25 | 1.17x █████████ | 1.29x ██████████ | 0.67x █████ | 1.00x ████████ | 1.07x ████████ |
+| multi_issuer_2_tokens | 1.04x ██ | 1.11x ███ | 2.28x █████ | 1.00x ██ | 4.25x ██████████ |
+| multi_issuer_3_tokens | 0.96x ███ | 1.02x ███ | 1.95x ██████ | 1.00x ███ | 3.37x ██████████ |
+| multi_issuer_batch_10 | 1.04x ███ | 1.06x ███ | 2.13x ███████ | 1.00x ███ | 3.25x ██████████ |
+| multi_issuer_batch_25 | 1.01x ███ | 1.04x ███ | 2.06x ██████ | 1.00x ███ | 3.24x ██████████ |
 | multi_issuer_sig_status | _skipped_ | _skipped_ | _skipped_ | _skipped_ | _skipped_ |
-| unsigned_batch_10 | 1.28x ███████ | 1.96x ██████████ | 0.70x ████ | 1.00x █████ | 1.37x ███████ |
-| unsigned_batch_25 | 1.24x ███████ | 1.86x ██████████ | 0.70x ████ | 1.00x █████ | 1.24x ███████ |
-| unsigned_deep_json | 1.22x ████████ | 1.62x ██████████ | 0.68x ████ | 1.00x ██████ | 1.31x ████████ |
-| unsigned_simple | 1.43x ██ | 2.80x ███ | 0.67x █ | 1.00x █ | 9.42x ██████████ |
+| unsigned_batch_10 | 1.04x ███ | 1.42x ███ | 2.19x █████ | 1.00x ██ | 4.16x ██████████ |
+| unsigned_batch_25 | 1.05x ███ | 1.37x ████ | 2.14x ██████ | 1.00x ███ | 3.71x ██████████ |
+| unsigned_deep_json | 1.05x ██ | 1.16x ███ | 2.22x █████ | 1.00x ██ | 4.21x ██████████ |
+| unsigned_simple | 1.08x █ | 1.52x █ | 2.39x ██ | 1.00x █ | 10.35x ██████████ |
 
 _Latency columns (Mean, p50, p95, p99, Min, Max) in the detail tables below are microseconds (µs)._
 
@@ -61,70 +61,70 @@ _Latency columns (Mean, p50, p95, p99, Min, Max) in the detail tables below are 
 
 | Scenario | Mean (µs) | p50 (µs) | p95 (µs) | p99 (µs) | Min (µs) | Max (µs) | Allocs/op | Status |
 |----------|----:|----:|----:|----:|----:|----:|----------:|--------|
-| multi_issuer_2_tokens | 169.6 | 164.4 | 187.9 | 226.9 | 160.2 | 283.6 | — | ok |
-| multi_issuer_3_tokens | 218.8 | 213.8 | 235.8 | 253.0 | 208.2 | 296.8 | — | ok |
-| multi_issuer_batch_10 | 1,091.8 | 1,084.1 | 1,126.9 | 1,193.0 | 1,063.1 | 1,622.6 | — | ok |
-| multi_issuer_batch_25 | 2,661.0 | 2,592.7 | 2,722.3 | 4,666.0 | 2,534.9 | 9,430.3 | — | ok |
+| multi_issuer_2_tokens | 76.4 | 75.7 | 84.1 | 86.9 | 73.6 | 106.1 | — | ok |
+| multi_issuer_3_tokens | 107.2 | 106.7 | 116.2 | 126.9 | 102.1 | 163.5 | — | ok |
+| multi_issuer_batch_10 | 542.7 | 527.7 | 578.1 | 911.8 | 506.0 | 972.9 | — | ok |
+| multi_issuer_batch_25 | 1,274.0 | 1,270.7 | 1,298.1 | 1,361.8 | 1,234.1 | 1,702.0 | — | ok |
 | multi_issuer_sig_status | — | — | — | — | — | — | — | skipped (mock_op_unavailable) |
-| unsigned_batch_10 | 207.9 | 202.5 | 227.0 | 248.4 | 196.8 | 277.1 | — | ok |
-| unsigned_batch_25 | 496.9 | 497.8 | 519.9 | 546.3 | 475.6 | 863.6 | — | ok |
-| unsigned_deep_json | 120.1 | 112.9 | 155.7 | 222.4 | 110.4 | 248.2 | — | ok |
-| unsigned_simple | 27.8 | 26.9 | 34.4 | 45.9 | 26.2 | 62.8 | — | ok |
+| unsigned_batch_10 | 100.5 | 99.7 | 107.3 | 114.5 | 97.0 | 128.4 | — | ok |
+| unsigned_batch_25 | 249.3 | 244.3 | 273.3 | 339.6 | 238.9 | 371.9 | — | ok |
+| unsigned_deep_json | 54.9 | 54.3 | 61.3 | 64.7 | 53.3 | 91.2 | — | ok |
+| unsigned_simple | 12.0 | 11.9 | 12.0 | 18.5 | 11.6 | 28.7 | — | ok |
 
 ### go detail
 
 | Scenario | Mean (µs) | p50 (µs) | p95 (µs) | p99 (µs) | Min (µs) | Max (µs) | Allocs/op | Status |
 |----------|----:|----:|----:|----:|----:|----:|----------:|--------|
-| multi_issuer_2_tokens | 210.3 | 204.7 | 238.3 | 280.4 | 192.0 | 753.3 | 29.04 | ok |
-| multi_issuer_3_tokens | 262.0 | 255.4 | 291.2 | 331.9 | 242.1 | 709.5 | 31.107 | ok |
-| multi_issuer_batch_10 | 1,235.9 | 1,203.3 | 1,298.9 | 1,732.5 | 1,163.2 | 7,178.5 | 356.267 | ok |
-| multi_issuer_batch_25 | 2,932.3 | 2,840.6 | 3,117.5 | 4,403.3 | 2,741.0 | 17,279.0 | 881.677 | ok |
+| multi_issuer_2_tokens | 82.1 | 79.5 | 91.4 | 115.9 | 76.5 | 302.8 | 29.062 | ok |
+| multi_issuer_3_tokens | 114.0 | 111.2 | 126.0 | 177.3 | 106.7 | 353.8 | 31.093 | ok |
+| multi_issuer_batch_10 | 551.9 | 538.7 | 610.8 | 807.7 | 524.1 | 937.2 | 356.226 | ok |
+| multi_issuer_batch_25 | 1,317.6 | 1,303.0 | 1,380.7 | 1,555.9 | 1,277.3 | 1,873.2 | 881.609 | ok |
 | multi_issuer_sig_status | — | — | — | — | — | — | — | skipped (mock_op_unavailable) |
-| unsigned_batch_10 | 319.5 | 311.7 | 353.9 | 453.0 | 286.8 | 1,297.9 | 355.19 | ok |
-| unsigned_batch_25 | 745.8 | 726.1 | 812.2 | 1,246.9 | 679.6 | 2,555.0 | 865.578 | ok |
-| unsigned_deep_json | 158.7 | 153.7 | 181.7 | 238.7 | 140.4 | 788.6 | 68.081 | ok |
-| unsigned_simple | 54.5 | 49.3 | 73.4 | 90.4 | 46.1 | 227.5 | 37.03 | ok |
+| unsigned_batch_10 | 136.4 | 130.1 | 155.6 | 239.5 | 125.4 | 422.8 | 355.288 | ok |
+| unsigned_batch_25 | 326.2 | 317.8 | 351.6 | 512.9 | 310.6 | 607.5 | 865.584 | ok |
+| unsigned_deep_json | 61.0 | 59.1 | 67.7 | 83.4 | 56.3 | 364.8 | 68.027 | ok |
+| unsigned_simple | 17.0 | 15.5 | 22.0 | 28.3 | 15.1 | 149.3 | 37.03 | ok |
 
 ### python detail
 
 | Scenario | Mean (µs) | p50 (µs) | p95 (µs) | p99 (µs) | Min (µs) | Max (µs) | Allocs/op | Status |
 |----------|----:|----:|----:|----:|----:|----:|----------:|--------|
-| multi_issuer_2_tokens | 90.4 | 87.4 | 109.0 | 118.6 | 84.7 | 124.0 | — | ok |
-| multi_issuer_3_tokens | 126.6 | 122.9 | 145.8 | 156.8 | 119.4 | 163.6 | — | ok |
-| multi_issuer_batch_10 | 635.9 | 632.0 | 675.1 | 701.6 | 604.3 | 902.4 | — | ok |
-| multi_issuer_batch_25 | 1,525.7 | 1,516.1 | 1,608.4 | 1,649.9 | 1,460.5 | 2,002.6 | — | ok |
+| multi_issuer_2_tokens | 168.4 | 163.4 | 188.4 | 207.9 | 159.5 | 258.2 | — | ok |
+| multi_issuer_3_tokens | 219.2 | 213.9 | 236.3 | 255.6 | 208.6 | 282.8 | — | ok |
+| multi_issuer_batch_10 | 1,104.0 | 1,094.8 | 1,155.0 | 1,198.9 | 1,071.3 | 1,712.1 | — | ok |
+| multi_issuer_batch_25 | 2,612.9 | 2,597.9 | 2,722.6 | 2,801.8 | 2,541.1 | 3,395.8 | — | ok |
 | multi_issuer_sig_status | — | — | — | — | — | — | — | skipped (mock_op_unavailable) |
-| unsigned_batch_10 | 113.4 | 110.6 | 129.2 | 142.1 | 108.3 | 178.1 | — | ok |
-| unsigned_batch_25 | 283.3 | 279.2 | 309.6 | 331.3 | 268.5 | 385.5 | — | ok |
-| unsigned_deep_json | 66.3 | 64.4 | 80.8 | 90.1 | 62.2 | 97.7 | — | ok |
-| unsigned_simple | 13.1 | 12.8 | 13.3 | 24.6 | 12.5 | 28.8 | — | ok |
+| unsigned_batch_10 | 211.3 | 205.4 | 233.9 | 251.6 | 201.3 | 313.9 | — | ok |
+| unsigned_batch_25 | 510.3 | 508.9 | 541.8 | 582.1 | 485.5 | 837.9 | — | ok |
+| unsigned_deep_json | 116.8 | 112.6 | 134.2 | 154.1 | 109.9 | 219.3 | — | ok |
+| unsigned_simple | 26.7 | 25.5 | 35.1 | 46.0 | 24.7 | 64.2 | — | ok |
 
 ### rust detail
 
 | Scenario | Mean (µs) | p50 (µs) | p95 (µs) | p99 (µs) | Min (µs) | Max (µs) | Allocs/op | Status |
 |----------|----:|----:|----:|----:|----:|----:|----------:|--------|
-| multi_issuer_2_tokens | 139.1 | 135.7 | 152.1 | 194.3 | 132.3 | 258.1 | — | ok |
-| multi_issuer_3_tokens | 182.6 | 179.8 | 195.9 | 202.6 | 175.5 | 237.6 | — | ok |
-| multi_issuer_batch_10 | 946.2 | 940.5 | 977.4 | 1,107.4 | 917.0 | 1,556.1 | — | ok |
-| multi_issuer_batch_25 | 2,272.0 | 2,261.5 | 2,336.3 | 2,458.7 | 2,228.7 | 2,893.4 | — | ok |
+| multi_issuer_2_tokens | 73.7 | 73.1 | 80.7 | 82.2 | 71.5 | 93.5 | — | ok |
+| multi_issuer_3_tokens | 112.1 | 102.8 | 162.1 | 318.2 | 100.5 | 444.6 | — | ok |
+| multi_issuer_batch_10 | 519.5 | 518.8 | 528.6 | 557.7 | 507.1 | 599.2 | — | ok |
+| multi_issuer_batch_25 | 1,266.2 | 1,262.8 | 1,282.8 | 1,323.2 | 1,237.5 | 2,675.9 | — | ok |
 | multi_issuer_sig_status | — | — | — | — | — | — | — | skipped (mock_op_unavailable) |
-| unsigned_batch_10 | 162.8 | 160.6 | 170.7 | 198.0 | 158.1 | 262.0 | — | ok |
-| unsigned_batch_25 | 401.9 | 400.2 | 413.8 | 446.7 | 387.1 | 567.2 | — | ok |
-| unsigned_deep_json | 98.2 | 97.1 | 106.4 | 111.8 | 95.3 | 145.1 | — | ok |
-| unsigned_simple | 19.5 | 19.3 | 19.7 | 27.6 | 18.8 | 53.6 | — | ok |
+| unsigned_batch_10 | 96.4 | 95.0 | 102.8 | 114.1 | 94.1 | 125.2 | — | ok |
+| unsigned_batch_25 | 238.0 | 236.4 | 244.4 | 253.4 | 233.1 | 300.8 | — | ok |
+| unsigned_deep_json | 52.5 | 52.0 | 58.0 | 59.6 | 51.2 | 62.0 | — | ok |
+| unsigned_simple | 11.2 | 11.1 | 11.2 | 17.2 | 10.9 | 22.1 | — | ok |
 
 ### wasm detail
 
 | Scenario | Mean (µs) | p50 (µs) | p95 (µs) | p99 (µs) | Min (µs) | Max (µs) | Allocs/op | Status |
 |----------|----:|----:|----:|----:|----:|----:|----------:|--------|
-| multi_issuer_2_tokens | 183.6 | 169.7 | 277.0 | 321.7 | 150.9 | 622.1 | — | ok |
-| multi_issuer_3_tokens | 224.7 | 213.1 | 281.1 | 374.4 | 200.1 | 1,039.4 | — | ok |
-| multi_issuer_batch_10 | 961.5 | 943.6 | 1,048.3 | 1,318.0 | 898.1 | 1,808.3 | — | ok |
-| multi_issuer_batch_25 | 2,431.4 | 2,189.1 | 3,913.2 | 5,358.8 | 2,002.4 | 10,453.4 | — | ok |
+| multi_issuer_2_tokens | 313.1 | 294.2 | 486.8 | 540.7 | 256.1 | 792.5 | — | ok |
+| multi_issuer_3_tokens | 377.9 | 362.9 | 466.9 | 636.5 | 328.2 | 1,356.9 | — | ok |
+| multi_issuer_batch_10 | 1,687.8 | 1,639.3 | 1,912.8 | 2,542.1 | 1,530.8 | 11,845.5 | — | ok |
+| multi_issuer_batch_25 | 4,102.2 | 3,852.4 | 5,440.1 | 5,864.2 | 3,530.9 | 6,421.4 | — | ok |
 | multi_issuer_sig_status | — | — | — | — | — | — | — | skipped (mock_op_unavailable) |
-| unsigned_batch_10 | 223.0 | 207.8 | 289.5 | 364.5 | 190.1 | 3,574.0 | — | ok |
-| unsigned_batch_25 | 499.8 | 481.9 | 568.1 | 821.7 | 456.6 | 2,205.7 | — | ok |
-| unsigned_deep_json | 128.3 | 110.0 | 210.9 | 242.1 | 98.5 | 493.2 | — | ok |
-| unsigned_simple | 183.5 | 59.9 | 109.6 | 279.1 | 30.6 | 98,772.6 | — | ok |
+| unsigned_batch_10 | 401.4 | 389.0 | 477.1 | 611.7 | 348.5 | 1,299.3 | — | ok |
+| unsigned_batch_25 | 883.4 | 855.0 | 951.3 | 1,312.0 | 797.7 | 11,850.9 | — | ok |
+| unsigned_deep_json | 220.8 | 203.8 | 370.4 | 425.6 | 171.1 | 554.9 | — | ok |
+| unsigned_simple | 115.4 | 102.2 | 176.9 | 415.2 | 62.9 | 2,621.6 | — | ok |
 
 
