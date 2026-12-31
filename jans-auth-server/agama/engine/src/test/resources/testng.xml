@@ -79,7 +79,7 @@
 
     <test name="metrics" enabled="true">
         <classes>
-            <class name="io.jans.agama.test.MetricsTest" />
+            <class name="io.jans.agama.test.metrics.MetricsTest" />
         </classes>
     </test>
 

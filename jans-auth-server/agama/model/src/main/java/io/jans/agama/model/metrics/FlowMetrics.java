@@ -1,5 +1,3 @@
-//[line: (count, [errors... ]),...], crashed/timedout: (no, [errors...]), success: (no, run time), failed: (no, run time, [errors...]), [(template: count), ...]
-
 package io.jans.agama.model.metrics;
 
 import com.fasterxml.jackson.annotation.*;
@@ -20,7 +18,7 @@ This is how an instance of this class looks like when serialized to json:
     "4": { "4321": 1, "4567": 1 }, ...
   },
   
-  "fc": { "2345": 1, "6789": 1 },   <-- hashes and frequencies of error (messages) associated to failed flows, ie. `Finish false` 
+  "fc": { "2345": 1, "6789": 1 },   <-- hashes and frequencies of error (messages) associated to failed flows, ie. `Finish false`
   
   "tv": { "0012": 1000, "9876": 5, "1122": 1 },   <-- hashes of paths of templates views and associated frequencies
   

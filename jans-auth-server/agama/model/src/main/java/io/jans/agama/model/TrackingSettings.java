@@ -7,7 +7,7 @@ public class TrackingSettings {
     private boolean enabled;
     private boolean skipTemplateViews;
     private boolean skipInstructionFrequencies;
-    private List<String> excludedFlows;
+    private List<String> excludedFlows = List.of();
     private double samplingFactor;
     private int maxFrequentErrorsTracked;
 

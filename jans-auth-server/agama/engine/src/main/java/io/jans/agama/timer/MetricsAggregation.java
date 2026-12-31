@@ -45,10 +45,12 @@ public class MetricsAggregation {
         logger.info("Initializing Agama metrics aggregation Timer");        
         isActive = new AtomicBoolean(false);
         
-        //Send event when the next hour starts
+        //Send event after the next hour starts
         OffsetTime now = OffsetTime.now(ZoneOffset.UTC);
         int delay = 3600 - 60 * now.getMinute() - now.getSecond();
-        timerEvent.fire(new TimerEvent(new TimerSchedule(delay, INTERVAL),
+        //A small random addition helps to avoid all pods doing daily metrics
+        //consolidation at the same time
+        timerEvent.fire(new TimerEvent(new TimerSchedule(delay + (int)(12 * Math.random()), INTERVAL),
                 new MetricsAggregationEvent(), Scheduled.Literal.INSTANCE));
         
     }
