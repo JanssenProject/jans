@@ -71,8 +71,6 @@ For better understanding of the TBAC flow, see the diagram below.
     - Allow registered clients to request the `role` scope
     - Have a user with the `role` claim set to the value `Teacher` and
       return this claim in the userinfo token
-    - Enable the `basic` authentication script. Janssen Server installs it
-      turned off.
 
 ### Step-1: Create Cedar Policy and Schema
 
