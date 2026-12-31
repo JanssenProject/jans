@@ -268,7 +268,7 @@ pub async fn authorize(&self, request: RequestUnsigned) -> Result<AuthorizeResul
 
 #### `authorize_with_tokens()`
 
-Process a request using tokens from one or more issuers. Token processing follows the configured JWT validation and custom token processor settings.
+Process a request using tokens from one or more issuers. Token processing follows the configured settings for JWT validation and custom token processors.
 
 ```rust
 pub async fn authorize_with_tokens(&self, request: AuthorizeMultiIssuerRequest) -> Result<MultiIssuerAuthorizeResult, AuthorizeError>

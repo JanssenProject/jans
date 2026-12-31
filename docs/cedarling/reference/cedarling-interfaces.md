@@ -88,7 +88,7 @@ These methods are called to create an authorization request, run authorization, 
 
 - `authorize_with_tokens(request)`
 
-    Runs token-based authorization against an `AuthorizeMultiIssuerRequest`. Tokens can come from one or more issuers. Cedarling processes them according to the configured JWT validation and custom token processor settings, then evaluates policies against the resulting token entities. In Rust, both asynchronous and blocking clients expose this method.
+    Runs token-based authorization against an `AuthorizeMultiIssuerRequest`. Tokens can come from one or more issuers. Cedarling processes them according to the configured settings for JWT validation and custom token processors, then evaluates policies against the resulting token entities. In Rust, both asynchronous and blocking clients expose this method.
 
 - `authorize_with_tokens_batch(request)`
 

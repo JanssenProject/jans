@@ -136,7 +136,7 @@ cedarling_free_result(&auth_result);
 
 ### Multi-Issuer Authorization
 
-Use `cedarling_authorize_with_tokens` when working with JWTs from multiple issuers:
+Use `cedarling_authorize_with_tokens` when working with JWTs from one or more issuers:
 
 ```c
 const char* request = "{"

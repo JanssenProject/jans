@@ -177,9 +177,9 @@ Cedarling provides two authorization methods. Not sure which to use? See the [qu
 
 **Multi-Issuer Authorization (Token-based)**
 
-- Uses `authorize_with_tokens` to process JWT tokens from multiple issuers.
-- Token data is mapped to Cedar entities based on the token types declared in the policy store's [`trusted-issuers.json`](../reference/cedarling-policy-store.md#trusted-issuersjson).
-- Authorization decisions are made based on context values derived from token payloads.
+- Uses `authorize_with_tokens` to process JWT tokens from one or more issuers.
+- Maps token data to Cedar entities based on the token types declared in the policy store's [`trusted-issuers.json`](../reference/cedarling-policy-store.md#trusted-issuersjson).
+- Makes authorization decisions based on context values derived from token payloads.
 - Use when you have JWT tokens from trusted identity providers.
 
 [More information](../reference/cedarling-multi-issuer.md)

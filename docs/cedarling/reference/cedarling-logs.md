@@ -51,7 +51,7 @@ This interface is used to interact with the memory log storage. It provides meth
 
 Tags are used to filter logs. It can be `log_kind` and `log_level` values from log entry data.
 
-You can obtain the `request_id` from the result structure of the `authorize` or `authorize_with_tokens` method call.
+You can get the `request_id` from the result structure of the `authorize` or `authorize_with_tokens` method call.
 
 ```rust
 /// Log Storage
