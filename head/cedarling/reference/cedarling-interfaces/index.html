@@ -2520,7 +2520,7 @@ These are described below.</p>
 <p>Returns metadata for all policies whose scope constraints are compatible with the given principal, actions, and resources.</p>
 </li>
 <li>
-<p><code>principal</code>: Optional <code>EntityData</code> — its <code>entity_type</code> is matched against policy principal constraints. Without a principal (<code>None</code>/<code>null</code>), policies with a principal constraint do not match.</p>
+<p><code>principal</code>: Optional <code>EntityData</code>. Cedarling matches its <code>entity_type</code> against policy principal constraints. Without a principal (<code>None</code>/<code>null</code>), policies with a principal constraint do not match.</p>
 </li>
 <li><code>actions</code>: Array of action strings (e.g., <code>Jans::Action::"Read"</code>) — matched against policy action constraints</li>
 <li><code>resources</code>: Array of <code>EntityData</code> objects — their <code>entity_type</code> is matched against policy resource constraints</li>
@@ -2542,7 +2542,7 @@ These are described below.</p>
 <p>Each returned <code>PolicyMetadata</code> object contains:</p>
 <ul>
 <li><code>id</code>: The policy ID (string)</li>
-<li><code>effect</code>: The policy effect, permit or forbid</li>
+<li><code>effect</code>: The policy effect (permit or forbid)</li>
 <li><code>annotations</code>: Key-value pairs from Cedar policy annotations (<code>@key("value")</code>), returned as a map of strings</li>
 <li><code>source</code>: The Cedar policy source code in human-readable Cedar syntax</li>
 </ul>
