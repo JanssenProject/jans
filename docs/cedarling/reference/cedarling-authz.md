@@ -489,6 +489,7 @@ This example uses three namespaces to illustrate how they can be organized:
 - **`Jans`** — shared infrastructure types (`Url`) managed by Cedarling
 - **`Acme`** — trusted issuer and token entities for a specific IDP. Token entities use `tags Set<String>` to enable claim-based access in policies (e.g., `hasTag("scope")`, `getTag("scope")`)
 - **`MyApp`** - your app's business entities (`User`, `Issue`), principals, resources, and actions
+
 Cross-namespace references use fully qualified names (for example, `Jans::Url`, `Acme::TrustedIssuer`, `Acme::Access_Token`). You can use the number of namespaces that suits your domain.
 
 With this schema, Cedarling populates `context.user` when using `authorize` for the `Update` action and `context.tokens` when using `authorize_with_tokens` for the `View` action.
