@@ -121,7 +121,7 @@ business-specific claims to the access token for policy evaluation.
 | `tokens` | yes | Array of `TokenInput` objects (`mapping`, `payload`). Must not be empty. |
 | `resource` | yes | Resource entity, as `cedar_entity_mapping` plus attributes. |
 | `action` | yes | Cedar action UID, for example `Jans::Action::"Read"`. |
-| `context` | no | Accepts a JSON object or `null`. Cedarling uses an empty object if the field is omitted or set to `null`. Other values fail validation. |
+| `context` | no | Accepts a JSON object or `null`. Cedarling uses an empty object if you omit the field or set it to `null`. Other values fail validation. |
 | `options` | no | Per-call metadata such as the [TRACE context](#authorize-options-and-trace-context). |
 
 Cedarling drops tokens whose `mapping` or `payload` is empty or consists entirely of whitespace.
@@ -315,14 +315,14 @@ context.tokens.acme_access_token.hasTag("scope")
 
 **Token validation failures**:
 
-- Tokens that fail validation or entity construction are logged but ignored during further processing. Authorization continues with the remaining token entities.
+- Cedarling logs tokens that fail validation or entity construction and excludes them from further processing. Authorization continues with the remaining token entities.
 - If no token passes validation, the call fails with `TokenValidationFailed`.
 - If tokens pass validation but none produce a Cedar entity, the call fails with `NoValidTokens`.
 
 **Dropped tokens and `forbid` policies**:
 
 When Cedarling drops a token, policies that require its presence do not match, while policies that check for its absence can still match.
-So, if you want to make presence of a specific token mandatory for access decision, 
+If you want to make the presence of a specific token mandatory for an access decision,
 use a `forbid` policy to deny the request if that token is absent.
 
 See [Token failures and `forbid` policies](./cedarling-multi-issuer.md#token-failures-and-forbid-policies)
@@ -488,9 +488,9 @@ This example uses three namespaces to illustrate how they can be organized:
 
 - **`Jans`** — shared infrastructure types (`Url`) managed by Cedarling
 - **`Acme`** — trusted issuer and token entities for a specific IDP. Token entities use `tags Set<String>` to enable claim-based access in policies (e.g., `hasTag("scope")`, `getTag("scope")`)
-- **`MyApp`** — your application's business entities (`User`, `Issue`), principals, resources, and actions
+- **`MyApp`** - your app's business entities (`User`, `Issue`), principals, resources, and actions
 
-Cross-namespace references use fully qualified names (e.g., `Jans::Url`, `Acme::TrustedIssuer`, `Acme::Access_Token`). You can use as many namespaces as makes sense for your domain.
+Cross-namespace references use fully qualified names (for example, `Jans::Url`, `Acme::TrustedIssuer`, `Acme::Access_Token`). You can use the number of namespaces that suits your domain.
 
 With this schema, Cedarling populates `context.user` when using `authorize` for the `Update` action and `context.tokens` when using `authorize_with_tokens` for the `View` action.
 
@@ -690,7 +690,7 @@ with `InvalidItemContext`, which identifies the invalid item's index. See [Failu
 }
 ```
 
-Each slot is `Ok(AuthorizeResult)` (Cedar reached a decision) or `Err(BatchItemError)` (item couldn't be built). `results[i]` corresponds to `items[i]` — including `Err` slots. Each `Ok` result has its own `request_id`, distinct from the shared `batch_id`. `batch_id` (UUIDv7) is stamped on every per-item decision-log entry; retrieve them via `LogStorage::get_logs_by_request_id(batch_id.to_string())`. Each binding wraps the `Ok`/`Err` split in an idiomatic shape — see [per-binding tutorials](../tutorials/).
+Each slot is `Ok(AuthorizeResult)` (Cedar reached a decision) or `Err(BatchItemError)` (Cedarling couldn't build the item). `results[i]` corresponds to `items[i]`, including `Err` slots. Each `Ok` result has its own `request_id`, distinct from the shared `batch_id`. Cedarling adds the `batch_id` (UUIDv7) to every per-item decision-log entry. Retrieve these entries via `LogStorage::get_logs_by_request_id(batch_id.to_string())`. Each binding represents the `Ok`/`Err` split using a structure idiomatic to its language. See [per-binding tutorials](../tutorials/).
 
 ### `BatchItemError` variants
 
