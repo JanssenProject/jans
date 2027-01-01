@@ -268,7 +268,7 @@ if (ret == 0) {
 cedarling_free_result(&batch_result);
 ```
 
-For multi-issuer, the request body is `{ "tokens": [...], "items": [...] }` and the call is `cedarling_authorize_with_tokens_batch`. Same response shape and lifecycle (`cedarling_free_result` when done). See [Batch Authorization](../reference/cedarling-authz.md#batch-authorization) for the request / response shape, failure model, and `BatchItemError` variant list.
+For multi-issuer, the request body is `{ "tokens": [...], "items": [...] }` and the call is `cedarling_authorize_with_tokens_batch`. The response has the same structure and lifecycle: call `cedarling_free_result` when done. See [Batch Authorization](../reference/cedarling-authz.md#batch-authorization) for the request and response fields, the failure model, and the `BatchItemError` variants.
 
 ## Context Data API
 

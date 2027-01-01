@@ -79,7 +79,7 @@ These methods are called to create an authorization request, run authorization, 
 
 - `authorize_with_tokens(request)`
 
-    Runs token-based authorization against an `AuthorizeMultiIssuerRequest`. Tokens can come from one or more issuers. Cedarling processes them according to the configured JWT validation and custom token processor settings, then evaluates policies against the resulting token entities. In Rust, both asynchronous and blocking clients expose this method.
+    Runs token-based authorization against an `AuthorizeMultiIssuerRequest`. Tokens can come from one or more issuers. Cedarling processes them according to the configured settings for JWT validation and custom token processors, then evaluates policies against the resulting token entities. In Rust, both asynchronous and blocking clients expose this method.
 
 - `authorize_with_tokens_batch(request)`
 
@@ -105,7 +105,7 @@ Both methods perform scope-level filtering only (principal/action/resource const
 
     Returns metadata for all policies whose scope constraints are compatible with the given principal, actions, and resources.
 
-  - `principal`: Optional `EntityData` — its `entity_type` is matched against policy principal constraints. Without a principal (`None`/`null`), policies with a principal constraint do not match.
+  - `principal`: Optional `EntityData`. Cedarling matches its `entity_type` against policy principal constraints. Without a principal (`None`/`null`), policies with a principal constraint do not match.
   - `actions`: Array of action strings (e.g., `Jans::Action::"Read"`) — matched against policy action constraints
   - `resources`: Array of `EntityData` objects — their `entity_type` is matched against policy resource constraints
 
@@ -126,7 +126,7 @@ Both methods perform scope-level filtering only (principal/action/resource const
 Each returned `PolicyMetadata` object contains:
 
 - `id`: The policy ID (string)
-- `effect`: The policy effect, permit or forbid
+- `effect`: The policy effect (permit or forbid)
 - `annotations`: Key-value pairs from Cedar policy annotations (`@key("value")`), returned as a map of strings
 - `source`: The Cedar policy source code in human-readable Cedar syntax
 

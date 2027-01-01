@@ -2032,10 +2032,10 @@
 <h2 id="custom-policies-are-not-in-a-record">Custom policies are not in a record<a class="headerlink" href="#custom-policies-are-not-in-a-record" title="Permanent link">#</a></h2>
 <p>A record identifies only the policy store. If a request had <a href=".././cedarling-authz/#custom-policies-per-request">custom policies</a>, evaluating it against the policy store alone can give a different decision. The <a href=".././cedarling-logs/#decision-log">decision log</a> names the custom set.</p>
 <h2 id="tokens-in-a-record">Tokens in a record<a class="headerlink" href="#tokens-in-a-record" title="Permanent link">#</a></h2>
-<p>A record lists the tokens an <code>authorize_with_tokens</code> decision used, by issuer, token type and <code>jti</code>, or a fingerprint of the token when it has no <code>jti</code>. A token reported in <a href=".././cedarling-logs/"><code>dropped_tokens</code></a> is not listed. A decision that used more than 32 tokens gets no record (<code>not_emitted_over_limit</code>).</p>
+<p>A record lists the tokens an <code>authorize_with_tokens</code> decision used, by issuer, token type and <code>jti</code>, or a fingerprint of the token when it has no <code>jti</code>. The record does not list tokens reported in <a href=".././cedarling-logs/"><code>dropped_tokens</code></a>. Cedarling does not emit a record for a decision that used more than 32 tokens (<code>not_emitted_over_limit</code>).</p>
 <ul>
-<li>A JWT is listed with its <code>iss</code>. Lock Server accepts only an <code>https</code> issuer, or <code>http</code> with host <code>localhost</code>, so a decision that uses a JWT with another issuer gets no record (<code>not_emitted_invalid_field</code>).</li>
-<li>A token from a <a href=".././cedarling-multi-issuer/#custom-non-jwt-token-processing">custom token processor</a> is listed with the issuer <code>urn:jans:cedarling:custom-issuer:&lt;issuer_id&gt;</code>, where <code>&lt;issuer_id&gt;</code> is the lowercased <a href=".././cedarling-policy-store/#trusted-issuersjson"><code>issuer</code></a> of its token type in the policy store.</li>
+<li>The record lists a JWT with its <code>iss</code>. Lock Server accepts only an <code>https</code> issuer, or <code>http</code> with host <code>localhost</code>, so Cedarling does not emit a record for a decision that uses a JWT with another issuer (<code>not_emitted_invalid_field</code>).</li>
+<li>The record lists a token from a <a href=".././cedarling-multi-issuer/#custom-non-jwt-token-processing">custom token processor</a> with the issuer <code>urn:jans:cedarling:custom-issuer:&lt;issuer_id&gt;</code>, where <code>&lt;issuer_id&gt;</code> is the lowercased <a href=".././cedarling-policy-store/#trusted-issuersjson"><code>issuer</code></a> of its token type in the policy store.</li>
 </ul>
 
 
@@ -2100,7 +2100,7 @@
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    December 30, 2026
+    December 31, 2026
   </span>
 
     

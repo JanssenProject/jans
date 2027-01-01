@@ -287,7 +287,7 @@ for (int i = 0; i < response.getResults().size(); i++) {
 }
 ```
 
-For multi-issuer, call `adapter.authorizeWithTokensBatch(tokens, items)` — either `List<TokenInput>` or a `Map<String, String>` of mapping → JWT is accepted. Each `getResults().get(i)` is a `BatchItemMultiIssuerOutcome`; the same `CedarlingAdapter.isOk / unwrap / getError` helpers are overloaded for it. Pass `null` for `context` on `batchItemFromJson` to default to `{}`. See [Batch Authorization](../reference/cedarling-authz.md#batch-authorization) for the request / response shape, failure model, and `BatchItemError` variant list.
+For multi-issuer, call `adapter.authorizeWithTokensBatch(tokens, items)`. The method accepts `tokens` as a `List<TokenInput>` or as a `Map<String, String>` from mapping to JWT. Each `getResults().get(i)` is a `BatchItemMultiIssuerOutcome`. The `CedarlingAdapter.isOk / unwrap / getError` helpers have overloads for it. Pass `null` for `context` on `batchItemFromJson` to default to `{}`. See [Batch Authorization](../reference/cedarling-authz.md#batch-authorization) for the request and response fields, the failure model, and the `BatchItemError` variants.
 
 ### Logging
 

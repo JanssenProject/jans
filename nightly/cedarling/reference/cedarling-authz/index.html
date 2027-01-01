@@ -2578,7 +2578,7 @@ for attribute mapping and tag access.</p>
 <tr>
 <td><code>context</code></td>
 <td>no</td>
-<td>Accepts a JSON object or <code>null</code>. Cedarling uses an empty object if the field is omitted or set to <code>null</code>. Other values fail validation.</td>
+<td>Accepts a JSON object or <code>null</code>. Cedarling uses an empty object if you omit the field or set it to <code>null</code>. Other values fail validation.</td>
 </tr>
 <tr>
 <td><code>options</code></td>
@@ -2777,13 +2777,13 @@ load.</p>
 <h3 id="error-handling">Error Handling<a class="headerlink" href="#error-handling" title="Permanent link">#</a></h3>
 <p><strong>Token validation failures</strong>:</p>
 <ul>
-<li>Tokens that fail validation or entity construction are logged but ignored during further processing. Authorization continues with the remaining token entities.</li>
+<li>Cedarling logs tokens that fail validation or entity construction and excludes them from further processing. Authorization continues with the remaining token entities.</li>
 <li>If no token passes validation, the call fails with <code>TokenValidationFailed</code>.</li>
 <li>If tokens pass validation but none produce a Cedar entity, the call fails with <code>NoValidTokens</code>.</li>
 </ul>
 <p><strong>Dropped tokens and <code>forbid</code> policies</strong>:</p>
 <p>When Cedarling drops a token, policies that require its presence do not match, while policies that check for its absence can still match.
-So, if you want to make presence of a specific token mandatory for access decision, 
+If you want to make the presence of a specific token mandatory for an access decision,
 use a <code>forbid</code> policy to deny the request if that token is absent.</p>
 <p>See <a href=".././cedarling-multi-issuer/#token-failures-and-forbid-policies">Token failures and <code>forbid</code> policies</a>
 for an example.</p>
@@ -2930,9 +2930,9 @@ namespace MyApp {
 <ul>
 <li><strong><code>Jans</code></strong> — shared infrastructure types (<code>Url</code>) managed by Cedarling</li>
 <li><strong><code>Acme</code></strong> — trusted issuer and token entities for a specific IDP. Token entities use <code>tags Set&lt;String&gt;</code> to enable claim-based access in policies (e.g., <code>hasTag("scope")</code>, <code>getTag("scope")</code>)</li>
-<li><strong><code>MyApp</code></strong> — your application's business entities (<code>User</code>, <code>Issue</code>), principals, resources, and actions</li>
+<li><strong><code>MyApp</code></strong> - your app's business entities (<code>User</code>, <code>Issue</code>), principals, resources, and actions</li>
 </ul>
-<p>Cross-namespace references use fully qualified names (e.g., <code>Jans::Url</code>, <code>Acme::TrustedIssuer</code>, <code>Acme::Access_Token</code>). You can use as many namespaces as makes sense for your domain.</p>
+<p>Cross-namespace references use fully qualified names (for example, <code>Jans::Url</code>, <code>Acme::TrustedIssuer</code>, <code>Acme::Access_Token</code>). You can use the number of namespaces that suits your domain.</p>
 <p>With this schema, Cedarling populates <code>context.user</code> when using <code>authorize</code> for the <code>Update</code> action and <code>context.tokens</code> when using <code>authorize_with_tokens</code> for the <code>View</code> action.</p>
 <p>For both actions, the request context contains the <code>time</code> attribute:</p>
 <div class="highlight"><pre><span></span><code><span class="kd">let</span><span class="w"> </span><span class="nx">context</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span>
@@ -3087,7 +3087,7 @@ with <code>InvalidItemContext</code>, which identifies the invalid item's index.
 <span class="w">  </span><span class="p">]</span>
 <span class="p">}</span>
 </code></pre></div>
-<p>Each slot is <code>Ok(AuthorizeResult)</code> (Cedar reached a decision) or <code>Err(BatchItemError)</code> (item couldn't be built). <code>results[i]</code> corresponds to <code>items[i]</code> — including <code>Err</code> slots. Each <code>Ok</code> result has its own <code>request_id</code>, distinct from the shared <code>batch_id</code>. <code>batch_id</code> (UUIDv7) is stamped on every per-item decision-log entry; retrieve them via <code>LogStorage::get_logs_by_request_id(batch_id.to_string())</code>. Each binding wraps the <code>Ok</code>/<code>Err</code> split in an idiomatic shape — see <a href="../../tutorials/">per-binding tutorials</a>.</p>
+<p>Each slot is <code>Ok(AuthorizeResult)</code> (Cedar reached a decision) or <code>Err(BatchItemError)</code> (Cedarling couldn't build the item). <code>results[i]</code> corresponds to <code>items[i]</code>, including <code>Err</code> slots. Each <code>Ok</code> result has its own <code>request_id</code>, distinct from the shared <code>batch_id</code>. Cedarling adds the <code>batch_id</code> (UUIDv7) to every per-item decision-log entry. Retrieve these entries via <code>LogStorage::get_logs_by_request_id(batch_id.to_string())</code>. Each binding represents the <code>Ok</code>/<code>Err</code> split using a structure idiomatic to its language. See <a href="../../tutorials/">per-binding tutorials</a>.</p>
 <h3 id="batchitemerror-variants"><code>BatchItemError</code> variants<a class="headerlink" href="#batchitemerror-variants" title="Permanent link">#</a></h3>
 <table>
 <thead>
@@ -3434,7 +3434,7 @@ these methods.</p>
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    December 30, 2026
+    December 31, 2026
   </span>
 
     
