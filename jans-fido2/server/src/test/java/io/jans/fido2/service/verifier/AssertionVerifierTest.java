@@ -35,6 +35,7 @@ import io.jans.fido2.service.util.DigestUtilService;
 import io.jans.fido2.service.util.HexUtilService;
 import io.jans.orm.model.fido2.Fido2AuthenticationData;
 import io.jans.orm.model.fido2.Fido2RegistrationData;
+import io.jans.orm.model.fido2.Fido2RegistrationEntry;
 import jakarta.inject.Inject;
 import io.jans.fido2.model.assertion.Response;
 import io.jans.orm.model.fido2.Fido2AuthenticationData;
@@ -61,7 +62,8 @@ class AssertionVerifierTest {
         response.setSignature(signatureValue);
         response.setClientDataJSON(clientDataJSONValue);
 
-        Fido2RegistrationData registration = new Fido2RegistrationData();
+        Fido2RegistrationEntry registration = new Fido2RegistrationEntry();
+        registration.setRegistrationData(new Fido2RegistrationData());
         Fido2AuthenticationData authenticationEntity = new Fido2AuthenticationData();
         assertionVerifier.verifyAuthenticatorAssertionResponse(response, registration, authenticationEntity);
         

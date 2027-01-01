@@ -267,7 +267,7 @@ class PackedAttestationProcessorTest {
         verify(certificateVerifier).verifyAttestationCertificates(anyList(), anyList());
         verify(authenticatorDataVerifier).verifyPackedAttestationSignature(authData.getAuthDataDecoded(), clientDataHash, signature, verifiedCert, alg);
         verify(certificateVerifier).isSelfSigned(any(X509Certificate.class));
-        verify(base64Service, times(2)).urlEncodeToString(any());
+        verify(base64Service).urlEncodeToString(any());
         verifyNoInteractions(log, coseService);
     }
 
@@ -324,7 +324,7 @@ class PackedAttestationProcessorTest {
         packedAttestationProcessor.process(attStmt, authData, registration, clientDataHash, credIdAndCounters);
         verify(commonVerifiers).verifyAlgorithm(any(JsonNode.class), any(Integer.class));
         verify(commonVerifiers).verifyBase64String(any(JsonNode.class));
-        verify(base64Service, times(2)).urlEncodeToString(any());
+        verify(base64Service).urlEncodeToString(any());
         verify(rpPolicyService).resolveAttestationMode(org.mockito.ArgumentMatchers.any());
         verifyNoInteractions(certificateService, log, certificateVerifier);
     }

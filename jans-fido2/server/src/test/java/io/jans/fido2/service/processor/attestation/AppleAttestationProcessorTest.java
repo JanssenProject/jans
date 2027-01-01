@@ -348,7 +348,7 @@ class AppleAttestationProcessorTest {
         verify(log).info("Step 5 completed");
         verify(appleUtilService).getExtension(any());
         verify(coseService).getPublicKeyFromUncompressedECPoint(any());
-        verify(base64Service, times(2)).urlEncodeToString(any());
+        verify(base64Service).urlEncodeToString(any());
         verify(commonVerifiers).verifyAlgorithm(any(JsonNode.class), eq(1));
         verifyNoMoreInteractions(log);
         verifyNoInteractions(errorResponseFactory);
