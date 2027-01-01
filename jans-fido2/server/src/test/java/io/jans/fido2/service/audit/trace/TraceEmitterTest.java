@@ -12,7 +12,9 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.contains;
 import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -51,6 +53,7 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 
 import io.jans.fido2.model.conf.AppConfiguration;
 import io.jans.fido2.model.conf.Fido2Configuration;
+import io.jans.service.EncryptionService;
 import io.jans.util.security.SecurityProviderUtility;
 
 @ExtendWith(MockitoExtension.class)
@@ -66,6 +69,8 @@ class TraceEmitterTest {
 	private AppConfiguration appConfiguration;
 	@Mock
 	private TraceLockTransport transport;
+	@Mock
+	private EncryptionService encryptionService;
 
 	@TempDir
 	Path dir;
@@ -146,6 +151,53 @@ class TraceEmitterTest {
 		emitter.emit(TraceRecordBuilder.CeremonyType.REGISTRATION, TraceRecordBuilder.Outcome.SUCCESS, "sess-1");
 
 		verifyNoInteractions(transport);
+	}
+
+	@Test
+	void encryptedKeyStorePassword_isDecryptedBeforeTheKeyIsLoaded() throws Exception {
+		useKeyStoreFile("encrypted-form");
+		when(encryptionService.decrypt("encrypted-form", true)).thenReturn("keystore-pass");
+
+		emitter.emit(TraceRecordBuilder.CeremonyType.ASSERTION, TraceRecordBuilder.Outcome.SUCCESS, "sess-1");
+
+		assertSignedRecordDelivered();
+		verify(log, never()).warn(anyString());
+	}
+
+	/** 2.7.0 and 2.7.1 used the value as entered, so a plain password must keep working after an upgrade. */
+	@Test
+	void plainKeyStorePassword_stillLoadsTheKeyAndWarnsWithoutThePassword() throws Exception {
+		useKeyStoreFile("keystore-pass");
+		when(encryptionService.decrypt("keystore-pass", true)).thenReturn("keystore-pass");
+
+		emitter.emit(TraceRecordBuilder.CeremonyType.ASSERTION, TraceRecordBuilder.Outcome.SUCCESS, "sess-1");
+
+		assertSignedRecordDelivered();
+		verify(log).warn(contains("fido2TraceKeyStorePassword is not encrypted"));
+		verify(log, never()).warn(contains("keystore-pass"));
+	}
+
+	@Test
+	void wrongKeyStorePassword_deliversNothing() throws Exception {
+		useKeyStoreFile("encrypted-form");
+		when(encryptionService.decrypt("encrypted-form", true)).thenReturn("wrong");
+
+		emitter.emit(TraceRecordBuilder.CeremonyType.ASSERTION, TraceRecordBuilder.Outcome.SUCCESS, "sess-1");
+
+		verifyNoInteractions(transport);
+	}
+
+	private void useKeyStoreFile(String storedPassword) throws Exception {
+		TraceKeyLoaderTest.writeKeystore(dir.resolve("keystore.bcfks"), "trace-key-1", keyPair,
+				"keystore-pass".toCharArray());
+		configuration.setFido2TraceKeyStorePassword(storedPassword);
+		emitter.keySupplier = null;
+	}
+
+	private void assertSignedRecordDelivered() throws Exception {
+		ArgumentCaptor<String> sent = ArgumentCaptor.forClass(String.class);
+		verify(transport).deliver(sent.capture(), any());
+		assertTrue(signatureValid(parse(sent.getValue()), keyPair.getPublic()));
 	}
 
 	@Test
