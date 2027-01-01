@@ -28,6 +28,7 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 
 import io.jans.fido2.model.conf.AppConfiguration;
 import io.jans.fido2.model.conf.Fido2Configuration;
+import io.jans.service.EncryptionService;
 import io.jans.util.StringHelper;
 import jakarta.annotation.PreDestroy;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -55,6 +56,9 @@ public class TraceEmitter {
 
 	@Inject
 	private TraceLockTransport transport;
+
+	@Inject
+	private EncryptionService encryptionService;
 
 	/** Package-visible so tests can run deliveries inline. */
 	Executor delivery;
@@ -206,7 +210,7 @@ public class TraceEmitter {
 				throw new IllegalStateException("fido2TraceProducerId is not set");
 			}
 			boolean preRegistered = isPreRegistered(configuration.getFido2TraceChainGenesis());
-			PrivateKey key = keySupplier != null ? keySupplier.get() : TraceKeyLoader.fromConfiguration(configuration, s -> s);
+			PrivateKey key = keySupplier != null ? keySupplier.get() : TraceKeyLoader.fromConfiguration(configuration, this::keyStorePassword);
 			TraceSigner signer = new TraceSigner(key);
 			Path stateFile = Path.of(configuration.getFido2TraceKeyStorePath()).resolveSibling(CHAIN_STATE_FILE_NAME);
 			TraceChainState chainState = new TraceChainState(stateFile, producerId, signer, preRegistered);
@@ -217,6 +221,18 @@ public class TraceEmitter {
 			pipelineRef.set(current);
 			return current;
 		}
+	}
+
+	/**
+	 * Decrypts the stored keystore password. Releases 2.7.0 and 2.7.1 used the value as entered, so a value that
+	 * does not decrypt is taken as a plain password. If it is in fact a damaged encrypted value, loading the key fails.
+	 */
+	private String keyStorePassword(String storedPassword) {
+		String password = encryptionService.decrypt(storedPassword, true);
+		if (storedPassword.equals(password)) {
+			log.warn("fido2TraceKeyStorePassword is not encrypted; store it encrypted, like lockAuditClientPassword");
+		}
+		return password;
 	}
 
 	/** An unknown value is refused rather than treated as the default, which would open a chain the operator did not ask for. */

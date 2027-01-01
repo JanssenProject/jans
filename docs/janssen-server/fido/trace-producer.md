@@ -35,7 +35,7 @@ All properties are set in the `fido2Configuration` object, the same place as the
 | `fido2TraceEndpoint` | String | none | Lock Server ingestion endpoint, `/jans-lock/api/v1/audit/trace` on your Lock host. Required, must use `https`, and not discovered. |
 | `fido2TraceKeyStorePath` | String | — | Path to a BCFKS keystore file that holds the Ed25519 producer signing key. The key stays in the file and is never stored in configuration. |
 | `fido2TraceKeyAlias` | String | — | Alias of the Ed25519 signing key inside `fido2TraceKeyStorePath`. |
-| `fido2TraceKeyStorePassword` | String | — | Keystore password. The configuration API stores it as submitted and does not encrypt it, so restrict who can read the FIDO2 configuration. |
+| `fido2TraceKeyStorePassword` | String | — | Keystore password, encrypted. A plain value still works but logs a warning. See [Signing key](#signing-key). |
 
 The TRACE properties are separate from the `lockAudit*` properties. Enabling one does not enable the other.
 
@@ -332,7 +332,13 @@ keytool -genkeypair -storetype BCFKS -keystore /etc/jans/conf/trace-producer.bcf
 ```
 
 Then set `fido2TraceKeyStorePath` to the file, `fido2TraceKeyAlias` to `trace-producer`, and
-`fido2TraceKeyStorePassword` to the keystore password. The password is stored as submitted, not encrypted.
+`fido2TraceKeyStorePassword` to the encrypted keystore password. The configuration API stores the value as submitted and
+does not encrypt it, so encrypt it first. On a VM installation, run `/opt/jans/bin/encode.py -`, which prompts for the
+password, and use its output.
+
+Servers up to 2.7.1 do not decrypt this value and need the plain password. Upgrade every FIDO Server node before you
+replace a plain password with the encrypted one. Until then the upgraded server accepts the plain password and logs
+`fido2TraceKeyStorePassword is not encrypted`.
 
 ### Register the public key on Lock
 

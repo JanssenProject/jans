@@ -49,6 +49,10 @@ class TraceKeyLoaderTest {
     }
 
     private Path keystore(String alias, KeyPair keys) throws Exception {
+        return writeKeystore(dir.resolve("trace.bcfks"), alias, keys, PASSWORD);
+    }
+
+    static Path writeKeystore(Path file, String alias, KeyPair keys, char[] password) throws Exception {
         KeyStore keyStore = KeyStore.getInstance(TraceKeyLoader.KEYSTORE_TYPE, SecurityProviderUtility.getBCProvider());
         keyStore.load(null, null);
         // BCFKS, like PKCS12, requires a certificate chain with a private key
@@ -60,10 +64,9 @@ class TraceKeyLoaderTest {
                 .setProvider(SecurityProviderUtility.getBCProvider()).build(keys.getPrivate());
         X509Certificate cert = new JcaX509CertificateConverter()
                 .setProvider(SecurityProviderUtility.getBCProvider()).getCertificate(builder.build(signer));
-        keyStore.setKeyEntry(alias, keys.getPrivate(), PASSWORD, new Certificate[] {cert});
-        Path file = dir.resolve("trace.bcfks");
+        keyStore.setKeyEntry(alias, keys.getPrivate(), password, new Certificate[] {cert});
         try (OutputStream out = Files.newOutputStream(file)) {
-            keyStore.store(out, PASSWORD);
+            keyStore.store(out, password);
         }
         return file;
     }
