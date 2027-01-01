@@ -7,7 +7,8 @@
 //! The module contains structs for logging events.
 
 use super::interface::{Indexed, Loggable};
-use super::{BaseLogEntry, ISO8601, LogLevel};
+use super::log_timestamp::LogTimestamp;
+use super::{BaseLogEntry, LogLevel};
 use uuid7::Uuid;
 
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
@@ -19,12 +20,11 @@ pub(super) struct ErrorLogEntry {
 
 impl ErrorLogEntry {
     pub(super) fn from_loggable<L: Loggable>(value: &L, msg: String) -> Self {
-        let timestamp = Some(chrono::Local::now().format(ISO8601).to_string());
         Self {
             base: BaseLogEntry {
                 id: value.get_id(),
                 request_id: value.get_additional_ids().pop(),
-                timestamp,
+                timestamp: LogTimestamp::now(),
                 log_kind: super::LogType::System,
                 level: Some(LogLevel::ERROR),
             },

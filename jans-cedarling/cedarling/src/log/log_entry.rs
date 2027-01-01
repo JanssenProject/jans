@@ -12,6 +12,7 @@ use std::hash::Hash;
 
 use super::LogLevel;
 use super::interface::{Indexed, Loggable};
+use super::log_timestamp::LogTimestamp;
 use crate::authz::DroppedToken;
 use crate::common::policy_store::PoliciesContainer;
 use crate::lock::AuditPayload;
@@ -24,10 +25,6 @@ use rand::{SeedableRng, rngs::StdRng};
 use smol_str::{SmolStr, ToSmolStr};
 use std::sync::{LazyLock, Mutex};
 use uuid7::Uuid;
-
-/// ISO-8601 time format for [`chrono`]
-/// example: 2024-11-27T10:10:50.654Z
-pub(crate) const ISO8601: &str = "%Y-%m-%dT%H:%M:%S%.3fZ";
 
 /// [`LogEntry`] is a struct that encapsulates all relevant data for logging events.
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
@@ -545,10 +542,8 @@ pub struct BaseLogEntry {
     /// identifier for bunch of events (whole request)
     #[serde(skip_serializing_if = "Option::is_none")]
     pub request_id: Option<Uuid>,
-    /// Time of decision, in ISO-8601 time format
-    /// This field is optional. Can be none if we can't have access to clock (WASM)
-    /// or it is not specified in context
-    pub timestamp: Option<String>,
+    /// When this entry was created
+    pub timestamp: LogTimestamp,
     /// kind of log entry
     pub log_kind: LogType,
     /// log level of entry
@@ -594,8 +589,6 @@ impl BaseLogEntry {
         log_level: Option<LogLevel>,
         request_id: Option<Uuid>,
     ) -> Self {
-        let local_time_string = chrono::Local::now().format(ISO8601).to_string();
-
         let default_log_level = if log_type == LogType::System {
             Some(if let Some(log_level_val) = log_level {
                 log_level_val
@@ -609,7 +602,7 @@ impl BaseLogEntry {
         Self {
             id: gen_uuid7(),
             request_id,
-            timestamp: Some(local_time_string),
+            timestamp: LogTimestamp::now(),
             log_kind: log_type,
             level: default_log_level,
         }
@@ -684,10 +677,31 @@ impl LogTokensInfo {
 
 #[cfg(test)]
 mod tests {
-    use super::{Uuid, gen_uuid7};
+    use super::{BaseLogEntry, Uuid, gen_uuid7};
+    use chrono::{DateTime, SubsecRound, Utc};
     use std::collections::HashSet;
     use std::sync::{Arc, Mutex};
     use std::thread;
+
+    /// Reading the clock in local time fails this only on a host outside UTC, for example
+    /// with `TZ=Asia/Tokyo`.
+    #[test]
+    fn new_entry_has_the_current_utc_time() {
+        let before = Utc::now().trunc_subsecs(3);
+        let entry = serde_json::to_value(BaseLogEntry::new_decision(gen_uuid7()))
+            .expect("a log entry should serialize");
+        let after = Utc::now();
+
+        let timestamp: DateTime<Utc> = entry["timestamp"]
+            .as_str()
+            .expect("timestamp should be a string")
+            .parse()
+            .expect("timestamp should be RFC 3339");
+        assert!(
+            (before..=after).contains(&timestamp),
+            "timestamp {timestamp} should be between {before} and {after}"
+        );
+    }
 
     #[test]
     fn gen_uuid7_thread_local_storm_is_unique() {

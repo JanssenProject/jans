@@ -56,7 +56,7 @@ pub(crate) fn metric_audit_item(
 /// Build a sample log [`AuditItem`] for transport tests.
 pub(crate) fn sample_log_item() -> AuditItem {
     let mut base = BaseLogEntry::new_decision(crate::log::gen_uuid7());
-    base.timestamp = Some("2026-03-23T11:50:37.504Z".to_string());
+    base.timestamp = "2026-03-23T11:50:37.504Z".parse().expect("valid timestamp");
     let entry = DecisionLogEntry {
         base,
         policystore_id: "store".into(),
@@ -89,7 +89,7 @@ pub(crate) fn sample_log_item() -> AuditItem {
 /// Build a sample metric [`AuditItem`] for transport tests.
 pub(crate) fn sample_metric_item() -> AuditItem {
     let mut base = BaseLogEntry::new_metric(crate::log::gen_uuid7());
-    base.timestamp = Some("2026-04-07T17:04:39.162Z".to_string());
+    base.timestamp = "2026-04-07T17:04:39.162Z".parse().expect("valid timestamp");
     let entry = MetricsLogEntry {
         base,
         policy_stats: HashMap::new(),
@@ -108,7 +108,7 @@ pub(crate) fn sample_metric_item() -> AuditItem {
 /// Lock Server shape fails validation.
 pub(crate) fn malformed_log_item() -> AuditItem {
     let mut base = BaseLogEntry::new_decision(crate::log::gen_uuid7());
-    base.timestamp = Some("2026-03-23T11:50:37.504Z".to_string());
+    base.timestamp = "2026-03-23T11:50:37.504Z".parse().expect("valid timestamp");
     let entry = DecisionLogEntry {
         base,
         policystore_id: "store".into(),

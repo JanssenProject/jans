@@ -94,15 +94,11 @@ impl TryFrom<&AuditItem> for LockServerLogEntry {
             });
         };
 
-        let timestamp = entry
-            .base
-            .timestamp
-            .clone()
-            .ok_or(MappingValidationError::MissingField)?;
         if entry.action.is_empty() || entry.resource.is_empty() {
             return Err(MappingValidationError::MissingField);
         }
 
+        let timestamp = entry.base.timestamp.to_string();
         Ok(Self {
             creation_date: timestamp.clone(),
             event_time: timestamp,
@@ -164,11 +160,7 @@ impl TryFrom<&AuditItem> for LockServerMetricsEntry {
         };
 
         Ok(Self {
-            creation_date: entry
-                .base
-                .timestamp
-                .clone()
-                .ok_or(MappingValidationError::MissingField)?,
+            creation_date: entry.base.timestamp.to_string(),
             service: item.app_name.as_ref().map(|n| n.0.to_string()),
             node_name: item.pdp_id.to_string(),
             status: item
@@ -258,7 +250,7 @@ mod test {
     fn test_decision_entry() -> DecisionLogEntry {
         let request_id = crate::log::gen_uuid7();
         let mut base = BaseLogEntry::new_decision(request_id);
-        base.timestamp = Some("2026-03-23T11:50:37.504Z".to_string());
+        base.timestamp = "2026-03-23T11:50:37.504Z".parse().expect("valid timestamp");
 
         DecisionLogEntry {
             base,
@@ -426,20 +418,6 @@ mod test {
     }
 
     #[test]
-    fn mapping_fails_when_timestamp_is_missing() {
-        let mut entry = test_decision_entry();
-        entry.base.timestamp = None;
-
-        let item = decision_audit_item(entry, PdpID::new(), None);
-        let err = LockServerLogEntry::try_from(&item)
-            .expect_err("missing timestamp must fail LockServerLogEntry mapping");
-        assert!(
-            matches!(err, MappingValidationError::MissingField),
-            "expected MissingField when timestamp is missing"
-        );
-    }
-
-    #[test]
     fn mapping_fails_on_kind_mismatch() {
         let base = BaseLogEntry::new_metric(crate::log::gen_uuid7());
         let metric = MetricsLogEntry {
@@ -459,7 +437,8 @@ mod test {
     #[test]
     fn metrics_log_entry_maps_to_lock_server_format() {
         let request_id = crate::log::gen_uuid7();
-        let base = BaseLogEntry::new_metric(request_id);
+        let mut base = BaseLogEntry::new_metric(request_id);
+        base.timestamp = "2026-04-07T17:04:39.162Z".parse().expect("valid timestamp");
 
         let mut policy_stats = HashMap::new();
         policy_stats.insert("allow_read_docs".to_string(), 340);
@@ -487,6 +466,10 @@ mod test {
         let lock_entry =
             LockServerMetricsEntry::try_from(&item).expect("map to LockServerMetricsEntry");
 
+        assert_eq!(
+            lock_entry.creation_date, "2026-04-07T17:04:39.162Z",
+            "creation_date should match timestamp"
+        );
         assert_eq!(lock_entry.service.as_deref(), Some("jans-auth"));
         assert_eq!(lock_entry.node_name, pdp_id.to_string());
         assert_eq!(lock_entry.status, SystemHealth::Unknown.as_str());
