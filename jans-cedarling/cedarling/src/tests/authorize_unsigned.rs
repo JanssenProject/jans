@@ -9,7 +9,7 @@ use tokio::test;
 use super::utils::*;
 use crate::log::test_support::PopLogValues;
 use crate::{
-    RequestUnsigned,
+    BatchAuthorizeUnsignedRequest, BatchItem, RequestUnsigned,
     tests::utils::cedarling_util::get_cedarling_with_callback,
     tests::utils::test_helpers::{create_test_principal, create_test_unsigned_request},
 };
@@ -480,4 +480,85 @@ async fn test_unsigned_authz_works_without_trusted_issuers() {
         !warning_logs.is_empty(),
         "Should have logged a warning about signed authorization being unavailable"
     );
+}
+
+/// A `forbid` that compares the injected `context.user` with the principal must apply for
+/// any principal id, including one with characters that Cedar escapes in a literal.
+#[test]
+async fn test_forbid_on_context_entity_ref_applies_to_ids_with_special_characters() {
+    const STORE: &str = r#"
+cedar_version: v4.0.0
+policy_stores:
+  context_refs:
+    cedar_version: v4.0.0
+    name: "ContextRefs"
+    policies:
+      permit_all:
+        description: "permit all"
+        policy_content:
+          encoding: none
+          content_type: cedar
+          body: "permit(principal, action, resource);"
+      forbid_context_user:
+        description: "forbid the user from the context"
+        policy_content:
+          encoding: none
+          content_type: cedar
+          body: "forbid(principal, action, resource) when { context.user == principal };"
+    schema:
+      encoding: none
+      content_type: cedar
+      body: |-
+        namespace TestApp {
+          entity User;
+          entity Resource;
+          action "read" appliesTo {
+            principal: [User],
+            resource: [Resource],
+            context: { user: User }
+          };
+        }
+"#;
+    let action = r#"TestApp::Action::"read""#;
+    let cedarling =
+        get_cedarling_with_callback(PolicyStoreSource::Yaml(STORE.to_string()), |_| {}).await;
+
+    for id in ["bob", "o'brien", r#"a"b"#, r"a\b"] {
+        let principal =
+            create_test_principal("TestApp::User", id, json!({})).expect("principal should build");
+        let resource = create_test_principal("TestApp::Resource", "r1", json!({}))
+            .expect("resource should build");
+
+        let single = cedarling
+            .authorize(create_test_unsigned_request(
+                action,
+                Some(principal.clone()),
+                resource.clone(),
+            ))
+            .await
+            .expect("request should be evaluated");
+        assert!(
+            !single.decision,
+            "authorize should apply the forbid policy to principal {id:?}"
+        );
+
+        let batch = cedarling
+            .authorize_batch(BatchAuthorizeUnsignedRequest::new(
+                Some(principal),
+                vec![BatchItem {
+                    resource,
+                    action: action.to_string(),
+                    context: json!({}),
+                }],
+            ))
+            .await
+            .expect("batch should be processed");
+        let item = batch.results[0]
+            .as_ref()
+            .expect("batch item should be evaluated");
+        assert!(
+            !item.decision,
+            "authorize_batch should apply the forbid policy to principal {id:?}"
+        );
+    }
 }

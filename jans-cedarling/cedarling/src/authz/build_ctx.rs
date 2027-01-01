@@ -310,6 +310,31 @@ mod test {
         );
     }
 
+    /// Cedar reads the `id` of a JSON entity reference literally, so an escaped id would
+    /// reference another entity.
+    #[test]
+    fn context_entity_refs_keeps_special_characters_in_id() {
+        for id in ["o'brien", r#"a"b"#, r"a\b", "a\nb"] {
+            let uid = cedar_policy::EntityUid::from_type_name_and_id(
+                "Jans::User".parse().expect("valid user type"),
+                cedar_policy::EntityId::new(id),
+            );
+
+            let refs = context_entity_refs(
+                &cedar_schema(),
+                &action("write"),
+                &std::iter::once(uid).collect(),
+            )
+            .expect("entity refs should build for an id with special characters");
+
+            assert_eq!(
+                refs,
+                json!({"user": {"type": "Jans::User", "id": id}}),
+                "the context should reference the entity by its unescaped id"
+            );
+        }
+    }
+
     #[test]
     fn context_entity_refs_skips_missing_optional_entity() {
         let refs = context_entity_refs(

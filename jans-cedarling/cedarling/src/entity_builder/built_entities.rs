@@ -45,7 +45,8 @@ impl From<&HashMap<EntityUid, Entity>> for BuiltEntities {
 impl BuiltEntities {
     pub(crate) fn insert(&mut self, uid: &EntityUid) {
         let name = uid.type_name().to_smolstr();
-        let id = uid.id().escaped();
+        // The ID is used as a plain value, not inside a Cedar literal, so it stays unescaped.
+        let id = uid.id().unescaped().to_smolstr();
         match self.singles.entry(name.clone()) {
             Entry::Occupied(entry) => {
                 let exsisting_eid = entry.remove();
