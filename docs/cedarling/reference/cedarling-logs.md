@@ -197,7 +197,7 @@ In the multi-issuer flow, `principal` is empty (no principal entities are create
 
 * `id`: unique identifier for this log entry
 * `request_id`: unique identifier for the decision request
-* `timestamp`: Derived if possible from the system or context--may be empty in cases where WASM can't access the system clock, and the time wasn't sent in the context.
+* `timestamp`: Time when Cedarling created the log entry, in UTC with milliseconds (for example `2024-11-27T10:10:50.654Z`). Always present.
 * `log_kind`: type of log entry (`Decision`)
 * `pdp_id`: unique identifier for the Cedarling
 * `policystore_id`: What policystore this Cedarling instance is using
