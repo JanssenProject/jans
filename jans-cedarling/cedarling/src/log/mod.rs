@@ -56,6 +56,7 @@ mod log_entry;
 mod log_json;
 mod log_level;
 pub(crate) mod log_strategy;
+mod log_timestamp;
 pub(crate) mod loggable_fn;
 mod memory_logger;
 mod nop_logger;
