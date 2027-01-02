@@ -33,6 +33,27 @@ tags:
 | applyXFrameOptionsHeaderIfUriContainsAny | Add X-Frame-Options header to response if any string in the list is contained by request uri. | [Details](#applyxframeoptionsheaderifuricontainsany) |
 | archivedJwkLifetimeInSeconds | Archived JWK lifetime in seconds | [Details](#archivedjwklifetimeinseconds) |
 | archivedJwksUri | URL of the OP's Archived JSON Web Key Set (JWK) document. This contains the signing key(s) the RP uses to validate signatures from the OP | [Details](#archivedjwksuri) |
+| attestationAcceptWarning | When true, attestation verdicts with status `warning` are accepted by enrollment and issuance | [Details](#attestationacceptwarning) |
+| attestationAssessmentLifetimeSeconds | Default validity window in seconds of an attestation assessment (`expires_at - appraised_at`). A script may only shorten it | [Details](#attestationassessmentlifetimeseconds) |
+| attestationChallengeLifetimeSeconds | Lifetime in seconds of an attestation challenge (nonce) issued by `/attestation/challenge` | [Details](#attestationchallengelifetimeseconds) |
+| attestationChallengeMaxRetries | Maximum number of `processing -> pending` transitions of a challenge after infrastructure failures (verifier unavailable) | [Details](#attestationchallengemaxretries) |
+| attestationChallengeRepairIntervalSeconds | Interval in seconds of the timer that returns challenges with expired processing leases to `pending` | [Details](#attestationchallengerepairintervalseconds) |
+| attestationClockSkewSeconds | Allowed clock skew in seconds for attestation time comparisons (verifier result `exp`/`nbf`) | [Details](#attestationclockskewseconds) |
+| attestationEchoVerifierResult | When true, the platform verifier result JWT is returned to the agent in the `/attestation` response. This does not depend on `attestationStoreVerifierResult` | [Details](#attestationechoverifierresult) |
+| attestationEvidenceFormatsSupported | Evidence formats accepted by `/attestation` and advertised in discovery | [Details](#attestationevidenceformatssupported) |
+| attestationMaxAgeForIssuanceSeconds | Oldest `appraised_at` (seconds) of a key attestation state accepted for token issuance | [Details](#attestationmaxageforissuanceseconds) |
+| attestationMaxEvidenceBytes | Maximum size in bytes of the serialized `evidence` value of an `/attestation` request. The whole request body may be up to this value plus 16 KiB | [Details](#attestationmaxevidencebytes) |
+| attestationProcessingLeaseSeconds | Lease in seconds a node holds on a challenge while it appraises evidence | [Details](#attestationprocessingleaseseconds) |
+| attestationRejectExperimentalProfiles | When true, verifier profiles with maturity `experimental` cannot produce an `affirming` verdict | [Details](#attestationrejectexperimentalprofiles) |
+| attestationRequireFreshPerIssuance | When true, every token issuance consumes the key attestation state, so one appraisal authorizes exactly one issuance | [Details](#attestationrequirefreshperissuance) |
+| attestationRetentionSeconds | Retention in seconds of attestation assessments (evidence log) after appraisal, independent of their authorization validity | [Details](#attestationretentionseconds) |
+| attestationScriptName | Name of the attestation script to use. When empty, enabled attestation scripts are tried in level order until one claims the evidence format | [Details](#attestationscriptname) |
+| attestationStoreEvidence | When true, the raw evidence is stored with the assessment (it may contain platform identifiers). Its digest is always stored | [Details](#attestationstoreevidence) |
+| attestationStoreVerifierResult | When true, the platform verifier result JWT is stored with the assessment for later re-verification. When the evidence is the result, it is stored only if `attestationStoreEvidence` is also true | [Details](#attestationstoreverifierresult) |
+| attestationVerifierCircuitBreakerOpenSeconds | Seconds the platform verifier circuit breaker stays open before a trial call is allowed | [Details](#attestationverifiercircuitbreakeropenseconds) |
+| attestationVerifierCircuitBreakerThreshold | Consecutive platform verifier failures that open the circuit breaker for that verifier host | [Details](#attestationverifiercircuitbreakerthreshold) |
+| attestationVerifierMaxResponseSize | Maximum response size in bytes accepted from a platform verifier | [Details](#attestationverifiermaxresponsesize) |
+| attestationVerifierProfiles | Server-side attestation verifier trust anchors and claim paths. A script `verifier_kind` must specify one of these profiles | [Details](#attestationverifierprofiles) |
 | authenticationFilters | This list details filters for user authentication | [Details](#authenticationfilters) |
 | authenticationFiltersEnabled | Boolean value specifying whether to enable user authentication filters | [Details](#authenticationfiltersenabled) |
 | authenticationProtectionConfiguration | Authentication Brute Force Protection Configuration | [Details](#authenticationprotectionconfiguration) |
@@ -168,6 +189,7 @@ tags:
 | idGenerationEndpoint | ID Generation endpoint URL | [Details](#idgenerationendpoint) |
 | idJagIssueRefreshToken | Whether to issue refresh tokens after accepting an ID-JAG (Resource AS role). Spec recommends false. | [Details](#idjagissuerefreshtoken) |
 | idJagLifetime | Lifetime in seconds for ID-JAGs issued by this AS (IdP role). | [Details](#idjaglifetime) |
+| idJagMaxAuthAge | Maximum age in seconds of the ID-JAG 'auth_time' accepted by the JWT bearer grant (Resource AS role). An ID-JAG without 'auth_time' or with an older one is rejected. 0 disables the check. | [Details](#idjagmaxauthage) |
 | idJagTrustedIdpIssuers | Trusted IdP issuers whose ID-JAGs this AS will accept (Resource AS role). Map keyed by IdP issuer URI. Each entry may set 'jwks' (inline, takes precedence) or 'jwksUri' to verify the ID-JAG signature with the issuer's keys; otherwise this AS's own keys are used. | [Details](#idjagtrustedidpissuers) |
 | idTokenEncryptionAlgValuesSupported | A list of the JWE encryption algorithms (alg values) supported by the OP for the ID Token to encode the Claims in a JWT | [Details](#idtokenencryptionalgvaluessupported) |
 | idTokenEncryptionEncValuesSupported | A list of the JWE encryption algorithms (enc values) supported by the OP for the ID Token to encode the Claims in a JWT | [Details](#idtokenencryptionencvaluessupported) |
@@ -320,6 +342,15 @@ tags:
 | tokenEndpointAuthSigningAlgValuesSupported | A list of the JWS signing algorithms (alg values) supported by the Token Endpoint for the signature on the JWT used to authenticate the Client at the Token Endpoint for the private_key_jwt and client_secret_jwt authentication methods | [Details](#tokenendpointauthsigningalgvaluessupported) |
 | tokenMessagesChannel | Channel for token messages | [Details](#tokenmessageschannel) |
 | tokenRevocationEndpoint | The URL for the access_token or refresh_token revocation endpoint | [Details](#tokenrevocationendpoint) |
+| traceAuthMethodMapping | Map from the achieved 'acr' to the TRACE AUTHENTICATION_EVENT 'auth_method', for example {"basic": "password"}. An 'acr' not in the map is used as 'auth_method' unchanged. | [Details](#traceauthmethodmapping) |
+| traceChainGenesis | TRACE producer chain genesis: 'first_observed' (the producer opens a chain) or 'pre_registered' (the operator registers the chain on Lock and writes it to the chain state file). | [Details](#tracechaingenesis) |
+| traceClientId | Client ID used to obtain an access token with the https://jans.io/oauth/lock/trace.write scope for TRACE delivery. | [Details](#traceclientid) |
+| traceClientPassword | Client secret for traceClientId, encrypted with the server encryption key. | [Details](#traceclientpassword) |
+| traceLockDiscoveryUrl | URL of the Lock Server /.well-known/govops-trace-configuration document. The producer reads audit.trace_endpoint from this document. | [Details](#tracelockdiscoveryurl) |
+| traceProducerId | TRACE producer identifier: the 'producer' and 'producer_chain.producer_id' of every record. Required for emission. | [Details](#traceproducerid) |
+| traceSigningKey | Path to the BCFKS key store that holds the Ed25519 TRACE producer signing key. The producer chain state file trace-chain-state.json is kept in the same directory. | [Details](#tracesigningkey) |
+| traceSigningKeyAlias | Alias of the TRACE signing key in the key store. It is also the 'kid' of every record. | [Details](#tracesigningkeyalias) |
+| traceSigningKeyPassword | Password of the TRACE signing key store, encrypted with the server encryption key. | [Details](#tracesigningkeypassword) |
 | trustedClientEnabled | Boolean value specifying whether a client is trusted and no authorization is required | [Details](#trustedclientenabled) |
 | trustedSsaIssuers | List of trusted SSA issuers with configuration (e.g. automatically granted scopes). | [Details](#trustedssaissuers) |
 | txTokenEncryptionAlgValuesSupported | This JSON Array lists which JWE encryption algorithms (alg values) [JWA] can be used by for the Transaction Tokens at Token Endpoint to encode the claims in a JWT | [Details](#txtokenencryptionalgvaluessupported) |
@@ -555,6 +586,195 @@ tags:
 ## archivedJwksUri
 
 - Description: URL of the OP's Archived JSON Web Key Set (JWK) document. This contains the signing key(s) the RP uses to validate signatures from the OP
+
+- Required: No
+
+- Default value: None
+
+
+## attestationAcceptWarning
+
+- Description: When true, attestation verdicts with status `warning` are accepted by enrollment and issuance
+
+- Required: No
+
+- Default value: false
+
+
+## attestationAssessmentLifetimeSeconds
+
+- Description: Default validity window in seconds of an attestation assessment (`expires_at - appraised_at`). A script may only shorten it
+
+- Required: No
+
+- Default value: 900
+
+
+## attestationChallengeLifetimeSeconds
+
+- Description: Lifetime in seconds of an attestation challenge (nonce) issued by `/attestation/challenge`
+
+- Required: No
+
+- Default value: 300
+
+
+## attestationChallengeMaxRetries
+
+- Description: Maximum number of `processing -> pending` transitions of a challenge after infrastructure failures (verifier unavailable)
+
+- Required: No
+
+- Default value: 3
+
+
+## attestationChallengeRepairIntervalSeconds
+
+- Description: Interval in seconds of the timer that returns challenges with expired processing leases to `pending`
+
+- Required: No
+
+- Default value: 30
+
+
+## attestationClockSkewSeconds
+
+- Description: Allowed clock skew in seconds for attestation time comparisons (verifier result `exp`/`nbf`)
+
+- Required: No
+
+- Default value: 60
+
+
+## attestationEchoVerifierResult
+
+- Description: When true, the platform verifier result JWT is returned to the agent in the `/attestation` response. This does not depend on `attestationStoreVerifierResult`
+
+- Required: No
+
+- Default value: false
+
+
+## attestationEvidenceFormatsSupported
+
+- Description: Evidence formats accepted by `/attestation` and advertised in discovery
+
+- Required: No
+
+- Default value: ["azure-cvm-sev-snp+json", "tpm2-quote+json", "eat+jwt"]
+
+
+## attestationMaxAgeForIssuanceSeconds
+
+- Description: Oldest `appraised_at` (seconds) of a key attestation state accepted for token issuance
+
+- Required: No
+
+- Default value: 300
+
+
+## attestationMaxEvidenceBytes
+
+- Description: Maximum size in bytes of the serialized `evidence` value of an `/attestation` request. The whole request body may be up to this value plus 16 KiB
+
+- Required: No
+
+- Default value: 65536
+
+
+## attestationProcessingLeaseSeconds
+
+- Description: Lease in seconds a node holds on a challenge while it appraises evidence
+
+- Required: No
+
+- Default value: 30
+
+
+## attestationRejectExperimentalProfiles
+
+- Description: When true, verifier profiles with maturity `experimental` cannot produce an `affirming` verdict
+
+- Required: No
+
+- Default value: false
+
+
+## attestationRequireFreshPerIssuance
+
+- Description: When true, every token issuance consumes the key attestation state, so one appraisal authorizes exactly one issuance
+
+- Required: No
+
+- Default value: false
+
+
+## attestationRetentionSeconds
+
+- Description: Retention in seconds of attestation assessments (evidence log) after appraisal, independent of their authorization validity
+
+- Required: No
+
+- Default value: 31536000
+
+
+## attestationScriptName
+
+- Description: Name of the attestation script to use. When empty, enabled attestation scripts are tried in level order until one claims the evidence format
+
+- Required: No
+
+- Default value: None
+
+
+## attestationStoreEvidence
+
+- Description: When true, the raw evidence is stored with the assessment (it may contain platform identifiers). Its digest is always stored
+
+- Required: No
+
+- Default value: false
+
+
+## attestationStoreVerifierResult
+
+- Description: When true, the platform verifier result JWT is stored with the assessment for later re-verification. When the evidence is the result, it is stored only if `attestationStoreEvidence` is also true
+
+- Required: No
+
+- Default value: true
+
+
+## attestationVerifierCircuitBreakerOpenSeconds
+
+- Description: Seconds the platform verifier circuit breaker stays open before a trial call is allowed
+
+- Required: No
+
+- Default value: 30
+
+
+## attestationVerifierCircuitBreakerThreshold
+
+- Description: Consecutive platform verifier failures that open the circuit breaker for that verifier host
+
+- Required: No
+
+- Default value: 5
+
+
+## attestationVerifierMaxResponseSize
+
+- Description: Maximum response size in bytes accepted from a platform verifier
+
+- Required: No
+
+- Default value: 1048576
+
+
+## attestationVerifierProfiles
+
+- Description: Server-side attestation verifier trust anchors and claim paths. A script `verifier_kind` must specify one of these profiles
 
 - Required: No
 
@@ -1774,6 +1994,15 @@ tags:
 - Required: No
 
 - Default value: 300
+
+
+## idJagMaxAuthAge
+
+- Description: Maximum age in seconds of the ID-JAG 'auth_time' accepted by the JWT bearer grant (Resource AS role). An ID-JAG without 'auth_time' or with an older one is rejected. 0 disables the check.
+
+- Required: No
+
+- Default value: 0
 
 
 ## idJagTrustedIdpIssuers
@@ -3138,6 +3367,87 @@ tags:
 ## tokenRevocationEndpoint
 
 - Description: The URL for the access_token or refresh_token revocation endpoint
+
+- Required: No
+
+- Default value: None
+
+
+## traceAuthMethodMapping
+
+- Description: Map from the achieved 'acr' to the TRACE AUTHENTICATION_EVENT 'auth_method', for example {"basic": "password"}. An 'acr' not in the map is used as 'auth_method' unchanged.
+
+- Required: No
+
+- Default value: empty
+
+
+## traceChainGenesis
+
+- Description: TRACE producer chain genesis: 'first_observed' (the producer opens a chain) or 'pre_registered' (the operator registers the chain on Lock and writes it to the chain state file).
+
+- Required: No
+
+- Default value: first_observed
+
+
+## traceClientId
+
+- Description: Client ID used to obtain an access token with the https://jans.io/oauth/lock/trace.write scope for TRACE delivery.
+
+- Required: No
+
+- Default value: None
+
+
+## traceClientPassword
+
+- Description: Client secret for traceClientId, encrypted with the server encryption key.
+
+- Required: No
+
+- Default value: None
+
+
+## traceLockDiscoveryUrl
+
+- Description: URL of the Lock Server /.well-known/govops-trace-configuration document. The producer reads audit.trace_endpoint from this document.
+
+- Required: No
+
+- Default value: None
+
+
+## traceProducerId
+
+- Description: TRACE producer identifier: the 'producer' and 'producer_chain.producer_id' of every record. Required for emission.
+
+- Required: No
+
+- Default value: None
+
+
+## traceSigningKey
+
+- Description: Path to the BCFKS key store that holds the Ed25519 TRACE producer signing key. The producer chain state file trace-chain-state.json is kept in the same directory.
+
+- Required: No
+
+- Default value: None
+
+
+## traceSigningKeyAlias
+
+- Description: Alias of the TRACE signing key in the key store. It is also the 'kid' of every record.
+
+- Required: No
+
+- Default value: None
+
+
+## traceSigningKeyPassword
+
+- Description: Password of the TRACE signing key store, encrypted with the server encryption key.
 
 - Required: No
 

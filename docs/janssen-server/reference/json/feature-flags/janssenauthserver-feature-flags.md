@@ -12,6 +12,7 @@ tags:
 |-----|-----|-----|
 | ACCESS_EVALUATION | Enables the AuthZEN Access Evaluation API in Janssen Server. For details about its behavior, requests, responses, and authorization decisions, see the [Access Evaluation endpoint documentation](../../../auth-server/endpoints/access-evaluation.md). | [Details](#access_evaluation) |
 | ACTIVE_SESSION | Enables the Active Session endpoint in Janssen Server. The endpoint allows authorized applications to retrieve information about the user's active authentication session. | [Details](#active_session) |
+| ATTESTATION | Enables the attestation endpoint (`/attestation/challenge` and `/attestation`) that appraises hardware evidence (TPM / TEE) for an agent key. For details, see the [Attestation endpoint documentation](../../../auth-server/endpoints/attestation.md). | [Details](#attestation) |
 | CIBA | Enables OpenID Connect Client Initiated Backchannel Authentication (CIBA) support in Janssen Server. For more details, see the [Janssen OIDC CIBA Documentation](../../../auth-server/openid-features/ciba.md). | [Details](#ciba) |
 | CLIENT_ID_METADATA_DOCUMENT | Enable/Disable OAuth Client ID Metadata Document support (URL-based client_id) | [Details](#client_id_metadata_document) |
 | CLIENTINFO | Enables the OAuth 2.0-protected Clientinfo endpoint, which allows an authorized client to retrieve claims and information about a registered client. For more details, see the [ClientInfo Endpoint Documentation](../../../auth-server/endpoints/clientinfo.md). | [Details](#clientinfo) |
@@ -34,6 +35,7 @@ tags:
 | STAT | Enables the Authorization Server Statistic service, which provides statistical data such as monthly active users and issued-token information. For more details, see the [Statistic endpoint](../../../auth-server/reporting-metrics/README.md#statistic-endpoint). | [Details](#stat) |
 | STATUS_LIST | Enables the Token Status List endpoint in Janssen Server, which enables the client to query token status. For more details, see the [Logout Status JWT documentation](../../../auth-server/tokens/logout-status-jwt.md). | [Details](#status_list) |
 | STATUS_SESSION | Enables the session status check endpoint in Janssen Server, which allows an application to check the current status of an authenticated user session. | [Details](#status_session) |
+| TRACE_EMISSION | Enables TRACE record emission (AUTHENTICATION_EVENT, bootstrap EXECUTION_STARTED) to the Lock Server. Add trace_emission to featureFlags explicitly. Emission requires the jans-auth-trace module in the WAR. | [Details](#trace_emission) |
 | U2F | Enables support for FIDO U2F in Janssen Server, allowing applications to use legacy U2F authenticators for registration and authentication. For more details, see the [FIDO Administration Guide](../../../../contribute/implementation-design/jans-fido2-design/README.md). | [Details](#u2f) |
 | UMA | Enables User-Managed Access (UMA) support in Janssen Server. For more details, see the [UMA documentation](../../../auth-server/uma-features/README.md). | [Details](#uma) |
 | USERINFO | Enables the OpenID Connect UserInfo endpoint in Janssen Server. For more details, see the [UserInfo endpoint documentation](../../../auth-server/endpoints/userinfo.md). | [Details](#userinfo) |
@@ -55,6 +57,15 @@ tags:
 - Required: No
 
 - Default value: Enabled
+
+
+## ATTESTATION
+
+- Description: Enables the attestation endpoint (`/attestation/challenge` and `/attestation`) that appraises hardware evidence (TPM / TEE) for an agent key. For details, see the [Attestation endpoint documentation](../../../auth-server/endpoints/attestation.md).
+
+- Required: No
+
+- Default value: Disabled
 
 
 ## CIBA
@@ -253,6 +264,15 @@ tags:
 - Required: No
 
 - Default value: Enabled
+
+
+## TRACE_EMISSION
+
+- Description: Enables TRACE record emission (AUTHENTICATION_EVENT, bootstrap EXECUTION_STARTED) to the Lock Server. Add trace_emission to featureFlags explicitly. Emission requires the jans-auth-trace module in the WAR.
+
+- Required: No
+
+- Default value: Disabled
 
 
 ## U2F

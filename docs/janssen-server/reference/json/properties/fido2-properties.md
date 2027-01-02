@@ -42,7 +42,7 @@ tags:
 | fido2TraceKeyAlias | Alias of the Ed25519 signing key inside fido2TraceKeyStorePath | [Details](#fido2tracekeyalias) |
 | fido2TraceKeyStorePassword | Password of fido2TraceKeyStorePath; stored as submitted, the configuration API does not encrypt it | [Details](#fido2tracekeystorepassword) |
 | fido2TraceKeyStorePath | Path to a BCFKS keystore file that holds the Ed25519 TRACE producer signing key. The key itself never appears in configuration | [Details](#fido2tracekeystorepath) |
-| fido2TraceProducerId | Stable producer ID for this FIDO Server (fleet or per-node). When empty it is derived from the server ID and version | [Details](#fido2traceproducerid) |
+| fido2TraceProducerId | Stable producer ID for this FIDO Server (fleet or per-node). Required when fido2TraceEnabled is true. Changing it may need new Lock producer authorization | [Details](#fido2traceproducerid) |
 | hints | Hints to the RP - security-key, client-device, hybrid | [Details](#hints) |
 | issuer | URL using the https scheme for Issuer identifier | [Details](#issuer) |
 | lockAuditClientId | OAuth2 client ID used to obtain a token (scope https://jans.io/oauth/lock/log.write) for posting Lock Server audit events | [Details](#lockauditclientid) |
@@ -57,6 +57,7 @@ tags:
 | mdsDownloadStartupRetryInterval | Delay in seconds between MDS TOC download retries at server startup when the TOC blob is missing | [Details](#mdsdownloadstartupretryinterval) |
 | mdsTocsFolder | MDS TOC files folder | [Details](#mdstocsfolder) |
 | metadataServers | String value to provide source of URLs with external metadata | [Details](#metadataservers) |
+| metricAggregationConfiguration | Metric aggregation settings. Builds HOURLY, DAILY, WEEKLY and MONTHLY rows in jansMetricAggregation from raw metric rows. Runs only when the metric reporter is enabled and metricAggregationConfiguration.enabled is true (default true). When the property is missing, all defaults apply | [Details](#metricaggregationconfiguration) |
 | metricReporterEnabled | Boolean value specifying whether metric reporter is enabled | [Details](#metricreporterenabled) |
 | metricReporterInterval | The interval for metric reporter in seconds | [Details](#metricreporterinterval) |
 | metricReporterKeepDataDays | The days to keep report data | [Details](#metricreporterkeepdatadays) |
@@ -369,7 +370,7 @@ tags:
 
 ## fido2TraceProducerId
 
-- Description: Stable producer ID for this FIDO Server (fleet or per-node). When empty it is derived from the server ID and version
+- Description: Stable producer ID for this FIDO Server (fleet or per-node). Required when fido2TraceEnabled is true. Changing it may need new Lock producer authorization
 
 - Required: No
 
@@ -496,6 +497,15 @@ tags:
 ## metadataServers
 
 - Description: String value to provide source of URLs with external metadata
+
+- Required: No
+
+- Default value: None
+
+
+## metricAggregationConfiguration
+
+- Description: Metric aggregation settings. Builds HOURLY, DAILY, WEEKLY and MONTHLY rows in jansMetricAggregation from raw metric rows. Runs only when the metric reporter is enabled and metricAggregationConfiguration.enabled is true (default true). When the property is missing, all defaults apply
 
 - Required: No
 

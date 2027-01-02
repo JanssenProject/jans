@@ -2050,19 +2050,6 @@ components:
           type: object
           additionalProperties:
             type: object
-        deviceTypes:
-          type: object
-          additionalProperties:
-            type: integer
-            format: int64
-        errorCounts:
-          type: object
-          additionalProperties:
-            type: integer
-            format: int64
-        authenticationSuccessRate:
-          type: number
-          format: double
         period:
           type: string
         metricsData:
@@ -2093,12 +2080,25 @@ components:
         registrationSuccessRate:
           type: number
           format: double
+        authenticationSuccessRate:
+          type: number
+          format: double
         registrationAvgDuration:
           type: number
           format: double
         authenticationAvgDuration:
           type: number
           format: double
+        deviceTypes:
+          type: object
+          additionalProperties:
+            type: integer
+            format: int64
+        errorCounts:
+          type: object
+          additionalProperties:
+            type: integer
+            format: int64
         baseDn:
           type: string
     Fido2MetricsAggregationPagedResult:
