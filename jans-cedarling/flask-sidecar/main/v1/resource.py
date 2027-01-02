@@ -33,12 +33,23 @@ from flask_smorest import abort
 cedarling_service = CedarlingAuthzenService()
 usecase = CedarlingAuthorizeUseCase(cedarling_service)
 
+REQUEST_ID_HEADER = "X-Request-ID"
+
 blp = BlueprintApi("Evaluate", __name__, description="AuthZen evaluation endpoint")
+
+
+@blp.after_app_request
+def return_request_id(response):
+    """Return the request identifier of the caller, on error responses as well."""
+    request_id = request.headers.get(REQUEST_ID_HEADER)
+    if request_id is not None:
+        response.headers[REQUEST_ID_HEADER] = request_id
+    return response
 
 
 @blp.route("/access/v1/evaluation")
 class Evaluation(MethodView):
-    @blp.arguments(EvaluationRequestSchema, location="json")
+    @blp.arguments(EvaluationRequestSchema, location="json", error_status_code=400)
     @blp.response(200, DecisionSchema)
     def post(self, payload):
         """

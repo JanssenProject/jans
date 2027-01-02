@@ -43,6 +43,8 @@ The sidecar is a containerized Flask project that uses the `cedarling_python` bi
 
 The sidecar has one endpoint for policy evaluation: `/access/v1/evaluation`.
 
+If the request has an `X-Request-ID` header, the sidecar returns the same value in the response. If a request lacks a required field or has another format error, the sidecar returns status code `400`.
+
 ### Multi-issuer authorization
 
 Example request to the evaluation endpoint:
