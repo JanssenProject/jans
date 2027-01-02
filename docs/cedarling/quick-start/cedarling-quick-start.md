@@ -115,14 +115,14 @@ this.
 
 - Fork the [demo repository](https://github.com/JanssenProject/CedarlingQuickstart). While creating the fork, uncheck the
   `Copy the main branch only` checkbox.
-- Update the `openid_configuration_endpoint` value in the trusted issuer file
+- Update the `configuration_endpoint` value in the trusted issuer file
   [`tarpDemo/trusted-issuers/jans.json`](https://github.com/JanssenProject/CedarlingQuickstart/blob/main/tarpDemo/trusted-issuers/jans.json) in the fork.
   Set it to the `.well-known/openid-configuration` endpoint of your IDP.
 
     For instance:
 
     ```json
-    "openid_configuration_endpoint": "https://your-idp.example.com/.well-known/openid-configuration"
+    "configuration_endpoint": "https://your-idp.example.com/.well-known/openid-configuration"
     ```
 
 - Package the policy store as a `.cjar` archive (a ZIP file of the directory contents) and host it somewhere accessible via URL. The `CEDARLING_POLICY_STORE_URI` property requires an endpoint that returns a valid `.cjar`/ZIP archive — raw directory URLs are unsupported.
@@ -199,20 +199,20 @@ This will start the embedded Cedarling instance in the Tarp.
 
 Since we are implementing TBAC, we have to authenticate the user first to get the tokens.
 
-1. In Tarp, under `Authentication flow` tab, click the lightning icon to begin authentication
+1. In Tarp, under `Authentication` tab, click the lightning icon to begin authentication
 1. Use the following inputs to fill the form:
       - Additional Params: Leave empty
       - ACR: `basic`
       - Scopes: `openid`, `profile`, `role`
-      - Check the `Display access and ID token after authentication` checkbox
+      - Check the `Display tokens after authentication` checkbox
 
-1. Click the `Trigger auth flow` button
+1. Click the `Trigger Auth Flow` button
 1. Login using username and password of a user who has the `Teacher` role assigned in the IDP
 1. Click `Allow` on the consent screen
 1. If the authentication is successful, Tarp will show you a page with token details.
 1. Move to `Cedarling` tab and select `Cedarling Multi-Issuer Authz Form` tab
 1. Use the details below as an input to this form:
-      - Select `Userinfo token` and click on `Add selected tokens to mapping`
+      - Select `Userinfo Token` and click `Add selected tokens to mapping`
       - Edit the `mapping` field in the generated dictionary and set it to `Jans::Userinfo_token`. The overall dictionary should be in this format:
         ```json title="Token Mapping"
         [
@@ -222,6 +222,8 @@ Since we are implementing TBAC, we have to authenticate the user first to get th
           }
         ]
         ```
+
+        Tarp fills `mapping` with a placeholder value. The Cedarling drops a token whose `mapping` matches no trusted issuer token type and lists it in `dropped_tokens` of the response. If the Cedarling drops every token, the request fails with an error.
       - Action: `Jans::Action::"Write"`
       - Resource:
         ```json title="Resource"
@@ -247,21 +249,21 @@ The top-level `decision: true` confirms successful authorization.
 To test the negative case, we will do the following:
 
 1. Modify the user in the IDP to have the `Student` role instead of `Teacher`
-1. Logout from the Cedarling if you are logged in
-1. In Tarp, under `Authentication flow` tab, click the lightning icon to begin authentication
+1. If a session is active, click `Logout` in the `User Details` tab of Tarp
+1. In Tarp, under `Authentication` tab, click the lightning icon to begin authentication
 1. Use the following inputs to fill the form:
       - Additional Params: Leave empty
       - ACR: `basic`
       - Scopes: `openid`, `profile`, `role`
-      - Check the `Display access and ID token after authentication` checkbox
+      - Check the `Display tokens after authentication` checkbox
 
-1. Click the `Trigger auth flow` button
+1. Click the `Trigger Auth Flow` button
 1. Login using username and password of a user who has the `Student` role assigned in the IDP
 1. Click `Allow` on the consent screen
 1. If the authentication is successful, Tarp will show you a page with token details.
 1. Move to the `Cedarling` tab and select `Cedarling Multi-Issuer Authz Form` tab
 1. Use the details below as an input to this form:
-      - Select `Userinfo token` and click on `Add selected tokens to mapping`
+      - Select `Userinfo Token` and click `Add selected tokens to mapping`
       - Edit the `mapping` field in the generated dictionary and set it to `Jans::Userinfo_token`. The overall dictionary should be in this format:
         ```json title="Token Mapping"
         [
